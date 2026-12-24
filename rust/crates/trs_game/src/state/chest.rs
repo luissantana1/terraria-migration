@@ -72,6 +72,18 @@ pub fn can_destroy_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     return true;
 }
 
+/// What `Terraria.Chest` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Chest") {
+        return;
+    }
+    g.starting("Terraria.Chest.chestTypeToIcon", || g.chest.chest_type_to_icon.set(Arr::<i32>::new(52i32)));
+    g.starting("Terraria.Chest.chestTypeToIcon2", || g.chest.chest_type_to_icon2.set(Arr::<i32>::new(38i32)));
+    g.starting("Terraria.Chest.dresserTypeToIcon", || g.chest.dresser_type_to_icon.set(Arr::<i32>::new(65i32)));
+    g.starting("Terraria.Chest._chestsByCoords", || g.chest.chests_by_coords.set(Map::<Point, Ref<chest::Object>>::new()));
+    g.starting("Terraria.Chest._chestInUse", || g.chest.chest_in_use.set(Set::<i32>::new()));
+}
+
 /// `Chest.CreateBank` (Chest.cs:136).
 #[inline]
 pub fn create_bank<'a>(g: &'a Gen, mut index: i32) -> Ref<chest::Object> {

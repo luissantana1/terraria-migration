@@ -13,3 +13,11 @@ impl Statics {
         f("Terraria.DataStructures.ArmorSetBonuses.SetsContaining", &self.sets_containing);
     }
 }
+
+/// What `Terraria.DataStructures.ArmorSetBonuses` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.ArmorSetBonuses") {
+        return;
+    }
+    g.starting("Terraria.DataStructures.ArmorSetBonuses.All", || g.armor_set_bonuses.all.set(List::<Ref<armor_set_bonus::Object>>::new()));
+}

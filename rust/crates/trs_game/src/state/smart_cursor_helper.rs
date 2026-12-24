@@ -25,3 +25,16 @@ impl Statics {
         f("Terraria.GameContent.SmartCursorHelper._toRemove", &self.to_remove);
     }
 }
+
+/// What `Terraria.GameContent.SmartCursorHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.SmartCursorHelper") {
+        return;
+    }
+    g.starting("Terraria.GameContent.SmartCursorHelper._targets", || g.smart_cursor_helper.targets.set(List::<Point>::new()));
+    g.starting("Terraria.GameContent.SmartCursorHelper._grappleTargets", || g.smart_cursor_helper.grapple_targets.set(List::<Point>::new()));
+    g.starting("Terraria.GameContent.SmartCursorHelper._points", || g.smart_cursor_helper.points.set(List::<Point>::new()));
+    g.starting("Terraria.GameContent.SmartCursorHelper._endpoints", || g.smart_cursor_helper.endpoints.set(List::<Point>::new()));
+    g.starting("Terraria.GameContent.SmartCursorHelper._toRemove", || g.smart_cursor_helper.to_remove.set(List::<Point>::new()));
+    g.starting("Terraria.GameContent.SmartCursorHelper._targets2", || g.smart_cursor_helper.targets2.set(List::<Point>::new()));
+}

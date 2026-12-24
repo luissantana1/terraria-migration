@@ -11,3 +11,13 @@ impl Statics {
         f("Terraria.DataStructures.PlayerDrawHelper.DISPLAY_DOLL_DEFAULT_SKIN_COLOR", &self.display_doll_default_skin_color);
     }
 }
+
+/// What `Terraria.DataStructures.PlayerDrawHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.PlayerDrawHelper") {
+        return;
+    }
+    g.starting("Terraria.DataStructures.PlayerDrawHelper.DISPLAY_DOLL_DEFAULT_SKIN_COLOR", || {
+        g.player_draw_helper.display_doll_default_skin_color.set(Color::new_i32_i32_i32(163i32, 121i32, 92i32))
+    });
+}

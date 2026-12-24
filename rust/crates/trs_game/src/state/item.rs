@@ -682,6 +682,41 @@ pub fn can_stack<'a>(g: &'a Gen, mut item1: Ref<item::Object>, mut item2: Ref<it
     return false;
 }
 
+/// What `Terraria.Item` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Item") {
+        return;
+    }
+    g.starting("Terraria.Item.coinGrabRange", || g.item.coin_grab_range.set(350i32));
+    g.starting("Terraria.Item.manaGrabRange", || g.item.mana_grab_range.set(300i32));
+    g.starting("Terraria.Item.lifeGrabRange", || g.item.life_grab_range.set(250i32));
+    g.starting("Terraria.Item.treasureGrabRange", || g.item.treasure_grab_range.set(150i32));
+    g.starting("Terraria.Item.CommonMaxStack", || g.item.common_max_stack.set(9999i32));
+    item_id_sets::class_start(g);
+    g.starting("Terraria.Item.cachedItemSpawnsByType", || {
+        g.item.cached_item_spawns_by_type.set(set_factory::create_int_set_i32_i32s(g, &g.item_id_sets.factory.get(), (-1i32), Arr::<i32>::from_vec(vec![])))
+    });
+    g.starting("Terraria.Item.potionDelay", || g.item.potion_delay.set(3600i32));
+    g.starting("Terraria.Item.restorationDelay", || g.item.restoration_delay.set(2700i32));
+    g.starting("Terraria.Item.eggnogDelay", || g.item.eggnog_delay.set(2400i32));
+    g.starting("Terraria.Item.mushroomDelay", || g.item.mushroom_delay.set(1800i32));
+    armor_i_ds_head::class_start(g);
+    g.starting("Terraria.Item.headType", || g.item.head_type.set(Arr::<i32>::new(g.armor_i_ds_head.count.get())));
+    armor_i_ds_body::class_start(g);
+    g.starting("Terraria.Item.bodyType", || g.item.body_type.set(Arr::<i32>::new(g.armor_i_ds_body.count.get())));
+    armor_i_ds_legs::class_start(g);
+    g.starting("Terraria.Item.legType", || g.item.leg_type.set(Arr::<i32>::new(g.armor_i_ds_legs.count.get())));
+    item_id::class_start(g);
+    g.starting("Terraria.Item.staff", || g.item.staff.set(Arr::<bool>::new((g.item_id.count.get() as i32))));
+    item_id::class_start(g);
+    g.starting("Terraria.Item.claw", || g.item.claw.set(Arr::<bool>::new((g.item_id.count.get() as i32))));
+    g.starting("Terraria.Item._phaseColors", || g.item.phase_colors.set(Default::default()));
+    g.starting("Terraria.Item.PickupReplacementTime", || g.item.pickup_replacement_time.set(1200i32));
+    g.starting("Terraria.Item.SlotsRemainingBeforeEmergencyStackingInMultiplayer", || {
+        g.item.slots_remaining_before_emergency_stacking_in_multiplayer.set(40i32)
+    });
+}
+
 /// `Item.DropCache` (Item.cs:457).
 #[inline]
 pub fn drop_cache<'a>(g: &'a Gen, mut reason: Source, mut pos: Vector2, mut spread: Vector2, mut t: i32, mut stop_caching: bool) {

@@ -23,3 +23,17 @@ impl Statics {
         f("Terraria.WorldGen+SavedOreTiers.Silver", &self.silver);
     }
 }
+
+/// What `Terraria.WorldGen+SavedOreTiers` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.WorldGen+SavedOreTiers") {
+        return;
+    }
+    g.starting("Terraria.WorldGen+SavedOreTiers.Copper", || g.world_gen_saved_ore_tiers.copper.set(7i32));
+    g.starting("Terraria.WorldGen+SavedOreTiers.Iron", || g.world_gen_saved_ore_tiers.iron.set(6i32));
+    g.starting("Terraria.WorldGen+SavedOreTiers.Silver", || g.world_gen_saved_ore_tiers.silver.set(9i32));
+    g.starting("Terraria.WorldGen+SavedOreTiers.Gold", || g.world_gen_saved_ore_tiers.gold.set(8i32));
+    g.starting("Terraria.WorldGen+SavedOreTiers.Cobalt", || g.world_gen_saved_ore_tiers.cobalt.set(107i32));
+    g.starting("Terraria.WorldGen+SavedOreTiers.Mythril", || g.world_gen_saved_ore_tiers.mythril.set(108i32));
+    g.starting("Terraria.WorldGen+SavedOreTiers.Adamantite", || g.world_gen_saved_ore_tiers.adamantite.set(111i32));
+}

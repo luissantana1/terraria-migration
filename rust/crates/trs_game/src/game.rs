@@ -4,6 +4,8 @@
 //! modules work on plain records; the host copies an object into its record and back around them, as the C# host does today.
 
 use crate::state::statics::Statics;
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::ops::Deref;
 use trs_worldgen::check::{Checker, Loader};
 use trs_worldgen::dump::State;
@@ -18,6 +20,11 @@ pub struct Game {
     pub effects: crate::given::Effects,
     /// Tiles that are not in the world (`new Tile()`).
     pub loose: trs_worldgen::tile::LooseTiles,
+    save_path: String,
+    /// The classes that have started (their C# names).
+    started: RefCell<HashSet<&'static str>>,
+    /// Start values that could not be made: C# name and reason.
+    pub unstarted: RefCell<Vec<(&'static str, String)>>,
 }
 
 impl Deref for Game {
@@ -35,7 +42,41 @@ impl Game {
 
     /// An empty world; every static field is zero or null.
     pub fn new(width: i32, height: i32) -> Game {
-        Game { grid: Grid::new(width, height), statics: Statics::default(), sync: Default::default(), effects: Default::default(), loose: Default::default() }
+        Game { grid: Grid::new(width, height), statics: Statics::default(), sync: Default::default(), effects: Default::default(), loose: Default::default(), save_path: String::new(), started: Default::default(), unstarted: Default::default() }
+    }
+
+    /// The game without a world: every class has started (plan 75, 15b-2a).
+    pub fn start(save_path: &str) -> Game {
+        let mut g = Game::new(0, 0);
+        g.save_path = save_path.to_string();
+        g.main.ded_serv.set(true);
+        crate::state::starts::start(&g);
+        g
+    }
+
+    /// `Program.SavePath`: the folder of the saves.
+    pub fn save_path(&self) -> trs_worldgen::rt::Str {
+        trs_worldgen::rt::Str::new(&self.save_path)
+    }
+
+    /// Whether a class is used for the first time.
+    pub fn first_use(&self, class: &'static str) -> bool {
+        self.started.borrow_mut().insert(class)
+    }
+
+    /// Makes one start value. One that reaches code of a later step stays empty and is listed.
+    pub fn starting(&self, name: &'static str, make: impl FnOnce()) {
+        if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(make)) {
+            let why = e.downcast_ref::<trs_worldgen::rt::NotPorted>().map(|n| n.0.to_string());
+            let why = why.or_else(|| e.downcast_ref::<String>().cloned()).or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
+            self.unstarted.borrow_mut().push((name, why.unwrap_or_else(|| "an exception".into())));
+        }
+    }
+
+    /// Stands in a static constructor for a statement that is not translated.
+    pub fn unmade<T: Default>(&self, why: &'static str) -> T {
+        self.unstarted.borrow_mut().push(("a static constructor", why.to_string()));
+        T::default()
     }
 
     /// The state the C# host wrote.

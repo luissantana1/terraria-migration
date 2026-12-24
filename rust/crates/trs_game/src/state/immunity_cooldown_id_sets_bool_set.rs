@@ -7,3 +7,19 @@ pub struct Struct {
     pub arr: Arr<bool>,
 }
 trs_worldgen::struct_val!(Struct { arr = "_arr" });
+
+/// `ID.ImmunityCooldownID+Sets+BoolSet..ctor` (ImmunityCooldownID.cs:23).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut count: i32) -> immunity_cooldown_id_sets_bool_set::Struct {
+    let mut this = Struct::default();
+
+    this.arr = Arr::<bool>::new((count + 1i32));
+
+    this
+}
+
+/// `ID.ImmunityCooldownID+Sets+BoolSet.set_Item` (ImmunityCooldownID.cs:17).
+#[inline]
+pub fn set_item<'a>(g: &'a Gen, this: &mut immunity_cooldown_id_sets_bool_set::Struct, mut idx: i32, mut value: bool) {
+    this.arr.at((idx + 1i32) as usize).set(value);
+}

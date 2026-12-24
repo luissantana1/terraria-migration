@@ -11,3 +11,22 @@ impl Statics {
         f("Terraria.GameContent.InvasionDamageTracker.VanillaInvasionNameKeys", &self.vanilla_invasion_name_keys);
     }
 }
+
+/// What `Terraria.GameContent.InvasionDamageTracker` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.InvasionDamageTracker") {
+        return;
+    }
+    g.starting("Terraria.GameContent.InvasionDamageTracker.VanillaInvasionNameKeys", || {
+        g.invasion_damage_tracker.vanilla_invasion_name_keys.set({
+            let mut o_ = Map::<i32, Str>::new();
+            o_.add(1i32, Str::new("Bestiary_Invasions.Goblins"));
+            o_.add(2i32, Str::new("Bestiary_Invasions.FrostLegion"));
+            o_.add(3i32, Str::new("Bestiary_Invasions.Pirates"));
+            o_.add(4i32, Str::new("Bestiary_Invasions.Martian"));
+            o_.add((-2i32), Str::new("Bestiary_Invasions.PumpkinMoon"));
+            o_.add((-1i32), Str::new("Bestiary_Invasions.FrostMoon"));
+            o_
+        })
+    });
+}

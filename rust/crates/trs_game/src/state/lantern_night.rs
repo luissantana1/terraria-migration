@@ -19,3 +19,10 @@ impl Statics {
         f("Terraria.GameContent.Events.LanternNight._wasLanternNight", &self.was_lantern_night);
     }
 }
+
+/// What `Terraria.GameContent.Events.LanternNight` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Events.LanternNight") {
+        return;
+    }
+}

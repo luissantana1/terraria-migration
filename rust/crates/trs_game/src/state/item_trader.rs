@@ -22,3 +22,105 @@ impl Statics {
         f("Terraria.GameContent.ItemTrader.ChlorophyteExtractinator", &self.chlorophyte_extractinator);
     }
 }
+
+/// `GameContent.ItemTrader.AddOption_CyclicLoop` (ItemTrader.cs:37).
+#[inline]
+pub fn add_option_cyclic_loop<'a>(g: &'a Gen, this: &Ref<item_trader::Object>, mut types_in_order: Arr<i32>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < (types_in_order.len() - 1i32)) {
+            item_trader::add_option_one_way(g, this, types_in_order.at((i) as usize).get(), 1i32, types_in_order.at((i + 1i32) as usize).get(), 1i32);
+            i += 1;
+        }
+    }
+    item_trader::add_option_one_way(
+        g,
+        this,
+        types_in_order.at((types_in_order.len() - (1i32)) as usize).get(),
+        1i32,
+        types_in_order.at((0i32) as usize).get(),
+        1i32,
+    );
+}
+
+/// `GameContent.ItemTrader.AddOption_FromAny` (ItemTrader.cs:46).
+#[inline]
+pub fn add_option_from_any<'a>(g: &'a Gen, this: &Ref<item_trader::Object>, mut giving_item_type: i32, mut taking_item_types: Arr<i32>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < taking_item_types.len()) {
+            item_trader::add_option_one_way(g, this, taking_item_types.at((i) as usize).get(), 1i32, giving_item_type, 1i32);
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.ItemTrader.AddOption_Interchangable` (ItemTrader.cs:31).
+#[inline]
+pub fn add_option_interchangable<'a>(g: &'a Gen, this: &Ref<item_trader::Object>, mut item_type1: i32, mut item_type2: i32) {
+    item_trader::add_option_one_way(g, this, item_type1, 1i32, item_type2, 1i32);
+    item_trader::add_option_one_way(g, this, item_type2, 1i32, item_type1, 1i32);
+}
+
+/// `GameContent.ItemTrader.AddOption_OneWay` (ItemTrader.cs:54).
+#[inline]
+pub fn add_option_one_way<'a>(
+    g: &'a Gen,
+    this: &Ref<item_trader::Object>,
+    mut taking_item_type: i32,
+    mut taking_item_stack: i32,
+    mut giving_item_type: i32,
+    mut giving_item_stack: i32,
+) {
+    this.options.get().add({
+        let mut o_ = Ref::new(item_trader_trade_option::Object::default());
+        o_.taking_item_type.set(taking_item_type);
+        o_.taking_item_stack.set(taking_item_stack);
+        o_.giving_item_type.set(giving_item_type);
+        o_.giving_item_stack.set(giving_item_stack);
+        o_
+    });
+}
+
+/// What `Terraria.GameContent.ItemTrader` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.ItemTrader") {
+        return;
+    }
+    g.starting("Terraria.GameContent.ItemTrader.ChlorophyteExtractinator", || {
+        g.item_trader.chlorophyte_extractinator.set(item_trader::create_chlorophyte_extractinator(g))
+    });
+}
+
+/// `GameContent.ItemTrader.CreateChlorophyteExtractinator` (ItemTrader.cs:82).
+pub fn create_chlorophyte_extractinator<'a>(g: &'a Gen) -> Ref<item_trader::Object> {
+    let mut item_trader: Ref<item_trader::Object> = {
+        let o_ = Ref::new(item_trader::Object::default());
+        o_.options.set(List::<Ref<item_trader_trade_option::Object>>::new());
+        o_
+    };
+    item_trader::add_option_interchangable(g, &item_trader, 12i32, 699i32);
+    item_trader::add_option_interchangable(g, &item_trader, 11i32, 700i32);
+    item_trader::add_option_interchangable(g, &item_trader, 14i32, 701i32);
+    item_trader::add_option_interchangable(g, &item_trader, 13i32, 702i32);
+    item_trader::add_option_interchangable(g, &item_trader, 56i32, 880i32);
+    item_trader::add_option_interchangable(g, &item_trader, 364i32, 1104i32);
+    item_trader::add_option_interchangable(g, &item_trader, 365i32, 1105i32);
+    item_trader::add_option_interchangable(g, &item_trader, 366i32, 1106i32);
+    item_trader::add_option_cyclic_loop(g, &item_trader, Arr::<i32>::from_vec(vec![134i32, 137i32, 139i32]));
+    item_trader::add_option_interchangable(g, &item_trader, 20i32, 703i32);
+    item_trader::add_option_interchangable(g, &item_trader, 22i32, 704i32);
+    item_trader::add_option_interchangable(g, &item_trader, 21i32, 705i32);
+    item_trader::add_option_interchangable(g, &item_trader, 19i32, 706i32);
+    item_trader::add_option_interchangable(g, &item_trader, 57i32, 1257i32);
+    item_trader::add_option_interchangable(g, &item_trader, 381i32, 1184i32);
+    item_trader::add_option_interchangable(g, &item_trader, 382i32, 1191i32);
+    item_trader::add_option_interchangable(g, &item_trader, 391i32, 1198i32);
+    item_trader::add_option_interchangable(g, &item_trader, 86i32, 1329i32);
+    item_trader::add_option_from_any(g, &item_trader, 3i32, Arr::<i32>::from_vec(vec![61i32, 836i32, 409i32]));
+    item_trader::add_option_from_any(g, &item_trader, 169i32, Arr::<i32>::from_vec(vec![370i32, 1246i32, 408i32]));
+    item_trader::add_option_from_any(g, &item_trader, 664i32, Arr::<i32>::from_vec(vec![833i32, 835i32, 834i32]));
+    item_trader::add_option_from_any(g, &item_trader, 3271i32, Arr::<i32>::from_vec(vec![3276i32, 3277i32, 3339i32]));
+    item_trader::add_option_from_any(g, &item_trader, 3272i32, Arr::<i32>::from_vec(vec![3274i32, 3275i32, 3338i32]));
+    return item_trader.clone();
+}

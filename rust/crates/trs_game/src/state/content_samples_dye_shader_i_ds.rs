@@ -13,3 +13,12 @@ impl Statics {
         f("Terraria.ID.ContentSamples+DyeShaderIDs.TeamDyeShaderIndex", &self.team_dye_shader_index);
     }
 }
+
+/// What `Terraria.ID.ContentSamples+DyeShaderIDs` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ContentSamples+DyeShaderIDs") {
+        return;
+    }
+    g.starting("Terraria.ID.ContentSamples+DyeShaderIDs.TeamDyeShaderIndex", || g.content_samples_dye_shader_i_ds.team_dye_shader_index.set((-1i32)));
+    g.starting("Terraria.ID.ContentSamples+DyeShaderIDs.ColorOnlyShaderIndex", || g.content_samples_dye_shader_i_ds.color_only_shader_index.set((-1i32)));
+}

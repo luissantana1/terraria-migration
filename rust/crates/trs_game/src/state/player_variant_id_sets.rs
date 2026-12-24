@@ -19,3 +19,36 @@ impl Statics {
         f("Terraria.ID.PlayerVariantID+Sets.VariantOrderMale", &self.variant_order_male);
     }
 }
+
+/// What `Terraria.ID.PlayerVariantID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.PlayerVariantID+Sets") {
+        return;
+    }
+    player_variant_id::class_start(g);
+    g.starting("Terraria.ID.PlayerVariantID+Sets.Factory", || g.player_variant_id_sets.factory.set(set_factory::new(g, g.player_variant_id.count.get())));
+    g.starting("Terraria.ID.PlayerVariantID+Sets.Male", || {
+        g.player_variant_id_sets.male.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.player_variant_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 8i32, 10i32]),
+        ))
+    });
+    g.starting("Terraria.ID.PlayerVariantID+Sets.AltGenderReference", || {
+        g.player_variant_id_sets.alt_gender_reference.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.player_variant_id_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                0i32, 4i32, 4i32, 0i32, 1i32, 5i32, 5i32, 1i32, 2i32, 6i32, 6i32, 2i32, 3i32, 7i32, 7i32, 3i32, 8i32, 9i32, 9i32, 8i32, 10i32, 11i32, 11i32,
+                10i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.PlayerVariantID+Sets.VariantOrderMale", || {
+        g.player_variant_id_sets.variant_order_male.set(Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 8i32, 10i32]))
+    });
+    g.starting("Terraria.ID.PlayerVariantID+Sets.VariantOrderFemale", || {
+        g.player_variant_id_sets.variant_order_female.set(Arr::<i32>::from_vec(vec![4i32, 5i32, 6i32, 7i32, 9i32, 11i32]))
+    });
+}

@@ -26,3 +26,22 @@ impl Statics {
         f("Terraria.GameContent.TownNPCProfiles.SlimeHeadIDs", &self.slime_head_i_ds);
     }
 }
+
+/// What `Terraria.GameContent.TownNPCProfiles` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.TownNPCProfiles") {
+        return;
+    }
+    g.starting("Terraria.GameContent.TownNPCProfiles.CatHeadIDs", || {
+        g.town_npc_profiles.cat_head_i_ds.set(Arr::<i32>::from_vec(vec![27i32, 28i32, 29i32, 30i32, 31i32, 32i32]))
+    });
+    g.starting("Terraria.GameContent.TownNPCProfiles.DogHeadIDs", || {
+        g.town_npc_profiles.dog_head_i_ds.set(Arr::<i32>::from_vec(vec![33i32, 34i32, 35i32, 36i32, 37i32, 38i32]))
+    });
+    g.starting("Terraria.GameContent.TownNPCProfiles.BunnyHeadIDs", || {
+        g.town_npc_profiles.bunny_head_i_ds.set(Arr::<i32>::from_vec(vec![39i32, 40i32, 41i32, 42i32, 43i32, 44i32]))
+    });
+    g.starting("Terraria.GameContent.TownNPCProfiles.SlimeHeadIDs", || {
+        g.town_npc_profiles.slime_head_i_ds.set(Arr::<i32>::from_vec(vec![46i32, 47i32, 48i32, 49i32, 50i32, 51i32, 52i32, 53i32]))
+    });
+}

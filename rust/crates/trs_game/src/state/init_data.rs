@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.InitData.MaxNPCs", &self.max_np_cs);
     }
 }
+
+/// What `Terraria.InitData` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.InitData") {
+        return;
+    }
+    g.starting("Terraria.InitData.MaxNPCs", || g.init_data.max_np_cs.set(200i32));
+}

@@ -19,3 +19,25 @@ pub struct Struct {
     pub custom_texture_path: Str,
 }
 trs_worldgen::struct_val!(Struct { position = "Position", portrait_position_x_override = "PortraitPositionXOverride", portrait_position_y_override = "PortraitPositionYOverride", rotation = "Rotation", scale = "Scale", portrait_scale = "PortraitScale", hide = "Hide", is_wet = "IsWet", frame = "Frame", direction = "Direction", sprite_direction = "SpriteDirection", velocity = "Velocity", custom_texture_path = "CustomTexturePath" });
+
+/// `ID.NPCID+Sets+NPCBestiaryDrawModifiers..ctor` (NPCID.cs:15).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut seriously_why_cant_structs_have_parameterless_constructors: i32) -> npcid_sets_npc_bestiary_draw_modifiers::Struct {
+    let mut this = Struct::default();
+
+    this.position = Default::default();
+    this.portrait_position_x_override = Default::default();
+    this.portrait_position_y_override = Default::default();
+    this.rotation = 0.0f32;
+    this.scale = 1.0f32;
+    this.portrait_scale = Some(1.0f32);
+    this.hide = false;
+    this.is_wet = false;
+    this.frame = Default::default();
+    this.direction = Default::default();
+    this.sprite_direction = Default::default();
+    this.velocity = 0.0f32;
+    this.custom_texture_path = Default::default();
+
+    this
+}

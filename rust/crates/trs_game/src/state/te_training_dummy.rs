@@ -16,6 +16,14 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.Tile_Entities.TETrainingDummy` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Tile_Entities.TETrainingDummy") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Tile_Entities.TETrainingDummy.playerBoxes", || g.te_training_dummy.player_boxes.set(List::<Rectangle>::new()));
+}
+
 /// `GameContent.Tile_Entities.TETrainingDummy.ClearBoxes` (TETrainingDummy.cs:36).
 #[inline]
 pub fn clear_boxes<'a>(g: &'a Gen) {

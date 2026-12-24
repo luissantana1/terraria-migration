@@ -33,3 +33,139 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Body+Sets.UsesNewFramingCode", &self.uses_new_framing_code);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Body+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Body+Sets") {
+        return;
+    }
+    armor_i_ds_body::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.Factory", || g.armor_i_ds_body_sets.factory.set(set_factory::new(g, g.armor_i_ds_body.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.NeedsToDrawArm", || {
+        g.armor_i_ds_body_sets.needs_to_draw_arm.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![200i32, 202i32, 201i32, 203i32, 195i32, 205i32, 207i32, 206i32, 228i32, 242i32, 243i32, 255i32, 256i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.IncludedCapeBack", || {
+        g.armor_i_ds_body_sets.included_cape_back.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                207i32, 13i32, 206i32, 12i32, 205i32, 11i32, 185i32, 17i32, 96i32, 18i32, 94i32, 19i32, 80i32, 21i32, 217i32, 22i32, 24i32, 29i32, 238i32,
+                32i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.IncludedCapeBackFemale", || {
+        g.armor_i_ds_body_sets.included_cape_back_female.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                207i32, 13i32, 206i32, 12i32, 205i32, 11i32, 185i32, 17i32, 96i32, 18i32, 94i32, 19i32, 80i32, 21i32, 217i32, 23i32, 24i32, 29i32, 238i32,
+                32i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.IncludedCapeFront", || {
+        g.armor_i_ds_body_sets.included_cape_front.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![184i32, 6i32, 248i32, 13i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.IncludeCapeFrontAndBack", || {
+        g.armor_i_ds_body_sets.include_cape_front_and_back.set(crate::given::custom_set(
+            &g.armor_i_ds_body_sets.factory.get(),
+            {
+                let mut o_ = armor_i_ds_body_sets_include_cape_front_and_back_info::Struct::default();
+                o_.back_cape = (-1i8);
+                o_.front_cape = (-1i8);
+                o_
+            },
+            vec![
+                ((85i32) as usize, {
+                    let mut o_ = armor_i_ds_body_sets_include_cape_front_and_back_info::Struct::default();
+                    o_.back_cape = 20i8;
+                    o_.front_cape = 7i8;
+                    o_
+                }),
+                ((235i32) as usize, {
+                    let mut o_ = armor_i_ds_body_sets_include_cape_front_and_back_info::Struct::default();
+                    o_.back_cape = 30i8;
+                    o_.front_cape = 9i8;
+                    o_
+                }),
+                ((236i32) as usize, {
+                    let mut o_ = armor_i_ds_body_sets_include_cape_front_and_back_info::Struct::default();
+                    o_.back_cape = 31i8;
+                    o_.front_cape = 10i8;
+                    o_
+                }),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.UsesNewFramingCode", || {
+        g.armor_i_ds_body_sets.uses_new_framing_code.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32, 8i32, 9i32, 10i32, 11i32, 12i32, 13i32, 14i32, 15i32, 16i32, 17i32, 18i32, 19i32, 20i32, 21i32,
+                22i32, 23i32, 24i32, 25i32, 26i32, 27i32, 28i32, 29i32, 30i32, 31i32, 32i32, 33i32, 34i32, 35i32, 36i32, 37i32, 38i32, 39i32, 40i32, 41i32,
+                42i32, 43i32, 44i32, 45i32, 46i32, 47i32, 48i32, 49i32, 50i32, 51i32, 52i32, 53i32, 54i32, 55i32, 56i32, 57i32, 58i32, 59i32, 60i32, 61i32,
+                62i32, 63i32, 64i32, 65i32, 66i32, 67i32, 68i32, 69i32, 70i32, 71i32, 72i32, 73i32, 74i32, 75i32, 76i32, 77i32, 78i32, 79i32, 80i32, 81i32,
+                82i32, 83i32, 84i32, 85i32, 86i32, 87i32, 88i32, 89i32, 90i32, 91i32, 92i32, 93i32, 94i32, 95i32, 96i32, 97i32, 98i32, 99i32, 100i32, 101i32,
+                102i32, 103i32, 104i32, 105i32, 106i32, 165i32, 166i32, 167i32, 168i32, 169i32, 170i32, 171i32, 172i32, 173i32, 174i32, 175i32, 176i32, 177i32,
+                178i32, 179i32, 180i32, 181i32, 182i32, 183i32, 184i32, 185i32, 186i32, 187i32, 188i32, 189i32, 190i32, 191i32, 192i32, 193i32, 194i32, 195i32,
+                196i32, 197i32, 198i32, 199i32, 200i32, 201i32, 202i32, 203i32, 204i32, 205i32, 206i32, 207i32, 208i32, 209i32, 210i32, 211i32, 212i32, 213i32,
+                214i32, 215i32, 216i32, 217i32, 218i32, 219i32, 220i32, 221i32, 222i32, 223i32, 224i32, 225i32, 226i32, 227i32, 228i32, 229i32, 230i32, 231i32,
+                232i32, 233i32, 234i32, 235i32, 236i32, 237i32, 238i32, 239i32, 240i32, 241i32, 242i32, 243i32, 244i32, 245i32, 246i32, 247i32, 248i32, 249i32,
+                250i32, 251i32, 252i32, 253i32, 254i32, 255i32, 256i32, 257i32, 258i32, 259i32, 260i32, 261i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.HidesShouldersAsCoat", || {
+        g.armor_i_ds_body_sets.hides_shoulders_as_coat.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![251i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.showsShouldersWhileJumping", || {
+        g.armor_i_ds_body_sets.shows_shoulders_while_jumping.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                177i32, 190i32, 95i32, 46i32, 73i32, 92i32, 24i32, 54i32, 55i32, 56i32, 65i32, 66i32, 67i32, 69i32, 70i32, 71i32, 75i32, 105i32, 106i32,
+                175i32, 176i32, 182i32, 183i32, 187i32, 194i32, 197i32, 198i32, 201i32, 204i32, 226i32, 227i32, 229i32, 239i32, 259i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.shouldersAreAlwaysInTheBack", || {
+        g.armor_i_ds_body_sets.shoulders_are_always_in_the_back.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![190i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.DisableHandOnAndOffAccDraw", || {
+        g.armor_i_ds_body_sets.disable_hand_on_and_off_acc_draw.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![83i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Body+Sets.DisableBeltAccDraw", || {
+        g.armor_i_ds_body_sets.disable_belt_acc_draw.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.armor_i_ds_body_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![83i32, 82i32]),
+        ))
+    });
+}

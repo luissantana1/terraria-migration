@@ -13,3 +13,10 @@ impl trs_worldgen::check::Fields for Object {
         f("_roomLocationPairs", &self.room_location_pairs);
     }
 }
+
+/// What `Terraria.GameContent.TownRoomManager` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.TownRoomManager") {
+        return;
+    }
+}

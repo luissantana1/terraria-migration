@@ -28,3 +28,13 @@ impl Statics {
         f("Terraria.DataStructures.TitleLinkButton._fakeItem", &self.fake_item);
     }
 }
+
+/// What `Terraria.DataStructures.TitleLinkButton` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.TitleLinkButton") {
+        return;
+    }
+    ammo_id::class_start(g);
+    item::class_start(g);
+    g.starting("Terraria.DataStructures.TitleLinkButton._fakeItem", || g.title_link_button.fake_item.set(item::new(g)));
+}

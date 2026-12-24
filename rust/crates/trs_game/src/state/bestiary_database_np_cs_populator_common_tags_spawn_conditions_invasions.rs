@@ -23,3 +23,73 @@ impl Statics {
         f("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions.PumpkinMoon", &self.pumpkin_moon);
     }
 }
+
+/// What `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions.Goblins", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.goblins.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Invasions.Goblins"),
+            49i32,
+            Str::new("Images/MapBG1"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions.Pirates", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pirates.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Invasions.Pirates"),
+            50i32,
+            Str::new("Images/MapBG11"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions.Martian", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Invasions.Martian"),
+            53i32,
+            Str::new("Images/MapBG1"),
+            Some(Color::new_i32_i32_i32(35i32, 40i32, 40i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions.OldOnesArmy", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.old_ones_army.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Invasions.OldOnesArmy"),
+            55i32,
+            Str::new("Images/MapBG1"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions.PumpkinMoon", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pumpkin_moon.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Invasions.PumpkinMoon"),
+            51i32,
+            Str::new("Images/MapBG1"),
+            Some(Color::new_i32_i32_i32(35i32, 40i32, 40i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions.FrostMoon", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.frost_moon.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Invasions.FrostMoon"),
+            52i32,
+            Str::new("Images/MapBG12"),
+            Some(Color::new_i32_i32_i32(35i32, 40i32, 40i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions.FrostLegion", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.frost_legion.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Invasions.FrostLegion"),
+            54i32,
+            Str::new("Images/MapBG12"),
+            Default::default(),
+        ))
+    });
+}

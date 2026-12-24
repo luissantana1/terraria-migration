@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.SkyblockIslandID.Count", &self.count);
     }
 }
+
+/// What `Terraria.SkyblockIslandID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.SkyblockIslandID") {
+        return;
+    }
+    g.starting("Terraria.SkyblockIslandID.Count", || g.skyblock_island_id.count.set(14i32));
+}

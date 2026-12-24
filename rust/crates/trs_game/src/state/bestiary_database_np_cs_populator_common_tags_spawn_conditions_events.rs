@@ -29,3 +29,114 @@ impl Statics {
         f("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.WindyDay", &self.windy_day);
     }
 }
+
+/// What `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.SlimeRain", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.slime_rain.set({
+            let mut o_ =
+                spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.SlimeRain"), 47i32, Str::new("Images/MapBG1"), Default::default());
+            o_.display_text_priority.set(1i32);
+            o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.WindyDay", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.windy_day.set({
+            let mut o_ =
+                spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.WindyDay"), 41i32, Str::new("Images/MapBG1"), Default::default());
+            o_.display_text_priority.set(1i32);
+            o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.BloodMoon", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.set({
+            let mut o_ = spawn_condition_bestiary_info_element::new(
+                g,
+                Str::new("Bestiary_Events.BloodMoon"),
+                38i32,
+                Str::new("Images/MapBG26"),
+                Some(Color::new_i32_i32_i32(200i32, 190i32, 180i32)),
+            );
+            o_.display_text_priority.set(1i32);
+            o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.Halloween", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.set({
+            let mut o_ =
+                spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.Halloween"), 45i32, Str::new("Images/MapBG1"), Default::default());
+            o_.display_text_priority.set(1i32);
+            o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.Rain", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.set({
+            let mut o_ = spawn_condition_bestiary_overlay_info_element::new(g, Str::new("Bestiary_Events.Rain"), 40i32, Default::default(), Default::default());
+            o_.display_text_priority.set(1i32);
+            o_.spawn_condition_bestiary_overlay_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.Christmas", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.set({
+            let mut o_ =
+                spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.Christmas"), 46i32, Str::new("Images/MapBG12"), Default::default());
+            o_.display_text_priority.set(1i32);
+            o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.Eclipse", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.set({
+            let mut o_ = spawn_condition_bestiary_info_element::new(
+                g,
+                Str::new("Bestiary_Events.Eclipse"),
+                39i32,
+                Str::new("Images/MapBG1"),
+                Some(Color::new_i32_i32_i32(60i32, 30i32, 0i32)),
+            );
+            o_.display_text_priority.set(1i32);
+            o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.Party", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.party.set({
+            let mut o_ = spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.Party"), 48i32, Str::new("Images/MapBG1"), Default::default());
+            o_.display_text_priority.set(1i32);
+            o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.Blizzard", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blizzard.set({
+            let mut o_ =
+                spawn_condition_bestiary_overlay_info_element::new(g, Str::new("Bestiary_Events.Blizzard"), 42i32, Default::default(), Default::default());
+            o_.display_text_priority.set(1i32);
+            o_.hide_in_portrait_info.set(true);
+            o_.spawn_condition_bestiary_overlay_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.Sandstorm", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.set({
+            let mut o_ = spawn_condition_bestiary_overlay_info_element::new(
+                g,
+                Str::new("Bestiary_Events.Sandstorm"),
+                43i32,
+                Str::new("Images/MapBGOverlay1"),
+                Some(Color::white()),
+            );
+            o_.display_text_priority.set(1i32);
+            o_.spawn_condition_bestiary_overlay_info_element_order_priority.set((-2.0f32));
+            o_
+        })
+    });
+}

@@ -13,3 +13,10 @@ impl Statics {
         f("Terraria.GameContent.CraftingEffects._mouseItemGlow", &self.mouse_item_glow);
     }
 }
+
+/// What `Terraria.GameContent.CraftingEffects` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.CraftingEffects") {
+        return;
+    }
+}

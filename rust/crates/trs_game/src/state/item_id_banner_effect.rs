@@ -22,3 +22,60 @@ impl Statics {
         f("Terraria.ID.ItemID+BannerEffect.Reduced", &self.reduced);
     }
 }
+
+/// What `Terraria.ID.ItemID+BannerEffect` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ItemID+BannerEffect") {
+        return;
+    }
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.ID.ItemID+BannerEffect.None", || g.item_id_banner_effect.none.set(item_id_banner_effect::new_f32(g, 0.0f32)));
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.ID.ItemID+BannerEffect.Reduced", || g.item_id_banner_effect.reduced.set(item_id_banner_effect::new_f32(g, 0.2f32)));
+}
+
+/// `ID.ItemID+BannerEffect..ctor` (ItemID.cs:23).
+#[inline]
+pub fn new_f32<'a>(g: &'a Gen, mut strength: f32) -> item_id_banner_effect::Struct {
+    let mut this = Struct::default();
+
+    let mut output: f32 = (1.0f32 + (strength * 0.5f32));
+    let mut output2: f32 = (1.0f32 + strength);
+    this.damage_dealt = game_difficulty_data_linear_curve::new(
+        g,
+        Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+            game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.classic.get(), output),
+            game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.expert.get(), output2),
+        ]),
+    );
+    let mut num: f32 = (1.0f32 / (strength + 1.0f32));
+    let mut output3: f32 = ((1.0f32 + num) / 2.0f32);
+    this.damage_received = game_difficulty_data_linear_curve::new(
+        g,
+        Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+            game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.classic.get(), output3),
+            game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.expert.get(), num),
+        ]),
+    );
+    this.enabled = (strength != 0.0f32);
+
+    this
+}

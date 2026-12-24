@@ -13,3 +13,18 @@ impl Statics {
         f("Terraria.ID.PlayerVoiceID+Sets.Factory", &self.factory);
     }
 }
+
+/// What `Terraria.ID.PlayerVoiceID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.PlayerVoiceID+Sets") {
+        return;
+    }
+    g.starting("Terraria.ID.PlayerVoiceID+Sets.Factory", || g.player_voice_id_sets.factory.set(set_factory::new(g, 4i32)));
+    g.starting("Terraria.ID.PlayerVoiceID+Sets.Colors", || {
+        g.player_voice_id_sets.colors.set(crate::given::custom_set(
+            &g.player_voice_id_sets.factory.get(),
+            Color::white(),
+            vec![((1i32) as usize, Color::cornflower_blue()), ((2i32) as usize, Color::hot_pink()), ((3i32) as usize, Color::lime_green())],
+        ))
+    });
+}

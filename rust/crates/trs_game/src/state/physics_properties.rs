@@ -13,3 +13,15 @@ impl trs_worldgen::check::Fields for Object {
         f("Gravity", &self.gravity);
     }
 }
+
+/// `Physics.PhysicsProperties..ctor` (PhysicsProperties.cs:9).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut gravity: f32, mut drag: f32) -> Ref<physics_properties::Object> {
+    let this_ = Ref::new(physics_properties::Object::default());
+    let this = &this_;
+
+    this.gravity.set(gravity);
+    this.drag.set(drag);
+
+    this_.clone()
+}

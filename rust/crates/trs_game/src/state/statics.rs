@@ -57,6 +57,7 @@ pub struct Statics {
     pub buff_id: buff_id::Statics,
     pub buff_id_sets: buff_id_sets::Statics,
     pub chain_id: chain_id::Statics,
+    pub chat_colors: chat_colors::Statics,
     pub chest: chest::Statics,
     pub chest_item_transfer_visualization_settings: chest_item_transfer_visualization_settings::Statics,
     pub child_safety: child_safety::Statics,
@@ -321,6 +322,7 @@ impl Statics {
         self.buff_id.visit(f);
         self.buff_id_sets.visit(f);
         self.chain_id.visit(f);
+        self.chat_colors.visit(f);
         self.chest.visit(f);
         self.chest_item_transfer_visualization_settings.visit(f);
         self.child_safety.visit(f);

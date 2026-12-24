@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.MessageID.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.MessageID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.MessageID") {
+        return;
+    }
+    g.starting("Terraria.ID.MessageID.Count", || g.message_id.count.set(163u8));
+}

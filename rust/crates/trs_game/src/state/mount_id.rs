@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.MountID.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.MountID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.MountID") {
+        return;
+    }
+    g.starting("Terraria.ID.MountID.Count", || g.mount_id.count.set(66i32));
+}

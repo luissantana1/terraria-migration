@@ -13,3 +13,20 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Neck+Sets.IsAScarf", &self.is_a_scarf);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Neck+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Neck+Sets") {
+        return;
+    }
+    armor_i_ds_neck::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Neck+Sets.Factory", || g.armor_i_ds_neck_sets.factory.set(set_factory::new(g, g.armor_i_ds_neck.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Neck+Sets.IsAScarf", || {
+        g.armor_i_ds_neck_sets.is_a_scarf.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_neck_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![8i32, 9i32]),
+        ))
+    });
+}

@@ -17,3 +17,24 @@ impl trs_worldgen::check::Fields for Object {
         f("_itemSlotsForUI", &self.item_slots_for_ui);
     }
 }
+
+/// `GameContent.Creative.CreativeUI..ctor` (CreativeUI.cs:67).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<creative_ui::Object> {
+    let this_ = {
+        let o_ = Ref::new(creative_ui::Object::default());
+        o_.item_slots_for_ui.set(Arr::<Ref<item::Object>>::new(1i32));
+        o_
+    };
+    let this = &this_;
+
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.item_slots_for_ui.r() }.len()) {
+            this.item_slots_for_ui.get().at((i) as usize).set(item::new(g));
+            i += 1;
+        }
+    }
+
+    this_.clone()
+}

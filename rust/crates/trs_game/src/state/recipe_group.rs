@@ -32,3 +32,83 @@ impl Statics {
         f("Terraria.RecipeGroup.recipeGroups", &self.recipe_groups);
     }
 }
+
+/// `RecipeGroup.Add` (RecipeGroup.cs:50).
+#[inline]
+pub fn add<'a>(
+    g: &'a Gen,
+    this: &Ref<recipe_group::Object>,
+    mut item_id: i32,
+    mut is_preferred: Fun<dyn for<'x> Fn(&'x Gen) -> bool>,
+) -> Ref<recipe_group::Object> {
+    this.valid_items.get().add(item_id);
+    this.items.get().add(item_id);
+    return this.clone();
+}
+
+/// What `Terraria.RecipeGroup` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.RecipeGroup") {
+        return;
+    }
+    g.starting("Terraria.RecipeGroup.FakeItemIdOffset", || g.recipe_group.fake_item_id_offset.set(1000000i32));
+    g.starting("Terraria.RecipeGroup.recipeGroups", || g.recipe_group.recipe_groups.set(Map::<i32, Ref<recipe_group::Object>>::new()));
+}
+
+/// `RecipeGroup..ctor` (RecipeGroup.cs:40).
+pub fn init_func_string_i32s<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>, mut get_name: Fun<dyn for<'x> Fn(&'x Gen) -> Str>, mut valid_items: Arr<i32>) {
+    this.registered_id.set((-1i32));
+    {
+        let s1_ = valid_items.clone();
+        for i1_ in 0..s1_.len() {
+            let mut item_id: i32 = s1_.at(i1_ as usize).get();
+            recipe_group::add(g, this, item_id, Default::default());
+        }
+    }
+}
+
+/// `RecipeGroup..ctor` (RecipeGroup.cs:40).
+#[inline]
+pub fn new_func_string_i32s<'a>(g: &'a Gen, mut get_name: Fun<dyn for<'x> Fn(&'x Gen) -> Str>, mut valid_items: Arr<i32>) -> Ref<recipe_group::Object> {
+    let o_ = {
+        let o_ = Ref::new(recipe_group::Object::default());
+        o_.valid_items.set(Set::<i32>::new());
+        o_.items.set(List::<i32>::new());
+        o_
+    };
+    init_func_string_i32s(g, &o_, get_name, valid_items);
+    o_
+}
+
+/// `RecipeGroup..ctor` (RecipeGroup.cs:35).
+pub fn init_string_i32s<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>, mut group_descriptor_key: Str, mut valid_items: Arr<i32>) {
+    recipe_group::init_func_string_i32s(g, this, recipe_group::with_default_combine_format(g, group_descriptor_key.clone()), valid_items.clone());
+}
+
+/// `RecipeGroup..ctor` (RecipeGroup.cs:35).
+#[inline]
+pub fn new_string_i32s<'a>(g: &'a Gen, mut group_descriptor_key: Str, mut valid_items: Arr<i32>) -> Ref<recipe_group::Object> {
+    let o_ = {
+        let o_ = Ref::new(recipe_group::Object::default());
+        o_.valid_items.set(Set::<i32>::new());
+        o_.items.set(List::<i32>::new());
+        o_
+    };
+    init_string_i32s(g, &o_, group_descriptor_key, valid_items);
+    o_
+}
+
+/// `RecipeGroup.WithDefaultCombineFormat` (RecipeGroup.cs:29).
+#[inline]
+pub fn with_default_combine_format<'a>(g: &'a Gen, mut key: Str) -> Fun<dyn for<'x> Fn(&'x Gen) -> Str> {
+    let mut text: Cut = {
+        crate::given::note(g, "Localization.Language.GetText", &[]);
+        Cut
+    };
+    return {
+        let text = text.clone();
+        Fun::Known(Rc::new(move |g: &Gen| -> Str {
+            return cut::<Str>("Localization.LocalizedText.Format");
+        }))
+    };
+}

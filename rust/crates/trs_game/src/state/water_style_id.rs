@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.WaterStyleID.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.WaterStyleID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.WaterStyleID") {
+        return;
+    }
+    g.starting("Terraria.ID.WaterStyleID.Count", || g.water_style_id.count.set(13i32));
+}

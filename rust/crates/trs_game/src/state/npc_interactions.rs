@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.GameContent.NPCInteractions.All", &self.all);
     }
 }
+
+/// What `Terraria.GameContent.NPCInteractions` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.NPCInteractions") {
+        return;
+    }
+    g.starting("Terraria.GameContent.NPCInteractions.All", || g.npc_interactions.all.set(List::<Ref<npc_interaction::Object>>::new()));
+}

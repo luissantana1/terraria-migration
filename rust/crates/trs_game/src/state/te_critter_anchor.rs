@@ -14,6 +14,35 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.Tile_Entities.TECritterAnchor` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Tile_Entities.TECritterAnchor") {
+        return;
+    }
+    aquatic_walker_leashed_critter::class_start(g);
+    bird_leashed_critter::class_start(g);
+    crawler_leashed_critter::class_start(g);
+    crawling_fly_leashed_critter::class_start(g);
+    dragonfly_leashed_critter::class_start(g);
+    empress_butterfly_leashed_critter::class_start(g);
+    fairy_leashed_critter::class_start(g);
+    firefly_leashed_critter::class_start(g);
+    fish_leashed_critter::class_start(g);
+    flyer_leashed_critter::class_start(g);
+    hell_butterfly_leashed_critter::class_start(g);
+    jumper_leashed_critter::class_start(g);
+    normal_butterfly_leashed_critter::class_start(g);
+    runner_leashed_critter::class_start(g);
+    shimmer_fly_leashed_critter::class_start(g);
+    snail_leashed_critter::class_start(g);
+    turtle_leashed_critter::class_start(g);
+    walker_leashed_critter::class_start(g);
+    water_strider_leashed_critter::class_start(g);
+    waterfowl_leashed_critter::class_start(g);
+    npcid_sets::class_start(g);
+    g.starting("Terraria.GameContent.Tile_Entities.TECritterAnchor", || static_new(g));
+}
+
 /// `GameContent.Tile_Entities.TECritterAnchor.GenerateInstance` (TECritterAnchor.cs:33).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
@@ -41,4 +70,61 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.Tile_Entities.TECritterAnchor.SetPrototypeCollection` (TECritterAnchor.cs:88).
+#[inline]
+pub fn set_prototype_collection<'a>(g: &'a Gen, mut instance: Ref<leashed_entity::Object>, mut target_ids: Arr<i32>) {
+    {
+        let s1_ = target_ids.clone();
+        for i1_ in 0..s1_.len() {
+            let mut num: i32 = s1_.at(i1_ as usize).get();
+            unsafe { g.te_critter_anchor.critter_prototypes.r() }.at((num) as usize).set(instance.clone());
+        }
+    }
+}
+
+/// `GameContent.Tile_Entities.TECritterAnchor..cctor` (TECritterAnchor.cs:64).
+#[inline]
+pub fn static_new<'a>(g: &'a Gen) {
+    g.te_critter_anchor.critter_prototypes.set(crate::given::custom_set(&g.npcid_sets.factory.get(), g.walker_leashed_critter.prototype.get(), vec![]));
+    te_critter_anchor::set_prototype_collection(g, g.flyer_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![444i32, 653i32, 661i32]));
+    te_critter_anchor::set_prototype_collection(g, g.normal_butterfly_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![356i32]));
+    te_critter_anchor::set_prototype_collection(g, g.empress_butterfly_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![661i32]));
+    te_critter_anchor::set_prototype_collection(g, g.hell_butterfly_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![653i32]));
+    te_critter_anchor::set_prototype_collection(g, g.firefly_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![355i32, 358i32, 654i32]));
+    te_critter_anchor::set_prototype_collection(g, g.shimmer_fly_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![677i32]));
+    te_critter_anchor::set_prototype_collection(
+        g,
+        g.dragonfly_leashed_critter.prototype.get(),
+        Arr::<i32>::from_vec(vec![595i32, 596i32, 601i32, 597i32, 598i32, 599i32, 600i32]),
+    );
+    te_critter_anchor::set_prototype_collection(g, g.crawling_fly_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![604i32, 605i32, 669i32]));
+    te_critter_anchor::set_prototype_collection(g, g.fairy_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![585i32, 584i32, 583i32]));
+    te_critter_anchor::set_prototype_collection(
+        g,
+        g.aquatic_walker_leashed_critter.prototype.get(),
+        Arr::<i32>::from_vec(vec![361i32, 445i32, 148i32, 149i32]),
+    );
+    te_critter_anchor::set_prototype_collection(
+        g,
+        g.crawler_leashed_critter.prototype.get(),
+        Arr::<i32>::from_vec(vec![357i32, 448i32, 484i32, 485i32, 486i32, 487i32, 606i32]),
+    );
+    te_critter_anchor::set_prototype_collection(g, g.snail_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![359i32, 360i32, 655i32]));
+    te_critter_anchor::set_prototype_collection(g, g.turtle_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![616i32, 617i32]));
+    te_critter_anchor::set_prototype_collection(g, g.runner_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![300i32, 447i32, 610i32]));
+    te_critter_anchor::set_prototype_collection(
+        g,
+        g.bird_leashed_critter.prototype.get(),
+        Arr::<i32>::from_vec(vec![74i32, 297i32, 298i32, 442i32, 611i32, 671i32, 672i32, 673i32, 675i32, 674i32]),
+    );
+    te_critter_anchor::set_prototype_collection(g, g.waterfowl_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![362i32, 364i32, 602i32, 608i32]));
+    te_critter_anchor::set_prototype_collection(
+        g,
+        g.fish_leashed_critter.prototype.get(),
+        Arr::<i32>::from_vec(vec![55i32, 592i32, 607i32, 626i32, 627i32, 688i32]),
+    );
+    te_critter_anchor::set_prototype_collection(g, g.jumper_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![377i32, 446i32]));
+    te_critter_anchor::set_prototype_collection(g, g.water_strider_leashed_critter.prototype.get(), Arr::<i32>::from_vec(vec![612i32, 613i32]));
 }

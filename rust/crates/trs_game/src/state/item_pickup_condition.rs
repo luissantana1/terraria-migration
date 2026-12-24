@@ -13,3 +13,13 @@ impl Statics {
         f("Terraria.GameContent.Achievements.ItemPickupCondition._listeners", &self.listeners);
     }
 }
+
+/// What `Terraria.GameContent.Achievements.ItemPickupCondition` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Achievements.ItemPickupCondition") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Achievements.ItemPickupCondition._listeners", || {
+        g.item_pickup_condition.listeners.set(Map::<i16, List<Ref<achievement_condition::Object>>>::new())
+    });
+}

@@ -13,3 +13,17 @@ impl Statics {
         f("Terraria.ID.TorchID.Dust", &self.dust);
     }
 }
+
+/// What `Terraria.ID.TorchID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.TorchID") {
+        return;
+    }
+    g.starting("Terraria.ID.TorchID.Dust", || {
+        g.torch_id.dust.set(Arr::<i32>::from_vec(vec![
+            6i32, 59i32, 60i32, 61i32, 62i32, 63i32, 64i32, 65i32, 75i32, 135i32, 158i32, 169i32, 156i32, 234i32, 66i32, 242i32, 293i32, 294i32, 295i32,
+            296i32, 297i32, 298i32, 307i32, 310i32,
+        ]))
+    });
+    g.starting("Terraria.ID.TorchID.Count", || g.torch_id.count.set(24i16));
+}

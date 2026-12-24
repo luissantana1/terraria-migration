@@ -12,6 +12,13 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.Tile_Entities.TEHatRack` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Tile_Entities.TEHatRack") {
+        return;
+    }
+}
+
 /// `GameContent.Tile_Entities.TEHatRack.ContainsItems` (TEHatRack.cs:429).
 #[inline]
 pub fn contains_items<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> bool {

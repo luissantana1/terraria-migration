@@ -25,3 +25,18 @@ impl Statics {
         f("Terraria.ID.ImmunityCooldownID.WrongBugNet", &self.wrong_bug_net);
     }
 }
+
+/// What `Terraria.ID.ImmunityCooldownID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ImmunityCooldownID") {
+        return;
+    }
+    g.starting("Terraria.ID.ImmunityCooldownID.General", || g.immunity_cooldown_id.general.set((-1i32)));
+    g.starting("Terraria.ID.ImmunityCooldownID.TileContactDamage", || g.immunity_cooldown_id.tile_contact_damage.set(0i32));
+    g.starting("Terraria.ID.ImmunityCooldownID.BossNoCheese", || g.immunity_cooldown_id.boss_no_cheese.set(1i32));
+    g.starting("Terraria.ID.ImmunityCooldownID.LegacyUnused2", || g.immunity_cooldown_id.legacy_unused2.set(2i32));
+    g.starting("Terraria.ID.ImmunityCooldownID.WrongBugNet", || g.immunity_cooldown_id.wrong_bug_net.set(3i32));
+    g.starting("Terraria.ID.ImmunityCooldownID.Lava", || g.immunity_cooldown_id.lava.set(4i32));
+    g.starting("Terraria.ID.ImmunityCooldownID.PaladinsShield", || g.immunity_cooldown_id.paladins_shield.set(5i32));
+    g.starting("Terraria.ID.ImmunityCooldownID.Count", || g.immunity_cooldown_id.count.set(6i32));
+}

@@ -41,3 +41,133 @@ impl Statics {
         f("Terraria.ID.WallID+Sets.WallTypeToTerrainTileType", &self.wall_type_to_terrain_tile_type);
     }
 }
+
+/// What `Terraria.ID.WallID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.WallID+Sets") {
+        return;
+    }
+    wall_id::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets.Factory", || g.wall_id_sets.factory.set(set_factory::new(g, (g.wall_id.count.get() as i32))));
+    g.starting("Terraria.ID.WallID+Sets.DualDungeonsJungleBiomeWalls", || {
+        g.wall_id_sets.dual_dungeons_jungle_biome_walls.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![64i32, 204i32, 205i32, 206i32, 207i32, 15i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.CanBeConvertedToGlowingMushroom", || {
+        g.wall_id_sets.can_be_converted_to_glowing_mushroom.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![64i32, 67i32, 15i32, 247i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.AllowsUndergroundDesertEnemiesToSpawn", || {
+        g.wall_id_sets.allows_underground_desert_enemies_to_spawn.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![187i32, 220i32, 222i32, 221i32, 216i32, 217i32, 219i32, 218i32, 223i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.Transparent", || {
+        g.wall_id_sets.transparent.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![0i32, 88i32, 89i32, 90i32, 91i32, 92i32, 241i32, 93i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.Glass", || {
+        g.wall_id_sets.glass.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![21i32, 88i32, 89i32, 90i32, 91i32, 92i32, 241i32, 93i32, 243i32, 242i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.SpreadsCorruption", || {
+        g.wall_id_sets.spreads_corruption.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![69i32, 217i32, 220i32, 3i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.SpreadsCrimson", || {
+        g.wall_id_sets.spreads_crimson.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![83i32, 81i32, 218i32, 221i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.SpreadsHallow", || {
+        g.wall_id_sets.spreads_hallow.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![70i32, 219i32, 222i32, 28i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.AllowsWind", || {
+        g.wall_id_sets.allows_wind.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![0i32, 150i32, 138i32, 145i32, 107i32, 152i32, 140i32, 139i32, 141i32, 106i32, 245i32, 315i32, 317i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.Fences", || {
+        g.wall_id_sets.fences.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![150i32, 138i32, 145i32, 107i32, 152i32, 140i32, 139i32, 141i32, 106i32, 245i32, 315i32, 317i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.AllowsPlantsToGrow", || {
+        g.wall_id_sets.allows_plants_to_grow.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                0i32, 150i32, 138i32, 145i32, 107i32, 152i32, 140i32, 139i32, 141i32, 106i32, 245i32, 315i32, 317i32, 63i32, 64i32, 65i32, 66i32, 67i32, 68i32,
+                69i32, 81i32, 70i32, 264i32, 268i32, 265i32, 74i32, 80i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.CannotBeReplacedByWallSpread", || {
+        g.wall_id_sets.cannot_be_replaced_by_wall_spread.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![4i32, 40i32, 3i32, 83i32, 87i32, 244i32, 34i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.WallSpreadStopsAtAir", || {
+        g.wall_id_sets.wall_spread_stops_at_air.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![63i32, 62i32]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.BlendType", || {
+        g.wall_id_sets.blend_type.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                66i32, 63i32, 68i32, 63i32, 65i32, 63i32, 16i32, 2i32, 59i32, 2i32, 261i32, 2i32, 284i32, 196i32, 285i32, 197i32, 286i32, 198i32, 287i32,
+                199i32, 256i32, 54i32, 257i32, 55i32, 258i32, 56i32, 259i32, 57i32, 260i32, 58i32, 262i32, 61i32, 274i32, 185i32, 300i32, 212i32, 301i32,
+                213i32, 302i32, 214i32, 303i32, 215i32, 296i32, 208i32, 297i32, 209i32, 298i32, 210i32, 299i32, 211i32, 48i32, 1i32, 49i32, 1i32, 50i32, 1i32,
+                51i32, 1i32, 52i32, 1i32, 53i32, 1i32, 250i32, 1i32, 251i32, 1i32, 252i32, 1i32, 253i32, 1i32, 254i32, 1i32, 255i32, 1i32, 69i32, 264i32, 3i32,
+                246i32, 217i32, 305i32, 220i32, 308i32, 188i32, 276i32, 189i32, 277i32, 190i32, 278i32, 191i32, 279i32, 81i32, 77i32, 268i32, 77i32, 83i32,
+                269i32, 218i32, 306i32, 221i32, 309i32, 192i32, 280i32, 193i32, 281i32, 194i32, 282i32, 195i32, 283i32, 70i32, 265i32, 28i32, 248i32, 219i32,
+                307i32, 222i32, 310i32, 200i32, 288i32, 201i32, 289i32, 202i32, 290i32, 203i32, 291i32, 15i32, 247i32, 64i32, 67i32, 204i32, 292i32, 205i32,
+                293i32, 206i32, 294i32, 207i32, 295i32, 86i32, 108i32, 87i32, 112i32, 40i32, 249i32, 71i32, 266i32, 216i32, 304i32, 187i32, 275i32, 62i32,
+                263i32, 80i32, 74i32, 180i32, 184i32, 178i32, 183i32, 79i32, 267i32, 20i32, 14i32, 7i32, 17i32, 94i32, 17i32, 95i32, 17i32, 8i32, 18i32, 98i32,
+                18i32, 99i32, 18i32, 9i32, 19i32, 96i32, 19i32, 97i32, 19i32, 349i32, 1i32, 244i32, 78i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.WallID+Sets.WallTypeToTerrainTileType", || {
+        g.wall_id_sets.wall_type_to_terrain_tile_type.set(set_factory::create_ushort_set(
+            g,
+            &g.wall_id_sets.factory.get(),
+            0u16,
+            Arr::<u16>::from_vec(vec![40u16, 147u16, 71u16, 161u16, 15u16, 59u16, 86u16, 225u16, 3u16, 25u16, 83u16, 203u16, 178u16, 367u16, 180u16, 368u16]),
+        ))
+    });
+}

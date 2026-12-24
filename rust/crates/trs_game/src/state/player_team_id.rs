@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.PlayerTeamID.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.PlayerTeamID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.PlayerTeamID") {
+        return;
+    }
+    g.starting("Terraria.ID.PlayerTeamID.Count", || g.player_team_id.count.set(6i16));
+}

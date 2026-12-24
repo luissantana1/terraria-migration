@@ -15,3 +15,18 @@ impl trs_worldgen::check::Fields for Object {
         f("UseBson", &self.use_bson);
     }
 }
+
+/// `IO.Preferences..ctor` (Preferences.cs:34).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut path: Str, mut parse_all_types: bool, mut use_bson: bool) -> Ref<preferences::Object> {
+    let this_ = Ref::new(preferences::Object::default());
+    let this = &this_;
+
+    this.path.set(path.clone());
+    this.use_bson.set(use_bson);
+    if parse_all_types {
+    } else {
+    }
+
+    this_.clone()
+}

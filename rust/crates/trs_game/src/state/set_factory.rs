@@ -19,3 +19,173 @@ impl trs_worldgen::check::Fields for Object {
         f("_ushortBufferCache", &self.ushort_buffer_cache);
     }
 }
+
+/// `ID.SetFactory.CreateBoolSet` (SetFactory.cs:97).
+#[inline]
+pub fn create_bool_set_bool_i32s<'a>(g: &'a Gen, this: &Ref<set_factory::Object>, mut default_state: bool, mut types: Arr<i32>) -> Arr<bool> {
+    let mut bool_buffer: Arr<bool> = set_factory::get_bool_buffer(g, this);
+    {
+        let mut i: i32 = 0i32;
+        while (i < bool_buffer.len()) {
+            bool_buffer.at((i) as usize).set(default_state);
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < types.len()) {
+            bool_buffer.at((types.at((j) as usize).get()) as usize).set(!default_state);
+            j += 1;
+        }
+    }
+    return bool_buffer.clone();
+}
+
+/// `ID.SetFactory.CreateBoolSet` (SetFactory.cs:92).
+#[inline]
+pub fn create_bool_set_i32s<'a>(g: &'a Gen, this: &Ref<set_factory::Object>, mut types: Arr<i32>) -> Arr<bool> {
+    return set_factory::create_bool_set_bool_i32s(g, this, false, types.clone());
+}
+
+/// `ID.SetFactory.CreateFloatSet` (SetFactory.cs:152).
+#[inline]
+pub fn create_float_set<'a>(g: &'a Gen, this: &Ref<set_factory::Object>, mut default_state: f32, mut inputs: Arr<f32>) -> Arr<f32> {
+    if ((inputs.len() % 2i32) != 0i32) {
+        throw("Exception");
+    }
+    let mut float_buffer: Arr<f32> = set_factory::get_float_buffer(g, this);
+    {
+        let mut i: i32 = 0i32;
+        while (i < float_buffer.len()) {
+            float_buffer.at((i) as usize).set(default_state);
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < inputs.len()) {
+            float_buffer.at((i32_f64((inputs.at((j) as usize).get() as f64))) as usize).set(inputs.at((j + 1i32) as usize).get());
+            j = (j + 2i32);
+        }
+    }
+    return float_buffer.clone();
+}
+
+/// `ID.SetFactory.CreateIntSet` (SetFactory.cs:116).
+#[inline]
+pub fn create_int_set_i32_i32s<'a>(g: &'a Gen, this: &Ref<set_factory::Object>, mut default_state: i32, mut inputs: Arr<i32>) -> Arr<i32> {
+    if ((inputs.len() % 2i32) != 0i32) {
+        throw("Exception");
+    }
+    let mut int_buffer: Arr<i32> = set_factory::get_int_buffer(g, this);
+    {
+        let mut i: i32 = 0i32;
+        while (i < int_buffer.len()) {
+            int_buffer.at((i) as usize).set(default_state);
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < inputs.len()) {
+            int_buffer.at((inputs.at((j) as usize).get()) as usize).set(inputs.at((j + 1i32) as usize).get());
+            j = (j + 2i32);
+        }
+    }
+    return int_buffer.clone();
+}
+
+/// `ID.SetFactory.CreateIntSet` (SetFactory.cs:111).
+#[inline]
+pub fn create_int_set_i32s<'a>(g: &'a Gen, this: &Ref<set_factory::Object>, mut types: Arr<i32>) -> Arr<i32> {
+    return set_factory::create_int_set_i32_i32s(g, this, (-1i32), types.clone());
+}
+
+/// `ID.SetFactory.CreateUshortSet` (SetFactory.cs:134).
+#[inline]
+pub fn create_ushort_set<'a>(g: &'a Gen, this: &Ref<set_factory::Object>, mut default_state: u16, mut inputs: Arr<u16>) -> Arr<u16> {
+    if ((inputs.len() % 2i32) != 0i32) {
+        throw("Exception");
+    }
+    let mut ushort_buffer: Arr<u16> = set_factory::get_ushort_buffer(g, this);
+    {
+        let mut i: i32 = 0i32;
+        while (i < ushort_buffer.len()) {
+            ushort_buffer.at((i) as usize).set(default_state);
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < inputs.len()) {
+            ushort_buffer.at((inputs.at((j) as usize).get() as i32) as usize).set(inputs.at((j + 1i32) as usize).get());
+            j = (j + 2i32);
+        }
+    }
+    return ushort_buffer.clone();
+}
+
+/// `ID.SetFactory.GetBoolBuffer` (SetFactory.cs:29).
+#[inline]
+pub fn get_bool_buffer<'a>(g: &'a Gen, this: &Ref<set_factory::Object>) -> Arr<bool> {
+    {
+        if (unsafe { this.bool_buffer_cache.r() }.count() == 0i32) {
+            return Arr::<bool>::new(this.size.get());
+        }
+        return this.bool_buffer_cache.get().dequeue();
+    }
+}
+
+/// `ID.SetFactory.GetFloatBuffer` (SetFactory.cs:65).
+#[inline]
+pub fn get_float_buffer<'a>(g: &'a Gen, this: &Ref<set_factory::Object>) -> Arr<f32> {
+    {
+        if (unsafe { this.float_buffer_cache.r() }.count() == 0i32) {
+            return Arr::<f32>::new(this.size.get());
+        }
+        return this.float_buffer_cache.get().dequeue();
+    }
+}
+
+/// `ID.SetFactory.GetIntBuffer` (SetFactory.cs:41).
+#[inline]
+pub fn get_int_buffer<'a>(g: &'a Gen, this: &Ref<set_factory::Object>) -> Arr<i32> {
+    {
+        if (unsafe { this.int_buffer_cache.r() }.count() == 0i32) {
+            return Arr::<i32>::new(this.size.get());
+        }
+        return this.int_buffer_cache.get().dequeue();
+    }
+}
+
+/// `ID.SetFactory.GetUshortBuffer` (SetFactory.cs:53).
+#[inline]
+pub fn get_ushort_buffer<'a>(g: &'a Gen, this: &Ref<set_factory::Object>) -> Arr<u16> {
+    {
+        if (unsafe { this.ushort_buffer_cache.r() }.count() == 0i32) {
+            return Arr::<u16>::new(this.size.get());
+        }
+        return this.ushort_buffer_cache.get().dequeue();
+    }
+}
+
+/// `ID.SetFactory..ctor` (SetFactory.cs:20).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut size: i32) -> Ref<set_factory::Object> {
+    let this_ = {
+        let o_ = Ref::new(set_factory::Object::default());
+        o_.int_buffer_cache.set(Queue::<Arr<i32>>::new());
+        o_.ushort_buffer_cache.set(Queue::<Arr<u16>>::new());
+        o_.bool_buffer_cache.set(Queue::<Arr<bool>>::new());
+        o_.float_buffer_cache.set(Queue::<Arr<f32>>::new());
+        o_
+    };
+    let this = &this_;
+
+    if (size == 0i32) {
+        throw("ArgumentOutOfRangeException");
+    }
+    this.size.set(size);
+
+    this_.clone()
+}

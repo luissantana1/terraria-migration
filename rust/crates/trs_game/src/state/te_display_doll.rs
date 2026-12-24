@@ -14,6 +14,17 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.Tile_Entities.TEDisplayDoll` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Tile_Entities.TEDisplayDoll") {
+        return;
+    }
+    game_difficulty_data::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    g.starting("Terraria.GameContent.Tile_Entities.TEDisplayDoll", || static_new(g));
+}
+
 /// `GameContent.Tile_Entities.TEDisplayDoll.ContainsItems` (TEDisplayDoll.cs:937).
 pub fn contains_items<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> bool {
     let mut equip: Arr<Ref<item::Object>> = this.te_display_doll_equip.get();
@@ -154,4 +165,80 @@ pub fn is_breakable<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bool 
         return !te_display_doll::contains_items(g, &result);
     }
     return true;
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.RegisterUsePose` (TEDisplayDoll.cs:86).
+#[inline]
+pub fn register_use_pose<'a>(g: &'a Gen, mut use_style: i32, mut pose: i32, mut use_percent: f32, mut use_aim: Option<f32>) {
+    let mut value: List<te_display_doll_display_doll_pose::Struct> = Default::default();
+    if !g.te_display_doll.supported_use_style_poses.get().try_get_value(&use_style, &mut value) {
+        value = List::<te_display_doll_display_doll_pose::Struct>::new();
+        g.te_display_doll.supported_use_style_poses.get().set(use_style, value.clone());
+    }
+    value.add({
+        let mut o_ = te_display_doll_display_doll_pose::Struct::default();
+        o_.pose = pose;
+        o_.item_animation_percent = use_percent;
+        o_.item_aim_radians = use_aim;
+        o_
+    });
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll..cctor` (TEDisplayDoll.cs:50).
+pub fn static_new<'a>(g: &'a Gen) {
+    g.te_display_doll.supported_use_style_poses.set(Map::<i32, List<te_display_doll_display_doll_pose::Struct>>::new());
+    g.te_display_doll.projectile_dummy.set({
+        let o_ = Ref::new(projectile::Object::default());
+        o_.owner_hit_check_distance.set(1000.0f32);
+        o_.scale.set(1.0f32);
+        o_.owner.set(255i32);
+        o_.ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+        o_.local_ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+        o_.step_speed.set(1.0f32);
+        o_.sprite_direction.set(1i32);
+        o_.penetrate.set(1i32);
+        o_.local_npc_immunity.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+        o_.max_penetrate.set(1i32);
+        o_.net_sync_skipped_for_player.set(Arr::<bool>::new(255i32));
+        o_.old_pos.set(Arr::<Vector2>::new(10i32));
+        o_.old_rot.set(Arr::<f32>::new(10i32));
+        o_.old_sprite_direction.set(Arr::<i32>::new(10i32));
+        o_.player_immune.set(Arr::<i32>::new(255i32));
+        o_.misc_text.set(Str::new(""));
+        o_.local_npc_hit_cooldown.set((-2i32));
+        o_.id_static_npc_hit_cooldown.set((-1i32));
+        o_.hostile_damage_scaling.set(g.game_difficulty_data.hostile_projectile_damage_multiplier.get());
+        o_.whip_points_for_collision.set(List::<Vector2>::new());
+        o_.direction.set(1i32);
+        o_
+    });
+    g.te_display_doll.supported_use_style_poses.get().clear();
+    te_display_doll::register_use_pose(g, 1i32, 4i32, 1.0f32, Default::default());
+    te_display_doll::register_use_pose(g, 1i32, 5i32, 0.8f32, Default::default());
+    te_display_doll::register_use_pose(g, 1i32, 6i32, 0.6f32, Default::default());
+    te_display_doll::register_use_pose(g, 1i32, 7i32, 0.4143f32, Default::default());
+    te_display_doll::register_use_pose(g, 1i32, 8i32, 0.2f32, Default::default());
+    te_display_doll::register_use_pose(g, 7i32, 4i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 3i32, 4i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 4i32, 4i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 5i32, 4i32, 0.5f32, Some((-1.5707964f32)));
+    te_display_doll::register_use_pose(g, 5i32, 5i32, 0.5f32, Some((-0.7853982f32)));
+    te_display_doll::register_use_pose(g, 5i32, 6i32, 0.5f32, Some(0.0f32));
+    te_display_doll::register_use_pose(g, 5i32, 7i32, 0.5f32, Some(0.7853981f32));
+    te_display_doll::register_use_pose(g, 5i32, 8i32, 0.5f32, Some(1.5707964f32));
+    te_display_doll::register_use_pose(g, 6i32, 4i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 2i32, 4i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 8i32, 4i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 9i32, 4i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 11i32, 4i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 12i32, 4i32, 0.75f32, Default::default());
+    te_display_doll::register_use_pose(g, 12i32, 5i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 12i32, 6i32, 0.25f32, Default::default());
+    te_display_doll::register_use_pose(g, 13i32, 4i32, 0.5f32, Some((-1.5707964f32)));
+    te_display_doll::register_use_pose(g, 13i32, 5i32, 0.5f32, Some((-0.7853982f32)));
+    te_display_doll::register_use_pose(g, 13i32, 6i32, 0.5f32, Some(0.0f32));
+    te_display_doll::register_use_pose(g, 13i32, 7i32, 0.5f32, Some(0.7853981f32));
+    te_display_doll::register_use_pose(g, 13i32, 8i32, 0.5f32, Some(1.5707964f32));
+    te_display_doll::register_use_pose(g, 14i32, 4i32, 0.5f32, Default::default());
+    te_display_doll::register_use_pose(g, 15i32, 4i32, 0.5f32, Default::default());
 }

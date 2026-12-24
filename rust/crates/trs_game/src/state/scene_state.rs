@@ -29,3 +29,27 @@ impl trs_worldgen::check::Fields for Object {
         f("solidLightDecay", &self.solid_light_decay);
     }
 }
+
+/// `SceneState..ctor` (SceneState.cs:40).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<scene_state::Object> {
+    let this_ = Ref::new(scene_state::Object::default());
+    let this = &this_;
+
+    scene_state::reset(g, this);
+
+    this_.clone()
+}
+
+/// `SceneState.Reset` (SceneState.cs:49).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<scene_state::Object>) {
+    this.air_light_decay.set(1.0f32);
+    this.solid_light_decay.set(1.0f32);
+    this.outside_weather_effect_intensity.set(1.0f32);
+    this.outside_weather_effect_intensity_backing_value.set(1.0f32);
+    this.deerclops_blizzard_smoothed_effect.set(0.0f32);
+    this.blizzard_sound_volume.set(0.0f32);
+    this.shimmer_brighten_delay.set(0.0f32);
+    this.skip_transitions.set(true);
+}

@@ -125,6 +125,19 @@ pub fn add_water<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     }
 }
 
+/// What `Terraria.Liquid` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Liquid") {
+        return;
+    }
+    g.starting("Terraria.Liquid.maxLiquidBuffer", || g.liquid.max_liquid_buffer.set(50000i32));
+    g.starting("Terraria.Liquid.maxLiquid", || g.liquid.max_liquid.set(25000i32));
+    g.starting("Terraria.Liquid.cycles", || g.liquid.cycles.set(10i32));
+    g.starting("Terraria.Liquid.curMaxLiquid", || g.liquid.cur_max_liquid.set(0i32));
+    g.starting("Terraria.Liquid._netChangeSet", || g.liquid.net_change_set.set(Set::<i32>::new()));
+    g.starting("Terraria.Liquid._swapNetChangeSet", || g.liquid.swap_net_change_set.set(Set::<i32>::new()));
+}
+
 /// `Liquid.NetSendLiquid` (Liquid.cs:57).
 #[inline]
 pub fn net_send_liquid<'a>(g: &'a Gen, mut x: i32, mut y: i32) {

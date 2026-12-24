@@ -11,3 +11,33 @@ impl Statics {
         f("Terraria.GameContent.LeashedEntities.CrawlingFlyLeashedCritter.Prototype", &self.prototype);
     }
 }
+
+/// What `Terraria.GameContent.LeashedEntities.CrawlingFlyLeashedCritter` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.LeashedEntities.CrawlingFlyLeashedCritter") {
+        return;
+    }
+    g.starting("Terraria.GameContent.LeashedEntities.CrawlingFlyLeashedCritter.Prototype", || {
+        g.crawling_fly_leashed_critter.prototype.set(crawling_fly_leashed_critter::new(g))
+    });
+}
+
+/// `GameContent.LeashedEntities.CrawlingFlyLeashedCritter..ctor` (CrawlingFlyLeashedCritter.cs:7).
+pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    flyer_leashed_critter::init(g, this);
+    this.flyer_leashed_critter_has_ground_bias.set(true);
+}
+
+/// `GameContent.LeashedEntities.CrawlingFlyLeashedCritter..ctor` (CrawlingFlyLeashedCritter.cs:7).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(leashed_entity::Object::default());
+        o_.kind.set(leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER);
+        o_.leashed_critter_scale.set(1.0f32);
+        o_.leashed_critter_draw_bubble.set(true);
+        o_
+    };
+    init(g, &o_);
+    o_
+}

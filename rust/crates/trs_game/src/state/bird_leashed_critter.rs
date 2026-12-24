@@ -11,3 +11,39 @@ impl Statics {
         f("Terraria.GameContent.LeashedEntities.BirdLeashedCritter.Prototype", &self.prototype);
     }
 }
+
+/// What `Terraria.GameContent.LeashedEntities.BirdLeashedCritter` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.LeashedEntities.BirdLeashedCritter") {
+        return;
+    }
+    g.starting("Terraria.GameContent.LeashedEntities.BirdLeashedCritter.Prototype", || g.bird_leashed_critter.prototype.set(bird_leashed_critter::new(g)));
+}
+
+/// `GameContent.LeashedEntities.BirdLeashedCritter..ctor` (BirdLeashedCritter.cs:7).
+pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    flyer_leashed_critter::init(g, this);
+    this.leashed_critter_anchor_style.set(2i32);
+    this.flyer_leashed_critter_min_wait_time.set(120i32);
+    this.flyer_leashed_critter_max_wait_time.set(420i32);
+    this.flyer_leashed_critter_max_fly_speed.set(1.2f32);
+    this.flyer_leashed_critter_acceleration.set(0.1f32);
+    this.flyer_leashed_critter_rotation_scalar.set(0.25f32);
+    this.flyer_leashed_critter_brake_duration.set(10i32);
+    this.flyer_leashed_critter_hover_amplitude.set(3.0f32);
+    this.flyer_leashed_critter_hover_period.set(0.005f32);
+}
+
+/// `GameContent.LeashedEntities.BirdLeashedCritter..ctor` (BirdLeashedCritter.cs:7).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(leashed_entity::Object::default());
+        o_.kind.set(leashed_entity::KIND_BIRD_LEASHED_CRITTER);
+        o_.leashed_critter_scale.set(1.0f32);
+        o_.leashed_critter_draw_bubble.set(true);
+        o_
+    };
+    init(g, &o_);
+    o_
+}

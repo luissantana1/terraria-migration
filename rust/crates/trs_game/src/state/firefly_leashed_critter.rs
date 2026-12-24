@@ -11,3 +11,23 @@ impl Statics {
         f("Terraria.GameContent.LeashedEntities.FireflyLeashedCritter.Prototype", &self.prototype);
     }
 }
+
+/// What `Terraria.GameContent.LeashedEntities.FireflyLeashedCritter` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.LeashedEntities.FireflyLeashedCritter") {
+        return;
+    }
+    g.starting("Terraria.GameContent.LeashedEntities.FireflyLeashedCritter.Prototype", || {
+        g.firefly_leashed_critter.prototype.set({
+            let n_ = {
+                let o_ = Ref::new(leashed_entity::Object::default());
+                o_.kind.set(leashed_entity::KIND_FIREFLY_LEASHED_CRITTER);
+                o_.leashed_critter_scale.set(1.0f32);
+                o_.leashed_critter_draw_bubble.set(true);
+                o_
+            };
+            flyer_leashed_critter::init(g, &n_);
+            n_
+        })
+    });
+}

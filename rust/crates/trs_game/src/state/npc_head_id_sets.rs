@@ -15,3 +15,27 @@ impl Statics {
         f("Terraria.ID.NPCHeadID+Sets.HeadListOrder", &self.head_list_order);
     }
 }
+
+/// What `Terraria.ID.NPCHeadID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.NPCHeadID+Sets") {
+        return;
+    }
+    npc_head_id::class_start(g);
+    g.starting("Terraria.ID.NPCHeadID+Sets.Factory", || g.npc_head_id_sets.factory.set(set_factory::new(g, g.npc_head_id.count.get())));
+    g.starting("Terraria.ID.NPCHeadID+Sets.CannotBeDrawnInHousingUI", || {
+        g.npc_head_id_sets.cannot_be_drawn_in_housing_ui.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npc_head_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![21i32, 80i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCHeadID+Sets.HeadListOrder", || {
+        g.npc_head_id_sets.head_list_order.set(Arr::<i32>::from_vec(vec![
+            0i32, 1i32, 72i32, 2i32, 63i32, 4i32, 59i32, 3i32, 64i32, 6i32, 74i32, 20i32, 69i32, 5i32, 73i32, 22i32, 55i32, 14i32, 60i32, 17i32, 65i32, 25i32,
+            61i32, 26i32, 56i32, 18i32, 78i32, 15i32, 77i32, 24i32, 79i32, 7i32, 57i32, 8i32, 62i32, 9i32, 75i32, 23i32, 70i32, 10i32, 71i32, 12i32, 76i32,
+            19i32, 66i32, 13i32, 68i32, 16i32, 58i32, 11i32, 67i32, 21i32, 80i32, 45i32, 54i32, 39i32, 40i32, 41i32, 42i32, 43i32, 44i32, 27i32, 28i32, 29i32,
+            30i32, 31i32, 32i32, 33i32, 34i32, 35i32, 36i32, 37i32, 38i32, 46i32, 49i32, 51i32, 48i32, 53i32, 52i32, 47i32, 50i32,
+        ]))
+    });
+}

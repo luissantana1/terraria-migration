@@ -13,3 +13,13 @@ impl Statics {
         f("Terraria.GameContent.Achievements.ProgressionEventCondition._listeners", &self.listeners);
     }
 }
+
+/// What `Terraria.GameContent.Achievements.ProgressionEventCondition` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Achievements.ProgressionEventCondition") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Achievements.ProgressionEventCondition._listeners", || {
+        g.progression_event_condition.listeners.set(Map::<i32, List<Ref<achievement_condition::Object>>>::new())
+    });
+}

@@ -13,3 +13,26 @@ impl Statics {
         f("Terraria.ID.TileID+Sets+ForAdvancedCollision.ForSandshark", &self.for_sandshark);
     }
 }
+
+/// What `Terraria.ID.TileID+Sets+ForAdvancedCollision` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.TileID+Sets+ForAdvancedCollision") {
+        return;
+    }
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+ForAdvancedCollision.ForSandshark", || {
+        g.tile_id_sets_for_advanced_collision.for_sandshark.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![397i32, 398i32, 402i32, 399i32, 396i32, 400i32, 403i32, 401i32, 53i32, 112i32, 116i32, 234i32, 407i32, 404i32]),
+        ))
+    });
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+ForAdvancedCollision.ClosedDoors", || {
+        g.tile_id_sets_for_advanced_collision.closed_doors.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![10i32, 388i32]),
+        ))
+    });
+}

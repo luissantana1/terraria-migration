@@ -68,3 +68,47 @@ impl Statics {
         f("Terraria.Recipe.TileUsedInRecipes", &self.tile_used_in_recipes);
     }
 }
+
+/// What `Terraria.Recipe` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Recipe") {
+        return;
+    }
+    g.starting("Terraria.Recipe.maxRequirements", || g.recipe.max_requirements.set(15i32));
+    g.starting("Terraria.Recipe.maxRecipes", || g.recipe.max_recipes.set(3700i32));
+    tile_id::class_start(g);
+    g.starting("Terraria.Recipe.TileUsedInRecipes", || g.recipe.tile_used_in_recipes.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Recipe.TileCountsAs", || g.recipe.tile_counts_as.set(Arr::<List<i32>>::new((g.tile_id.count.get() as i32))));
+    ammo_id::class_start(g);
+    item::class_start(g);
+    g.starting("Terraria.Recipe.currentRecipe", || g.recipe.current_recipe.set(recipe::new(g)));
+    g.starting("Terraria.Recipe._ownedItems", || g.recipe.owned_items.set(Map::<i32, i32>::new()));
+    g.starting("Terraria.Recipe._recipeChests", || g.recipe.recipe_chests.set(List::<Ref<chest::Object>>::new()));
+}
+
+/// `Recipe..ctor` (Recipe.cs:187).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<recipe::Object> {
+    let this_ = {
+        let o_ = Ref::new(recipe::Object::default());
+        o_.create_item.set(item::new(g));
+        o_.required_item.set(Arr::<Ref<item::Object>>::new(g.recipe.max_requirements.get()));
+        o_.required_tile.set((-1i32));
+        o_.accepted_groups.set(Arr::<i32>::new(g.recipe.max_requirements.get()));
+        o_.required_item_quick_lookup.set(Arr::<recipe_required_item_entry::Struct>::new(g.recipe.max_requirements.get()));
+        o_
+    };
+    let this = &this_;
+
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.recipe.max_requirements.get()) {
+            this.required_item.get().at((i) as usize).set(item::new(g));
+            unsafe { this.accepted_groups.r() }.at((i) as usize).set((-1i32));
+            i += 1;
+        }
+    }
+
+    this_.clone()
+}

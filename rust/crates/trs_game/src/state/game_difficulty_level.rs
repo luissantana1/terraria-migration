@@ -19,3 +19,15 @@ impl Statics {
         f("Terraria.DataStructures.GameDifficultyLevel.Master", &self.master);
     }
 }
+
+/// What `Terraria.DataStructures.GameDifficultyLevel` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.GameDifficultyLevel") {
+        return;
+    }
+    g.starting("Terraria.DataStructures.GameDifficultyLevel.Journey", || g.game_difficulty_level.journey.set(0.5f32));
+    g.starting("Terraria.DataStructures.GameDifficultyLevel.Classic", || g.game_difficulty_level.classic.set(1.0f32));
+    g.starting("Terraria.DataStructures.GameDifficultyLevel.Expert", || g.game_difficulty_level.expert.set(2.0f32));
+    g.starting("Terraria.DataStructures.GameDifficultyLevel.Master", || g.game_difficulty_level.master.set(3.0f32));
+    g.starting("Terraria.DataStructures.GameDifficultyLevel.Legendary", || g.game_difficulty_level.legendary.set(4.0f32));
+}

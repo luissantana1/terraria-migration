@@ -15,3 +15,60 @@ impl Statics {
         f("Terraria.ID.CloudID+Sets.RareClouds_Normal", &self.rare_clouds_normal);
     }
 }
+
+/// What `Terraria.ID.CloudID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.CloudID+Sets") {
+        return;
+    }
+    cloud_id::class_start(g);
+    g.starting("Terraria.ID.CloudID+Sets.Factory", || g.cloud_id_sets.factory.set(set_factory::new(g, g.cloud_id.count.get())));
+    g.starting("Terraria.ID.CloudID+Sets.RareClouds_Normal", || {
+        g.cloud_id_sets.rare_clouds_normal.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(22i32);
+            o_.add(23i32);
+            o_.add(24i32);
+            o_.add(25i32);
+            o_.add(26i32);
+            o_.add(27i32);
+            o_.add(28i32);
+            o_.add(29i32);
+            o_.add(30i32);
+            o_.add(31i32);
+            o_.add(32i32);
+            o_.add(33i32);
+            o_.add(34i32);
+            o_.add(35i32);
+            o_.add(36i32);
+            o_.add(37i32);
+            o_.add(38i32);
+            o_.add(39i32);
+            o_.add(40i32);
+            o_.add(41i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.CloudID+Sets.RareClouds_Celebration", || {
+        g.cloud_id_sets.rare_clouds_celebration.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(22i32);
+            o_.add(23i32);
+            o_.add(24i32);
+            o_.add(25i32);
+            o_.add(26i32);
+            o_.add(27i32);
+            o_.add(28i32);
+            o_.add(29i32);
+            o_.add(30i32);
+            o_.add(31i32);
+            o_.add(32i32);
+            o_.add(33i32);
+            o_.add(34i32);
+            o_.add(35i32);
+            o_.add(36i32);
+            o_.add(41i32);
+            o_
+        })
+    });
+}

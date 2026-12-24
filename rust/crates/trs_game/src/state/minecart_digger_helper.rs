@@ -18,3 +18,13 @@ impl Statics {
         f("Terraria.GameContent.MinecartDiggerHelper.Instance", &self.instance);
     }
 }
+
+/// What `Terraria.GameContent.MinecartDiggerHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.MinecartDiggerHelper") {
+        return;
+    }
+    g.starting("Terraria.GameContent.MinecartDiggerHelper.Instance", || {
+        g.minecart_digger_helper.instance.set(Ref::new(minecart_digger_helper::Object::default()))
+    });
+}

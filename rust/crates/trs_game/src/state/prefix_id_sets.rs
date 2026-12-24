@@ -13,3 +13,21 @@ impl Statics {
         f("Terraria.ID.PrefixID+Sets.ReducedNaturalChance", &self.reduced_natural_chance);
     }
 }
+
+/// What `Terraria.ID.PrefixID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.PrefixID+Sets") {
+        return;
+    }
+    prefix_id::class_start(g);
+    g.starting("Terraria.ID.PrefixID+Sets.Factory", || g.prefix_id_sets.factory.set(set_factory::new(g, g.prefix_id.count.get())));
+    g.starting("Terraria.ID.PrefixID+Sets.ReducedNaturalChance", || {
+        g.prefix_id_sets.reduced_natural_chance.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.prefix_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                7i32, 8i32, 9i32, 10i32, 11i32, 22i32, 23i32, 24i32, 29i32, 30i32, 31i32, 39i32, 40i32, 56i32, 41i32, 47i32, 48i32, 49i32,
+            ]),
+        ))
+    });
+}

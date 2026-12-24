@@ -111,3 +111,1968 @@ impl Statics {
         f("Terraria.ID.ProjectileID+Sets.YoyosTopSpeed", &self.yoyos_top_speed);
     }
 }
+
+/// What `Terraria.ID.ProjectileID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ProjectileID+Sets") {
+        return;
+    }
+    projectile_id::class_start(g);
+    g.starting("Terraria.ID.ProjectileID+Sets.Factory", || g.projectile_id_sets.factory.set(set_factory::new(g, (g.projectile_id.count.get() as i32))));
+    main::class_start(g);
+    utils::class_start(g);
+    g.starting("Terraria.ID.ProjectileID+Sets.CharacterPreviewAnimations", || {
+        g.projectile_id_sets.character_preview_animations.set(crate::given::custom_set(
+            &g.projectile_id_sets.factory.get(),
+            {
+                let o_ = Ref::new(settings_for_character_preview::Object::default());
+                o_.sprite_direction.set(1i32);
+                o_
+            },
+            vec![
+                (
+                    (111i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::when_not_selected(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 6i32, 4i32, false),
+                                6.0f32,
+                                0.0f32,
+                            ),
+                            Some(0i32),
+                            Some(0i32),
+                            Default::default(),
+                            Default::default(),
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (112i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::when_not_selected(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 3i32, 5i32, false),
+                                6.0f32,
+                                0.0f32,
+                            ),
+                            Some(0i32),
+                            Some(0i32),
+                            Default::default(),
+                            Default::default(),
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (127i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 5i32, 4i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-6.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (175i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 2i32, 8i32, false),
+                                Some(0i32),
+                                Some(2i32),
+                                Some(10i32),
+                                Default::default(),
+                            ),
+                            (-4.0f32),
+                            (-6.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (197i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 0i32, 4i32, false),
+                            (-8.0f32),
+                            (-4.0f32),
+                        ),
+                        Fun::Method(
+                            "delegate_methods_character_preview::float_and_spin_when_walking",
+                            Rc::new(delegate_methods_character_preview::float_and_spin_when_walking),
+                        ),
+                    ),
+                ),
+                (
+                    (198i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &settings_for_character_preview::when_not_selected(
+                                    g,
+                                    &projectile_id_sets::simple_loop(g, 0i32, 4i32, 4i32, false),
+                                    Some(0i32),
+                                    Some(4i32),
+                                    Some(4i32),
+                                    Default::default(),
+                                ),
+                                (-8.0f32),
+                                (-20.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (199i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 8i32, 6i32, false),
+                                Some(0i32),
+                                Some(8i32),
+                                Some(6i32),
+                                Default::default(),
+                            ),
+                            (-2.0f32),
+                            (-18.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (200i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 6i32, 5i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-2.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (208i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &settings_for_character_preview::when_not_selected(
+                                    g,
+                                    &projectile_id_sets::simple_loop(g, 1i32, 4i32, 5i32, false),
+                                    Some(1i32),
+                                    Some(4i32),
+                                    Some(7i32),
+                                    Default::default(),
+                                ),
+                                (-2.0f32),
+                                (-12.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (209i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 2i32, 10i32, 5i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            6.0f32,
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (210i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 1i32, 6i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            4.0f32,
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (236i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 2i32, 7i32, 5i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-16.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (268i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 6i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            4.0f32,
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (269i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 4i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            0.0f32,
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (313i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 4i32, 5i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-6.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (314i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 1i32, 6i32, 5i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-4.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (319i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 2i32, 4i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-14.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (324i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 2i32, 4i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-4.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (334i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 2i32, 5i32, 5i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-10.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (353i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 2i32, 8i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            4.0f32,
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (380i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 4i32, 6i32, false),
+                                (-10.0f32),
+                                (-20.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (398i16) as usize,
+                    settings_for_character_preview::with_offset_f32_f32(
+                        g,
+                        &settings_for_character_preview::when_not_selected(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 1i32, 6i32, 6i32, false),
+                            Some(0i32),
+                            Some(0i32),
+                            Default::default(),
+                            Default::default(),
+                        ),
+                        6.0f32,
+                        0.0f32,
+                    ),
+                ),
+                (
+                    (499i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 2i32, 6i32, 7i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-18.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (653i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 0i32, 4i32, false),
+                            (-2.0f32),
+                            0.0f32,
+                        ),
+                        Fun::Method("delegate_methods_character_preview::companion_cube_pet", Rc::new(delegate_methods_character_preview::companion_cube_pet)),
+                    ),
+                ),
+                (
+                    (703i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 4i32, 4i32, false),
+                                Some(0i32),
+                                Some(4i32),
+                                Some(4i32),
+                                Default::default(),
+                            ),
+                            4.0f32,
+                            (-10.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (701i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 3i32, 6i32, false),
+                                Some(0i32),
+                                Some(3i32),
+                                Some(6i32),
+                                Default::default(),
+                            ),
+                            (-2.0f32),
+                            (-18.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (764i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 0i32, 4i32, false),
+                            2.0f32,
+                            (-18.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::etsy_pet", Rc::new(delegate_methods_character_preview::etsy_pet)),
+                    ),
+                ),
+                (
+                    (765i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 2i32, 4i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-4.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (774i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 4i32, 4i32, 6i32, false),
+                                (-14.0f32),
+                                (-24.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (825i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 14i32, 6i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-6.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (821i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 13i32, 6i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            0.0f32,
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (815i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &settings_for_character_preview::when_not_selected(
+                                    g,
+                                    &projectile_id_sets::simple_loop(g, 0i32, 6i32, 6i32, false),
+                                    Some(0i32),
+                                    Some(6i32),
+                                    Some(6i32),
+                                    Default::default(),
+                                ),
+                                (-20.0f32),
+                                (-30.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (816i16) as usize,
+                    settings_for_character_preview::with_sprite_direction(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 4i32, 7i32, 6i32, false),
+                                Some(0i32),
+                                Some(0i32),
+                                Default::default(),
+                                Default::default(),
+                            ),
+                            (-10.0f32),
+                            0.0f32,
+                        ),
+                        (-1i32),
+                    ),
+                ),
+                (
+                    (817i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::with_sprite_direction(g, &projectile_id_sets::simple_loop(g, 0i32, 3i32, 6i32, true), (-1i32)),
+                            (-6.0f32),
+                            (-12.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (854i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 4i32, 6i32, false),
+                                6.0f32,
+                                0.0f32,
+                            ),
+                            (-1i32),
+                        ),
+                        Some(4i32),
+                        Some(9i32),
+                        Some(4i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (858i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                                (-6.0f32),
+                                0.0f32,
+                            ),
+                            (-1i32),
+                        ),
+                        Some(2i32),
+                        Some(8i32),
+                        Some(4i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (859i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                                4.0f32,
+                                0.0f32,
+                            ),
+                            (-1i32),
+                        ),
+                        Some(5i32),
+                        Some(13i32),
+                        Some(3i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (860i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                                2.0f32,
+                                0.0f32,
+                            ),
+                            (-1i32),
+                        ),
+                        Some(5i32),
+                        Some(1i32),
+                        Default::default(),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (875i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                                4.0f32,
+                                0.0f32,
+                            ),
+                            (-1i32),
+                        ),
+                        Some(0i32),
+                        Some(7i32),
+                        Some(4i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (881i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::when_selected(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                            Some(1i32),
+                            Some(5i32),
+                            Some(6i32),
+                            Default::default(),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::slime_pet", Rc::new(delegate_methods_character_preview::slime_pet)),
+                    ),
+                ),
+                (
+                    (882i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 6i32, 5i32, false),
+                            4.0f32,
+                            (-16.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (883i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                            2.0f32,
+                            (-8.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::worm_pet", Rc::new(delegate_methods_character_preview::worm_pet)),
+                    ),
+                ),
+                (
+                    (884i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                        Some(2i32),
+                        Some(7i32),
+                        Some(5i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (885i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 5i32, 5i32, false),
+                            4.0f32,
+                            (-16.0f32),
+                        ),
+                        Fun::Method(
+                            "delegate_methods_character_preview::float_and_spin_when_walking",
+                            Rc::new(delegate_methods_character_preview::float_and_spin_when_walking),
+                        ),
+                    ),
+                ),
+                (
+                    (886i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 8i32, 4i32, false),
+                                4.0f32,
+                                (-16.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (887i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                            2.0f32,
+                            (-8.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::worm_pet", Rc::new(delegate_methods_character_preview::worm_pet)),
+                    ),
+                ),
+                (
+                    (888i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 6i32, 5i32, false),
+                            4.0f32,
+                            (-16.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (889i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 5i32, 5i32, false),
+                            4.0f32,
+                            (-16.0f32),
+                        ),
+                        Fun::Method(
+                            "delegate_methods_character_preview::float_and_spin_when_walking",
+                            Rc::new(delegate_methods_character_preview::float_and_spin_when_walking),
+                        ),
+                    ),
+                ),
+                (
+                    (890i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(g, &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false), 2.0f32, 0.0f32),
+                        Some(2i32),
+                        Some(6i32),
+                        Some(5i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (892i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 6i32, 6i32, false),
+                                (-4.0f32),
+                                (-12.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (893i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                            0.0f32,
+                            (-8.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::worm_pet", Rc::new(delegate_methods_character_preview::worm_pet)),
+                    ),
+                ),
+                (
+                    (894i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 8i32, 4i32, false),
+                                (-2.0f32),
+                                (-12.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (897i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(g, &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false), 2.0f32, 0.0f32),
+                        Some(2i32),
+                        Some(6i32),
+                        Some(5i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (898i16) as usize,
+                    settings_for_character_preview::with_offset_f32_f32(
+                        g,
+                        &projectile_id_sets::simple_loop(g, 0i32, 16i32, 5i32, false),
+                        (-2.0f32),
+                        (-16.0f32),
+                    ),
+                ),
+                (
+                    (899i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(g, &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false), 2.0f32, 0.0f32),
+                        Some(2i32),
+                        Some(7i32),
+                        Some(4i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (900i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(g, &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false), 6.0f32, 0.0f32),
+                        Some(2i32),
+                        Some(7i32),
+                        Some(4i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (901i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 5i32, 4i32, false),
+                                (-2.0f32),
+                                (-12.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (934i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::when_selected(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                            Some(1i32),
+                            Some(5i32),
+                            Some(5i32),
+                            Default::default(),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::slime_pet", Rc::new(delegate_methods_character_preview::slime_pet)),
+                    ),
+                ),
+                (
+                    (956i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::when_selected(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                                0.0f32,
+                                0.0f32,
+                            ),
+                            Some(1i32),
+                            Some(8i32),
+                            Some(4i32),
+                            Default::default(),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::bernie_pet", Rc::new(delegate_methods_character_preview::bernie_pet)),
+                    ),
+                ),
+                (
+                    (957i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 24i32, 3i32, false),
+                            0.0f32,
+                            (-14.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (958i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                            (-2.0f32),
+                            0.0f32,
+                        ),
+                        Some(5i32),
+                        Some(8i32),
+                        Some(4i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (959i16) as usize,
+                    settings_for_character_preview::with_offset_f32_f32(
+                        g,
+                        &settings_for_character_preview::when_selected(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                            Some(1i32),
+                            Some(7i32),
+                            Some(4i32),
+                            Default::default(),
+                        ),
+                        4.0f32,
+                        0.0f32,
+                    ),
+                ),
+                (
+                    (960i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(g, &projectile_id_sets::simple_loop(g, 0i32, 4i32, 4i32, false), 4.0f32, 0.0f32),
+                        Some(5i32),
+                        Some(7i32),
+                        Some(4i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (994i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(g, &projectile_id_sets::simple_loop(g, 0i32, 4i32, 5i32, false), 2.0f32, 0.0f32),
+                        Some(5i32),
+                        Some(7i32),
+                        Some(5i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (998i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                                6.0f32,
+                                0.0f32,
+                            ),
+                            (-1i32),
+                        ),
+                        Some(0i32),
+                        Some(6i32),
+                        Some(5i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (1003i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                                2.0f32,
+                                0.0f32,
+                            ),
+                            (-1i32),
+                        ),
+                        Some(2i32),
+                        Some(9i32),
+                        Some(4i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (1004i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                                (-2.0f32),
+                                0.0f32,
+                            ),
+                            (-1i32),
+                        ),
+                        Some(2i32),
+                        Some(7i32),
+                        Some(4i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (1018i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(g, &projectile_id_sets::simple_loop(g, 0i32, 0i32, 4i32, false), 8.0f32, 0.0f32),
+                        Fun::Method("delegate_methods_character_preview::companion_cube_pet", Rc::new(delegate_methods_character_preview::companion_cube_pet)),
+                    ),
+                ),
+                (
+                    (1027i16) as usize,
+                    settings_for_character_preview::when_selected(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                                (-2.0f32),
+                                0.0f32,
+                            ),
+                            (-1i32),
+                        ),
+                        Some(0i32),
+                        Some(4i32),
+                        Some(5i32),
+                        Default::default(),
+                    ),
+                ),
+                (
+                    (1046i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_sprite_direction(
+                            g,
+                            &settings_for_character_preview::with_offset_f32_f32(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 6i32, 4i32, 6i32, false),
+                                (-14.0f32),
+                                (-24.0f32),
+                            ),
+                            (-1i32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (1050i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &settings_for_character_preview::when_not_selected(
+                                g,
+                                &projectile_id_sets::simple_loop(g, 0i32, 4i32, 5i32, false),
+                                Some(0i32),
+                                Some(4i32),
+                                Some(5i32),
+                                Default::default(),
+                            ),
+                            2.0f32,
+                            (-14.0f32),
+                        ),
+                        Fun::Method("delegate_methods_character_preview::float", Rc::new(delegate_methods_character_preview::float)),
+                    ),
+                ),
+                (
+                    (1056i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 0i32, 4i32, false),
+                            (-4.0f32),
+                            0.0f32,
+                        ),
+                        Fun::Method("delegate_methods_character_preview::spin_when_walking", Rc::new(delegate_methods_character_preview::spin_when_walking)),
+                    ),
+                ),
+                (
+                    (1090i16) as usize,
+                    settings_for_character_preview::with_code(
+                        g,
+                        &settings_for_character_preview::with_offset_f32_f32(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 0i32, 4i32, false),
+                            (-4.0f32),
+                            0.0f32,
+                        ),
+                        Fun::Method("delegate_methods_character_preview::spin_when_walking", Rc::new(delegate_methods_character_preview::spin_when_walking)),
+                    ),
+                ),
+                (
+                    (1095i16) as usize,
+                    settings_for_character_preview::with_offset_f32_f32(
+                        g,
+                        &settings_for_character_preview::when_selected(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                            Some(1i32),
+                            Some(7i32),
+                            Some(4i32),
+                            Default::default(),
+                        ),
+                        4.0f32,
+                        0.0f32,
+                    ),
+                ),
+                (
+                    (1096i16) as usize,
+                    settings_for_character_preview::with_offset_f32_f32(
+                        g,
+                        &settings_for_character_preview::when_selected(
+                            g,
+                            &projectile_id_sets::simple_loop(g, 0i32, 1i32, 4i32, false),
+                            Some(1i32),
+                            Some(7i32),
+                            Some(4i32),
+                            Default::default(),
+                        ),
+                        4.0f32,
+                        0.0f32,
+                    ),
+                ),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.DespawnItemIcon", || {
+        g.projectile_id_sets.despawn_item_icon.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                163i32, 931i32, 310i32, 1614i32, 1008i32, 5377i32, 1009i32, 5378i32, 1010i32, 5379i32, 1011i32, 5380i32, 50i32, 282i32, 53i32, 286i32, 473i32,
+                3002i32, 515i32, 3112i32, 870i32, 4776i32, 1089i32, 5643i32, 308i32, 1572i32, 377i32, 2366i32, 641i32, 3569i32, 643i32, 3571i32, 663i32,
+                3818i32, 665i32, 3819i32, 667i32, 3820i32, 677i32, 3824i32, 678i32, 3825i32, 679i32, 3826i32, 688i32, 3829i32, 689i32, 3830i32, 690i32,
+                3831i32, 691i32, 3832i32, 692i32, 3833i32, 693i32, 3834i32, 966i32, 5119i32, 1025i32, 5463i32, 238i32, 1244i32, 237i32, 1244i32, 244i32,
+                1256i32, 243i32, 1256i32, 155i32, 859i32, 482i32, 3014i32, 24i32, 161i32, 250i32, 1260i32, 251i32, 1260i32, 721i32, 3989i32, 739i32, 4242i32,
+                740i32, 4243i32, 741i32, 4244i32, 742i32, 4245i32, 743i32, 4246i32, 744i32, 4247i32, 745i32, 4248i32, 746i32, 4249i32, 747i32, 4250i32, 748i32,
+                4251i32, 749i32, 4252i32, 750i32, 4253i32, 751i32, 4254i32, 752i32, 4255i32, 28i32, 166i32, 37i32, 235i32, 196i32, 1168i32, 516i32, 3115i32,
+                519i32, 3196i32, 773i32, 4423i32, 903i32, 4824i32, 904i32, 4825i32, 905i32, 4826i32, 906i32, 4827i32, 910i32, 4908i32, 911i32, 4909i32,
+                1077i32, 5542i32, 1086i32, 5594i32, 1087i32, 5595i32, 29i32, 167i32, 470i32, 2896i32, 637i32, 3547i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.DespawnItemGivesItemBack", || {
+        g.projectile_id_sets.despawn_item_gives_item_back.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                50i32, 53i32, 473i32, 515i32, 870i32, 1089i32, 28i32, 37i32, 516i32, 519i32, 773i32, 903i32, 904i32, 905i32, 906i32, 910i32, 911i32, 1077i32,
+                1086i32, 1087i32, 29i32, 470i32, 637i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.DontApplyParryDamageBuff", || {
+        g.projectile_id_sets.dont_apply_parry_damage_buff.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![524i32, 321i32, 181i32, 566i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.DisplayDollDrawUseStyle", || {
+        g.projectile_id_sets.display_doll_draw_use_style.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                301i32, 5i32, 933i32, 5i32, 1100i32, 5i32, 6i32, 5i32, 19i32, 5i32, 33i32, 5i32, 52i32, 5i32, 106i32, 5i32, 113i32, 5i32, 182i32, 5i32, 272i32,
+                5i32, 320i32, 5i32, 333i32, 5i32, 383i32, 5i32, 866i32, 5i32, 867i32, 5i32, 902i32, 5i32, 1000i32, 5i32, 1052i32, 5i32, 491i32, 5i32, 273i32,
+                5i32, 481i32, 5i32, 636i32, 5i32, 3i32, 5i32, 21i32, 5i32, 48i32, 5i32, 54i32, 5i32, 69i32, 5i32, 70i32, 5i32, 621i32, 5i32, 93i32, 5i32,
+                166i32, 5i32, 304i32, 5i32, 318i32, 5i32, 330i32, 5i32, 370i32, 5i32, 371i32, 5i32, 497i32, 5i32, 510i32, 5i32, 520i32, 5i32, 599i32, 5i32,
+                861i32, 5i32, 868i32, 5i32, 869i32, 5i32, 936i32, 5i32, 996i32, 5i32, 1085i32, 5i32, 507i32, 5i32, 598i32, 5i32, 28i32, 5i32, 29i32, 5i32,
+                37i32, 5i32, 470i32, 5i32, 516i32, 5i32, 519i32, 5i32, 637i32, 5i32, 773i32, 5i32, 903i32, 5i32, 904i32, 5i32, 905i32, 5i32, 906i32, 5i32,
+                910i32, 5i32, 911i32, 5i32, 1077i32, 5i32, 1086i32, 5i32, 1087i32, 5i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.BreaksFromToyBreaker", || {
+        g.projectile_id_sets.breaks_from_toy_breaker.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                1020i32, 1105i32, 861i32, 155i32, 855i32, 50i32, 53i32, 515i32, 473i32, 1089i32, 870i32, 721i32, 739i32, 740i32, 741i32, 742i32, 743i32,
+                744i32, 745i32, 746i32, 747i32, 748i32, 749i32, 750i32, 751i32, 752i32, 844i32, 766i32, 767i32, 822i32, 824i32, 839i32, 840i32, 846i32, 843i32,
+                828i32, 829i32, 845i32, 827i32, 826i32, 768i32, 769i32, 838i32, 830i32, 850i32, 853i32, 852i32, 823i32, 771i32, 770i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.IsAGravestone", || {
+        g.projectile_id_sets.is_a_gravestone.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![202i32, 201i32, 204i32, 43i32, 203i32, 205i32, 527i32, 528i32, 529i32, 530i32, 531i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.CopiesOwnerAttackCDToLocalImmunityOnSpawn", || {
+        g.projectile_id_sets.copies_owner_attack_cd_to_local_immunity_on_spawn.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                1059i32, 1060i32, 1061i32, 1062i32, 1063i32, 1064i32, 1065i32, 1066i32, 1067i32, 1068i32, 1069i32, 1070i32, 1071i32, 1072i32, 1075i32, 1076i32,
+                1101i32, 1102i32, 1074i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.IsAPhaseblade", || {
+        g.projectile_id_sets.is_a_phaseblade.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                1059i32, 1060i32, 1061i32, 1062i32, 1063i32, 1064i32, 1065i32, 1066i32, 1067i32, 1068i32, 1069i32, 1070i32, 1071i32, 1072i32, 1075i32, 1076i32,
+                1101i32, 1102i32, 1074i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.IsAWhip", || {
+        g.projectile_id_sets.is_a_whip.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                847i32, 841i32, 848i32, 849i32, 912i32, 913i32, 914i32, 915i32, 952i32, 1028i32, 1029i32, 1030i32, 1031i32, 1032i32, 1033i32, 1034i32, 1035i32,
+                1104i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.SummonTagDamageMultiplier", || {
+        g.projectile_id_sets.summon_tag_damage_multiplier.set(set_factory::create_float_set(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            1.0f32,
+            Arr::<f32>::from_vec(vec![864.0f32, 0.669f32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.AllowsContactDamageFromJellyfish", || {
+        g.projectile_id_sets.allows_contact_damage_from_jellyfish.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![972i32, 982i32, 984i32, 997i32, 1043i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.ImmediatelyUpdatesNPCBuffFlags", || {
+        g.projectile_id_sets.immediately_updates_npc_buff_flags.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![636i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.IsAnNPCAttachedExplosive", || {
+        g.projectile_id_sets.is_an_npc_attached_explosive.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![636i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.WindPhysicsImmunity", || {
+        g.projectile_id_sets.wind_physics_immunity.set(crate::given::custom_set(
+            &g.projectile_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((20i16) as usize, Some(true)),
+                ((27i16) as usize, Some(true)),
+                ((83i16) as usize, Some(true)),
+                ((84i16) as usize, Some(true)),
+                ((88i16) as usize, Some(true)),
+                ((100i16) as usize, Some(true)),
+                ((359i16) as usize, Some(true)),
+                ((119i16) as usize, Some(true)),
+                ((121i16) as usize, Some(true)),
+                ((122i16) as usize, Some(true)),
+                ((123i16) as usize, Some(true)),
+                ((124i16) as usize, Some(true)),
+                ((125i16) as usize, Some(true)),
+                ((126i16) as usize, Some(true)),
+                ((309i16) as usize, Some(true)),
+                ((128i16) as usize, Some(true)),
+                ((129i16) as usize, Some(true)),
+                ((257i16) as usize, Some(true)),
+                ((258i16) as usize, Some(true)),
+                ((259i16) as usize, Some(true)),
+                ((299i16) as usize, Some(true)),
+                ((496i16) as usize, Some(true)),
+                ((302i16) as usize, Some(true)),
+                ((306i16) as usize, Some(true)),
+                ((337i16) as usize, Some(true)),
+                ((344i16) as usize, Some(true)),
+                ((343i16) as usize, Some(true)),
+                ((342i16) as usize, Some(true)),
+                ((348i16) as usize, Some(true)),
+                ((349i16) as usize, Some(true)),
+                ((389i16) as usize, Some(true)),
+                ((436i16) as usize, Some(true)),
+                ((435i16) as usize, Some(true)),
+                ((437i16) as usize, Some(true)),
+                ((439i16) as usize, Some(true)),
+                ((592i16) as usize, Some(true)),
+                ((449i16) as usize, Some(true)),
+                ((442i16) as usize, Some(true)),
+                ((459i16) as usize, Some(true)),
+                ((462i16) as usize, Some(true)),
+                ((467i16) as usize, Some(true)),
+                ((468i16) as usize, Some(true)),
+                ((538i16) as usize, Some(true)),
+                ((576i16) as usize, Some(true)),
+                ((577i16) as usize, Some(true)),
+                ((584i16) as usize, Some(true)),
+                ((583i16) as usize, Some(true)),
+                ((594i16) as usize, Some(true)),
+                ((622i16) as usize, Some(true)),
+                ((597i16) as usize, Some(true)),
+                ((601i16) as usize, Some(true)),
+                ((617i16) as usize, Some(true)),
+                ((619i16) as usize, Some(true)),
+                ((620i16) as usize, Some(true)),
+                ((618i16) as usize, Some(true)),
+                ((634i16) as usize, Some(true)),
+                ((635i16) as usize, Some(true)),
+                ((640i16) as usize, Some(true)),
+                ((639i16) as usize, Some(true)),
+                ((645i16) as usize, Some(true)),
+                ((660i16) as usize, Some(true)),
+                ((661i16) as usize, Some(true)),
+                ((675i16) as usize, Some(true)),
+                ((684i16) as usize, Some(true)),
+                ((709i16) as usize, Some(true)),
+                ((593i16) as usize, Some(true)),
+                ((606i16) as usize, Some(true)),
+                ((732i16) as usize, Some(true)),
+                ((731i16) as usize, Some(true)),
+                ((1120i16) as usize, Some(true)),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.RocketsSkipDamageForPlayers", || {
+        g.projectile_id_sets.rockets_skip_damage_for_players.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                338i32, 339i32, 340i32, 341i32, 803i32, 804i32, 862i32, 863i32, 805i32, 806i32, 807i32, 808i32, 809i32, 810i32, 930i32, 1088i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.FixedSelfDamageForPlayers", || {
+        g.projectile_id_sets.fixed_self_damage_for_players.set(crate::given::custom_set(
+            &g.projectile_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((134i16) as usize, Some(60i32)),
+                ((137i16) as usize, Some(60i32)),
+                ((140i16) as usize, Some(60i32)),
+                ((143i16) as usize, Some(60i32)),
+                ((793i16) as usize, Some(60i32)),
+                ((796i16) as usize, Some(60i32)),
+                ((776i16) as usize, Some(60i32)),
+                ((780i16) as usize, Some(60i32)),
+                ((784i16) as usize, Some(60i32)),
+                ((787i16) as usize, Some(60i32)),
+                ((790i16) as usize, Some(60i32)),
+                ((799i16) as usize, Some(60i32)),
+                ((133i16) as usize, Some(60i32)),
+                ((136i16) as usize, Some(60i32)),
+                ((139i16) as usize, Some(60i32)),
+                ((142i16) as usize, Some(60i32)),
+                ((794i16) as usize, Some(60i32)),
+                ((797i16) as usize, Some(60i32)),
+                ((777i16) as usize, Some(60i32)),
+                ((781i16) as usize, Some(60i32)),
+                ((785i16) as usize, Some(60i32)),
+                ((788i16) as usize, Some(60i32)),
+                ((791i16) as usize, Some(60i32)),
+                ((800i16) as usize, Some(60i32)),
+                ((135i16) as usize, Some(60i32)),
+                ((138i16) as usize, Some(60i32)),
+                ((141i16) as usize, Some(60i32)),
+                ((144i16) as usize, Some(60i32)),
+                ((795i16) as usize, Some(60i32)),
+                ((798i16) as usize, Some(60i32)),
+                ((778i16) as usize, Some(60i32)),
+                ((782i16) as usize, Some(60i32)),
+                ((786i16) as usize, Some(60i32)),
+                ((789i16) as usize, Some(60i32)),
+                ((792i16) as usize, Some(60i32)),
+                ((801i16) as usize, Some(60i32)),
+                ((1117i16) as usize, Some(120i32)),
+                ((779i16) as usize, Some(60i32)),
+                ((783i16) as usize, Some(60i32)),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.SkipDamage_EVP", || {
+        g.projectile_id_sets.skip_damage_evp.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![108i32, 164i32, 1002i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.IsABombWithFuse", || {
+        g.projectile_id_sets.is_a_bomb_with_fuse.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                28i32, 37i32, 516i32, 519i32, 910i32, 911i32, 1086i32, 1087i32, 906i32, 905i32, 904i32, 903i32, 773i32, 1077i32, 75i32, 102i32, 681i32, 470i32,
+                29i32, 637i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.YoyosLifeTimeMultiplier", || {
+        g.projectile_id_sets.yoyos_life_time_multiplier.set(set_factory::create_float_set(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            (-1.0f32),
+            Arr::<f32>::from_vec(vec![
+                541.0f32, 3.0f32, 548.0f32, 5.0f32, 542.0f32, 7.0f32, 543.0f32, 6.0f32, 544.0f32, 8.0f32, 534.0f32, 9.0f32, 564.0f32, 11.0f32, 999.0f32,
+                11.0f32, 545.0f32, 13.0f32, 563.0f32, 30.0f32, 562.0f32, 16.0f32, 553.0f32, 12.0f32, 546.0f32, 16.0f32, 552.0f32, 15.0f32, 549.0f32, 14.0f32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.YoyosMaximumRange", || {
+        g.projectile_id_sets.yoyos_maximum_range.set(set_factory::create_float_set(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            200.0f32,
+            Arr::<f32>::from_vec(vec![
+                541.0f32, 130.0f32, 548.0f32, 170.0f32, 542.0f32, 195.0f32, 543.0f32, 207.0f32, 544.0f32, 215.0f32, 534.0f32, 220.0f32, 564.0f32, 225.0f32,
+                999.0f32, 225.0f32, 545.0f32, 235.0f32, 562.0f32, 320.0f32, 563.0f32, 250.0f32, 546.0f32, 275.0f32, 552.0f32, 270.0f32, 553.0f32, 330.0f32,
+                547.0f32, 280.0f32, 549.0f32, 290.0f32, 554.0f32, 380.0f32, 550.0f32, 370.0f32, 551.0f32, 370.0f32, 555.0f32, 360.0f32, 603.0f32, 400.0f32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.YoyosTopSpeed", || {
+        g.projectile_id_sets.yoyos_top_speed.set(set_factory::create_float_set(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            10.0f32,
+            Arr::<f32>::from_vec(vec![
+                541.0f32, 9.0f32, 548.0f32, 11.0f32, 542.0f32, 12.5f32, 543.0f32, 12.0f32, 544.0f32, 13.0f32, 534.0f32, 13.0f32, 564.0f32, 14.0f32, 999.0f32,
+                14.0f32, 545.0f32, 14.0f32, 562.0f32, 17.0f32, 563.0f32, 16.0f32, 546.0f32, 15.0f32, 552.0f32, 14.0f32, 553.0f32, 15.0f32, 547.0f32, 17.0f32,
+                549.0f32, 16.0f32, 554.0f32, 22.0f32, 550.0f32, 16.0f32, 551.0f32, 16.0f32, 555.0f32, 16.5f32, 603.0f32, 17.5f32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.IsAGolfBall", || {
+        g.projectile_id_sets.is_a_golf_ball.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![721i32, 739i32, 740i32, 741i32, 742i32, 743i32, 744i32, 745i32, 746i32, 747i32, 748i32, 749i32, 750i32, 751i32, 752i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.IsDestroyedByWater", || {
+        g.projectile_id_sets.is_destroyed_by_water.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![85i32, 15i32, 188i32, 34i32, 1097i32, 1106i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.CanDistortWater", || {
+        g.projectile_id_sets.can_distort_water.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![7i32, 8i32, 152i32, 151i32, 150i32, 493i32, 494i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.MinionShot", || {
+        g.projectile_id_sets.minion_shot.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![374i32, 376i32, 389i32, 195i32, 408i32, 433i32, 614i32, 818i32, 1044i32, 1097i32, 1106i32, 1120i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.SentryShot", || {
+        g.projectile_id_sets.sentry_shot.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![680i32, 664i32, 666i32, 668i32, 694i32, 695i32, 696i32, 644i32, 642i32, 378i32, 379i32, 309i32, 967i32, 1026i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.FallingBlockDoesNotFallThroughPlatforms", || {
+        g.projectile_id_sets.falling_block_does_not_fall_through_platforms.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                71i32, 179i32, 40i32, 39i32, 17i32, 812i32, 411i32, 412i32, 413i32, 414i32, 31i32, 67i32, 56i32, 241i32, 42i32, 68i32, 65i32, 354i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.ForcePlateDetection", || {
+        g.projectile_id_sets.force_plate_detection.set(crate::given::custom_set(
+            &g.projectile_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((397i16) as usize, Some(true)),
+                ((37i16) as usize, Some(true)),
+                ((470i16) as usize, Some(true)),
+                ((53i16) as usize, Some(true)),
+                ((911i16) as usize, Some(true)),
+                ((1087i16) as usize, Some(true)),
+                ((773i16) as usize, Some(true)),
+                ((519i16) as usize, Some(true)),
+                ((171i16) as usize, Some(true)),
+                ((505i16) as usize, Some(true)),
+                ((475i16) as usize, Some(true)),
+                ((506i16) as usize, Some(true)),
+                ((186i16) as usize, Some(true)),
+                ((80i16) as usize, Some(true)),
+                ((40i16) as usize, Some(true)),
+                ((241i16) as usize, Some(true)),
+                ((411i16) as usize, Some(true)),
+                ((56i16) as usize, Some(true)),
+                ((413i16) as usize, Some(true)),
+                ((67i16) as usize, Some(true)),
+                ((414i16) as usize, Some(true)),
+                ((31i16) as usize, Some(true)),
+                ((412i16) as usize, Some(true)),
+                ((812i16) as usize, Some(true)),
+                ((17i16) as usize, Some(true)),
+                ((166i16) as usize, Some(true)),
+                ((109i16) as usize, Some(true)),
+                ((354i16) as usize, Some(true)),
+                ((65i16) as usize, Some(true)),
+                ((68i16) as usize, Some(true)),
+                ((42i16) as usize, Some(true)),
+                ((99i16) as usize, Some(false)),
+                ((727i16) as usize, Some(false)),
+                ((655i16) as usize, Some(false)),
+                ((1013i16) as usize, Some(false)),
+                ((1014i16) as usize, Some(false)),
+                ((1047i16) as usize, Some(false)),
+                ((1048i16) as usize, Some(false)),
+                ((1053i16) as usize, Some(false)),
+                ((1054i16) as usize, Some(false)),
+                ((1055i16) as usize, Some(false)),
+                ((1057i16) as usize, Some(false)),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.TrailingMode", || {
+        g.projectile_id_sets.trailing_mode.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                94i32, 0i32, 301i32, 0i32, 388i32, 0i32, 385i32, 0i32, 408i32, 0i32, 409i32, 0i32, 435i32, 0i32, 436i32, 0i32, 437i32, 0i32, 438i32, 0i32,
+                452i32, 0i32, 459i32, 0i32, 462i32, 0i32, 502i32, 0i32, 503i32, 0i32, 466i32, 1i32, 532i32, 0i32, 533i32, 0i32, 573i32, 0i32, 580i32, 1i32,
+                582i32, 0i32, 585i32, 0i32, 592i32, 0i32, 601i32, 0i32, 617i32, 0i32, 636i32, 0i32, 638i32, 0i32, 639i32, 0i32, 640i32, 0i32, 424i32, 0i32,
+                425i32, 0i32, 426i32, 0i32, 1037i32, 0i32, 660i32, 0i32, 661i32, 0i32, 671i32, 2i32, 664i32, 0i32, 666i32, 0i32, 668i32, 0i32, 675i32, 0i32,
+                680i32, 2i32, 682i32, 0i32, 684i32, 0i32, 686i32, 2i32, 700i32, 0i32, 706i32, 0i32, 709i32, 0i32, 710i32, 2i32, 711i32, 2i32, 712i32, 0i32,
+                715i32, 2i32, 716i32, 2i32, 717i32, 2i32, 718i32, 2i32, 261i32, 0i32, 721i32, 0i32, 729i32, 2i32, 732i32, 0i32, 731i32, 0i32, 739i32, 0i32,
+                740i32, 0i32, 741i32, 0i32, 742i32, 0i32, 743i32, 0i32, 744i32, 0i32, 745i32, 0i32, 746i32, 0i32, 747i32, 0i32, 748i32, 0i32, 749i32, 0i32,
+                750i32, 0i32, 751i32, 0i32, 752i32, 0i32, 755i32, 2i32, 766i32, 2i32, 767i32, 2i32, 768i32, 2i32, 769i32, 2i32, 770i32, 2i32, 771i32, 2i32,
+                811i32, 2i32, 814i32, 2i32, 822i32, 2i32, 823i32, 2i32, 824i32, 2i32, 826i32, 2i32, 827i32, 2i32, 828i32, 2i32, 829i32, 2i32, 830i32, 2i32,
+                838i32, 2i32, 839i32, 2i32, 840i32, 2i32, 843i32, 2i32, 844i32, 2i32, 845i32, 2i32, 846i32, 2i32, 850i32, 2i32, 852i32, 2i32, 853i32, 2i32,
+                856i32, 0i32, 857i32, 0i32, 864i32, 2i32, 873i32, 2i32, 872i32, 2i32, 833i32, 2i32, 834i32, 2i32, 835i32, 2i32, 818i32, 2i32, 902i32, 0i32,
+                883i32, 0i32, 887i32, 0i32, 893i32, 0i32, 894i32, 0i32, 909i32, 0i32, 916i32, 2i32, 34i32, 3i32, 16i32, 3i32, 79i32, 3i32, 931i32, 2i32,
+                933i32, 4i32, 946i32, 2i32, 964i32, 0i32, 965i32, 0i32, 977i32, 2i32, 976i32, 2i32, 973i32, 2i32, 106i32, 5i32, 85i32, 3i32, 1001i32, 3i32,
+                1020i32, 2i32, 1024i32, 2i32, 1039i32, 2i32, 1026i32, 0i32, 1045i32, 2i32, 1047i32, 0i32, 1055i32, 0i32, 1089i32, 0i32, 1090i32, 0i32, 1100i32,
+                4i32, 1097i32, 2i32, 1106i32, 3i32, 121i32, 2i32, 122i32, 2i32, 123i32, 2i32, 124i32, 2i32, 597i32, 2i32, 125i32, 2i32, 126i32, 2i32, 1114i32,
+                0i32, 1120i32, 2i32, 563i32, 2i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.TrailCacheLength", || {
+        g.projectile_id_sets.trail_cache_length.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            10i32,
+            Arr::<i32>::from_vec(vec![
+                466i32, 20i32, 502i32, 25i32, 580i32, 20i32, 636i32, 20i32, 640i32, 20i32, 686i32, 20i32, 711i32, 20i32, 715i32, 20i32, 716i32, 20i32, 717i32,
+                20i32, 718i32, 20i32, 261i32, 20i32, 721i32, 20i32, 729i32, 20i32, 731i32, 20i32, 739i32, 20i32, 740i32, 20i32, 741i32, 20i32, 742i32, 20i32,
+                743i32, 20i32, 744i32, 20i32, 745i32, 20i32, 746i32, 20i32, 747i32, 20i32, 748i32, 20i32, 749i32, 20i32, 750i32, 20i32, 751i32, 20i32, 752i32,
+                20i32, 766i32, 60i32, 767i32, 60i32, 768i32, 60i32, 769i32, 60i32, 770i32, 60i32, 771i32, 80i32, 814i32, 40i32, 822i32, 80i32, 823i32, 80i32,
+                824i32, 60i32, 826i32, 60i32, 827i32, 65i32, 828i32, 60i32, 829i32, 60i32, 830i32, 80i32, 838i32, 80i32, 839i32, 60i32, 840i32, 60i32, 843i32,
+                60i32, 844i32, 65i32, 845i32, 80i32, 846i32, 80i32, 850i32, 80i32, 852i32, 60i32, 853i32, 60i32, 856i32, 2i32, 857i32, 2i32, 864i32, 60i32,
+                873i32, 60i32, 872i32, 120i32, 833i32, 20i32, 834i32, 20i32, 835i32, 20i32, 818i32, 20i32, 883i32, 41i32, 887i32, 51i32, 893i32, 71i32, 894i32,
+                10i32, 909i32, 5i32, 916i32, 20i32, 34i32, 30i32, 16i32, 30i32, 79i32, 60i32, 931i32, 20i32, 933i32, 60i32, 946i32, 20i32, 977i32, 30i32,
+                976i32, 60i32, 973i32, 20i32, 106i32, 15i32, 85i32, 60i32, 1001i32, 12i32, 1020i32, 20i32, 1024i32, 40i32, 1039i32, 20i32, 1026i32, 10i32,
+                1045i32, 30i32, 1047i32, 25i32, 1089i32, 25i32, 1090i32, 10i32, 1100i32, 60i32, 1097i32, 20i32, 1106i32, 60i32, 121i32, 30i32, 122i32, 30i32,
+                123i32, 30i32, 124i32, 30i32, 597i32, 30i32, 125i32, 30i32, 126i32, 30i32, 1120i32, 20i32, 563i32, 60i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.LightPet", || {
+        g.projectile_id_sets.light_pet.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![18i32, 500i32, 72i32, 87i32, 86i32, 211i32, 492i32, 650i32, 702i32, 891i32, 896i32, 895i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.DontCancelChannelOnKill", || {
+        g.projectile_id_sets.dont_cancel_channel_on_kill.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![190i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.CultistIsResistantTo", || {
+        g.projectile_id_sets.cultist_is_resistant_to.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                207i32, 182i32, 338i32, 339i32, 340i32, 341i32, 266i32, 390i32, 391i32, 392i32, 307i32, 316i32, 190i32, 227i32, 255i32, 297i32, 317i32, 321i32,
+                356i32, 407i32, 376i32, 374i32, 379i32, 408i32, 389i32, 388i32, 533i32, 405i32, 409i32, 535i32, 536i32, 484i32, 477i32, 16i32, 34i32, 79i32,
+                634i32, 635i32, 616i32, 189i32, 181i32, 566i32, 837i32, 659i32, 803i32, 804i32, 805i32, 806i32, 807i32, 808i32, 809i32, 810i32, 856i32, 931i32,
+                248i32, 393i32, 394i32, 395i32, 378i32, 379i32, 664i32, 666i32, 668i32, 680i32, 625i32, 626i32, 627i32, 628i32, 613i32, 614i32, 309i32, 195i32,
+                433i32, 755i32, 864i32, 758i32, 759i32, 832i32, 833i32, 834i32, 835i32, 951i32, 644i32, 642i32, 946i32, 930i32, 937i32, 225i32, 285i32, 917i32,
+                700i32, 916i32, 640i32, 221i32, 606i32, 567i32, 568i32, 569i32, 570i32, 571i32, 617i32, 618i32, 619i32, 620i32, 963i32, 967i32, 1022i32,
+                1026i32, 1036i32, 1038i32, 1037i32, 1039i32, 1093i32, 1112i32, 1097i32, 1120i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.IsADD2Turret", || {
+        g.projectile_id_sets.is_add2_turret.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![663i32, 665i32, 667i32, 677i32, 678i32, 679i32, 688i32, 689i32, 690i32, 691i32, 692i32, 693i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.TurretFeature", || {
+        g.projectile_id_sets.turret_feature.set(set_factory::create_bool_set_i32s(g, &g.projectile_id_sets.factory.get(), Arr::<i32>::from_vec(vec![])))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.MinionTargetingFeature", || {
+        g.projectile_id_sets.minion_targeting_feature.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                191i32, 192i32, 193i32, 194i32, 266i32, 317i32, 373i32, 375i32, 387i32, 388i32, 390i32, 393i32, 407i32, 423i32, 533i32, 613i32, 625i32, 755i32,
+                758i32, 759i32, 831i32, 833i32, 834i32, 835i32, 864i32, 946i32, 951i32, 963i32, 970i32, 1022i32, 1093i32, 1094i32, 1112i32, 1113i32, 1118i32,
+                1119i32, 377i32, 308i32, 643i32, 641i32, 663i32, 665i32, 667i32, 677i32, 678i32, 679i32, 688i32, 689i32, 690i32, 691i32, 692i32, 693i32,
+                966i32, 1025i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.MinionSacrificable", || {
+        g.projectile_id_sets.minion_sacrificable.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                191i32, 192i32, 193i32, 194i32, 266i32, 317i32, 373i32, 375i32, 387i32, 388i32, 390i32, 393i32, 407i32, 423i32, 533i32, 613i32, 755i32, 758i32,
+                759i32, 831i32, 970i32, 864i32, 946i32, 951i32, 963i32, 1022i32, 1093i32, 1112i32, 1094i32, 1113i32, 1118i32, 1119i32, 625i32, 626i32, 627i32,
+                628i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.ExtendedCanHitCheckRange", || {
+        g.projectile_id_sets.extended_can_hit_check_range.set(set_factory::create_float_set(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            0.0f32,
+            Arr::<f32>::from_vec(vec![833.0f32, 48.0f32, 834.0f32, 48.0f32, 835.0f32, 48.0f32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.StardustDragon", || {
+        g.projectile_id_sets.stardust_dragon.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![625i32, 626i32, 627i32, 628i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.StormTiger", || {
+        g.projectile_id_sets.storm_tiger.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![833i32, 834i32, 835i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.StormTigerIds", || g.projectile_id_sets.storm_tiger_ids.set(Arr::<i32>::from_vec(vec![833i32, 834i32, 835i32])));
+    g.starting("Terraria.ID.ProjectileID+Sets.IsARocketThatDealsDoubleDamageToPrimaryEnemy", || {
+        g.projectile_id_sets.is_a_rocket_that_deals_double_damage_to_primary_enemy.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![134i32, 137i32, 140i32, 143i32, 776i32, 780i32, 793i32, 796i32, 799i32, 784i32, 787i32, 790i32, 246i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.IsAMineThatDealsTripleDamageWhenStationary", || {
+        g.projectile_id_sets.is_a_mine_that_deals_triple_damage_when_stationary.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![135i32, 138i32, 141i32, 144i32, 778i32, 782i32, 795i32, 798i32, 801i32, 786i32, 789i32, 792i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.NoLiquidDistortion", || {
+        g.projectile_id_sets.no_liquid_distortion.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![511i32, 512i32, 513i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.DismountsPlayersOnHit", || {
+        g.projectile_id_sets.dismounts_players_on_hit.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![877i32, 878i32, 879i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.NoMeleeSpeedVelocityScaling", || {
+        g.projectile_id_sets.no_melee_speed_velocity_scaling.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![699i32, 707i32, 877i32, 878i32, 879i32, 985i32, 973i32, 1082i32, 1083i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.DrawScreenCheckFluff", || {
+        g.projectile_id_sets.draw_screen_check_fluff.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            480i32,
+            Arr::<i32>::from_vec(vec![
+                461i32, 1600i32, 632i32, 1600i32, 447i32, 1600i32, 455i32, 2400i32, 754i32, 1600i32, 872i32, 1600i32, 873i32, 1600i32, 871i32, 1600i32, 919i32,
+                2400i32, 923i32, 2400i32, 931i32, 960i32, 16i32, 960i32, 34i32, 960i32, 79i32, 960i32, 933i32, 480i32, 642i32, 2400i32, 106i32, 960i32,
+                1020i32, 960i32, 1024i32, 960i32, 1039i32, 960i32, 1026i32, 960i32, 1100i32, 480i32, 23i32, 960i32, 262i32, 960i32, 271i32, 960i32, 273i32,
+                960i32, 481i32, 960i32, 121i32, 960i32, 122i32, 960i32, 123i32, 960i32, 124i32, 960i32, 597i32, 960i32, 125i32, 960i32, 126i32, 960i32,
+                1120i32, 960i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.CanHitPastShimmer", || {
+        g.projectile_id_sets.can_hit_past_shimmer.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                605i32, 270i32, 719i32, 961i32, 962i32, 926i32, 922i32, 100i32, 84i32, 83i32, 96i32, 101i32, 102i32, 275i32, 276i32, 277i32, 258i32, 259i32,
+                384i32, 385i32, 386i32, 874i32, 872i32, 873i32, 871i32, 683i32, 676i32, 670i32, 675i32, 686i32, 687i32, 467i32, 468i32, 464i32, 465i32, 466i32,
+                526i32, 456i32, 462i32, 455i32, 452i32, 454i32, 949i32, 1041i32, 1125i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.TrackMinionSpawnFromItemUse", || {
+        g.projectile_id_sets.track_minion_spawn_from_item_use.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.projectile_id_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![388i32, 625i32, 627i32, 628i32]),
+        ))
+    });
+}
+
+/// `ID.ProjectileID+Sets.SimpleLoop` (ProjectileID.cs:437).
+#[inline]
+pub fn simple_loop<'a>(
+    g: &'a Gen,
+    mut start_frame: i32,
+    mut frame_count: i32,
+    mut delay_per_frame: i32,
+    mut bounce_loop: bool,
+) -> Ref<settings_for_character_preview::Object> {
+    if (frame_count < 1i32) {
+        frame_count = 1i32;
+    }
+    let mut settings_for_character_preview: Ref<settings_for_character_preview::Object> = {
+        let o_ = Ref::new(settings_for_character_preview::Object::default());
+        o_.sprite_direction.set(1i32);
+        o_
+    };
+    settings_for_character_preview.offset.set(Vector2::zero());
+    settings_for_character_preview.sprite_direction.set(1i32);
+    settings_for_character_preview::when_selected(
+        g,
+        &settings_for_character_preview,
+        Some(start_frame),
+        Some(frame_count),
+        Some(delay_per_frame),
+        Some(bounce_loop),
+    );
+    settings_for_character_preview::when_not_selected(
+        g,
+        &settings_for_character_preview,
+        Some(start_frame),
+        Some(frame_count),
+        Some(delay_per_frame),
+        Some(bounce_loop),
+    );
+    return settings_for_character_preview.clone();
+}

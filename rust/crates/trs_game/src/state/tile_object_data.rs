@@ -188,6 +188,13 @@ pub fn check_water_death_tile<'a>(g: &'a Gen, mut check_tile: TileRef<'a>) -> bo
     return tile_object_data::get_water_death(g, &tile_data);
 }
 
+/// What `Terraria.ObjectData.TileObjectData` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ObjectData.TileObjectData") {
+        return;
+    }
+}
+
 /// `ObjectData.TileObjectData.get_Alternates` (TileObjectData.cs:172).
 #[inline]
 pub fn get_alternates2<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> List<Ref<tile_object_data::Object>> {

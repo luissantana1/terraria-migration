@@ -15,3 +15,28 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Waist+Sets.UsesTorsoFraming", &self.uses_torso_framing);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Waist+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Waist+Sets") {
+        return;
+    }
+    armor_i_ds_waist::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Waist+Sets.Factory", || g.armor_i_ds_waist_sets.factory.set(set_factory::new(g, g.armor_i_ds_waist.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Waist+Sets.UsesTorsoFraming", || {
+        g.armor_i_ds_waist_sets.uses_torso_framing.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_waist_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![5i32, 10i32, 10i32, 12i32, 17i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Waist+Sets.IsABelt", || {
+        g.armor_i_ds_waist_sets.is_a_belt.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_waist_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![5i32, 10i32, 10i32, 12i32, 17i32]),
+        ))
+    });
+}

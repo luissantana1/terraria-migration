@@ -15355,6 +15355,102 @@ pub fn check_xmas_tree<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     g.world_gen.destroy_object.set(false);
 }
 
+/// What `Terraria.WorldGen` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.WorldGen") {
+        return;
+    }
+    npcid::class_start(g);
+    g.starting("Terraria.WorldGen.TownManager", || {
+        g.world_gen.town_manager.set({
+            let o_ = Ref::new(town_room_manager::Object::default());
+            o_.room_location_pairs.set(List::<Ref<Pair<i32, Point>>>::new());
+            o_.has_room.set(Arr::<bool>::new((g.npcid.count.get() as i32)));
+            o_
+        })
+    });
+    g.starting("Terraria.WorldGen.oceanDistance", || g.world_gen.ocean_distance.set(250i32));
+    g.starting("Terraria.WorldGen.beachDistance", || g.world_gen.beach_distance.set(380i32));
+    g.starting("Terraria.WorldGen.shimmerSafetyDistance", || g.world_gen.shimmer_safety_distance.set(150i32));
+    tile_id::class_start(g);
+    g.starting("Terraria.WorldGen.tileCounts", || g.world_gen.tile_counts.set(Arr::<i32>::new((g.tile_id.count.get() as i32))));
+    g.starting("Terraria.WorldGen.loadFailed", || g.world_gen.load_failed.set(false));
+    g.starting("Terraria.WorldGen.loadBackup", || g.world_gen.load_backup.set(false));
+    g.starting("Terraria.WorldGen.AllowedToSpreadInfections", || g.world_gen.allowed_to_spread_infections.set(true));
+    g.starting("Terraria.WorldGen.statusText", || g.world_gen.status_text.set(Str::new("")));
+    g.starting("Terraria.WorldGen.maxTileCount", || g.world_gen.max_tile_count.set(3500i32));
+    g.starting("Terraria.WorldGen.maxWallOut2", || g.world_gen.max_wall_out2.set(5000i32));
+    g.starting("Terraria.WorldGen.CountedTiles", || g.world_gen.counted_tiles.set(Map::<Point, bool>::new()));
+    g.starting("Terraria.WorldGen.maxRoomTiles", || g.world_gen.max_room_tiles.set(750i32));
+    g.starting("Terraria.WorldGen.maxRoomTilesForQuery", || g.world_gen.max_room_tiles_for_query.set(8100i32));
+    g.starting("Terraria.WorldGen.maxRoomSize", || g.world_gen.max_room_size.set(100i32));
+    tile_id::class_start(g);
+    g.starting("Terraria.WorldGen.houseTile", || g.world_gen.house_tile.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    g.starting("Terraria.WorldGen.WorldGenParam_Evil", || g.world_gen.world_gen_param_evil.set((-1i32)));
+    g.starting("Terraria.WorldGen.cactusWaterWidth", || g.world_gen.cactus_water_width.set(50i32));
+    g.starting("Terraria.WorldGen.cactusWaterHeight", || g.world_gen.cactus_water_height.set(25i32));
+    g.starting("Terraria.WorldGen.cactusWaterLimit", || g.world_gen.cactus_water_limit.set(25i32));
+    g.starting("Terraria.WorldGen.mysticLogsEvent", || {
+        g.world_gen.mystic_logs_event.set({
+            let o_ = Ref::new(mystic_log_fairies_event::Object::default());
+            o_.stump_coords.set(List::<Point>::new());
+            o_
+        })
+    });
+    g.starting("Terraria.WorldGen.roomCheckFailureReason", || g.world_gen.room_check_failure_reason.set(0i32));
+    g.starting("Terraria.WorldGen.generatingWorld", || g.world_gen.generating_world.set(false));
+    g.starting("Terraria.WorldGen.trapDiag", || g.world_gen.trap_diag.set(Arr2::<i32>::new(4i32, 2i32)));
+    g.starting("Terraria.WorldGen.gem", || g.world_gen.gem.set(Arr::<bool>::new(6i32)));
+    g.starting("Terraria.WorldGen.mossType", || g.world_gen.moss_type.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.WorldGen.tileCounterMax", || g.world_gen.tile_counter_max.set(20i32));
+    g.starting("Terraria.WorldGen.tileCounterX", || g.world_gen.tile_counter_x.set(Arr::<i32>::new(g.world_gen.tile_counter_max.get())));
+    g.starting("Terraria.WorldGen.tileCounterY", || g.world_gen.tile_counter_y.set(Arr::<i32>::new(g.world_gen.tile_counter_max.get())));
+    g.starting("Terraria.WorldGen.SmallConsecutivesFound", || g.world_gen.small_consecutives_found.set(0i32));
+    g.starting("Terraria.WorldGen.SmallConsecutivesEliminated", || g.world_gen.small_consecutives_eliminated.set(0i32));
+    g.starting("Terraria.WorldGen.remixWorldGen", || g.world_gen.remix_world_gen.set(false));
+    g.starting("Terraria.WorldGen.everythingWorldGen", || g.world_gen.everything_world_gen.set(false));
+    g.starting("Terraria.WorldGen.noTrapsWorldGen", || g.world_gen.no_traps_world_gen.set(false));
+    g.starting("Terraria.WorldGen.drunkWorldGen", || g.world_gen.drunk_world_gen.set(false));
+    g.starting("Terraria.WorldGen.getGoodWorldGen", || g.world_gen.get_good_world_gen.set(false));
+    g.starting("Terraria.WorldGen.tenthAnniversaryWorldGen", || g.world_gen.tenth_anniversary_world_gen.set(false));
+    g.starting("Terraria.WorldGen.dontStarveWorldGen", || g.world_gen.dont_starve_world_gen.set(false));
+    g.starting("Terraria.WorldGen.notTheBees", || g.world_gen.not_the_bees.set(false));
+    g.starting("Terraria.WorldGen.skyblockWorldGen", || g.world_gen.skyblock_world_gen.set(false));
+    g.starting("Terraria.WorldGen.drunkWorldGenText", || g.world_gen.drunk_world_gen_text.set(false));
+    g.starting("Terraria.WorldGen.placingTraps", || g.world_gen.placing_traps.set(false));
+    g.starting("Terraria.WorldGen._coatingColors", || g.world_gen.coating_colors.set(List::<Color>::new()));
+    g.starting("Terraria.WorldGen.catTailDistance", || g.world_gen.cat_tail_distance.set(8i32));
+    tree_tops_info_area_id::class_start(g);
+    g.starting("Terraria.WorldGen.TreeTops", || {
+        g.world_gen.tree_tops.set({
+            let o_ = Ref::new(tree_tops_info::Object::default());
+            o_.variations.set(Arr::<i32>::new(g.tree_tops_info_area_id.count.get()));
+            o_
+        })
+    });
+    tree_tops_info_area_id::class_start(g);
+    g.starting("Terraria.WorldGen.BackgroundsCache", || {
+        g.world_gen.backgrounds_cache.set({
+            let o_ = Ref::new(background_change_flash_info::Object::default());
+            o_.variations.set(Arr::<i32>::new(g.tree_tops_info_area_id.count.get()));
+            o_.flash_power.set(Arr::<f32>::new(g.tree_tops_info_area_id.count.get()));
+            o_
+        })
+    });
+    g.starting("Terraria.WorldGen.maxTreeShakes", || g.world_gen.max_tree_shakes.set(500i32));
+    g.starting("Terraria.WorldGen.numTreeShakes", || g.world_gen.num_tree_shakes.set(0i32));
+    g.starting("Terraria.WorldGen.treeShakeX", || g.world_gen.tree_shake_x.set(Arr::<i32>::new(g.world_gen.max_tree_shakes.get())));
+    g.starting("Terraria.WorldGen.treeShakeY", || g.world_gen.tree_shake_y.set(Arr::<i32>::new(g.world_gen.max_tree_shakes.get())));
+    g.starting("Terraria.WorldGen.fossilBreak", || g.world_gen.fossil_break.set(false));
+    g.starting("Terraria.WorldGen.ExploitDestroyQueue", || g.world_gen.exploit_destroy_queue.set(Queue::<Point>::new()));
+    g.starting("Terraria.WorldGen.hardModeWorldUpdates", || g.world_gen.hard_mode_world_updates.set(false));
+    g.starting("Terraria.WorldGen.growGrassUnderground", || g.world_gen.grow_grass_underground.set(false));
+    g.starting("Terraria.WorldGen._isRainingBoulders", || g.world_gen.is_raining_boulders.set(false));
+    g.starting("Terraria.WorldGen._SpawnThunderStorm_SafeSpots", || g.world_gen.spawn_thunder_storm_safe_spots.set(List::<Rectangle>::new()));
+    g.starting("Terraria.WorldGen.heartPos", || g.world_gen.heart_pos.set(Arr::<Point>::new(100i32)));
+    g.starting("Terraria.WorldGen._preventInfiniteRopeFraming", || g.world_gen.prevent_infinite_rope_framing.set(false));
+}
+
 /// `WorldGen.CloseDoor` (WorldGen.cs:32128).
 pub fn close_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut forced: bool) -> bool {
     let mut num: i32 = 0i32;

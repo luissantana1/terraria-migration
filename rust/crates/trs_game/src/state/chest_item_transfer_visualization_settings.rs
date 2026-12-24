@@ -23,3 +23,27 @@ impl Statics {
         f("Terraria.Chest+ItemTransferVisualizationSettings.PlayerToChest", &self.player_to_chest);
     }
 }
+
+/// What `Terraria.Chest+ItemTransferVisualizationSettings` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Chest+ItemTransferVisualizationSettings") {
+        return;
+    }
+    g.starting("Terraria.Chest+ItemTransferVisualizationSettings.PlayerToChest", || {
+        g.chest_item_transfer_visualization_settings.player_to_chest.set({
+            let mut o_ = chest_item_transfer_visualization_settings::Struct::default();
+            o_.randomize_start_position = true;
+            o_.randomize_end_position = true;
+            o_.transition_in = true;
+            o_.fullbright = true;
+            o_
+        })
+    });
+    g.starting("Terraria.Chest+ItemTransferVisualizationSettings.Hopper", || {
+        g.chest_item_transfer_visualization_settings.hopper.set({
+            let mut o_ = chest_item_transfer_visualization_settings::Struct::default();
+            o_.randomize_end_position = true;
+            o_
+        })
+    });
+}

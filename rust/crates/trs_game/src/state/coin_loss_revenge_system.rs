@@ -30,3 +30,32 @@ impl Statics {
         f("Terraria.GameContent.CoinLossRevengeSystem._playerBoxSizeOuter", &self.player_box_size_outer);
     }
 }
+
+/// What `Terraria.GameContent.CoinLossRevengeSystem` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.CoinLossRevengeSystem") {
+        return;
+    }
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem.DisplayCaching", || g.coin_loss_revenge_system.display_caching.set(false));
+    item::class_start(g);
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem.MinimumCoinsForCaching", || {
+        g.coin_loss_revenge_system.minimum_coins_for_caching.set(item::buy_price(g, 0i32, 0i32, 10i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem._playerBoxSizeInner", || {
+        g.coin_loss_revenge_system.player_box_size_inner.set(Vector2::new_f32_f32(1968.0f32, 1200.0f32))
+    });
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem._playerBoxSizeOuter", || {
+        g.coin_loss_revenge_system.player_box_size_outer.set(Vector2::new_f32_f32(2608.0f32, 1840.0f32))
+    });
+}
+
+/// `GameContent.CoinLossRevengeSystem..ctor` (CoinLossRevengeSystem.cs:366).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<coin_loss_revenge_system::Object> {
+    let this_ = Ref::new(coin_loss_revenge_system::Object::default());
+    let this = &this_;
+
+    this.markers.set(List::<Ref<coin_loss_revenge_system_revenge_marker::Object>>::new());
+
+    this_.clone()
+}

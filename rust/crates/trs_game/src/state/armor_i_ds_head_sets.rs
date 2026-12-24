@@ -29,3 +29,114 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Head+Sets.UseSkinColor", &self.use_skin_color);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Head+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Head+Sets") {
+        return;
+    }
+    armor_i_ds_head::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.Factory", || g.armor_i_ds_head_sets.factory.set(set_factory::new(g, g.armor_i_ds_head.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.FrontToBackID", || {
+        g.armor_i_ds_head_sets.front_to_back_id.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.armor_i_ds_head_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![242i32, 246i32, 243i32, 247i32, 244i32, 248i32, 245i32, 249i32, 133i32, 252i32, 224i32, 253i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.UseSkinColor", || {
+        g.armor_i_ds_head_sets.use_skin_color.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_head_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![274i32, 277i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.HidesHead", || {
+        g.armor_i_ds_head_sets.hides_head.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_head_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![38i32, 135i32, 269i32, 282i32, 288i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.DrawFaceMaskUnderHeadLayer", || {
+        g.armor_i_ds_head_sets.draw_face_mask_under_head_layer.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_head_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                26i32, 51i32, 289i32, 81i32, 92i32, 106i32, 291i32, 10i32, 12i32, 178i32, 198i32, 267i32, 279i32, 160i32, 52i32, 53i32, 71i32, 55i32, 166i32,
+                167i32, 278i32, 203i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.PreventFaceFlowerDraw", || {
+        g.armor_i_ds_head_sets.prevent_face_flower_draw.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_head_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![92i32, 275i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.PreventFaceMaskDraw", || {
+        g.armor_i_ds_head_sets.prevent_face_mask_draw.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_head_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                27i32, 20i32, 107i32, 108i32, 127i32, 162i32, 168i32, 118i32, 123i32, 164i32, 155i32, 150i32, 137i32, 186i32, 125i32, 136i32, 153i32, 154i32,
+                169i32, 148i32, 165i32, 151i32, 173i32, 146i32, 147i32, 175i32, 193i32, 271i32, 268i32, 260i32, 221i32, 236i32, 208i32, 209i32, 207i32, 187i32,
+                192i32, 188i32, 276i32, 270i32, 58i32, 77i32, 142i32, 152i32, 241i32, 210i32, 22i32, 196i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.PreventBeardDraw", || {
+        g.armor_i_ds_head_sets.prevent_beard_draw.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_head_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                118i32, 119i32, 107i32, 129i32, 127i32, 125i32, 136i32, 162i32, 168i32, 210i32, 213i32, 28i32, 135i32, 31i32, 17i32, 261i32, 169i32, 186i32,
+                47i32, 22i32, 105i32, 102i32, 120i32, 137i32, 199i32, 207i32, 260i32, 132i32, 155i32, 179i32, 108i32, 153i32, 164i32, 172i32, 208i32, 241i32,
+                271i32, 48i32, 154i32, 188i32, 187i32, 209i32, 46i32, 123i32, 269i32, 185i32, 276i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.UseAltFaceHeadDraw", || {
+        g.armor_i_ds_head_sets.use_alt_face_head_draw.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_head_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                3i32, 4i32, 6i32, 7i32, 9i32, 17i32, 22i32, 27i32, 28i32, 31i32, 32i32, 37i32, 38i32, 39i32, 40i32, 42i32, 43i32, 45i32, 46i32, 47i32, 48i32,
+                49i32, 50i32, 57i32, 58i32, 61i32, 66i32, 69i32, 70i32, 72i32, 74i32, 75i32, 76i32, 77i32, 78i32, 82i32, 83i32, 86i32, 89i32, 93i32, 98i32,
+                101i32, 103i32, 104i32, 105i32, 107i32, 108i32, 109i32, 110i32, 111i32, 115i32, 118i32, 120i32, 122i32, 123i32, 124i32, 127i32, 128i32, 129i32,
+                131i32, 132i32, 134i32, 135i32, 136i32, 137i32, 142i32, 146i32, 147i32, 148i32, 149i32, 150i32, 151i32, 152i32, 153i32, 154i32, 155i32, 156i32,
+                157i32, 162i32, 164i32, 165i32, 168i32, 169i32, 170i32, 171i32, 172i32, 173i32, 174i32, 175i32, 176i32, 177i32, 178i32, 179i32, 185i32, 186i32,
+                187i32, 188i32, 189i32, 192i32, 193i32, 194i32, 200i32, 201i32, 202i32, 204i32, 207i32, 208i32, 209i32, 210i32, 211i32, 213i32, 214i32, 230i32,
+                236i32, 237i32, 239i32, 240i32, 241i32, 251i32, 254i32, 255i32, 258i32, 260i32, 266i32, 268i32, 269i32, 270i32, 271i32, 261i32, 8i32, 12i32,
+                30i32, 35i32, 36i32, 73i32, 79i32, 80i32, 84i32, 85i32, 87i32, 88i32, 90i32, 91i32, 102i32, 112i32, 141i32, 160i32, 180i32, 196i32, 205i32,
+                257i32, 256i32, 291i32, 292i32, 283i32, 287i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Head+Sets.CanDrawOnVelociraptorMount", || {
+        g.armor_i_ds_head_sets.can_draw_on_velociraptor_mount.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_head_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                212i32, 241i32, 274i32, 277i32, 5i32, 278i32, 34i32, 205i32, 41i32, 42i32, 30i32, 8i32, 84i32, 79i32, 33i32, 91i32, 90i32, 99i32, 35i32, 4i32,
+                256i32, 257i32, 36i32, 85i32, 80i32, 1i32, 112i32, 2i32, 215i32, 201i32, 202i32, 199i32, 194i32, 206i32, 262i32, 259i32, 234i32, 226i32,
+                238i32, 250i32, 280i32, 232i32, 225i32, 223i32, 224i32, 219i32, 220i32, 216i32, 263i32, 273i32, 264i32, 267i32, 18i32, 19i32, 24i32, 21i32,
+                26i32, 25i32, 16i32, 14i32, 12i32, 275i32, 65i32, 51i32, 56i32, 40i32, 29i32, 81i32, 94i32, 95i32, 62i32, 67i32, 44i32, 68i32, 121i32, 114i32,
+                116i32, 113i32, 92i32, 106i32, 100i32, 96i32, 97i32, 141i32, 143i32, 145i32, 139i32, 140i32, 144i32, 126i32, 130i32, 133i32, 159i32, 158i32,
+                161i32, 166i32, 183i32, 181i32, 178i32, 184i32, 182i32, 13i32, 64i32, 60i32, 59i32, 73i32, 63i32, 117i32, 138i32, 160i32, 10i32, 235i32,
+                197i32, 195i32, 203i32, 191i32, 228i32, 233i32, 227i32, 217i32, 218i32, 245i32, 243i32, 244i32, 242i32, 231i32, 229i32, 222i32, 265i32, 272i32,
+                279i32, 15i32, 163i32, 288i32, 289i32, 290i32,
+            ]),
+        ))
+    });
+}

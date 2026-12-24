@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.CustomCurrencyID.DefenderMedals", &self.defender_medals);
     }
 }
+
+/// What `Terraria.ID.CustomCurrencyID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.CustomCurrencyID") {
+        return;
+    }
+    g.starting("Terraria.ID.CustomCurrencyID.DefenderMedals", || g.custom_currency_id.defender_medals.set((-1i32)));
+}

@@ -14,6 +14,26 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.UnbreakableWallScan` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.UnbreakableWallScan") {
+        return;
+    }
+    g.starting("Terraria.GameContent.UnbreakableWallScan.ScanDistance", || g.unbreakable_wall_scan.scan_distance.set(250i32));
+    g.starting("Terraria.GameContent.UnbreakableWallScan.Directions", || {
+        g.unbreakable_wall_scan.directions.set(Arr::<Point>::from_vec(vec![
+            Point::new(1i32, 0i32),
+            Point::new(1i32, 1i32),
+            Point::new(0i32, 1i32),
+            Point::new((-1i32), 1i32),
+            Point::new((-1i32), 0i32),
+            Point::new((-1i32), (-1i32)),
+            Point::new(0i32, (-1i32)),
+            Point::new(1i32, (-1i32)),
+        ]))
+    });
+}
+
 /// `GameContent.UnbreakableWallScan.InsideUnbreakableWalls` (UnbreakableWallScan.cs:50).
 #[inline]
 pub fn inside_unbreakable_walls<'a>(g: &'a Gen, mut pt: Point) -> bool {

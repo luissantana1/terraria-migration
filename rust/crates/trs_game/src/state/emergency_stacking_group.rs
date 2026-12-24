@@ -36,3 +36,131 @@ impl Statics {
         f("Terraria.GameContent.EmergencyStacking+Group.SilverCoins", &self.silver_coins);
     }
 }
+
+/// `GameContent.EmergencyStacking+Group.Add` (EmergencyStacking.cs:60).
+#[inline]
+pub fn add_i32<'a>(g: &'a Gen, this: &Ref<emergency_stacking_group::Object>, mut type_: i32) -> Ref<emergency_stacking_group::Object> {
+    return emergency_stacking_group::add_predicate_item(g, this, {
+        let type_ = type_.clone();
+        Fun::Known(Rc::new(move |g: &Gen, mut item: Ref<item::Object>| -> bool {
+            return (item.type_.get() == type_);
+        }))
+    });
+}
+
+/// `GameContent.EmergencyStacking+Group.Add` (EmergencyStacking.cs:54).
+#[inline]
+pub fn add_predicate_item<'a>(
+    g: &'a Gen,
+    this: &Ref<emergency_stacking_group::Object>,
+    mut condition: Fun<dyn for<'x> Fn(&'x Gen, Ref<item::Object>) -> bool>,
+) -> Ref<emergency_stacking_group::Object> {
+    return this.clone();
+}
+
+/// What `Terraria.GameContent.EmergencyStacking+Group` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.EmergencyStacking+Group") {
+        return;
+    }
+    g.starting("Terraria.GameContent.EmergencyStacking+Group.DefaultStackDistanceStepSize", || {
+        g.emergency_stacking_group.default_stack_distance_step_size.set(160i32)
+    });
+    g.starting("Terraria.GameContent.EmergencyStacking+Group.FallenStars", || {
+        g.emergency_stacking_group.fallen_stars.set({
+            let mut o_ = emergency_stacking_group::new_i32(g, 75i32);
+            o_.distance_step_size.set((g.emergency_stacking_group.default_stack_distance_step_size.get() * 4i32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.EmergencyStacking+Group.CopperCoins", || {
+        g.emergency_stacking_group.copper_coins.set(emergency_stacking_group::new_i32(g, 71i32))
+    });
+    g.starting("Terraria.GameContent.EmergencyStacking+Group.SilverCoins", || {
+        g.emergency_stacking_group.silver_coins.set(emergency_stacking_group::new_i32(g, 72i32))
+    });
+    item_id_sets::class_start(g);
+    main::class_start(g);
+    g.starting("Terraria.GameContent.EmergencyStacking+Group.Equipment", || {
+        g.emergency_stacking_group.equipment.set(emergency_stacking_group::new_predicate_item(g, {
+            Fun::Known(Rc::new(move |g: &Gen, mut item: Ref<item::Object>| -> bool {
+                return item::only_need_one_in_inventory(g, &item);
+            }))
+        }))
+    });
+    g.starting("Terraria.GameContent.EmergencyStacking+Group.RareCurrency", || {
+        g.emergency_stacking_group.rare_currency.set(emergency_stacking_group::add_i32(
+            g,
+            &emergency_stacking_group::add_i32(
+                g,
+                &emergency_stacking_group::add_i32(
+                    g,
+                    &{
+                        let mut o_ = emergency_stacking_group::new(g);
+                        o_.distance_step_size.set((g.emergency_stacking_group.default_stack_distance_step_size.get() / 4i32));
+                        o_
+                    },
+                    73i32,
+                ),
+                74i32,
+            ),
+            3822i32,
+        ))
+    });
+    g.starting("Terraria.GameContent.EmergencyStacking+Group.Default", || {
+        g.emergency_stacking_group.default.set(emergency_stacking_group::new_predicate_item(g, {
+            Fun::Known(Rc::new(move |g: &Gen, mut item: Ref<item::Object>| -> bool {
+                return true;
+            }))
+        }))
+    });
+}
+
+/// `GameContent.EmergencyStacking+Group.Contains` (EmergencyStacking.cs:65).
+#[inline]
+pub fn contains<'a>(g: &'a Gen, this: &Ref<emergency_stacking_group::Object>, mut item: Ref<item::Object>) -> bool {
+    return cut("not translated: EmergencyStacking.cs:67 `Conditions`: a field the state leaves out (a delegate)");
+}
+
+/// `GameContent.EmergencyStacking+Group..ctor` (EmergencyStacking.cs:40).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<emergency_stacking_group::Object> {
+    let this_ = {
+        let o_ = Ref::new(emergency_stacking_group::Object::default());
+        o_.distance_step_size.set(g.emergency_stacking_group.default_stack_distance_step_size.get());
+        o_
+    };
+    let this = &this_;
+
+    this_.clone()
+}
+
+/// `GameContent.EmergencyStacking+Group..ctor` (EmergencyStacking.cs:44).
+#[inline]
+pub fn new_i32<'a>(g: &'a Gen, mut type_: i32) -> Ref<emergency_stacking_group::Object> {
+    let this_ = {
+        let o_ = Ref::new(emergency_stacking_group::Object::default());
+        o_.distance_step_size.set(g.emergency_stacking_group.default_stack_distance_step_size.get());
+        o_
+    };
+    let this = &this_;
+
+    emergency_stacking_group::add_i32(g, this, type_);
+
+    this_.clone()
+}
+
+/// `GameContent.EmergencyStacking+Group..ctor` (EmergencyStacking.cs:49).
+#[inline]
+pub fn new_predicate_item<'a>(g: &'a Gen, mut condition: Fun<dyn for<'x> Fn(&'x Gen, Ref<item::Object>) -> bool>) -> Ref<emergency_stacking_group::Object> {
+    let this_ = {
+        let o_ = Ref::new(emergency_stacking_group::Object::default());
+        o_.distance_step_size.set(g.emergency_stacking_group.default_stack_distance_step_size.get());
+        o_
+    };
+    let this = &this_;
+
+    emergency_stacking_group::add_predicate_item(g, this, condition.clone());
+
+    this_.clone()
+}

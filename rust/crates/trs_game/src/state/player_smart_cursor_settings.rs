@@ -15,3 +15,10 @@ impl Statics {
         f("Terraria.Player+SmartCursorSettings.SmartCursorHoldCanReleaseMidUse", &self.smart_cursor_hold_can_release_mid_use);
     }
 }
+
+/// What `Terraria.Player+SmartCursorSettings` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Player+SmartCursorSettings") {
+        return;
+    }
+}

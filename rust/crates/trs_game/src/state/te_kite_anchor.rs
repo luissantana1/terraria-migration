@@ -12,6 +12,13 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.Tile_Entities.TEKiteAnchor` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Tile_Entities.TEKiteAnchor") {
+        return;
+    }
+}
+
 /// `GameContent.Tile_Entities.TEKiteAnchor.GenerateInstance` (TEKiteAnchor.cs:31).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {

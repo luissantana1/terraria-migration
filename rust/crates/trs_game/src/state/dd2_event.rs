@@ -53,3 +53,20 @@ impl Statics {
         f("Terraria.GameContent.Events.DD2Event.WonThisRun", &self.won_this_run);
     }
 }
+
+/// What `Terraria.GameContent.Events.DD2Event` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Events.DD2Event") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Events.DD2Event.INFO_NEW_WAVE_COLOR", || {
+        g.dd2_event.info_new_wave_color.set(Color::new_i32_i32_i32(175i32, 55i32, 255i32))
+    });
+    chat_colors::class_start(g);
+    g.starting("Terraria.GameContent.Events.DD2Event.INFO_START_INVASION_COLOR", || g.dd2_event.info_start_invasion_color.set(g.chat_colors.world.get()));
+    g.starting("Terraria.GameContent.Events.DD2Event.INFO_FAILURE_INVASION_COLOR", || {
+        g.dd2_event.info_failure_invasion_color.set(Color::new_i32_i32_i32(255i32, 0i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Events.DD2Event.LaneSpawnRate", || g.dd2_event.lane_spawn_rate.set(60i32));
+    g.starting("Terraria.GameContent.Events.DD2Event._deadGoblinSpots", || g.dd2_event.dead_goblin_spots.set(List::<Vector2>::new()));
+}

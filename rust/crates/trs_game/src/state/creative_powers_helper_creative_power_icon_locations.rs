@@ -55,3 +55,79 @@ impl Statics {
         f("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.WindFreeze", &self.wind_freeze);
     }
 }
+
+/// What `Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.Unassigned", || {
+        g.creative_powers_helper_creative_power_icon_locations.unassigned.set(Point::new(0i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.Deprecated", || {
+        g.creative_powers_helper_creative_power_icon_locations.deprecated.set(Point::new(0i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.ItemDuplication", || {
+        g.creative_powers_helper_creative_power_icon_locations.item_duplication.set(Point::new(0i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.ItemResearch", || {
+        g.creative_powers_helper_creative_power_icon_locations.item_research.set(Point::new(1i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.TimeCategory", || {
+        g.creative_powers_helper_creative_power_icon_locations.time_category.set(Point::new(2i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.WeatherCategory", || {
+        g.creative_powers_helper_creative_power_icon_locations.weather_category.set(Point::new(3i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.EnemyStrengthSlider", || {
+        g.creative_powers_helper_creative_power_icon_locations.enemy_strength_slider.set(Point::new(4i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.GameEvents", || {
+        g.creative_powers_helper_creative_power_icon_locations.game_events.set(Point::new(5i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.Godmode", || {
+        g.creative_powers_helper_creative_power_icon_locations.godmode.set(Point::new(6i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.BlockPlacementRange", || {
+        g.creative_powers_helper_creative_power_icon_locations.block_placement_range.set(Point::new(7i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.StopBiomeSpread", || {
+        g.creative_powers_helper_creative_power_icon_locations.stop_biome_spread.set(Point::new(8i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.EnemySpawnRate", || {
+        g.creative_powers_helper_creative_power_icon_locations.enemy_spawn_rate.set(Point::new(9i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.FreezeTime", || {
+        g.creative_powers_helper_creative_power_icon_locations.freeze_time.set(Point::new(10i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.TimeDawn", || {
+        g.creative_powers_helper_creative_power_icon_locations.time_dawn.set(Point::new(11i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.TimeNoon", || {
+        g.creative_powers_helper_creative_power_icon_locations.time_noon.set(Point::new(12i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.TimeDusk", || {
+        g.creative_powers_helper_creative_power_icon_locations.time_dusk.set(Point::new(13i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.TimeMidnight", || {
+        g.creative_powers_helper_creative_power_icon_locations.time_midnight.set(Point::new(14i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.WindDirection", || {
+        g.creative_powers_helper_creative_power_icon_locations.wind_direction.set(Point::new(15i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.WindFreeze", || {
+        g.creative_powers_helper_creative_power_icon_locations.wind_freeze.set(Point::new(16i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.RainStrength", || {
+        g.creative_powers_helper_creative_power_icon_locations.rain_strength.set(Point::new(17i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.RainFreeze", || {
+        g.creative_powers_helper_creative_power_icon_locations.rain_freeze.set(Point::new(18i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.ModifyTime", || {
+        g.creative_powers_helper_creative_power_icon_locations.modify_time.set(Point::new(19i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper+CreativePowerIconLocations.PersonalCategory", || {
+        g.creative_powers_helper_creative_power_icon_locations.personal_category.set(Point::new(20i32, 0i32))
+    });
+}

@@ -27,6 +27,14 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.Items.TagEffectStack` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Items.TagEffectStack") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Items.TagEffectStack.MaxEffects", || g.tag_effect_stack.max_effects.set(5i32));
+}
+
 /// `GameContent.Items.TagEffectStack..ctor` (TagEffectStack.cs:16).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut owner: Ref<player::Object>) -> Ref<tag_effect_stack::Object> {

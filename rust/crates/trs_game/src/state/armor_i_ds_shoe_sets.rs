@@ -15,3 +15,28 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Shoe+Sets.MaleToFemaleID", &self.male_to_female_id);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Shoe+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Shoe+Sets") {
+        return;
+    }
+    armor_i_ds_shoe::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Shoe+Sets.Factory", || g.armor_i_ds_shoe_sets.factory.set(set_factory::new(g, g.armor_i_ds_shoe.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Shoe+Sets.MaleToFemaleID", || {
+        g.armor_i_ds_shoe_sets.male_to_female_id.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.armor_i_ds_shoe_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![25i32, 26i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Shoe+Sets.IsARollerSkate", || {
+        g.armor_i_ds_shoe_sets.is_a_roller_skate.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_shoe_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![27i32, 28i32, 29i32, 30i32]),
+        ))
+    });
+}

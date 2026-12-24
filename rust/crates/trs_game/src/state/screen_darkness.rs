@@ -13,3 +13,11 @@ impl Statics {
         f("Terraria.GameContent.Events.ScreenDarkness.screenObstruction", &self.screen_obstruction);
     }
 }
+
+/// What `Terraria.GameContent.Events.ScreenDarkness` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Events.ScreenDarkness") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Events.ScreenDarkness.frontColor", || g.screen_darkness.front_color.set(Color::new_i32_i32_i32(0i32, 0i32, 120i32)));
+}

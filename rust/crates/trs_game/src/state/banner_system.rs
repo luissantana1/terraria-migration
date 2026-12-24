@@ -67,3 +67,16 @@ pub fn banner_to_item<'a>(g: &'a Gen, mut banner: i32) -> i32 {
     }
     return ((1615i32 + banner) - 1i32);
 }
+
+/// What `Terraria.GameContent.BannerSystem` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.BannerSystem") {
+        return;
+    }
+    g.starting("Terraria.GameContent.BannerSystem.MaxBannerTypes", || g.banner_system.max_banner_types.set(293i32));
+    g.starting("Terraria.GameContent.BannerSystem.killCount", || g.banner_system.kill_count.set(Arr::<i32>::new(g.banner_system.max_banner_types.get())));
+    g.starting("Terraria.GameContent.BannerSystem.claimableBanners", || {
+        g.banner_system.claimable_banners.set(Arr::<u16>::new(g.banner_system.max_banner_types.get()))
+    });
+    g.starting("Terraria.GameContent.BannerSystem.newBanner", || g.banner_system.new_banner.set(Arr::<bool>::new(g.banner_system.max_banner_types.get())));
+}

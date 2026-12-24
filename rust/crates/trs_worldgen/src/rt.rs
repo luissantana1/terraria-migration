@@ -467,6 +467,20 @@ impl<T: Clone> List<T> {
     pub fn any(&self) -> bool {
         self.count() > 0
     }
+    pub fn first_where(&self, mut f: impl FnMut(T) -> bool) -> T {
+        self.to_vec().into_iter().find(|x| f(x.clone())).unwrap_or_else(|| throw("InvalidOperationException: no elements"))
+    }
+    pub fn single_or_default(&self, f: impl FnMut(T) -> bool) -> T
+    where
+        T: Default,
+    {
+        let hits = self.filter(f);
+        match hits.count() {
+            0 => T::default(),
+            1 => hits.get(0),
+            _ => throw("InvalidOperationException"),
+        }
+    }
     pub fn any_where(&self, f: impl FnMut(T) -> bool) -> bool {
         self.to_vec().into_iter().any(f)
     }

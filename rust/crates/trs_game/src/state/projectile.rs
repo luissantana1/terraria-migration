@@ -303,6 +303,48 @@ pub fn apply_stats_from_source<'a>(g: &'a Gen, this: &Ref<projectile::Object>, m
     }
 }
 
+/// What `Terraria.Projectile` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Projectile") {
+        return;
+    }
+    projectile_id::class_start(g);
+    init_data::class_start(g);
+    g.starting("Terraria.Projectile.perIDStaticNPCImmunity", || {
+        g.projectile.per_id_static_npc_immunity.set(Arr2::<u32>::new((g.projectile_id.count.get() as i32), g.init_data.max_np_cs.get()))
+    });
+    g.starting("Terraria.Projectile.slotGenerations", || g.projectile.slot_generations.set(Arr::<i32>::new(1001i32)));
+    g.starting("Terraria.Projectile.keyToIndex", || g.projectile.key_to_index.set(Arr2::<i32>::new(256i32, 1001i32)));
+    g.starting("Terraria.Projectile.maxAI", || g.projectile.max_ai.set(3i32));
+    g.starting("Terraria.Projectile._javelinsMax6", || g.projectile.javelins_max6.set(Arr::<Point>::new(6i32)));
+    g.starting("Terraria.Projectile._javelinsMax8", || g.projectile.javelins_max8.set(Arr::<Point>::new(8i32)));
+    g.starting("Terraria.Projectile._javelinsMax10", || g.projectile.javelins_max10.set(Arr::<Point>::new(10i32)));
+    g.starting("Terraria.Projectile._snappingStoneSkipTargets", || g.projectile.snapping_stone_skip_targets.set(List::<i32>::new()));
+    g.starting("Terraria.Projectile._lanceHitboxBounds", || g.projectile.lance_hitbox_bounds.set(Rectangle::new(0i32, 0i32, 300i32, 300i32)));
+    g.starting("Terraria.Projectile._rainbowBoulderTargetsAny", || g.projectile.rainbow_boulder_targets_any.set(List::<Ref<npc::Object>>::new()));
+    g.starting("Terraria.Projectile._rainbowBoulderTargetsFar", || g.projectile.rainbow_boulder_targets_far.set(List::<Ref<npc::Object>>::new()));
+    g.starting("Terraria.Projectile._availableFishTypesToShow", || {
+        g.projectile.available_fish_types_to_show.set(List::<fish_possibility_entry::Struct>::new())
+    });
+    g.starting("Terraria.Projectile._context", || {
+        g.projectile.context.set({
+            let o_ = Ref::new(fishing_context::Object::default());
+            o_.random.set(Ref::new(crate::given::clock_random()));
+            o_
+        })
+    });
+    g.starting("Terraria.Projectile._medusaHeadTargetList", || g.projectile.medusa_head_target_list.set(List::<Ref<Pair<i32, f32>>>::new()));
+    g.starting("Terraria.Projectile._medusaTargetComparer", || {
+        g.projectile.medusa_target_comparer.set(Ref::new(projectile_npc_distance_by_index_comparator::Object::default()))
+    });
+    g.starting("Terraria.Projectile._ai164_blacklistedTargets", || g.projectile.ai164_blacklisted_targets.set(List::<i32>::new()));
+    g.starting("Terraria.Projectile.kiteSoundPitch", || g.projectile.kite_sound_pitch.set(0.0f32));
+    g.starting("Terraria.Projectile._ai158_blacklistedTargets", || g.projectile.ai158_blacklisted_targets.set(List::<i32>::new()));
+    g.starting("Terraria.Projectile._miningHelperPointsToSkip", || g.projectile.mining_helper_points_to_skip.set(List::<Point>::new()));
+    g.starting("Terraria.Projectile._ai156_blacklistedTargets", || g.projectile.ai156_blacklisted_targets.set(List::<i32>::new()));
+    g.starting("Terraria.Projectile._CompanionCubeScreamCooldown", || g.projectile.companion_cube_scream_cooldown.set(Arr::<f32>::new(255i32)));
+}
+
 /// `Projectile.DefaultToDrillOrChainsaw` (Projectile.cs:10735).
 #[inline]
 pub fn default_to_drill_or_chainsaw<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {

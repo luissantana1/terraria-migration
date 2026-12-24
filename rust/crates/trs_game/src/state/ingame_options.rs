@@ -43,3 +43,36 @@ impl Statics {
         f("Terraria.IngameOptions.valuePosition", &self.value_position);
     }
 }
+
+/// What `Terraria.IngameOptions` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.IngameOptions") {
+        return;
+    }
+    g.starting("Terraria.IngameOptions.leftScale", || {
+        g.ingame_options.left_scale.set(Arr::<f32>::from_vec(vec![0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32]))
+    });
+    g.starting("Terraria.IngameOptions.rightScale", || {
+        g.ingame_options.right_scale.set(Arr::<f32>::from_vec(vec![
+            0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32, 0.7f32,
+            0.7f32, 0.7f32,
+        ]))
+    });
+    g.starting("Terraria.IngameOptions._leftSideCategoryMapping", || {
+        g.ingame_options.left_side_category_mapping.set({
+            let mut o_ = Map::<i32, i32>::new();
+            o_.add(0i32, 0i32);
+            o_.add(1i32, 1i32);
+            o_.add(2i32, 2i32);
+            o_.add(3i32, 3i32);
+            o_
+        })
+    });
+    g.starting("Terraria.IngameOptions.skipRightSlot", || g.ingame_options.skip_right_slot.set(Arr::<bool>::new(20i32)));
+    g.starting("Terraria.IngameOptions.leftHover", || g.ingame_options.left_hover.set((-1i32)));
+    g.starting("Terraria.IngameOptions.rightHover", || g.ingame_options.right_hover.set((-1i32)));
+    g.starting("Terraria.IngameOptions.oldLeftHover", || g.ingame_options.old_left_hover.set((-1i32)));
+    g.starting("Terraria.IngameOptions.oldRightHover", || g.ingame_options.old_right_hover.set((-1i32)));
+    g.starting("Terraria.IngameOptions.rightLock", || g.ingame_options.right_lock.set((-1i32)));
+    g.starting("Terraria.IngameOptions.valuePosition", || g.ingame_options.value_position.set(Vector2::zero()));
+}

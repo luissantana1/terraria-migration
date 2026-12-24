@@ -23,3 +23,17 @@ impl Statics {
         f("Terraria.ID.StatusID.UnknownError", &self.unknown_error);
     }
 }
+
+/// What `Terraria.ID.StatusID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.StatusID") {
+        return;
+    }
+    g.starting("Terraria.ID.StatusID.Ok", || g.status_id.ok.set(0i32));
+    g.starting("Terraria.ID.StatusID.LaterVersion", || g.status_id.later_version.set(1i32));
+    g.starting("Terraria.ID.StatusID.UnknownError", || g.status_id.unknown_error.set(2i32));
+    g.starting("Terraria.ID.StatusID.EmptyFile", || g.status_id.empty_file.set(3i32));
+    g.starting("Terraria.ID.StatusID.DecryptionError", || g.status_id.decryption_error.set(4i32));
+    g.starting("Terraria.ID.StatusID.BadSectionPointer", || g.status_id.bad_section_pointer.set(5i32));
+    g.starting("Terraria.ID.StatusID.BadFooter", || g.status_id.bad_footer.set(6i32));
+}

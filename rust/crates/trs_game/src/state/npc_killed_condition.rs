@@ -13,3 +13,13 @@ impl Statics {
         f("Terraria.GameContent.Achievements.NPCKilledCondition._listeners", &self.listeners);
     }
 }
+
+/// What `Terraria.GameContent.Achievements.NPCKilledCondition` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Achievements.NPCKilledCondition") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Achievements.NPCKilledCondition._listeners", || {
+        g.npc_killed_condition.listeners.set(Map::<i16, List<Ref<achievement_condition::Object>>>::new())
+    });
+}

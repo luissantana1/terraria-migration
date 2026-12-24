@@ -15,3 +15,40 @@ impl Statics {
         f("Terraria.ID.TileID+Sets+Wiring.IsATrigger", &self.is_a_trigger);
     }
 }
+
+/// What `Terraria.ID.TileID+Sets+Wiring` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.TileID+Sets+Wiring") {
+        return;
+    }
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+Wiring.IsAMechanism", || {
+        g.tile_id_sets_wiring.is_a_mechanism.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                420i32, 419i32, 411i32, 4i32, 33i32, 100i32, 93i32, 42i32, 34i32, 215i32, 405i32, 92i32, 35i32, 126i32, 95i32, 149i32, 593i32, 594i32, 564i32,
+                10i32, 11i32, 387i32, 386i32, 388i32, 389i32, 137i32, 443i32, 141i32, 130i32, 131i32, 546i32, 557i32, 421i32, 422i32, 209i32, 212i32, 216i32,
+                338i32, 335i32, 497i32, 406i32, 244i32, 452i32, 565i32, 139i32, 506i32, 105i32, 349i32, 531i32, 429i32, 142i32, 143i32, 235i32, 210i32, 425i32,
+                21i32, 467i32, 219i32, 642i32, 356i32, 663i32, 255i32, 256i32, 257i32, 258i32, 259i32, 260i32, 261i32, 262i32, 263i32, 264i32, 265i32, 266i32,
+                267i32, 268i32, 207i32, 480i32, 455i32, 509i32, 657i32, 658i32, 720i32, 721i32, 725i32, 733i32, 314i32,
+            ]),
+        ))
+    });
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+Wiring.IsATrigger", || {
+        g.tile_id_sets_wiring.is_a_trigger.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![135i32, 136i32, 132i32, 144i32, 411i32, 423i32, 476i32, 440i32, 441i32, 468i32]),
+        ))
+    });
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+Wiring.IgnoreWhenValidatingTraps", || {
+        g.tile_id_sets_wiring.ignore_when_validating_traps.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![411i32, 10i32, 11i32, 387i32, 386i32, 388i32, 389i32, 4i32, 215i32, 21i32, 467i32, 219i32, 642i32, 314i32]),
+        ))
+    });
+}

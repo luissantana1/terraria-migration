@@ -13,3 +13,15 @@ impl trs_worldgen::check::Fields for Object {
         f("Options", &self.options);
     }
 }
+
+/// `GameContent.FlexibleTileWand+OptionBucket..ctor` (FlexibleTileWand.cs:14).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut item_type_to_consume: i32) -> Ref<flexible_tile_wand_option_bucket::Object> {
+    let this_ = Ref::new(flexible_tile_wand_option_bucket::Object::default());
+    let this = &this_;
+
+    this.item_type_to_consume.set(item_type_to_consume);
+    this.options.set(List::<Ref<flexible_tile_wand_placement_option::Object>>::new());
+
+    this_.clone()
+}

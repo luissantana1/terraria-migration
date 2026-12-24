@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.PlayerVoiceID.VariantOrder", &self.variant_order);
     }
 }
+
+/// What `Terraria.ID.PlayerVoiceID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.PlayerVoiceID") {
+        return;
+    }
+    g.starting("Terraria.ID.PlayerVoiceID.VariantOrder", || g.player_voice_id.variant_order.set(Arr::<i32>::from_vec(vec![1i32, 2i32, 3i32])));
+}

@@ -20,3 +20,10 @@ impl Statics {
         f("Terraria.DataStructures.AnchorData.Empty", &self.empty);
     }
 }
+
+/// What `Terraria.DataStructures.AnchorData` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.AnchorData") {
+        return;
+    }
+}

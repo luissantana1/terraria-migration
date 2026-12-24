@@ -19,3 +19,17 @@ impl Statics {
         f("Terraria.GameContent.Events.MoonlordDeathDrama.whitening", &self.whitening);
     }
 }
+
+/// What `Terraria.GameContent.Events.MoonlordDeathDrama` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Events.MoonlordDeathDrama") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Events.MoonlordDeathDrama._pieces", || {
+        g.moonlord_death_drama.pieces.set(List::<Ref<moonlord_death_drama_moonlord_piece::Object>>::new())
+    });
+    g.starting("Terraria.GameContent.Events.MoonlordDeathDrama._explosions", || {
+        g.moonlord_death_drama.explosions.set(List::<Ref<moonlord_death_drama_moonlord_explosion::Object>>::new())
+    });
+    g.starting("Terraria.GameContent.Events.MoonlordDeathDrama._lightSources", || g.moonlord_death_drama.light_sources.set(List::<Vector2>::new()));
+}

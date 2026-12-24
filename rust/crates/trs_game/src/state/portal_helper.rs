@@ -24,6 +24,15 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.PortalHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.PortalHelper") {
+        return;
+    }
+    main::class_start(g);
+    g.starting("Terraria.GameContent.PortalHelper", || static_new(g));
+}
+
 /// `GameContent.PortalHelper.GetPortalColor` (PortalHelper.cs:375).
 #[inline]
 pub fn get_portal_color_i32<'a>(g: &'a Gen, mut color_index: i32) -> Color {
@@ -50,4 +59,50 @@ pub fn get_portal_color_i32_i32<'a>(g: &'a Gen, mut player: i32, mut portal: i32
 #[inline]
 pub fn reset_npc_slot_data<'a>(g: &'a Gen, mut npc_index: i32) {
     unsafe { g.portal_helper.portal_cooldown_for_np_cs.r() }.at((npc_index) as usize).set(0i32);
+}
+
+/// `GameContent.PortalHelper..cctor` (PortalHelper.cs:26).
+pub fn static_new<'a>(g: &'a Gen) {
+    g.portal_helper.found_portals.set(Arr2::<i32>::new(256i32, 2i32));
+    g.portal_helper.portal_cooldown_for_players.set(Arr::<i32>::new(256i32));
+    g.portal_helper.portal_cooldown_for_np_cs.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+    g.portal_helper.edges.set(Arr::<Vector2>::from_vec(vec![
+        Vector2::new_f32_f32(0.0f32, 1.0f32),
+        Vector2::new_f32_f32(0.0f32, (-1.0f32)),
+        Vector2::new_f32_f32(1.0f32, 0.0f32),
+        Vector2::new_f32_f32((-1.0f32), 0.0f32),
+    ]));
+    g.portal_helper.slope_edges.set(Arr::<Vector2>::from_vec(vec![
+        Vector2::new_f32_f32(1.0f32, (-1.0f32)),
+        Vector2::new_f32_f32((-1.0f32), (-1.0f32)),
+        Vector2::new_f32_f32(1.0f32, 1.0f32),
+        Vector2::new_f32_f32((-1.0f32), 1.0f32),
+    ]));
+    g.portal_helper.slope_offsets.set(Arr::<Point>::from_vec(vec![
+        Point::new(1i32, (-1i32)),
+        Point::new((-1i32), (-1i32)),
+        Point::new(1i32, 1i32),
+        Point::new((-1i32), 1i32),
+    ]));
+    g.portal_helper.any_portal_at_all.set(false);
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.portal_helper.slope_edges.r() }.len()) {
+            {
+                let v_ = &unsafe { g.portal_helper.slope_edges.r() }.at((i) as usize);
+                let mut t_ = v_.get();
+                t_.normalize();
+                v_.set(t_);
+            };
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { g.portal_helper.found_portals.r() }.get_length(0i32)) {
+            unsafe { g.portal_helper.found_portals.r() }.at((j) as i32, (0i32) as i32).set((-1i32));
+            unsafe { g.portal_helper.found_portals.r() }.at((j) as i32, (1i32) as i32).set((-1i32));
+            j += 1;
+        }
+    }
 }

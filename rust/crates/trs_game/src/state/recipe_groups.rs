@@ -81,3 +81,10 @@ impl Statics {
         f("Terraria.ID.RecipeGroups.Wood", &self.wood);
     }
 }
+
+/// What `Terraria.ID.RecipeGroups` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.RecipeGroups") {
+        return;
+    }
+}

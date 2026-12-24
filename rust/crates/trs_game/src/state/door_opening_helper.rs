@@ -24,3 +24,11 @@ impl Statics {
         f("Terraria.GameContent.DoorOpeningHelper.PreferenceSettings", &self.preference_settings);
     }
 }
+
+/// What `Terraria.GameContent.DoorOpeningHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.DoorOpeningHelper") {
+        return;
+    }
+    g.starting("Terraria.GameContent.DoorOpeningHelper.PreferenceSettings", || g.door_opening_helper.preference_settings.set(2i32));
+}

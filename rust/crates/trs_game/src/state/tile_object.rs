@@ -25,3 +25,12 @@ impl Statics {
         f("Terraria.TileObject.objectPreview", &self.object_preview);
     }
 }
+
+/// What `Terraria.TileObject` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.TileObject") {
+        return;
+    }
+    g.starting("Terraria.TileObject.Empty", || g.tile_object.empty.set(Default::default()));
+    g.starting("Terraria.TileObject.objectPreview", || g.tile_object.object_preview.set(Ref::new(tile_object_preview_data::Object::default())));
+}

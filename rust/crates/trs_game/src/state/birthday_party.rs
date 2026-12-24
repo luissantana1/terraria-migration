@@ -28,6 +28,14 @@ pub fn check_for_achievement<'a>(g: &'a Gen) {
     }
 }
 
+/// What `Terraria.GameContent.Events.BirthdayParty` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Events.BirthdayParty") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Events.BirthdayParty.CelebratingNPCs", || g.birthday_party.celebrating_np_cs.set(List::<i32>::new()));
+}
+
 /// `GameContent.Events.BirthdayParty.get_PartyIsUp` (BirthdayParty.cs:25).
 #[inline]
 pub fn get_party_is_up<'a>(g: &'a Gen) -> bool {

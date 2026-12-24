@@ -8,3 +8,14 @@ pub struct Struct {
     pub output: f32,
 }
 trs_worldgen::struct_val!(Struct { input = "input", output = "output" });
+
+/// `DataStructures.GameDifficultyData+LinearCurve+Key..ctor` (GameDifficultyData.cs:9).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut input: f32, mut output: f32) -> game_difficulty_data_linear_curve_key::Struct {
+    let mut this = Struct::default();
+
+    this.input = input;
+    this.output = output;
+
+    this
+}

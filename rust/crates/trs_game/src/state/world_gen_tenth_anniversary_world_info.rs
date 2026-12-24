@@ -19,3 +19,25 @@ impl Statics {
         f("Terraria.WorldGen+TenthAnniversaryWorldInfo.GoodPrefixIdsForSummonerWeapon", &self.good_prefix_ids_for_summoner_weapon);
     }
 }
+
+/// What `Terraria.WorldGen+TenthAnniversaryWorldInfo` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.WorldGen+TenthAnniversaryWorldInfo") {
+        return;
+    }
+    g.starting("Terraria.WorldGen+TenthAnniversaryWorldInfo.GoodPrefixIdsForAccessory", || {
+        g.world_gen_tenth_anniversary_world_info.good_prefix_ids_for_accessory.set(Arr::<i32>::from_vec(vec![65i32, 68i32, 72i32, 76i32]))
+    });
+    g.starting("Terraria.WorldGen+TenthAnniversaryWorldInfo.GoodPrefixIdsForMeleeWeapon", || {
+        g.world_gen_tenth_anniversary_world_info.good_prefix_ids_for_melee_weapon.set(Arr::<i32>::from_vec(vec![81i32, 59i32, 57i32]))
+    });
+    g.starting("Terraria.WorldGen+TenthAnniversaryWorldInfo.GoodPrefixIdsForRangedWeapon", || {
+        g.world_gen_tenth_anniversary_world_info.good_prefix_ids_for_ranged_weapon.set(Arr::<i32>::from_vec(vec![82i32, 57i32, 60i32]))
+    });
+    g.starting("Terraria.WorldGen+TenthAnniversaryWorldInfo.GoodPrefixIdsForMagicWeapon", || {
+        g.world_gen_tenth_anniversary_world_info.good_prefix_ids_for_magic_weapon.set(Arr::<i32>::from_vec(vec![83i32, 57i32, 60i32]))
+    });
+    g.starting("Terraria.WorldGen+TenthAnniversaryWorldInfo.GoodPrefixIdsForSummonerWeapon", || {
+        g.world_gen_tenth_anniversary_world_info.good_prefix_ids_for_summoner_weapon.set(Arr::<i32>::from_vec(vec![85i32, 59i32, 95i32, 96i32, 97i32]))
+    });
+}

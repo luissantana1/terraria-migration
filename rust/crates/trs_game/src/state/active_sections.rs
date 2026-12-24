@@ -13,3 +13,15 @@ impl Statics {
         f("Terraria.DataStructures.ActiveSections.SectionInactiveTime", &self.section_inactive_time);
     }
 }
+
+/// What `Terraria.DataStructures.ActiveSections` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.ActiveSections") {
+        return;
+    }
+    g.starting("Terraria.DataStructures.ActiveSections.SectionInactiveTime", || g.active_sections.section_inactive_time.set(60u32));
+    main::class_start(g);
+    g.starting("Terraria.DataStructures.ActiveSections.LastActiveTime", || {
+        g.active_sections.last_active_time.set(Arr2::<u32>::new(((g.main.max_tiles_x.get() / 200i32) + 1i32), ((g.main.max_tiles_y.get() / 150i32) + 1i32)))
+    });
+}

@@ -11,3 +11,43 @@ impl Statics {
         f("Terraria.GameContent.LeashedEntities.WaterStriderLeashedCritter.Prototype", &self.prototype);
     }
 }
+
+/// What `Terraria.GameContent.LeashedEntities.WaterStriderLeashedCritter` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.LeashedEntities.WaterStriderLeashedCritter") {
+        return;
+    }
+    g.starting("Terraria.GameContent.LeashedEntities.WaterStriderLeashedCritter.Prototype", || {
+        g.water_strider_leashed_critter.prototype.set(water_strider_leashed_critter::new(g))
+    });
+}
+
+/// `GameContent.LeashedEntities.WaterStriderLeashedCritter..ctor` (WaterStriderLeashedCritter.cs:9).
+pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    jumper_leashed_critter::init(g, this);
+    this.jumper_leashed_critter_min_wait_time.set(240i32);
+    this.jumper_leashed_critter_max_wait_time.set(540i32);
+    this.leashed_critter_straying_range_in_blocks_x.set(5i32);
+    this.leashed_critter_straying_range_in_blocks_y.set(12i32);
+    this.jumper_leashed_critter_max_jump_width.set(32.0f32);
+    this.jumper_leashed_critter_min_jump_width.set(8.0f32);
+    this.jumper_leashed_critter_max_jump_height.set(0.0f32);
+    this.jumper_leashed_critter_max_jump_duration.set(7.0f32);
+    this.jumper_leashed_critter_jump_cooldown.set(120i32);
+    this.jumper_leashed_critter_can_stand_on_water.set(true);
+    this.leashed_critter_draw_bubble.set(false);
+}
+
+/// `GameContent.LeashedEntities.WaterStriderLeashedCritter..ctor` (WaterStriderLeashedCritter.cs:9).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(leashed_entity::Object::default());
+        o_.kind.set(leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER);
+        o_.leashed_critter_scale.set(1.0f32);
+        o_.leashed_critter_draw_bubble.set(true);
+        o_
+    };
+    init(g, &o_);
+    o_
+}

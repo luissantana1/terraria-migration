@@ -48,3 +48,20 @@ impl Statics {
         f("Terraria.GameContent.Liquid.LiquidRenderer.WAVE_MASK_STRENGTH", &self.wave_mask_strength);
     }
 }
+
+/// What `Terraria.GameContent.Liquid.LiquidRenderer` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Liquid.LiquidRenderer") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Liquid.LiquidRenderer.WATERFALL_LENGTH", || {
+        g.liquid_renderer.waterfall_length.set(Arr::<i32>::from_vec(vec![10i32, 3i32, 2i32, 10i32]))
+    });
+    g.starting("Terraria.GameContent.Liquid.LiquidRenderer.DEFAULT_OPACITY", || {
+        g.liquid_renderer.default_opacity.set(Arr::<f32>::from_vec(vec![0.6f32, 0.95f32, 0.95f32, 0.75f32]))
+    });
+    g.starting("Terraria.GameContent.Liquid.LiquidRenderer.WAVE_MASK_STRENGTH", || g.liquid_renderer.wave_mask_strength.set(Arr::<u8>::new(5i32)));
+    g.starting("Terraria.GameContent.Liquid.LiquidRenderer.VISCOSITY_MASK", || {
+        g.liquid_renderer.viscosity_mask.set(Arr::<u8>::from_vec(vec![0u8, 200u8, 240u8, 0u8, 0u8]))
+    });
+}

@@ -22,3 +22,6 @@ later Terraria.Player.KillMe*
 later Terraria.NPC.StrikeNPC*
 # 15b-7
 later Terraria.GameContent.Creative.CreativePowerManager
+
+# 15b-2a: the empty entities.
+root Terraria.Main.Initialize_Entities

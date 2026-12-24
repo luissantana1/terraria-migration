@@ -13,3 +13,20 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+HandOff+Sets.UsesNewFramingCode", &self.uses_new_framing_code);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+HandOff+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+HandOff+Sets") {
+        return;
+    }
+    armor_i_ds_hand_off::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+HandOff+Sets.Factory", || g.armor_i_ds_hand_off_sets.factory.set(set_factory::new(g, g.armor_i_ds_hand_off.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+HandOff+Sets.UsesNewFramingCode", || {
+        g.armor_i_ds_hand_off_sets.uses_new_framing_code.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_hand_off_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32, 8i32, 9i32, 10i32, 11i32, 12i32, 13i32, 14i32, 15i32, 16i32, 17i32, 18i32]),
+        ))
+    });
+}

@@ -31,3 +31,23 @@ impl Statics {
         f("Terraria.WorldGen+Skyblock.noTemple", &self.no_temple);
     }
 }
+
+/// What `Terraria.WorldGen+Skyblock` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.WorldGen+Skyblock") {
+        return;
+    }
+    g.starting("Terraria.WorldGen+Skyblock.noAltars", || g.world_gen_skyblock.no_altars.set(false));
+    g.starting("Terraria.WorldGen+Skyblock.noDungeon", || g.world_gen_skyblock.no_dungeon.set(false));
+    g.starting("Terraria.WorldGen+Skyblock.noTemple", || g.world_gen_skyblock.no_temple.set(false));
+    g.starting("Terraria.WorldGen+Skyblock.noHellstone", || g.world_gen_skyblock.no_hellstone.set(false));
+    g.starting("Terraria.WorldGen+Skyblock.noFossils", || g.world_gen_skyblock.no_fossils.set(false));
+    g.starting("Terraria.WorldGen+Skyblock.noLifeCrystals", || g.world_gen_skyblock.no_life_crystals.set(false));
+    g.starting("Terraria.WorldGen+Skyblock.noHellforge", || g.world_gen_skyblock.no_hellforge.set(false));
+    g.starting("Terraria.WorldGen+Skyblock.lowTiles", || g.world_gen_skyblock.low_tiles.set(false));
+    tile_id::class_start(g);
+    g.starting("Terraria.WorldGen+Skyblock.hasTile", || g.world_gen_skyblock.has_tile.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    wall_id::class_start(g);
+    g.starting("Terraria.WorldGen+Skyblock.hasWall", || g.world_gen_skyblock.has_wall.set(Arr::<bool>::new((g.wall_id.count.get() as i32))));
+    g.starting("Terraria.WorldGen+Skyblock.currentActiveTiles", || g.world_gen_skyblock.current_active_tiles.set(0i32));
+}

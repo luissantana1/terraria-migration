@@ -15,3 +15,15 @@ impl Statics {
         f("Terraria.GameContent.SecretSeedsTracker._seedsForInterface", &self.seeds_for_interface);
     }
 }
+
+/// What `Terraria.GameContent.SecretSeedsTracker` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.SecretSeedsTracker") {
+        return;
+    }
+    g.starting("Terraria.GameContent.SecretSeedsTracker._seedsForConfig", || g.secret_seeds_tracker.seeds_for_config.set(List::<Str>::new()));
+    g.starting("Terraria.GameContent.SecretSeedsTracker._seedsForInterface", || {
+        g.secret_seeds_tracker.seeds_for_interface.set(List::<Ref<world_gen_secret_seed::Object>>::new())
+    });
+    g.starting("Terraria.GameContent.SecretSeedsTracker._processedConfig", || g.secret_seeds_tracker.processed_config.set(false));
+}

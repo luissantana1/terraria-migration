@@ -165,5 +165,6 @@ internal static class SaveGuard
 			Console.Error.WriteLine("[SAVEGUARD] exiting (code " + ExitCode + ") before anything is written");
 			Environment.Exit(ExitCode);
 		}
+		StateDump.Start();
 	}
 }

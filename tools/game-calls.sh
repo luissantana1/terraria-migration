@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plan 75, 15b-1: vanilla's code plays a test scene on the C# host (csharp/common/PortDiag/StateScene.cs), the native code repeats its calls and must
-# end in the same state after each group of calls, random stream included. About 45 s.
+# end in the same state after each group of calls, random stream included. 1-2 minutes; run it alone, under load its client gives up waiting.
 #   tools/game-calls.sh [SEED] [--compare]      --compare: only compare with the scene recorded last
 # Needs tools/build-server.sh and `cargo build --release -p trs_game -p trs_client`. The scene is in ~/.cache/trs-state/wires.
 set -euo pipefail

@@ -15,3 +15,13 @@ impl Statics {
         f("Terraria.GameContent.PlayerNPCHitSources.RamRune", &self.ram_rune);
     }
 }
+
+/// What `Terraria.GameContent.PlayerNPCHitSources` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.PlayerNPCHitSources") {
+        return;
+    }
+    g.starting("Terraria.GameContent.PlayerNPCHitSources.CactusThorns", || g.player_npc_hit_sources.cactus_thorns.set(Str::new("Cactus Thorns")));
+    g.starting("Terraria.GameContent.PlayerNPCHitSources.PlayerThorns", || g.player_npc_hit_sources.player_thorns.set(Str::new("Player Thorns")));
+    g.starting("Terraria.GameContent.PlayerNPCHitSources.RamRune", || g.player_npc_hit_sources.ram_rune.set(Str::new("Ram Rune")));
+}

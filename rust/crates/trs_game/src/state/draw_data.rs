@@ -11,3 +11,10 @@ impl Statics {
         f("Terraria.DataStructures.DrawData.nullRectangle", &self.null_rectangle);
     }
 }
+
+/// What `Terraria.DataStructures.DrawData` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.DrawData") {
+        return;
+    }
+}

@@ -17,3 +17,10 @@ impl trs_worldgen::check::Fields for Object {
         f("PrimaryPart", &self.primary_part);
     }
 }
+
+/// What `Terraria.DataStructures.ArmorSetBonus` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.ArmorSetBonus") {
+        return;
+    }
+}

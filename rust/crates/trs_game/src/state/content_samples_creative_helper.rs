@@ -17,3 +17,131 @@ impl Statics {
         f("Terraria.ID.ContentSamples+CreativeHelper._manualGolfItemsOrder", &self.manual_golf_items_order);
     }
 }
+
+/// What `Terraria.ID.ContentSamples+CreativeHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ContentSamples+CreativeHelper") {
+        return;
+    }
+    g.starting("Terraria.ID.ContentSamples+CreativeHelper._manualEventItemsOrder", || {
+        g.content_samples_creative_helper.manual_event_items_order.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(361i32);
+            o_.add(1315i32);
+            o_.add(2767i32);
+            o_.add(602i32);
+            o_.add(1844i32);
+            o_.add(1958i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.ContentSamples+CreativeHelper._manualBossSpawnItemsOrder", || {
+        g.content_samples_creative_helper.manual_boss_spawn_items_order.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(43i32);
+            o_.add(560i32);
+            o_.add(70i32);
+            o_.add(1331i32);
+            o_.add(1133i32);
+            o_.add(5120i32);
+            o_.add(1307i32);
+            o_.add(267i32);
+            o_.add(3828i32);
+            o_.add(4988i32);
+            o_.add(5334i32);
+            o_.add(544i32);
+            o_.add(557i32);
+            o_.add(556i32);
+            o_.add(1293i32);
+            o_.add(2673i32);
+            o_.add(4961i32);
+            o_.add(3601i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.ContentSamples+CreativeHelper._manualCraftingStations", || {
+        g.content_samples_creative_helper.manual_crafting_stations.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(33i32);
+            o_.add(35i32);
+            o_.add(716i32);
+            o_.add(221i32);
+            o_.add(524i32);
+            o_.add(1221i32);
+            o_.add(525i32);
+            o_.add(1220i32);
+            o_.add(3549i32);
+            o_.add(398i32);
+            o_.add(1120i32);
+            o_.add(1430i32);
+            o_.add(1551i32);
+            o_.add(345i32);
+            o_.add(1791i32);
+            o_.add(5008i32);
+            o_.add(332i32);
+            o_.add(352i32);
+            o_.add(487i32);
+            o_.add(995i32);
+            o_.add(363i32);
+            o_.add(2172i32);
+            o_.add(2196i32);
+            o_.add(2194i32);
+            o_.add(2198i32);
+            o_.add(2204i32);
+            o_.add(998i32);
+            o_.add(2197i32);
+            o_.add(996i32);
+            o_.add(4142i32);
+            o_.add(2193i32);
+            o_.add(2192i32);
+            o_.add(2203i32);
+            o_.add(2195i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.ContentSamples+CreativeHelper._manualGolfItemsOrder", || {
+        g.content_samples_creative_helper.manual_golf_items_order.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(4095i32);
+            o_.add(4596i32);
+            o_.add(4597i32);
+            o_.add(4595i32);
+            o_.add(4598i32);
+            o_.add(4592i32);
+            o_.add(4593i32);
+            o_.add(4591i32);
+            o_.add(4594i32);
+            o_.add(4092i32);
+            o_.add(4093i32);
+            o_.add(4039i32);
+            o_.add(4094i32);
+            o_.add(4588i32);
+            o_.add(4589i32);
+            o_.add(4587i32);
+            o_.add(4590i32);
+            o_.add(3989i32);
+            o_.add(4242i32);
+            o_.add(4243i32);
+            o_.add(4244i32);
+            o_.add(4245i32);
+            o_.add(4246i32);
+            o_.add(4247i32);
+            o_.add(4248i32);
+            o_.add(4249i32);
+            o_.add(4250i32);
+            o_.add(4251i32);
+            o_.add(4252i32);
+            o_.add(4253i32);
+            o_.add(4254i32);
+            o_.add(4255i32);
+            o_.add(4040i32);
+            o_.add(4086i32);
+            o_.add(4085i32);
+            o_.add(4088i32);
+            o_.add(4084i32);
+            o_.add(4083i32);
+            o_.add(4087i32);
+            o_
+        })
+    });
+}

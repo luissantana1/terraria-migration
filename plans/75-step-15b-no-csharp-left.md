@@ -168,3 +168,15 @@ the same whole state after each of five groups of calls. A wire taken out on pur
 
 **For the later steps:** wiring alone reached 885 methods with 50 stops, so much of the tile code of 15b-4 and parts of 15b-5 and 15b-6 are translated already; what is left there is mostly scenes to compare and stops to close. Where a method exists both
 translated and as a native module (defaults, kills, hits), each step decides which one stays: one copy (rule 2).
+
+## 15b-2a status (2026-12-24): done
+
+`Game::start(save_path)` builds the state of a program that has just started, in about 4 ms, and it is vanilla's: **2,988 of 2,990 static fields are equal** once every class has started, and again with the empty entities. The two others are objects behind interfaces and belong to 15b-2d: `CreativePowerManager.Instance` and `TownNPCProfiles.Instance`.
+
+- **The target:** `tools/start-state.sh` (about 10 s) writes `~/.cache/trs-state/start` (every class started; then `Main.Initialize_Entities`) and `~/.cache/trs-state/initialize` (after vanilla's whole `Main.Initialize`), each from its own host. The writer is `StateDump.Start` (`STATE_DUMP_TICKS=start|initialize`, inert without it), called from `SaveGuard.CheckStart`.
+- **The check:** `rust/target/release/game_start_check`; exit 0 = only the fields on its list `LATER` differ. Ten patterns (`OWN`) are not compared: random streams seeded by the clock, a number drawn from one, two GUIDs. Two deliberate mistakes are found on every run. Of the players the first and the last are written whole, the others are only counted.
+- **The meter for 15b-2b to 2d:** `game_start_check --initialize`: 362 fields in 49 classes differ now (the two above among them).
+- **The translator** writes `class_start(g)` for each class with static fields: their values in the order of the text, then the static constructor. The classes a value needs, through every method it calls, start right before it; a circle ends at a class under way. `state/starts.rs` starts all of them. What is not translated is in `state/unstarted.txt` (one entry, `TownNPCProfiles.Instance`); a value that reaches untranslated code stays empty and is reported by the check.
+- **Found on the way:** (1) a write to a left-out field dropped the call on its left side (`Register(126, 125).Name = text`), now kept; (2) the network mode is 0 until the world opens, not "server" as the translator assumed: constructors now read it. Code that runs only in `Initialize` and asks for the mode needs the same in 2b to 2d.
+- **By hand:** `SetFactory.CreateCustomSet`, colours, string sums, ranges in `given.rs` and `vals.rs`; the port is 7777 and the save folder a parameter until 15b-10.
+- **Checks:** both translator outputs up to date; crate tests; ten generated worlds; `game_state_check` on two games recorded again; `tools/game-calls.sh` with seeds 12345 and 777; server, host and client build. The scene test needs the machine for itself: beside the world checks its client gave up waiting twice (1-2 minutes alone on the power-saving clock).

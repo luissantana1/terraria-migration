@@ -59,3 +59,23 @@ impl Statics {
         f("Terraria.IO.WorldFile._versionNumber", &self.version_number);
     }
 }
+
+/// What `Terraria.IO.WorldFile` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.IO.WorldFile") {
+        return;
+    }
+    main::class_start(g);
+    g.starting("Terraria.IO.WorldFile._tempTime", || g.world_file.temp_time.set(g.main.time.get()));
+    main::class_start(g);
+    g.starting("Terraria.IO.WorldFile._tempDayTime", || g.world_file.temp_day_time.set(g.main.day_time.get()));
+    main::class_start(g);
+    g.starting("Terraria.IO.WorldFile._tempBloodMoon", || g.world_file.temp_blood_moon.set(g.main.blood_moon.get()));
+    main::class_start(g);
+    g.starting("Terraria.IO.WorldFile._tempEclipse", || g.world_file.temp_eclipse.set(g.main.eclipse.get()));
+    main::class_start(g);
+    g.starting("Terraria.IO.WorldFile._tempMoonPhase", || g.world_file.temp_moon_phase.set(g.main.moon_phase.get()));
+    cultist_ritual::class_start(g);
+    g.starting("Terraria.IO.WorldFile._tempCultistDelay", || g.world_file.temp_cultist_delay.set(g.cultist_ritual.delay.get()));
+    g.starting("Terraria.IO.WorldFile.TempPartyCelebratingNPCs", || g.world_file.temp_party_celebrating_np_cs.set(List::<i32>::new()));
+}

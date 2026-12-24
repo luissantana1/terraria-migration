@@ -46,3 +46,11 @@ impl Statics {
         f("Terraria.Cloud.rand", &self.rand);
     }
 }
+
+/// What `Terraria.Cloud` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Cloud") {
+        return;
+    }
+    g.starting("Terraria.Cloud.rand", || g.cloud.rand.set(Ref::new(crate::given::clock_random())));
+}

@@ -28,3 +28,54 @@ impl Statics {
         f("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes.PrefixesForSwords", &self.prefixes_for_swords);
     }
 }
+
+/// What `Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes.PrefixesForSwords", || {
+        g.prefix_legacy_prefixes.prefixes_for_swords.set(Arr::<i32>::from_vec(vec![
+            1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32, 8i32, 9i32, 10i32, 11i32, 12i32, 13i32, 14i32, 15i32, 36i32, 37i32, 38i32, 53i32, 54i32, 55i32, 39i32,
+            40i32, 56i32, 41i32, 57i32, 42i32, 43i32, 44i32, 45i32, 46i32, 47i32, 48i32, 49i32, 50i32, 51i32, 59i32, 60i32, 61i32, 81i32,
+        ]))
+    });
+    g.starting("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes.PrefixesForSpears", || {
+        g.prefix_legacy_prefixes
+            .prefixes_for_spears
+            .set(Arr::<i32>::from_vec(vec![36i32, 37i32, 38i32, 53i32, 54i32, 55i32, 39i32, 40i32, 56i32, 41i32, 57i32, 59i32, 60i32, 61i32]))
+    });
+    g.starting("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes.PrefixesForGunsBows", || {
+        g.prefix_legacy_prefixes.prefixes_for_guns_bows.set(Arr::<i32>::from_vec(vec![
+            16i32, 17i32, 18i32, 19i32, 20i32, 21i32, 22i32, 23i32, 24i32, 25i32, 58i32, 36i32, 37i32, 38i32, 53i32, 54i32, 55i32, 39i32, 40i32, 56i32, 41i32,
+            57i32, 42i32, 44i32, 45i32, 46i32, 47i32, 48i32, 49i32, 50i32, 51i32, 59i32, 60i32, 61i32, 82i32,
+        ]))
+    });
+    g.starting("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes.PrefixesForMagic", || {
+        g.prefix_legacy_prefixes.prefixes_for_magic.set(Arr::<i32>::from_vec(vec![
+            26i32, 27i32, 28i32, 29i32, 30i32, 31i32, 32i32, 33i32, 34i32, 35i32, 52i32, 36i32, 37i32, 38i32, 53i32, 54i32, 55i32, 39i32, 40i32, 56i32, 41i32,
+            57i32, 42i32, 43i32, 44i32, 45i32, 46i32, 47i32, 48i32, 49i32, 50i32, 51i32, 59i32, 60i32, 61i32, 83i32,
+        ]))
+    });
+    g.starting("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes.PrefixesForSummons", || {
+        g.prefix_legacy_prefixes.prefixes_for_summons.set(Arr::<i32>::from_vec(vec![
+            85i32, 86i32, 87i32, 88i32, 89i32, 90i32, 91i32, 92i32, 93i32, 94i32, 95i32, 96i32, 97i32, 55i32, 38i32, 54i32, 53i32, 57i32, 40i32, 56i32, 41i32,
+            39i32,
+        ]))
+    });
+    g.starting("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes.PrefixesForBoomeransAndChakrums", || {
+        g.prefix_legacy_prefixes
+            .prefixes_for_boomerans_and_chakrums
+            .set(Arr::<i32>::from_vec(vec![36i32, 37i32, 38i32, 53i32, 54i32, 55i32, 39i32, 40i32, 56i32, 41i32, 57i32, 59i32, 60i32, 61i32]))
+    });
+    g.starting("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes.PrefixesForBoomeransAndChakrums_TerrarianYoyo", || {
+        g.prefix_legacy_prefixes
+            .prefixes_for_boomerans_and_chakrums_terrarian_yoyo
+            .set(Arr::<i32>::from_vec(vec![36i32, 37i32, 38i32, 53i32, 54i32, 55i32, 39i32, 40i32, 56i32, 41i32, 57i32, 59i32, 60i32, 61i32, 84i32]))
+    });
+    g.starting("Terraria.GameContent.Prefixes.PrefixLegacy+Prefixes.PrefixesForAccessories", || {
+        g.prefix_legacy_prefixes.prefixes_for_accessories.set(Arr::<i32>::from_vec(vec![
+            62i32, 63i32, 64i32, 65i32, 66i32, 67i32, 68i32, 69i32, 70i32, 71i32, 72i32, 73i32, 74i32, 75i32, 76i32, 77i32, 78i32, 79i32, 80i32,
+        ]))
+    });
+}

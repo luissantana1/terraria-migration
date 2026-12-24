@@ -61,6 +61,39 @@ pub fn any_contains<'a>(g: &'a Gen, mut rects: List<Rectangle>, mut point: Point
     return false;
 }
 
+/// What `Terraria.GameContent.EmergencyStacking` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.EmergencyStacking") {
+        return;
+    }
+    emergency_stacking_group::class_start(g);
+    g.starting("Terraria.GameContent.EmergencyStacking.PreservationOrder", || {
+        g.emergency_stacking.preservation_order.set({
+            let mut o_ = List::<Ref<emergency_stacking_group::Object>>::new();
+            o_.add(g.emergency_stacking_group.rare_currency.get());
+            o_.add(g.emergency_stacking_group.equipment.get());
+            o_.add(g.emergency_stacking_group.silver_coins.get());
+            o_.add(g.emergency_stacking_group.copper_coins.get());
+            o_.add(g.emergency_stacking_group.fallen_stars.get());
+            o_.add(g.emergency_stacking_group.default.get());
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.EmergencyStacking.PlayerViewRectSize", || g.emergency_stacking.player_view_rect_size.set(Point::new(2320i32, 1600i32)));
+    g.starting("Terraria.GameContent.EmergencyStacking.ItemsToStackEachTime", || g.emergency_stacking.items_to_stack_each_time.set(20i32));
+    g.starting("Terraria.GameContent.EmergencyStacking.MaxTransferDistance", || g.emergency_stacking.max_transfer_distance.set(2400i32));
+    g.starting("Terraria.GameContent.EmergencyStacking.OnScreenDistancePriorityPenalty", || g.emergency_stacking.on_screen_distance_priority_penalty.set(3i32));
+    g.starting("Terraria.GameContent.EmergencyStacking.PendingTransfers", || {
+        g.emergency_stacking.pending_transfers.set(List::<emergency_stacking_transfer::Struct>::new())
+    });
+    g.starting("Terraria.GameContent.EmergencyStacking.stackableItemsScratch", || {
+        g.emergency_stacking.stackable_items_scratch.set(Arr::<emergency_stacking_stackable_item::Struct>::new(400i32))
+    });
+    g.starting("Terraria.GameContent.EmergencyStacking.playerViewRectsScratch", || {
+        g.emergency_stacking.player_view_rects_scratch.set(List::<Rectangle>::new())
+    });
+}
+
 /// `GameContent.EmergencyStacking.ClearPendingTransfersInvolving` (EmergencyStacking.cs:210).
 #[inline]
 pub fn clear_pending_transfers_involving<'a>(g: &'a Gen, mut item: Ref<world_item::Object>) {
@@ -190,7 +223,6 @@ pub fn find_best_transfers<'a>(
 }
 
 /// `GameContent.EmergencyStacking.get_GroupLookup` (EmergencyStacking.cs:183).
-#[inline]
 pub fn get_group_lookup2<'a>(g: &'a Gen) -> Arr<Ref<emergency_stacking_group::Object>> {
     if !g.emergency_stacking.group_lookup.get().is_null() {
         return g.emergency_stacking.group_lookup.get();
@@ -207,7 +239,27 @@ pub fn get_group_lookup2<'a>(g: &'a Gen) -> Arr<Ref<emergency_stacking_group::Ob
             });
         }
     }
-    cut::<()>("not translated: EmergencyStacking.cs:194 `Enumerable.Range(0, ItemID.Count)`: the query Range/v (Invocation)");
+    g.emergency_stacking.group_lookup.set(
+        {
+            let q2_ = crate::given::range(0i32, (g.item_id.count.get() as i32));
+            let f2_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> Ref<emergency_stacking_group::Object>> = {
+                Fun::Known(Rc::new(move |g: &Gen, mut t: i32| -> Ref<emergency_stacking_group::Object> {
+                    return {
+                        let q3_ = g.emergency_stacking.preservation_order.get();
+                        let f3_: Fun<dyn for<'x> Fn(&'x Gen, Ref<emergency_stacking_group::Object>) -> bool> = {
+                            let t = t.clone();
+                            Fun::Known(Rc::new(move |g: &Gen, mut g_: Ref<emergency_stacking_group::Object>| -> bool {
+                                return emergency_stacking_group::contains(g, &g_, g.content_samples.items_by_type.get().get(&t));
+                            }))
+                        };
+                        q3_.first_where(|x_| f3_.f()(g, x_))
+                    };
+                }))
+            };
+            q2_.select(|x_| f2_.f()(g, x_))
+        }
+        .to_array(),
+    );
     return g.emergency_stacking.group_lookup.get();
 }
 

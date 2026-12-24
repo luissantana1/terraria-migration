@@ -13,3 +13,11 @@ impl Statics {
         f("Terraria.ID.ItemID._legacyItemLookup", &self.legacy_item_lookup);
     }
 }
+
+/// What `Terraria.ID.ItemID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ItemID") {
+        return;
+    }
+    g.starting("Terraria.ID.ItemID.Count", || g.item_id.count.set(6196i16));
+}

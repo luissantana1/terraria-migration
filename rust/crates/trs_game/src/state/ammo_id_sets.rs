@@ -19,3 +19,133 @@ impl Statics {
         f("Terraria.ID.AmmoID+Sets.SpecificLauncherAmmoProjectileMatches", &self.specific_launcher_ammo_projectile_matches);
     }
 }
+
+/// What `Terraria.ID.AmmoID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.AmmoID+Sets") {
+        return;
+    }
+    item_id::class_start(g);
+    g.starting("Terraria.ID.AmmoID+Sets.Factory", || g.ammo_id_sets.factory.set(set_factory::new(g, (g.item_id.count.get() as i32))));
+    g.starting("Terraria.ID.AmmoID+Sets.SpecificLauncherAmmoProjectileMatches", || {
+        g.ammo_id_sets.specific_launcher_ammo_projectile_matches.set({
+            let mut o_ = Map::<i32, Map<i32, i32>>::new();
+            o_.add(759i32, {
+                let mut o_ = Map::<i32, i32>::new();
+                o_.add(771i32, 134i32);
+                o_.add(772i32, 137i32);
+                o_.add(773i32, 140i32);
+                o_.add(774i32, 143i32);
+                o_.add(4445i32, 776i32);
+                o_.add(4446i32, 780i32);
+                o_.add(4457i32, 793i32);
+                o_.add(4458i32, 796i32);
+                o_.add(4459i32, 799i32);
+                o_.add(4447i32, 784i32);
+                o_.add(4448i32, 787i32);
+                o_.add(4449i32, 790i32);
+                o_
+            });
+            o_.add(758i32, {
+                let mut o_ = Map::<i32, i32>::new();
+                o_.add(771i32, 133i32);
+                o_.add(772i32, 136i32);
+                o_.add(773i32, 139i32);
+                o_.add(774i32, 142i32);
+                o_.add(4445i32, 777i32);
+                o_.add(4446i32, 781i32);
+                o_.add(4457i32, 794i32);
+                o_.add(4458i32, 797i32);
+                o_.add(4459i32, 800i32);
+                o_.add(4447i32, 785i32);
+                o_.add(4448i32, 788i32);
+                o_.add(4449i32, 791i32);
+                o_
+            });
+            o_.add(760i32, {
+                let mut o_ = Map::<i32, i32>::new();
+                o_.add(771i32, 135i32);
+                o_.add(772i32, 138i32);
+                o_.add(773i32, 141i32);
+                o_.add(774i32, 144i32);
+                o_.add(4445i32, 778i32);
+                o_.add(4446i32, 782i32);
+                o_.add(4457i32, 795i32);
+                o_.add(4458i32, 798i32);
+                o_.add(4459i32, 801i32);
+                o_.add(4447i32, 786i32);
+                o_.add(4448i32, 789i32);
+                o_.add(4449i32, 792i32);
+                o_
+            });
+            o_.add(1946i32, {
+                let mut o_ = Map::<i32, i32>::new();
+                o_.add(771i32, 338i32);
+                o_.add(772i32, 339i32);
+                o_.add(773i32, 340i32);
+                o_.add(774i32, 341i32);
+                o_.add(4445i32, 803i32);
+                o_.add(4446i32, 804i32);
+                o_.add(4457i32, 808i32);
+                o_.add(4458i32, 809i32);
+                o_.add(4459i32, 810i32);
+                o_.add(4447i32, 805i32);
+                o_.add(4448i32, 806i32);
+                o_.add(4449i32, 807i32);
+                o_
+            });
+            o_.add(3930i32, {
+                let mut o_ = Map::<i32, i32>::new();
+                o_.add(771i32, 715i32);
+                o_.add(772i32, 716i32);
+                o_.add(773i32, 717i32);
+                o_.add(774i32, 718i32);
+                o_.add(4445i32, 717i32);
+                o_.add(4446i32, 718i32);
+                o_.add(4457i32, 717i32);
+                o_.add(4458i32, 718i32);
+                o_.add(4459i32, 717i32);
+                o_.add(4447i32, 717i32);
+                o_.add(4448i32, 717i32);
+                o_.add(4449i32, 717i32);
+                o_
+            });
+            o_
+        })
+    });
+    ammo_id::class_start(g);
+    g.starting("Terraria.ID.AmmoID+Sets.IsArrow", || {
+        g.ammo_id_sets.is_arrow.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.ammo_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![g.ammo_id.arrow.get(), g.ammo_id.stake.get()]),
+        ))
+    });
+    ammo_id::class_start(g);
+    g.starting("Terraria.ID.AmmoID+Sets.IsBullet", || {
+        g.ammo_id_sets.is_bullet.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.ammo_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![g.ammo_id.bullet.get(), g.ammo_id.candy_corn.get()]),
+        ))
+    });
+    ammo_id::class_start(g);
+    g.starting("Terraria.ID.AmmoID+Sets.IsSpecialist", || {
+        g.ammo_id_sets.is_specialist.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.ammo_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                g.ammo_id.rocket.get(),
+                g.ammo_id.stynger_bolt.get(),
+                g.ammo_id.jack_o_lantern.get(),
+                g.ammo_id.nail_friendly.get(),
+                g.ammo_id.coin.get(),
+                g.ammo_id.flare.get(),
+                g.ammo_id.dart.get(),
+                g.ammo_id.snowball.get(),
+                g.ammo_id.fallen_star.get(),
+                g.ammo_id.gel.get(),
+            ]),
+        ))
+    });
+}

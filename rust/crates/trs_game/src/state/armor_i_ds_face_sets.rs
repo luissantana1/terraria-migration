@@ -27,3 +27,76 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Face+Sets.PreventHairDraw", &self.prevent_hair_draw);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Face+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Face+Sets") {
+        return;
+    }
+    armor_i_ds_face::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Face+Sets.Factory", || g.armor_i_ds_face_sets.factory.set(set_factory::new(g, (g.armor_i_ds_face.count.get() as i32))));
+    g.starting("Terraria.ID.ArmorIDs+Face+Sets.PreventHairDraw", || {
+        g.armor_i_ds_face_sets.prevent_hair_draw.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_face_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![2i32, 3i32, 4i32, 19i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Face+Sets.OverrideHelmet", || {
+        g.armor_i_ds_face_sets.override_helmet.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_face_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![2i32, 3i32, 4i32, 19i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Face+Sets.DrawInFaceUnderHairLayer", || {
+        g.armor_i_ds_face_sets.draw_in_face_under_hair_layer.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_face_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![5i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Face+Sets.DrawInFaceMaskLayer", || {
+        g.armor_i_ds_face_sets.draw_in_face_mask_layer.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_face_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![22i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Face+Sets.DrawInFaceFlowerLayer", || {
+        g.armor_i_ds_face_sets.draw_in_face_flower_layer.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_face_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![1i32, 6i32, 9i32, 8i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Face+Sets.DrawInFaceHeadLayer", || {
+        g.armor_i_ds_face_sets.draw_in_face_head_layer.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_face_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![12i32, 10i32, 13i32, 11i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Face+Sets.AltFaceHead", || {
+        g.armor_i_ds_face_sets.alt_face_head.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.armor_i_ds_face_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![12i32, 17i32, 10i32, 15i32, 13i32, 18i32, 11i32, 16i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Face+Sets.CanDrawOnVelociraptorMount", || {
+        g.armor_i_ds_face_sets.can_draw_on_velociraptor_mount.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_face_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![1i32, 6i32, 9i32, 8i32, 19i32, 7i32, 20i32, 21i32, 23i32]),
+        ))
+    });
+}

@@ -779,3 +779,32 @@ impl Statics {
         f("Terraria.GameContent.LeashedEntity.ByWhoAmI", &self.by_who_am_i);
     }
 }
+
+/// What `Terraria.GameContent.LeashedEntity` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.LeashedEntity") {
+        return;
+    }
+    chat_colors::class_start(g);
+    active_sections::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.GameContent.LeashedEntity", || static_new(g));
+}
+
+/// `GameContent.LeashedEntity..cctor` (LeashedEntity.cs:328).
+#[inline]
+pub fn static_new<'a>(g: &'a Gen) {
+    g.leashed_entity.by_section.set(Arr2::<Ref<leashed_entity_section_entity_list::Object>>::new(
+        ((g.main.max_tiles_x.get() / 200i32) + 1i32),
+        ((g.main.max_tiles_y.get() / 150i32) + 1i32),
+    ));
+    g.leashed_entity.active_section_list.set(List::<Ref<leashed_entity_section_entity_list::Object>>::new());
+    g.leashed_entity.by_who_am_i.set(List::<Ref<leashed_entity::Object>>::new());
+}

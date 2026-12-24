@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.LiquidID.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.LiquidID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.LiquidID") {
+        return;
+    }
+    g.starting("Terraria.ID.LiquidID.Count", || g.liquid_id.count.set(4i16));
+}

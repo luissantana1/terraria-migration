@@ -11,3 +11,13 @@ impl Statics {
         f("Terraria.GameContent.Items.WhipTagEffect_Firecracker.ProcDamageMultiplier", &self.proc_damage_multiplier);
     }
 }
+
+/// What `Terraria.GameContent.Items.WhipTagEffect_Firecracker` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Items.WhipTagEffect_Firecracker") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Items.WhipTagEffect_Firecracker.ProcDamageMultiplier", || {
+        g.whip_tag_effect_firecracker.proc_damage_multiplier.set(2.75f32)
+    });
+}

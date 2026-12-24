@@ -25,3 +25,67 @@ impl Statics {
         f("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Sun", &self.sun);
     }
 }
+
+/// What `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Sun", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.sun.set({
+            let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay3"), Some(Color::white()));
+            o_.display_priority.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Moon", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.moon.set({
+            let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay4"), Some(Color::white()));
+            o_.display_priority.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.EclipseSun", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.eclipse_sun.set({
+            let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay5"), Some(Color::white()));
+            o_.display_priority.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.PumpkinMoon", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.pumpkin_moon.set({
+            let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay8"), Some(Color::white()));
+            o_.display_priority.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.FrostMoon", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.frost_moon.set({
+            let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay9"), Some(Color::white()));
+            o_.display_priority.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Meteor", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.meteor.set({
+            let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay7"), Some(Color::white()));
+            o_.display_priority.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Rain", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.rain.set({
+            let mut o_ =
+                spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay2"), Some(Color::new_i32_i32_i32(200i32, 200i32, 200i32)));
+            o_.display_priority.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Blizzard", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.blizzard.set({
+            let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay6"), Some(Color::white()));
+            o_.display_priority.set(1.0f32);
+            o_
+        })
+    });
+}

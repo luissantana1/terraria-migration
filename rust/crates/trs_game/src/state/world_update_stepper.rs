@@ -17,3 +17,10 @@ impl Statics {
         f("Terraria.Testing.WorldUpdateStepper.StepHeldCount", &self.step_held_count);
     }
 }
+
+/// What `Terraria.Testing.WorldUpdateStepper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Testing.WorldUpdateStepper") {
+        return;
+    }
+}

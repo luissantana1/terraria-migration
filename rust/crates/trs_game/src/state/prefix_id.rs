@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.PrefixID.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.PrefixID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.PrefixID") {
+        return;
+    }
+    g.starting("Terraria.ID.PrefixID.Count", || g.prefix_id.count.set(98i32));
+}

@@ -25,3 +25,18 @@ impl Statics {
         f("Terraria.Player+Settings.StackToChestsPreferredMode", &self.stack_to_chests_preferred_mode);
     }
 }
+
+/// What `Terraria.Player+Settings` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Player+Settings") {
+        return;
+    }
+    g.starting("Terraria.Player+Settings.StackToChestsPreferredMode", || g.player_settings.stack_to_chests_preferred_mode.set(0u8));
+    g.starting("Terraria.Player+Settings.CraftFromNearbyChests", || g.player_settings.craft_from_nearby_chests.set(true));
+    g.starting("Terraria.Player+Settings.HoverControl", || g.player_settings.hover_control.set(0i32));
+    g.starting("Terraria.Player+Settings.PanControl_KeyboardAndMouse", || g.player_settings.pan_control_keyboard_and_mouse.set(0i32));
+    g.starting("Terraria.Player+Settings.PanControl_Gamepad", || g.player_settings.pan_control_gamepad.set(2i32));
+    g.starting("Terraria.Player+Settings.CraftingGridControl", || g.player_settings.crafting_grid_control.set(0i32));
+    g.starting("Terraria.Player+Settings.DashControl", || g.player_settings.dash_control.set(0i32));
+    g.starting("Terraria.Player+Settings.ShowLoadoutShareHint", || g.player_settings.show_loadout_share_hint.set(true));
+}

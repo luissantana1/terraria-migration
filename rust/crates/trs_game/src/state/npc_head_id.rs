@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.NPCHeadID.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.NPCHeadID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.NPCHeadID") {
+        return;
+    }
+    g.starting("Terraria.ID.NPCHeadID.Count", || g.npc_head_id.count.set(81i32));
+}

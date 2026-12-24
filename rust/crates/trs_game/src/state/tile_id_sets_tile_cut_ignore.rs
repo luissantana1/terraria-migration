@@ -15,3 +15,35 @@ impl Statics {
         f("Terraria.ID.TileID+Sets+TileCutIgnore.Regrowth", &self.regrowth);
     }
 }
+
+/// What `Terraria.ID.TileID+Sets+TileCutIgnore` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.TileID+Sets+TileCutIgnore") {
+        return;
+    }
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+TileCutIgnore.None", || {
+        g.tile_id_sets_tile_cut_ignore.none.set(set_factory::create_bool_set_bool_i32s(g, &g.tile_id_sets.factory.get(), false, Arr::<i32>::from_vec(vec![])))
+    });
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+TileCutIgnore.IgnoreDontHurtNature", || {
+        g.tile_id_sets_tile_cut_ignore.ignore_dont_hurt_nature.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![654i32, 444i32, 485i32, 231i32, 484i32, 32i32, 352i32, 655i32, 69i32, 51i32, 481i32, 482i32, 483i32]),
+        ))
+    });
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+TileCutIgnore.Regrowth", || {
+        g.tile_id_sets_tile_cut_ignore.regrowth.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                3i32, 24i32, 52i32, 382i32, 61i32, 703i32, 62i32, 71i32, 73i32, 74i32, 82i32, 83i32, 84i32, 110i32, 113i32, 115i32, 184i32, 205i32, 201i32,
+                519i32, 518i32, 528i32, 529i32, 530i32, 705i32, 549i32, 637i32, 638i32, 636i32,
+            ]),
+        ))
+    });
+}

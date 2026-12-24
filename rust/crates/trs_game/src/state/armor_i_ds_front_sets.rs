@@ -21,3 +21,52 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Front+Sets.IsACape", &self.is_a_cape);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Front+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Front+Sets") {
+        return;
+    }
+    armor_i_ds_front::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Front+Sets.Factory", || g.armor_i_ds_front_sets.factory.set(set_factory::new(g, g.armor_i_ds_front.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Front+Sets.DrawsInNeckLayer", || {
+        g.armor_i_ds_front_sets.draws_in_neck_layer.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_front_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![6i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Front+Sets.DrawsInNeckLayerRegardlessOfPlayerFrame", || {
+        g.armor_i_ds_front_sets.draws_in_neck_layer_regardless_of_player_frame.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_front_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![13i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Front+Sets.DontDrawIfWearingAScarfOrCape", || {
+        g.armor_i_ds_front_sets.dont_draw_if_wearing_a_scarf_or_cape.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_front_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![13i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Front+Sets.IsACape", || {
+        g.armor_i_ds_front_sets.is_a_cape.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_front_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![1i32, 2i32, 3i32, 4i32, 5i32, 8i32, 11i32, 12i32, 16i32, 17i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Front+Sets.HidesCompositeShoulders", || {
+        g.armor_i_ds_front_sets.hides_composite_shoulders.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_front_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![8i32, 11i32, 15i32, 16i32, 17i32]),
+        ))
+    });
+}

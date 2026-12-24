@@ -29,6 +29,14 @@ impl Statics {
     }
 }
 
+/// What `Terraria.HitTile` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.HitTile") {
+        return;
+    }
+    g.starting("Terraria.HitTile.lastCrack", || g.hit_tile.last_crack.set((-1i32)));
+}
+
 /// `HitTile..ctor` (HitTile.cs:113).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<hit_tile::Object> {

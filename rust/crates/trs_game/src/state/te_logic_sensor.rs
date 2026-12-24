@@ -38,6 +38,18 @@ pub fn change_state<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut on_stat
     }
 }
 
+/// What `Terraria.GameContent.Tile_Entities.TELogicSensor` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Tile_Entities.TELogicSensor") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Tile_Entities.TELogicSensor.playerBox", || g.te_logic_sensor.player_box.set(Map::<i32, Rectangle>::new()));
+    g.starting("Terraria.GameContent.Tile_Entities.TELogicSensor.tripPoints", || {
+        g.te_logic_sensor.trip_points.set(List::<Ref<Pair<point16::Struct, bool>>>::new())
+    });
+    g.starting("Terraria.GameContent.Tile_Entities.TELogicSensor.markedIDsForRemoval", || g.te_logic_sensor.marked_i_ds_for_removal.set(List::<i32>::new()));
+}
+
 /// `GameContent.Tile_Entities.TELogicSensor.FigureCheckState` (TELogicSensor.cs:277).
 #[inline]
 pub fn figure_check_state<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
@@ -303,7 +315,7 @@ pub fn sanity_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
 /// `GameContent.Tile_Entities.TELogicSensor.ToString` (TELogicSensor.cs:399).
 #[inline]
 pub fn to_string<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Str {
-    return cut("not translated: TELogicSensor.cs:401 `Position.X`: the construct (Conversion)");
+    return cut("not translated: TELogicSensor.cs:401 `Position.X + \"x  \" + Position.Y + \"y \" + logicCheck`: a sum of strings (Binary)");
 }
 
 /// `GameContent.Tile_Entities.TELogicSensor.Update` (TELogicSensor.cs:106).

@@ -263,3 +263,2757 @@ impl Statics {
         f("Terraria.ID.ItemID+Sets.Yoyo", &self.yoyo);
     }
 }
+
+/// What `Terraria.ID.ItemID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ItemID+Sets") {
+        return;
+    }
+    item_id::class_start(g);
+    g.starting("Terraria.ID.ItemID+Sets.Factory", || g.item_id_sets.factory.set(set_factory::new(g, (g.item_id.count.get() as i32))));
+    g.starting("Terraria.ID.ItemID+Sets.DerivedPlacementDetails", || {
+        g.item_id_sets.derived_placement_details.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            {
+                let mut o_ = placement_details::Struct::default();
+                o_.tile_type = (-1i32);
+                o_.tile_style = 0i16;
+                o_
+            },
+            vec![],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ItemsThatAreProcessedAfterNormalContentSample", || {
+        g.item_id_sets.items_that_are_processed_after_normal_content_sample.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(1533i32);
+            o_.add(1534i32);
+            o_.add(1535i32);
+            o_.add(1536i32);
+            o_.add(1537i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.ItemID+Sets.DualEquipArmor", || {
+        g.item_id_sets.dual_equip_armor.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![205i32, 5004i32, 4955i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ReceivesDiagonalCorrectionAsFakeFish", || {
+        g.item_id_sets.receives_diagonal_correction_as_fake_fish.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![2342i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.AccessoryIncompatibilityType", || {
+        g.item_id_sets.accessory_incompatibility_type.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![6168i32, 6168i32, 6169i32, 6168i32, 6194i32, 6168i32, 6193i32, 6168i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ShootsOnUseRelease", || {
+        g.item_id_sets.shoots_on_use_release.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                198i32, 3764i32, 200i32, 3766i32, 4258i32, 4259i32, 201i32, 3767i32, 199i32, 3765i32, 203i32, 3769i32, 202i32, 3768i32, 5535i32, 5536i32,
+                5670i32, 5671i32, 671i32, 3772i32, 3352i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.NoMeleeSpeedBonus", || {
+        g.item_id_sets.no_melee_speed_bonus.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![3821i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsLavaImmuneRegardlessOfRarity", || {
+        g.item_id_sets.is_lava_immune_regardless_of_rarity.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                318i32, 312i32, 173i32, 174i32, 175i32, 4422i32, 2701i32, 205i32, 206i32, 207i32, 1128i32, 2340i32, 2739i32, 2492i32, 1127i32, 85i32, 581i32,
+                582i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ItemsThatAllowRepeatedRightClick", || {
+        g.item_id_sets.items_that_allow_repeated_right_click.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![3384i32, 3858i32, 3852i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ItemsThatCountAsBombsForDemolitionistToSpawn", || {
+        g.item_id_sets.items_that_count_as_bombs_for_demolitionist_to_spawn.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                168i32, 2586i32, 3116i32, 166i32, 235i32, 3115i32, 167i32, 2896i32, 3547i32, 3196i32, 4423i32, 1130i32, 1168i32, 4824i32, 4825i32, 4826i32,
+                4827i32, 4908i32, 4909i32, 5594i32, 5595i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.RapidAttackBonusDamage", || {
+        g.item_id_sets.rapid_attack_bonus_damage.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![2608i32, 3349i32, 672i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ItemsThatShouldNotBeInInventory", || {
+        g.item_id_sets.items_that_should_not_be_in_inventory.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![58i32, 184i32, 1734i32, 1735i32, 1867i32, 1868i32, 3453i32, 3454i32, 3455i32, 4143i32, 5013i32, 6135i32, 6136i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.DrawUnsafeIndicator", || {
+        g.item_id_sets.draw_unsafe_indicator.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                5363i32, 5365i32, 5366i32, 5367i32, 5368i32, 5369i32, 5370i32, 5371i32, 5372i32, 5373i32, 5376i32, 5375i32, 5374i32, 3988i32, 5384i32, 5532i32,
+                5533i32, 5545i32, 5546i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.CanBeExtractinated", || {
+        g.item_id_sets.can_be_extractinated.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![424i32, 1103i32, 2339i32, 2338i32, 2337i32, 1124i32, 5395i32, 4090i32, 173i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.UsesBetterMeleeItemLocation", || {
+        g.item_id_sets.uses_better_melee_item_location.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![426i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.UsesHandPositionForItemLocationOnDisplayDolls", || {
+        g.item_id_sets.uses_hand_position_for_item_location_on_display_dolls.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![65i32, 724i32, 1827i32, 3352i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.WorksInVoidBag", || {
+        g.item_id_sets.works_in_void_bag.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![4346i32, 5095i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.GrassSeeds", || {
+        g.item_id_sets.grass_seeds.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![62i32, 59i32, 2171i32, 369i32, 195i32, 194i32, 5214i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.Moss", || {
+        g.item_id_sets.moss.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![4349i32, 4350i32, 4351i32, 4352i32, 4353i32, 4354i32, 4377i32, 4378i32, 4389i32, 5127i32, 5128i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ShimmerTransformToItem", || {
+        g.item_id_sets.shimmer_transform_to_item.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                3460i32, 947i32, 947i32, 1106i32, 1106i32, 366i32, 366i32, 1105i32, 1105i32, 365i32, 365i32, 1104i32, 1104i32, 364i32, 364i32, 702i32, 702i32,
+                13i32, 13i32, 701i32, 701i32, 14i32, 14i32, 700i32, 700i32, 11i32, 11i32, 699i32, 699i32, 12i32, 12i32, 133i32, 133i32, 3i32, 3i32, 2i32,
+                5574i32, 5575i32, 182i32, 178i32, 178i32, 179i32, 179i32, 177i32, 177i32, 180i32, 180i32, 181i32, 181i32, 133i32, 4843i32, 182i32, 4836i32,
+                182i32, 4842i32, 178i32, 4835i32, 178i32, 4841i32, 179i32, 4834i32, 179i32, 4840i32, 177i32, 4833i32, 177i32, 4832i32, 180i32, 4839i32, 180i32,
+                4838i32, 181i32, 4831i32, 181i32, 4844i32, 999i32, 4837i32, 999i32, 620i32, 9i32, 619i32, 9i32, 911i32, 9i32, 621i32, 9i32, 2503i32, 9i32,
+                2504i32, 9i32, 2260i32, 9i32, 1729i32, 9i32, 5215i32, 9i32, 9i32, 2i32, 3271i32, 169i32, 3272i32, 169i32, 3276i32, 370i32, 3274i32, 370i32,
+                3339i32, 408i32, 3338i32, 408i32, 3277i32, 1246i32, 3275i32, 1246i32, 1127i32, 1124i32, 1125i32, 1124i32, 4503i32, 5363i32, 30i32, 5546i32,
+                1723i32, 5545i32, 134i32, 5417i32, 137i32, 5419i32, 139i32, 5421i32, 141i32, 5423i32, 143i32, 5425i32, 145i32, 5427i32, 415i32, 5429i32,
+                416i32, 5431i32, 192i32, 5433i32, 214i32, 5435i32, 135i32, 5365i32, 1379i32, 5367i32, 1378i32, 5366i32, 140i32, 5368i32, 1381i32, 5370i32,
+                1380i32, 5369i32, 138i32, 5371i32, 1383i32, 5373i32, 1382i32, 5372i32, 1102i32, 5376i32, 3340i32, 5375i32, 3273i32, 5374i32, 664i32, 593i32,
+                593i32, 5349i32, 724i32, 670i32, 670i32, 1319i32, 1319i32, 6153i32, 6153i32, 724i32, 3982i32, 3203i32, 3983i32, 3204i32, 3984i32, 3205i32,
+                3985i32, 3206i32, 4406i32, 4405i32, 3981i32, 2336i32, 3986i32, 3207i32, 3980i32, 2335i32, 3987i32, 3208i32, 4878i32, 4877i32, 4408i32, 4407i32,
+                5003i32, 5002i32, 3979i32, 2334i32, 3064i32, 5381i32, 3086i32, 3081i32, 3081i32, 3086i32, 1534i32, 1529i32, 1535i32, 1530i32, 1536i32, 1531i32,
+                1537i32, 1532i32, 4714i32, 4712i32, 1533i32, 1528i32, 206i32, 207i32, 207i32, 1128i32, 1128i32, 206i32, 832i32, 4281i32, 5295i32, 5519i32,
+                5519i32, 5295i32, 5438i32, 5518i32, 3818i32, 3824i32, 3824i32, 3832i32, 3832i32, 3829i32, 3829i32, 3818i32, 3819i32, 3825i32, 3825i32, 3833i32,
+                3833i32, 3830i32, 3830i32, 3819i32, 3820i32, 3826i32, 3826i32, 3834i32, 3834i32, 3831i32, 3831i32, 3820i32, 960i32, 228i32, 961i32, 229i32,
+                962i32, 230i32, 228i32, 960i32, 229i32, 961i32, 230i32, 962i32, 956i32, 102i32, 957i32, 101i32, 958i32, 100i32, 102i32, 956i32, 101i32, 957i32,
+                100i32, 958i32, 959i32, 151i32, 151i32, 959i32, 955i32, 92i32, 92i32, 955i32, 954i32, 90i32, 90i32, 954i32, 3093i32, 4345i32, 4345i32, 3093i32,
+                215i32, 5346i32, 5356i32, 5346i32, 3000i32, 5482i32, 5482i32, 2999i32, 2999i32, 3000i32, 332i32, 2196i32, 411i32, 410i32, 410i32, 411i32,
+                1725i32, 276i32, 276i32, 1725i32, 2886i32, 66i32, 67i32, 66i32, 195i32, 194i32, 194i32, 195i32, 4389i32, 5128i32, 4377i32, 5128i32, 4378i32,
+                5128i32, 4354i32, 5128i32, 5127i32, 5128i32, 8i32, 5353i32, 427i32, 5353i32, 3004i32, 5353i32, 523i32, 5353i32, 433i32, 5353i32, 429i32,
+                5353i32, 974i32, 5353i32, 1333i32, 5353i32, 1245i32, 5353i32, 3114i32, 5353i32, 430i32, 5353i32, 3045i32, 5353i32, 428i32, 5353i32, 2274i32,
+                5353i32, 431i32, 5353i32, 432i32, 5353i32, 4383i32, 5353i32, 4384i32, 5353i32, 4385i32, 5353i32, 4386i32, 5353i32, 4387i32, 5353i32, 4388i32,
+                5353i32, 5293i32, 5353i32, 966i32, 5357i32, 52i32, 5347i32, 280i32, 277i32, 1304i32, 215i32, 40i32, 5348i32, 265i32, 5348i32, 931i32, 5380i32,
+                1614i32, 5380i32, 848i32, 857i32, 857i32, 848i32, 866i32, 934i32, 934i32, 866i32, 532i32, 5355i32, 3225i32, 159i32, 3120i32, 3096i32, 3096i32,
+                3037i32, 3037i32, 3120i32, 2373i32, 2374i32, 2374i32, 2375i32, 2375i32, 2373i32, 855i32, 3033i32, 854i32, 855i32, 3033i32, 854i32, 490i32,
+                491i32, 491i32, 489i32, 489i32, 2998i32, 2998i32, 490i32, 892i32, 886i32, 886i32, 892i32, 885i32, 887i32, 887i32, 885i32, 891i32, 890i32,
+                890i32, 891i32, 893i32, 889i32, 889i32, 893i32, 888i32, 3781i32, 3781i32, 888i32, 1322i32, 906i32, 906i32, 1322i32, 351i32, 353i32, 3187i32,
+                3188i32, 3188i32, 3189i32, 3189i32, 3187i32, 531i32, 5336i32, 29i32, 5337i32, 1291i32, 5338i32, 109i32, 5339i32, 4414i32, 5340i32, 2895i32,
+                5341i32, 2222i32, 5343i32, 4009i32, 5342i32, 4282i32, 5342i32, 4290i32, 5342i32, 4291i32, 5342i32, 4293i32, 5342i32, 4286i32, 5342i32, 4295i32,
+                5342i32, 4284i32, 5342i32, 4289i32, 5342i32, 4285i32, 5342i32, 4296i32, 5342i32, 4292i32, 5342i32, 4294i32, 5342i32, 4283i32, 5342i32, 4287i32,
+                5342i32, 4288i32, 5342i32, 4297i32, 5342i32, 5278i32, 5342i32, 5277i32, 5342i32, 3186i32, 5492i32, 2693i32, 5493i32, 60i32, 5i32, 2887i32,
+                5i32, 1326i32, 5335i32, 779i32, 5134i32, 3031i32, 5364i32, 5364i32, 3031i32, 2610i32, 5495i32, 782i32, 784i32, 784i32, 782i32, 1146i32,
+                1147i32, 1147i32, 1148i32, 1148i32, 1149i32, 1149i32, 1146i32, 2261i32, 2262i32, 2262i32, 2261i32, 4907i32, 4871i32, 4871i32, 4907i32, 3015i32,
+                3016i32, 3016i32, 3015i32, 953i32, 975i32, 975i32, 953i32, 4919i32, 5653i32, 4916i32, 5653i32, 4875i32, 5653i32, 4921i32, 5653i32, 4918i32,
+                5653i32, 4876i32, 5653i32, 4920i32, 5653i32, 4917i32, 5653i32, 4951i32, 5653i32, 5652i32, 5653i32, 5523i32, 5654i32, 5654i32, 5523i32, 4956i32,
+                5669i32, 136i32, 1390i32, 1390i32, 1391i32, 1391i32, 1392i32, 1392i32, 1393i32, 1393i32, 1394i32, 1394i32, 1395i32, 1395i32, 136i32, 3621i32,
+                5674i32, 3633i32, 5675i32, 3634i32, 5676i32, 3635i32, 5677i32, 3636i32, 5678i32, 3637i32, 5679i32, 824i32, 5996i32, 5996i32, 824i32, 576i32,
+                6146i32, 825i32, 5997i32, 5997i32, 825i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ShimmerCountsAsItem", || {
+        g.item_id_sets.shimmer_counts_as_item.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![5358i32, 5437i32, 5361i32, 5437i32, 5360i32, 5437i32, 5359i32, 5437i32, 5455i32, 5323i32, 6195i32, 6190i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ShimmerCountsAsItemForDecraft", || {
+        g.item_id_sets.shimmer_counts_as_item_for_decraft.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![5669i32, 4956i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ShimmerPostMoonlord", || {
+        g.item_id_sets.shimmer_post_moonlord.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![1326i32, 779i32, 3031i32, 5364i32, 784i32, 782i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.OverflowProtectionTimeOffset", || {
+        g.item_id_sets.overflow_protection_time_offset.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                2i32, 200i32, 3i32, 150i32, 61i32, 150i32, 836i32, 150i32, 409i32, 150i32, 593i32, 200i32, 664i32, 100i32, 834i32, 100i32, 833i32, 100i32,
+                835i32, 100i32, 169i32, 100i32, 370i32, 100i32, 1246i32, 100i32, 408i32, 100i32, 3271i32, 150i32, 3277i32, 150i32, 3339i32, 150i32, 3276i32,
+                150i32, 3272i32, 150i32, 3274i32, 150i32, 3275i32, 150i32, 3338i32, 150i32, 176i32, 100i32, 172i32, 200i32, 424i32, 50i32, 1103i32, 50i32,
+                3087i32, 100i32, 3066i32, 100i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ItemsForStuffCannon", || {
+        g.item_id_sets.items_for_stuff_cannon.set(Arr::<i32>::from_vec(vec![
+            2i32, 3i32, 61i32, 836i32, 409i32, 593i32, 664i32, 169i32, 370i32, 1246i32, 408i32, 3271i32, 3277i32, 3339i32, 3276i32, 3272i32, 3274i32, 3275i32,
+            3338i32, 176i32, 172i32, 424i32, 1103i32, 3087i32, 3066i32, 9i32, 2503i32, 2504i32, 619i32, 911i32, 621i32, 620i32, 1727i32, 276i32, 4564i32,
+            751i32, 1124i32, 1125i32, 824i32, 129i32, 131i32, 607i32, 594i32, 883i32, 414i32, 413i32, 609i32, 4050i32, 192i32, 412i32,
+        ]))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.CanBeQuickusedOnGamepad", || {
+        g.item_id_sets.can_be_quickused_on_gamepad.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((50i16) as usize, Some(true)),
+                ((3199i16) as usize, Some(true)),
+                ((3124i16) as usize, Some(true)),
+                ((2350i16) as usize, Some(true)),
+                ((2351i16) as usize, Some(true)),
+                ((29i16) as usize, Some(true)),
+                ((109i16) as usize, Some(true)),
+                ((1291i16) as usize, Some(true)),
+                ((4870i16) as usize, Some(true)),
+                ((5358i16) as usize, Some(true)),
+                ((5359i16) as usize, Some(true)),
+                ((5360i16) as usize, Some(true)),
+                ((5361i16) as usize, Some(true)),
+                ((4263i16) as usize, Some(true)),
+                ((4819i16) as usize, Some(true)),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ForcesBreaksSleeping", || {
+        g.item_id_sets.forces_breaks_sleeping.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Default::default(),
+            vec![((1991i16) as usize, Some(true)), ((4821i16) as usize, Some(true)), ((3183i16) as usize, Some(true))],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SkipsInitialUseSound", || {
+        g.item_id_sets.skips_initial_use_sound.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![2350i32, 4870i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.NetUseSoundSync", || {
+        g.item_id_sets.net_use_sound_sync.set(crate::given::custom_set(&g.item_id_sets.factory.get(), Default::default(), vec![]))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.UsesCursedByPlanteraTooltip", || {
+        g.item_id_sets.uses_cursed_by_plantera_tooltip.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![1533i32, 1534i32, 1535i32, 1536i32, 1537i32, 4714i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsAKite", || {
+        g.item_id_sets.is_a_kite.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                4367i32, 4368i32, 4369i32, 4370i32, 4371i32, 4379i32, 4610i32, 4611i32, 4612i32, 4613i32, 4648i32, 4649i32, 4650i32, 4651i32, 4669i32, 4670i32,
+                4671i32, 4674i32, 4675i32, 4676i32, 4677i32, 4681i32, 4683i32, 4684i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.PlaceTileOnAltUse", || {
+        g.item_id_sets.place_tile_on_alt_use.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                4367i32, 4368i32, 4369i32, 4370i32, 4371i32, 4379i32, 4610i32, 4611i32, 4612i32, 4613i32, 4648i32, 4649i32, 4650i32, 4651i32, 4669i32, 4670i32,
+                4671i32, 4674i32, 4675i32, 4676i32, 4677i32, 4681i32, 4683i32, 4684i32, 261i32, 1338i32, 1992i32, 1994i32, 1995i32, 1996i32, 1997i32, 1998i32,
+                1999i32, 2000i32, 2001i32, 2002i32, 2003i32, 2004i32, 2006i32, 2007i32, 2015i32, 2016i32, 2017i32, 2018i32, 2019i32, 2121i32, 2122i32, 2123i32,
+                2156i32, 2157i32, 2205i32, 2673i32, 2740i32, 2889i32, 2890i32, 2891i32, 2892i32, 2893i32, 2894i32, 2895i32, 3191i32, 3192i32, 3193i32, 3194i32,
+                3563i32, 3564i32, 4068i32, 4069i32, 4070i32, 4274i32, 4334i32, 4335i32, 4336i32, 4337i32, 4338i32, 4339i32, 4340i32, 4359i32, 4361i32, 4362i32,
+                4363i32, 4373i32, 4374i32, 4375i32, 4395i32, 4418i32, 4419i32, 4464i32, 4465i32, 4480i32, 4482i32, 4831i32, 4832i32, 4833i32, 4834i32, 4835i32,
+                4836i32, 4837i32, 4838i32, 4839i32, 4840i32, 4841i32, 4842i32, 4843i32, 4844i32, 4845i32, 4847i32, 4849i32, 4961i32, 5132i32, 5212i32, 5300i32,
+                5311i32, 5312i32, 5313i32, 5350i32, 5511i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ForceConsumption", || {
+        g.item_id_sets.force_consumption.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((2350i16) as usize, Some(false)),
+                ((4870i16) as usize, Some(false)),
+                ((2351i16) as usize, Some(false)),
+                ((2756i16) as usize, Some(false)),
+                ((4343i16) as usize, Some(true)),
+                ((4344i16) as usize, Some(true)),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.HasAProjectileThatHasAUsabilityCheck", || {
+        g.item_id_sets.has_a_projectile_that_has_a_usability_check.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                4367i32, 4368i32, 4369i32, 4370i32, 4371i32, 4379i32, 4610i32, 4611i32, 4612i32, 4613i32, 4648i32, 4649i32, 4650i32, 4651i32, 4669i32, 4670i32,
+                4671i32, 4674i32, 4675i32, 4676i32, 4677i32, 4681i32, 4683i32, 4684i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.CanGetPrefixes", || {
+        g.item_id_sets.can_get_prefixes.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![
+                267i32, 1307i32, 562i32, 563i32, 564i32, 565i32, 566i32, 567i32, 568i32, 569i32, 570i32, 571i32, 572i32, 573i32, 574i32, 576i32, 1596i32,
+                1597i32, 1598i32, 1599i32, 1600i32, 1601i32, 1602i32, 1603i32, 1604i32, 1605i32, 1606i32, 1607i32, 1608i32, 1609i32, 1610i32, 1963i32, 1964i32,
+                1965i32, 2742i32, 3044i32, 3235i32, 3236i32, 3237i32, 3370i32, 3371i32, 3796i32, 3869i32, 4077i32, 4078i32, 4079i32, 4080i32, 4081i32, 4082i32,
+                4237i32, 4356i32, 4357i32, 4358i32, 4421i32, 4606i32, 4979i32, 4985i32, 4990i32, 4991i32, 4992i32, 5006i32, 5014i32, 5015i32, 5016i32, 5017i32,
+                5018i32, 5019i32, 5020i32, 5021i32, 5022i32, 5023i32, 5024i32, 5025i32, 5026i32, 5027i32, 5028i32, 5029i32, 5030i32, 5031i32, 5032i32, 5033i32,
+                5034i32, 5035i32, 5036i32, 5037i32, 5038i32, 5039i32, 5040i32, 5044i32, 5112i32, 5362i32, 5538i32, 5578i32, 5579i32, 5580i32, 5581i32, 5582i32,
+                5637i32, 5638i32, 5639i32, 6144i32, 6145i32, 6146i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.DropWithGrabDelayForAllPlayers", || {
+        g.item_id_sets.drop_with_grab_delay_for_all_players.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![267i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.NonColorfulDyeItems", || {
+        g.item_id_sets.non_colorful_dye_items.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(3599i32);
+            o_.add(3530i32);
+            o_.add(3534i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ColorfulDyeValues", || g.item_id_sets.colorful_dye_values.set(Arr::<bool>::new(0i32)));
+    g.starting("Terraria.ID.ItemID+Sets.flowerPacketInfo", || {
+        g.item_id_sets.flower_packet_info.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((4041i16) as usize, {
+                    let mut o_ = {
+                        let o_ = Ref::new(flower_packet_info::Object::default());
+                        o_.styles_on_purity.set(List::<i32>::new());
+                        o_.styles_on_corruption.set(List::<i32>::new());
+                        o_.styles_on_crimson.set(List::<i32>::new());
+                        o_.styles_on_hallow.set(List::<i32>::new());
+                        o_
+                    };
+                    o_.styles_on_purity.get().add(9i32);
+                    o_.styles_on_purity.get().add(16i32);
+                    o_.styles_on_purity.get().add(20i32);
+                    o_
+                }),
+                ((4042i16) as usize, {
+                    let mut o_ = {
+                        let o_ = Ref::new(flower_packet_info::Object::default());
+                        o_.styles_on_purity.set(List::<i32>::new());
+                        o_.styles_on_corruption.set(List::<i32>::new());
+                        o_.styles_on_crimson.set(List::<i32>::new());
+                        o_.styles_on_hallow.set(List::<i32>::new());
+                        o_
+                    };
+                    o_.styles_on_purity.get().add(6i32);
+                    o_.styles_on_purity.get().add(30i32);
+                    o_.styles_on_purity.get().add(31i32);
+                    o_.styles_on_purity.get().add(32i32);
+                    o_
+                }),
+                ((4043i16) as usize, {
+                    let mut o_ = {
+                        let o_ = Ref::new(flower_packet_info::Object::default());
+                        o_.styles_on_purity.set(List::<i32>::new());
+                        o_.styles_on_corruption.set(List::<i32>::new());
+                        o_.styles_on_crimson.set(List::<i32>::new());
+                        o_.styles_on_hallow.set(List::<i32>::new());
+                        o_
+                    };
+                    o_.styles_on_purity.get().add(7i32);
+                    o_.styles_on_purity.get().add(17i32);
+                    o_.styles_on_purity.get().add(33i32);
+                    o_.styles_on_purity.get().add(34i32);
+                    o_.styles_on_purity.get().add(35i32);
+                    o_
+                }),
+                ((4044i16) as usize, {
+                    let mut o_ = {
+                        let o_ = Ref::new(flower_packet_info::Object::default());
+                        o_.styles_on_purity.set(List::<i32>::new());
+                        o_.styles_on_corruption.set(List::<i32>::new());
+                        o_.styles_on_crimson.set(List::<i32>::new());
+                        o_.styles_on_hallow.set(List::<i32>::new());
+                        o_
+                    };
+                    o_.styles_on_purity.get().add(19i32);
+                    o_.styles_on_purity.get().add(21i32);
+                    o_.styles_on_purity.get().add(22i32);
+                    o_.styles_on_purity.get().add(23i32);
+                    o_.styles_on_purity.get().add(39i32);
+                    o_.styles_on_purity.get().add(40i32);
+                    o_.styles_on_purity.get().add(41i32);
+                    o_
+                }),
+                ((4045i16) as usize, {
+                    let mut o_ = {
+                        let o_ = Ref::new(flower_packet_info::Object::default());
+                        o_.styles_on_purity.set(List::<i32>::new());
+                        o_.styles_on_corruption.set(List::<i32>::new());
+                        o_.styles_on_crimson.set(List::<i32>::new());
+                        o_.styles_on_hallow.set(List::<i32>::new());
+                        o_
+                    };
+                    o_.styles_on_purity.get().add(10i32);
+                    o_.styles_on_purity.get().add(11i32);
+                    o_.styles_on_purity.get().add(13i32);
+                    o_.styles_on_purity.get().add(18i32);
+                    o_.styles_on_purity.get().add(24i32);
+                    o_.styles_on_purity.get().add(25i32);
+                    o_.styles_on_purity.get().add(26i32);
+                    o_
+                }),
+                ((4046i16) as usize, {
+                    let mut o_ = {
+                        let o_ = Ref::new(flower_packet_info::Object::default());
+                        o_.styles_on_purity.set(List::<i32>::new());
+                        o_.styles_on_corruption.set(List::<i32>::new());
+                        o_.styles_on_crimson.set(List::<i32>::new());
+                        o_.styles_on_hallow.set(List::<i32>::new());
+                        o_
+                    };
+                    o_.styles_on_purity.get().add(12i32);
+                    o_.styles_on_purity.get().add(42i32);
+                    o_.styles_on_purity.get().add(43i32);
+                    o_.styles_on_purity.get().add(44i32);
+                    o_
+                }),
+                ((4047i16) as usize, {
+                    let mut o_ = {
+                        let o_ = Ref::new(flower_packet_info::Object::default());
+                        o_.styles_on_purity.set(List::<i32>::new());
+                        o_.styles_on_corruption.set(List::<i32>::new());
+                        o_.styles_on_crimson.set(List::<i32>::new());
+                        o_.styles_on_hallow.set(List::<i32>::new());
+                        o_
+                    };
+                    o_.styles_on_purity.get().add(14i32);
+                    o_.styles_on_purity.get().add(15i32);
+                    o_.styles_on_purity.get().add(27i32);
+                    o_.styles_on_purity.get().add(28i32);
+                    o_.styles_on_purity.get().add(29i32);
+                    o_.styles_on_purity.get().add(36i32);
+                    o_.styles_on_purity.get().add(37i32);
+                    o_.styles_on_purity.get().add(38i32);
+                    o_
+                }),
+                ((4241i16) as usize, {
+                    let mut o_ = {
+                        let o_ = Ref::new(flower_packet_info::Object::default());
+                        o_.styles_on_purity.set(List::<i32>::new());
+                        o_.styles_on_corruption.set(List::<i32>::new());
+                        o_.styles_on_crimson.set(List::<i32>::new());
+                        o_.styles_on_hallow.set(List::<i32>::new());
+                        o_
+                    };
+                    o_.styles_on_purity.get().add(6i32);
+                    o_.styles_on_purity.get().add(7i32);
+                    o_.styles_on_purity.get().add(9i32);
+                    o_.styles_on_purity.get().add(10i32);
+                    o_.styles_on_purity.get().add(11i32);
+                    o_.styles_on_purity.get().add(12i32);
+                    o_.styles_on_purity.get().add(13i32);
+                    o_.styles_on_purity.get().add(14i32);
+                    o_.styles_on_purity.get().add(15i32);
+                    o_.styles_on_purity.get().add(16i32);
+                    o_.styles_on_purity.get().add(17i32);
+                    o_.styles_on_purity.get().add(18i32);
+                    o_.styles_on_purity.get().add(19i32);
+                    o_.styles_on_purity.get().add(20i32);
+                    o_.styles_on_purity.get().add(21i32);
+                    o_.styles_on_purity.get().add(22i32);
+                    o_.styles_on_purity.get().add(23i32);
+                    o_.styles_on_purity.get().add(24i32);
+                    o_.styles_on_purity.get().add(25i32);
+                    o_.styles_on_purity.get().add(26i32);
+                    o_.styles_on_purity.get().add(27i32);
+                    o_.styles_on_purity.get().add(28i32);
+                    o_.styles_on_purity.get().add(29i32);
+                    o_.styles_on_purity.get().add(30i32);
+                    o_.styles_on_purity.get().add(31i32);
+                    o_.styles_on_purity.get().add(32i32);
+                    o_.styles_on_purity.get().add(33i32);
+                    o_.styles_on_purity.get().add(34i32);
+                    o_.styles_on_purity.get().add(35i32);
+                    o_.styles_on_purity.get().add(36i32);
+                    o_.styles_on_purity.get().add(37i32);
+                    o_.styles_on_purity.get().add(38i32);
+                    o_.styles_on_purity.get().add(39i32);
+                    o_.styles_on_purity.get().add(40i32);
+                    o_.styles_on_purity.get().add(41i32);
+                    o_.styles_on_purity.get().add(42i32);
+                    o_.styles_on_purity.get().add(43i32);
+                    o_.styles_on_purity.get().add(44i32);
+                    o_
+                }),
+                ((4048i16) as usize, {
+                    let mut o_ = {
+                        let o_ = Ref::new(flower_packet_info::Object::default());
+                        o_.styles_on_purity.set(List::<i32>::new());
+                        o_.styles_on_corruption.set(List::<i32>::new());
+                        o_.styles_on_crimson.set(List::<i32>::new());
+                        o_.styles_on_hallow.set(List::<i32>::new());
+                        o_
+                    };
+                    o_.styles_on_purity.get().add(0i32);
+                    o_.styles_on_purity.get().add(1i32);
+                    o_.styles_on_purity.get().add(2i32);
+                    o_.styles_on_purity.get().add(3i32);
+                    o_.styles_on_purity.get().add(4i32);
+                    o_.styles_on_purity.get().add(5i32);
+                    o_
+                }),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsAMaterial", || {
+        g.item_id_sets.is_a_material.set(set_factory::create_bool_set_i32s(g, &g.item_id_sets.factory.get(), Arr::<i32>::from_vec(vec![])))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsCrafted", || {
+        g.item_id_sets.is_crafted.set(set_factory::create_int_set_i32s(g, &g.item_id_sets.factory.get(), Arr::<i32>::from_vec(vec![])))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsCraftedCrimson", || {
+        g.item_id_sets.is_crafted_crimson.set(set_factory::create_int_set_i32s(g, &g.item_id_sets.factory.get(), Arr::<i32>::from_vec(vec![])))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsCraftedCorruption", || {
+        g.item_id_sets.is_crafted_corruption.set(set_factory::create_int_set_i32s(g, &g.item_id_sets.factory.get(), Arr::<i32>::from_vec(vec![])))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IgnoresEncumberingStone", || {
+        g.item_id_sets.ignores_encumbering_stone.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![58i32, 184i32, 1734i32, 1735i32, 1867i32, 1868i32, 3453i32, 3454i32, 3455i32, 4143i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ToolTipDamageMultiplier", || {
+        g.item_id_sets.tool_tip_damage_multiplier.set(set_factory::create_float_set(
+            g,
+            &g.item_id_sets.factory.get(),
+            1.0f32,
+            Arr::<f32>::from_vec(vec![
+                162.0f32, 2.0f32, 801.0f32, 2.0f32, 163.0f32, 2.0f32, 220.0f32, 2.0f32, 389.0f32, 2.0f32, 1259.0f32, 2.0f32, 4272.0f32, 2.0f32, 5011.0f32,
+                2.0f32, 5012.0f32, 2.0f32, 5526.0f32, 2.0f32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsAPickup", || {
+        g.item_id_sets.is_a_pickup.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![58i32, 184i32, 1734i32, 1735i32, 1867i32, 1868i32, 3453i32, 3454i32, 3455i32, 4143i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsDrill", || {
+        g.item_id_sets.is_drill.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![388i32, 1231i32, 385i32, 386i32, 2779i32, 1196i32, 1189i32, 2784i32, 3464i32, 1203i32, 2774i32, 579i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsChainsaw", || {
+        g.item_id_sets.is_chainsaw.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                387i32, 3098i32, 1232i32, 383i32, 384i32, 2778i32, 1197i32, 1190i32, 2783i32, 3463i32, 1204i32, 2773i32, 2342i32, 579i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsPaintScraper", || {
+        g.item_id_sets.is_paint_scraper.set(set_factory::create_bool_set_i32s(g, &g.item_id_sets.factory.get(), Arr::<i32>::from_vec(vec![1100i32, 1545i32])))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SummonerWeaponThatScalesWithAttackSpeed", || {
+        g.item_id_sets.summoner_weapon_that_scales_with_attack_speed.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                4672i32, 4679i32, 4680i32, 4678i32, 4913i32, 4912i32, 4911i32, 4914i32, 5074i32, 5473i32, 5474i32, 5475i32, 5476i32, 5477i32, 5478i32, 5479i32,
+                5480i32, 5688i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsFood", || {
+        g.item_id_sets.is_food.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                353i32, 357i32, 1787i32, 1911i32, 1912i32, 1919i32, 1920i32, 2266i32, 2267i32, 2268i32, 2425i32, 2426i32, 2427i32, 3195i32, 3532i32, 4009i32,
+                4010i32, 4011i32, 4012i32, 4013i32, 4014i32, 4015i32, 4016i32, 4017i32, 4018i32, 4019i32, 4020i32, 4021i32, 4022i32, 4023i32, 4024i32, 4025i32,
+                4026i32, 4027i32, 4028i32, 4029i32, 4030i32, 4031i32, 4032i32, 4033i32, 4034i32, 4035i32, 4036i32, 4037i32, 967i32, 969i32, 4282i32, 4283i32,
+                4284i32, 4285i32, 4286i32, 4287i32, 4288i32, 4289i32, 4290i32, 4291i32, 4292i32, 4293i32, 4294i32, 4295i32, 4296i32, 4297i32, 4403i32, 4411i32,
+                4614i32, 4615i32, 4616i32, 4617i32, 4618i32, 4619i32, 4620i32, 4621i32, 4622i32, 4623i32, 4624i32, 4625i32, 5009i32, 5042i32, 5041i32, 5092i32,
+                5093i32, 5275i32, 5277i32, 5278i32, 5537i32, 5645i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.FoodParticleColors", || {
+        g.item_id_sets.food_particle_colors.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Arr::<Color>::new(0i32),
+            vec![
+                ((357i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(253i32, 209i32, 77i32), Color::new_i32_i32_i32(253i32, 178i32, 78i32)])),
+                (
+                    (1787i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(215i32, 146i32, 96i32),
+                        Color::new_i32_i32_i32(250i32, 160i32, 15i32),
+                        Color::new_i32_i32_i32(226i32, 130i32, 33i32),
+                    ]),
+                ),
+                (
+                    (1911i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(219i32, 219i32, 213i32),
+                        Color::new_i32_i32_i32(255i32, 228i32, 133i32),
+                        Color::new_i32_i32_i32(237i32, 159i32, 85i32),
+                        Color::new_i32_i32_i32(207i32, 32i32, 51i32),
+                    ]),
+                ),
+                (
+                    (1919i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(206i32, 168i32, 119i32),
+                        Color::new_i32_i32_i32(73i32, 182i32, 126i32),
+                        Color::new_i32_i32_i32(230i32, 89i32, 92i32),
+                        Color::new_i32_i32_i32(228i32, 238i32, 241i32),
+                    ]),
+                ),
+                (
+                    (1920i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(218i32, 167i32, 69i32),
+                        Color::new_i32_i32_i32(204i32, 209i32, 219i32),
+                        Color::new_i32_i32_i32(204i32, 22i32, 40i32),
+                        Color::new_i32_i32_i32(0i32, 212i32, 47i32),
+                    ]),
+                ),
+                (
+                    (2267i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(229i32, 129i32, 82i32),
+                        Color::new_i32_i32_i32(255i32, 223i32, 126i32),
+                        Color::new_i32_i32_i32(190i32, 226i32, 65i32),
+                    ]),
+                ),
+                (
+                    (2268i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(250i32, 232i32, 220i32),
+                        Color::new_i32_i32_i32(216i32, 189i32, 157i32),
+                        Color::new_i32_i32_i32(190i32, 226i32, 65i32),
+                    ]),
+                ),
+                (
+                    (2425i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(199i32, 166i32, 129i32),
+                        Color::new_i32_i32_i32(127i32, 105i32, 81i32),
+                        Color::new_i32_i32_i32(128i32, 151i32, 43i32),
+                        Color::new_i32_i32_i32(193i32, 14i32, 7i32),
+                    ]),
+                ),
+                (
+                    (2426i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(246i32, 187i32, 165i32), Color::new_i32_i32_i32(255i32, 134i32, 86i32)]),
+                ),
+                (
+                    (2427i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(235i32, 122i32, 128i32),
+                        Color::new_i32_i32_i32(216i32, 193i32, 186i32),
+                        Color::new_i32_i32_i32(252i32, 108i32, 40i32),
+                    ]),
+                ),
+                (
+                    (3195i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(139i32, 86i32, 218i32),
+                        Color::new_i32_i32_i32(218i32, 86i32, 104i32),
+                        Color::new_i32_i32_i32(218i32, 182i32, 86i32),
+                        Color::new_i32_i32_i32(36i32, 203i32, 185i32),
+                    ]),
+                ),
+                ((3532i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(218i32, 113i32, 90i32), Color::new_i32_i32_i32(183i32, 65i32, 68i32)])),
+                (
+                    (4009i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(221i32, 67i32, 87i32), Color::new_i32_i32_i32(255i32, 252i32, 217i32)]),
+                ),
+                (
+                    (4011i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(224i32, 143i32, 91i32), Color::new_i32_i32_i32(214i32, 170i32, 105i32)]),
+                ),
+                (
+                    (4012i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 236i32, 184i32),
+                        Color::new_i32_i32_i32(242i32, 183i32, 236i32),
+                        Color::new_i32_i32_i32(215i32, 137i32, 122i32),
+                        Color::new_i32_i32_i32(242i32, 70i32, 88i32),
+                    ]),
+                ),
+                ((4013i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(216i32, 93i32, 61i32), Color::new_i32_i32_i32(159i32, 48i32, 28i32)])),
+                (
+                    (4014i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(216i32, 93i32, 61i32),
+                        Color::new_i32_i32_i32(205i32, 150i32, 71i32),
+                        Color::new_i32_i32_i32(123i32, 72i32, 27i32),
+                    ]),
+                ),
+                (
+                    (4015i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(197i32, 136i32, 85i32),
+                        Color::new_i32_i32_i32(143i32, 86i32, 59i32),
+                        Color::new_i32_i32_i32(100i32, 156i32, 58i32),
+                        Color::new_i32_i32_i32(216i32, 93i32, 61i32),
+                    ]),
+                ),
+                (
+                    (4016i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(241i32, 167i32, 70i32), Color::new_i32_i32_i32(215i32, 121i32, 64i32)]),
+                ),
+                (
+                    (4017i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(200i32, 133i32, 84i32),
+                        Color::new_i32_i32_i32(141i32, 71i32, 19i32),
+                        Color::new_i32_i32_i32(103i32, 54i32, 18i32),
+                    ]),
+                ),
+                (
+                    (4019i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(248i32, 234i32, 196i32),
+                        Color::new_i32_i32_i32(121i32, 92i32, 18i32),
+                        Color::new_i32_i32_i32(128i32, 151i32, 43i32),
+                    ]),
+                ),
+                (
+                    (4020i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(237i32, 243i32, 248i32), Color::new_i32_i32_i32(255i32, 200i32, 82i32)]),
+                ),
+                (
+                    (4021i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 221i32, 119i32),
+                        Color::new_i32_i32_i32(241i32, 167i32, 70i32),
+                        Color::new_i32_i32_i32(215i32, 121i32, 64i32),
+                    ]),
+                ),
+                (
+                    (4022i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 249i32, 181i32),
+                        Color::new_i32_i32_i32(203i32, 179i32, 73i32),
+                        Color::new_i32_i32_i32(216i32, 93i32, 61i32),
+                    ]),
+                ),
+                (
+                    (4023i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::op_multiply(Color::new_i32_i32_i32(189i32, 0i32, 107i32), 0.5f32),
+                        Color::op_multiply(Color::new_i32_i32_i32(123i32, 0i32, 57i32), 0.5f32),
+                    ]),
+                ),
+                ((4024i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(217i32, 134i32, 83i32), Color::new_i32_i32_i32(179i32, 80i32, 54i32)])),
+                (
+                    (4025i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(229i32, 114i32, 63i32),
+                        Color::new_i32_i32_i32(255i32, 184i32, 51i32),
+                        Color::new_i32_i32_i32(197i32, 136i32, 85i32),
+                    ]),
+                ),
+                (
+                    (4026i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(245i32, 247i32, 250i32),
+                        Color::new_i32_i32_i32(142i32, 96i32, 60i32),
+                        Color::new_i32_i32_i32(204i32, 209i32, 219i32),
+                        Color::new_i32_i32_i32(234i32, 85i32, 79i32),
+                    ]),
+                ),
+                (
+                    (4028i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 250i32, 184i32),
+                        Color::new_i32_i32_i32(217i32, 123i32, 0i32),
+                        Color::new_i32_i32_i32(209i32, 146i32, 33i32),
+                    ]),
+                ),
+                (
+                    (4029i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 250i32, 184i32),
+                        Color::new_i32_i32_i32(167i32, 57i32, 68i32),
+                        Color::new_i32_i32_i32(209i32, 146i32, 33i32),
+                        Color::new_i32_i32_i32(220i32, 185i32, 152i32),
+                    ]),
+                ),
+                (
+                    (4030i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(247i32, 237i32, 127i32),
+                        Color::new_i32_i32_i32(215i32, 187i32, 59i32),
+                        Color::new_i32_i32_i32(174i32, 139i32, 43i32),
+                    ]),
+                ),
+                (
+                    (4031i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 198i32, 134i32),
+                        Color::new_i32_i32_i32(219i32, 109i32, 68i32),
+                        Color::new_i32_i32_i32(160i32, 83i32, 63i32),
+                    ]),
+                ),
+                (
+                    (4032i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(228i32, 152i32, 107i32),
+                        Color::new_i32_i32_i32(170i32, 81i32, 57i32),
+                        Color::new_i32_i32_i32(128i32, 49i32, 49i32),
+                    ]),
+                ),
+                (
+                    (4033i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(190i32, 226i32, 65i32),
+                        Color::new_i32_i32_i32(63i32, 69i32, 15i32),
+                        Color::new_i32_i32_i32(173i32, 50i32, 37i32),
+                    ]),
+                ),
+                (
+                    (4034i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 134i32, 86i32),
+                        Color::new_i32_i32_i32(193i32, 57i32, 37i32),
+                        Color::new_i32_i32_i32(186i32, 155i32, 130i32),
+                        Color::new_i32_i32_i32(178i32, 206i32, 46i32),
+                    ]),
+                ),
+                (
+                    (4035i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(234i32, 244i32, 82i32),
+                        Color::new_i32_i32_i32(255i32, 182i32, 121i32),
+                        Color::new_i32_i32_i32(205i32, 89i32, 0i32),
+                        Color::new_i32_i32_i32(240i32, 157i32, 81i32),
+                    ]),
+                ),
+                (
+                    (4036i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(223i32, 207i32, 74i32),
+                        Color::new_i32_i32_i32(189i32, 158i32, 36i32),
+                        Color::new_i32_i32_i32(226i32, 45i32, 38i32),
+                        Color::new_i32_i32_i32(131i32, 9i32, 0i32),
+                    ]),
+                ),
+                (
+                    (4037i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(195i32, 109i32, 68i32),
+                        Color::new_i32_i32_i32(162i32, 69i32, 59i32),
+                        Color::new_i32_i32_i32(209i32, 194i32, 189i32),
+                    ]),
+                ),
+                (
+                    (4282i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(237i32, 169i32, 78i32), Color::new_i32_i32_i32(211i32, 106i32, 62i32)]),
+                ),
+                (
+                    (4283i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(242i32, 235i32, 172i32),
+                        Color::new_i32_i32_i32(254i32, 247i32, 177i32),
+                        Color::new_i32_i32_i32(255i32, 230i32, 122i32),
+                    ]),
+                ),
+                (
+                    (4284i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(59i32, 81i32, 114i32),
+                        Color::new_i32_i32_i32(105i32, 62i32, 118i32),
+                        Color::new_i32_i32_i32(35i32, 22i32, 57i32),
+                    ]),
+                ),
+                (
+                    (4285i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(231i32, 115i32, 68i32),
+                        Color::new_i32_i32_i32(212i32, 42i32, 55i32),
+                        Color::new_i32_i32_i32(168i32, 16i32, 37i32),
+                    ]),
+                ),
+                ((4286i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(185i32, 27i32, 68i32), Color::new_i32_i32_i32(124i32, 17i32, 53i32)])),
+                (
+                    (4287i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(199i32, 163i32, 121i32),
+                        Color::new_i32_i32_i32(250i32, 245i32, 218i32),
+                        Color::new_i32_i32_i32(252i32, 250i32, 235i32),
+                    ]),
+                ),
+                (
+                    (4288i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(209i32, 44i32, 90i32),
+                        Color::new_i32_i32_i32(83i32, 83i32, 83i32),
+                        Color::new_i32_i32_i32(245i32, 245i32, 245i32),
+                        Color::new_i32_i32_i32(250i32, 250i32, 250i32),
+                    ]),
+                ),
+                (
+                    (4289i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(59i32, 81i32, 114i32),
+                        Color::new_i32_i32_i32(105i32, 62i32, 118i32),
+                        Color::new_i32_i32_i32(35i32, 22i32, 57i32),
+                    ]),
+                ),
+                (
+                    (4290i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(247i32, 178i32, 52i32),
+                        Color::new_i32_i32_i32(221i32, 60i32, 96i32),
+                        Color::new_i32_i32_i32(225i32, 83i32, 115i32),
+                    ]),
+                ),
+                (
+                    (4291i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(254i32, 231i32, 67i32), Color::new_i32_i32_i32(253i32, 239i32, 117i32)]),
+                ),
+                (
+                    (4292i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(231i32, 121i32, 68i32),
+                        Color::new_i32_i32_i32(216i32, 139i32, 33i32),
+                        Color::new_i32_i32_i32(251i32, 220i32, 77i32),
+                    ]),
+                ),
+                (
+                    (4293i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(242i32, 153i32, 80i32), Color::new_i32_i32_i32(248i32, 208i32, 52i32)]),
+                ),
+                (
+                    (4294i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(253i32, 208i32, 17i32), Color::new_i32_i32_i32(253i32, 239i32, 117i32)]),
+                ),
+                (
+                    (4295i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(192i32, 47i32, 129i32),
+                        Color::new_i32_i32_i32(247i32, 178i32, 52i32),
+                        Color::new_i32_i32_i32(251i32, 220i32, 77i32),
+                    ]),
+                ),
+                (
+                    (4296i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(212i32, 42i32, 55i32),
+                        Color::new_i32_i32_i32(250i32, 245i32, 218i32),
+                        Color::new_i32_i32_i32(252i32, 250i32, 235i32),
+                    ]),
+                ),
+                (
+                    (4297i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(253i32, 239i32, 117i32), Color::new_i32_i32_i32(254i32, 247i32, 177i32)]),
+                ),
+                (
+                    (4403i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 134i32, 86i32),
+                        Color::new_i32_i32_i32(193i32, 57i32, 37i32),
+                        Color::new_i32_i32_i32(242i32, 202i32, 174i32),
+                        Color::new_i32_i32_i32(128i32, 151i32, 43i32),
+                    ]),
+                ),
+                (
+                    (4411i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(191i32, 157i32, 174i32), Color::new_i32_i32_i32(222i32, 196i32, 197i32)]),
+                ),
+                (
+                    (4625i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 230i32, 122i32),
+                        Color::new_i32_i32_i32(216i32, 69i32, 33i32),
+                        Color::new_i32_i32_i32(128i32, 151i32, 43i32),
+                    ]),
+                ),
+                (
+                    (5092i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(247i32, 178i32, 52i32),
+                        Color::new_i32_i32_i32(221i32, 60i32, 96i32),
+                        Color::new_i32_i32_i32(225i32, 83i32, 115i32),
+                    ]),
+                ),
+                (
+                    (5093i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(197i32, 136i32, 85i32),
+                        Color::new_i32_i32_i32(143i32, 86i32, 59i32),
+                        Color::new_i32_i32_i32(100i32, 156i32, 58i32),
+                        Color::new_i32_i32_i32(216i32, 93i32, 61i32),
+                        Color::new_i32_i32_i32(255i32, 200i32, 40i32),
+                        Color::new_i32_i32_i32(50i32, 160i32, 30i32),
+                    ]),
+                ),
+                (
+                    (5277i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 204i32, 130i32),
+                        Color::new_i32_i32_i32(238i32, 102i32, 70i32),
+                        Color::new_i32_i32_i32(206i32, 47i32, 47i32),
+                    ]),
+                ),
+                (
+                    (5278i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 204i32, 130i32),
+                        Color::new_i32_i32_i32(215i32, 67i32, 51i32),
+                        Color::new_i32_i32_i32(150i32, 30i32, 84i32),
+                    ]),
+                ),
+                (
+                    (5537i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(241i32, 163i32, 120i32),
+                        Color::new_i32_i32_i32(166i32, 87i32, 48i32),
+                        Color::new_i32_i32_i32(72i32, 28i32, 23i32),
+                    ]),
+                ),
+                (
+                    (5645i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 255i32, 255i32),
+                        Color::new_i32_i32_i32(120i32, 207i32, 238i32),
+                        Color::new_i32_i32_i32(33i32, 184i32, 115i32),
+                        Color::new_i32_i32_i32(238i32, 200i32, 75i32),
+                        Color::new_i32_i32_i32(233i32, 115i32, 255i32),
+                        Color::new_i32_i32_i32(245i32, 46i32, 48i32),
+                    ]),
+                ),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.DrinkParticleColors", || {
+        g.item_id_sets.drink_particle_colors.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Arr::<Color>::new(0i32),
+            vec![
+                (
+                    (28i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(164i32, 16i32, 47i32),
+                        Color::new_i32_i32_i32(246i32, 34i32, 79i32),
+                        Color::new_i32_i32_i32(255i32, 95i32, 129i32),
+                    ]),
+                ),
+                (
+                    (110i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(16i32, 45i32, 152i32),
+                        Color::new_i32_i32_i32(11i32, 61i32, 245i32),
+                        Color::new_i32_i32_i32(93i32, 127i32, 255i32),
+                    ]),
+                ),
+                (
+                    (126i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(9i32, 61i32, 191i32),
+                        Color::new_i32_i32_i32(30i32, 84i32, 220i32),
+                        Color::new_i32_i32_i32(51i32, 107i32, 249i32),
+                    ]),
+                ),
+                (
+                    (188i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(164i32, 16i32, 47i32),
+                        Color::new_i32_i32_i32(246i32, 34i32, 79i32),
+                        Color::new_i32_i32_i32(255i32, 95i32, 129i32),
+                    ]),
+                ),
+                (
+                    (189i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(16i32, 45i32, 152i32),
+                        Color::new_i32_i32_i32(11i32, 61i32, 245i32),
+                        Color::new_i32_i32_i32(93i32, 127i32, 255i32),
+                    ]),
+                ),
+                (
+                    (226i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(200i32, 25i32, 116i32),
+                        Color::new_i32_i32_i32(229i32, 30i32, 202i32),
+                        Color::new_i32_i32_i32(254i32, 149i32, 210i32),
+                    ]),
+                ),
+                (
+                    (227i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(200i32, 25i32, 116i32),
+                        Color::new_i32_i32_i32(229i32, 30i32, 202i32),
+                        Color::new_i32_i32_i32(254i32, 149i32, 210i32),
+                    ]),
+                ),
+                (
+                    (288i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(58i32, 48i32, 102i32),
+                        Color::new_i32_i32_i32(90i32, 72i32, 168i32),
+                        Color::new_i32_i32_i32(132i32, 116i32, 199i32),
+                    ]),
+                ),
+                (
+                    (289i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(174i32, 13i32, 97i32),
+                        Color::new_i32_i32_i32(255i32, 156i32, 209i32),
+                        Color::new_i32_i32_i32(255i32, 56i32, 162i32),
+                    ]),
+                ),
+                (
+                    (290i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(83i32, 137i32, 13i32),
+                        Color::new_i32_i32_i32(100i32, 164i32, 16i32),
+                        Color::new_i32_i32_i32(134i32, 230i32, 10i32),
+                    ]),
+                ),
+                (
+                    (291i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(13i32, 74i32, 137i32),
+                        Color::new_i32_i32_i32(16i32, 89i32, 164i32),
+                        Color::new_i32_i32_i32(10i32, 119i32, 230i32),
+                    ]),
+                ),
+                (
+                    (292i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(164i32, 159i32, 16i32),
+                        Color::new_i32_i32_i32(230i32, 222i32, 10i32),
+                        Color::new_i32_i32_i32(255i32, 252i32, 159i32),
+                    ]),
+                ),
+                (
+                    (293i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(137i32, 13i32, 86i32),
+                        Color::new_i32_i32_i32(230i32, 10i32, 139i32),
+                        Color::new_i32_i32_i32(255i32, 144i32, 210i32),
+                    ]),
+                ),
+                (
+                    (294i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(66i32, 13i32, 137i32),
+                        Color::new_i32_i32_i32(103i32, 10i32, 230i32),
+                        Color::new_i32_i32_i32(163i32, 95i32, 255i32),
+                    ]),
+                ),
+                (
+                    (295i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(13i32, 106i32, 137i32),
+                        Color::new_i32_i32_i32(10i32, 176i32, 230i32),
+                        Color::new_i32_i32_i32(146i32, 229i32, 255i32),
+                    ]),
+                ),
+                (
+                    (296i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(146i32, 102i32, 14i32),
+                        Color::new_i32_i32_i32(225i32, 185i32, 22i32),
+                        Color::new_i32_i32_i32(250i32, 213i32, 64i32),
+                    ]),
+                ),
+                (
+                    (297i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(9i32, 101i32, 110i32),
+                        Color::new_i32_i32_i32(15i32, 164i32, 177i32),
+                        Color::new_i32_i32_i32(34i32, 229i32, 246i32),
+                    ]),
+                ),
+                (
+                    (298i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(133i32, 137i32, 13i32),
+                        Color::new_i32_i32_i32(222i32, 230i32, 10i32),
+                        Color::new_i32_i32_i32(252i32, 254i32, 161i32),
+                    ]),
+                ),
+                (
+                    (299i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(92i32, 137i32, 13i32),
+                        Color::new_i32_i32_i32(121i32, 184i32, 11i32),
+                        Color::new_i32_i32_i32(189i32, 255i32, 73i32),
+                    ]),
+                ),
+                (
+                    (300i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(81i32, 60i32, 120i32),
+                        Color::new_i32_i32_i32(127i32, 96i32, 184i32),
+                        Color::new_i32_i32_i32(165i32, 142i32, 208i32),
+                    ]),
+                ),
+                (
+                    (301i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(112i32, 137i32, 13i32),
+                        Color::new_i32_i32_i32(163i32, 202i32, 7i32),
+                        Color::new_i32_i32_i32(204i32, 246i32, 34i32),
+                    ]),
+                ),
+                (
+                    (302i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(12i32, 63i32, 131i32),
+                        Color::new_i32_i32_i32(16i32, 79i32, 164i32),
+                        Color::new_i32_i32_i32(34i32, 124i32, 246i32),
+                    ]),
+                ),
+                (
+                    (303i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(164i32, 96i32, 16i32),
+                        Color::new_i32_i32_i32(230i32, 129i32, 10i32),
+                        Color::new_i32_i32_i32(255i32, 200i32, 134i32),
+                    ]),
+                ),
+                (
+                    (304i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(137i32, 63i32, 13i32),
+                        Color::new_i32_i32_i32(197i32, 87i32, 13i32),
+                        Color::new_i32_i32_i32(230i32, 98i32, 10i32),
+                    ]),
+                ),
+                (
+                    (305i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(69i32, 13i32, 131i32),
+                        Color::new_i32_i32_i32(134i32, 34i32, 246i32),
+                        Color::new_i32_i32_i32(170i32, 95i32, 255i32),
+                    ]),
+                ),
+                (
+                    (499i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(164i32, 16i32, 47i32),
+                        Color::new_i32_i32_i32(246i32, 34i32, 79i32),
+                        Color::new_i32_i32_i32(255i32, 95i32, 129i32),
+                    ]),
+                ),
+                (
+                    (500i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(16i32, 45i32, 152i32),
+                        Color::new_i32_i32_i32(11i32, 61i32, 245i32),
+                        Color::new_i32_i32_i32(93i32, 127i32, 255i32),
+                    ]),
+                ),
+                ((678i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(254i32, 0i32, 38i32), Color::new_i32_i32_i32(199i32, 29i32, 15i32)])),
+                (
+                    (967i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(221i32, 226i32, 229i32), Color::new_i32_i32_i32(180i32, 189i32, 194i32)]),
+                ),
+                (
+                    (969i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(150i32, 99i32, 69i32),
+                        Color::new_i32_i32_i32(219i32, 170i32, 132i32),
+                        Color::new_i32_i32_i32(251i32, 244i32, 240i32),
+                    ]),
+                ),
+                (
+                    (1134i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(235i32, 144i32, 10i32),
+                        Color::new_i32_i32_i32(254i32, 194i32, 20i32),
+                        Color::new_i32_i32_i32(254i32, 246i32, 37i32),
+                    ]),
+                ),
+                (
+                    (1340i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(151i32, 79i32, 162i32),
+                        Color::new_i32_i32_i32(185i32, 128i32, 193i32),
+                        Color::new_i32_i32_i32(240i32, 185i32, 217i32),
+                    ]),
+                ),
+                (
+                    (1353i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(77i32, 227i32, 45i32),
+                        Color::new_i32_i32_i32(218i32, 253i32, 9i32),
+                        Color::new_i32_i32_i32(96i32, 248i32, 2i32),
+                    ]),
+                ),
+                (
+                    (1354i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(235i32, 36i32, 1i32),
+                        Color::new_i32_i32_i32(255i32, 127i32, 39i32),
+                        Color::new_i32_i32_i32(255i32, 203i32, 83i32),
+                    ]),
+                ),
+                (
+                    (1355i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(148i32, 126i32, 24i32),
+                        Color::new_i32_i32_i32(233i32, 207i32, 137i32),
+                        Color::new_i32_i32_i32(255i32, 249i32, 183i32),
+                    ]),
+                ),
+                (
+                    (1356i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(253i32, 152i32, 0i32),
+                        Color::new_i32_i32_i32(254i32, 202i32, 80i32),
+                        Color::new_i32_i32_i32(255i32, 251i32, 166i32),
+                    ]),
+                ),
+                (
+                    (1357i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(106i32, 107i32, 134i32),
+                        Color::new_i32_i32_i32(118i32, 134i32, 207i32),
+                        Color::new_i32_i32_i32(120i32, 200i32, 226i32),
+                    ]),
+                ),
+                (
+                    (1358i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(202i32, 0i32, 147i32),
+                        Color::new_i32_i32_i32(255i32, 66i32, 222i32),
+                        Color::new_i32_i32_i32(255i32, 170i32, 253i32),
+                    ]),
+                ),
+                (
+                    (1359i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(45i32, 174i32, 76i32),
+                        Color::new_i32_i32_i32(112i32, 218i32, 138i32),
+                        Color::new_i32_i32_i32(182i32, 236i32, 195i32),
+                    ]),
+                ),
+                (
+                    (1977i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(221i32, 0i32, 0i32),
+                        Color::new_i32_i32_i32(146i32, 17i32, 17i32),
+                        Color::new_i32_i32_i32(51i32, 21i32, 21i32),
+                    ]),
+                ),
+                (
+                    (1978i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(24i32, 92i32, 248i32),
+                        Color::new_i32_i32_i32(97i32, 112i32, 169i32),
+                        Color::new_i32_i32_i32(228i32, 228i32, 228i32),
+                    ]),
+                ),
+                (
+                    (1979i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(128i32, 128i32, 128i32),
+                        Color::new_i32_i32_i32(151i32, 107i32, 75i32),
+                        Color::new_i32_i32_i32(13i32, 101i32, 36i32),
+                        Color::new_i32_i32_i32(28i32, 216i32, 94i32),
+                    ]),
+                ),
+                (
+                    (1980i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(122i32, 92i32, 10i32),
+                        Color::new_i32_i32_i32(185i32, 164i32, 23i32),
+                        Color::new_i32_i32_i32(241i32, 227i32, 75i32),
+                    ]),
+                ),
+                ((1981i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(255i32, 186i32, 0i32), Color::new_i32_i32_i32(87i32, 20i32, 170i32)])),
+                (
+                    (1982i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(218i32, 183i32, 59i32),
+                        Color::new_i32_i32_i32(59i32, 218i32, 85i32),
+                        Color::new_i32_i32_i32(59i32, 149i32, 218i32),
+                        Color::new_i32_i32_i32(218i32, 59i32, 59i32),
+                    ]),
+                ),
+                (
+                    (1983i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(208i32, 80i32, 80i32),
+                        Color::new_i32_i32_i32(109i32, 106i32, 174i32),
+                        Color::new_i32_i32_i32(143i32, 215i32, 29i32),
+                        Color::new_i32_i32_i32(30i32, 150i32, 72i32),
+                    ]),
+                ),
+                (
+                    (1984i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 9i32, 172i32),
+                        Color::new_i32_i32_i32(219i32, 4i32, 121i32),
+                        Color::new_i32_i32_i32(111i32, 218i32, 171i32),
+                        Color::new_i32_i32_i32(72i32, 175i32, 130i32),
+                    ]),
+                ),
+                (
+                    (1985i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(176i32, 101i32, 239i32),
+                        Color::new_i32_i32_i32(101i32, 238i32, 239i32),
+                        Color::new_i32_i32_i32(221i32, 0i32, 0i32),
+                        Color::new_i32_i32_i32(62i32, 235i32, 137i32),
+                    ]),
+                ),
+                (
+                    (1986i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(55i32, 246i32, 211i32),
+                        Color::new_i32_i32_i32(20i32, 223i32, 168i32),
+                        Color::new_i32_i32_i32(0i32, 181i32, 128i32),
+                    ]),
+                ),
+                (
+                    (1990i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(254i32, 254i32, 254i32),
+                        Color::new_i32_i32_i32(214i32, 232i32, 240i32),
+                        Color::new_i32_i32_i32(234i32, 242i32, 246i32),
+                    ]),
+                ),
+                (
+                    (2209i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(16i32, 45i32, 152i32),
+                        Color::new_i32_i32_i32(11i32, 61i32, 245i32),
+                        Color::new_i32_i32_i32(93i32, 127i32, 255i32),
+                    ]),
+                ),
+                (
+                    (2322i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(55i32, 92i32, 95i32),
+                        Color::new_i32_i32_i32(84i32, 149i32, 154i32),
+                        Color::new_i32_i32_i32(149i32, 196i32, 200i32),
+                    ]),
+                ),
+                (
+                    (2323i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(91i32, 8i32, 106i32),
+                        Color::new_i32_i32_i32(184i32, 9i32, 131i32),
+                        Color::new_i32_i32_i32(250i32, 64i32, 188i32),
+                    ]),
+                ),
+                (
+                    (2324i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(21i32, 40i32, 138i32),
+                        Color::new_i32_i32_i32(102i32, 101i32, 201i32),
+                        Color::new_i32_i32_i32(122i32, 147i32, 196i32),
+                    ]),
+                ),
+                (
+                    (2325i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(100i32, 67i32, 50i32),
+                        Color::new_i32_i32_i32(141i32, 93i32, 68i32),
+                        Color::new_i32_i32_i32(182i32, 126i32, 97i32),
+                    ]),
+                ),
+                (
+                    (2326i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(159i32, 224i32, 124i32),
+                        Color::new_i32_i32_i32(92i32, 175i32, 46i32),
+                        Color::new_i32_i32_i32(51i32, 95i32, 27i32),
+                    ]),
+                ),
+                (
+                    (2327i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(95i32, 194i32, 255i32),
+                        Color::new_i32_i32_i32(12i32, 109i32, 167i32),
+                        Color::new_i32_i32_i32(13i32, 76i32, 115i32),
+                    ]),
+                ),
+                (
+                    (2328i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(215i32, 241i32, 109i32),
+                        Color::new_i32_i32_i32(150i32, 178i32, 31i32),
+                        Color::new_i32_i32_i32(105i32, 124i32, 25i32),
+                    ]),
+                ),
+                (
+                    (2329i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(251i32, 105i32, 29i32),
+                        Color::new_i32_i32_i32(220i32, 73i32, 4i32),
+                        Color::new_i32_i32_i32(140i32, 33i32, 10i32),
+                    ]),
+                ),
+                (
+                    (2344i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(166i32, 166i32, 166i32),
+                        Color::new_i32_i32_i32(255i32, 186i32, 0i32),
+                        Color::new_i32_i32_i32(165i32, 58i32, 0i32),
+                    ]),
+                ),
+                (
+                    (2345i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(239i32, 17i32, 0i32),
+                        Color::new_i32_i32_i32(209i32, 15i32, 0i32),
+                        Color::new_i32_i32_i32(136i32, 9i32, 0i32),
+                    ]),
+                ),
+                (
+                    (2346i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(156i32, 157i32, 153i32),
+                        Color::new_i32_i32_i32(99i32, 99i32, 99i32),
+                        Color::new_i32_i32_i32(63i32, 62i32, 58i32),
+                    ]),
+                ),
+                (
+                    (2347i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(243i32, 11i32, 11i32),
+                        Color::new_i32_i32_i32(255i32, 188i32, 55i32),
+                        Color::new_i32_i32_i32(252i32, 136i32, 58i32),
+                    ]),
+                ),
+                (
+                    (2348i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 227i32, 0i32),
+                        Color::new_i32_i32_i32(255i32, 135i32, 0i32),
+                        Color::new_i32_i32_i32(226i32, 56i32, 0i32),
+                    ]),
+                ),
+                (
+                    (2349i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(120i32, 36i32, 30i32),
+                        Color::new_i32_i32_i32(216i32, 73i32, 63i32),
+                        Color::new_i32_i32_i32(233i32, 125i32, 117i32),
+                    ]),
+                ),
+                (
+                    (2351i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 95i32, 252i32),
+                        Color::new_i32_i32_i32(147i32, 0i32, 240i32),
+                        Color::new_i32_i32_i32(67i32, 0i32, 150i32),
+                    ]),
+                ),
+                (
+                    (2354i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(117i32, 233i32, 164i32),
+                        Color::new_i32_i32_i32(40i32, 199i32, 103i32),
+                        Color::new_i32_i32_i32(30i32, 120i32, 66i32),
+                    ]),
+                ),
+                (
+                    (2355i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(217i32, 254i32, 161i32),
+                        Color::new_i32_i32_i32(69i32, 110i32, 9i32),
+                        Color::new_i32_i32_i32(135i32, 219i32, 11i32),
+                    ]),
+                ),
+                (
+                    (2356i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(233i32, 175i32, 117i32),
+                        Color::new_i32_i32_i32(199i32, 120i32, 40i32),
+                        Color::new_i32_i32_i32(143i32, 89i32, 36i32),
+                    ]),
+                ),
+                (
+                    (2359i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 51i32, 0i32),
+                        Color::new_i32_i32_i32(248i32, 184i32, 0i32),
+                        Color::new_i32_i32_i32(255i32, 215i32, 0i32),
+                    ]),
+                ),
+                (
+                    (2756i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(178i32, 236i32, 255i32),
+                        Color::new_i32_i32_i32(92i32, 214i32, 255i32),
+                        Color::new_i32_i32_i32(184i32, 96i32, 163i32),
+                        Color::new_i32_i32_i32(255i32, 78i32, 178i32),
+                    ]),
+                ),
+                (
+                    (2863i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(97i32, 199i32, 224i32),
+                        Color::new_i32_i32_i32(98i32, 152i32, 177i32),
+                        Color::new_i32_i32_i32(26i32, 232i32, 249i32),
+                    ]),
+                ),
+                (
+                    (3001i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(104i32, 25i32, 103i32),
+                        Color::new_i32_i32_i32(155i32, 32i32, 154i32),
+                        Color::new_i32_i32_i32(190i32, 138i32, 223i32),
+                    ]),
+                ),
+                (
+                    (3259i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(40i32, 20i32, 66i32),
+                        Color::new_i32_i32_i32(186i32, 68i32, 255i32),
+                        Color::new_i32_i32_i32(26i32, 8i32, 49i32),
+                        Color::new_i32_i32_i32(255i32, 122i32, 255i32),
+                    ]),
+                ),
+                (
+                    (3544i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(164i32, 16i32, 47i32),
+                        Color::new_i32_i32_i32(246i32, 34i32, 79i32),
+                        Color::new_i32_i32_i32(255i32, 95i32, 129i32),
+                    ]),
+                ),
+                (
+                    (353i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::op_multiply(Color::new_i32_i32_i32(205i32, 152i32, 2i32), 0.5f32),
+                        Color::op_multiply(Color::new_i32_i32_i32(240i32, 208i32, 88i32), 0.5f32),
+                        Color::op_multiply(Color::new_i32_i32_i32(251i32, 243i32, 215i32), 0.5f32),
+                    ]),
+                ),
+                (
+                    (1912i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(237i32, 159i32, 85i32),
+                        Color::new_i32_i32_i32(255i32, 228i32, 133i32),
+                        Color::new_i32_i32_i32(149i32, 97i32, 45i32),
+                    ]),
+                ),
+                ((2266i16) as usize, Arr::<Color>::from_vec(vec![Color::op_multiply(Color::new_i32_i32_i32(233i32, 233i32, 218i32), 0.3f32)])),
+                (
+                    (4018i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::op_multiply(Color::new_i32_i32_i32(214i32, 170i32, 105i32), 0.5f32),
+                        Color::op_multiply(Color::new_i32_i32_i32(180i32, 132i32, 73i32), 0.5f32),
+                    ]),
+                ),
+                (
+                    (4027i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(242i32, 183i32, 236i32),
+                        Color::new_i32_i32_i32(245i32, 242i32, 193i32),
+                        Color::new_i32_i32_i32(226i32, 133i32, 217i32),
+                        Color::new_i32_i32_i32(242i32, 70i32, 88i32),
+                    ]),
+                ),
+                (
+                    (4477i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(161i32, 192i32, 220i32), Color::new_i32_i32_i32(143i32, 154i32, 201i32)]),
+                ),
+                ((4478i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(40i32, 60i32, 70i32), Color::new_i32_i32_i32(26i32, 27i32, 36i32)])),
+                ((4479i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(224i32, 0i32, 152i32), Color::new_i32_i32_i32(137i32, 13i32, 126i32)])),
+                ((4614i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(153i32, 62i32, 2i32), Color::new_i32_i32_i32(208i32, 166i32, 59i32)])),
+                (
+                    (4615i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(164i32, 88i32, 178i32), Color::new_i32_i32_i32(124i32, 64i32, 152i32)]),
+                ),
+                (
+                    (4616i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(255i32, 245i32, 109i32), Color::new_i32_i32_i32(235i32, 210i32, 89i32)]),
+                ),
+                (
+                    (4617i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(245i32, 247i32, 250i32), Color::new_i32_i32_i32(255i32, 250i32, 133i32)]),
+                ),
+                (
+                    (4618i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(255i32, 175i32, 133i32), Color::new_i32_i32_i32(237i32, 93i32, 85i32)]),
+                ),
+                (
+                    (4619i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(247i32, 245i32, 224i32), Color::new_i32_i32_i32(232i32, 214i32, 179i32)]),
+                ),
+                ((4620i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(181i32, 215i32, 0i32), Color::new_i32_i32_i32(255i32, 112i32, 4i32)])),
+                ((4621i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(242i32, 134i32, 81i32), Color::new_i32_i32_i32(153i32, 2i32, 42i32)])),
+                ((4622i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(90i32, 62i32, 123i32), Color::new_i32_i32_i32(59i32, 49i32, 104i32)])),
+                (
+                    (4623i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 175i32, 152i32),
+                        Color::new_i32_i32_i32(147i32, 255i32, 228i32),
+                        Color::new_i32_i32_i32(231i32, 247i32, 150i32),
+                    ]),
+                ),
+                ((4624i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(155i32, 0i32, 67i32), Color::new_i32_i32_i32(208i32, 124i32, 59i32)])),
+                (
+                    (5009i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(210i32, 130i32, 10i32), Color::new_i32_i32_i32(255i32, 195i32, 20i32)]),
+                ),
+                (
+                    (5041i16) as usize,
+                    Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(221i32, 226i32, 229i32), Color::new_i32_i32_i32(180i32, 189i32, 194i32)]),
+                ),
+                ((5042i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(70i32, 43i32, 21i32), Color::new_i32_i32_i32(142i32, 96i32, 60i32)])),
+                ((5275i16) as usize, Arr::<Color>::from_vec(vec![Color::new_i32_i32_i32(70i32, 43i32, 21i32), Color::new_i32_i32_i32(142i32, 96i32, 60i32)])),
+                (
+                    (5496i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(164i32, 16i32, 47i32),
+                        Color::new_i32_i32_i32(246i32, 34i32, 79i32),
+                        Color::new_i32_i32_i32(255i32, 95i32, 129i32),
+                    ]),
+                ),
+                (
+                    (5211i16) as usize,
+                    Arr::<Color>::from_vec(vec![
+                        Color::new_i32_i32_i32(255i32, 206i32, 237i32),
+                        Color::new_i32_i32_i32(253i32, 160i32, 197i32),
+                        Color::new_i32_i32_i32(251i32, 126i32, 73i32),
+                    ]),
+                ),
+            ],
+        ))
+    });
+    item_id_banner_effect::class_start(g);
+    g.starting("Terraria.ID.ItemID+Sets.DD2BannerEffect", || g.item_id_sets.dd2_banner_effect.set(g.item_id_banner_effect.reduced.get()));
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.ID.ItemID+Sets.BannerStrength", || {
+        g.item_id_sets.banner_strength.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            item_id_banner_effect::new_f32(g, 1.0f32),
+            vec![
+                ((3838i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+                ((3845i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+                ((3837i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+                ((3844i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+                ((3843i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+                ((3839i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+                ((3840i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+                ((3842i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+                ((3841i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+                ((3846i16) as usize, g.item_id_sets.dd2_banner_effect.get()),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.DefaultKillsForBannerNeeded", || g.item_id_sets.default_kills_for_banner_needed.set(50i32));
+    g.starting("Terraria.ID.ItemID+Sets.KillsToBanner", || {
+        g.item_id_sets.kills_to_banner.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            g.item_id_sets.default_kills_for_banner_needed.get(),
+            Arr::<i32>::from_vec(vec![
+                3838i32, 1000i32, 3845i32, 200i32, 3837i32, 500i32, 3844i32, 200i32, 3843i32, 50i32, 3839i32, 150i32, 3840i32, 100i32, 3842i32, 200i32,
+                3841i32, 100i32, 3846i32, 50i32, 2971i32, 150i32, 2982i32, 150i32, 2931i32, 100i32, 2961i32, 100i32, 2994i32, 100i32, 2985i32, 10i32, 4541i32,
+                10i32, 2969i32, 10i32, 2986i32, 10i32, 2915i32, 10i32, 4602i32, 10i32, 4542i32, 25i32, 4543i32, 25i32, 4546i32, 25i32, 4545i32, 25i32, 2901i32,
+                25i32, 2902i32, 25i32, 1631i32, 25i32, 2913i32, 25i32, 4688i32, 25i32, 3390i32, 25i32, 4973i32, 25i32, 4974i32, 25i32, 4975i32, 25i32, 2934i32,
+                25i32, 1670i32, 25i32, 1694i32, 25i32, 2958i32, 25i32, 2960i32, 25i32, 3441i32, 25i32, 3780i32, 25i32, 3397i32, 25i32, 3403i32, 25i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.CanFishInLava", || {
+        g.item_id_sets.can_fish_in_lava.set(set_factory::create_bool_set_i32s(g, &g.item_id_sets.factory.get(), Arr::<i32>::from_vec(vec![2422i32])))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsLavaBait", || {
+        g.item_id_sets.is_lava_bait.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![4849i32, 4845i32, 4847i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.FakeFishInanimate", || {
+        g.item_id_sets.fake_fish_inanimate.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![2423i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsBasicFish", || {
+        g.item_id_sets.is_basic_fish.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                2303i32, 2299i32, 2290i32, 2436i32, 2317i32, 2305i32, 2304i32, 2313i32, 2318i32, 2312i32, 4401i32, 2306i32, 2308i32, 2437i32, 2319i32, 2314i32,
+                2302i32, 2315i32, 2438i32, 2307i32, 2310i32, 2301i32, 4402i32, 2298i32, 2316i32, 2309i32, 2321i32, 2297i32, 2300i32, 2311i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsFishingCrate", || {
+        g.item_id_sets.is_fishing_crate.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                2334i32, 2335i32, 2336i32, 3203i32, 3204i32, 3205i32, 3206i32, 3207i32, 3208i32, 4405i32, 4407i32, 4877i32, 5002i32, 3979i32, 3980i32, 3981i32,
+                3982i32, 3983i32, 3984i32, 3985i32, 3986i32, 3987i32, 4406i32, 4408i32, 4878i32, 5003i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsFishingCrateHardmode", || {
+        g.item_id_sets.is_fishing_crate_hardmode.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![3979i32, 3980i32, 3981i32, 3982i32, 3983i32, 3984i32, 3985i32, 3986i32, 3987i32, 4406i32, 4408i32, 4878i32, 5003i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsAVoiceChangeItem", || {
+        g.item_id_sets.is_a_voice_change_item.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                5507i32, 5502i32, 5485i32, 5484i32, 5506i32, 5503i32, 5534i32, 5499i32, 5500i32, 5505i32, 5501i32, 5504i32, 5508i32, 5509i32, 215i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.CanBePlacedOnWeaponRacks", || {
+        g.item_id_sets.can_be_placed_on_weapon_racks.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                3196i32, 166i32, 235i32, 3115i32, 167i32, 2896i32, 3547i32, 580i32, 937i32, 4423i32, 4824i32, 4825i32, 4826i32, 4827i32, 4908i32, 4909i32,
+                5594i32, 5595i32, 5542i32, 4094i32, 4039i32, 4092i32, 4093i32, 4587i32, 4588i32, 4589i32, 4590i32, 4591i32, 4592i32, 4593i32, 4594i32, 4595i32,
+                4596i32, 4597i32, 4598i32, 905i32, 1326i32, 5335i32, 2272i32, 2610i32, 5495i32, 3384i32, 3225i32, 2303i32, 2299i32, 2290i32, 2317i32, 2305i32,
+                2304i32, 2313i32, 2318i32, 2312i32, 2306i32, 2308i32, 2319i32, 2314i32, 2302i32, 2315i32, 2307i32, 2310i32, 2301i32, 2298i32, 2316i32, 2309i32,
+                2321i32, 2297i32, 2300i32, 2311i32, 2420i32, 2438i32, 2437i32, 2436i32, 4401i32, 4402i32, 2475i32, 2476i32, 2450i32, 2477i32, 2478i32, 2451i32,
+                2479i32, 2480i32, 2452i32, 2453i32, 2481i32, 2454i32, 2482i32, 2483i32, 2455i32, 2456i32, 2457i32, 2458i32, 2459i32, 2460i32, 2484i32, 2472i32,
+                2461i32, 2462i32, 2463i32, 2485i32, 2464i32, 2465i32, 2486i32, 2466i32, 2467i32, 2468i32, 2487i32, 2469i32, 2488i32, 2470i32, 2471i32, 2473i32,
+                2474i32, 4393i32, 4394i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsQuestFish", || {
+        g.item_id_sets.is_quest_fish.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                2475i32, 2476i32, 2450i32, 2477i32, 2478i32, 2451i32, 2479i32, 2480i32, 2452i32, 2453i32, 2481i32, 2454i32, 2482i32, 2483i32, 2455i32, 2456i32,
+                2457i32, 2458i32, 2459i32, 2460i32, 2484i32, 2472i32, 2461i32, 2462i32, 2463i32, 2485i32, 2464i32, 2465i32, 2486i32, 2466i32, 2467i32, 2468i32,
+                2487i32, 2469i32, 2488i32, 2470i32, 2471i32, 2473i32, 2474i32, 4393i32, 4394i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.TextureCopyLoad", || {
+        g.item_id_sets.texture_copy_load.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                3665i32, 48i32, 3666i32, 306i32, 3667i32, 328i32, 3668i32, 625i32, 3669i32, 626i32, 3670i32, 627i32, 3671i32, 680i32, 3672i32, 681i32, 3673i32,
+                831i32, 3674i32, 838i32, 3675i32, 914i32, 3676i32, 952i32, 3677i32, 1142i32, 3678i32, 1298i32, 3679i32, 1528i32, 3680i32, 1529i32, 3681i32,
+                1530i32, 3682i32, 1531i32, 3683i32, 1532i32, 3684i32, 2230i32, 3685i32, 2249i32, 3686i32, 2250i32, 3687i32, 2526i32, 3688i32, 2544i32, 3689i32,
+                2559i32, 3690i32, 2574i32, 3691i32, 2612i32, 3692i32, 2613i32, 3693i32, 2614i32, 3694i32, 2615i32, 3695i32, 2616i32, 3696i32, 2617i32, 3697i32,
+                2618i32, 3698i32, 2619i32, 3699i32, 2620i32, 3700i32, 2748i32, 3701i32, 2814i32, 3703i32, 3125i32, 3702i32, 3180i32, 3704i32, 3181i32, 3705i32,
+                3665i32, 3706i32, 3665i32, 4713i32, 4712i32, 5167i32, 5156i32, 5188i32, 5177i32, 5209i32, 5198i32, 5567i32, 5556i32, 5620i32, 5609i32, 5708i32,
+                5697i32, 5731i32, 5720i32, 5754i32, 5745i32, 5776i32, 5763i32, 5797i32, 5784i32, 5818i32, 5805i32, 5839i32, 5826i32, 5857i32, 5846i32, 5878i32,
+                5865i32, 5897i32, 5886i32, 5918i32, 5905i32, 5952i32, 5939i32, 5974i32, 5962i32, 5995i32, 5982i32, 6018i32, 6005i32, 6041i32, 6028i32, 6064i32,
+                6051i32, 6087i32, 6074i32, 6131i32, 6118i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.TrapSigned", || {
+        g.item_id_sets.trap_signed.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                3665i32, 3666i32, 3667i32, 3668i32, 3669i32, 3670i32, 3671i32, 3672i32, 3673i32, 3674i32, 3675i32, 3676i32, 3677i32, 3678i32, 3679i32, 3680i32,
+                3681i32, 3682i32, 3683i32, 3684i32, 3685i32, 3686i32, 3687i32, 3688i32, 3689i32, 3690i32, 3691i32, 3692i32, 3693i32, 3694i32, 3695i32, 3696i32,
+                3697i32, 3698i32, 3699i32, 3700i32, 3701i32, 3703i32, 3702i32, 3704i32, 3705i32, 3706i32, 3886i32, 3887i32, 3950i32, 3976i32, 4164i32, 4185i32,
+                4206i32, 4227i32, 4266i32, 4268i32, 4585i32, 4713i32, 5167i32, 5188i32, 5209i32, 5567i32, 5620i32, 5708i32, 5731i32, 5754i32, 5776i32, 5797i32,
+                5818i32, 5839i32, 5857i32, 5878i32, 5897i32, 5918i32, 5952i32, 5974i32, 5995i32, 6018i32, 6041i32, 6064i32, 6087i32, 6131i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.Deprecated", || {
+        g.item_id_sets.deprecated.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                2783i32, 2785i32, 2782i32, 2773i32, 2775i32, 2772i32, 2778i32, 2780i32, 2777i32, 3463i32, 3465i32, 3462i32, 2881i32, 3847i32, 3848i32, 3849i32,
+                3850i32, 3851i32, 3850i32, 3861i32, 3862i32, 4010i32, 4058i32, 4722i32, 3978i32, 6143i32, 6171i32, 6160i32, 6170i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.NeverAppearsAsNewInInventory", || {
+        g.item_id_sets.never_appears_as_new_in_inventory.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![71i32, 72i32, 73i32, 74i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.CommonCoin", || {
+        g.item_id_sets.common_coin.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![71i32, 72i32, 73i32, 74i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ItemIconPulse", || {
+        g.item_id_sets.item_icon_pulse.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![520i32, 521i32, 575i32, 549i32, 548i32, 547i32, 3456i32, 3457i32, 3458i32, 3459i32, 3580i32, 3581i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ItemNoGravity", || {
+        g.item_id_sets.item_no_gravity.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                520i32, 521i32, 575i32, 549i32, 548i32, 547i32, 3453i32, 3454i32, 3455i32, 3456i32, 3457i32, 3458i32, 3459i32, 3580i32, 3581i32, 4143i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ExtractinatorMode", || {
+        g.item_id_sets.extractinator_mode.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                424i32, 0i32, 1103i32, 0i32, 3347i32, 1i32, 2339i32, 2i32, 2338i32, 2i32, 2337i32, 2i32, 4354i32, 3i32, 4389i32, 3i32, 4377i32, 3i32, 4378i32,
+                3i32, 5127i32, 3i32, 5128i32, 3i32, 5395i32, 4i32, 1124i32, 5i32, 4090i32, 6i32, 173i32, 6i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.StaffMinionSlotsRequired", || {
+        g.item_id_sets.staff_minion_slots_required.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            1i32,
+            Arr::<i32>::from_vec(vec![]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ExoticPlantsForDyeTrade", || {
+        g.item_id_sets.exotic_plants_for_dye_trade.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![3385i32, 3386i32, 3387i32, 3388i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.NebulaPickup", || {
+        g.item_id_sets.nebula_pickup.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![3453i32, 3454i32, 3455i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.AnimatesAsSoul", || {
+        g.item_id_sets.animates_as_soul.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![575i32, 547i32, 520i32, 548i32, 521i32, 549i32, 3580i32, 3581i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.ErrorWorldChestSwapImmunity", || {
+        g.item_id_sets.error_world_chest_swap_immunity.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![0i32, 1156i32, 1571i32, 1569i32, 1260i32, 1572i32, 4607i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.gunProj", || {
+        g.item_id_sets.gun_proj.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![3475i32, 3540i32, 3854i32, 3930i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityMiscAcorns", || {
+        g.item_id_sets.sorting_priority_misc_acorns.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                5518i32, 1i32, 5438i32, 2i32, 4857i32, 3i32, 4856i32, 4i32, 4855i32, 5i32, 4854i32, 6i32, 4853i32, 7i32, 4851i32, 8i32, 4852i32, 9i32, 4907i32,
+                10i32, 4871i32, 11i32, 27i32, 12i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityMiscGems", || {
+        g.item_id_sets.sorting_priority_misc_gems.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![999i32, 1i32, 182i32, 2i32, 178i32, 3i32, 179i32, 4i32, 177i32, 5i32, 180i32, 6i32, 181i32, 7i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityMiscHerbsAndSeeds", || {
+        g.item_id_sets.sorting_priority_misc_herbs_and_seeds.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                276i32, 1i32, 318i32, 2i32, 312i32, 3i32, 316i32, 4i32, 310i32, 5i32, 2358i32, 6i32, 2357i32, 7i32, 314i32, 8i32, 308i32, 9i32, 313i32, 10i32,
+                307i32, 11i32, 317i32, 12i32, 311i32, 13i32, 315i32, 14i32, 309i32, 15i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityMiscBossBags", || {
+        g.item_id_sets.sorting_priority_misc_boss_bags.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                3318i32, 1i32, 3319i32, 2i32, 3320i32, 3i32, 3321i32, 4i32, 3323i32, 5i32, 3322i32, 6i32, 5111i32, 7i32, 3324i32, 8i32, 4957i32, 9i32, 3325i32,
+                10i32, 3326i32, 11i32, 3327i32, 12i32, 3328i32, 13i32, 3329i32, 14i32, 3330i32, 15i32, 4782i32, 16i32, 3331i32, 17i32, 3332i32, 18i32, 3861i32,
+                19i32, 3862i32, 20i32, 3860i32, 21i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityToolsInstruments", || {
+        g.item_id_sets.sorting_priority_tools_instruments.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                508i32, 1i32, 494i32, 2i32, 507i32, 3i32, 1305i32, 4i32, 4057i32, 5i32, 4372i32, 6i32, 4715i32, 7i32, 4673i32, 8i32, 4063i32, 9i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityToolsFishing", || {
+        g.item_id_sets.sorting_priority_tools_fishing.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![4608i32, 1i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityToolsGolf", || {
+        g.item_id_sets.sorting_priority_tools_golf.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                4595i32, 1i32, 4598i32, 2i32, 4597i32, 3i32, 4596i32, 4i32, 4591i32, 5i32, 4594i32, 6i32, 4593i32, 7i32, 4592i32, 8i32, 4039i32, 9i32, 4094i32,
+                10i32, 4093i32, 11i32, 4092i32, 12i32, 4587i32, 13i32, 4590i32, 14i32, 4589i32, 15i32, 4588i32, 16i32, 4095i32, 17i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityToolsKites", || {
+        g.item_id_sets.sorting_priority_tools_kites.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                4367i32, 1i32, 4368i32, 2i32, 4369i32, 3i32, 4370i32, 4i32, 4371i32, 5i32, 4379i32, 6i32, 4610i32, 7i32, 4611i32, 8i32, 4612i32, 9i32, 4613i32,
+                10i32, 4648i32, 11i32, 4649i32, 12i32, 4650i32, 13i32, 4651i32, 14i32, 4669i32, 15i32, 4670i32, 16i32, 4671i32, 17i32, 4674i32, 18i32, 4675i32,
+                19i32, 4676i32, 20i32, 4677i32, 21i32, 4681i32, 22i32, 4683i32, 23i32, 4684i32, 24i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityToolsKeys", || {
+        g.item_id_sets.sorting_priority_tools_keys.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                327i32, 1i32, 329i32, 2i32, 3092i32, 3i32, 3091i32, 4i32, 1141i32, 5i32, 1533i32, 6i32, 4714i32, 7i32, 1537i32, 8i32, 1534i32, 9i32, 1535i32,
+                10i32, 1536i32, 11i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityToolsMisc", || {
+        g.item_id_sets.sorting_priority_tools_misc.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                1326i32, 1i32, 5335i32, 2i32, 3384i32, 3i32, 1299i32, 4i32, 2272i32, 5i32, 2610i32, 6i32, 5495i32, 7i32, 1000i32, 8i32, 1450i32, 9i32, 114i32,
+                10i32, 5451i32, 11i32, 5738i32, 12i32, 5644i32, 13i32, 3213i32, 20i32, 4131i32, 21i32, 5325i32, 22i32, 4767i32, 23i32, 5453i32, 24i32, 5309i32,
+                25i32, 5454i32, 26i32, 5323i32, 27i32, 5455i32, 28i32, 6190i32, 29i32, 6195i32, 30i32, 4346i32, 31i32, 5391i32, 32i32, 282i32, 40i32, 286i32,
+                41i32, 3112i32, 42i32, 3002i32, 43i32, 4776i32, 44i32, 5643i32, 45i32, 5574i32, 51i32, 5575i32, 52i32, 5576i32, 53i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityWeaponsRanged", || {
+        g.item_id_sets.sorting_priority_weapons_ranged.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![905i32, 1i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityPotionsBuffs", || {
+        g.item_id_sets.sorting_priority_potions_buffs.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![678i32, 1i32, 2350i32, 2i32, 2997i32, 3i32, 4870i32, 4i32, 2351i32, 5i32, 2756i32, 6i32, 2352i32, 7i32, 2353i32, 8i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityPotionsDyeMaterial", || {
+        g.item_id_sets.sorting_priority_potions_dye_material.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                1115i32, 1i32, 1114i32, 2i32, 1110i32, 3i32, 1112i32, 4i32, 1108i32, 5i32, 1107i32, 6i32, 1116i32, 7i32, 1109i32, 8i32, 1111i32, 9i32, 1118i32,
+                10i32, 1117i32, 11i32, 1113i32, 12i32, 1119i32, 13i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityMiscImportants", || {
+        g.item_id_sets.sorting_priority_misc_importants.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                43i32, 1i32, 560i32, 2i32, 70i32, 3i32, 1331i32, 3i32, 361i32, 4i32, 5120i32, 5i32, 1133i32, 5i32, 4988i32, 6i32, 5334i32, 7i32, 544i32, 8i32,
+                556i32, 9i32, 557i32, 10i32, 1315i32, 11i32, 2673i32, 12i32, 602i32, 13i32, 1844i32, 14i32, 1958i32, 15i32, 1293i32, 16i32, 2767i32, 17i32,
+                4271i32, 18i32, 3601i32, 19i32, 1291i32, 20i32, 109i32, 21i32, 29i32, 22i32, 50i32, 23i32, 3199i32, 24i32, 3124i32, 25i32, 5437i32, 26i32,
+                5358i32, 27i32, 5359i32, 28i32, 5360i32, 29i32, 5361i32, 30i32, 4263i32, 31i32, 4819i32, 32i32, 5342i32, 50i32, 5341i32, 51i32, 5340i32, 52i32,
+                5339i32, 53i32, 5338i32, 54i32, 5337i32, 55i32, 4910i32, 56i32, 4830i32, 57i32, 4829i32, 58i32, 5343i32, 59i32, 5336i32, 60i32, 4382i32, 61i32,
+                5326i32, 62i32, 5043i32, 63i32, 5289i32, 64i32, 3335i32, 65i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityWiring", || {
+        g.item_id_sets.sorting_priority_wiring.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                510i32, 103i32, 3625i32, 102i32, 509i32, 101i32, 851i32, 100i32, 850i32, 99i32, 3612i32, 98i32, 849i32, 97i32, 4485i32, 96i32, 4484i32, 95i32,
+                583i32, 94i32, 584i32, 93i32, 585i32, 92i32, 538i32, 91i32, 513i32, 90i32, 3545i32, 90i32, 853i32, 89i32, 541i32, 88i32, 529i32, 88i32,
+                1151i32, 87i32, 852i32, 87i32, 543i32, 87i32, 542i32, 87i32, 3707i32, 87i32, 2492i32, 86i32, 530i32, 85i32, 581i32, 84i32, 582i32, 84i32,
+                1263i32, 83i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityMaterials", || {
+        g.item_id_sets.sorting_priority_materials.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                3467i32, 101i32, 3460i32, 100i32, 3458i32, 99i32, 3456i32, 98i32, 3457i32, 97i32, 3459i32, 96i32, 3261i32, 95i32, 1508i32, 94i32, 1552i32,
+                93i32, 1006i32, 92i32, 947i32, 91i32, 1225i32, 90i32, 1198i32, 89i32, 1106i32, 88i32, 391i32, 87i32, 366i32, 86i32, 1191i32, 85i32, 1105i32,
+                84i32, 382i32, 83i32, 365i32, 82i32, 1184i32, 81i32, 1104i32, 80i32, 381i32, 79i32, 364i32, 78i32, 548i32, 77i32, 547i32, 76i32, 549i32, 75i32,
+                575i32, 74i32, 521i32, 73i32, 520i32, 72i32, 175i32, 71i32, 173i32, 70i32, 174i32, 69i32, 3380i32, 68i32, 1329i32, 67i32, 1257i32, 66i32,
+                880i32, 65i32, 86i32, 64i32, 57i32, 63i32, 56i32, 62i32, 117i32, 61i32, 116i32, 60i32, 706i32, 59i32, 702i32, 58i32, 19i32, 57i32, 13i32,
+                56i32, 705i32, 55i32, 701i32, 54i32, 21i32, 53i32, 14i32, 52i32, 704i32, 51i32, 700i32, 50i32, 22i32, 49i32, 11i32, 48i32, 703i32, 47i32,
+                699i32, 46i32, 20i32, 45i32, 12i32, 44i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityExtractibles", || {
+        g.item_id_sets.sorting_priority_extractibles.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![997i32, 4i32, 3347i32, 3i32, 1103i32, 2i32, 424i32, 1i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityRopes", || {
+        g.item_id_sets.sorting_priority_ropes.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![965i32, 1i32, 85i32, 1i32, 2996i32, 1i32, 3077i32, 1i32, 3078i32, 1i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityPainting", || {
+        g.item_id_sets.sorting_priority_painting.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![1543i32, 100i32, 1544i32, 99i32, 1545i32, 98i32, 1071i32, 97i32, 1072i32, 96i32, 1100i32, 95i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SortingPriorityTerraforming", || {
+        g.item_id_sets.sorting_priority_terraforming.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                5134i32, 100i32, 779i32, 99i32, 780i32, 98i32, 783i32, 97i32, 781i32, 96i32, 782i32, 95i32, 784i32, 94i32, 5392i32, 93i32, 5393i32, 92i32,
+                5394i32, 91i32, 422i32, 90i32, 423i32, 89i32, 3477i32, 88i32, 66i32, 67i32, 67i32, 86i32, 2886i32, 85i32, 5304i32, 84i32, 5303i32, 83i32,
+                4872i32, 82i32, 3032i32, 81i32, 5364i32, 80i32, 5302i32, 79i32, 1128i32, 78i32, 4820i32, 77i32, 207i32, 76i32, 3031i32, 75i32, 206i32, 74i32,
+                205i32, 73i32, 5542i32, 72i32, 4909i32, 71i32, 4908i32, 70i32, 4827i32, 69i32, 4826i32, 68i32, 4825i32, 67i32, 4824i32, 66i32, 580i32, 64i32,
+                5595i32, 63i32, 5594i32, 62i32, 3547i32, 61i32, 2896i32, 60i32, 167i32, 59i32, 4423i32, 58i32, 3196i32, 57i32, 3115i32, 56i32, 235i32, 55i32,
+                166i32, 54i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.GamepadExtraRange", || {
+        g.item_id_sets.gamepad_extra_range.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                3278i32, 4i32, 3285i32, 6i32, 3279i32, 8i32, 3280i32, 8i32, 3281i32, 9i32, 3262i32, 10i32, 3317i32, 10i32, 5294i32, 10i32, 3282i32, 10i32,
+                3315i32, 10i32, 3316i32, 11i32, 3283i32, 12i32, 3290i32, 13i32, 3289i32, 11i32, 3284i32, 13i32, 3286i32, 13i32, 3287i32, 18i32, 3288i32, 18i32,
+                3291i32, 17i32, 3292i32, 18i32, 3389i32, 21i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.GamepadWholeScreenUseRange", || {
+        g.item_id_sets.gamepad_whole_screen_use_range.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                1326i32, 5335i32, 1256i32, 1244i32, 3014i32, 113i32, 218i32, 495i32, 114i32, 496i32, 65i32, 1931i32, 3570i32, 2750i32, 3065i32, 3029i32,
+                3030i32, 4381i32, 4956i32, 5669i32, 5065i32, 2796i32, 494i32, 3006i32, 4715i32, 2797i32, 3787i32, 4270i32, 6155i32, 6173i32, 1309i32, 2364i32,
+                2365i32, 2551i32, 2535i32, 2584i32, 1157i32, 2749i32, 1802i32, 2621i32, 3249i32, 3531i32, 3474i32, 2366i32, 1572i32, 3569i32, 3571i32, 4269i32,
+                4273i32, 4281i32, 5119i32, 5456i32, 5463i32, 5663i32, 5664i32, 6148i32, 6149i32, 6164i32, 3611i32, 1299i32, 1254i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.BonusMeleeSpeedMultiplier", || {
+        g.item_id_sets.bonus_melee_speed_multiplier.set(set_factory::create_float_set(
+            g,
+            &g.item_id_sets.factory.get(),
+            1.0f32,
+            Arr::<f32>::from_vec(vec![1827.0f32, 0.5f32, 3013.0f32, 0.25f32, 3106.0f32, 0.33f32, 757.0f32, 0.75f32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.GamepadSmartQuickReach", || {
+        g.item_id_sets.gamepad_smart_quick_reach.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                2798i32, 2797i32, 3030i32, 3262i32, 3278i32, 3279i32, 3280i32, 3281i32, 3282i32, 3283i32, 3284i32, 3285i32, 3286i32, 3287i32, 3288i32, 3289i32,
+                3290i32, 3291i32, 3292i32, 3315i32, 3316i32, 3317i32, 5294i32, 3389i32, 2798i32, 65i32, 1931i32, 3570i32, 2750i32, 3065i32, 3029i32, 4956i32,
+                5669i32, 5065i32, 1256i32, 1244i32, 3014i32, 113i32, 218i32, 495i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.Yoyo", || {
+        g.item_id_sets.yoyo.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                3262i32, 3278i32, 3279i32, 3280i32, 3281i32, 3282i32, 3283i32, 3284i32, 3285i32, 3286i32, 3287i32, 3288i32, 3289i32, 3290i32, 3291i32, 3292i32,
+                3315i32, 3316i32, 3317i32, 3389i32, 5294i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.AlsoABuildingItem", || {
+        g.item_id_sets.also_a_building_item.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                3031i32, 205i32, 1128i32, 207i32, 206i32, 3032i32, 849i32, 3620i32, 509i32, 851i32, 850i32, 3625i32, 510i32, 1071i32, 1543i32, 1072i32,
+                1544i32, 1100i32, 1545i32, 4820i32, 4872i32, 5303i32, 5304i32, 5302i32, 5364i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.NeverLocksOn", || {
+        g.item_id_sets.never_locks_on.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![496i32, 1326i32, 5335i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.LockOnIgnoresCollision", || {
+        g.item_id_sets.lock_on_ignores_collision.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                64i32, 3570i32, 1327i32, 3006i32, 1227i32, 788i32, 756i32, 1228i32, 65i32, 3065i32, 3473i32, 3051i32, 5065i32, 1309i32, 2364i32, 2365i32,
+                2551i32, 2535i32, 2584i32, 1157i32, 2749i32, 1802i32, 2621i32, 3249i32, 3531i32, 3474i32, 2366i32, 1572i32, 4269i32, 4273i32, 4281i32, 4607i32,
+                5069i32, 5114i32, 5119i32, 5456i32, 5463i32, 5663i32, 5664i32, 6148i32, 6149i32, 6161i32, 6164i32, 3014i32, 3569i32, 3571i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.LockOnAimAbove", || {
+        g.item_id_sets.lock_on_aim_above.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![1256i32, 15i32, 1244i32, 15i32, 3014i32, 15i32, 3569i32, 15i32, 3571i32, 15i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.LockOnAimCompensation", || {
+        g.item_id_sets.lock_on_aim_compensation.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((1336i16) as usize, Some(0.2f32)),
+                ((157i16) as usize, Some(0.29f32)),
+                ((2590i16) as usize, Some(0.4f32)),
+                ((3821i16) as usize, Some(0.4f32)),
+                ((160i16) as usize, Some(0.4f32)),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.SingleUseInGamepad", || {
+        g.item_id_sets.single_use_in_gamepad.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                8i32, 427i32, 3004i32, 523i32, 433i32, 429i32, 974i32, 1333i32, 1245i32, 3114i32, 430i32, 3045i32, 428i32, 2274i32, 431i32, 432i32, 4383i32,
+                4384i32, 4385i32, 4386i32, 4387i32, 4388i32, 5293i32, 5353i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.Torches", || {
+        g.item_id_sets.torches.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                8i32, 427i32, 3004i32, 523i32, 433i32, 429i32, 974i32, 1333i32, 1245i32, 3114i32, 430i32, 3045i32, 428i32, 2274i32, 431i32, 432i32, 4383i32,
+                4384i32, 4385i32, 4386i32, 4387i32, 4388i32, 5293i32, 5353i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.WaterTorches", || {
+        g.item_id_sets.water_torches.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![523i32, 1333i32, 4384i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.Campfires", || {
+        g.item_id_sets.campfires.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                966i32, 3724i32, 4690i32, 4691i32, 4692i32, 3046i32, 3047i32, 4689i32, 3048i32, 4693i32, 3049i32, 4694i32, 5299i32, 3050i32, 5357i32, 3723i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.Glowsticks", || {
+        g.item_id_sets.glowsticks.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![282i32, 286i32, 3112i32, 3002i32, 4776i32, 5643i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.Workbenches", || {
+        g.item_id_sets.workbenches.set(Arr::<i16>::from_vec(vec![
+            36i16, 635i16, 636i16, 637i16, 673i16, 811i16, 812i16, 813i16, 814i16, 815i16, 916i16, 1145i16, 1398i16, 1401i16, 1404i16, 1461i16, 1511i16,
+            1795i16, 1817i16, 2229i16, 2251i16, 2252i16, 2253i16, 2534i16, 2631i16, 2632i16, 2633i16, 2826i16, 3156i16, 3157i16, 3158i16, 3909i16, 3910i16,
+            3949i16, 3975i16, 4163i16, 4184i16, 4205i16, 4226i16, 4315i16, 4584i16, 5166i16, 5187i16, 5208i16,
+        ]))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.BossBag", || {
+        g.item_id_sets.boss_bag.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                3318i32, 3319i32, 3320i32, 3321i32, 3322i32, 3323i32, 3324i32, 3325i32, 3326i32, 3327i32, 3328i32, 3329i32, 3330i32, 3331i32, 3332i32, 3860i32,
+                3861i32, 3862i32, 4782i32, 4957i32, 5111i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.OpenableBag", || {
+        g.item_id_sets.openable_bag.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                3318i32, 3319i32, 3320i32, 3321i32, 3322i32, 3323i32, 3324i32, 3325i32, 3326i32, 3327i32, 3328i32, 3329i32, 3330i32, 3331i32, 3332i32, 3860i32,
+                3861i32, 3862i32, 4782i32, 4957i32, 5111i32, 2334i32, 2335i32, 2336i32, 3203i32, 3204i32, 3205i32, 3206i32, 3207i32, 3208i32, 4405i32, 4407i32,
+                4877i32, 5002i32, 3979i32, 3980i32, 3981i32, 3982i32, 3983i32, 3984i32, 3985i32, 3986i32, 3987i32, 4406i32, 4408i32, 4878i32, 5003i32, 3093i32,
+                4345i32, 4410i32, 1774i32, 6142i32, 3085i32, 4879i32, 1869i32, 599i32, 600i32, 601i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.HasItemSwap", || {
+        g.item_id_sets.has_item_swap.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                5325i32, 4131i32, 5060i32, 5059i32, 5324i32, 5329i32, 5330i32, 4346i32, 5391i32, 5323i32, 5455i32, 4767i32, 5453i32, 5309i32, 5454i32, 6190i32,
+                6195i32, 5358i32, 5360i32, 5361i32, 5359i32, 5437i32, 6168i32, 6169i32, 6193i32, 6194i32, 2611i32, 5526i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.RecoverableImportantItem", || {
+        g.item_id_sets.recoverable_important_item.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                3318i32, 3319i32, 3320i32, 3321i32, 3322i32, 3323i32, 3324i32, 3325i32, 3326i32, 3327i32, 3328i32, 3329i32, 3330i32, 3331i32, 3332i32, 3860i32,
+                3861i32, 3862i32, 4782i32, 4957i32, 5111i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.OnlyNeedOneInInventoryOverride", || {
+        g.item_id_sets.only_need_one_in_inventory_override.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((1522i16) as usize, Some(true)),
+                ((1523i16) as usize, Some(true)),
+                ((1524i16) as usize, Some(true)),
+                ((1525i16) as usize, Some(true)),
+                ((1526i16) as usize, Some(true)),
+                ((1527i16) as usize, Some(true)),
+                ((3643i16) as usize, Some(true)),
+                ((3103i16) as usize, Some(true)),
+                ((3104i16) as usize, Some(true)),
+                ((856i16) as usize, Some(true)),
+                ((1299i16) as usize, Some(true)),
+                ((329i16) as usize, Some(true)),
+                ((4346i16) as usize, Some(true)),
+                ((5391i16) as usize, Some(true)),
+                ((4767i16) as usize, Some(true)),
+                ((5453i16) as usize, Some(true)),
+                ((5309i16) as usize, Some(true)),
+                ((5454i16) as usize, Some(true)),
+                ((5323i16) as usize, Some(true)),
+                ((5455i16) as usize, Some(true)),
+                ((6190i16) as usize, Some(true)),
+                ((6195i16) as usize, Some(true)),
+                ((205i16) as usize, Some(false)),
+                ((206i16) as usize, Some(false)),
+                ((207i16) as usize, Some(false)),
+                ((1128i16) as usize, Some(false)),
+                ((267i16) as usize, Some(false)),
+                ((849i16) as usize, Some(false)),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.HasRightFire", || {
+        g.item_id_sets.has_right_fire.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                4346i32, 5391i32, 5323i32, 5455i32, 4767i32, 5453i32, 5309i32, 5454i32, 6190i32, 6195i32, 4131i32, 5325i32, 5358i32, 5359i32, 5360i32, 5361i32,
+                3384i32, 3823i32, 3858i32, 4760i32, 3852i32, 4367i32, 4368i32, 4369i32, 4370i32, 4371i32, 4379i32, 4610i32, 4611i32, 4612i32, 4613i32, 4648i32,
+                4649i32, 4650i32, 4651i32, 4669i32, 4670i32, 4671i32, 4673i32, 4674i32, 4675i32, 4676i32, 4677i32, 4681i32, 4683i32, 4684i32, 2611i32, 5526i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.CanPassivelyStackInWorldOverride", || {
+        g.item_id_sets.can_passively_stack_in_world_override.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((71i16) as usize, Some(false)),
+                ((72i16) as usize, Some(false)),
+                ((73i16) as usize, Some(false)),
+                ((74i16) as usize, Some(false)),
+                ((3817i16) as usize, Some(true)),
+                ((75i16) as usize, Some(false)),
+                ((205i16) as usize, Some(true)),
+                ((206i16) as usize, Some(true)),
+                ((207i16) as usize, Some(true)),
+                ((1128i16) as usize, Some(true)),
+                ((530i16) as usize, Some(true)),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsRangedSpecialistWeapon", || {
+        g.item_id_sets.is_ranged_specialist_weapon.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![1156i32, 3350i32, 3210i32, 160i32, 266i32, 5629i32, 3821i32, 5460i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.UniqueTagEffects", || {
+        g.item_id_sets.unique_tag_effects.set(crate::given::custom_set(
+            &g.item_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((5688i16) as usize, {
+                    let mut o_ = whip_tag_effect::new(g);
+                    o_.whip_tag_effect_tag_damage.set(3i32);
+                    o_
+                }),
+                ((5473i16) as usize, {
+                    let mut o_ = whip_tag_effect::new(g);
+                    o_.whip_tag_effect_tag_damage.set(3i32);
+                    o_.whip_tag_effect_player_buff_id.set(365i32);
+                    o_.whip_tag_effect_player_buff_time.set(180i32);
+                    o_.whip_tag_effect_player_buff_applied_manually.set(true);
+                    o_
+                }),
+                ((4672i16) as usize, {
+                    let mut o_ = whip_tag_effect::new(g);
+                    o_.whip_tag_effect_tag_damage.set(4i32);
+                    o_
+                }),
+                ((5474i16) as usize, {
+                    let mut o_ = whip_tag_effect::new(g);
+                    o_.whip_tag_effect_tag_damage.set(5i32);
+                    o_
+                }),
+                ((5475i16) as usize, {
+                    let mut o_ = whip_tag_effect::new(g);
+                    o_.whip_tag_effect_tag_damage.set(5i32);
+                    o_
+                }),
+                ((5476i16) as usize, {
+                    let mut o_ = {
+                        let n_ = {
+                            let o_ = Ref::new(unique_tag_effect::Object::default());
+                            o_.kind.set(unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH);
+                            o_
+                        };
+                        whip_tag_effect::init(g, &n_);
+                        n_
+                    };
+                    o_.whip_tag_effect_tag_damage.set(2i32);
+                    o_
+                }),
+                ((4913i16) as usize, {
+                    let mut o_ = whip_tag_effect::new(g);
+                    o_.whip_tag_effect_tag_damage.set(6i32);
+                    o_.whip_tag_effect_player_buff_id.set(314i32);
+                    o_.whip_tag_effect_player_buff_time.set(180i32);
+                    o_
+                }),
+                ((5074i16) as usize, {
+                    let mut o_ = whip_tag_effect::new(g);
+                    o_.whip_tag_effect_tag_damage.set(7i32);
+                    o_
+                }),
+                ((4911i16) as usize, {
+                    let mut o_ = whip_tag_effect::new(g);
+                    o_.whip_tag_effect_tag_damage.set(6i32);
+                    o_.whip_tag_effect_player_buff_id.set(312i32);
+                    o_.whip_tag_effect_player_buff_time.set(180i32);
+                    o_.whip_tag_effect_player_buff_applied_manually.set(true);
+                    o_
+                }),
+                ((4678i16) as usize, {
+                    let mut o_ = {
+                        let n_ = {
+                            let o_ = Ref::new(unique_tag_effect::Object::default());
+                            o_.kind.set(unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP);
+                            o_
+                        };
+                        whip_tag_effect::init(g, &n_);
+                        n_
+                    };
+                    o_.whip_tag_effect_tag_damage.set(9i32);
+                    o_.whip_tag_effect_player_buff_id.set(308i32);
+                    o_.whip_tag_effect_player_buff_time.set(180i32);
+                    o_
+                }),
+                ((5477i16) as usize, {
+                    let mut o_ = {
+                        let n_ = {
+                            let o_ = Ref::new(unique_tag_effect::Object::default());
+                            o_.kind.set(unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER);
+                            o_
+                        };
+                        whip_tag_effect::init(g, &n_);
+                        n_
+                    };
+                    o_.whip_tag_effect_tag_damage.set(9i32);
+                    o_
+                }),
+                ((4680i16) as usize, {
+                    let mut o_ = {
+                        let n_ = {
+                            let o_ = Ref::new(unique_tag_effect::Object::default());
+                            o_.kind.set(unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST);
+                            o_
+                        };
+                        whip_tag_effect::init(g, &n_);
+                        n_
+                    };
+                    o_.whip_tag_effect_tag_damage.set(15i32);
+                    o_.whip_tag_effect_player_buff_id.set(311i32);
+                    o_.whip_tag_effect_player_buff_time.set(180i32);
+                    o_
+                }),
+                ((4679i16) as usize, {
+                    let mut o_ = whip_tag_effect::new(g);
+                    o_.whip_tag_effect_tag_damage.set(8i32);
+                    o_.whip_tag_effect_crit_chance.set(10i32);
+                    o_
+                }),
+                ((5478i16) as usize, {
+                    let mut o_ = {
+                        let n_ = {
+                            let o_ = Ref::new(unique_tag_effect::Object::default());
+                            o_.kind.set(unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL);
+                            o_
+                        };
+                        whip_tag_effect::init(g, &n_);
+                        n_
+                    };
+                    o_.whip_tag_effect_tag_damage.set(12i32);
+                    o_.whip_tag_effect_crit_chance.set(5i32);
+                    o_
+                }),
+                ((5479i16) as usize, {
+                    let mut o_ = {
+                        let n_ = {
+                            let o_ = Ref::new(unique_tag_effect::Object::default());
+                            o_.kind.set(unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION);
+                            o_
+                        };
+                        whip_tag_effect::init(g, &n_);
+                        n_
+                    };
+                    o_.tag_duration.set(480i32);
+                    o_.whip_tag_effect_tag_damage.set(15i32);
+                    o_.whip_tag_effect_crit_chance.set(15i32);
+                    o_
+                }),
+                ((4914i16) as usize, {
+                    let mut o_ = {
+                        let n_ = {
+                            let o_ = Ref::new(unique_tag_effect::Object::default());
+                            o_.kind.set(unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE);
+                            o_
+                        };
+                        whip_tag_effect::init(g, &n_);
+                        n_
+                    };
+                    o_.whip_tag_effect_tag_damage.set(20i32);
+                    o_.whip_tag_effect_crit_chance.set(10i32);
+                    o_
+                }),
+                ((5480i16) as usize, {
+                    let mut o_ = {
+                        let n_ = {
+                            let o_ = Ref::new(unique_tag_effect::Object::default());
+                            o_.kind.set(unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION);
+                            o_
+                        };
+                        whip_tag_effect::init(g, &n_);
+                        n_
+                    };
+                    o_.whip_tag_effect_tag_damage.set(25i32);
+                    o_.whip_tag_effect_crit_chance.set(10i32);
+                    o_
+                }),
+                ((4912i16) as usize, {
+                    let n_ = {
+                        let o_ = Ref::new(unique_tag_effect::Object::default());
+                        o_.kind.set(unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER);
+                        o_
+                    };
+                    whip_tag_effect::init(g, &n_);
+                    n_
+                }),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.ItemID+Sets.IsWireableStatue", || {
+        g.item_id_sets.is_wireable_statue.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.item_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                441i32, 449i32, 466i32, 471i32, 3651i32, 3652i32, 3653i32, 3654i32, 3655i32, 3656i32, 3657i32, 3658i32, 3659i32, 3660i32, 3661i32, 3662i32,
+                3708i32, 3709i32, 3710i32, 3711i32, 3712i32, 3713i32, 3714i32, 3715i32, 3716i32, 3717i32, 3718i32, 3719i32, 3720i32, 4397i32, 4360i32, 4342i32,
+                4466i32, 5317i32, 5318i32, 5319i32, 440i32, 443i32, 444i32, 445i32, 446i32, 452i32, 454i32, 459i32, 463i32, 464i32, 478i32, 473i32, 2672i32,
+                438i32, 453i32, 476i32, 477i32, 470i32, 4355i32, 4276i32,
+            ]),
+        ))
+    });
+}

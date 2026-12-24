@@ -15,3 +15,20 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Wing+Sets.Stats", &self.stats);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Wing+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Wing+Sets") {
+        return;
+    }
+    armor_i_ds_wing::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Wing+Sets.Factory", || g.armor_i_ds_wing_sets.factory.set(set_factory::new(g, g.armor_i_ds_wing.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Wing+Sets.AlwaysAnimated", || {
+        g.armor_i_ds_wing_sets.always_animated.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_wing_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![22i32, 28i32, 45i32, 34i32, 48i32, 39i32, 40i32, 44i32]),
+        ))
+    });
+}

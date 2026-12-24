@@ -178,6 +178,16 @@ pub fn assign_new_id<'a>(g: &'a Gen) -> i32 {
     };
 }
 
+/// What `Terraria.DataStructures.TileEntity` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.TileEntity") {
+        return;
+    }
+    g.starting("Terraria.DataStructures.TileEntity.UpdateEntities", || g.tile_entity.update_entities.set(List::<Ref<tile_entity::Object>>::new()));
+    g.starting("Terraria.DataStructures.TileEntity.ByID", || g.tile_entity.by_id.set(Map::<i32, Ref<tile_entity::Object>>::new()));
+    g.starting("Terraria.DataStructures.TileEntity.ByPosition", || g.tile_entity.by_position.set(Map::<point16::Struct, Ref<tile_entity::Object>>::new()));
+}
+
 /// `DataStructures.TileEntity.GenerateInstance` (TileEntity.cs:328).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {

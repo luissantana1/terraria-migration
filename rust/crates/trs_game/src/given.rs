@@ -193,3 +193,31 @@ pub fn tile_style(g: &Game, tile: &TileRef, data: &Ref<tile_object_data::Object>
     };
     Some(tile_object_data::get_sub_tiles2(g, data).get(sub))
 }
+
+/// `SetFactory.CreateCustomSet`: a table with one value everywhere, then the values of single entries.
+pub fn custom_set<T: Clone + Default>(f: &Ref<crate::state::set_factory::Object>, usual: T, own: Vec<(usize, T)>) -> Arr<T> {
+    let mut v = vec![usual; f.size.get() as usize];
+    own.into_iter().for_each(|(i, x)| v[i] = x);
+    Arr::from_vec(v)
+}
+
+/// `Enumerable.Range`.
+pub fn range(from: i32, count: i32) -> trs_worldgen::rt::List<i32> {
+    trs_worldgen::rt::List::from_vec((from..from + count).collect())
+}
+
+/// A sum of strings; null counts as empty.
+pub fn join(parts: &[&Str]) -> Str {
+    Str::new(&parts.iter().map(|p| p.0.as_deref().unwrap_or("")).collect::<String>())
+}
+
+/// One letter as a string.
+pub fn letter(c: u16) -> Str {
+    Str::new(&String::from_utf16_lossy(&[c]))
+}
+
+/// `Guid.NewGuid().GetHashCode()`: a number nobody can know before.
+pub fn new_hash() -> i32 {
+    use std::hash::{BuildHasher, Hasher};
+    std::collections::hash_map::RandomState::new().build_hasher().finish() as i32
+}

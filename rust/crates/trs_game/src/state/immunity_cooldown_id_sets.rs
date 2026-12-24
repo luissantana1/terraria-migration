@@ -17,3 +17,55 @@ impl Statics {
         f("Terraria.ID.ImmunityCooldownID+Sets.TeamDamageShare", &self.team_damage_share);
     }
 }
+
+/// What `Terraria.ID.ImmunityCooldownID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ImmunityCooldownID+Sets") {
+        return;
+    }
+    immunity_cooldown_id::class_start(g);
+    g.starting("Terraria.ID.ImmunityCooldownID+Sets.Retaliate", || {
+        g.immunity_cooldown_id_sets.retaliate.set(immunity_cooldown_id_sets::create_bool_set(
+            g,
+            Arr::<i32>::from_vec(vec![
+                g.immunity_cooldown_id.general.get(),
+                g.immunity_cooldown_id.boss_no_cheese.get(),
+                g.immunity_cooldown_id.paladins_shield.get(),
+            ]),
+        ))
+    });
+    immunity_cooldown_id::class_start(g);
+    g.starting("Terraria.ID.ImmunityCooldownID+Sets.Counter", || {
+        g.immunity_cooldown_id_sets.counter.set(immunity_cooldown_id_sets::create_bool_set(
+            g,
+            Arr::<i32>::from_vec(vec![g.immunity_cooldown_id.general.get(), g.immunity_cooldown_id.boss_no_cheese.get()]),
+        ))
+    });
+    immunity_cooldown_id::class_start(g);
+    g.starting("Terraria.ID.ImmunityCooldownID+Sets.TeamDamageShare", || {
+        g.immunity_cooldown_id_sets.team_damage_share.set(immunity_cooldown_id_sets::create_bool_set(
+            g,
+            Arr::<i32>::from_vec(vec![g.immunity_cooldown_id.general.get(), g.immunity_cooldown_id.boss_no_cheese.get()]),
+        ))
+    });
+    immunity_cooldown_id::class_start(g);
+    g.starting("Terraria.ID.ImmunityCooldownID+Sets.ImmuneTimerOnlyLimitsEffects", || {
+        g.immunity_cooldown_id_sets
+            .immune_timer_only_limits_effects
+            .set(immunity_cooldown_id_sets::create_bool_set(g, Arr::<i32>::from_vec(vec![g.immunity_cooldown_id.paladins_shield.get()])))
+    });
+}
+
+/// `ID.ImmunityCooldownID+Sets.CreateBoolSet` (ImmunityCooldownID.cs:37).
+#[inline]
+pub fn create_bool_set<'a>(g: &'a Gen, mut types: Arr<i32>) -> immunity_cooldown_id_sets_bool_set::Struct {
+    let mut result: immunity_cooldown_id_sets_bool_set::Struct = immunity_cooldown_id_sets_bool_set::new(g, g.immunity_cooldown_id.count.get());
+    {
+        let s1_ = types.clone();
+        for i1_ in 0..s1_.len() {
+            let mut idx: i32 = s1_.at(i1_ as usize).get();
+            immunity_cooldown_id_sets_bool_set::set_item(g, &mut result, idx, true);
+        }
+    }
+    return result.clone();
+}

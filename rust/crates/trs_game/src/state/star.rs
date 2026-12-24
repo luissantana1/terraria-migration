@@ -50,3 +50,13 @@ impl Statics {
         f("Terraria.Star.starfallBoost", &self.starfall_boost);
     }
 }
+
+/// What `Terraria.Star` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Star") {
+        return;
+    }
+    g.starting("Terraria.Star.dayCheck", || g.star.day_check.set(false));
+    g.starting("Terraria.Star.starfallBoost", || g.star.starfall_boost.set(1.0f32));
+    g.starting("Terraria.Star.starFallCount", || g.star.star_fall_count.set(0i32));
+}

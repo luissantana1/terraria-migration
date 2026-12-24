@@ -56,3 +56,32 @@ impl Statics {
         f("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker._uniqueIDCounter", &self.unique_id_counter);
     }
 }
+
+/// What `Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker") {
+        return;
+    }
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker._uniqueIDCounter", || {
+        g.coin_loss_revenge_system_revenge_marker.unique_id_counter.set(0i32)
+    });
+    item::class_start(g);
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker._expirationCompCopper", || {
+        g.coin_loss_revenge_system_revenge_marker.expiration_comp_copper.set(item::buy_price(g, 0i32, 0i32, 0i32, 1i32))
+    });
+    item::class_start(g);
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker._expirationCompSilver", || {
+        g.coin_loss_revenge_system_revenge_marker.expiration_comp_silver.set(item::buy_price(g, 0i32, 0i32, 1i32, 0i32))
+    });
+    item::class_start(g);
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker._expirationCompGold", || {
+        g.coin_loss_revenge_system_revenge_marker.expiration_comp_gold.set(item::buy_price(g, 0i32, 1i32, 0i32, 0i32))
+    });
+    item::class_start(g);
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker._expirationCompPlat", || {
+        g.coin_loss_revenge_system_revenge_marker.expiration_comp_plat.set(item::buy_price(g, 1i32, 0i32, 0i32, 0i32))
+    });
+    g.starting("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker.EnemyBoxSize", || {
+        g.coin_loss_revenge_system_revenge_marker.enemy_box_size.set(Vector2::new_f32_f32(2160.0f32, 1440.0f32))
+    });
+}

@@ -24,3 +24,23 @@ impl Statics {
         f("Terraria.DataStructures.NoRoomCheckFeedback.WithoutText", &self.without_text);
     }
 }
+
+/// What `Terraria.DataStructures.NoRoomCheckFeedback` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.NoRoomCheckFeedback") {
+        return;
+    }
+    g.starting("Terraria.DataStructures.NoRoomCheckFeedback.WithText", || g.no_room_check_feedback.with_text.set(no_room_check_feedback::new(g, true)));
+    g.starting("Terraria.DataStructures.NoRoomCheckFeedback.WithoutText", || g.no_room_check_feedback.without_text.set(no_room_check_feedback::new(g, false)));
+}
+
+/// `DataStructures.NoRoomCheckFeedback..ctor` (NoRoomCheckFeedback.cs:13).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut display_text: bool) -> Ref<no_room_check_feedback::Object> {
+    let this_ = Ref::new(no_room_check_feedback::Object::default());
+    let this = &this_;
+
+    this.display_text.set(display_text);
+
+    this_.clone()
+}

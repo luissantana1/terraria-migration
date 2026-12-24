@@ -25,3 +25,61 @@ impl Statics {
         f("Terraria.ID.TileID+Sets+RoomNeeds.CountsAsTorchTypes", &self.counts_as_torch_types);
     }
 }
+
+/// What `Terraria.ID.TileID+Sets+RoomNeeds` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.TileID+Sets+RoomNeeds") {
+        return;
+    }
+    g.starting("Terraria.ID.TileID+Sets+RoomNeeds.CountsAsChairTypes", || {
+        g.tile_id_sets_room_needs.counts_as_chair_types.set(Arr::<i32>::from_vec(vec![15i32, 79i32, 89i32, 102i32, 487i32, 497i32]))
+    });
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+RoomNeeds.CountsAsChair", || {
+        g.tile_id_sets_room_needs.counts_as_chair.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            g.tile_id_sets_room_needs.counts_as_chair_types.get(),
+        ))
+    });
+    g.starting("Terraria.ID.TileID+Sets+RoomNeeds.CountsAsTableTypes", || {
+        g.tile_id_sets_room_needs
+            .counts_as_table_types
+            .set(Arr::<i32>::from_vec(vec![14i32, 18i32, 87i32, 88i32, 90i32, 101i32, 354i32, 355i32, 464i32, 469i32, 487i32, 699i32]))
+    });
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+RoomNeeds.CountsAsTable", || {
+        g.tile_id_sets_room_needs.counts_as_table.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            g.tile_id_sets_room_needs.counts_as_table_types.get(),
+        ))
+    });
+    g.starting("Terraria.ID.TileID+Sets+RoomNeeds.CountsAsTorchTypes", || {
+        g.tile_id_sets_room_needs.counts_as_torch_types.set(Arr::<i32>::from_vec(vec![
+            4i32, 33i32, 34i32, 35i32, 42i32, 49i32, 93i32, 95i32, 98i32, 100i32, 149i32, 173i32, 174i32, 270i32, 271i32, 316i32, 317i32, 318i32, 92i32,
+            372i32, 646i32, 405i32, 592i32, 572i32, 581i32, 660i32,
+        ]))
+    });
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+RoomNeeds.CountsAsTorch", || {
+        g.tile_id_sets_room_needs.counts_as_torch.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            g.tile_id_sets_room_needs.counts_as_torch_types.get(),
+        ))
+    });
+    g.starting("Terraria.ID.TileID+Sets+RoomNeeds.CountsAsDoorTypes", || {
+        g.tile_id_sets_room_needs
+            .counts_as_door_types
+            .set(Arr::<i32>::from_vec(vec![10i32, 11i32, 19i32, 387i32, 386i32, 388i32, 389i32, 436i32, 435i32, 438i32, 427i32, 439i32, 437i32]))
+    });
+    tile_id_sets::class_start(g);
+    g.starting("Terraria.ID.TileID+Sets+RoomNeeds.CountsAsDoor", || {
+        g.tile_id_sets_room_needs.counts_as_door.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.tile_id_sets.factory.get(),
+            g.tile_id_sets_room_needs.counts_as_door_types.get(),
+        ))
+    });
+}

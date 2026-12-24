@@ -33,3 +33,94 @@ impl Statics {
         f("Terraria.ID.WallID+Sets+Conversion.Stone", &self.stone);
     }
 }
+
+/// What `Terraria.ID.WallID+Sets+Conversion` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.WallID+Sets+Conversion") {
+        return;
+    }
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.Grass", || {
+        g.wall_id_sets_conversion.grass.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![63i32, 64i32, 65i32, 66i32, 67i32, 68i32, 69i32, 70i32, 81i32, 264i32, 265i32, 268i32]),
+        ))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.Stone", || {
+        g.wall_id_sets_conversion.stone.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![1i32, 61i32, 185i32, 3i32, 28i32, 83i32, 262i32, 274i32, 246i32, 248i32, 269i32, 349i32]),
+        ))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.Dirt", || {
+        g.wall_id_sets_conversion.dirt.set(set_factory::create_bool_set_i32s(g, &g.wall_id_sets.factory.get(), Arr::<i32>::from_vec(vec![2i32, 16i32])))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.Snow", || {
+        g.wall_id_sets_conversion.snow.set(set_factory::create_bool_set_i32s(g, &g.wall_id_sets.factory.get(), Arr::<i32>::from_vec(vec![40i32, 249i32])))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.Ice", || {
+        g.wall_id_sets_conversion.ice.set(set_factory::create_bool_set_i32s(g, &g.wall_id_sets.factory.get(), Arr::<i32>::from_vec(vec![71i32, 266i32])))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.Sandstone", || {
+        g.wall_id_sets_conversion.sandstone.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![187i32, 220i32, 222i32, 221i32, 275i32, 308i32, 310i32, 309i32]),
+        ))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.HardenedSand", || {
+        g.wall_id_sets_conversion.hardened_sand.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![216i32, 217i32, 219i32, 218i32, 304i32, 305i32, 307i32, 306i32]),
+        ))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.PureSand", || {
+        g.wall_id_sets_conversion.pure_sand.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![216i32, 187i32, 304i32, 275i32]),
+        ))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.NewWall1", || {
+        g.wall_id_sets_conversion.new_wall1.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![188i32, 192i32, 200i32, 204i32, 212i32, 276i32, 280i32, 288i32, 292i32, 300i32]),
+        ))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.NewWall2", || {
+        g.wall_id_sets_conversion.new_wall2.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![189i32, 193i32, 201i32, 205i32, 213i32, 277i32, 281i32, 289i32, 293i32, 301i32]),
+        ))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.NewWall3", || {
+        g.wall_id_sets_conversion.new_wall3.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![190i32, 194i32, 202i32, 206i32, 214i32, 278i32, 282i32, 290i32, 294i32, 302i32]),
+        ))
+    });
+    wall_id_sets::class_start(g);
+    g.starting("Terraria.ID.WallID+Sets+Conversion.NewWall4", || {
+        g.wall_id_sets_conversion.new_wall4.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.wall_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![191i32, 195i32, 203i32, 207i32, 215i32, 279i32, 283i32, 291i32, 295i32, 303i32]),
+        ))
+    });
+}

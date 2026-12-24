@@ -27,3 +27,189 @@ impl Statics {
         f("Terraria.DataStructures.GameDifficultyData.TownNPCDamageMultiplier", &self.town_npc_damage_multiplier);
     }
 }
+
+/// What `Terraria.DataStructures.GameDifficultyData` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.GameDifficultyData") {
+        return;
+    }
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.DataStructures.GameDifficultyData.EnemyMaxLifeMultiplier", || {
+        g.game_difficulty_data.enemy_max_life_multiplier.set(game_difficulty_data_linear_curve::new(
+            g,
+            Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.journey.get(), 0.5f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.legendary.get(), 4.0f32),
+            ]),
+        ))
+    });
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.DataStructures.GameDifficultyData.EnemyDamageMultiplier", || {
+        g.game_difficulty_data.enemy_damage_multiplier.set(game_difficulty_data_linear_curve::new(
+            g,
+            Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.journey.get(), 0.5f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.master.get(), 3.0f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.legendary.get(), 5.3333335f32),
+            ]),
+        ))
+    });
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.DataStructures.GameDifficultyData.HostileProjectileDamageMultiplier", || {
+        g.game_difficulty_data.hostile_projectile_damage_multiplier.set(game_difficulty_data_linear_curve::new(
+            g,
+            Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.journey.get(), 0.5f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.master.get(), 3.0f32),
+            ]),
+        ))
+    });
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.DataStructures.GameDifficultyData.KnockbackToEnemiesMultiplier", || {
+        g.game_difficulty_data.knockback_to_enemies_multiplier.set(game_difficulty_data_linear_curve::new(
+            g,
+            Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.classic.get(), 1.0f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.master.get(), 0.8f32),
+            ]),
+        ))
+    });
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.DataStructures.GameDifficultyData.EnemyMoneyDropMultiplier", || {
+        g.game_difficulty_data.enemy_money_drop_multiplier.set(game_difficulty_data_linear_curve::new(
+            g,
+            Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.classic.get(), 1.0f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.expert.get(), 2.5f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.master.get(), 2.5f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.legendary.get(), 3.5f32),
+            ]),
+        ))
+    });
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.DataStructures.GameDifficultyData.TownNPCDamageMultiplier", || {
+        g.game_difficulty_data.town_npc_damage_multiplier.set(game_difficulty_data_linear_curve::new(
+            g,
+            Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.journey.get(), 2.0f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.classic.get(), 1.0f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.expert.get(), 1.5f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.legendary.get(), 2.0f32),
+            ]),
+        ))
+    });
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.DataStructures.GameDifficultyData.DebuffTimeMultiplier", || {
+        g.game_difficulty_data.debuff_time_multiplier.set(game_difficulty_data_linear_curve::new(
+            g,
+            Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.classic.get(), 1.0f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.expert.get(), 2.0f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.master.get(), 2.5f32),
+            ]),
+        ))
+    });
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.DataStructures.GameDifficultyData.LightningPlayerDamageScaling", || {
+        g.game_difficulty_data.lightning_player_damage_scaling.set(game_difficulty_data_linear_curve::new(
+            g,
+            Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.journey.get(), 0.04f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.classic.get(), 0.08f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.master.get(), 0.24f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.legendary.get(), 0.4f32),
+            ]),
+        ))
+    });
+    chat_colors::class_start(g);
+    game_difficulty_level::class_start(g);
+    focus_helper::class_start(g);
+    message_id::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.DataStructures.GameDifficultyData.NoDifficultyPlayerDamageScaling", || {
+        g.game_difficulty_data.no_difficulty_player_damage_scaling.set(game_difficulty_data_linear_curve::new(
+            g,
+            Arr::<game_difficulty_data_linear_curve_key::Struct>::from_vec(vec![
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.journey.get(), 1.0f32),
+                game_difficulty_data_linear_curve_key::new(g, g.game_difficulty_level.master.get(), 1.0f32),
+            ]),
+        ))
+    });
+}

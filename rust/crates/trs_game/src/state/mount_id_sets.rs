@@ -35,3 +35,99 @@ impl Statics {
         f("Terraria.ID.MountID+Sets.PlayerIsHidden", &self.player_is_hidden);
     }
 }
+
+/// What `Terraria.ID.MountID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.MountID+Sets") {
+        return;
+    }
+    mount_id::class_start(g);
+    g.starting("Terraria.ID.MountID+Sets.Factory", || g.mount_id_sets.factory.set(set_factory::new(g, g.mount_id.count.get())));
+    g.starting("Terraria.ID.MountID+Sets.CanUseHooks", || {
+        g.mount_id_sets.can_use_hooks.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![54i32, 57i32, 58i32, 59i32, 60i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.CanDash", || {
+        g.mount_id_sets.can_dash.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![56i32, 57i32, 58i32, 59i32, 60i32, 61i32, 62i32, 63i32, 64i32, 65i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.DoesNotOverrideBodyFrames", || {
+        g.mount_id_sets.does_not_override_body_frames.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![57i32, 58i32, 59i32, 60i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.DoesNotOverrideLegFrames", || {
+        g.mount_id_sets.does_not_override_leg_frames.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![57i32, 58i32, 59i32, 60i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.DoesNotOverrideBackpackDraw", || {
+        g.mount_id_sets.does_not_override_backpack_draw.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![57i32, 58i32, 59i32, 60i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.DoesNotOverrideWings", || {
+        g.mount_id_sets.does_not_override_wings.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![57i32, 58i32, 59i32, 60i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.IsRollerSkates", || {
+        g.mount_id_sets.is_roller_skates.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![57i32, 58i32, 59i32, 60i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.Cart", || {
+        g.mount_id_sets.cart.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                6i32, 13i32, 11i32, 15i32, 16i32, 18i32, 19i32, 20i32, 21i32, 22i32, 24i32, 25i32, 26i32, 27i32, 28i32, 29i32, 30i32, 31i32, 32i32, 33i32,
+                34i32, 35i32, 36i32, 38i32, 39i32, 51i32, 53i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.IsTransformationMount", || {
+        g.mount_id_sets.is_transformation_mount.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![52i32, 54i32, 55i32, 56i32, 61i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.PlayerIsHidden", || {
+        g.mount_id_sets.player_is_hidden.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![52i32, 54i32, 55i32, 56i32, 61i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.DontHoldItems", || {
+        g.mount_id_sets.dont_hold_items.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![55i32, 56i32, 61i32]),
+        ))
+    });
+    g.starting("Terraria.ID.MountID+Sets.DontDismountWhenCCed", || {
+        g.mount_id_sets.dont_dismount_when_c_ced.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.mount_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![55i32, 56i32, 61i32]),
+        ))
+    });
+}

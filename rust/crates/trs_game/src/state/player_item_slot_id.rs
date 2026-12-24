@@ -49,3 +49,55 @@ impl Statics {
         f("Terraria.ID.PlayerItemSlotID.TrashItem", &self.trash_item);
     }
 }
+
+/// `ID.PlayerItemSlotID.AllocateSlots` (PlayerItemSlotID.cs:195).
+#[inline]
+pub fn allocate_slots<'a>(g: &'a Gen, mut amount: i32, mut can_net_relay: bool) -> i32 {
+    let mut next_slot_id: i32 = g.player_item_slot_id.next_slot_id.get();
+    g.player_item_slot_id.next_slot_id.set((g.player_item_slot_id.next_slot_id.get() + amount));
+    let mut num: i32 = unsafe { g.player_item_slot_id.can_relay.r() }.len();
+    {
+        let z_ = g.player_item_slot_id.can_relay.get().resized((num + amount));
+        g.player_item_slot_id.can_relay.set(z_);
+    };
+    {
+        let mut i: i32 = num;
+        while (i < g.player_item_slot_id.next_slot_id.get()) {
+            unsafe { g.player_item_slot_id.can_relay.r() }.at((i) as usize).set(can_net_relay);
+            i += 1;
+        }
+    }
+    return next_slot_id;
+}
+
+/// What `Terraria.ID.PlayerItemSlotID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.PlayerItemSlotID") {
+        return;
+    }
+    g.starting("Terraria.ID.PlayerItemSlotID", || static_new(g));
+}
+
+/// `ID.PlayerItemSlotID..cctor` (PlayerItemSlotID.cs:172).
+#[inline]
+pub fn static_new<'a>(g: &'a Gen) {
+    g.player_item_slot_id.can_relay.set(Arr::<bool>::new(0i32));
+    g.player_item_slot_id.inventory0.set(player_item_slot_id::allocate_slots(g, 58i32, true));
+    g.player_item_slot_id.inventory_mouse_item.set(player_item_slot_id::allocate_slots(g, 1i32, true));
+    g.player_item_slot_id.armor0.set(player_item_slot_id::allocate_slots(g, 20i32, true));
+    g.player_item_slot_id.dye0.set(player_item_slot_id::allocate_slots(g, 10i32, true));
+    g.player_item_slot_id.misc0.set(player_item_slot_id::allocate_slots(g, 5i32, true));
+    g.player_item_slot_id.misc_dye0.set(player_item_slot_id::allocate_slots(g, 5i32, true));
+    g.player_item_slot_id.bank1_0.set(player_item_slot_id::allocate_slots(g, 200i32, false));
+    g.player_item_slot_id.bank2_0.set(player_item_slot_id::allocate_slots(g, 200i32, false));
+    g.player_item_slot_id.trash_item.set(player_item_slot_id::allocate_slots(g, 1i32, false));
+    g.player_item_slot_id.bank3_0.set(player_item_slot_id::allocate_slots(g, 200i32, false));
+    g.player_item_slot_id.bank4_0.set(player_item_slot_id::allocate_slots(g, 200i32, true));
+    g.player_item_slot_id.loadout1_armor_0.set(player_item_slot_id::allocate_slots(g, 20i32, true));
+    g.player_item_slot_id.loadout1_dye_0.set(player_item_slot_id::allocate_slots(g, 10i32, true));
+    g.player_item_slot_id.loadout2_armor_0.set(player_item_slot_id::allocate_slots(g, 20i32, true));
+    g.player_item_slot_id.loadout2_dye_0.set(player_item_slot_id::allocate_slots(g, 10i32, true));
+    g.player_item_slot_id.loadout3_armor_0.set(player_item_slot_id::allocate_slots(g, 20i32, true));
+    g.player_item_slot_id.loadout3_dye_0.set(player_item_slot_id::allocate_slots(g, 10i32, true));
+    g.player_item_slot_id.count.set(g.player_item_slot_id.next_slot_id.get());
+}

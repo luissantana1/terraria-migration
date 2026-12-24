@@ -100,3 +100,379 @@ impl Statics {
         f("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.VortexPillar", &self.vortex_pillar);
     }
 }
+
+/// What `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.TheCorruption", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_corruption.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.TheCorruption"),
+            7i32,
+            Str::new("Images/MapBG6"),
+            Some(Color::new_i32_i32_i32(200i32, 200i32, 200i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.TheCrimson", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Crimson"),
+            12i32,
+            Str::new("Images/MapBG7"),
+            Some(Color::new_i32_i32_i32(200i32, 200i32, 200i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Surface", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Surface"),
+            0i32,
+            Str::new("Images/MapBG1"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Graveyard", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.graveyard.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Graveyard"),
+            35i32,
+            Str::new("Images/MapBG27"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.UndergroundJungle", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_jungle.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.UndergroundJungle"),
+            23i32,
+            Str::new("Images/MapBG13"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.TheUnderworld", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_underworld.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.TheUnderworld"),
+            33i32,
+            Str::new("Images/MapBG3"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.TheDungeon", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.TheDungeon"),
+            32i32,
+            Str::new("Images/MapBG5"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Underground", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Underground"),
+            1i32,
+            Str::new("Images/MapBG2"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.TheHallow", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.TheHallow"),
+            17i32,
+            Str::new("Images/MapBG8"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.UndergroundMushroom", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_mushroom.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.UndergroundMushroom"),
+            25i32,
+            Str::new("Images/MapBG21"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Jungle", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Jungle"),
+            22i32,
+            Str::new("Images/MapBG9"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Caverns", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Caverns"),
+            2i32,
+            Str::new("Images/MapBG32"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.UndergroundSnow", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_snow.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.UndergroundSnow"),
+            6i32,
+            Str::new("Images/MapBG4"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Ocean", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Ocean"),
+            28i32,
+            Str::new("Images/MapBG11"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.SurfaceMushroom", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface_mushroom.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.SurfaceMushroom"),
+            24i32,
+            Str::new("Images/MapBG20"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.UndergroundDesert", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.UndergroundDesert"),
+            4i32,
+            Str::new("Images/MapBG15"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Snow", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Snow"),
+            5i32,
+            Str::new("Images/MapBG12"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Desert", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Desert"),
+            3i32,
+            Str::new("Images/MapBG10"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Meteor", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.meteor.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Meteor"),
+            44i32,
+            Str::new("Images/MapBG1"),
+            Some(Color::new_i32_i32_i32(35i32, 40i32, 40i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Oasis", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.oasis.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Oasis"),
+            27i32,
+            Str::new("Images/MapBG10"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.SpiderNest", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.spider_nest.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.SpiderNest"),
+            34i32,
+            Str::new("Images/MapBG19"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.TheTemple", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_temple.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.TheTemple"),
+            31i32,
+            Str::new("Images/MapBG14"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.CorruptUndergroundDesert", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_underground_desert.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.CorruptUndergroundDesert"),
+            10i32,
+            Str::new("Images/MapBG40"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.CrimsonUndergroundDesert", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_underground_desert.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.CrimsonUndergroundDesert"),
+            15i32,
+            Str::new("Images/MapBG41"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.HallowUndergroundDesert", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.hallow_underground_desert.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.HallowUndergroundDesert"),
+            20i32,
+            Str::new("Images/MapBG42"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.CorruptDesert", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_desert.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.CorruptDesert"),
+            9i32,
+            Str::new("Images/MapBG37"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.CrimsonDesert", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_desert.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.CrimsonDesert"),
+            14i32,
+            Str::new("Images/MapBG38"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.HallowDesert", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.hallow_desert.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.HallowDesert"),
+            19i32,
+            Str::new("Images/MapBG39"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Granite", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.granite.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Granite"),
+            30i32,
+            Str::new("Images/MapBG17"),
+            Some(Color::new_i32_i32_i32(100i32, 100i32, 100i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.UndergroundCorruption", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_corruption.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.UndergroundCorruption"),
+            8i32,
+            Str::new("Images/MapBG23"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.UndergroundCrimson", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_crimson.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.UndergroundCrimson"),
+            13i32,
+            Str::new("Images/MapBG24"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.UndergroundHallow", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_hallow.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.UndergroundHallow"),
+            18i32,
+            Str::new("Images/MapBG22"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Marble", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.marble.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Marble"),
+            29i32,
+            Str::new("Images/MapBG18"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.CorruptIce", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_ice.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.CorruptIce"),
+            11i32,
+            Str::new("Images/MapBG34"),
+            Some(Color::new_i32_i32_i32(200i32, 200i32, 200i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.HallowIce", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.hallow_ice.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.HallowIce"),
+            21i32,
+            Str::new("Images/MapBG36"),
+            Some(Color::new_i32_i32_i32(200i32, 200i32, 200i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.CrimsonIce", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_ice.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.CrimsonIce"),
+            16i32,
+            Str::new("Images/MapBG35"),
+            Some(Color::new_i32_i32_i32(200i32, 200i32, 200i32)),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.Sky", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.sky.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.Sky"),
+            26i32,
+            Str::new("Images/MapBG33"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.NebulaPillar", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.nebula_pillar.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.NebulaPillar"),
+            58i32,
+            Str::new("Images/MapBG28"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.SolarPillar", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.SolarPillar"),
+            56i32,
+            Str::new("Images/MapBG29"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.VortexPillar", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.vortex_pillar.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.VortexPillar"),
+            57i32,
+            Str::new("Images/MapBG30"),
+            Default::default(),
+        ))
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Biomes.StardustPillar", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.stardust_pillar.set(spawn_condition_bestiary_info_element::new(
+            g,
+            Str::new("Bestiary_Biomes.StardustPillar"),
+            59i32,
+            Str::new("Images/MapBG31"),
+            Default::default(),
+        ))
+    });
+}

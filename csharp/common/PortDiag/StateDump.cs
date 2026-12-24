@@ -45,9 +45,7 @@ internal static class StateDump
 		if (_ticks == null)
 		{
 			_ticks = new HashSet<long>((Environment.GetEnvironmentVariable("STATE_DUMP_TICKS") ?? "60").Split(',').Select(long.Parse));
-			var rules = File.ReadAllLines(Environment.GetEnvironmentVariable("STATE_DUMP_RULES")).Where(l => l.Length > 0 && l[0] != '#').ToList();
-			_out = rules.Where(l => l.StartsWith("out ")).Select(l => l.Substring(4).Trim()).ToList();
-			_in = rules.Where(l => l.StartsWith("in ")).Select(l => l.Substring(3).Trim()).ToList();
+			Rules();
 		}
 		if (!_ticks.Contains(++_tick)) return;
 		int code = 0;
@@ -57,6 +55,51 @@ internal static class StateDump
 		Console.Out.Flush();
 		Environment.Exit(code);
 	}
+
+	private static void Rules()
+	{
+		var rules = File.ReadAllLines(Environment.GetEnvironmentVariable("STATE_DUMP_RULES")).Where(l => l.Length > 0 && l[0] != '#').ToList();
+		_out = rules.Where(l => l.StartsWith("out ")).Select(l => l.Substring(4).Trim()).ToList();
+		_in = rules.Where(l => l.StartsWith("in ")).Select(l => l.Substring(3).Trim()).ToList();
+	}
+
+	/// STATE_DUMP_TICKS=start or initialize (plan 75, 15b-2; tools/start-state.sh): the state without a world; then the process ends.
+	/// state_000: `Program.RunGame` has set the server flag and the language, and every class has started, in the order of their names.
+	/// state_001: start: after `Main.Initialize_Entities` alone; initialize: after vanilla's whole `Main.Initialize`.
+	internal static void Start()
+	{
+		string until = Environment.GetEnvironmentVariable("STATE_DUMP_TICKS");
+		if (Dir == null || until != "start" && until != "initialize") return;
+		int code = 0;
+		try
+		{
+			Rules();
+			_noTiles = true;
+			Main.dedServ = true;
+			Localization.LanguageManager.Instance.SetLanguage(Localization.GameCulture.DefaultCulture);
+			foreach (Type t in Roots().Select(f => f.DeclaringType).Distinct())
+				try { RuntimeHelpers.RunClassConstructor(t.TypeHandle); }
+				catch (Exception e) { Console.WriteLine("[STATE] " + t.FullName + " does not start: " + (e.InnerException ?? e).Message); }
+			Write();
+			if (until == "start")
+			{
+				typeof(Main).GetMethod("Initialize_Entities", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(new Main(), null);
+				Write();
+				Console.Out.Flush();
+				Environment.Exit(0);
+			}
+			var main = new Main();
+			Lang.InitializeLegacyLocalization();
+			Main.rand = new Utilities.UnifiedRandom(12345);
+			Main.showSplash = false;
+			typeof(Main).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(main, null);
+			Write();
+		}
+		catch (Exception e) { Console.Error.WriteLine("[STATE] FAILED: " + e); code = 3; }
+		Console.Out.Flush();
+		Environment.Exit(code);
+	}
+	private static bool _noTiles;
 
 	private static bool Outside(Type t)
 	{
@@ -135,8 +178,9 @@ internal static class StateDump
 		if (v is string s) { w.Write((byte)13); Str(w, s); return; }
 		// A delegate is written as the name of its method.
 		if (v is Delegate d) { w.Write((byte)13); Str(w, (d.Method.DeclaringType?.Name ?? "") + "." + d.Method.Name); return; }
-		// A player slot nobody plays in holds nothing but fresh objects, a thousand items each; the tiles have their own place.
-		bool closed = Outside(t) || v is Player { active: false } || v is Tile || v is Tile[,] || v is Pointer;
+		// A player slot nobody plays in holds nothing but fresh objects, a thousand items each (the start states have the first and the last of them);
+		// the tiles have their own place.
+		bool closed = Outside(t) || v is Player { active: false } p && !(_noTiles && p.whoAmI is 0 or 255) || v is Tile || v is Tile[,] || v is Pointer;
 		if (!closed && t.IsValueType && !(v is IntPtr) && !(v is UIntPtr)) { w.Write((byte)15); Str(w, t.FullName); Fields(w, v, t); return; }
 		if (!closed && (t.IsArray || Collection(t) != 0 || t.Assembly == typeof(Main).Assembly))
 		{
@@ -261,7 +305,7 @@ internal static class StateDump
 	// The columns that changed, as in WorldGenDump: x, byte length, then runs of equal tiles, each a count (u16) and the tile's 14 bytes.
 	private static void Tiles(BinaryWriter w)
 	{
-		int width = Main.maxTilesX, height = Main.maxTilesY;
+		int width = _noTiles ? 0 : Main.maxTilesX, height = _noTiles ? 0 : Main.maxTilesY;
 		w.Write(width);
 		w.Write(height);
 		if (_columns == null || _columns.Length != width) _columns = new ulong[width];

@@ -8,6 +8,26 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { keys = "keys" });
 
+/// `DataStructures.GameDifficultyData+LinearCurve..ctor` (GameDifficultyData.cs:23).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut keys: Arr<game_difficulty_data_linear_curve_key::Struct>) -> game_difficulty_data_linear_curve::Struct {
+    let mut this = Struct::default();
+
+    this.keys = keys.clone();
+    let mut num: f32 = keys.at((0i32) as usize).get().input;
+    {
+        let mut i: i32 = 1i32;
+        while (i < keys.len()) {
+            let mut input: f32 = keys.at((i) as usize).get().input;
+            ();
+            num = input;
+            i += 1;
+        }
+    }
+
+    this
+}
+
 /// `DataStructures.GameDifficultyData+LinearCurve.Sample` (GameDifficultyData.cs:35).
 #[inline]
 pub fn sample<'a>(g: &'a Gen, this: &mut game_difficulty_data_linear_curve::Struct, mut value: f32) -> f32 {

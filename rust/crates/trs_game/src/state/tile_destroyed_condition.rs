@@ -13,3 +13,13 @@ impl Statics {
         f("Terraria.GameContent.Achievements.TileDestroyedCondition._listeners", &self.listeners);
     }
 }
+
+/// What `Terraria.GameContent.Achievements.TileDestroyedCondition` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Achievements.TileDestroyedCondition") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Achievements.TileDestroyedCondition._listeners", || {
+        g.tile_destroyed_condition.listeners.set(Map::<u16, List<Ref<achievement_condition::Object>>>::new())
+    });
+}

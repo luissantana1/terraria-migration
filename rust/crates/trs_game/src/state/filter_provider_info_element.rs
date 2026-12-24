@@ -61,3 +61,34 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// `GameContent.Bestiary.FilterProviderInfoElement..ctor` (FilterProviderInfoElement.cs:24).
+pub fn init<'a>(g: &'a Gen, this: &Ref<filter_provider_info_element::Object>, mut name_language_key: Str, mut filter_icon_frame: i32) {
+    this.key.set(name_language_key.clone());
+    {
+        let v_ = &this.filter_icon_frame;
+        let w_ = (filter_icon_frame % 16i32);
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.filter_icon_frame;
+        let w_ = (filter_icon_frame / 16i32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+}
+
+/// `GameContent.Bestiary.FilterProviderInfoElement..ctor` (FilterProviderInfoElement.cs:24).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut name_language_key: Str, mut filter_icon_frame: i32) -> Ref<filter_provider_info_element::Object> {
+    let o_ = {
+        let o_ = Ref::new(filter_provider_info_element::Object::default());
+        o_.kind.set(filter_provider_info_element::KIND_FILTER_PROVIDER_INFO_ELEMENT);
+        o_
+    };
+    init(g, &o_, name_language_key, filter_icon_frame);
+    o_
+}

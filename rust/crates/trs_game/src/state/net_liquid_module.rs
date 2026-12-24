@@ -13,3 +13,16 @@ impl Statics {
         f("Terraria.GameContent.NetModules.NetLiquidModule._changesForPlayerCache", &self.changes_for_player_cache);
     }
 }
+
+/// What `Terraria.GameContent.NetModules.NetLiquidModule` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.NetModules.NetLiquidModule") {
+        return;
+    }
+    g.starting("Terraria.GameContent.NetModules.NetLiquidModule._changesForPlayerCache", || {
+        g.net_liquid_module.changes_for_player_cache.set(List::<i32>::new())
+    });
+    g.starting("Terraria.GameContent.NetModules.NetLiquidModule._changesByChunkCoords", || {
+        g.net_liquid_module.changes_by_chunk_coords.set(Map::<Point, Ref<net_liquid_module_chunk_changes::Object>>::new())
+    });
+}

@@ -11,3 +11,13 @@ impl Statics {
         f("Terraria.GameContent.LeashedEntity+Registry.Prototypes", &self.prototypes);
     }
 }
+
+/// What `Terraria.GameContent.LeashedEntity+Registry` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.LeashedEntity+Registry") {
+        return;
+    }
+    g.starting("Terraria.GameContent.LeashedEntity+Registry.Prototypes", || {
+        g.leashed_entity_registry.prototypes.set(List::<Ref<leashed_entity::Object>>::new())
+    });
+}

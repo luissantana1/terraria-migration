@@ -19,3 +19,54 @@ impl Statics {
         f("Terraria.ID.GoreID+Sets.SpecialAI", &self.special_ai);
     }
 }
+
+/// What `Terraria.ID.GoreID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.GoreID+Sets") {
+        return;
+    }
+    gore_id::class_start(g);
+    g.starting("Terraria.ID.GoreID+Sets.Factory", || g.gore_id_sets.factory.set(set_factory::new(g, g.gore_id.count.get())));
+    g.starting("Terraria.ID.GoreID+Sets.SpecialAI", || {
+        g.gore_id_sets.special_ai.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.gore_id_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                860i32, 1i32, 892i32, 1i32, 893i32, 1i32, 825i32, 2i32, 826i32, 2i32, 827i32, 2i32, 1014i32, 1i32, 1015i32, 1i32, 1016i32, 1i32, 910i32, 3i32,
+                911i32, 3i32, 912i32, 3i32, 913i32, 3i32, 914i32, 3i32, 915i32, 3i32, 916i32, 3i32, 917i32, 3i32, 918i32, 3i32, 919i32, 3i32, 920i32, 3i32,
+                921i32, 3i32, 922i32, 3i32, 923i32, 3i32, 924i32, 3i32, 925i32, 3i32, 1113i32, 3i32, 1114i32, 3i32, 1115i32, 3i32, 1116i32, 3i32, 1117i32,
+                3i32, 1118i32, 3i32, 1119i32, 3i32, 1120i32, 3i32, 1121i32, 3i32, 1248i32, 3i32, 1249i32, 3i32, 1250i32, 3i32, 1251i32, 3i32, 1252i32, 3i32,
+                1253i32, 3i32, 1254i32, 3i32, 1255i32, 3i32, 1257i32, 3i32, 1278i32, 3i32, 1007i32, 3i32, 1008i32, 3i32, 1087i32, 4i32, 1088i32, 4i32, 1089i32,
+                4i32, 1090i32, 4i32, 1091i32, 5i32, 1092i32, 5i32, 1093i32, 5i32, 1202i32, 6i32, 1203i32, 6i32, 1204i32, 6i32, 1225i32, 7i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.GoreID+Sets.DisappearSpeed", || {
+        g.gore_id_sets.disappear_speed.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.gore_id_sets.factory.get(),
+            1i32,
+            Arr::<i32>::from_vec(vec![1007i32, 3i32, 1008i32, 10i32, 1024i32, 7i32, 1025i32, 7i32, 1026i32, 7i32]),
+        ))
+    });
+    g.starting("Terraria.ID.GoreID+Sets.DisappearSpeedAlpha", || {
+        g.gore_id_sets.disappear_speed_alpha.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.gore_id_sets.factory.get(),
+            1i32,
+            Arr::<i32>::from_vec(vec![1007i32, 3i32, 1008i32, 10i32, 1024i32, 7i32, 1025i32, 7i32, 1026i32, 7i32, 1218i32, 3i32]),
+        ))
+    });
+    g.starting("Terraria.ID.GoreID+Sets.IsDrip", || {
+        g.gore_id_sets.is_drip.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.gore_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                706i32, 714i32, 713i32, 707i32, 715i32, 711i32, 1147i32, 709i32, 710i32, 708i32, 712i32, 716i32, 717i32, 943i32, 1160i32, 1161i32, 1162i32,
+                1383i32,
+            ]),
+        ))
+    });
+}

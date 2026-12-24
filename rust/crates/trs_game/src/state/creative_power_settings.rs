@@ -11,3 +11,10 @@ impl Statics {
         f("Terraria.GameContent.Creative.CreativePowerSettings.ShouldPowersBeElaborated", &self.should_powers_be_elaborated);
     }
 }
+
+/// What `Terraria.GameContent.Creative.CreativePowerSettings` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Creative.CreativePowerSettings") {
+        return;
+    }
+}

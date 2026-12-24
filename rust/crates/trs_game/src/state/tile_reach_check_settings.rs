@@ -23,3 +23,26 @@ impl Statics {
         f("Terraria.DataStructures.TileReachCheckSettings.Simple", &self.simple);
     }
 }
+
+/// What `Terraria.DataStructures.TileReachCheckSettings` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.TileReachCheckSettings") {
+        return;
+    }
+    g.starting("Terraria.DataStructures.TileReachCheckSettings.Simple", || {
+        g.tile_reach_check_settings.simple.set({
+            let mut o_ = tile_reach_check_settings::Struct::default();
+            o_.tile_range_multiplier = 1i32;
+            o_.tile_reach_limit = Some(20i32);
+            o_
+        })
+    });
+    g.starting("Terraria.DataStructures.TileReachCheckSettings.Pylons", || {
+        g.tile_reach_check_settings.pylons.set({
+            let mut o_ = tile_reach_check_settings::Struct::default();
+            o_.override_x_reach = Some(60i32);
+            o_.override_y_reach = Some(60i32);
+            o_
+        })
+    });
+}

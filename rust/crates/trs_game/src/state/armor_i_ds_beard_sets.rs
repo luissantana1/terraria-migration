@@ -13,3 +13,20 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Beard+Sets.UseHairColor", &self.use_hair_color);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Beard+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Beard+Sets") {
+        return;
+    }
+    armor_i_ds_beard::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Beard+Sets.Factory", || g.armor_i_ds_beard_sets.factory.set(set_factory::new(g, (g.armor_i_ds_beard.count.get() as i32))));
+    g.starting("Terraria.ID.ArmorIDs+Beard+Sets.UseHairColor", || {
+        g.armor_i_ds_beard_sets.use_hair_color.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_beard_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![2i32, 3i32, 4i32]),
+        ))
+    });
+}

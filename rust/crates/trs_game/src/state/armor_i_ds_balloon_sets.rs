@@ -15,3 +15,28 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Balloon+Sets.UsesTorsoFraming", &self.uses_torso_framing);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Balloon+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Balloon+Sets") {
+        return;
+    }
+    armor_i_ds_balloon::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Balloon+Sets.Factory", || g.armor_i_ds_balloon_sets.factory.set(set_factory::new(g, g.armor_i_ds_balloon.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Balloon+Sets.DrawInFrontOfBackArmLayer", || {
+        g.armor_i_ds_balloon_sets.draw_in_front_of_back_arm_layer.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_balloon_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![18i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Balloon+Sets.UsesTorsoFraming", || {
+        g.armor_i_ds_balloon_sets.uses_torso_framing.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_balloon_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![18i32]),
+        ))
+    });
+}

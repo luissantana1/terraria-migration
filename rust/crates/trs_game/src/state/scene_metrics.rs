@@ -523,6 +523,72 @@ pub fn calculate_zones<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) {
     }
 }
 
+/// What `Terraria.SceneMetrics` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.SceneMetrics") {
+        return;
+    }
+    g.starting("Terraria.SceneMetrics.AssumedConstantScreenSize", || g.scene_metrics.assumed_constant_screen_size.set(Point::new(1920i32, 1200i32)));
+    g.starting("Terraria.SceneMetrics.ZoneScanPadding", || g.scene_metrics.zone_scan_padding.set(25i32));
+    g.starting("Terraria.SceneMetrics.ZoneScanSize", || {
+        g.scene_metrics.zone_scan_size.set(Point::new(
+            (((g.scene_metrics.assumed_constant_screen_size.get().x / 16i32) + (g.scene_metrics.zone_scan_padding.get() * 2i32)) - 1i32),
+            (((g.scene_metrics.assumed_constant_screen_size.get().y / 16i32) + (g.scene_metrics.zone_scan_padding.get() * 2i32)) - 1i32),
+        ))
+    });
+    utils::class_start(g);
+    g.starting("Terraria.SceneMetrics.TownNPCRectSize", || {
+        g.scene_metrics
+            .town_npc_rect_size
+            .set(Vector2::op_multiply_vector2_f32(utils::to_vector2_point(g, g.scene_metrics.assumed_constant_screen_size.get()), 2.0f32))
+    });
+    g.starting("Terraria.SceneMetrics.ShimmerTileThreshold", || g.scene_metrics.shimmer_tile_threshold.set(300i32));
+    g.starting("Terraria.SceneMetrics.CorruptionTileThreshold", || g.scene_metrics.corruption_tile_threshold.set(300i32));
+    g.starting("Terraria.SceneMetrics.CorruptionTileMax", || g.scene_metrics.corruption_tile_max.set(1000i32));
+    g.starting("Terraria.SceneMetrics.CrimsonTileThreshold", || g.scene_metrics.crimson_tile_threshold.set(300i32));
+    g.starting("Terraria.SceneMetrics.CrimsonTileMax", || g.scene_metrics.crimson_tile_max.set(1000i32));
+    g.starting("Terraria.SceneMetrics.HallowTileThreshold", || g.scene_metrics.hallow_tile_threshold.set(125i32));
+    g.starting("Terraria.SceneMetrics.HallowTileMax", || g.scene_metrics.hallow_tile_max.set(600i32));
+    g.starting("Terraria.SceneMetrics.JungleTileThreshold", || g.scene_metrics.jungle_tile_threshold.set(140i32));
+    g.starting("Terraria.SceneMetrics.JungleTileMax", || g.scene_metrics.jungle_tile_max.set(700i32));
+    g.starting("Terraria.SceneMetrics.SnowTileNormalThreshold", || g.scene_metrics.snow_tile_normal_threshold.set(1500i32));
+    g.starting("Terraria.SceneMetrics.SnowTileSkyblockThreshold", || g.scene_metrics.snow_tile_skyblock_threshold.set(300i32));
+    g.starting("Terraria.SceneMetrics.SnowTileMax", || g.scene_metrics.snow_tile_max.set(6000i32));
+    g.starting("Terraria.SceneMetrics.DesertTileNormalThreshold", || g.scene_metrics.desert_tile_normal_threshold.set(1500i32));
+    g.starting("Terraria.SceneMetrics.DesertTileSkyblockThreshold", || g.scene_metrics.desert_tile_skyblock_threshold.set(300i32));
+    g.starting("Terraria.SceneMetrics.MushroomTileThreshold", || g.scene_metrics.mushroom_tile_threshold.set(100i32));
+    g.starting("Terraria.SceneMetrics.MushroomTileMax", || g.scene_metrics.mushroom_tile_max.set(160i32));
+    g.starting("Terraria.SceneMetrics.MeteorTileThreshold", || g.scene_metrics.meteor_tile_threshold.set(75i32));
+    g.starting("Terraria.SceneMetrics.DungeonTileThreshold", || g.scene_metrics.dungeon_tile_threshold.set(250i32));
+    g.starting("Terraria.SceneMetrics.GraveyardTileMax", || g.scene_metrics.graveyard_tile_max.set(36i32));
+    g.starting("Terraria.SceneMetrics.GraveyardTileMin", || g.scene_metrics.graveyard_tile_min.set(16i32));
+    g.starting("Terraria.SceneMetrics.GraveyardTileThreshold", || g.scene_metrics.graveyard_tile_threshold.set(28i32));
+    g.starting("Terraria.SceneMetrics.NPCEventZoneRadius", || g.scene_metrics.npc_event_zone_radius.set(4000i32));
+    chest::class_start(g);
+    collision::class_start(g);
+    delegate_methods_minecart::class_start(g);
+    focus_helper::class_start(g);
+    child_safety::class_start(g);
+    tag_effect_stack::class_start(g);
+    hit_tile::class_start(g);
+    ammo_id::class_start(g);
+    buff_id::class_start(g);
+    immunity_cooldown_id::class_start(g);
+    npcid::class_start(g);
+    projectile_id::class_start(g);
+    tile_id::class_start(g);
+    torch_id::class_start(g);
+    item::class_start(g);
+    main::class_start(g);
+    player::class_start(g);
+    player_builder_acc_toggle_i_ds::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.SceneMetrics._dummyPlayer", || g.scene_metrics.dummy_player.set(player::new(g)));
+}
+
 /// `SceneMetrics.get_CloseEnoughToDD2LanePortal` (SceneMetrics.cs:289).
 #[inline]
 pub fn get_close_enough_to_dd2_lane_portal<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
@@ -650,6 +716,24 @@ pub fn is_valid_for_ore_finder<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
         return ((t.frame_x.get() as i32) >= 324i32);
     }
     return true;
+}
+
+/// `SceneMetrics..ctor` (SceneMetrics.cs:327).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<scene_metrics::Object> {
+    let this_ = {
+        let o_ = Ref::new(scene_metrics::Object::default());
+        o_.npc_banner_buff.set(Arr::<bool>::new(g.banner_system.max_banner_types.get()));
+        o_.closest_npc_position.set(Arr::<Vector2>::new((g.npcid.count.get() as i32)));
+        o_.tile_counts.set(Arr::<i32>::new((g.tile_id.count.get() as i32)));
+        o_.liquid_counts.set(Arr::<i32>::new((g.liquid_id.count.get() as i32)));
+        o_
+    };
+    let this = &this_;
+
+    scene_metrics::reset(g, this);
+
+    this_.clone()
 }
 
 /// `SceneMetrics.Reset` (SceneMetrics.cs:793).

@@ -11,3 +11,13 @@ impl Statics {
         f("Terraria.GameContent.ItemDropRules.Conditions+MechdusaKill._targetList", &self.target_list);
     }
 }
+
+/// What `Terraria.GameContent.ItemDropRules.Conditions+MechdusaKill` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.ItemDropRules.Conditions+MechdusaKill") {
+        return;
+    }
+    g.starting("Terraria.GameContent.ItemDropRules.Conditions+MechdusaKill._targetList", || {
+        g.conditions_mechdusa_kill.target_list.set(Arr::<i32>::from_vec(vec![127i32, 126i32, 125i32, 134i32]))
+    });
+}

@@ -117,7 +117,6 @@ Terraria.GameContent.LeashedEntities.TurtleLeashedCritter.rand	outside: Terraria
 Terraria.GameContent.LeashedEntities.WalkerLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random
 Terraria.GameContent.LeashedEntities.WaterStriderLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random
 Terraria.GameContent.LeashedEntities.WaterfowlLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random
-Terraria.GameContent.LightningGenerator.ForkProgressRange	outside: Terraria.Utilities.Terraria.Utilities.FloatRange
 Terraria.GameContent.Liquid.LiquidRenderer.WaveFilters	an event
 Terraria.GameContent.Liquid.LiquidRenderer._liquidTextures	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>[]
 Terraria.GameContent.NPCDamageTracker+CustomDefinition.Name	outside: Terraria.Localization.LocalizedText

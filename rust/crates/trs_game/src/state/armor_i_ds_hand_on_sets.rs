@@ -15,3 +15,31 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+HandOn+Sets.UsesOldFramingTexturesForWalking", &self.uses_old_framing_textures_for_walking);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+HandOn+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+HandOn+Sets") {
+        return;
+    }
+    armor_i_ds_hand_on::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+HandOn+Sets.Factory", || g.armor_i_ds_hand_on_sets.factory.set(set_factory::new(g, g.armor_i_ds_hand_on.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+HandOn+Sets.UsesNewFramingCode", || {
+        g.armor_i_ds_hand_on_sets.uses_new_framing_code.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_hand_on_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32, 8i32, 9i32, 10i32, 11i32, 12i32, 13i32, 14i32, 15i32, 16i32, 16i32, 17i32, 18i32, 19i32, 20i32,
+                21i32, 22i32, 23i32, 24i32, 25i32, 26i32, 27i32, 28i32, 29i32, 30i32, 31i32, 32i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+HandOn+Sets.UsesOldFramingTexturesForWalking", || {
+        g.armor_i_ds_hand_on_sets.uses_old_framing_textures_for_walking.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_hand_on_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![12i32, 8i32, 17i32]),
+        ))
+    });
+}

@@ -15,3 +15,12 @@ impl Statics {
         f("Terraria.GameContent.Golf.GolfHelper.PredictionLine", &self.prediction_line);
     }
 }
+
+/// What `Terraria.GameContent.Golf.GolfHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Golf.GolfHelper") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Golf.GolfHelper.PhysicsProperties", || g.golf_helper.physics_properties.set(physics_properties::new(g, 0.3f32, 0.99f32)));
+    g.starting("Terraria.GameContent.Golf.GolfHelper.Listener", || g.golf_helper.listener.set(Ref::new(golf_helper_contact_listener::Object::default())));
+}

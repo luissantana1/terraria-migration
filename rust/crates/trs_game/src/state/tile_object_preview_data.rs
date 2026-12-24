@@ -44,3 +44,10 @@ impl Statics {
         f("Terraria.DataStructures.TileObjectPreviewData.randomCache", &self.random_cache);
     }
 }
+
+/// What `Terraria.DataStructures.TileObjectPreviewData` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.TileObjectPreviewData") {
+        return;
+    }
+}

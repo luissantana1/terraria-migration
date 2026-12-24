@@ -101,6 +101,27 @@ impl Statics {
     }
 }
 
+/// What `Terraria.Mount` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Mount") {
+        return;
+    }
+    g.starting("Terraria.Mount.currentShader", || g.mount.current_shader.set(0i32));
+    g.starting("Terraria.Mount.drillDiodePoint1", || g.mount.drill_diode_point1.set(Vector2::new_f32_f32(36.0f32, (-6.0f32))));
+    g.starting("Terraria.Mount.drillDiodePoint2", || g.mount.drill_diode_point2.set(Vector2::new_f32_f32(36.0f32, 8.0f32)));
+    g.starting("Terraria.Mount.drillPickPower", || g.mount.drill_pick_power.set(210i32));
+    g.starting("Terraria.Mount.drillPickTime", || g.mount.drill_pick_time.set(1i32));
+    g.starting("Terraria.Mount.amountOfBeamsAtOnce", || g.mount.amount_of_beams_at_once.set(2i32));
+    g.starting("Terraria.Mount.SuperCartRunSpeed", || g.mount.super_cart_run_speed.set(20.0f32));
+    g.starting("Terraria.Mount.SuperCartDashSpeed", || g.mount.super_cart_dash_speed.set(20.0f32));
+    g.starting("Terraria.Mount.SuperCartAcceleration", || g.mount.super_cart_acceleration.set(0.1f32));
+    g.starting("Terraria.Mount.SuperCartJumpHeight", || g.mount.super_cart_jump_height.set(15i32));
+    g.starting("Terraria.Mount.SuperCartJumpSpeed", || g.mount.super_cart_jump_speed.set(5.15f32));
+    g.starting("Terraria.Mount.idleFrames_Rat", || {
+        g.mount.idle_frames_rat.set(Arr::<i32>::from_vec(vec![0i32, 1i32, 3i32, 2i32, 3i32, 2i32, 3i32, 2i32, 1i32, 0i32, 0i32]))
+    });
+}
+
 /// `Mount..ctor` (Mount.cs:674).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<mount::Object> {

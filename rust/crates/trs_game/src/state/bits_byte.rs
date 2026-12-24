@@ -19,6 +19,13 @@ impl Statics {
     }
 }
 
+/// What `Terraria.BitsByte` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.BitsByte") {
+        return;
+    }
+}
+
 /// `BitsByte.get_Item` (BitsByte.cs:15).
 #[inline]
 pub fn get_item<'a>(g: &'a Gen, this: &mut bits_byte::Struct, mut key: i32) -> bool {

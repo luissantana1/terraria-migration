@@ -15,3 +15,15 @@ impl Statics {
         f("Terraria.GameContent.LeashedEntities.LeashedCritter.maxFallSpeed", &self.max_fall_speed);
     }
 }
+
+/// What `Terraria.GameContent.LeashedEntities.LeashedCritter` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.LeashedEntities.LeashedCritter") {
+        return;
+    }
+    buff_id::class_start(g);
+    npc::class_start(g);
+    g.starting("Terraria.GameContent.LeashedEntities.LeashedCritter._dummy", || g.leashed_critter.dummy.set(npc::new(g)));
+    g.starting("Terraria.GameContent.LeashedEntities.LeashedCritter.gravity", || g.leashed_critter.gravity.set(0.3f32));
+    g.starting("Terraria.GameContent.LeashedEntities.LeashedCritter.maxFallSpeed", || g.leashed_critter.max_fall_speed.set(10.0f32));
+}

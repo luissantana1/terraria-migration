@@ -29,3 +29,20 @@ impl Statics {
         f("Terraria.ID.ItemSourceID.TorchGod", &self.torch_god);
     }
 }
+
+/// What `Terraria.ID.ItemSourceID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ItemSourceID") {
+        return;
+    }
+    g.starting("Terraria.ID.ItemSourceID.None", || g.item_source_id.none.set(0i32));
+    g.starting("Terraria.ID.ItemSourceID.SetBonus_Nebula", || g.item_source_id.set_bonus_nebula.set(1i32));
+    g.starting("Terraria.ID.ItemSourceID.LuckyCoin", || g.item_source_id.lucky_coin.set(2i32));
+    g.starting("Terraria.ID.ItemSourceID.PlayerDeath", || g.item_source_id.player_death.set(3i32));
+    g.starting("Terraria.ID.ItemSourceID.PlayerDrop", || g.item_source_id.player_drop.set(4i32));
+    g.starting("Terraria.ID.ItemSourceID.GrandDesignOrMultiColorWrench", || g.item_source_id.grand_design_or_multi_color_wrench.set(5i32));
+    g.starting("Terraria.ID.ItemSourceID.TorchGod", || g.item_source_id.torch_god.set(6i32));
+    g.starting("Terraria.ID.ItemSourceID.Shimmer", || g.item_source_id.shimmer.set(8i32));
+    g.starting("Terraria.ID.ItemSourceID.Digesting", || g.item_source_id.digesting.set(9i32));
+    g.starting("Terraria.ID.ItemSourceID.InventoryOverflow", || g.item_source_id.inventory_overflow.set(10i32));
+}

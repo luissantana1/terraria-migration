@@ -2540,6 +2540,82 @@ pub fn can_void_vault_accept<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
     return true;
 }
 
+/// What `Terraria.Player` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Player") {
+        return;
+    }
+    g.starting("Terraria.Player.ENCRYPTION_KEY", || {
+        g.player.encryption_key.set(Arr::<u8>::from_vec(vec![104, 0, 51, 0, 121, 0, 95, 0, 103, 0, 85, 0, 121, 0, 90, 0]))
+    });
+    g.starting("Terraria.Player.taxRate", || g.player.tax_rate.set(3600i32));
+    g.starting("Terraria.Player.crystalLeafDamage", || g.player.crystal_leaf_damage.set(100i32));
+    g.starting("Terraria.Player.crystalLeafKB", || g.player.crystal_leaf_kb.set(10i32));
+    g.starting("Terraria.Player.PaladinsShieldRange", || g.player.paladins_shield_range.set(800.0f32));
+    g.starting("Terraria.Player.manaSickTime", || g.player.mana_sick_time.set(300i32));
+    g.starting("Terraria.Player.AFKTimeNeededForNoWormSpawns", || g.player.afk_time_needed_for_no_worm_spawns.set(300i32));
+    g.starting("Terraria.Player.AFKTimeNeededForNoLuckyStars", || g.player.afk_time_needed_for_no_lucky_stars.set(10800i32));
+    g.starting("Terraria.Player.AFKTimeNeededForAutoKiting", || g.player.afk_time_needed_for_auto_kiting.set(3600i32));
+    g.starting("Terraria.Player.nameLen", || g.player.name_len.set(20i32));
+    g.starting("Terraria.Player.maxBuffs", || g.player.max_buffs.set(44i32));
+    g.starting("Terraria.Player.deadForGood", || g.player.dead_for_good.set(false));
+    g.starting("Terraria.Player.respawnTimerMax", || g.player.respawn_timer_max.set(3600i32));
+    g.starting("Terraria.Player.DeadSpectatingLockoutTime", || g.player.dead_spectating_lockout_time.set(60i32));
+    g.starting("Terraria.Player.SpectatingLingerAfterDeath", || g.player.spectating_linger_after_death.set(180i32));
+    g.starting("Terraria.Player.DeadSkipLockoutTime", || g.player.dead_skip_lockout_time.set(90i32));
+    g.starting("Terraria.Player.PhilosopherStoneDurationMultiplier", || g.player.philosopher_stone_duration_multiplier.set(0.75f32));
+    g.starting("Terraria.Player.DefaultTileRangeX", || g.player.default_tile_range_x.set(5i32));
+    g.starting("Terraria.Player.DefaultTileRangeY", || g.player.default_tile_range_y.set(3i32));
+    g.starting("Terraria.Player.tileRangeX", || g.player.tile_range_x.set(g.player.default_tile_range_x.get()));
+    g.starting("Terraria.Player.tileRangeY", || g.player.tile_range_y.set(g.player.default_tile_range_y.get()));
+    g.starting("Terraria.Player.originalRunSpeed", || g.player.original_run_speed.set(3.0f32));
+    g.starting("Terraria.Player.defaultGravity", || g.player.default_gravity.set(0.4f32));
+    g.starting("Terraria.Player.jumpHeight", || g.player.jump_height.set(15i32));
+    g.starting("Terraria.Player.jumpSpeed", || g.player.jump_speed.set(5.01f32));
+    g.starting("Terraria.Player.defaultItemGrabRange", || g.player.default_item_grab_range.set(42i32));
+    g.starting("Terraria.Player.itemGrabSpeed", || g.player.item_grab_speed.set(0.45f32));
+    g.starting("Terraria.Player.itemGrabSpeedMax", || g.player.item_grab_speed_max.set(4.0f32));
+    g.starting("Terraria.Player._localMinionRespawner", || {
+        g.player.local_minion_respawner.set({
+            let o_ = Ref::new(minion_respawner::Object::default());
+            o_.minions.set(List::<Ref<minion_spawn_info::Object>>::new());
+            o_
+        })
+    });
+    g.starting("Terraria.Player.BlockInteractionWithProjectiles", || g.player.block_interaction_with_projectiles.set(3i32));
+    g.starting("Terraria.Player._hallucinationCandidates", || g.player.hallucination_candidates.set(List::<Ref<npc::Object>>::new()));
+    g.starting("Terraria.Player._smartInteractSys", || g.player.smart_interact_sys.set(smart_interact_system::new(g)));
+    g.starting("Terraria.Player.maxTorchAttacks", || g.player.max_torch_attacks.set(200i32));
+    g.starting("Terraria.Player._torchAttackPosX", || g.player.torch_attack_pos_x.set(Arr::<i32>::new(400i32)));
+    g.starting("Terraria.Player._torchAttackPosY", || g.player.torch_attack_pos_y.set(Arr::<i32>::new(400i32)));
+    g.starting("Terraria.Player._debuffsDamageTrackerSource", || {
+        g.player.debuffs_damage_tracker_source.set(player_death_reason::by_custom_reason(g, Str::new("Debuffs")))
+    });
+    g.starting("Terraria.Player.UnbreakableWallRescanPeriod", || g.player.unbreakable_wall_rescan_period.set(20i32));
+    g.starting("Terraria.Player.UnbreakableWallRescanDistance", || g.player.unbreakable_wall_rescan_distance.set(256i32));
+    g.starting("Terraria.Player.GetItemLogger", || {
+        g.player.get_item_logger.set({
+            let o_ = Ref::new(player_get_item_logger::Object::default());
+            o_.entries.set(List::<player_get_item_logger_get_item_logger_entry::Struct>::new());
+            o_
+        })
+    });
+    g.starting("Terraria.Player.lastPound", || g.player.last_pound.set(true));
+    g.starting("Terraria.Player._tentacleSpikesMax5", || g.player.tentacle_spikes_max5.set(Arr::<Point>::new(5i32)));
+    g.starting("Terraria.Player._bloodButchererMax5", || g.player.blood_butcherer_max5.set(Arr::<Point>::new(5i32)));
+    g.starting("Terraria.Player.musicNotes", || g.player.music_notes.set(6i32));
+    g.starting("Terraria.Player._oldestProjCheckList", || g.player.oldest_proj_check_list.set(List::<Ref<projectile::Object>>::new()));
+    g.starting("Terraria.Player._pickAmmo_foundAmmo", || g.player.pick_ammo_found_ammo.set(List::<Ref<item::Object>>::new()));
+    g.starting("Terraria.Player.AmmoSlotOrder_Default", || {
+        g.player
+            .ammo_slot_order_default
+            .set(crate::given::range(50i32, 4i32).concat(&crate::given::range(54i32, 4i32)).concat(&crate::given::range(0i32, 54i32)).to_array())
+    });
+    g.starting("Terraria.Player.AmmoSlotOrder_AmmoOnly", || g.player.ammo_slot_order_ammo_only.set(crate::given::range(54i32, 4i32).to_array()));
+    g.starting("Terraria.Player.AmmoSlotOrder_CoinsOnly", || g.player.ammo_slot_order_coins_only.set(crate::given::range(50i32, 4i32).to_array()));
+    g.starting("Terraria.Player._visualCloneDummyData", || g.player.visual_clone_dummy_data.set(player_file_data::new(g)));
+}
+
 /// `Player.ClearBuff` (Player.cs:5464).
 #[inline]
 pub fn clear_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {

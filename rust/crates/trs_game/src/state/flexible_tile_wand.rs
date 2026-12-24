@@ -88,3 +88,857 @@ impl Statics {
         f("Terraria.GameContent.FlexibleTileWand.TulipShell", &self.tulip_shell);
     }
 }
+
+/// `GameContent.FlexibleTileWand.AddVariation` (FlexibleTileWand.cs:133).
+#[inline]
+pub fn add_variation<'a>(g: &'a Gen, this: &Ref<flexible_tile_wand::Object>, mut item_type: i32, mut tile_id_to_place: i32, mut tile_style_to_place: i32) {
+    let mut value: Ref<flexible_tile_wand_option_bucket::Object> = Default::default();
+    if !this.options.get().try_get_value(&item_type, &mut value) {
+        let mut option_bucket: Ref<flexible_tile_wand_option_bucket::Object> = {
+            let v_ = flexible_tile_wand_option_bucket::new(g, item_type);
+            this.options.get().set(item_type, v_.clone());
+            v_
+        };
+        value = option_bucket.clone();
+    }
+    value.options.get().add({
+        let mut o_ = Ref::new(flexible_tile_wand_placement_option::Object::default());
+        o_.tile_id_to_place.set(tile_id_to_place);
+        o_.tile_style_to_place.set(tile_style_to_place);
+        o_
+    });
+}
+
+/// `GameContent.FlexibleTileWand.AddVariations` (FlexibleTileWand.cs:147).
+#[inline]
+pub fn add_variations<'a>(g: &'a Gen, this: &Ref<flexible_tile_wand::Object>, mut item_type: i32, mut tile_id_to_place: i32, mut styles_to_place: Arr<i32>) {
+    {
+        let s1_ = styles_to_place.clone();
+        for i1_ in 0..s1_.len() {
+            let mut tile_style_to_place: i32 = s1_.at(i1_ as usize).get();
+            flexible_tile_wand::add_variation(g, this, item_type, tile_id_to_place, tile_style_to_place);
+        }
+    }
+}
+
+/// `GameContent.FlexibleTileWand.AddVariations_ByRow` (FlexibleTileWand.cs:164).
+#[inline]
+pub fn add_variations_by_row<'a>(
+    g: &'a Gen,
+    this: &Ref<flexible_tile_wand::Object>,
+    mut item_type: i32,
+    mut tile_id_to_place: i32,
+    mut variations_per_row: i32,
+    mut rows: Arr<i32>,
+) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < rows.len()) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < variations_per_row) {
+                    let mut tile_style_to_place: i32 = ((rows.at((i) as usize).get() * variations_per_row) + j);
+                    flexible_tile_wand::add_variation(g, this, item_type, tile_id_to_place, tile_style_to_place);
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.FlexibleTileWand.AddVariationsWithOffset` (FlexibleTileWand.cs:155).
+#[inline]
+pub fn add_variations_with_offset<'a>(
+    g: &'a Gen,
+    this: &Ref<flexible_tile_wand::Object>,
+    mut item_type: i32,
+    mut tile_id_to_place: i32,
+    mut offset: i32,
+    mut styles_to_place: Arr<i32>,
+) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < styles_to_place.len()) {
+            let mut tile_style_to_place: i32 = (offset + styles_to_place.at((i) as usize).get());
+            flexible_tile_wand::add_variation(g, this, item_type, tile_id_to_place, tile_style_to_place);
+            i += 1;
+        }
+    }
+}
+
+/// What `Terraria.GameContent.FlexibleTileWand` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.FlexibleTileWand") {
+        return;
+    }
+    g.starting("Terraria.GameContent.FlexibleTileWand.RubblePlacementSmall", || {
+        g.flexible_tile_wand.rubble_placement_small.set(flexible_tile_wand::create_rubble_placer_small(g))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.RubblePlacementMedium", || {
+        g.flexible_tile_wand.rubble_placement_medium.set(flexible_tile_wand::create_rubble_placer_medium(g))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.RubblePlacementLarge", || {
+        g.flexible_tile_wand.rubble_placement_large.set(flexible_tile_wand::create_rubble_placer_large(g))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.MiteyTitey", || g.flexible_tile_wand.mitey_titey.set(flexible_tile_wand::create_mitey_titey(g)));
+    g.starting("Terraria.GameContent.FlexibleTileWand.SandCastleBucket", || {
+        g.flexible_tile_wand.sand_castle_bucket.set(flexible_tile_wand::without_ammo_icon(
+            g,
+            &flexible_tile_wand::create_single_tile_wand(g, 169i32, 552i32, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32])),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.GardenGnome", || {
+        g.flexible_tile_wand.garden_gnome.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 4609i32, 567i32, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.Coral", || {
+        g.flexible_tile_wand.coral.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 275i32, 81i32, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32, 5i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.Seashell", || {
+        g.flexible_tile_wand.seashell.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 2625i32, 324i32, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.Starfish", || {
+        g.flexible_tile_wand.starfish.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 2626i32, 324i32, Arr::<i32>::from_vec(vec![3i32, 4i32, 5i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.LightningWhelkShell", || {
+        g.flexible_tile_wand.lightning_whelk_shell.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 4072i32, 324i32, Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.TulipShell", || {
+        g.flexible_tile_wand.tulip_shell.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 4073i32, 324i32, Arr::<i32>::from_vec(vec![9i32, 10i32, 11i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.JunoniaShell", || {
+        g.flexible_tile_wand.junonia_shell.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 4071i32, 324i32, Arr::<i32>::from_vec(vec![12i32, 13i32, 14i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.JackoLantern", || {
+        g.flexible_tile_wand.jacko_lantern.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(
+                    g,
+                    1813i32,
+                    35i32,
+                    Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32, 8i32]),
+                ),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.Catacomb", || {
+        g.flexible_tile_wand.catacomb.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(
+                    g,
+                    1417i32,
+                    241i32,
+                    Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32, 8i32]),
+                ),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.Present", || {
+        g.flexible_tile_wand.present.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 1869i32, 36i32, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.PartyPresent", || {
+        g.flexible_tile_wand.party_present.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 3749i32, 457i32, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.Book", || {
+        g.flexible_tile_wand.book.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 149i32, 50i32, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.LawnFlamingo", || {
+        g.flexible_tile_wand.lawn_flamingo.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(g, &flexible_tile_wand::create_single_tile_wand(g, 4420i32, 545i32, Arr::<i32>::from_vec(vec![0i32, 1i32]))),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.PortableKiln", || g.flexible_tile_wand.portable_kiln.set(flexible_tile_wand::create_portable_kiln(g)));
+    g.starting("Terraria.GameContent.FlexibleTileWand.DeadCellsDisplayJar", || {
+        g.flexible_tile_wand.dead_cells_display_jar.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 5472i32, 698i32, Arr::<i32>::from_vec(vec![1i32, 2i32, 0i32])),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.Amethyst", || g.flexible_tile_wand.amethyst.set(flexible_tile_wand::exposed_gem(g, 181i32, 0i32)));
+    g.starting("Terraria.GameContent.FlexibleTileWand.Topaz", || g.flexible_tile_wand.topaz.set(flexible_tile_wand::exposed_gem(g, 180i32, 1i32)));
+    g.starting("Terraria.GameContent.FlexibleTileWand.Sapphire", || g.flexible_tile_wand.sapphire.set(flexible_tile_wand::exposed_gem(g, 177i32, 2i32)));
+    g.starting("Terraria.GameContent.FlexibleTileWand.Emerald", || g.flexible_tile_wand.emerald.set(flexible_tile_wand::exposed_gem(g, 179i32, 3i32)));
+    g.starting("Terraria.GameContent.FlexibleTileWand.Ruby", || g.flexible_tile_wand.ruby.set(flexible_tile_wand::exposed_gem(g, 178i32, 4i32)));
+    g.starting("Terraria.GameContent.FlexibleTileWand.Diamond", || g.flexible_tile_wand.diamond.set(flexible_tile_wand::exposed_gem(g, 182i32, 5i32)));
+    g.starting("Terraria.GameContent.FlexibleTileWand.Amber", || g.flexible_tile_wand.amber.set(flexible_tile_wand::exposed_gem(g, 999i32, 6i32)));
+    g.starting("Terraria.GameContent.FlexibleTileWand.Explosives", || {
+        g.flexible_tile_wand.explosives.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(g, &flexible_tile_wand::create_single_tile_wand(g, 580i32, 141i32, Arr::<i32>::from_vec(vec![0i32, 1i32]))),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.CrystalShard", || {
+        g.flexible_tile_wand.crystal_shard.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(
+                    g,
+                    502i32,
+                    129i32,
+                    Arr::<i32>::from_vec(vec![
+                        0i32, 1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32, 8i32, 9i32, 10i32, 11i32, 12i32, 13i32, 14i32, 15i32, 16i32, 17i32,
+                    ]),
+                ),
+            ),
+        ))
+    });
+    g.starting("Terraria.GameContent.FlexibleTileWand.GiantTiki", || {
+        g.flexible_tile_wand.giant_tiki.set(flexible_tile_wand::without_ammo_consumption(
+            g,
+            &flexible_tile_wand::without_ammo_icon(
+                g,
+                &flexible_tile_wand::create_single_tile_wand(g, 6147i32, 753i32, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32])),
+            ),
+        ))
+    });
+}
+
+/// `GameContent.FlexibleTileWand.CreateMiteyTitey` (FlexibleTileWand.cs:311).
+pub fn create_mitey_titey<'a>(g: &'a Gen) -> Ref<flexible_tile_wand::Object> {
+    let mut flexible_tile_wand: Ref<flexible_tile_wand::Object> = {
+        let o_ = Ref::new(flexible_tile_wand::Object::default());
+        o_.random.set(Ref::new(crate::given::clock_random()));
+        o_.options.set(Map::<i32, Ref<flexible_tile_wand_option_bucket::Object>>::new());
+        o_.consumes_ammo_item.set(true);
+        o_.shows_hover_ammo_icon.set(true);
+        o_.can_consume_favorites.set(true);
+        o_
+    };
+    let mut tile_id_to_place: u16 = 693u16;
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 664i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![3i32, 4i32, 5i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 1124i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![9i32, 10i32, 11i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 409i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![12i32, 13i32, 14i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 61i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![15i32, 16i32, 17i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 836i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![18i32, 19i32, 20i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3271i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![21i32, 22i32, 23i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3086i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![24i32, 25i32, 26i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3081i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![27i32, 28i32, 29i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 834i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![30i32, 31i32, 32i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 833i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![33i32, 34i32, 35i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 835i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![36i32, 37i32, 38i32]));
+    let mut offset: i32 = 39i32;
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        3i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![3i32, 4i32, 5i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        1124i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![9i32, 10i32, 11i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        409i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![12i32, 13i32, 14i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        61i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![15i32, 16i32, 17i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        836i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![18i32, 19i32, 20i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        3271i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![21i32, 22i32, 23i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        3086i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![24i32, 25i32, 26i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        3081i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![27i32, 28i32, 29i32]),
+    );
+    tile_id_to_place = 694u16;
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 664i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![3i32, 4i32, 5i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 150i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 409i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![12i32, 13i32, 14i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 61i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![15i32, 16i32, 17i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 836i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![18i32, 19i32, 20i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3271i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![21i32, 22i32, 23i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3086i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![24i32, 25i32, 26i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3081i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![27i32, 28i32, 29i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 834i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![30i32, 31i32, 32i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 833i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![33i32, 34i32, 35i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 835i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![36i32, 37i32, 38i32]));
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        3i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![3i32, 4i32, 5i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        409i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![12i32, 13i32, 14i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        61i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![15i32, 16i32, 17i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        836i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![18i32, 19i32, 20i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        3271i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![21i32, 22i32, 23i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        3086i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![24i32, 25i32, 26i32]),
+    );
+    flexible_tile_wand::add_variations_with_offset(
+        g,
+        &flexible_tile_wand,
+        3081i32,
+        (tile_id_to_place as i32),
+        offset,
+        Arr::<i32>::from_vec(vec![27i32, 28i32, 29i32]),
+    );
+    return flexible_tile_wand.clone();
+}
+
+/// `GameContent.FlexibleTileWand.CreatePortableKiln` (FlexibleTileWand.cs:359).
+pub fn create_portable_kiln<'a>(g: &'a Gen) -> Ref<flexible_tile_wand::Object> {
+    let mut flexible_tile_wand: Ref<flexible_tile_wand::Object> = {
+        let o_ = Ref::new(flexible_tile_wand::Object::default());
+        o_.random.set(Ref::new(crate::given::clock_random()));
+        o_.options.set(Map::<i32, Ref<flexible_tile_wand_option_bucket::Object>>::new());
+        o_.consumes_ammo_item.set(true);
+        o_.shows_hover_ammo_icon.set(true);
+        o_.can_consume_favorites.set(true);
+        o_
+    };
+    let mut variations_per_row: i32 = 3i32;
+    let mut tile_id_to_place: i32 = 653i32;
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        133i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        664i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![4i32, 5i32, 6i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        4564i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![7i32, 8i32, 9i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        154i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![10i32, 11i32, 12i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        173i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![13i32, 14i32, 15i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        61i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![16i32, 17i32, 18i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        150i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![19i32, 20i32, 21i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        836i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![22i32, 23i32, 24i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        3272i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![25i32, 26i32, 27i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        1101i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![28i32, 29i32, 30i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        3081i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![31i32, 32i32, 33i32]),
+    );
+    flexible_tile_wand::add_variations_by_row(
+        g,
+        &flexible_tile_wand,
+        3271i32,
+        tile_id_to_place,
+        variations_per_row,
+        Arr::<i32>::from_vec(vec![34i32, 35i32, 36i32]),
+    );
+    return flexible_tile_wand.clone();
+}
+
+/// `GameContent.FlexibleTileWand.CreateRubblePlacerLarge` (FlexibleTileWand.cs:199).
+pub fn create_rubble_placer_large<'a>(g: &'a Gen) -> Ref<flexible_tile_wand::Object> {
+    let mut flexible_tile_wand: Ref<flexible_tile_wand::Object> = {
+        let o_ = Ref::new(flexible_tile_wand::Object::default());
+        o_.random.set(Ref::new(crate::given::clock_random()));
+        o_.options.set(Map::<i32, Ref<flexible_tile_wand_option_bucket::Object>>::new());
+        o_.consumes_ammo_item.set(true);
+        o_.shows_hover_ammo_icon.set(true);
+        o_.can_consume_favorites.set(true);
+        o_
+    };
+    let mut tile_id_to_place: i32 = 647i32;
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 154i32, tile_id_to_place, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32, 5i32, 6i32]));
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        3i32,
+        tile_id_to_place,
+        Arr::<i32>::from_vec(vec![7i32, 8i32, 9i32, 10i32, 11i32, 12i32, 13i32, 14i32, 15i32]),
+    );
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 71i32, tile_id_to_place, Arr::<i32>::from_vec(vec![16i32, 17i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 72i32, tile_id_to_place, Arr::<i32>::from_vec(vec![18i32, 19i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 73i32, tile_id_to_place, Arr::<i32>::from_vec(vec![20i32, 21i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 9i32, tile_id_to_place, Arr::<i32>::from_vec(vec![22i32, 23i32, 24i32, 25i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 593i32, tile_id_to_place, Arr::<i32>::from_vec(vec![26i32, 27i32, 28i32, 29i32, 30i32, 31i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 183i32, tile_id_to_place, Arr::<i32>::from_vec(vec![32i32, 33i32, 34i32]));
+    tile_id_to_place = 648i32;
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 195i32, tile_id_to_place, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 195i32, tile_id_to_place, Arr::<i32>::from_vec(vec![3i32, 4i32, 5i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 174i32, tile_id_to_place, Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32]));
+    flexible_tile_wand::add_variation(g, &flexible_tile_wand, 4144i32, 706i32, 0i32);
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 150i32, tile_id_to_place, Arr::<i32>::from_vec(vec![9i32, 10i32, 11i32, 12i32, 13i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3i32, tile_id_to_place, Arr::<i32>::from_vec(vec![14i32, 15i32, 16i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 989i32, tile_id_to_place, Arr::<i32>::from_vec(vec![17i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 1101i32, tile_id_to_place, Arr::<i32>::from_vec(vec![18i32, 19i32, 20i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 9i32, tile_id_to_place, Arr::<i32>::from_vec(vec![21i32, 22i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 9i32, tile_id_to_place, Arr::<i32>::from_vec(vec![23i32, 24i32, 25i32, 26i32, 27i32, 28i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3271i32, tile_id_to_place, Arr::<i32>::from_vec(vec![29i32, 30i32, 31i32, 32i32, 33i32, 34i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3086i32, tile_id_to_place, Arr::<i32>::from_vec(vec![35i32, 36i32, 37i32, 38i32, 39i32, 40i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3081i32, tile_id_to_place, Arr::<i32>::from_vec(vec![41i32, 42i32, 43i32, 44i32, 45i32, 46i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 62i32, tile_id_to_place, Arr::<i32>::from_vec(vec![47i32, 48i32, 49i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 62i32, tile_id_to_place, Arr::<i32>::from_vec(vec![50i32, 51i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 154i32, tile_id_to_place, Arr::<i32>::from_vec(vec![52i32, 53i32, 54i32]));
+    tile_id_to_place = 651i32;
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 195i32, tile_id_to_place, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 62i32, tile_id_to_place, Arr::<i32>::from_vec(vec![3i32, 4i32, 5i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 331i32, tile_id_to_place, Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32]));
+    flexible_tile_wand::add_variation(g, &flexible_tile_wand, 501i32, 704i32, 0i32);
+    tile_id_to_place = 705i32;
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        276i32,
+        tile_id_to_place,
+        Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32, 8i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        369i32,
+        tile_id_to_place,
+        Arr::<i32>::from_vec(vec![9i32, 10i32, 11i32, 12i32, 13i32, 14i32, 15i32, 16i32, 17i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        2171i32,
+        tile_id_to_place,
+        Arr::<i32>::from_vec(vec![18i32, 19i32, 20i32, 21i32, 22i32, 23i32, 24i32, 25i32, 26i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        59i32,
+        tile_id_to_place,
+        Arr::<i32>::from_vec(vec![27i32, 28i32, 29i32, 30i32, 31i32, 32i32, 33i32, 34i32, 35i32]),
+    );
+    return flexible_tile_wand.clone();
+}
+
+/// `GameContent.FlexibleTileWand.CreateRubblePlacerMedium` (FlexibleTileWand.cs:241).
+pub fn create_rubble_placer_medium<'a>(g: &'a Gen) -> Ref<flexible_tile_wand::Object> {
+    let mut flexible_tile_wand: Ref<flexible_tile_wand::Object> = {
+        let o_ = Ref::new(flexible_tile_wand::Object::default());
+        o_.random.set(Ref::new(crate::given::clock_random()));
+        o_.options.set(Map::<i32, Ref<flexible_tile_wand_option_bucket::Object>>::new());
+        o_.consumes_ammo_item.set(true);
+        o_.shows_hover_ammo_icon.set(true);
+        o_.can_consume_favorites.set(true);
+        o_
+    };
+    let mut tile_id_to_place: u16 = 652u16;
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 195i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 62i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![3i32, 4i32, 5i32]));
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        331i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32, 9i32, 10i32, 11i32]),
+    );
+    tile_id_to_place = 649u16;
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32, 5i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 154i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32, 9i32, 10i32]));
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        154i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![11i32, 12i32, 13i32, 14i32, 15i32]),
+    );
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 71i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![16i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 72i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![17i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 73i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![18i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 181i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![19i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 180i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![20i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 177i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![21i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 179i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![22i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 178i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![23i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 182i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![24i32]));
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        593i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![25i32, 26i32, 27i32, 28i32, 29i32, 30i32]),
+    );
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 9i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![31i32, 32i32, 33i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 150i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![34i32, 35i32, 36i32, 37i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![38i32, 39i32, 40i32]));
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        3271i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![41i32, 42i32, 43i32, 44i32, 45i32, 46i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        3086i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![47i32, 48i32, 49i32, 50i32, 51i32, 52i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        3081i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![53i32, 54i32, 55i32, 56i32, 57i32, 58i32]),
+    );
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 62i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![59i32, 60i32, 61i32]));
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        169i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![62i32, 63i32, 65i32, 66i32, 67i32]),
+    );
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 276i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![64i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 1291i32, 702i32, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 5667i32, 751i32, Arr::<i32>::from_vec(vec![0i32]));
+    return flexible_tile_wand.clone();
+}
+
+/// `GameContent.FlexibleTileWand.CreateRubblePlacerSmall` (FlexibleTileWand.cs:276).
+pub fn create_rubble_placer_small<'a>(g: &'a Gen) -> Ref<flexible_tile_wand::Object> {
+    let mut flexible_tile_wand: Ref<flexible_tile_wand::Object> = {
+        let o_ = Ref::new(flexible_tile_wand::Object::default());
+        o_.random.set(Ref::new(crate::given::clock_random()));
+        o_.options.set(Map::<i32, Ref<flexible_tile_wand_option_bucket::Object>>::new());
+        o_.consumes_ammo_item.set(true);
+        o_.shows_hover_ammo_icon.set(true);
+        o_.can_consume_favorites.set(true);
+        o_
+    };
+    let mut tile_id_to_place: u16 = 650u16;
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 3i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32, 5i32]));
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        2i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32, 9i32, 10i32, 11i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        154i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![12i32, 13i32, 14i32, 15i32, 16i32, 17i32, 18i32, 19i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        154i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![20i32, 21i32, 22i32, 23i32, 24i32, 25i32, 26i32, 27i32]),
+    );
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 9i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![28i32, 29i32, 30i32, 31i32, 32i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 9i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![33i32, 34i32, 35i32]));
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        593i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![36i32, 37i32, 38i32, 39i32, 40i32, 41i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        664i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![42i32, 43i32, 44i32, 45i32, 46i32, 47i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        150i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![48i32, 49i32, 50i32, 51i32, 52i32, 53i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        3271i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![54i32, 55i32, 56i32, 57i32, 58i32, 59i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        3086i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![60i32, 61i32, 62i32, 63i32, 64i32, 65i32]),
+    );
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        3081i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![66i32, 67i32, 68i32, 69i32, 70i32, 71i32]),
+    );
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 62i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![72i32]));
+    flexible_tile_wand::add_variations(
+        g,
+        &flexible_tile_wand,
+        169i32,
+        (tile_id_to_place as i32),
+        Arr::<i32>::from_vec(vec![73i32, 74i32, 76i32, 78i32, 79i32, 80i32, 81i32]),
+    );
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 276i32, (tile_id_to_place as i32), Arr::<i32>::from_vec(vec![75i32, 77i32]));
+    flexible_tile_wand::add_variation(g, &flexible_tile_wand, 5114i32, 700i32, 0i32);
+    flexible_tile_wand::add_variation(g, &flexible_tile_wand, 5333i32, 701i32, 0i32);
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 208i32, 703i32, Arr::<i32>::from_vec(vec![6i32, 7i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 331i32, 703i32, Arr::<i32>::from_vec(vec![8i32]));
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, 223i32, 703i32, Arr::<i32>::from_vec(vec![9i32]));
+    flexible_tile_wand::add_variation(g, &flexible_tile_wand, 165i32, 707i32, 5i32);
+    return flexible_tile_wand.clone();
+}
+
+/// `GameContent.FlexibleTileWand.CreateSingleTileWand` (FlexibleTileWand.cs:304).
+#[inline]
+pub fn create_single_tile_wand<'a>(
+    g: &'a Gen,
+    mut item_id_to_consume: i32,
+    mut tile_type_toplace: i32,
+    mut styles_to_place: Arr<i32>,
+) -> Ref<flexible_tile_wand::Object> {
+    let mut flexible_tile_wand: Ref<flexible_tile_wand::Object> = {
+        let o_ = Ref::new(flexible_tile_wand::Object::default());
+        o_.random.set(Ref::new(crate::given::clock_random()));
+        o_.options.set(Map::<i32, Ref<flexible_tile_wand_option_bucket::Object>>::new());
+        o_.consumes_ammo_item.set(true);
+        o_.shows_hover_ammo_icon.set(true);
+        o_.can_consume_favorites.set(true);
+        o_
+    };
+    flexible_tile_wand::add_variations(g, &flexible_tile_wand, item_id_to_consume, tile_type_toplace, styles_to_place.clone());
+    return flexible_tile_wand.clone();
+}
+
+/// `GameContent.FlexibleTileWand.ExposedGem` (FlexibleTileWand.cs:110).
+#[inline]
+pub fn exposed_gem<'a>(g: &'a Gen, mut item_id: i32, mut style: i32) -> Ref<flexible_tile_wand::Object> {
+    return flexible_tile_wand::without_ammo_consumption(
+        g,
+        &flexible_tile_wand::without_ammo_icon(
+            g,
+            &flexible_tile_wand::create_single_tile_wand(g, item_id, 178i32, Arr::<i32>::from_vec(vec![style, (style + 7i32), (style + 14i32)])),
+        ),
+    );
+}
+
+/// `GameContent.FlexibleTileWand.WithoutAmmoConsumption` (FlexibleTileWand.cs:121).
+#[inline]
+pub fn without_ammo_consumption<'a>(g: &'a Gen, this: &Ref<flexible_tile_wand::Object>) -> Ref<flexible_tile_wand::Object> {
+    this.consumes_ammo_item.set(false);
+    return this.clone();
+}
+
+/// `GameContent.FlexibleTileWand.WithoutAmmoIcon` (FlexibleTileWand.cs:115).
+#[inline]
+pub fn without_ammo_icon<'a>(g: &'a Gen, this: &Ref<flexible_tile_wand::Object>) -> Ref<flexible_tile_wand::Object> {
+    this.shows_hover_ammo_icon.set(false);
+    return this.clone();
+}

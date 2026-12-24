@@ -480,6 +480,14 @@ pub struct Vector3 {
     pub z: f32,
 }
 struct_val!(Vector3 { x = "X", y = "Y", z = "Z" });
+impl Vector3 {
+    pub fn new_f32_f32_f32(x: f32, y: f32, z: f32) -> Self {
+        Vector3 { x, y, z }
+    }
+    pub fn zero() -> Self {
+        Self::default()
+    }
+}
 
 /// Red in the lowest byte, as XNA packs it.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]
@@ -557,6 +565,20 @@ impl Color {
     }
     pub fn transparent() -> Self {
         Self::default()
+    }
+    pub fn hot_pink() -> Self {
+        Self::new_i32_i32_i32(255, 105, 180)
+    }
+    pub fn lime_green() -> Self {
+        Self::new_i32_i32_i32(50, 205, 50)
+    }
+    pub fn cornflower_blue() -> Self {
+        Self::new_i32_i32_i32(100, 149, 237)
+    }
+    pub fn lerp(a: Self, b: Self, k: f32) -> Self {
+        let k = math_helper::clamp(k, 0.0, 1.0);
+        let m = |a: u8, b: u8| math_helper::lerp(a as f32, b as f32, k) as i32;
+        Self::new_i32_i32_i32_i32(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()), m(a.a(), b.a()))
     }
 }
 

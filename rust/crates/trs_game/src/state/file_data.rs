@@ -138,3 +138,8 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// `IO.FileData..ctor` (FileData.cs:25).
+pub fn init_string<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut type_: Str) {
+    this.type_.set(type_.clone());
+}

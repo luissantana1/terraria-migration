@@ -15,3 +15,27 @@ impl trs_worldgen::check::Fields for Object {
         f("numEntries", &self.num_entries);
     }
 }
+
+/// `GameContent.QuickStacking+MatchingItemTypeDestinationList..ctor` (QuickStacking.cs:115).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<quick_stacking_matching_item_type_destination_list::Object> {
+    let this_ = {
+        let o_ = Ref::new(quick_stacking_matching_item_type_destination_list::Object::default());
+        o_.entries.set(Arr::<quick_stacking_matching_item_type_destination_list_linked_entry::Struct>::new(1000i32));
+        o_.first_entry_for_type.set(Arr::<i32>::new((g.item_id.count.get() as i32)));
+        o_
+    };
+    let this = &this_;
+
+    quick_stacking_matching_item_type_destination_list::reset(g, this);
+
+    this_.clone()
+}
+
+/// `GameContent.QuickStacking+MatchingItemTypeDestinationList.Reset` (QuickStacking.cs:120).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<quick_stacking_matching_item_type_destination_list::Object>) {
+    this.first_entry_for_type.get().clear_range(0i32, unsafe { this.first_entry_for_type.r() }.len());
+    this.entries.get().clear_range(0i32, unsafe { this.entries.r() }.len());
+    this.num_entries.set(1i32);
+}

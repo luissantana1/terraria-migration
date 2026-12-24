@@ -36,3 +36,18 @@ impl Statics {
         f("Terraria.DataStructures.RichRoomCheckFeedback.Instance", &self.instance);
     }
 }
+
+/// What `Terraria.DataStructures.RichRoomCheckFeedback` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.RichRoomCheckFeedback") {
+        return;
+    }
+    g.starting("Terraria.DataStructures.RichRoomCheckFeedback.Instance", || {
+        g.rich_room_check_feedback.instance.set({
+            let o_ = Ref::new(rich_room_check_feedback::Object::default());
+            o_.space.set(Arr::<rich_room_check_feedback_particle_preparation::Struct>::new(128i32));
+            o_.score.set(Arr::<rich_room_check_feedback_score_preparation::Struct>::new(128i32));
+            o_
+        })
+    });
+}

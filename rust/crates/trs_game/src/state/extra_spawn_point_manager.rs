@@ -15,3 +15,15 @@ impl Statics {
         f("Terraria.GameContent.ExtraSpawnPointManager.settings", &self.settings);
     }
 }
+
+/// What `Terraria.GameContent.ExtraSpawnPointManager` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.ExtraSpawnPointManager") {
+        return;
+    }
+    g.starting("Terraria.GameContent.ExtraSpawnPointManager.extraSpawnPoints", || g.extra_spawn_point_manager.extra_spawn_points.set(Arr::<Point>::new(0i32)));
+    g.starting("Terraria.GameContent.ExtraSpawnPointManager.settings", || g.extra_spawn_point_manager.settings.set(Default::default()));
+    g.starting("Terraria.GameContent.ExtraSpawnPointManager._listOfLandmasses", || {
+        g.extra_spawn_point_manager.list_of_landmasses.set(List::<landmass_data::Struct>::new())
+    });
+}

@@ -17,3 +17,16 @@ impl Statics {
         f("Terraria.GameContent.DontStarveDarknessDamageDealer.saidMessage", &self.said_message);
     }
 }
+
+/// What `Terraria.GameContent.DontStarveDarknessDamageDealer` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.DontStarveDarknessDamageDealer") {
+        return;
+    }
+    g.starting("Terraria.GameContent.DontStarveDarknessDamageDealer.darknessTimer", || g.dont_starve_darkness_damage_dealer.darkness_timer.set((-1i32)));
+    g.starting("Terraria.GameContent.DontStarveDarknessDamageDealer.darknessHitTimer", || g.dont_starve_darkness_damage_dealer.darkness_hit_timer.set(0i32));
+    g.starting("Terraria.GameContent.DontStarveDarknessDamageDealer.saidMessage", || g.dont_starve_darkness_damage_dealer.said_message.set(false));
+    g.starting("Terraria.GameContent.DontStarveDarknessDamageDealer.lastFrameWasTooBright", || {
+        g.dont_starve_darkness_damage_dealer.last_frame_was_too_bright.set(true)
+    });
+}

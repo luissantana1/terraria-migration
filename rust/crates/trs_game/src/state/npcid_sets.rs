@@ -171,3 +171,8430 @@ impl Statics {
         f("Terraria.ID.NPCID+Sets.Zombies", &self.zombies);
     }
 }
+
+/// What `Terraria.ID.NPCID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.NPCID+Sets") {
+        return;
+    }
+    npcid::class_start(g);
+    g.starting("Terraria.ID.NPCID+Sets.Factory", || g.npcid_sets.factory.set(set_factory::new(g, (g.npcid.count.get() as i32))));
+    g.starting("Terraria.ID.NPCID+Sets.SpecialSpawningRules", || {
+        g.npcid_sets.special_spawning_rules.set({
+            let mut o_ = Map::<i32, i32>::new();
+            o_.add(259i32, 0i32);
+            o_.add(260i32, 0i32);
+            o_.add(175i32, 0i32);
+            o_.add(43i32, 0i32);
+            o_.add(56i32, 0i32);
+            o_.add(101i32, 0i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.NPCID+Sets.NPCBestiaryDrawOffset", || g.npcid_sets.npc_bestiary_draw_offset.set(npcid_sets::npc_bestiary_draw_offset_creation(g)));
+    g.starting("Terraria.ID.NPCID+Sets.DebuffImmunitySets", || {
+        g.npcid_sets.debuff_immunity_sets.set({
+            let mut o_ = Map::<i32, Ref<npc_debuff_immunity_data::Object>>::new();
+            o_.add(0i32, Default::default());
+            o_.add(1i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(2i32, Default::default());
+            o_.add(3i32, Default::default());
+            o_.add(4i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(5i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(6i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(7i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(8i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(9i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(10i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(11i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(12i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(13i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32, 30i32, 375i32]));
+                o_
+            });
+            o_.add(14i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32, 30i32, 375i32]));
+                o_
+            });
+            o_.add(15i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32, 30i32, 375i32]));
+                o_
+            });
+            o_.add(16i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(17i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(18i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(19i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(20i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(21i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(22i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(23i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(24i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(25i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(26i32, Default::default());
+            o_.add(27i32, Default::default());
+            o_.add(28i32, Default::default());
+            o_.add(29i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(30i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(665i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(31i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(32i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(33i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(34i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(35i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32, 169i32, 337i32, 344i32]));
+                o_
+            });
+            o_.add(36i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(37i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(38i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(39i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(40i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(41i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(42i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(43i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(44i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(45i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(46i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(47i32, Default::default());
+            o_.add(48i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(49i32, Default::default());
+            o_.add(50i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(51i32, Default::default());
+            o_.add(52i32, Default::default());
+            o_.add(53i32, Default::default());
+            o_.add(54i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(55i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(56i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(57i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(58i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(59i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 323i32]));
+                o_
+            });
+            o_.add(60i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![24i32, 323i32]));
+                o_
+            });
+            o_.add(61i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(62i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![24i32, 31i32, 153i32, 323i32]));
+                o_
+            });
+            o_.add(63i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(64i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(65i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(66i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![24i32, 31i32, 153i32, 323i32]));
+                o_
+            });
+            o_.add(67i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(68i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(69i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(70i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 39i32, 70i32, 395i32, 323i32]));
+                o_
+            });
+            o_.add(71i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(72i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(73i32, Default::default());
+            o_.add(74i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(75i32, Default::default());
+            o_.add(76i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(77i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(78i32, Default::default());
+            o_.add(79i32, Default::default());
+            o_.add(80i32, Default::default());
+            o_.add(81i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(82i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(83i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(84i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(85i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(690i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(86i32, Default::default());
+            o_.add(87i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(88i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(89i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(90i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(91i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(92i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(93i32, Default::default());
+            o_.add(94i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(95i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(96i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(97i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(98i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(99i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(100i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(101i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![39i32, 31i32]));
+                o_
+            });
+            o_.add(102i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(103i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(104i32, Default::default());
+            o_.add(105i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(106i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(107i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(108i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(109i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(110i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(111i32, Default::default());
+            o_.add(112i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(666i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(113i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(114i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(115i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(116i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(117i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(118i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(119i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(120i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(121i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(122i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(123i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(124i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(125i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(126i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(127i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32, 169i32, 337i32, 344i32]));
+                o_
+            });
+            o_.add(128i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(129i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(130i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(131i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(132i32, Default::default());
+            o_.add(133i32, Default::default());
+            o_.add(134i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(135i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(136i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(137i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(138i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(139i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(140i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 323i32]));
+                o_
+            });
+            o_.add(141i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 70i32, 395i32]));
+                o_
+            });
+            o_.add(142i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(143i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(144i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(145i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(146i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(147i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(148i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(149i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(150i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(151i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![24i32, 323i32]));
+                o_
+            });
+            o_.add(152i32, Default::default());
+            o_.add(153i32, Default::default());
+            o_.add(154i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(155i32, Default::default());
+            o_.add(156i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![24i32, 31i32, 153i32, 323i32]));
+                o_
+            });
+            o_.add(157i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(158i32, Default::default());
+            o_.add(159i32, Default::default());
+            o_.add(160i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(161i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(162i32, Default::default());
+            o_.add(163i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(164i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(165i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(166i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(167i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(168i32, Default::default());
+            o_.add(169i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(170i32, Default::default());
+            o_.add(171i32, Default::default());
+            o_.add(172i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(173i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(174i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(175i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(176i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(177i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(178i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(179i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(180i32, Default::default());
+            o_.add(181i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(182i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(183i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(184i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(185i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(186i32, Default::default());
+            o_.add(187i32, Default::default());
+            o_.add(188i32, Default::default());
+            o_.add(189i32, Default::default());
+            o_.add(190i32, Default::default());
+            o_.add(191i32, Default::default());
+            o_.add(192i32, Default::default());
+            o_.add(193i32, Default::default());
+            o_.add(194i32, Default::default());
+            o_.add(195i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(196i32, Default::default());
+            o_.add(197i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(198i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(199i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(200i32, Default::default());
+            o_.add(201i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(202i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(203i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(204i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(205i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(206i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(207i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(208i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(209i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(210i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(211i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(212i32, Default::default());
+            o_.add(213i32, Default::default());
+            o_.add(214i32, Default::default());
+            o_.add(215i32, Default::default());
+            o_.add(216i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(217i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(218i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(219i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(220i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(221i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(222i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(223i32, Default::default());
+            o_.add(224i32, Default::default());
+            o_.add(225i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(226i32, Default::default());
+            o_.add(227i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(228i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(229i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(230i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(231i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(232i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(233i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(234i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(235i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(236i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(237i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(238i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(239i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(240i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(241i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(242i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(243i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(244i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(245i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(246i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(247i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(248i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(249i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(250i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(251i32, Default::default());
+            o_.add(252i32, Default::default());
+            o_.add(253i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(254i32, Default::default());
+            o_.add(255i32, Default::default());
+            o_.add(256i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(257i32, Default::default());
+            o_.add(258i32, Default::default());
+            o_.add(259i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(260i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(261i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(262i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(263i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(264i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(265i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(266i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(267i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(268i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 69i32]));
+                o_
+            });
+            o_.add(269i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(270i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(271i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(272i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(273i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(274i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(275i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(276i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(277i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 323i32]));
+                o_
+            });
+            o_.add(278i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 323i32]));
+                o_
+            });
+            o_.add(279i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 323i32]));
+                o_
+            });
+            o_.add(280i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 323i32]));
+                o_
+            });
+            o_.add(281i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(282i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(283i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(284i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(285i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(286i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(287i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(288i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(289i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(290i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32, 69i32]));
+                o_
+            });
+            o_.add(291i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(292i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(293i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(294i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(295i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(296i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(297i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(298i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(671i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(672i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(673i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(674i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(675i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(299i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(300i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(301i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(302i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(303i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(304i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(305i32, Default::default());
+            o_.add(306i32, Default::default());
+            o_.add(307i32, Default::default());
+            o_.add(308i32, Default::default());
+            o_.add(309i32, Default::default());
+            o_.add(310i32, Default::default());
+            o_.add(311i32, Default::default());
+            o_.add(312i32, Default::default());
+            o_.add(313i32, Default::default());
+            o_.add(314i32, Default::default());
+            o_.add(315i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(316i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to
+                    .set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 39i32, 44i32, 69i32, 70i32, 395i32, 153i32, 189i32, 203i32, 204i32, 323i32, 324i32]));
+                o_
+            });
+            o_.add(317i32, Default::default());
+            o_.add(318i32, Default::default());
+            o_.add(319i32, Default::default());
+            o_.add(320i32, Default::default());
+            o_.add(321i32, Default::default());
+            o_.add(322i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(323i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(324i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(325i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(326i32, Default::default());
+            o_.add(327i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(328i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(329i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 323i32]));
+                o_
+            });
+            o_.add(330i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(331i32, Default::default());
+            o_.add(332i32, Default::default());
+            o_.add(333i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(334i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(335i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(336i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(337i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(338i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(339i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(340i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(341i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(342i32, Default::default());
+            o_.add(343i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(344i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(345i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(346i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(347i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(348i32, Default::default());
+            o_.add(349i32, Default::default());
+            o_.add(350i32, Default::default());
+            o_.add(351i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(352i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32, 44i32, 324i32]));
+                o_
+            });
+            o_.add(353i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(354i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(355i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(356i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(357i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(358i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(359i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(360i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(361i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(362i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(363i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(364i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(365i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(366i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(367i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(368i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(369i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(370i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(371i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(372i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(373i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(374i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(375i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(376i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(377i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(378i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(379i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(380i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(381i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(382i32, Default::default());
+            o_.add(383i32, Default::default());
+            o_.add(384i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(385i32, Default::default());
+            o_.add(386i32, Default::default());
+            o_.add(387i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(388i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(389i32, Default::default());
+            o_.add(390i32, Default::default());
+            o_.add(391i32, Default::default());
+            o_.add(392i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(393i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(394i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(395i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(396i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(397i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(398i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(399i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(400i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(401i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(402i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(403i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(404i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(405i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(406i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(407i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(408i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(409i32, Default::default());
+            o_.add(410i32, Default::default());
+            o_.add(411i32, Default::default());
+            o_.add(412i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(413i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(414i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(415i32, Default::default());
+            o_.add(416i32, Default::default());
+            o_.add(417i32, Default::default());
+            o_.add(418i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(419i32, Default::default());
+            o_.add(420i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(421i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(422i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(423i32, Default::default());
+            o_.add(424i32, Default::default());
+            o_.add(425i32, Default::default());
+            o_.add(426i32, Default::default());
+            o_.add(427i32, Default::default());
+            o_.add(428i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(429i32, Default::default());
+            o_.add(430i32, Default::default());
+            o_.add(431i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![44i32, 324i32]));
+                o_
+            });
+            o_.add(432i32, Default::default());
+            o_.add(433i32, Default::default());
+            o_.add(434i32, Default::default());
+            o_.add(435i32, Default::default());
+            o_.add(436i32, Default::default());
+            o_.add(437i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(438i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(439i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(440i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(441i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(442i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(443i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(444i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(445i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(446i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(447i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(448i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(449i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(450i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(451i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(452i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(453i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(454i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(455i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(456i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(457i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(458i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(459i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(460i32, Default::default());
+            o_.add(461i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(462i32, Default::default());
+            o_.add(463i32, Default::default());
+            o_.add(464i32, Default::default());
+            o_.add(465i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(466i32, Default::default());
+            o_.add(467i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(468i32, Default::default());
+            o_.add(469i32, Default::default());
+            o_.add(470i32, Default::default());
+            o_.add(471i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32, 153i32]));
+                o_
+            });
+            o_.add(472i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32, 153i32]));
+                o_
+            });
+            o_.add(473i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(474i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(475i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(476i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(477i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(478i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(479i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(480i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(481i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(482i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(483i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(484i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(485i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(486i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(487i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(488i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(489i32, Default::default());
+            o_.add(490i32, Default::default());
+            o_.add(491i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(492i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(493i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(494i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(495i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(496i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(497i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(498i32, Default::default());
+            o_.add(499i32, Default::default());
+            o_.add(500i32, Default::default());
+            o_.add(501i32, Default::default());
+            o_.add(502i32, Default::default());
+            o_.add(503i32, Default::default());
+            o_.add(504i32, Default::default());
+            o_.add(505i32, Default::default());
+            o_.add(506i32, Default::default());
+            o_.add(507i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(508i32, Default::default());
+            o_.add(509i32, Default::default());
+            o_.add(510i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(511i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(512i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(513i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(514i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(515i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(516i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(517i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(518i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(519i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(520i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(521i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to
+                    .set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 39i32, 44i32, 69i32, 70i32, 395i32, 153i32, 189i32, 203i32, 204i32, 323i32, 324i32]));
+                o_
+            });
+            o_.add(522i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(523i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(524i32, Default::default());
+            o_.add(525i32, Default::default());
+            o_.add(526i32, Default::default());
+            o_.add(527i32, Default::default());
+            o_.add(528i32, Default::default());
+            o_.add(529i32, Default::default());
+            o_.add(530i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(531i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(532i32, Default::default());
+            o_.add(533i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to
+                    .set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 39i32, 44i32, 69i32, 70i32, 395i32, 153i32, 189i32, 203i32, 204i32, 323i32, 324i32]));
+                o_
+            });
+            o_.add(534i32, Default::default());
+            o_.add(535i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(536i32, Default::default());
+            o_.add(537i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(538i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(539i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(540i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(541i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(542i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(543i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(544i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(545i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(546i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(547i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(548i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(549i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(550i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(551i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(552i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(553i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(554i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(555i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(556i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(557i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(558i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(559i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(560i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(561i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(562i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(563i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(564i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(565i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(566i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(567i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(568i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(569i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(570i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(571i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(572i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(573i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(574i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(575i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(576i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(577i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(578i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(579i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(580i32, Default::default());
+            o_.add(581i32, Default::default());
+            o_.add(582i32, Default::default());
+            o_.add(583i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(584i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(585i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(586i32, Default::default());
+            o_.add(587i32, Default::default());
+            o_.add(588i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(589i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(590i32, Default::default());
+            o_.add(591i32, Default::default());
+            o_.add(592i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(593i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(594i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(595i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(596i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(597i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(598i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(599i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(600i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(601i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(602i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(603i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(604i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(605i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(606i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(607i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(608i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(609i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(610i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(611i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(689i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(612i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(613i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(614i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(615i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(616i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(617i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(618i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(619i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(620i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(621i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(622i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(623i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(624i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(625i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(626i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(627i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(628i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(629i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 44i32, 323i32, 324i32]));
+                o_
+            });
+            o_.add(630i32, Default::default());
+            o_.add(631i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 24i32, 31i32, 323i32]));
+                o_
+            });
+            o_.add(632i32, Default::default());
+            o_.add(633i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(634i32, Default::default());
+            o_.add(635i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32]));
+                o_
+            });
+            o_.add(636i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(637i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(638i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(639i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(640i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(641i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(642i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(643i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(644i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(645i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(646i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(647i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(648i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(649i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(650i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(651i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(652i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(653i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(654i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(655i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(656i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(657i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(658i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(659i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(660i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(661i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(662i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_
+            });
+            o_.add(663i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(668i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(669i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(670i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(678i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(679i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(680i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(681i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(682i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(683i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(684i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(677i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(685i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(686i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(687i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.immune_to_all_buffs_that_are_not_whips.set(true);
+                o_.immune_to_whips.set(true);
+                o_
+            });
+            o_.add(688i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(692i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(693i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(694i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![20i32, 31i32]));
+                o_
+            });
+            o_.add(695i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_.add(696i32, {
+                let mut o_ = Ref::new(npc_debuff_immunity_data::Object::default());
+                o_.specifically_immune_to.set(Arr::<i32>::from_vec(vec![31i32]));
+                o_
+            });
+            o_
+        })
+    });
+    g.starting("Terraria.ID.NPCID+Sets.NormalGoldCritterBestiaryPriority", || {
+        g.npcid_sets.normal_gold_critter_bestiary_priority.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(46i32);
+            o_.add(540i32);
+            o_.add(614i32);
+            o_.add(303i32);
+            o_.add(337i32);
+            o_.add(443i32);
+            o_.add(74i32);
+            o_.add(297i32);
+            o_.add(298i32);
+            o_.add(671i32);
+            o_.add(672i32);
+            o_.add(673i32);
+            o_.add(674i32);
+            o_.add(675i32);
+            o_.add(442i32);
+            o_.add(55i32);
+            o_.add(230i32);
+            o_.add(592i32);
+            o_.add(593i32);
+            o_.add(299i32);
+            o_.add(538i32);
+            o_.add(539i32);
+            o_.add(300i32);
+            o_.add(447i32);
+            o_.add(361i32);
+            o_.add(445i32);
+            o_.add(377i32);
+            o_.add(446i32);
+            o_.add(356i32);
+            o_.add(444i32);
+            o_.add(357i32);
+            o_.add(448i32);
+            o_.add(595i32);
+            o_.add(596i32);
+            o_.add(597i32);
+            o_.add(598i32);
+            o_.add(599i32);
+            o_.add(600i32);
+            o_.add(601i32);
+            o_.add(626i32);
+            o_.add(627i32);
+            o_.add(612i32);
+            o_.add(613i32);
+            o_.add(604i32);
+            o_.add(605i32);
+            o_.add(669i32);
+            o_.add(677i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.NPCID+Sets.BossBestiaryPriority", || {
+        g.npcid_sets.boss_bestiary_priority.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(664i32);
+            o_.add(4i32);
+            o_.add(5i32);
+            o_.add(50i32);
+            o_.add(535i32);
+            o_.add(13i32);
+            o_.add(14i32);
+            o_.add(15i32);
+            o_.add(266i32);
+            o_.add(267i32);
+            o_.add(668i32);
+            o_.add(35i32);
+            o_.add(36i32);
+            o_.add(222i32);
+            o_.add(113i32);
+            o_.add(114i32);
+            o_.add(117i32);
+            o_.add(115i32);
+            o_.add(116i32);
+            o_.add(657i32);
+            o_.add(658i32);
+            o_.add(659i32);
+            o_.add(660i32);
+            o_.add(125i32);
+            o_.add(126i32);
+            o_.add(134i32);
+            o_.add(135i32);
+            o_.add(136i32);
+            o_.add(139i32);
+            o_.add(127i32);
+            o_.add(128i32);
+            o_.add(131i32);
+            o_.add(129i32);
+            o_.add(130i32);
+            o_.add(262i32);
+            o_.add(263i32);
+            o_.add(264i32);
+            o_.add(636i32);
+            o_.add(245i32);
+            o_.add(246i32);
+            o_.add(249i32);
+            o_.add(247i32);
+            o_.add(248i32);
+            o_.add(370i32);
+            o_.add(372i32);
+            o_.add(373i32);
+            o_.add(439i32);
+            o_.add(438i32);
+            o_.add(379i32);
+            o_.add(380i32);
+            o_.add(440i32);
+            o_.add(521i32);
+            o_.add(454i32);
+            o_.add(507i32);
+            o_.add(517i32);
+            o_.add(422i32);
+            o_.add(493i32);
+            o_.add(398i32);
+            o_.add(396i32);
+            o_.add(397i32);
+            o_.add(400i32);
+            o_.add(401i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.NPCID+Sets.TownNPCBestiaryPriority", || {
+        g.npcid_sets.town_npc_bestiary_priority.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(22i32);
+            o_.add(17i32);
+            o_.add(18i32);
+            o_.add(38i32);
+            o_.add(369i32);
+            o_.add(20i32);
+            o_.add(19i32);
+            o_.add(207i32);
+            o_.add(227i32);
+            o_.add(353i32);
+            o_.add(633i32);
+            o_.add(550i32);
+            o_.add(588i32);
+            o_.add(107i32);
+            o_.add(228i32);
+            o_.add(124i32);
+            o_.add(54i32);
+            o_.add(108i32);
+            o_.add(178i32);
+            o_.add(229i32);
+            o_.add(160i32);
+            o_.add(441i32);
+            o_.add(209i32);
+            o_.add(208i32);
+            o_.add(663i32);
+            o_.add(142i32);
+            o_.add(637i32);
+            o_.add(638i32);
+            o_.add(656i32);
+            o_.add(670i32);
+            o_.add(678i32);
+            o_.add(679i32);
+            o_.add(680i32);
+            o_.add(681i32);
+            o_.add(682i32);
+            o_.add(683i32);
+            o_.add(684i32);
+            o_.add(368i32);
+            o_.add(453i32);
+            o_.add(37i32);
+            o_.add(687i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.NPCID+Sets.SpawnOnPlayerCanSpawnInMidairOnSkyblock", || {
+        g.npcid_sets.spawn_on_player_can_spawn_in_midair_on_skyblock.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![4i32, 266i32, 222i32, 125i32, 126i32, 127i32, 262i32, 551i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.DontDropDungeonKeysOrSouls", || {
+        g.npcid_sets.dont_drop_dungeon_keys_or_souls.set(set_factory::create_bool_set_i32s(g, &g.npcid_sets.factory.get(), Arr::<i32>::from_vec(vec![23i32])))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.DontDoHardmodeScaling", || {
+        g.npcid_sets.dont_do_hardmode_scaling.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                5i32, 13i32, 14i32, 15i32, 267i32, 113i32, 114i32, 115i32, 116i32, 117i32, 118i32, 119i32, 658i32, 659i32, 660i32, 400i32, 522i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ReflectStarShotsInForTheWorthy", || {
+        g.npcid_sets.reflect_star_shots_in_for_the_worthy.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                4i32, 5i32, 13i32, 14i32, 15i32, 266i32, 267i32, 35i32, 36i32, 113i32, 114i32, 115i32, 116i32, 117i32, 118i32, 119i32, 125i32, 126i32, 134i32,
+                135i32, 136i32, 139i32, 127i32, 128i32, 131i32, 129i32, 130i32, 262i32, 263i32, 264i32, 245i32, 247i32, 248i32, 246i32, 249i32, 398i32, 400i32,
+                397i32, 396i32, 401i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.IsTownPet", || {
+        g.npcid_sets.is_town_pet.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![637i32, 638i32, 656i32, 670i32, 678i32, 679i32, 680i32, 681i32, 682i32, 683i32, 684i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.IsTownSlime", || {
+        g.npcid_sets.is_town_slime.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![670i32, 678i32, 679i32, 680i32, 681i32, 682i32, 683i32, 684i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.CanConvertIntoCopperSlimeTownNPC", || {
+        g.npcid_sets.can_convert_into_copper_slime_town_npc.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![1i32, 302i32, 335i32, 336i32, 333i32, 334i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.GoldCrittersCollection", || {
+        g.npcid_sets.gold_critters_collection.set({
+            let mut o_ = List::<i32>::new();
+            o_.add(443i32);
+            o_.add(442i32);
+            o_.add(592i32);
+            o_.add(593i32);
+            o_.add(444i32);
+            o_.add(601i32);
+            o_.add(445i32);
+            o_.add(446i32);
+            o_.add(605i32);
+            o_.add(447i32);
+            o_.add(627i32);
+            o_.add(613i32);
+            o_.add(448i32);
+            o_.add(539i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.NPCID+Sets.IsGoldCritter", || {
+        g.npcid_sets.is_gold_critter.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![442i32, 443i32, 444i32, 445i32, 446i32, 447i32, 448i32, 539i32, 592i32, 593i32, 601i32, 605i32, 613i32, 627i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ZappingJellyfish", || {
+        g.npcid_sets.zapping_jellyfish.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![63i32, 64i32, 103i32, 242i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.HunterPotionFriendlyOverride", || {
+        g.npcid_sets.hunter_potion_friendly_override.set(crate::given::custom_set(
+            &g.npcid_sets.factory.get(),
+            Default::default(),
+            vec![((689i16) as usize, Some(false))],
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.CantTakeLunchMoney", || {
+        g.npcid_sets.cant_take_lunch_money.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                394i32, 393i32, 392i32, 690i32, 492i32, 491i32, 662i32, 384i32, 478i32, 535i32, 658i32, 659i32, 660i32, 128i32, 131i32, 129i32, 130i32, 139i32,
+                267i32, 247i32, 248i32, 246i32, 249i32, 245i32, 409i32, 410i32, 397i32, 396i32, 401i32, 400i32, 440i32, 68i32, 534i32, 316i32, 259i32, 260i32,
+                43i32, 175i32, 101i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.RespawnEnemyID", || {
+        g.npcid_sets.respawn_enemy_id.set({
+            let mut o_ = Map::<i32, i32>::new();
+            o_.add(492i32, 0i32);
+            o_.add(491i32, 0i32);
+            o_.add(394i32, 0i32);
+            o_.add(393i32, 0i32);
+            o_.add(392i32, 0i32);
+            o_.add(13i32, 0i32);
+            o_.add(14i32, 0i32);
+            o_.add(15i32, 0i32);
+            o_.add(412i32, 0i32);
+            o_.add(413i32, 0i32);
+            o_.add(414i32, 0i32);
+            o_.add(134i32, 0i32);
+            o_.add(135i32, 0i32);
+            o_.add(136i32, 0i32);
+            o_.add(454i32, 0i32);
+            o_.add(455i32, 0i32);
+            o_.add(456i32, 0i32);
+            o_.add(457i32, 0i32);
+            o_.add(458i32, 0i32);
+            o_.add(459i32, 0i32);
+            o_.add(8i32, 7i32);
+            o_.add(9i32, 7i32);
+            o_.add(11i32, 10i32);
+            o_.add(12i32, 10i32);
+            o_.add(40i32, 39i32);
+            o_.add(41i32, 39i32);
+            o_.add(96i32, 95i32);
+            o_.add(97i32, 95i32);
+            o_.add(99i32, 98i32);
+            o_.add(100i32, 98i32);
+            o_.add(88i32, 87i32);
+            o_.add(89i32, 87i32);
+            o_.add(90i32, 87i32);
+            o_.add(91i32, 87i32);
+            o_.add(92i32, 87i32);
+            o_.add(118i32, 117i32);
+            o_.add(119i32, 117i32);
+            o_.add(514i32, 513i32);
+            o_.add(515i32, 513i32);
+            o_.add(511i32, 510i32);
+            o_.add(512i32, 510i32);
+            o_.add(622i32, 621i32);
+            o_.add(623i32, 621i32);
+            o_
+        })
+    });
+    g.starting("Terraria.ID.NPCID+Sets.NPCPortraitsCloseUpOffsets", || {
+        g.npcid_sets.npc_portraits_close_up_offsets.set({
+            let mut o_ = Map::<i32, Vector2>::new();
+            o_.add(17i32, Vector2::new_f32_f32(6.0f32, 0.0f32));
+            o_.add(18i32, Vector2::new_f32_f32((-6.0f32), 0.0f32));
+            o_.add(19i32, Vector2::new_f32_f32(0.0f32, 0.0f32));
+            o_.add(20i32, Vector2::new_f32_f32(0.0f32, 0.0f32));
+            o_.add(22i32, Vector2::new_f32_f32(0.0f32, 0.0f32));
+            o_.add(38i32, Vector2::new_f32_f32(0.0f32, (-6.0f32)));
+            o_.add(54i32, Vector2::new_f32_f32(6.0f32, 0.0f32));
+            o_.add(37i32, Vector2::new_f32_f32(0.0f32, 0.0f32));
+            o_.add(107i32, Vector2::new_f32_f32(0.0f32, 0.0f32));
+            o_.add(108i32, Vector2::new_f32_f32(6.0f32, 4.0f32));
+            o_.add(124i32, Vector2::new_f32_f32((-6.0f32), 4.0f32));
+            o_.add(142i32, Vector2::new_f32_f32(3.0f32, 6.0f32));
+            o_.add(160i32, Vector2::new_f32_f32((-6.0f32), 18.0f32));
+            o_.add(178i32, Vector2::new_f32_f32((-6.0f32), 12.0f32));
+            o_.add(207i32, Vector2::new_f32_f32(0.0f32, 0.0f32));
+            o_.add(208i32, Vector2::new_f32_f32((-12.0f32), 0.0f32));
+            o_.add(209i32, Vector2::new_f32_f32(0.0f32, 6.0f32));
+            o_.add(227i32, Vector2::new_f32_f32((-3.0f32), 0.0f32));
+            o_.add(228i32, Vector2::new_f32_f32(9.0f32, 6.0f32));
+            o_.add(229i32, Vector2::new_f32_f32(0.0f32, 0.0f32));
+            o_.add(353i32, Vector2::new_f32_f32((-6.0f32), 6.0f32));
+            o_.add(368i32, Vector2::new_f32_f32(0.0f32, 6.0f32));
+            o_.add(369i32, Vector2::new_f32_f32((-6.0f32), (-6.0f32)));
+            o_.add(441i32, Vector2::new_f32_f32((-9.0f32), 0.0f32));
+            o_.add(453i32, Vector2::new_f32_f32((-12.0f32), 0.0f32));
+            o_.add(550i32, Vector2::new_f32_f32(15.0f32, 12.0f32));
+            o_.add(588i32, Vector2::new_f32_f32(3.0f32, 0.0f32));
+            o_.add(633i32, Vector2::new_f32_f32((-3.0f32), 0.0f32));
+            o_.add(663i32, Vector2::new_f32_f32(0.0f32, (-6.0f32)));
+            o_.add(637i32, Vector2::new_f32_f32((-15.0f32), 8.0f32));
+            o_.add(638i32, Vector2::new_f32_f32((-24.0f32), 12.0f32));
+            o_.add(656i32, Vector2::new_f32_f32(0.0f32, 0.0f32));
+            o_.add(684i32, Vector2::new_f32_f32((-3.0f32), 2.0f32));
+            o_.add(670i32, Vector2::new_f32_f32(0.0f32, 2.0f32));
+            o_.add(678i32, Vector2::new_f32_f32((-3.0f32), 2.0f32));
+            o_.add(679i32, Vector2::new_f32_f32(0.0f32, 2.0f32));
+            o_.add(680i32, Vector2::new_f32_f32((-6.0f32), 2.0f32));
+            o_.add(681i32, Vector2::new_f32_f32(0.0f32, 2.0f32));
+            o_.add(683i32, Vector2::new_f32_f32((-6.0f32), 2.0f32));
+            o_.add(682i32, Vector2::new_f32_f32((-3.0f32), 2.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.ID.NPCID+Sets.NPCPortraitsFullBodyRetroOffsets", || {
+        g.npcid_sets.npc_portraits_full_body_retro_offsets.set({
+            let mut o_ = Map::<i32, Vector2>::new();
+            o_.add(18i32, Vector2::new_f32_f32((-3.0f32), 0.0f32));
+            o_.add(20i32, Vector2::new_f32_f32((-4.0f32), 0.0f32));
+            o_.add(124i32, Vector2::new_f32_f32((-6.0f32), 2.0f32));
+            o_.add(178i32, Vector2::new_f32_f32((-4.0f32), 0.0f32));
+            o_.add(208i32, Vector2::new_f32_f32((-4.0f32), 0.0f32));
+            o_.add(227i32, Vector2::new_f32_f32(6.0f32, 0.0f32));
+            o_.add(353i32, Vector2::new_f32_f32((-4.0f32), 0.0f32));
+            o_.add(369i32, Vector2::new_f32_f32((-4.0f32), 0.0f32));
+            o_.add(441i32, Vector2::new_f32_f32((-10.0f32), 0.0f32));
+            o_.add(588i32, Vector2::new_f32_f32((-2.0f32), 0.0f32));
+            o_.add(633i32, Vector2::new_f32_f32((-6.0f32), 0.0f32));
+            o_.add(637i32, Vector2::new_f32_f32((-8.0f32), 0.0f32));
+            o_.add(638i32, Vector2::new_f32_f32((-8.0f32), 0.0f32));
+            o_.add(684i32, Vector2::new_f32_f32((-12.0f32), 0.0f32));
+            o_.add(670i32, Vector2::new_f32_f32((-6.0f32), 0.0f32));
+            o_.add(678i32, Vector2::new_f32_f32((-8.0f32), 0.0f32));
+            o_.add(679i32, Vector2::new_f32_f32((-6.0f32), 0.0f32));
+            o_.add(680i32, Vector2::new_f32_f32((-10.0f32), 0.0f32));
+            o_.add(681i32, Vector2::new_f32_f32((-6.0f32), 0.0f32));
+            o_.add(683i32, Vector2::new_f32_f32((-6.0f32), 0.0f32));
+            o_.add(682i32, Vector2::new_f32_f32((-6.0f32), 0.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.ID.NPCID+Sets.TrailingMode", || {
+        g.npcid_sets.trailing_mode.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                439i32, 0i32, 440i32, 0i32, 370i32, 1i32, 372i32, 1i32, 373i32, 1i32, 396i32, 1i32, 400i32, 1i32, 401i32, 1i32, 473i32, 2i32, 474i32, 2i32,
+                475i32, 2i32, 476i32, 2i32, 4i32, 3i32, 471i32, 3i32, 477i32, 3i32, 479i32, 3i32, 120i32, 4i32, 137i32, 4i32, 138i32, 4i32, 94i32, 5i32,
+                125i32, 6i32, 126i32, 6i32, 127i32, 6i32, 128i32, 6i32, 129i32, 6i32, 130i32, 6i32, 131i32, 6i32, 139i32, 6i32, 140i32, 6i32, 407i32, 6i32,
+                420i32, 6i32, 425i32, 6i32, 427i32, 6i32, 426i32, 6i32, 581i32, 6i32, 516i32, 6i32, 542i32, 6i32, 543i32, 6i32, 544i32, 6i32, 545i32, 6i32,
+                402i32, 7i32, 417i32, 7i32, 419i32, 7i32, 418i32, 7i32, 574i32, 7i32, 575i32, 7i32, 519i32, 7i32, 521i32, 7i32, 522i32, 7i32, 546i32, 7i32,
+                558i32, 7i32, 559i32, 7i32, 560i32, 7i32, 551i32, 7i32, 620i32, 7i32, 657i32, 6i32, 636i32, 7i32, 677i32, 7i32, 685i32, 7i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.IsDragonfly", || {
+        g.npcid_sets.is_dragonfly.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![595i32, 596i32, 597i32, 598i32, 599i32, 600i32, 601i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.BelongsToInvasionOldOnesArmy", || {
+        g.npcid_sets.belongs_to_invasion_old_ones_army.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                552i32, 553i32, 554i32, 561i32, 562i32, 563i32, 555i32, 556i32, 557i32, 558i32, 559i32, 560i32, 576i32, 577i32, 568i32, 569i32, 566i32, 567i32,
+                570i32, 571i32, 572i32, 573i32, 548i32, 549i32, 564i32, 565i32, 574i32, 575i32, 551i32, 578i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.TeleportationImmune", || {
+        g.npcid_sets.teleportation_immune.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                552i32, 553i32, 554i32, 561i32, 562i32, 563i32, 555i32, 556i32, 557i32, 558i32, 559i32, 560i32, 576i32, 577i32, 568i32, 569i32, 566i32, 567i32,
+                570i32, 571i32, 572i32, 573i32, 548i32, 549i32, 564i32, 565i32, 574i32, 575i32, 551i32, 578i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.UsesNewTargeting", || {
+        g.npcid_sets.uses_new_targeting.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                547i32, 552i32, 553i32, 554i32, 561i32, 562i32, 563i32, 555i32, 556i32, 557i32, 558i32, 559i32, 560i32, 576i32, 577i32, 568i32, 569i32, 566i32,
+                567i32, 570i32, 571i32, 572i32, 573i32, 564i32, 565i32, 574i32, 575i32, 551i32, 578i32, 210i32, 211i32, 620i32, 668i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.BirdThatCanPoop", || {
+        g.npcid_sets.bird_that_can_poop.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![74i32, 297i32, 298i32, 442i32, 363i32, 365i32, 603i32, 609i32, 671i32, 672i32, 673i32, 674i32, 675i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.CritterThatCanTurnOnPlayers", || {
+        g.npcid_sets.critter_that_can_turn_on_players.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![645i32, 639i32, 644i32, 642i32, 643i32, 641i32, 640i32, 299i32, 539i32, 538i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.TakesDamageFromHostilesWithoutBeingFriendly", || {
+        g.npcid_sets.takes_damage_from_hostiles_without_being_friendly.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                46i32, 55i32, 74i32, 148i32, 149i32, 230i32, 297i32, 298i32, 299i32, 303i32, 355i32, 356i32, 358i32, 359i32, 360i32, 361i32, 362i32, 363i32,
+                364i32, 365i32, 366i32, 367i32, 377i32, 357i32, 374i32, 442i32, 443i32, 444i32, 445i32, 446i32, 448i32, 538i32, 539i32, 337i32, 540i32, 484i32,
+                485i32, 486i32, 487i32, 592i32, 593i32, 595i32, 596i32, 597i32, 598i32, 599i32, 600i32, 601i32, 602i32, 603i32, 604i32, 605i32, 606i32, 607i32,
+                608i32, 609i32, 611i32, 689i32, 612i32, 613i32, 614i32, 615i32, 616i32, 617i32, 625i32, 626i32, 627i32, 639i32, 640i32, 641i32, 642i32, 643i32,
+                644i32, 645i32, 646i32, 647i32, 648i32, 649i32, 650i32, 651i32, 652i32, 653i32, 654i32, 655i32, 583i32, 584i32, 585i32, 669i32, 671i32, 672i32,
+                673i32, 674i32, 675i32, 677i32, 687i32, 688i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.AllNPCs", || {
+        g.npcid_sets.all_np_cs.set(set_factory::create_bool_set_bool_i32s(g, &g.npcid_sets.factory.get(), true, Arr::<i32>::from_vec(vec![])))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.HurtingBees", || {
+        g.npcid_sets.hurting_bees.set(set_factory::create_bool_set_i32s(g, &g.npcid_sets.factory.get(), Arr::<i32>::from_vec(vec![210i32, 211i32])))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.CanBeHurtByBees", || {
+        g.npcid_sets.can_be_hurt_by_bees.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![210i32, 211i32, 222i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.BoundTownNPCs", || {
+        g.npcid_sets.bound_town_np_cs.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![105i32, 123i32, 106i32, 685i32, 686i32, 687i32, 354i32, 376i32, 579i32, 589i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ConveyorBeltCollision", || {
+        g.npcid_sets.conveyor_belt_collision.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                624i32, 85i32, 629i32, 195i32, 1i32, 147i32, 184i32, 537i32, 204i32, 16i32, 59i32, 71i32, 535i32, 225i32, 676i32, 303i32, 335i32, 336i32,
+                333i32, 334i32, 667i32, 141i32, 81i32, 121i32, 183i32, 138i32, 244i32, 304i32, 105i32, 123i32, 685i32, 686i32, 687i32, 106i32, 354i32, 376i32,
+                579i32, 589i32, 37i32, 695i32, 696i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.SlimeCanContainItems", || {
+        g.npcid_sets.slime_can_contain_items.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![1i32, 59i32, 147i32, 184i32, 537i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.FighterUsesDD2PortalAppearEffect", || {
+        g.npcid_sets.fighter_uses_dd2_portal_appear_effect.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                552i32, 553i32, 554i32, 561i32, 562i32, 563i32, 555i32, 556i32, 557i32, 576i32, 577i32, 568i32, 569i32, 570i32, 571i32, 572i32, 573i32, 564i32,
+                565i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.StatueSpawnedDropRarity", || {
+        g.npcid_sets.statue_spawned_drop_rarity.set(crate::given::custom_set(
+            &g.npcid_sets.factory.get(),
+            (-1.0f32),
+            vec![
+                ((480i16) as usize, 0.05f32),
+                ((82i16) as usize, 0.05f32),
+                ((86i16) as usize, 0.05f32),
+                ((48i16) as usize, 0.05f32),
+                ((490i16) as usize, 0.05f32),
+                ((489i16) as usize, 0.05f32),
+                ((170i16) as usize, 0.05f32),
+                ((180i16) as usize, 0.05f32),
+                ((171i16) as usize, 0.05f32),
+                ((167i16) as usize, 0.25f32),
+                ((73i16) as usize, 0.01f32),
+                ((24i16) as usize, 0.05f32),
+                ((481i16) as usize, 0.05f32),
+                ((42i16) as usize, 0.05f32),
+                ((6i16) as usize, 0.05f32),
+                ((2i16) as usize, 0.05f32),
+                ((49i16) as usize, 0.2f32),
+                ((3i16) as usize, 0.2f32),
+                ((58i16) as usize, 0.2f32),
+                ((21i16) as usize, 0.2f32),
+                ((65i16) as usize, 0.2f32),
+                ((449i16) as usize, 0.2f32),
+                ((482i16) as usize, 0.2f32),
+                ((103i16) as usize, 0.2f32),
+                ((64i16) as usize, 0.2f32),
+                ((63i16) as usize, 0.2f32),
+                ((85i16) as usize, 0.0f32),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.NoEarlymodeLootWhenSpawnedFromStatue", || {
+        g.npcid_sets.no_earlymode_loot_when_spawned_from_statue.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![480i32, 82i32, 86i32, 170i32, 180i32, 171i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.NeedsExpertScaling", || {
+        g.npcid_sets.needs_expert_scaling.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![25i32, 30i32, 665i32, 33i32, 112i32, 666i32, 261i32, 265i32, 371i32, 516i32, 519i32, 397i32, 396i32, 398i32, 491i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ProjectileNPC", || {
+        g.npcid_sets.projectile_npc.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![25i32, 30i32, 665i32, 33i32, 112i32, 666i32, 261i32, 265i32, 371i32, 516i32, 519i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.SavesAndLoads", || {
+        g.npcid_sets.saves_and_loads.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![422i32, 507i32, 517i32, 493i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.TrailCacheLength", || {
+        g.npcid_sets.trail_cache_length.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            10i32,
+            Arr::<i32>::from_vec(vec![402i32, 36i32, 519i32, 20i32, 522i32, 20i32, 620i32, 20i32, 677i32, 60i32, 685i32, 10i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.SearchSpawnSlotsInReverse", || {
+        g.npcid_sets.search_spawn_slots_in_reverse.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![222i32, 245i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.CannotSpawnInSlot0", || {
+        g.npcid_sets.cannot_spawn_in_slot0.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                134i32, 135i32, 136i32, 7i32, 8i32, 9i32, 10i32, 11i32, 12i32, 13i32, 14i32, 15i32, 39i32, 40i32, 41i32, 87i32, 88i32, 89i32, 90i32, 91i32,
+                92i32, 95i32, 96i32, 97i32, 98i32, 99i32, 100i32, 117i32, 118i32, 119i32, 375i32, 402i32, 412i32, 413i32, 414i32, 454i32, 455i32, 456i32,
+                457i32, 458i32, 459i32, 510i32, 511i32, 512i32, 513i32, 514i32, 515i32, 621i32, 622i32, 623i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.SkipUpdateInUnsyncedTiles", || {
+        g.npcid_sets.skip_update_in_unsynced_tiles.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![
+                135i32, 136i32, 14i32, 15i32, 8i32, 9i32, 11i32, 12i32, 40i32, 41i32, 96i32, 97i32, 99i32, 100i32, 118i32, 119i32, 622i32, 623i32, 511i32,
+                512i32, 514i32, 515i32, 455i32, 456i32, 457i32, 458i32, 459i32, 89i32, 90i32, 91i32, 92i32, 413i32, 414i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.UsesMultiplayerProximitySyncing", || {
+        g.npcid_sets.uses_multiplayer_proximity_syncing.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![398i32, 397i32, 396i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.NoMultiplayerSmoothingByType", || {
+        g.npcid_sets.no_multiplayer_smoothing_by_type.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                50i32, 657i32, 120i32, 245i32, 247i32, 248i32, 246i32, 370i32, 222i32, 398i32, 397i32, 396i32, 400i32, 401i32, 668i32, 70i32, 690i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.NoMultiplayerSmoothingByAI", || {
+        g.npcid_sets.no_multiplayer_smoothing_by_ai.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![6i32, 8i32, 37i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.SyncAnchor", || {
+        g.npcid_sets.sync_anchor.set(crate::given::custom_set(
+            &g.npcid_sets.factory.get(),
+            Vector2::zero(),
+            vec![((50i16) as usize, Vector2::new_f32_f32(0.5f32, 1.0f32))],
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.MPAllowedEnemies", || {
+        g.npcid_sets.mp_allowed_enemies.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                4i32, 13i32, 50i32, 126i32, 125i32, 134i32, 127i32, 128i32, 131i32, 129i32, 130i32, 222i32, 245i32, 266i32, 370i32, 657i32, 668i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.TownCritter", || {
+        g.npcid_sets.town_critter.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                46i32, 148i32, 149i32, 230i32, 299i32, 300i32, 303i32, 337i32, 361i32, 362i32, 364i32, 366i32, 367i32, 443i32, 445i32, 447i32, 538i32, 539i32,
+                540i32, 583i32, 584i32, 585i32, 592i32, 593i32, 602i32, 607i32, 608i32, 610i32, 616i32, 617i32, 625i32, 626i32, 627i32, 639i32, 640i32, 641i32,
+                642i32, 643i32, 644i32, 645i32, 646i32, 647i32, 648i32, 649i32, 650i32, 651i32, 652i32, 687i32, 688i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.CountsAsCritter", || {
+        g.npcid_sets.counts_as_critter.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                46i32, 303i32, 337i32, 540i32, 443i32, 74i32, 297i32, 298i32, 442i32, 611i32, 689i32, 377i32, 446i32, 612i32, 613i32, 356i32, 444i32, 595i32,
+                596i32, 597i32, 598i32, 599i32, 600i32, 601i32, 604i32, 605i32, 357i32, 448i32, 374i32, 484i32, 355i32, 358i32, 606i32, 359i32, 360i32, 485i32,
+                486i32, 487i32, 148i32, 149i32, 55i32, 230i32, 592i32, 593i32, 299i32, 538i32, 539i32, 300i32, 447i32, 361i32, 445i32, 362i32, 363i32, 364i32,
+                365i32, 367i32, 366i32, 583i32, 584i32, 585i32, 602i32, 603i32, 607i32, 608i32, 609i32, 610i32, 616i32, 617i32, 625i32, 626i32, 627i32, 615i32,
+                639i32, 640i32, 641i32, 642i32, 643i32, 644i32, 645i32, 646i32, 647i32, 648i32, 649i32, 650i32, 651i32, 652i32, 653i32, 654i32, 655i32, 661i32,
+                669i32, 671i32, 672i32, 673i32, 674i32, 675i32, 677i32, 687i32, 688i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.HasNoPartyText", || {
+        g.npcid_sets.has_no_party_text.set(set_factory::create_bool_set_i32s(g, &g.npcid_sets.factory.get(), Arr::<i32>::from_vec(vec![441i32, 453i32])))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.HatOffsetY", || {
+        g.npcid_sets.hat_offset_y.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                227i32,
+                4i32,
+                107i32,
+                2i32,
+                108i32,
+                2i32,
+                229i32,
+                4i32,
+                17i32,
+                2i32,
+                38i32,
+                8i32,
+                160i32,
+                (-10i32),
+                208i32,
+                2i32,
+                142i32,
+                2i32,
+                124i32,
+                2i32,
+                453i32,
+                2i32,
+                37i32,
+                4i32,
+                54i32,
+                4i32,
+                209i32,
+                4i32,
+                369i32,
+                6i32,
+                441i32,
+                6i32,
+                353i32,
+                (-2i32),
+                633i32,
+                (-2i32),
+                550i32,
+                (-2i32),
+                588i32,
+                2i32,
+                663i32,
+                2i32,
+                637i32,
+                0i32,
+                638i32,
+                0i32,
+                656i32,
+                4i32,
+                670i32,
+                0i32,
+                678i32,
+                0i32,
+                679i32,
+                0i32,
+                680i32,
+                0i32,
+                681i32,
+                0i32,
+                682i32,
+                0i32,
+                683i32,
+                0i32,
+                684i32,
+                0i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.FaceEmote", || {
+        g.npcid_sets.face_emote.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                17i32, 101i32, 18i32, 102i32, 19i32, 103i32, 20i32, 104i32, 22i32, 105i32, 37i32, 106i32, 38i32, 107i32, 54i32, 108i32, 107i32, 109i32, 108i32,
+                110i32, 124i32, 111i32, 142i32, 112i32, 160i32, 113i32, 178i32, 114i32, 207i32, 115i32, 208i32, 116i32, 209i32, 117i32, 227i32, 118i32, 228i32,
+                119i32, 229i32, 120i32, 353i32, 121i32, 368i32, 122i32, 369i32, 123i32, 453i32, 124i32, 441i32, 125i32, 588i32, 140i32, 633i32, 141i32, 663i32,
+                145i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ExtraFramesCount", || {
+        g.npcid_sets.extra_frames_count.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                17i32, 9i32, 18i32, 9i32, 19i32, 9i32, 20i32, 7i32, 22i32, 10i32, 37i32, 5i32, 38i32, 9i32, 54i32, 7i32, 107i32, 9i32, 108i32, 7i32, 124i32,
+                9i32, 142i32, 9i32, 160i32, 7i32, 178i32, 9i32, 207i32, 9i32, 208i32, 9i32, 209i32, 10i32, 227i32, 9i32, 228i32, 10i32, 229i32, 10i32, 353i32,
+                9i32, 633i32, 9i32, 368i32, 10i32, 369i32, 9i32, 453i32, 9i32, 441i32, 9i32, 550i32, 9i32, 588i32, 9i32, 663i32, 7i32, 637i32, 18i32, 638i32,
+                11i32, 656i32, 20i32, 670i32, 6i32, 678i32, 6i32, 679i32, 6i32, 680i32, 6i32, 681i32, 6i32, 682i32, 6i32, 683i32, 6i32, 684i32, 6i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.AttackFrameCount", || {
+        g.npcid_sets.attack_frame_count.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                17i32, 4i32, 18i32, 4i32, 19i32, 4i32, 20i32, 2i32, 22i32, 5i32, 37i32, 0i32, 38i32, 4i32, 54i32, 2i32, 107i32, 4i32, 108i32, 2i32, 124i32,
+                4i32, 142i32, 4i32, 160i32, 2i32, 178i32, 4i32, 207i32, 4i32, 208i32, 4i32, 209i32, 5i32, 227i32, 4i32, 228i32, 5i32, 229i32, 5i32, 353i32,
+                4i32, 633i32, 4i32, 368i32, 5i32, 369i32, 4i32, 453i32, 4i32, 441i32, 4i32, 550i32, 4i32, 588i32, 4i32, 663i32, 2i32, 637i32, 0i32, 638i32,
+                0i32, 656i32, 0i32, 670i32, 0i32, 678i32, 0i32, 679i32, 0i32, 680i32, 0i32, 681i32, 0i32, 682i32, 0i32, 683i32, 0i32, 684i32, 0i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.DangerDetectRange", || {
+        g.npcid_sets.danger_detect_range.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                38i32, 300i32, 17i32, 320i32, 107i32, 300i32, 19i32, 900i32, 22i32, 700i32, 124i32, 800i32, 228i32, 800i32, 178i32, 900i32, 18i32, 300i32,
+                229i32, 1000i32, 209i32, 1000i32, 54i32, 700i32, 108i32, 700i32, 160i32, 700i32, 20i32, 1200i32, 369i32, 300i32, 453i32, 300i32, 368i32,
+                900i32, 207i32, 60i32, 227i32, 800i32, 208i32, 400i32, 142i32, 500i32, 441i32, 50i32, 353i32, 60i32, 633i32, 100i32, 550i32, 120i32, 588i32,
+                120i32, 663i32, 700i32, 638i32, 250i32, 637i32, 250i32, 656i32, 250i32, 670i32, 250i32, 678i32, 250i32, 679i32, 250i32, 680i32, 250i32, 681i32,
+                250i32, 682i32, 250i32, 683i32, 250i32, 684i32, 250i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ShimmerImmunity", || {
+        g.npcid_sets.shimmer_immunity.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                637i32, 638i32, 656i32, 670i32, 684i32, 678i32, 679i32, 680i32, 681i32, 682i32, 683i32, 356i32, 669i32, 676i32, 244i32, 677i32, 594i32, 667i32,
+                662i32, 5i32, 115i32, 116i32, 139i32, 245i32, 247i32, 248i32, 246i32, 249i32, 344i32, 325i32, 50i32, 535i32, 657i32, 658i32, 659i32, 660i32,
+                668i32, 25i32, 30i32, 33i32, 70i32, 72i32, 665i32, 666i32, 112i32, 516i32, 517i32, 518i32, 519i32, 520i32, 521i32, 522i32, 523i32, 381i32,
+                382i32, 383i32, 384i32, 385i32, 386i32, 387i32, 388i32, 389i32, 390i32, 391i32, 392i32, 393i32, 394i32, 395i32, 396i32, 397i32, 398i32, 399i32,
+                400i32, 401i32, 402i32, 403i32, 404i32, 405i32, 406i32, 407i32, 408i32, 409i32, 410i32, 411i32, 412i32, 413i32, 414i32, 415i32, 416i32, 417i32,
+                418i32, 419i32, 420i32, 421i32, 423i32, 424i32, 425i32, 426i32, 427i32, 428i32, 429i32, 548i32, 549i32, 551i32, 552i32, 553i32, 554i32, 555i32,
+                556i32, 557i32, 558i32, 559i32, 560i32, 561i32, 562i32, 563i32, 564i32, 565i32, 566i32, 567i32, 568i32, 569i32, 570i32, 571i32, 572i32, 573i32,
+                574i32, 575i32, 576i32, 577i32, 578i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ShimmerTransformToItem", || {
+        g.npcid_sets.shimmer_transform_to_item.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                651i32, 182i32, 644i32, 182i32, 650i32, 178i32, 643i32, 178i32, 649i32, 179i32, 642i32, 179i32, 648i32, 177i32, 641i32, 177i32, 640i32, 180i32,
+                647i32, 180i32, 646i32, 181i32, 639i32, 181i32, 652i32, 999i32, 645i32, 999i32, 448i32, 5341i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ShimmerTownTransform", || {
+        g.npcid_sets.shimmer_town_transform.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                22i32, 17i32, 18i32, 227i32, 207i32, 633i32, 588i32, 208i32, 369i32, 353i32, 38i32, 20i32, 550i32, 19i32, 107i32, 228i32, 54i32, 124i32,
+                441i32, 229i32, 160i32, 108i32, 178i32, 209i32, 142i32, 663i32, 37i32, 453i32, 368i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ShimmerTransformToNPC", || {
+        g.npcid_sets.shimmer_transform_to_npc.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                3i32, 21i32, 132i32, 202i32, 186i32, 201i32, 187i32, 21i32, 188i32, 21i32, 189i32, 202i32, 200i32, 203i32, 590i32, 21i32, 1i32, 676i32, 302i32,
+                676i32, 335i32, 676i32, 336i32, 676i32, 334i32, 676i32, 333i32, 676i32, 225i32, 676i32, 141i32, 676i32, 16i32, 676i32, 147i32, 676i32, 184i32,
+                676i32, 537i32, 676i32, 204i32, 676i32, 81i32, 676i32, 183i32, 676i32, 138i32, 676i32, 121i32, 676i32, 591i32, 449i32, 430i32, 449i32, 436i32,
+                452i32, 432i32, 450i32, 433i32, 449i32, 434i32, 449i32, 435i32, 451i32, 614i32, 677i32, 74i32, 677i32, 297i32, 677i32, 298i32, 677i32, 673i32,
+                677i32, 672i32, 677i32, 671i32, 677i32, 675i32, 677i32, 674i32, 677i32, 362i32, 677i32, 363i32, 677i32, 364i32, 677i32, 365i32, 677i32, 608i32,
+                677i32, 609i32, 677i32, 602i32, 677i32, 603i32, 677i32, 611i32, 677i32, 689i32, 677i32, 148i32, 677i32, 149i32, 677i32, 46i32, 677i32, 303i32,
+                677i32, 337i32, 677i32, 540i32, 677i32, 299i32, 677i32, 538i32, 677i32, 55i32, 677i32, 607i32, 677i32, 615i32, 677i32, 625i32, 677i32, 626i32,
+                677i32, 688i32, 677i32, 361i32, 677i32, 687i32, 677i32, 484i32, 677i32, 604i32, 677i32, 358i32, 677i32, 355i32, 677i32, 616i32, 677i32, 617i32,
+                677i32, 654i32, 677i32, 653i32, 677i32, 655i32, 677i32, 585i32, 677i32, 584i32, 677i32, 583i32, 677i32, 595i32, 677i32, 596i32, 677i32, 600i32,
+                677i32, 597i32, 677i32, 598i32, 677i32, 599i32, 677i32, 357i32, 677i32, 377i32, 677i32, 606i32, 677i32, 359i32, 677i32, 360i32, 677i32, 367i32,
+                677i32, 366i32, 677i32, 300i32, 677i32, 610i32, 677i32, 612i32, 677i32, 487i32, 677i32, 486i32, 677i32, 485i32, 677i32, 669i32, 677i32, 356i32,
+                677i32, 661i32, 677i32, 374i32, 677i32, 442i32, 677i32, 443i32, 677i32, 444i32, 677i32, 601i32, 677i32, 445i32, 677i32, 592i32, 677i32, 446i32,
+                677i32, 605i32, 677i32, 447i32, 677i32, 627i32, 677i32, 539i32, 677i32, 613i32, 677i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.AttackTime", || {
+        g.npcid_sets.attack_time.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                38i32,
+                34i32,
+                17i32,
+                34i32,
+                107i32,
+                60i32,
+                19i32,
+                40i32,
+                22i32,
+                30i32,
+                124i32,
+                34i32,
+                228i32,
+                40i32,
+                178i32,
+                24i32,
+                18i32,
+                34i32,
+                229i32,
+                60i32,
+                209i32,
+                60i32,
+                54i32,
+                60i32,
+                108i32,
+                30i32,
+                160i32,
+                60i32,
+                20i32,
+                600i32,
+                369i32,
+                34i32,
+                453i32,
+                34i32,
+                368i32,
+                60i32,
+                207i32,
+                15i32,
+                227i32,
+                60i32,
+                208i32,
+                34i32,
+                142i32,
+                34i32,
+                441i32,
+                15i32,
+                353i32,
+                12i32,
+                633i32,
+                12i32,
+                550i32,
+                34i32,
+                588i32,
+                20i32,
+                663i32,
+                60i32,
+                638i32,
+                (-1i32),
+                637i32,
+                (-1i32),
+                656i32,
+                (-1i32),
+                670i32,
+                (-1i32),
+                678i32,
+                (-1i32),
+                679i32,
+                (-1i32),
+                680i32,
+                (-1i32),
+                681i32,
+                (-1i32),
+                682i32,
+                (-1i32),
+                683i32,
+                (-1i32),
+                684i32,
+                (-1i32),
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.AttackAverageChance", || {
+        g.npcid_sets.attack_average_chance.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            1i32,
+            Arr::<i32>::from_vec(vec![
+                38i32, 40i32, 17i32, 30i32, 107i32, 60i32, 19i32, 30i32, 22i32, 30i32, 124i32, 30i32, 228i32, 50i32, 178i32, 50i32, 18i32, 60i32, 229i32,
+                40i32, 209i32, 30i32, 54i32, 30i32, 108i32, 30i32, 160i32, 60i32, 20i32, 60i32, 369i32, 50i32, 453i32, 30i32, 368i32, 40i32, 207i32, 1i32,
+                227i32, 30i32, 208i32, 50i32, 142i32, 50i32, 441i32, 1i32, 353i32, 1i32, 633i32, 1i32, 550i32, 40i32, 588i32, 20i32, 663i32, 1i32, 638i32,
+                1i32, 637i32, 1i32, 656i32, 1i32, 670i32, 1i32, 678i32, 1i32, 679i32, 1i32, 680i32, 1i32, 681i32, 1i32, 682i32, 1i32, 683i32, 1i32, 684i32,
+                1i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.AttackType", || {
+        g.npcid_sets.attack_type.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                38i32,
+                0i32,
+                17i32,
+                0i32,
+                107i32,
+                0i32,
+                19i32,
+                1i32,
+                22i32,
+                1i32,
+                124i32,
+                0i32,
+                228i32,
+                1i32,
+                178i32,
+                1i32,
+                18i32,
+                0i32,
+                229i32,
+                1i32,
+                209i32,
+                1i32,
+                54i32,
+                2i32,
+                108i32,
+                2i32,
+                160i32,
+                2i32,
+                20i32,
+                2i32,
+                369i32,
+                0i32,
+                453i32,
+                0i32,
+                368i32,
+                1i32,
+                207i32,
+                3i32,
+                227i32,
+                1i32,
+                208i32,
+                0i32,
+                142i32,
+                0i32,
+                441i32,
+                3i32,
+                353i32,
+                3i32,
+                633i32,
+                0i32,
+                550i32,
+                0i32,
+                588i32,
+                0i32,
+                663i32,
+                2i32,
+                638i32,
+                (-1i32),
+                637i32,
+                (-1i32),
+                656i32,
+                (-1i32),
+                670i32,
+                (-1i32),
+                678i32,
+                (-1i32),
+                679i32,
+                (-1i32),
+                680i32,
+                (-1i32),
+                681i32,
+                (-1i32),
+                682i32,
+                (-1i32),
+                683i32,
+                (-1i32),
+                684i32,
+                (-1i32),
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.PrettySafe", || {
+        g.npcid_sets.pretty_safe.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                19i32, 300i32, 22i32, 200i32, 124i32, 200i32, 228i32, 300i32, 178i32, 300i32, 229i32, 300i32, 209i32, 300i32, 54i32, 100i32, 108i32, 100i32,
+                160i32, 100i32, 20i32, 200i32, 368i32, 200i32, 227i32, 200i32,
+            ]),
+        ))
+    });
+    main::class_start(g);
+    g.starting("Terraria.ID.NPCID+Sets.MagicAuraColor", || {
+        g.npcid_sets.magic_aura_color.set(crate::given::custom_set(
+            &g.npcid_sets.factory.get(),
+            Color::white(),
+            vec![
+                ((54i16) as usize, Color::new_i32_i32_i32_i32(100i32, 4i32, 227i32, 127i32)),
+                ((108i16) as usize, Color::new_i32_i32_i32_i32(255i32, 80i32, 60i32, 127i32)),
+                ((160i16) as usize, Color::new_i32_i32_i32_i32(40i32, 80i32, 255i32, 127i32)),
+                ((20i16) as usize, Color::new_i32_i32_i32_i32(40i32, 255i32, 80i32, 127i32)),
+                ((663i16) as usize, main::hsl_to_rgb_f32_f32_f32_u8(g, 0.92f32, 1.0f32, 0.78f32, 127u8)),
+            ],
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.DemonEyes", || {
+        g.npcid_sets.demon_eyes.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![2i32, 190i32, 192i32, 193i32, 191i32, 194i32, 317i32, 318i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.Zombies", || {
+        g.npcid_sets.zombies.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                3i32, 132i32, 186i32, 187i32, 188i32, 189i32, 200i32, 223i32, 161i32, 254i32, 255i32, 52i32, 53i32, 536i32, 319i32, 320i32, 321i32, 332i32,
+                436i32, 431i32, 432i32, 433i32, 434i32, 435i32, 331i32, 430i32, 590i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.Skeletons", || {
+        g.npcid_sets.skeletons.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                77i32, 449i32, 450i32, 451i32, 452i32, 481i32, 201i32, 202i32, 203i32, 21i32, 324i32, 110i32, 323i32, 293i32, 291i32, 322i32, 292i32, 197i32,
+                167i32, 44i32, 635i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.BossHeadTextures", || {
+        g.npcid_sets.boss_head_textures.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                4i32, 0i32, 13i32, 2i32, 344i32, 3i32, 370i32, 4i32, 246i32, 5i32, 249i32, 5i32, 345i32, 6i32, 50i32, 7i32, 396i32, 8i32, 395i32, 9i32, 325i32,
+                10i32, 262i32, 11i32, 327i32, 13i32, 222i32, 14i32, 125i32, 15i32, 126i32, 20i32, 346i32, 17i32, 127i32, 18i32, 35i32, 19i32, 68i32, 19i32,
+                113i32, 22i32, 266i32, 23i32, 439i32, 24i32, 440i32, 24i32, 134i32, 25i32, 491i32, 26i32, 517i32, 27i32, 422i32, 28i32, 507i32, 29i32, 493i32,
+                30i32, 549i32, 35i32, 564i32, 32i32, 565i32, 32i32, 576i32, 33i32, 577i32, 33i32, 551i32, 34i32, 548i32, 36i32, 636i32, 37i32, 657i32, 38i32,
+                668i32, 39i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.PositiveNPCTypesExcludedFromDeathTally", || {
+        g.npcid_sets.positive_npc_types_excluded_from_death_tally.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![121i32, 384i32, 478i32, 479i32, 410i32, 472i32, 378i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ShouldBeCountedAsBossForBestiary", || {
+        g.npcid_sets.should_be_counted_as_boss_for_bestiary.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![517i32, 422i32, 507i32, 493i32, 13i32, 664i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ShouldBeCountedAsBossForRainbowBoulders", || {
+        g.npcid_sets.should_be_counted_as_boss_for_rainbow_boulders.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![
+                517i32, 422i32, 507i32, 493i32, 13i32, 14i32, 15i32, 267i32, 36i32, 114i32, 664i32, 134i32, 135i32, 136i32, 128i32, 129i32, 130i32, 131i32,
+                245i32, 247i32, 248i32, 246i32, 491i32, 492i32, 392i32, 395i32, 394i32, 393i32, 564i32, 565i32, 576i32, 577i32, 551i32, 325i32, 327i32, 344i32,
+                345i32, 346i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.DangerThatPreventsOtherDangers", || {
+        g.npcid_sets.danger_that_prevents_other_dangers.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![517i32, 422i32, 507i32, 493i32, 399i32, 13i32, 14i32, 15i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.MustAlwaysDraw", || {
+        g.npcid_sets.must_always_draw.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![113i32, 114i32, 115i32, 116i32, 126i32, 125i32]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.ExtraTextureCount", || {
+        g.npcid_sets.extra_texture_count.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                38i32, 1i32, 17i32, 1i32, 107i32, 0i32, 19i32, 0i32, 22i32, 0i32, 124i32, 1i32, 228i32, 0i32, 178i32, 1i32, 18i32, 1i32, 229i32, 1i32, 209i32,
+                1i32, 54i32, 1i32, 108i32, 1i32, 160i32, 0i32, 20i32, 0i32, 369i32, 1i32, 453i32, 1i32, 368i32, 1i32, 207i32, 1i32, 227i32, 1i32, 208i32, 0i32,
+                142i32, 1i32, 441i32, 1i32, 353i32, 1i32, 633i32, 1i32, 550i32, 0i32, 588i32, 1i32, 633i32, 2i32, 663i32, 1i32, 638i32, 0i32, 637i32, 0i32,
+                656i32, 0i32, 670i32, 0i32, 678i32, 0i32, 679i32, 0i32, 680i32, 0i32, 681i32, 0i32, 682i32, 0i32, 683i32, 0i32, 684i32, 0i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.NPCFramingGroup", || {
+        g.npcid_sets.npc_framing_group.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![
+                18i32, 1i32, 20i32, 1i32, 208i32, 1i32, 178i32, 1i32, 124i32, 1i32, 353i32, 1i32, 633i32, 1i32, 369i32, 2i32, 160i32, 3i32, 637i32, 4i32,
+                638i32, 5i32, 656i32, 6i32, 670i32, 7i32, 678i32, 7i32, 679i32, 7i32, 680i32, 7i32, 681i32, 7i32, 682i32, 7i32, 683i32, 7i32, 684i32, 7i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.CanHitPastShimmer", || {
+        g.npcid_sets.can_hit_past_shimmer.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.npcid_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                535i32, 5i32, 13i32, 14i32, 15i32, 666i32, 267i32, 36i32, 210i32, 211i32, 115i32, 116i32, 117i32, 118i32, 119i32, 658i32, 659i32, 660i32,
+                134i32, 135i32, 136i32, 139i32, 128i32, 131i32, 129i32, 130i32, 263i32, 264i32, 246i32, 249i32, 247i32, 248i32, 371i32, 372i32, 373i32, 566i32,
+                567i32, 440i32, 522i32, 523i32, 521i32, 454i32, 455i32, 456i32, 457i32, 458i32, 459i32, 397i32, 396i32, 400i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.NPCID+Sets.TownNPCsFramingGroups", || {
+        g.npcid_sets.town_np_cs_framing_groups.set(Arr::<Arr<i32>>::from_vec(vec![
+            Arr::<i32>::from_vec(vec![
+                0i32,
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+            ]),
+            Arr::<i32>::from_vec(vec![
+                0i32,
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+            ]),
+            Arr::<i32>::from_vec(vec![
+                0i32,
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+            ]),
+            Arr::<i32>::from_vec(vec![
+                0i32,
+                0i32,
+                (-2i32),
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+            ]),
+            Arr::<i32>::from_vec(vec![
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                2i32,
+                2i32,
+                4i32,
+                6i32,
+                4i32,
+                2i32,
+                2i32,
+                (-2i32),
+                (-4i32),
+                (-6i32),
+                (-4i32),
+                (-2i32),
+                (-4i32),
+                (-4i32),
+                (-6i32),
+                (-6i32),
+                (-6i32),
+                (-4i32),
+            ]),
+            Arr::<i32>::from_vec(vec![
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                (-2i32),
+                (-2i32),
+                0i32,
+                0i32,
+                4i32,
+                6i32,
+                6i32,
+                6i32,
+                6i32,
+                4i32,
+                4i32,
+                4i32,
+                4i32,
+                4i32,
+                4i32,
+            ]),
+            Arr::<i32>::from_vec(vec![
+                0i32,
+                0i32,
+                (-2i32),
+                (-4i32),
+                (-4i32),
+                (-2i32),
+                0i32,
+                (-2i32),
+                0i32,
+                0i32,
+                2i32,
+                4i32,
+                6i32,
+                4i32,
+                2i32,
+                0i32,
+                (-2i32),
+                (-4i32),
+                (-6i32),
+                (-6i32),
+                (-6i32),
+                (-6i32),
+                (-6i32),
+                (-6i32),
+                (-4i32),
+                (-2i32),
+            ]),
+            Arr::<i32>::from_vec(vec![0i32, (-2i32), 0i32, (-2i32), (-4i32), (-6i32), (-4i32), (-2i32), 0i32, 0i32, 2i32, 2i32, 4i32, 2i32]),
+        ]))
+    });
+}
+
+/// `ID.NPCID+Sets.GetGroxEntries` (NPCID.cs:5340).
+#[inline]
+pub fn get_grox_entries<'a>(g: &'a Gen) -> Map<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> {
+    return {
+        let mut o_ = Map::<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct>::new();
+        o_.add(692i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(35.0f32, 4.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(5.0f32);
+            o_.is_wet = true;
+            o_.sprite_direction = Some(1i32);
+            o_
+        });
+        o_
+    };
+}
+
+/// `ID.NPCID+Sets.GetLeinforsEntries` (NPCID.cs:5356).
+pub fn get_leinfors_entries<'a>(g: &'a Gen) -> Map<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> {
+    return {
+        let mut o_ = Map::<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct>::new();
+        o_.add((-65i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-64i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-63i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-62i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-61i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 4.0f32);
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-60i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 3.0f32);
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-59i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-58i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-57i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-56i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-55i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_
+        });
+        o_.add((-54i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_
+        });
+        o_.add((-53i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-52i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-51i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-50i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-49i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-48i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-47i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-46i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-45i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-44i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-43i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-15.0f32));
+            o_.hide = true;
+            o_
+        });
+        o_.add((-42i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-15.0f32));
+            o_.hide = true;
+            o_
+        });
+        o_.add((-41i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-15.0f32));
+            o_.hide = true;
+            o_
+        });
+        o_.add((-40i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-15.0f32));
+            o_.hide = true;
+            o_
+        });
+        o_.add((-39i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-15.0f32));
+            o_.hide = true;
+            o_
+        });
+        o_.add((-38i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-15.0f32));
+            o_.hide = true;
+            o_
+        });
+        o_.add((-37i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-36i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-35i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-34i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-33i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-32i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-31i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-30i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-29i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-28i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-27i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-26i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-23i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-9.0f32));
+            o_.rotation = 0.75f32;
+            o_.scale = 1.2f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-22i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-9.0f32));
+            o_.rotation = 0.75f32;
+            o_.scale = 0.8f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-25i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-24i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-21i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 5.0f32);
+            o_.scale = 1.2f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-20i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 4.0f32);
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-19i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 3.0f32);
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-18i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 2.0f32);
+            o_.scale = 0.8f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-17i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 3.0f32);
+            o_.scale = 1.2f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-16i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 3.0f32);
+            o_.scale = 0.8f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-15i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.2f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-14i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 1.1f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-13i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.scale = 0.9f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-12i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-9.0f32));
+            o_.rotation = 0.75f32;
+            o_.scale = 1.2f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add((-11i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-9.0f32));
+            o_.rotation = 0.75f32;
+            o_.scale = 0.8f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add(2i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, (-15.0f32));
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(3i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(4i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(25.0f32, (-30.0f32));
+            o_.rotation = 0.7f32;
+            o_.frame = Some(4i32);
+            o_
+        });
+        o_.add(5i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, 4.0f32);
+            o_.rotation = 1.5f32;
+            o_
+        });
+        o_.add(6i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-9.0f32));
+            o_.rotation = 0.75f32;
+            o_
+        });
+        o_.add(7i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_7");
+            o_.position = Vector2::new_f32_f32(20.0f32, 29.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_
+        });
+        o_.add(8i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(9i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(10i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_10");
+            o_.position = Vector2::new_f32_f32(2.0f32, 24.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_
+        });
+        o_.add(11i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(12i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(13i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_13");
+            o_.position = Vector2::new_f32_f32(40.0f32, 22.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_
+        });
+        o_.add(14i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(15i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(17i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(18i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(19i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(20i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(22i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(25i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(26i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(27i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(28i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(30i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(665i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(31i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(33i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(34i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.direction = Some(1i32);
+            o_
+        });
+        o_.add(21i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(35i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-12.0f32));
+            o_.scale = 0.9f32;
+            o_.portrait_position_x_override = Some((-1.0f32));
+            o_.portrait_position_y_override = Some((-3.0f32));
+            o_
+        });
+        o_.add(36i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(38i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(37i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(39i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_39");
+            o_.position = Vector2::new_f32_f32(40.0f32, 23.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_
+        });
+        o_.add(40i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(41i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(43i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(4.0f32, (-6.0f32));
+            o_.rotation = 2.3561945f32;
+            o_
+        });
+        o_.add(44i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(46i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(47i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(48i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, (-14.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(49i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-13.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(50i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 90.0f32);
+            o_.portrait_scale = Some(1.1f32);
+            o_.portrait_position_y_override = Some(70.0f32);
+            o_
+        });
+        o_.add(51i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-13.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(52i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(53i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(54i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(55i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_.portrait_position_y_override = Some(7.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(56i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(4.0f32, (-6.0f32));
+            o_.rotation = 2.3561945f32;
+            o_
+        });
+        o_.add(57i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_.portrait_position_y_override = Some(6.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(58i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_.portrait_position_y_override = Some(6.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(60i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-19.0f32));
+            o_.portrait_position_y_override = Some((-36.0f32));
+            o_
+        });
+        o_.add(61i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-15.0f32));
+            o_
+        });
+        o_.add(62i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-10.0f32));
+            o_.portrait_position_y_override = Some((-25.0f32));
+            o_
+        });
+        o_.add(65i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(35.0f32, 4.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(5.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(66i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-6.0f32));
+            o_.scale = 0.9f32;
+            o_.portrait_position_y_override = Some((-15.0f32));
+            o_
+        });
+        o_.add(68i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-1.0f32), (-12.0f32));
+            o_.scale = 0.9f32;
+            o_.portrait_position_y_override = Some((-3.0f32));
+            o_
+        });
+        o_.add(70i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(72i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(73i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(74i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-14.0f32));
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(75i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_
+        });
+        o_.add(76i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(77i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(78i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.5f32;
+            o_
+        });
+        o_.add(79i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.5f32;
+            o_
+        });
+        o_.add(80i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.5f32;
+            o_
+        });
+        o_.add(83i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-4.0f32), (-4.0f32));
+            o_.scale = 0.9f32;
+            o_.portrait_position_y_override = Some((-25.0f32));
+            o_
+        });
+        o_.add(84i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, (-11.0f32));
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some((-28.0f32));
+            o_
+        });
+        o_.add(86i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(20.0f32, 6.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(2.0f32);
+            o_
+        });
+        o_.add(87i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_87");
+            o_.position = Vector2::new_f32_f32(55.0f32, 15.0f32);
+            o_.portrait_position_x_override = Some(4.0f32);
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_
+        });
+        o_.add(88i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(89i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(90i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(91i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(92i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(93i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(4.0f32, (-11.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(94i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(8.0f32, 0.0f32);
+            o_.rotation = 0.75f32;
+            o_
+        });
+        o_.add(95i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_95");
+            o_.position = Vector2::new_f32_f32(20.0f32, 28.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_
+        });
+        o_.add(96i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(97i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(98i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_98");
+            o_.position = Vector2::new_f32_f32(40.0f32, 24.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(12.0f32);
+            o_
+        });
+        o_.add(99i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(100i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(101i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 6.0f32);
+            o_.rotation = 2.3561945f32;
+            o_
+        });
+        o_.add(102i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_.portrait_position_y_override = Some(6.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(104i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(105i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(106i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(107i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(108i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(109i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 35.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(110i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(111i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(112i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(666i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(113i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_113");
+            o_.position = Vector2::new_f32_f32(56.0f32, 5.0f32);
+            o_.portrait_position_x_override = Some(10.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(114i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(115i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_115");
+            o_.position = Vector2::new_f32_f32(56.0f32, 3.0f32);
+            o_.portrait_position_x_override = Some(55.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(116i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, (-5.0f32));
+            o_.portrait_position_x_override = Some(4.0f32);
+            o_.portrait_position_y_override = Some((-26.0f32));
+            o_
+        });
+        o_.add(117i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_117");
+            o_.position = Vector2::new_f32_f32(10.0f32, 20.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(118i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(119i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(120i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(123i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(124i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(121i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), (-4.0f32));
+            o_.portrait_position_y_override = Some((-20.0f32));
+            o_
+        });
+        o_.add(122i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 4.0f32);
+            o_
+        });
+        o_.add(125i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-28.0f32), (-23.0f32));
+            o_.rotation = (-0.75f32);
+            o_
+        });
+        o_.add(126i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(28.0f32, 30.0f32);
+            o_.rotation = 2.25f32;
+            o_
+        });
+        o_.add(127i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_127");
+            o_.position = Vector2::new_f32_f32(0.0f32, 0.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(1.0f32);
+            o_
+        });
+        o_.add(128i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-6.0f32), (-2.0f32));
+            o_.rotation = (-0.75f32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(129i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(4.0f32, 4.0f32);
+            o_.rotation = 0.75f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add(130i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, 8.0f32);
+            o_.rotation = 2.25f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add(131i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-8.0f32), 8.0f32);
+            o_.rotation = (-2.25f32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(132i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(133i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-5.0f32));
+            o_.portrait_position_y_override = Some((-25.0f32));
+            o_
+        });
+        o_.add(134i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_134");
+            o_.position = Vector2::new_f32_f32(60.0f32, 8.0f32);
+            o_.portrait_position_x_override = Some(3.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(135i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(136i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(137i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(4.0f32, (-11.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(140i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(142i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(1.0f32);
+            o_
+        });
+        o_.add(146i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(148i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(149i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(150i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-11.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(151i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-11.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(152i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, (-11.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(153i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(20.0f32, 0.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_
+        });
+        o_.add(154i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(20.0f32, 0.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_
+        });
+        o_.add(155i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(15.0f32, 0.0f32);
+            o_.velocity = 3.0f32;
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_
+        });
+        o_.add(156i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.portrait_position_y_override = Some((-15.0f32));
+            o_
+        });
+        o_.add(157i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(20.0f32, 5.0f32);
+            o_.portrait_position_x_override = Some(5.0f32);
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(160i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(158i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-11.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(159i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(161i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(162i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(163i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(164i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(165i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.rotation = (-1.6f32);
+            o_.velocity = 2.0f32;
+            o_
+        });
+        o_.add(167i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(168i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(170i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(10.0f32, 5.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some((-12.0f32));
+            o_
+        });
+        o_.add(171i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(10.0f32, 5.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some((-12.0f32));
+            o_
+        });
+        o_.add(173i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.rotation = 0.75f32;
+            o_.position = Vector2::new_f32_f32(0.0f32, (-5.0f32));
+            o_
+        });
+        o_.add(174i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-5.0f32));
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(175i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(4.0f32, (-2.0f32));
+            o_.rotation = 2.3561945f32;
+            o_
+        });
+        o_.add(176i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_
+        });
+        o_.add(177i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(10.0f32, 15.0f32);
+            o_.portrait_position_x_override = Some((-4.0f32));
+            o_.portrait_position_y_override = Some(1.0f32);
+            o_.frame = Some(0i32);
+            o_
+        });
+        o_.add(178i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(179i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-5.0f32), 12.0f32);
+            o_.portrait_position_y_override = Some((-7.0f32));
+            o_
+        });
+        o_.add(180i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(10.0f32, 5.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some((-12.0f32));
+            o_
+        });
+        o_.add(181i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(185i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(186i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(187i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(188i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(189i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(190i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, (-15.0f32));
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(191i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, (-15.0f32));
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(192i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, (-15.0f32));
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(193i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-15.0f32));
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(194i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-15.0f32));
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(196i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(197i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(198i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(199i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(200i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_y_override = Some(2.0f32);
+            o_
+        });
+        o_.add(201i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(202i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(203i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(206i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(207i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(208i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(209i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(212i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(213i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(214i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(215i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(216i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(221i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(222i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(10.0f32, 55.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(40.0f32);
+            o_
+        });
+        o_.add(223i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(224i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-10.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(226i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, 3.0f32);
+            o_.portrait_position_y_override = Some((-15.0f32));
+            o_
+        });
+        o_.add(227i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some((-3.0f32));
+            o_
+        });
+        o_.add(228i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some((-5.0f32));
+            o_
+        });
+        o_.add(229i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(225i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 0.0f32);
+            o_
+        });
+        o_.add(230i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(231i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_
+        });
+        o_.add(232i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_
+        });
+        o_.add(233i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_
+        });
+        o_.add(234i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_
+        });
+        o_.add(235i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_
+        });
+        o_.add(236i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(237i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.rotation = (-1.6f32);
+            o_.velocity = 2.0f32;
+            o_
+        });
+        o_.add(238i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.rotation = (-1.6f32);
+            o_.velocity = 2.0f32;
+            o_
+        });
+        o_.add(239i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(240i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.rotation = (-1.6f32);
+            o_.velocity = 2.0f32;
+            o_
+        });
+        o_.add(241i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_.portrait_position_y_override = Some(6.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(242i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 10.0f32);
+            o_
+        });
+        o_.add(243i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 60.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_y_override = Some(15.0f32);
+            o_
+        });
+        o_.add(245i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_245");
+            o_.position = Vector2::new_f32_f32(2.0f32, 48.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(24.0f32);
+            o_
+        });
+        o_.add(246i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(247i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(248i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(249i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(250i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-6.0f32));
+            o_.portrait_position_y_override = Some((-26.0f32));
+            o_
+        });
+        o_.add(251i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(252i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, 3.0f32);
+            o_.velocity = 0.05f32;
+            o_
+        });
+        o_.add(253i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_
+        });
+        o_.add(254i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(255i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some((-2.0f32));
+            o_
+        });
+        o_.add(256i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_
+        });
+        o_.add(257i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(258i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(259i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_259");
+            o_.position = Vector2::new_f32_f32(0.0f32, 25.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(8.0f32);
+            o_
+        });
+        o_.add(260i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_260");
+            o_.position = Vector2::new_f32_f32(0.0f32, 25.0f32);
+            o_.portrait_position_x_override = Some(1.0f32);
+            o_.portrait_position_y_override = Some(4.0f32);
+            o_
+        });
+        o_.add(261i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(262i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 20.0f32);
+            o_.scale = 0.8f32;
+            o_
+        });
+        o_.add(264i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(263i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(265i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(266i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, 5.0f32);
+            o_.frame = Some(4i32);
+            o_
+        });
+        o_.add(268i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, (-5.0f32));
+            o_
+        });
+        o_.add(269i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-5.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(270i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-5.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(271i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(272i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-5.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(273i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-5.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(274i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-3.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(275i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-3.0f32), 2.0f32);
+            o_.portrait_position_y_override = Some(3.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(276i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-5.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(277i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-5.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(278i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(279i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-5.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(280i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-3.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(287i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(289i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 10.0f32);
+            o_.direction = Some(1i32);
+            o_
+        });
+        o_.add(290i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(4.0f32, 6.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(291i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(292i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(293i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(294i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(295i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(296i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(297i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-14.0f32));
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(298i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-14.0f32));
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(299i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(301i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.portrait_position_y_override = Some((-20.0f32));
+            o_.direction = Some((-1i32));
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 0.05f32;
+            o_
+        });
+        o_.add(303i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(305i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.05f32;
+            o_
+        });
+        o_.add(306i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.05f32;
+            o_
+        });
+        o_.add(307i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.05f32;
+            o_
+        });
+        o_.add(308i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.05f32;
+            o_
+        });
+        o_.add(309i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.05f32;
+            o_
+        });
+        o_.add(310i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(311i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(312i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(313i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(314i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(315i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(14.0f32, 26.0f32);
+            o_.velocity = 2.0f32;
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(316i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 4.0f32);
+            o_
+        });
+        o_.add(317i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-15.0f32));
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(318i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, (-13.0f32));
+            o_.portrait_position_y_override = Some((-31.0f32));
+            o_
+        });
+        o_.add(319i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(320i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(321i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(322i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(323i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(324i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(325i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 36.0f32);
+            o_
+        });
+        o_.add(326i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(327i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-8.0f32));
+            o_
+        });
+        o_.add(328i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(329i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 2.0f32;
+            o_
+        });
+        o_.add(330i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 14.0f32);
+            o_
+        });
+        o_.add(331i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(332i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(337i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(338i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(339i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(340i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(342i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(343i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, 25.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(344i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 90.0f32);
+            o_
+        });
+        o_.add(345i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-1.0f32), 90.0f32);
+            o_
+        });
+        o_.add(346i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(30.0f32, 80.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(60.0f32);
+            o_
+        });
+        o_.add(347i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 4.0f32);
+            o_
+        });
+        o_.add(348i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add(349i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-3.0f32), 18.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(350i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(351i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, 60.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_y_override = Some(30.0f32);
+            o_
+        });
+        o_.add(353i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(633i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(354i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(355i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 2.0f32);
+            o_
+        });
+        o_.add(356i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 3.0f32);
+            o_.portrait_position_y_override = Some(1.0f32);
+            o_
+        });
+        o_.add(357i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 2.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(358i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 2.0f32);
+            o_
+        });
+        o_.add(359i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 18.0f32);
+            o_.portrait_position_y_override = Some(40.0f32);
+            o_
+        });
+        o_.add(360i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 17.0f32);
+            o_.portrait_position_y_override = Some(39.0f32);
+            o_
+        });
+        o_.add(362i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(363i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add(364i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(365i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.hide = true;
+            o_
+        });
+        o_.add(366i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(367i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(368i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(369i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(370i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(56.0f32, (-4.0f32));
+            o_.direction = Some(1i32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(371i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(372i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(35.0f32, 4.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(10.0f32);
+            o_.portrait_position_y_override = Some((-3.0f32));
+            o_
+        });
+        o_.add(373i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(374i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(375i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(376i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(379i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(380i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(381i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(382i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(383i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(384i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(385i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(386i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(387i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 0.0f32);
+            o_.velocity = 3.0f32;
+            o_
+        });
+        o_.add(388i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.direction = Some(1i32);
+            o_
+        });
+        o_.add(389i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-6.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(390i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(12.0f32, 0.0f32);
+            o_.direction = Some((-1i32));
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 2.0f32;
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some((-12.0f32));
+            o_
+        });
+        o_.add(391i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(16.0f32, 12.0f32);
+            o_.direction = Some((-1i32));
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 2.0f32;
+            o_.portrait_position_x_override = Some(3.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(392i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(395i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_395");
+            o_.position = Vector2::new_f32_f32((-1.0f32), 18.0f32);
+            o_.portrait_position_x_override = Some(1.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(393i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(394i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(396i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(397i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(398i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_398");
+            o_.position = Vector2::new_f32_f32(0.0f32, 5.0f32);
+            o_.scale = 0.4f32;
+            o_.portrait_scale = Some(0.7f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(400i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(401i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(402i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_402");
+            o_.position = Vector2::new_f32_f32(42.0f32, 15.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(403i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(404i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(408i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(410i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(411i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.direction = Some((-1i32));
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(412i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_412");
+            o_.position = Vector2::new_f32_f32(50.0f32, 28.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(4.0f32);
+            o_
+        });
+        o_.add(413i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(414i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(415i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(26.0f32, 0.0f32);
+            o_.velocity = 3.0f32;
+            o_.portrait_position_x_override = Some(5.0f32);
+            o_
+        });
+        o_.add(416i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, 20.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(417i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 8.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(418i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 4.0f32);
+            o_
+        });
+        o_.add(419i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(420i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 4.0f32);
+            o_.direction = Some(1i32);
+            o_
+        });
+        o_.add(421i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-1.0f32));
+            o_
+        });
+        o_.add(422i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 44.0f32);
+            o_.scale = 0.4f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_.portrait_position_y_override = Some(134.0f32);
+            o_
+        });
+        o_.add(423i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.direction = Some((-1i32));
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(424i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(4.0f32, 0.0f32);
+            o_.direction = Some((-1i32));
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 2.0f32;
+            o_
+        });
+        o_.add(425i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(4.0f32, 0.0f32);
+            o_.direction = Some((-1i32));
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 2.0f32;
+            o_
+        });
+        o_.add(426i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 8.0f32);
+            o_.velocity = 2.0f32;
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(427i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_y_override = Some((-4.0f32));
+            o_
+        });
+        o_.add(428i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(429i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(430i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(431i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(432i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(433i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(434i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(435i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(436i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(437i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(439i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(440i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(441i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(442i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-14.0f32));
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(443i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(444i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 2.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(448i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(449i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(450i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(451i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(452i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(453i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(454i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_454");
+            o_.position = Vector2::new_f32_f32(57.0f32, 10.0f32);
+            o_.portrait_position_x_override = Some(5.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(455i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(456i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(457i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(458i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(459i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(460i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(461i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(462i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(463i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(464i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(465i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_.portrait_position_y_override = Some(6.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(466i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(467i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(468i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(469i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(470i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(471i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(472i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 0.0f32);
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_.sprite_direction = Some((-1i32));
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(476i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(477i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(25.0f32, 6.0f32);
+            o_.portrait_position_x_override = Some(10.0f32);
+            o_
+        });
+        o_.add(478i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(479i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, 4.0f32);
+            o_.portrait_position_y_override = Some((-15.0f32));
+            o_
+        });
+        o_.add(481i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(482i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(483i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-10.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(484i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(487i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.5f32;
+            o_
+        });
+        o_.add(486i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.5f32;
+            o_
+        });
+        o_.add(485i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.5f32;
+            o_
+        });
+        o_.add(489i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(491i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_491");
+            o_.position = Vector2::new_f32_f32(30.0f32, (-5.0f32));
+            o_.scale = 0.8f32;
+            o_.portrait_position_x_override = Some(1.0f32);
+            o_.portrait_position_y_override = Some((-1.0f32));
+            o_
+        });
+        o_.add(492i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(493i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 44.0f32);
+            o_.scale = 0.4f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_.portrait_position_y_override = Some(134.0f32);
+            o_
+        });
+        o_.add(494i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(495i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-4.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(496i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.5f32;
+            o_
+        });
+        o_.add(497i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.5f32;
+            o_
+        });
+        o_.add(498i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(499i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(500i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(501i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(502i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(503i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(504i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(505i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(506i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(507i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 44.0f32);
+            o_.scale = 0.4f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_.portrait_position_y_override = Some(134.0f32);
+            o_
+        });
+        o_.add(508i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.position = Vector2::new_f32_f32(10.0f32, 0.0f32);
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_
+        });
+        o_.add(509i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, 0.0f32);
+            o_.portrait_position_x_override = Some((-10.0f32));
+            o_.portrait_position_y_override = Some((-20.0f32));
+            o_
+        });
+        o_.add(510i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_510");
+            o_.position = Vector2::new_f32_f32(55.0f32, 18.0f32);
+            o_.portrait_position_x_override = Some(10.0f32);
+            o_.portrait_position_y_override = Some(12.0f32);
+            o_
+        });
+        o_.add(512i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(511i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(513i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_513");
+            o_.position = Vector2::new_f32_f32(37.0f32, 24.0f32);
+            o_.portrait_position_x_override = Some(10.0f32);
+            o_.portrait_position_y_override = Some(17.0f32);
+            o_
+        });
+        o_.add(514i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(515i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(516i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(517i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 44.0f32);
+            o_.scale = 0.4f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_.portrait_position_y_override = Some(135.0f32);
+            o_
+        });
+        o_.add(518i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-17.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(519i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(520i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 56.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_
+        });
+        o_.add(521i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(5.0f32, 5.0f32);
+            o_.portrait_position_y_override = Some((-10.0f32));
+            o_.sprite_direction = Some((-1i32));
+            o_.velocity = 0.05f32;
+            o_
+        });
+        o_.add(522i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(523i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(524i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(525i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(526i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(527i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(528i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(529i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(530i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(531i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 4.0f32);
+            o_.velocity = 2.0f32;
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_
+        });
+        o_.add(532i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(533i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, 5.0f32);
+            o_
+        });
+        o_.add(534i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(536i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(538i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(539i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(540i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(541i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 30.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(542i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(35.0f32, (-3.0f32));
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_
+        });
+        o_.add(543i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(35.0f32, (-3.0f32));
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_
+        });
+        o_.add(544i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(35.0f32, (-3.0f32));
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_
+        });
+        o_.add(545i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(35.0f32, (-3.0f32));
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_
+        });
+        o_.add(546i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-3.0f32));
+            o_.direction = Some(1i32);
+            o_
+        });
+        o_.add(547i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(548i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(549i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(550i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some((-2.0f32));
+            o_
+        });
+        o_.add(551i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(95.0f32, (-4.0f32));
+            o_
+        });
+        o_.add(552i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(553i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(554i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(555i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(556i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(557i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(558i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, (-2.0f32));
+            o_
+        });
+        o_.add(559i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, (-2.0f32));
+            o_
+        });
+        o_.add(560i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(3.0f32, (-2.0f32));
+            o_
+        });
+        o_.add(561i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(562i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(563i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(566i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-3.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(567i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-3.0f32), 0.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(568i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(569i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(570i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(10.0f32, 5.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(2.0f32);
+            o_
+        });
+        o_.add(571i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(10.0f32, 5.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(0.0f32);
+            o_.portrait_position_y_override = Some(2.0f32);
+            o_
+        });
+        o_.add(572i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(573i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(578i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 4.0f32);
+            o_
+        });
+        o_.add(574i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(16.0f32, 6.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(575i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(16.0f32, 6.0f32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(576i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(20.0f32, 70.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(10.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_.portrait_scale = Some(0.75f32);
+            o_
+        });
+        o_.add(577i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(20.0f32, 70.0f32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(10.0f32);
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_.portrait_scale = Some(0.75f32);
+            o_
+        });
+        o_.add(580i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 0.0f32);
+            o_.scale = 0.9f32;
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(581i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-8.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(582i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(585i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 1.0f32);
+            o_.direction = Some(1i32);
+            o_
+        });
+        o_.add(584i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 1.0f32);
+            o_.direction = Some(1i32);
+            o_
+        });
+        o_.add(583i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 1.0f32);
+            o_.direction = Some(1i32);
+            o_
+        });
+        o_.add(586i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(579i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(588i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(1.0f32);
+            o_
+        });
+        o_.add(587i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, (-14.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(591i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(9.0f32, 0.0f32);
+            o_
+        });
+        o_.add(590i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(592i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_.portrait_position_y_override = Some(7.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(593i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(594i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_594");
+            o_.scale = 0.8f32;
+            o_
+        });
+        o_.add(589i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(602i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(603i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(604i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 22.0f32);
+            o_.portrait_position_y_override = Some(41.0f32);
+            o_
+        });
+        o_.add(605i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 22.0f32);
+            o_.portrait_position_y_override = Some(41.0f32);
+            o_
+        });
+        o_.add(606i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(607i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_.portrait_position_y_override = Some(7.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(608i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(609i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(611i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 0.0f32);
+            o_.direction = Some((-1i32));
+            o_.sprite_direction = Some(1i32);
+            o_
+        });
+        o_.add(612i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(613i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(614i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(615i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 10.0f32);
+            o_.scale = 0.88f32;
+            o_.portrait_position_y_override = Some(20.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(616i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(617i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(618i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(12.0f32, (-5.0f32));
+            o_.scale = 0.9f32;
+            o_.portrait_position_y_override = Some(0.0f32);
+            o_
+        });
+        o_.add(619i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 7.0f32);
+            o_.scale = 0.85f32;
+            o_.portrait_position_y_override = Some(10.0f32);
+            o_
+        });
+        o_.add(620i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(6.0f32, 5.0f32);
+            o_.scale = 0.78f32;
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(621i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.custom_texture_path = Str::new("Images/UI/Bestiary/NPCs/NPC_621");
+            o_.position = Vector2::new_f32_f32(46.0f32, 20.0f32);
+            o_.portrait_position_x_override = Some(10.0f32);
+            o_.portrait_position_y_override = Some(17.0f32);
+            o_
+        });
+        o_.add(622i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(623i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(624i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 2.0f32;
+            o_
+        });
+        o_.add(625i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-12.0f32));
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(626i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-16.0f32));
+            o_
+        });
+        o_.add(627i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, (-16.0f32));
+            o_
+        });
+        o_.add(628i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.direction = Some(1i32);
+            o_
+        });
+        o_.add(630i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.5f32;
+            o_
+        });
+        o_.add(632i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(631i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.75f32;
+            o_
+        });
+        o_.add(634i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.position = Vector2::new_f32_f32(0.0f32, (-13.0f32));
+            o_.portrait_position_y_override = Some((-30.0f32));
+            o_
+        });
+        o_.add(635i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(636i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 50.0f32);
+            o_.portrait_position_y_override = Some(30.0f32);
+            o_
+        });
+        o_.add(639i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(640i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(641i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(642i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(643i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(644i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(645i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(646i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(647i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(648i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(649i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(650i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(651i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(652i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(637i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.25f32;
+            o_
+        });
+        o_.add(638i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(653i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 3.0f32);
+            o_.portrait_position_y_override = Some(1.0f32);
+            o_
+        });
+        o_.add(654i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 2.0f32);
+            o_
+        });
+        o_.add(655i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 17.0f32);
+            o_.portrait_position_y_override = Some(39.0f32);
+            o_
+        });
+        o_.add(656i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_
+        });
+        o_.add(657i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 60.0f32);
+            o_.portrait_position_y_override = Some(40.0f32);
+            o_
+        });
+        o_.add(660i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32((-2.0f32), (-4.0f32));
+            o_.portrait_position_y_override = Some((-20.0f32));
+            o_
+        });
+        o_.add(661i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 3.0f32);
+            o_.portrait_position_y_override = Some(1.0f32);
+            o_
+        });
+        o_.add(662i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(663i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(1.0f32);
+            o_
+        });
+        o_.add(664i32, npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32));
+        o_.add(667i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(668i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 2.5f32;
+            o_.position = Vector2::new_f32_f32(36.0f32, 40.0f32);
+            o_.scale = 0.9f32;
+            o_.portrait_position_x_override = Some(6.0f32);
+            o_.portrait_position_y_override = Some(50.0f32);
+            o_
+        });
+        o_.add(669i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(2.0f32, 22.0f32);
+            o_.portrait_position_y_override = Some(41.0f32);
+            o_
+        });
+        o_.add(670i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 0.7f32;
+            o_
+        });
+        o_.add(678i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 0.7f32;
+            o_
+        });
+        o_.add(679i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 0.7f32;
+            o_
+        });
+        o_.add(680i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 0.7f32;
+            o_
+        });
+        o_.add(681i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 0.7f32;
+            o_
+        });
+        o_.add(682i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 0.7f32;
+            o_
+        });
+        o_.add(683i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 0.7f32;
+            o_
+        });
+        o_.add(684i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.sprite_direction = Some(1i32);
+            o_.velocity = 0.7f32;
+            o_
+        });
+        o_.add(671i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-18.0f32));
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(672i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-18.0f32));
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(673i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-16.0f32));
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(674i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-16.0f32));
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(675i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, (-16.0f32));
+            o_.velocity = 0.05f32;
+            o_.portrait_position_y_override = Some((-35.0f32));
+            o_
+        });
+        o_.add(677i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(1.0f32, 2.0f32);
+            o_
+        });
+        o_.add(685i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(686i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(687i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 0.0f32;
+            o_
+        });
+        o_.add(688i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.position = Vector2::new_f32_f32(0.0f32, 6.0f32);
+            o_.portrait_position_y_override = Some(7.0f32);
+            o_.is_wet = true;
+            o_
+        });
+        o_.add(695i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(696i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(0i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(488i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_
+    };
+}
+
+/// `ID.NPCID+Sets.GetRedigitEntries` (NPCID.cs:4982).
+pub fn get_redigit_entries<'a>(g: &'a Gen) -> Map<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> {
+    return {
+        let mut o_ = Map::<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct>::new();
+        o_.add(691i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.velocity = 1.0f32;
+            o_.portrait_position_x_override = Some(2.0f32);
+            o_
+        });
+        o_.add(430i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(431i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(432i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(433i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(434i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(435i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(436i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(591i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(449i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(450i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(451i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(452i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(595i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(596i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(597i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(598i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(600i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(495i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(497i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(498i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(500i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(501i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(502i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(503i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(504i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(505i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(506i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(230i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(593i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(158i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add((-2i32), {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(440i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(568i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(566i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(576i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(558i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(559i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(552i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(553i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(564i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(570i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(555i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(556i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(574i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(561i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(562i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(572i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(689i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_.add(535i32, {
+            let mut o_ = npcid_sets_npc_bestiary_draw_modifiers::new(g, 0i32);
+            o_.hide = true;
+            o_
+        });
+        o_
+    };
+}
+
+/// `ID.NPCID+Sets.NPCBestiaryDrawOffsetCreation` (NPCID.cs:4961).
+pub fn npc_bestiary_draw_offset_creation<'a>(g: &'a Gen) -> Map<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> {
+    let mut redigit_entries: Map<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> = npcid_sets::get_redigit_entries(g);
+    let mut leinfors_entries: Map<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> = npcid_sets::get_leinfors_entries(g);
+    let mut grox_entries: Map<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> = npcid_sets::get_grox_entries(g);
+    let mut dictionary: Map<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> = Map::<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct>::new();
+    {
+        let s1_ = grox_entries.clone().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> = s1_.get(i1_);
+            dictionary.set(item.key.clone(), item.value.clone());
+        }
+    }
+    {
+        let s2_ = leinfors_entries.clone().to_list();
+        for i2_ in 0..s2_.count() {
+            let mut item2: KeyValue<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> = s2_.get(i2_);
+            dictionary.set(item2.key.clone(), item2.value.clone());
+        }
+    }
+    {
+        let s3_ = redigit_entries.clone().to_list();
+        for i3_ in 0..s3_.count() {
+            let mut item3: KeyValue<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> = s3_.get(i3_);
+            dictionary.set(item3.key.clone(), item3.value.clone());
+        }
+    }
+    return dictionary.clone();
+}

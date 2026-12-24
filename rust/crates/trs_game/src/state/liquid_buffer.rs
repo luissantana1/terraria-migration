@@ -42,3 +42,10 @@ pub fn add_buffer<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         g.liquid_buffer.num_liquid_buffer.set(g.liquid_buffer.num_liquid_buffer.get() + 1);
     }
 }
+
+/// What `Terraria.LiquidBuffer` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.LiquidBuffer") {
+        return;
+    }
+}

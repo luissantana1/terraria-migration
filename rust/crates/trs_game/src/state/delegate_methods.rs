@@ -25,3 +25,16 @@ impl Statics {
         f("Terraria.DelegateMethods.v3_1", &self.v3_1);
     }
 }
+
+/// What `Terraria.DelegateMethods` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DelegateMethods") {
+        return;
+    }
+    g.starting("Terraria.DelegateMethods.v3_1", || g.delegate_methods.v3_1.set(Vector3::zero()));
+    g.starting("Terraria.DelegateMethods.v2_1", || g.delegate_methods.v2_1.set(Vector2::zero()));
+    g.starting("Terraria.DelegateMethods.f_1", || g.delegate_methods.f_1.set(0.0f32));
+    g.starting("Terraria.DelegateMethods.c_1", || g.delegate_methods.c_1.set(Color::transparent()));
+    g.starting("Terraria.DelegateMethods.tilecut_0", || g.delegate_methods.tilecut_0.set(0i32));
+    g.starting("Terraria.DelegateMethods.tileCutIgnore", || g.delegate_methods.tile_cut_ignore.set(Default::default()));
+}

@@ -13,3 +13,19 @@ impl Statics {
         f("Terraria.ID.MusicID+Sets.Factory", &self.factory);
     }
 }
+
+/// What `Terraria.ID.MusicID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.MusicID+Sets") {
+        return;
+    }
+    g.starting("Terraria.ID.MusicID+Sets.Factory", || g.music_id_sets.factory.set(set_factory::new(g, 105i32)));
+    g.starting("Terraria.ID.MusicID+Sets.CanBeRecorded", || {
+        g.music_id_sets.can_be_recorded.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.music_id_sets.factory.get(),
+            true,
+            Arr::<i32>::from_vec(vec![0i32, 28i32, 45i32, 102i32]),
+        ))
+    });
+}

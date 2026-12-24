@@ -11,3 +11,13 @@ impl Statics {
         f("Terraria.GameContent.Creative.CreativePowersHelper.CommonSelectedColor", &self.common_selected_color);
     }
 }
+
+/// What `Terraria.GameContent.Creative.CreativePowersHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Creative.CreativePowersHelper") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Creative.CreativePowersHelper.CommonSelectedColor", || {
+        g.creative_powers_helper.common_selected_color.set(Color::new_i32_i32_i32(152i32, 175i32, 235i32))
+    });
+}

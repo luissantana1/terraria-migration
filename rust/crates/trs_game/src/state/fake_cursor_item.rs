@@ -17,3 +17,13 @@ impl Statics {
         f("Terraria.GameContent.FakeCursorItem._type", &self.type_);
     }
 }
+
+/// What `Terraria.GameContent.FakeCursorItem` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.FakeCursorItem") {
+        return;
+    }
+    ammo_id::class_start(g);
+    item::class_start(g);
+    g.starting("Terraria.GameContent.FakeCursorItem._item", || g.fake_cursor_item.item.set(item::new(g)));
+}

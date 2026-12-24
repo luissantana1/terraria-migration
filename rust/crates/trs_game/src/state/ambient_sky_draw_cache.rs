@@ -24,3 +24,17 @@ impl Statics {
         f("Terraria.GameContent.Ambience.AmbientSkyDrawCache.Instance", &self.instance);
     }
 }
+
+/// What `Terraria.GameContent.Ambience.AmbientSkyDrawCache` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Ambience.AmbientSkyDrawCache") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Ambience.AmbientSkyDrawCache.Instance", || {
+        g.ambient_sky_draw_cache.instance.set({
+            let o_ = Ref::new(ambient_sky_draw_cache::Object::default());
+            o_.underworld.set(Arr::<ambient_sky_draw_cache_underworld_cache::Struct>::new(5i32));
+            o_
+        })
+    });
+}

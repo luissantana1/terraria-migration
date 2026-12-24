@@ -48,6 +48,16 @@ pub fn clamped_in_world<'a>(g: &'a Gen, mut p: Point, mut fluff: i32) -> Point {
     );
 }
 
+/// What `Terraria.Utils` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Utils") {
+        return;
+    }
+    g.starting("Terraria.Utils.MaxFloatInt", || g.utils.max_float_int.set(16777216i32));
+    g.starting("Terraria.Utils._floodFillQueue1", || g.utils.flood_fill_queue1.set(List::<Point>::new()));
+    g.starting("Terraria.Utils._floodFillQueue2", || g.utils.flood_fill_queue2.set(List::<Point>::new()));
+}
+
 /// `Utils.CoinsCount` (Utils.cs:1054).
 pub fn coins_count<'a>(g: &'a Gen, over_flowing: &mut bool, mut inv: Arr<Ref<item::Object>>, mut ignore_slots: Arr<i32>) -> i64 {
     let mut list: List<i32> = ignore_slots.to_list().copy();
@@ -124,6 +134,19 @@ pub fn get_lerp_value_f32_f32_f32_bool<'a>(g: &'a Gen, mut from: f32, mut to: f3
 #[inline]
 pub fn lerp<'a>(g: &'a Gen, mut value1: f64, mut value2: f64, mut amount: f64) -> f64 {
     return (value1 + ((value2 - value1) * amount));
+}
+
+/// `Utils.MultiLerp` (Utils.cs:279).
+#[inline]
+pub fn multi_lerp_f32_f32s<'a>(g: &'a Gen, mut percent: f32, mut floats: Arr<f32>) -> f32 {
+    let mut num: f32 = (1.0f32 / ((floats.len() as f32) - 1.0f32));
+    let mut num2: f32 = num;
+    let mut num3: i32 = 0i32;
+    while (((percent / num2) > 1.0f32) && (num3 < (floats.len() - 2i32))) {
+        num2 = (num2 + num);
+        num3 += 1;
+    }
+    return math_helper::lerp(floats.at((num3) as usize).get(), floats.at((num3 + 1i32) as usize).get(), ((percent - (num * (num3 as f32))) / num));
 }
 
 /// `Utils.NextFloat` (Utils.cs:1233).
@@ -229,6 +252,18 @@ pub fn remap_f32_f32_f32_f32_f32_bool<'a>(
     mut clamped: bool,
 ) -> f32 {
     return math_helper::lerp(to_min, to_max, utils::get_lerp_value_f32_f32_f32_bool(g, from_min, from_max, from_value, clamped));
+}
+
+/// `Utils.RotatedBy` (Utils.cs:1752).
+#[inline]
+pub fn rotated_by_vector2_f64_vector2<'a>(g: &'a Gen, mut spinningpoint: Vector2, mut radians: f64, mut center: Vector2) -> Vector2 {
+    let mut num: f32 = (math::cos(radians) as f32);
+    let mut num2: f32 = (math::sin(radians) as f32);
+    let mut vector: Vector2 = Vector2::op_subtraction(spinningpoint, center);
+    let mut result: Vector2 = center;
+    result.x = (result.x + ((vector.x * num) - (vector.y * num2)));
+    result.y = (result.y + ((vector.x * num2) + (vector.y * num)));
+    return result;
 }
 
 /// `Utils.ToDirectionInt` (Utils.cs:2131).

@@ -35,3 +35,107 @@ impl Statics {
         f("Terraria.ID.BuffID+Sets.TimeLeftDoesNotDecrease", &self.time_left_does_not_decrease);
     }
 }
+
+/// What `Terraria.ID.BuffID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.BuffID+Sets") {
+        return;
+    }
+    buff_id::class_start(g);
+    g.starting("Terraria.ID.BuffID+Sets.Factory", || g.buff_id_sets.factory.set(set_factory::new(g, g.buff_id.count.get())));
+    g.starting("Terraria.ID.BuffID+Sets.IsWellFed", || {
+        g.buff_id_sets.is_well_fed.set(set_factory::create_bool_set_i32s(g, &g.buff_id_sets.factory.get(), Arr::<i32>::from_vec(vec![26i32, 206i32, 207i32])))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.IsFedState", || {
+        g.buff_id_sets.is_fed_state.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![26i32, 206i32, 207i32, 332i32, 333i32, 334i32]),
+        ))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.SortingPriorityFoodBuffs", || {
+        g.buff_id_sets.sorting_priority_food_buffs.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![207i32, 4i32, 206i32, 3i32, 26i32, 2i32, 25i32, 1i32]),
+        ))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.IsAnNPCWhipDebuff", || {
+        g.buff_id_sets.is_an_npc_whip_debuff.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![310i32, 362i32]),
+        ))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.TimeLeftDoesNotDecrease", || {
+        g.buff_id_sets.time_left_does_not_decrease.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![28i32, 334i32, 29i32, 159i32, 150i32, 93i32, 348i32, 366i32]),
+        ))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.CanBeRemovedByNetMessage", || {
+        g.buff_id_sets.can_be_removed_by_net_message.set(set_factory::create_bool_set_i32s(g, &g.buff_id_sets.factory.get(), Arr::<i32>::from_vec(vec![])))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.IsAFlaskBuff", || {
+        g.buff_id_sets.is_a_flask_buff.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![71i32, 72i32, 73i32, 74i32, 75i32, 76i32, 77i32, 78i32, 79i32]),
+        ))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.BuffTimeIsExtendedWithGameDifficulty", || {
+        g.buff_id_sets.buff_time_is_extended_with_game_difficulty.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                20i32, 22i32, 23i32, 24i32, 323i32, 30i32, 31i32, 32i32, 33i32, 35i32, 36i32, 39i32, 44i32, 324i32, 46i32, 47i32, 69i32, 70i32, 80i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.BuffTimeIsExtendedByDeadCellsPotionStationBuff", || {
+        g.buff_id_sets.buff_time_is_extended_by_dead_cells_potion_station_buff.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 7i32, 8i32, 9i32, 10i32, 11i32, 12i32, 13i32, 14i32, 15i32, 16i32, 17i32, 18i32, 104i32, 105i32, 106i32,
+                107i32, 108i32, 109i32, 110i32, 111i32, 112i32, 113i32, 114i32, 115i32, 116i32, 117i32, 121i32, 122i32, 123i32, 124i32, 257i32, 343i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.NurseCannotRemoveDebuff", || {
+        g.buff_id_sets.nurse_cannot_remove_debuff.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![
+                28i32, 34i32, 87i32, 89i32, 21i32, 86i32, 199i32, 332i32, 333i32, 334i32, 165i32, 146i32, 48i32, 158i32, 157i32, 350i32, 215i32, 147i32,
+                321i32, 43i32,
+            ]),
+        ))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.AddBuffTimeAdditivelyToCap", || {
+        g.buff_id_sets.add_buff_time_additively_to_cap.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            0i32,
+            Arr::<i32>::from_vec(vec![94i32, 600i32, 383i32, 43200i32]),
+        ))
+    });
+    g.starting("Terraria.ID.BuffID+Sets.MountType", || {
+        g.buff_id_sets.mount_type.set(set_factory::create_int_set_i32_i32s(
+            g,
+            &g.buff_id_sets.factory.get(),
+            (-1i32),
+            Arr::<i32>::from_vec(vec![
+                118i32, 6i32, 184i32, 13i32, 166i32, 11i32, 208i32, 15i32, 210i32, 16i32, 220i32, 18i32, 222i32, 19i32, 224i32, 20i32, 226i32, 21i32, 228i32,
+                22i32, 231i32, 24i32, 233i32, 25i32, 235i32, 26i32, 237i32, 27i32, 239i32, 28i32, 241i32, 29i32, 243i32, 30i32, 245i32, 31i32, 247i32, 32i32,
+                249i32, 33i32, 251i32, 34i32, 253i32, 35i32, 255i32, 36i32, 269i32, 38i32, 272i32, 39i32, 338i32, 51i32, 346i32, 53i32, 90i32, 0i32, 128i32,
+                1i32, 129i32, 2i32, 130i32, 3i32, 131i32, 4i32, 132i32, 5i32, 168i32, 12i32, 141i32, 7i32, 142i32, 8i32, 143i32, 9i32, 162i32, 10i32, 193i32,
+                14i32, 212i32, 17i32, 230i32, 23i32, 265i32, 37i32, 275i32, 40i32, 276i32, 41i32, 277i32, 42i32, 278i32, 43i32, 279i32, 44i32, 280i32, 45i32,
+                281i32, 46i32, 282i32, 47i32, 283i32, 48i32, 305i32, 49i32, 318i32, 50i32, 342i32, 52i32, 370i32, 54i32, 374i32, 55i32, 377i32, 56i32, 378i32,
+                57i32, 379i32, 58i32, 380i32, 59i32, 381i32, 60i32, 384i32, 61i32, 387i32, 62i32, 388i32, 63i32, 391i32, 64i32, 392i32, 65i32,
+            ]),
+        ))
+    });
+}

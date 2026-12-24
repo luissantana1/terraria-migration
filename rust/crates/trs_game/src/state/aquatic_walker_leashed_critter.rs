@@ -11,3 +11,33 @@ impl Statics {
         f("Terraria.GameContent.LeashedEntities.AquaticWalkerLeashedCritter.Prototype", &self.prototype);
     }
 }
+
+/// What `Terraria.GameContent.LeashedEntities.AquaticWalkerLeashedCritter` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.LeashedEntities.AquaticWalkerLeashedCritter") {
+        return;
+    }
+    g.starting("Terraria.GameContent.LeashedEntities.AquaticWalkerLeashedCritter.Prototype", || {
+        g.aquatic_walker_leashed_critter.prototype.set(aquatic_walker_leashed_critter::new(g))
+    });
+}
+
+/// `GameContent.LeashedEntities.AquaticWalkerLeashedCritter..ctor` (AquaticWalkerLeashedCritter.cs:7).
+pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    walker_leashed_critter::init(g, this);
+    this.leashed_critter_draw_bubble.set(false);
+}
+
+/// `GameContent.LeashedEntities.AquaticWalkerLeashedCritter..ctor` (AquaticWalkerLeashedCritter.cs:7).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(leashed_entity::Object::default());
+        o_.kind.set(leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER);
+        o_.leashed_critter_scale.set(1.0f32);
+        o_.leashed_critter_draw_bubble.set(true);
+        o_
+    };
+    init(g, &o_);
+    o_
+}

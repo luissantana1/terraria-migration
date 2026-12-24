@@ -5,6 +5,7 @@ out Terraria.Net.
 out Terraria.Netplay
 out Terraria.NetMessage
 out Terraria.Chat.
+in Terraria.Chat.ChatColors
 out Terraria.DataStructures.BufferPool
 out Terraria.MessageBuffer
 out Terraria.RemoteClient
@@ -38,6 +39,7 @@ out Terraria.Localization.
 out Terraria.Initializers.
 out Terraria.Utilities.
 in Terraria.Utilities.UnifiedRandom
+in Terraria.Utilities.Terraria.Utilities.FloatRange
 out Terraria.DataStructures.IEntitySource
 out Microsoft.Xna.Framework.Graphics.
 out Microsoft.Xna.Framework.Input.

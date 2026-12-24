@@ -39,3 +39,14 @@ impl Statics {
         f("Terraria.GameContent.ConditionalDialogue._registry", &self.registry);
     }
 }
+
+/// What `Terraria.GameContent.ConditionalDialogue` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.ConditionalDialogue") {
+        return;
+    }
+    npcid::class_start(g);
+    g.starting("Terraria.GameContent.ConditionalDialogue._registry", || {
+        g.conditional_dialogue.registry.set(Arr::<List<Ref<conditional_dialogue::Object>>>::new((g.npcid.count.get() as i32)))
+    });
+}

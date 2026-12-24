@@ -17,3 +17,10 @@ impl Statics {
         f("Terraria.GameContent.Events.Sandstorm.TimeLeft", &self.time_left);
     }
 }
+
+/// What `Terraria.GameContent.Events.Sandstorm` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Events.Sandstorm") {
+        return;
+    }
+}

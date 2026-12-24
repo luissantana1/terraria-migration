@@ -103,6 +103,46 @@ pub fn apply_spawn_ownership<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut
     }
 }
 
+/// What `Terraria.WorldItem` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.WorldItem") {
+        return;
+    }
+    chat_colors::class_start(g);
+    chest::class_start(g);
+    active_sections::class_start(g);
+    tile_entity::class_start(g);
+    focus_helper::class_start(g);
+    birthday_party::class_start(g);
+    dd2_event::class_start(g);
+    lantern_night::class_start(g);
+    sandstorm::class_start(g);
+    extra_spawn_point_manager::class_start(g);
+    item_variants::class_start(g);
+    quick_stacking::class_start(g);
+    te_display_doll::class_start(g);
+    ammo_id::class_start(g);
+    item_id::class_start(g);
+    item_id_sets::class_start(g);
+    message_id::class_start(g);
+    npcid::class_start(g);
+    npcid_sets::class_start(g);
+    player_item_slot_id::class_start(g);
+    tile_id_sets::class_start(g);
+    item::class_start(g);
+    lang::class_start(g);
+    main::class_start(g);
+    npc::class_start(g);
+    player::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    world_gen_saved_ore_tiers::class_start(g);
+    world_gen_skyblock::class_start(g);
+    g.starting("Terraria.WorldItem", || static_new(g));
+}
+
 /// `Entity.get_Center` (Entity.cs:52).
 #[inline]
 pub fn entity_get_center<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
@@ -249,6 +289,23 @@ pub fn get_value<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> i32 {
     return this.inner.get().value.get();
 }
 
+/// `WorldItem..ctor` (WorldItem.cs:129).
+pub fn init<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    world_item::init_item(g, this, item::new(g));
+}
+
+/// `WorldItem..ctor` (WorldItem.cs:129).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<world_item::Object> {
+    let o_ = {
+        let o_ = Ref::new(world_item::Object::default());
+        o_.direction.set(1i32);
+        o_
+    };
+    init(g, &o_);
+    o_
+}
+
 /// `WorldItem..ctor` (WorldItem.cs:134).
 pub fn init_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut item: Ref<item::Object>) {
     this.inner.set(item.clone());
@@ -258,7 +315,7 @@ pub fn init_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut item: Ref<i
         this.height.set(x_);
         x_
     });
-    this.player_index_the_item_is_reserved_for.set(255i32);
+    this.player_index_the_item_is_reserved_for.set((if (g.main.net_mode.get() == 0i32) { g.main.my_player.get() } else { 255i32 }));
 }
 
 /// `WorldItem..ctor` (WorldItem.cs:134).
@@ -306,6 +363,12 @@ pub fn reserve_for<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut player: i
 #[inline]
 pub fn set_stack<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: i32) {
     this.inner.get().stack.set(value);
+}
+
+/// `WorldItem..cctor` (WorldItem.cs:108).
+#[inline]
+pub fn static_new<'a>(g: &'a Gen) {
+    g.world_item.default_grab_delay.set(100i32);
 }
 
 /// `WorldItem.SyncItem` (WorldItem.cs:618).

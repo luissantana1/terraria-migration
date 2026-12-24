@@ -25,3 +25,13 @@ impl Statics {
         f("Terraria.TestHighFPSIssues._tapUpdates", &self.tap_updates);
     }
 }
+
+/// What `Terraria.TestHighFPSIssues` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.TestHighFPSIssues") {
+        return;
+    }
+    g.starting("Terraria.TestHighFPSIssues._tapUpdates", || g.test_high_fps_issues.tap_updates.set(List::<f64>::new()));
+    g.starting("Terraria.TestHighFPSIssues._tapUpdateEnds", || g.test_high_fps_issues.tap_update_ends.set(List::<f64>::new()));
+    g.starting("Terraria.TestHighFPSIssues._tapDraws", || g.test_high_fps_issues.tap_draws.set(List::<f64>::new()));
+}

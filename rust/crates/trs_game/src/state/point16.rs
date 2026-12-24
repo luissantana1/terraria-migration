@@ -22,6 +22,15 @@ impl Statics {
     }
 }
 
+/// What `Terraria.DataStructures.Point16` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DataStructures.Point16") {
+        return;
+    }
+    g.starting("Terraria.DataStructures.Point16.Zero", || g.point16.zero.set(point16::new_i32_i32(g, 0i32, 0i32)));
+    g.starting("Terraria.DataStructures.Point16.NegativeOne", || g.point16.negative_one.set(point16::new_i32_i32(g, (-1i32), (-1i32))));
+}
+
 /// `DataStructures.Point16..ctor` (Point16.cs:21).
 #[inline]
 pub fn new_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> point16::Struct {

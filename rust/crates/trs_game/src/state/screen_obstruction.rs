@@ -13,3 +13,11 @@ impl Statics {
         f("Terraria.GameContent.Events.ScreenObstruction.screenObstruction", &self.screen_obstruction);
     }
 }
+
+/// What `Terraria.GameContent.Events.ScreenObstruction` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Events.ScreenObstruction") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Events.ScreenObstruction.lastSpeed", || g.screen_obstruction.last_speed.set(0.1f32));
+}

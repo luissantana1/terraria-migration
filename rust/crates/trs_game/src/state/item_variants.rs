@@ -29,3 +29,294 @@ impl Statics {
         f("Terraria.GameContent.Items.ItemVariants.WeakerVariant", &self.weaker_variant);
     }
 }
+
+/// `GameContent.Items.ItemVariants.AddVariant` (ItemVariants.cs:69).
+#[inline]
+pub fn add_variant<'a>(g: &'a Gen, mut item_id: i32, mut variant: Ref<item_variant::Object>, mut conditions: Arr<Ref<item_variant_condition::Object>>) {
+    let mut variant_entry: Ref<item_variants_variant_entry::Object> = item_variants::get_entry(g, item_id, variant.clone());
+    if variant_entry.is_null() {
+        let mut list: List<Ref<item_variants_variant_entry::Object>> = unsafe { g.item_variants.variants.r() }.at((item_id) as usize).get();
+        if list.is_null() {
+            list = {
+                let x_ = List::<Ref<item_variants_variant_entry::Object>>::new();
+                g.item_variants.variants.get().at((item_id) as usize).set(x_.clone());
+                x_
+            };
+        }
+        list.add({
+            let x_ = item_variants_variant_entry::new(g, variant.clone());
+            variant_entry = x_.clone();
+            x_
+        });
+    }
+    item_variants_variant_entry::add_conditions(g, &variant_entry, conditions.to_list());
+}
+
+/// What `Terraria.GameContent.Items.ItemVariants` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Items.ItemVariants") {
+        return;
+    }
+    item_id::class_start(g);
+    main::class_start(g);
+    utils::class_start(g);
+    g.starting("Terraria.GameContent.Items.ItemVariants", || static_new(g));
+}
+
+/// `GameContent.Items.ItemVariants.GetEntry` (ItemVariants.cs:64).
+#[inline]
+pub fn get_entry<'a>(g: &'a Gen, mut item_id: i32, mut variant: Ref<item_variant::Object>) -> Ref<item_variants_variant_entry::Object> {
+    return {
+        let q1_ = item_variants::get_variants(g, item_id);
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<item_variants_variant_entry::Object>) -> bool> = {
+            let variant = variant.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut v: Ref<item_variants_variant_entry::Object>| -> bool {
+                return v.variant.get().same(&variant.clone());
+            }))
+        };
+        q1_.single_or_default(|x_| f1_.f()(g, x_))
+    };
+}
+
+/// `GameContent.Items.ItemVariants.GetVariants` (ItemVariants.cs:54).
+#[inline]
+pub fn get_variants<'a>(g: &'a Gen, mut item_id: i32) -> List<Ref<item_variants_variant_entry::Object>> {
+    if !{
+        let k_ = item_id;
+        k_ >= 0 && k_ < g.item_variants.variants.get().len()
+    } {
+        return List::<Ref<item_variants_variant_entry::Object>>::new();
+    }
+    let mut enumerable: List<Ref<item_variants_variant_entry::Object>> = unsafe { g.item_variants.variants.r() }.at((item_id) as usize).get();
+    return {
+        let c_ = enumerable.clone();
+        if c_.is_null() {
+            List::<Ref<item_variants_variant_entry::Object>>::new()
+        } else {
+            c_
+        }
+    };
+}
+
+/// `GameContent.Items.ItemVariants..cctor` (ItemVariants.cs:110).
+pub fn static_new<'a>(g: &'a Gen) {
+    g.item_variants.variants.set(Arr::<List<Ref<item_variants_variant_entry::Object>>>::new((g.item_id.count.get() as i32)));
+    g.item_variants.stronger_variant.set(item_variant::new(g, {
+        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
+        Cut
+    }));
+    g.item_variants.weaker_variant.set(item_variant::new(g, {
+        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
+        Cut
+    }));
+    g.item_variants.rebalanced_variant.set(item_variant::new(g, {
+        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
+        Cut
+    }));
+    g.item_variants.enabled_variant.set(item_variant::new(g, {
+        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
+        Cut
+    }));
+    g.item_variants.disabled_boss_summon_variant.set(item_variant::new(g, {
+        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
+        Cut
+    }));
+    g.item_variants.remix_world.set(item_variant_condition::new(
+        g,
+        {
+            crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
+            Cut
+        },
+        {
+            Fun::Known(Rc::new(move |g: &Gen| -> bool {
+                return g.main.remix_world.get();
+            }))
+        },
+    ));
+    g.item_variants.get_good_world.set(item_variant_condition::new(
+        g,
+        {
+            crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
+            Cut
+        },
+        {
+            Fun::Known(Rc::new(move |g: &Gen| -> bool {
+                return g.main.get_good_world.get();
+            }))
+        },
+    ));
+    g.item_variants.mechdusa_world.set(item_variant_condition::new(
+        g,
+        {
+            crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
+            Cut
+        },
+        {
+            Fun::Known(Rc::new(move |g: &Gen| -> bool {
+                return special_seed_features::get_mechdusa(g);
+            }))
+        },
+    ));
+    g.item_variants.skyblock_world.set(item_variant_condition::new(
+        g,
+        {
+            crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
+            Cut
+        },
+        {
+            Fun::Known(Rc::new(move |g: &Gen| -> bool {
+                return g.main.skyblock_world.get();
+            }))
+        },
+    ));
+    item_variants::add_variant(
+        g,
+        112i32,
+        g.item_variants.stronger_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        157i32,
+        g.item_variants.stronger_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        1319i32,
+        g.item_variants.stronger_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        1325i32,
+        g.item_variants.stronger_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        3069i32,
+        g.item_variants.stronger_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5147i32,
+        g.item_variants.stronger_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        517i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        683i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        725i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        1314i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        2623i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5279i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5280i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5281i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5282i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5283i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5284i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.remix_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        197i32,
+        g.item_variants.rebalanced_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.get_good_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        4060i32,
+        g.item_variants.rebalanced_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.get_good_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        556i32,
+        g.item_variants.disabled_boss_summon_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.mechdusa_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        557i32,
+        g.item_variants.disabled_boss_summon_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.mechdusa_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        544i32,
+        g.item_variants.disabled_boss_summon_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.mechdusa_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5334i32,
+        g.item_variants.enabled_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.mechdusa_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5687i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.skyblock_world.get()]),
+    );
+    item_variants::add_variant(
+        g,
+        5688i32,
+        g.item_variants.weaker_variant.get(),
+        Arr::<Ref<item_variant_condition::Object>>::from_vec(vec![g.item_variants.skyblock_world.get()]),
+    );
+}

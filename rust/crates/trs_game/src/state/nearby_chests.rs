@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.GameContent.NearbyChests._scratch", &self.scratch);
     }
 }
+
+/// What `Terraria.GameContent.NearbyChests` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.NearbyChests") {
+        return;
+    }
+    g.starting("Terraria.GameContent.NearbyChests._scratch", || g.nearby_chests.scratch.set(List::<positioned_chest::Struct>::new()));
+}

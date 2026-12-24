@@ -22,6 +22,13 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.Achievements.AchievementsHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Achievements.AchievementsHelper") {
+        return;
+    }
+}
+
 /// `GameContent.Achievements.AchievementsHelper.HandleSpecialEvent` (AchievementsHelper.cs:282).
 pub fn handle_special_event<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut event_id: i32) {
     if (player.who_am_i.get() != g.main.my_player.get()) {

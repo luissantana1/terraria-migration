@@ -15,3 +15,27 @@ impl Statics {
         f("Terraria.ID.SurfaceBackgroundID+Sets.IsForest", &self.is_forest);
     }
 }
+
+/// What `Terraria.ID.SurfaceBackgroundID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.SurfaceBackgroundID+Sets") {
+        return;
+    }
+    g.starting("Terraria.ID.SurfaceBackgroundID+Sets.Factory", || g.surface_background_id_sets.factory.set(set_factory::new(g, 16i32)));
+    g.starting("Terraria.ID.SurfaceBackgroundID+Sets.IsDesertVariant", || {
+        g.surface_background_id_sets.is_desert_variant.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.surface_background_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![2i32, 5i32, 13i32, 14i32]),
+        ))
+    });
+    g.starting("Terraria.ID.SurfaceBackgroundID+Sets.IsForest", || {
+        g.surface_background_id_sets.is_forest.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.surface_background_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![0i32, 10i32, 11i32, 12i32]),
+        ))
+    });
+}

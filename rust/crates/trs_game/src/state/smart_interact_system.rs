@@ -7,3 +7,12 @@ pub struct Object {}
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
 }
+
+/// `GameContent.ObjectInteractions.SmartInteractSystem..ctor` (SmartInteractSystem.cs:13).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<smart_interact_system::Object> {
+    let this_ = Ref::new(smart_interact_system::Object::default());
+    let this = &this_;
+
+    this_.clone()
+}

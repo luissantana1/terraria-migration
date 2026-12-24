@@ -17,3 +17,93 @@ impl trs_worldgen::check::Fields for Object {
         f("SpriteDirection", &self.sprite_direction);
     }
 }
+
+/// `DataStructures.SettingsForCharacterPreview.Modify` (SettingsForCharacterPreview.cs:89).
+#[inline]
+pub fn modify<'a>(
+    g: &'a Gen,
+    target: &mut settings_for_character_preview_selection_based_settings::Struct,
+    mut start_frame: Option<i32>,
+    mut frame_count: Option<i32>,
+    mut delay_per_frame: Option<i32>,
+    mut bounce_loop: Option<bool>,
+) {
+    if (frame_count.is_some() && (frame_count.expect("InvalidOperationException") < 1i32)) {
+        frame_count = Some(1i32);
+    }
+    (*target).start_frame = (if start_frame.is_some() { start_frame.expect("InvalidOperationException") } else { (*target).start_frame });
+    (*target).frame_count = (if frame_count.is_some() { frame_count.expect("InvalidOperationException") } else { (*target).frame_count });
+    (*target).delay_per_frame = (if delay_per_frame.is_some() { delay_per_frame.expect("InvalidOperationException") } else { (*target).delay_per_frame });
+    (*target).bounce_loop = (if bounce_loop.is_some() { bounce_loop.expect("InvalidOperationException") } else { (*target).bounce_loop });
+}
+
+/// `DataStructures.SettingsForCharacterPreview.WhenNotSelected` (SettingsForCharacterPreview.cs:83).
+#[inline]
+pub fn when_not_selected<'a>(
+    g: &'a Gen,
+    this: &Ref<settings_for_character_preview::Object>,
+    mut start_frame: Option<i32>,
+    mut frame_count: Option<i32>,
+    mut delay_per_frame: Option<i32>,
+    mut bounce_loop: Option<bool>,
+) -> Ref<settings_for_character_preview::Object> {
+    {
+        let f1_ = &this.not_selected;
+        let mut m1_ = f1_.get();
+        settings_for_character_preview::modify(g, &mut m1_, start_frame, frame_count, delay_per_frame, bounce_loop);
+        f1_.set(m1_);
+    };
+    return this.clone();
+}
+
+/// `DataStructures.SettingsForCharacterPreview.WhenSelected` (SettingsForCharacterPreview.cs:77).
+#[inline]
+pub fn when_selected<'a>(
+    g: &'a Gen,
+    this: &Ref<settings_for_character_preview::Object>,
+    mut start_frame: Option<i32>,
+    mut frame_count: Option<i32>,
+    mut delay_per_frame: Option<i32>,
+    mut bounce_loop: Option<bool>,
+) -> Ref<settings_for_character_preview::Object> {
+    {
+        let f1_ = &this.selected;
+        let mut m1_ = f1_.get();
+        settings_for_character_preview::modify(g, &mut m1_, start_frame, frame_count, delay_per_frame, bounce_loop);
+        f1_.set(m1_);
+    };
+    return this.clone();
+}
+
+/// `DataStructures.SettingsForCharacterPreview.WithCode` (SettingsForCharacterPreview.cs:119).
+#[inline]
+pub fn with_code<'a>(
+    g: &'a Gen,
+    this: &Ref<settings_for_character_preview::Object>,
+    mut custom_animation: Fun<dyn for<'x> Fn(&'x Gen, Ref<projectile::Object>, bool)>,
+) -> Ref<settings_for_character_preview::Object> {
+    return this.clone();
+}
+
+/// `DataStructures.SettingsForCharacterPreview.WithOffset` (SettingsForCharacterPreview.cs:107).
+#[inline]
+pub fn with_offset_f32_f32<'a>(
+    g: &'a Gen,
+    this: &Ref<settings_for_character_preview::Object>,
+    mut x: f32,
+    mut y: f32,
+) -> Ref<settings_for_character_preview::Object> {
+    this.offset.set(Vector2::new_f32_f32(x, y));
+    return this.clone();
+}
+
+/// `DataStructures.SettingsForCharacterPreview.WithSpriteDirection` (SettingsForCharacterPreview.cs:113).
+#[inline]
+pub fn with_sprite_direction<'a>(
+    g: &'a Gen,
+    this: &Ref<settings_for_character_preview::Object>,
+    mut sprite_direction: i32,
+) -> Ref<settings_for_character_preview::Object> {
+    this.sprite_direction.set(sprite_direction);
+    return this.clone();
+}

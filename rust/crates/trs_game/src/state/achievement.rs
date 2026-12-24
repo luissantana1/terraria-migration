@@ -31,6 +31,13 @@ impl Statics {
     }
 }
 
+/// What `Terraria.Achievements.Achievement` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Achievements.Achievement") {
+        return;
+    }
+}
+
 /// `Achievements.Achievement.GetCondition` (Achievement.cs:163).
 #[inline]
 pub fn get_condition<'a>(g: &'a Gen, this: &Ref<achievement::Object>, mut condition_name: Str) -> Ref<achievement_condition::Object> {

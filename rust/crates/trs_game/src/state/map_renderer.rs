@@ -27,3 +27,38 @@ impl Statics {
         f("Terraria.MapRenderer.textureMaxWidth", &self.texture_max_width);
     }
 }
+
+/// What `Terraria.MapRenderer` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.MapRenderer") {
+        return;
+    }
+    g.starting("Terraria.MapRenderer", || static_new(g));
+}
+
+/// `MapRenderer..cctor` (MapRenderer.cs:60).
+#[inline]
+pub fn static_new<'a>(g: &'a Gen) {
+    g.map_renderer.texture_max_width.set(2000i32);
+    g.map_renderer.texture_max_height.set(1800i32);
+    g.map_renderer.num_targets_x.set(5i32);
+    g.map_renderer.num_targets_y.set(2i32);
+    g.map_renderer.map_color_cache_array.set(Arr::<Color>::new(30000i32));
+    g.map_renderer.init_map.set(Arr2::<bool>::new(g.map_renderer.num_targets_x.get(), g.map_renderer.num_targets_y.get()));
+    g.map_renderer.map_was_content_lost.set(Arr2::<bool>::new(g.map_renderer.num_targets_x.get(), g.map_renderer.num_targets_y.get()));
+    g.map_renderer.change_queues.set(Arr2::<List<point16::Struct>>::new(g.map_renderer.num_targets_x.get(), g.map_renderer.num_targets_y.get()));
+    g.map_renderer.change_refresh_threshold.set(2048i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.map_renderer.num_targets_x.get()) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < g.map_renderer.num_targets_y.get()) {
+                    g.map_renderer.change_queues.get().at((i) as i32, (j) as i32).set(List::<point16::Struct>::new());
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}

@@ -13,3 +13,13 @@ impl Statics {
         f("Terraria.GameContent.Achievements.ItemCraftCondition._listeners", &self.listeners);
     }
 }
+
+/// What `Terraria.GameContent.Achievements.ItemCraftCondition` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Achievements.ItemCraftCondition") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Achievements.ItemCraftCondition._listeners", || {
+        g.item_craft_condition.listeners.set(Map::<i16, List<Ref<achievement_condition::Object>>>::new())
+    });
+}

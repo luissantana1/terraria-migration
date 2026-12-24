@@ -7,3 +7,12 @@ pub struct Object {}
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
 }
+
+/// `GameContent.Items.ItemVariant..ctor` (ItemVariant.cs:9).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut description: Cut) -> Ref<item_variant::Object> {
+    let this_ = Ref::new(item_variant::Object::default());
+    let this = &this_;
+
+    this_.clone()
+}

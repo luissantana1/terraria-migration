@@ -18,6 +18,20 @@ impl Statics {
     }
 }
 
+/// What `Terraria.GameContent.PressurePlateHelper` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.PressurePlateHelper") {
+        return;
+    }
+    g.starting("Terraria.GameContent.PressurePlateHelper.PressurePlatesPressed", || {
+        g.pressure_plate_helper.pressure_plates_pressed.set(Map::<Point, Arr<bool>>::new())
+    });
+    g.starting("Terraria.GameContent.PressurePlateHelper.PlayerLastPosition", || g.pressure_plate_helper.player_last_position.set(Arr::<Vector2>::new(255i32)));
+    g.starting("Terraria.GameContent.PressurePlateHelper.pressurePlateBounds", || {
+        g.pressure_plate_helper.pressure_plate_bounds.set(Rectangle::new(0i32, 0i32, 16i32, 10i32))
+    });
+}
+
 /// `GameContent.PressurePlateHelper.DestroyPlate` (PressurePlateHelper.cs:94).
 #[inline]
 pub fn destroy_plate<'a>(g: &'a Gen, mut location: Point) {

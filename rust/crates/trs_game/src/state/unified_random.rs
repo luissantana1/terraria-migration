@@ -11,3 +11,10 @@ impl Statics {
         f("Terraria.Utilities.UnifiedRandom.TraceSamples", &self.trace_samples);
     }
 }
+
+/// What `Terraria.Utilities.UnifiedRandom` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Utilities.UnifiedRandom") {
+        return;
+    }
+}

@@ -42,6 +42,13 @@ pub fn back_track_tile_i16<'a>(g: &'a Gen, mut tile_track: TileRef<'a>, mut trac
     tile_track.frame_y.set(track_id);
 }
 
+/// What `Terraria.Minecart` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Minecart") {
+        return;
+    }
+}
+
 /// `Minecart.FlipSwitchTrack` (Minecart.cs:1313).
 #[inline]
 pub fn flip_switch_track<'a>(g: &'a Gen, mut i: i32, mut j: i32) {

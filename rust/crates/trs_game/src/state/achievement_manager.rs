@@ -20,6 +20,13 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// What `Terraria.Achievements.AchievementManager` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Achievements.AchievementManager") {
+        return;
+    }
+}
+
 /// `Achievements.AchievementManager.GetCondition` (AchievementManager.cs:242).
 #[inline]
 pub fn get_condition_string_string<'a>(

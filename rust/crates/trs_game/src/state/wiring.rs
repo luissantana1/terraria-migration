@@ -238,6 +238,18 @@ pub fn check_mech<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut time: i32) -> bool
     return false;
 }
 
+/// What `Terraria.Wiring` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Wiring") {
+        return;
+    }
+    g.starting("Terraria.Wiring.CurrentUser", || g.wiring.current_user.set(255i32));
+    g.starting("Terraria.Wiring.cannonCoolDown", || g.wiring.cannon_cool_down.set(0i32));
+    g.starting("Terraria.Wiring.bunnyCannonCoolDown", || g.wiring.bunny_cannon_cool_down.set(0i32));
+    g.starting("Terraria.Wiring.snowballCannonCoolDown", || g.wiring.snowball_cannon_cool_down.set(0i32));
+    g.starting("Terraria.Wiring.HopperGrabHitboxSize", || g.wiring.hopper_grab_hitbox_size.set(Vector2::new_f32(192.0f32)));
+}
+
 /// `Wiring.ClearAll` (Wiring.cs:125).
 #[inline]
 pub fn clear_all<'a>(g: &'a Gen) {

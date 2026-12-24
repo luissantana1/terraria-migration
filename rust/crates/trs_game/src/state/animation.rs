@@ -43,6 +43,13 @@ impl Statics {
     }
 }
 
+/// What `Terraria.Animation` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Animation") {
+        return;
+    }
+}
+
 /// `Animation.NewTemporaryAnimation` (Animation.cs:102).
 #[inline]
 pub fn new_temporary_animation<'a>(g: &'a Gen, mut type_: i32, mut tile_type: u16, mut x: i32, mut y: i32) {

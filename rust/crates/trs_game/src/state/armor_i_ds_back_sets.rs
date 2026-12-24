@@ -17,3 +17,36 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Back+Sets.IsACape", &self.is_a_cape);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Back+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Back+Sets") {
+        return;
+    }
+    armor_i_ds_back::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Back+Sets.Factory", || g.armor_i_ds_back_sets.factory.set(set_factory::new(g, g.armor_i_ds_back.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Back+Sets.DrawInBackpackLayer", || {
+        g.armor_i_ds_back_sets.draw_in_backpack_layer.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_back_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![7i32, 8i32, 9i32, 10i32, 15i32, 16i32, 32i32, 33i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Back+Sets.DrawInTailLayer", || {
+        g.armor_i_ds_back_sets.draw_in_tail_layer.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_back_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![18i32, 19i32, 21i32, 25i32, 26i32, 27i32, 28i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Back+Sets.IsACape", || {
+        g.armor_i_ds_back_sets.is_a_cape.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.armor_i_ds_back_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![1i32, 2i32, 3i32, 4i32, 5i32, 6i32, 14i32, 24i32, 34i32, 36i32, 39i32, 41i32]),
+        ))
+    });
+}

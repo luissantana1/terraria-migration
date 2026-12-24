@@ -25,3 +25,20 @@ impl trs_worldgen::check::Fields for Object {
         f("_sourceProjectileType", &self.source_projectile_type);
     }
 }
+
+/// `DataStructures.PlayerDeathReason.ByCustomReason` (PlayerDeathReason.cs:87).
+#[inline]
+pub fn by_custom_reason<'a>(g: &'a Gen, mut reason_in_english: Str) -> Ref<player_death_reason::Object> {
+    return {
+        let mut o_ = {
+            let o_ = Ref::new(player_death_reason::Object::default());
+            o_.source_player_index.set((-1i32));
+            o_.source_npc_index.set((-1i32));
+            o_.source_projectile_local_index.set((-1i32));
+            o_.source_other_index.set((-1i32));
+            o_
+        };
+        o_.source_custom_reason.set(reason_in_english.clone());
+        o_
+    };
+}

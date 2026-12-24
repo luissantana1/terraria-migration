@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.PlayerTextureID.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.PlayerTextureID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.PlayerTextureID") {
+        return;
+    }
+    g.starting("Terraria.ID.PlayerTextureID.Count", || g.player_texture_id.count.set(16i32));
+}

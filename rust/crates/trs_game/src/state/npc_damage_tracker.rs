@@ -80,3 +80,77 @@ impl Statics {
         f("Terraria.GameContent.NPCDamageTracker.UseExpandedSources", &self.use_expanded_sources);
     }
 }
+
+/// What `Terraria.GameContent.NPCDamageTracker` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.NPCDamageTracker") {
+        return;
+    }
+    npcid_sets::class_start(g);
+    g.starting("Terraria.GameContent.NPCDamageTracker", || static_new(g));
+}
+
+/// `GameContent.NPCDamageTracker.RegisterCompositeTypeBoss` (NPCDamageTracker.cs:110).
+#[inline]
+pub fn register_composite_type_boss<'a>(g: &'a Gen, mut types: Arr<i32>) -> Ref<npc_damage_tracker_custom_definition::Object> {
+    let mut custom_definition: Ref<npc_damage_tracker_custom_definition::Object> = {
+        let mut o_ = Ref::new(npc_damage_tracker_custom_definition::Object::default());
+        o_.npc_types.set(types.to_list().copy());
+        o_
+    };
+    {
+        let s1_ = types.clone();
+        for i1_ in 0..s1_.len() {
+            let mut num: i32 = s1_.at(i1_ as usize).get();
+            unsafe { g.npc_damage_tracker.custom_boss_definitions.r() }.at((num) as usize).set(custom_definition.clone());
+        }
+    }
+    return custom_definition.clone();
+}
+
+/// `GameContent.NPCDamageTracker.RegisterMobsForBoss` (NPCDamageTracker.cs:123).
+#[inline]
+pub fn register_mobs_for_boss<'a>(g: &'a Gen, mut boss_type: i32, mut mob_types: Arr<i32>) {
+    {
+        let s1_ = mob_types.clone();
+        for i1_ in 0..s1_.len() {
+            let mut num: i32 = s1_.at(i1_ as usize).get();
+            unsafe { g.npc_damage_tracker.boss_type_for_mob.r() }.at((num) as usize).set(boss_type);
+        }
+    }
+}
+
+/// `GameContent.NPCDamageTracker..cctor` (NPCDamageTracker.cs:131).
+pub fn static_new<'a>(g: &'a Gen) {
+    g.npc_damage_tracker.custom_boss_definitions.set(crate::given::custom_set(&g.npcid_sets.factory.get(), Default::default(), vec![]));
+    g.npc_damage_tracker.boss_type_for_mob.set(set_factory::create_int_set_i32s(g, &g.npcid_sets.factory.get(), Arr::<i32>::from_vec(vec![])));
+    g.npc_damage_tracker.active_trackers.set(List::<Ref<npc_damage_tracker::Object>>::new());
+    g.npc_damage_tracker.recent_finished_trackers.set(List::<Ref<npc_damage_tracker::Object>>::new());
+    g.npc_damage_tracker.max_recent_trackers.set(3i32);
+    g.npc_damage_tracker.extra_recent_tracker_expiry_time.set(54000i32);
+    g.npc_damage_tracker.use_expanded_sources.set(false);
+    npc_damage_tracker::register_mobs_for_boss(g, 50i32, Arr::<i32>::from_vec(vec![1i32, 535i32]));
+    npc_damage_tracker::register_mobs_for_boss(g, 4i32, Arr::<i32>::from_vec(vec![5i32]));
+    npc_damage_tracker::register_mobs_for_boss(g, 222i32, Arr::<i32>::from_vec(vec![210i32, 211i32]));
+    npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![13i32, 14i32, 15i32]));
+    npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![266i32, 267i32]));
+    npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![35i32, 36i32]));
+    npc_damage_tracker::register_mobs_for_boss(g, 113i32, Arr::<i32>::from_vec(vec![115i32, 116i32, 117i32, 118i32, 119i32]));
+    npc_damage_tracker::register_mobs_for_boss(g, 657i32, Arr::<i32>::from_vec(vec![658i32, 659i32, 660i32]));
+    let _ = npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![126i32, 125i32]));
+    let _ = {
+        crate::given::note(g, "Localization.Language.GetText", &[]);
+        Cut
+    };
+    npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![127i32, 128i32, 129i32, 130i32, 131i32]));
+    npc_damage_tracker::register_mobs_for_boss(g, 134i32, Arr::<i32>::from_vec(vec![139i32]));
+    npc_damage_tracker::register_mobs_for_boss(g, 262i32, Arr::<i32>::from_vec(vec![264i32]));
+    npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![245i32, 246i32, 247i32, 248i32]));
+    npc_damage_tracker::register_mobs_for_boss(g, 370i32, Arr::<i32>::from_vec(vec![372i32, 373i32]));
+    npc_damage_tracker::register_mobs_for_boss(g, 439i32, Arr::<i32>::from_vec(vec![454i32, 455i32, 456i32, 457i32, 458i32, 459i32]));
+    let _ = npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![398i32, 396i32, 397i32]));
+    let _ = {
+        crate::given::note(g, "Localization.Language.GetText", &[]);
+        Cut
+    };
+}

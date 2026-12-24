@@ -167,6 +167,17 @@ pub fn can_hit_vector2_i32_i32_vector2_i32_i32<'a>(
     );
 }
 
+/// What `Terraria.Collision` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Collision") {
+        return;
+    }
+    g.starting("Terraria.Collision.landMine", || g.collision.land_mine.set(false));
+    g.starting("Terraria.Collision.Epsilon", || g.collision.epsilon.set(2.7182817f32));
+    g.starting("Terraria.Collision.contacts", || g.collision.contacts.set(List::<collision_tile_contact::Struct>::new()));
+    g.starting("Terraria.Collision._cacheForConveyorBelts", || g.collision.cache_for_conveyor_belts.set(List::<Point>::new()));
+}
+
 /// `Collision.EmptyTile` (Collision.cs:1361).
 #[inline]
 pub fn empty_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut ignore_tiles: bool) -> bool {

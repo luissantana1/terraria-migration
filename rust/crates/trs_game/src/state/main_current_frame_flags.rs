@@ -17,3 +17,10 @@ impl Statics {
         f("Terraria.Main+CurrentFrameFlags.SleepingPlayersCount", &self.sleeping_players_count);
     }
 }
+
+/// What `Terraria.Main+CurrentFrameFlags` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Main+CurrentFrameFlags") {
+        return;
+    }
+}

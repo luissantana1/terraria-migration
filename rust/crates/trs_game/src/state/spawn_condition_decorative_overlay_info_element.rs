@@ -15,3 +15,15 @@ impl trs_worldgen::check::Fields for Object {
         f("_overlayImagePath", &self.overlay_image_path);
     }
 }
+
+/// `GameContent.Bestiary.SpawnConditionDecorativeOverlayInfoElement..ctor` (SpawnConditionDecorativeOverlayInfoElement.cs:16).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut overlay_image_path: Str, mut overlay_color: Option<Color>) -> Ref<spawn_condition_decorative_overlay_info_element::Object> {
+    let this_ = Ref::new(spawn_condition_decorative_overlay_info_element::Object::default());
+    let this = &this_;
+
+    this.overlay_image_path.set(overlay_image_path.clone());
+    this.overlay_color.set(overlay_color);
+
+    this_.clone()
+}

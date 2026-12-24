@@ -28,3 +28,99 @@ impl Statics {
         f("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity.VeryRare", &self.very_rare);
     }
 }
+
+/// What `Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity") {
+        return;
+    }
+    g.starting("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity.Any", || {
+        g.a_fish_drop_rule_populator_rarity.any.set({
+            let mut o_ = a_fish_drop_rule_populator_delegate_fishing_rarity_condition::new(g, {
+                Fun::Known(Rc::new(move |g: &Gen, mut context: Ref<fishing_context::Object>| -> bool {
+                    return true;
+                }))
+            });
+            o_.hacked_is_any.set(true);
+            o_.frequency_of_appearance_for_visuals.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity.Legendary", || {
+        g.a_fish_drop_rule_populator_rarity.legendary.set({
+            let mut o_ = a_fish_drop_rule_populator_delegate_fishing_rarity_condition::new(g, {
+                Fun::Known(Rc::new(move |g: &Gen, mut context: Ref<fishing_context::Object>| -> bool {
+                    return context.fisher.get().legendary;
+                }))
+            });
+            o_.frequency_of_appearance_for_visuals.set(0.1f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity.VeryRare", || {
+        g.a_fish_drop_rule_populator_rarity.very_rare.set({
+            let mut o_ = a_fish_drop_rule_populator_delegate_fishing_rarity_condition::new(g, {
+                Fun::Known(Rc::new(move |g: &Gen, mut context: Ref<fishing_context::Object>| -> bool {
+                    return context.fisher.get().veryrare;
+                }))
+            });
+            o_.frequency_of_appearance_for_visuals.set(0.25f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity.Rare", || {
+        g.a_fish_drop_rule_populator_rarity.rare.set({
+            let mut o_ = a_fish_drop_rule_populator_delegate_fishing_rarity_condition::new(g, {
+                Fun::Known(Rc::new(move |g: &Gen, mut context: Ref<fishing_context::Object>| -> bool {
+                    return context.fisher.get().rare;
+                }))
+            });
+            o_.frequency_of_appearance_for_visuals.set(0.4f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity.Uncommon", || {
+        g.a_fish_drop_rule_populator_rarity.uncommon.set({
+            let mut o_ = a_fish_drop_rule_populator_delegate_fishing_rarity_condition::new(g, {
+                Fun::Known(Rc::new(move |g: &Gen, mut context: Ref<fishing_context::Object>| -> bool {
+                    return context.fisher.get().uncommon;
+                }))
+            });
+            o_.frequency_of_appearance_for_visuals.set(0.8f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity.Common", || {
+        g.a_fish_drop_rule_populator_rarity.common.set({
+            let mut o_ = a_fish_drop_rule_populator_delegate_fishing_rarity_condition::new(g, {
+                Fun::Known(Rc::new(move |g: &Gen, mut context: Ref<fishing_context::Object>| -> bool {
+                    return context.fisher.get().common;
+                }))
+            });
+            o_.frequency_of_appearance_for_visuals.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity.BombRarityOfNotLegendaryAndNotVeryRareAndUncommon", || {
+        g.a_fish_drop_rule_populator_rarity.bomb_rarity_of_not_legendary_and_not_very_rare_and_uncommon.set({
+            let mut o_ = a_fish_drop_rule_populator_delegate_fishing_rarity_condition::new(g, {
+                Fun::Known(Rc::new(move |g: &Gen, mut context: Ref<fishing_context::Object>| -> bool {
+                    return ((!context.fisher.get().legendary && !context.fisher.get().veryrare) && context.fisher.get().uncommon);
+                }))
+            });
+            o_.frequency_of_appearance_for_visuals.set(0.6f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.FishDropRules.AFishDropRulePopulator+Rarity.UncommonOrCommon", || {
+        g.a_fish_drop_rule_populator_rarity.uncommon_or_common.set({
+            let mut o_ = a_fish_drop_rule_populator_delegate_fishing_rarity_condition::new(g, {
+                Fun::Known(Rc::new(move |g: &Gen, mut context: Ref<fishing_context::Object>| -> bool {
+                    return (context.fisher.get().uncommon || context.fisher.get().common);
+                }))
+            });
+            o_.frequency_of_appearance_for_visuals.set(1.0f32);
+            o_
+        })
+    });
+}

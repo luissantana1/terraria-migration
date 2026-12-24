@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.Player+BuilderAccToggleIDs.Count", &self.count);
     }
 }
+
+/// What `Terraria.Player+BuilderAccToggleIDs` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Player+BuilderAccToggleIDs") {
+        return;
+    }
+    g.starting("Terraria.Player+BuilderAccToggleIDs.Count", || g.player_builder_acc_toggle_i_ds.count.set(12i32));
+}

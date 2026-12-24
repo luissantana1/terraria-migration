@@ -27,3 +27,29 @@ impl Statics {
         f("Terraria.GameContent.QuickStacking.slotsScratch", &self.slots_scratch);
     }
 }
+
+/// What `Terraria.GameContent.QuickStacking` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.QuickStacking") {
+        return;
+    }
+    g.starting("Terraria.GameContent.QuickStacking.inventoryItemsScratch", || {
+        g.quick_stacking.inventory_items_scratch.set(Arr::<Ref<item::Object>>::new(400i32))
+    });
+    g.starting("Terraria.GameContent.QuickStacking.slotsScratch", || {
+        g.quick_stacking.slots_scratch.set(Arr::<player_item_slot_id_slot_reference::Struct>::new(400i32))
+    });
+    g.starting("Terraria.GameContent.QuickStacking.blockedSlotsScratch", || g.quick_stacking.blocked_slots_scratch.set(Arr::<bool>::new(400i32)));
+    g.starting("Terraria.GameContent.QuickStacking.destHelperListScratch", || {
+        g.quick_stacking.dest_helper_list_scratch.set(List::<Ref<quick_stacking_destination_helper::Object>>::new())
+    });
+    item_id::class_start(g);
+    g.starting("Terraria.GameContent.QuickStacking.matchingItemTypeScratch", || {
+        g.quick_stacking.matching_item_type_scratch.set(quick_stacking_matching_item_type_destination_list::new(g))
+    });
+    g.starting("Terraria.GameContent.QuickStacking._blockedChests", || g.quick_stacking.blocked_chests.set(List::<i32>::new()));
+    g.starting("Terraria.GameContent.QuickStacking.destHelperPool", || {
+        g.quick_stacking.dest_helper_pool.set(Arr::<Ref<quick_stacking_destination_helper::Object>>::new(100i32))
+    });
+    g.starting("Terraria.GameContent.QuickStacking.nextDestHelper", || g.quick_stacking.next_dest_helper.set(0i32));
+}

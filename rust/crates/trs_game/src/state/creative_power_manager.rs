@@ -24,3 +24,17 @@ impl Statics {
         f("Terraria.GameContent.Creative.CreativePowerManager.Instance", &self.instance);
     }
 }
+
+/// What `Terraria.GameContent.Creative.CreativePowerManager` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Creative.CreativePowerManager") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Creative.CreativePowerManager.Instance", || g.creative_power_manager.instance.set(creative_power_manager::new(g)));
+    g.starting("Terraria.GameContent.Creative.CreativePowerManager._initialized", || g.creative_power_manager.initialized.set(false));
+}
+
+/// Not translated yet: `Terraria.GameContent.Creative.CreativePowerManager.new`.
+pub fn new<'a>(g: &'a Gen) -> Ref<creative_power_manager::Object> {
+    cut("later: Terraria.GameContent.Creative.CreativePowerManager.new")
+}

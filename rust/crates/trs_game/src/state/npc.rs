@@ -672,6 +672,172 @@ pub fn any_np_cs<'a>(g: &'a Gen, mut type_: i32) -> bool {
     return false;
 }
 
+/// What `Terraria.NPC` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.NPC") {
+        return;
+    }
+    g.starting("Terraria.NPC.MoonLordHeadAttackTotalLoopTime", || g.npc.moon_lord_head_attack_total_loop_time.set(1200i32));
+    g.starting("Terraria.NPC.MoonLordAttacksArray2", || g.npc.moon_lord_attacks_array2.set(npc::initialize_moon_lord_attacks2(g)));
+    g.starting("Terraria.NPC.MoonLordFightingDistance", || g.npc.moon_lord_fighting_distance.set(4500i32));
+    g.starting("Terraria.NPC.MoonLordCountdown", || g.npc.moon_lord_countdown.set(0i32));
+    g.starting("Terraria.NPC.MaxMoonLordCountdown", || g.npc.max_moon_lord_countdown.set(3600i32));
+    g.starting("Terraria.NPC.immuneTime", || g.npc.immune_time.set(20i32));
+    g.starting("Terraria.NPC.maxAI", || g.npc.max_ai.set(4i32));
+    g.starting("Terraria.NPC.goldCritterChance", || g.npc.gold_critter_chance.set(400i32));
+    g.starting("Terraria.NPC.totalInvasionPoints", || g.npc.total_invasion_points.set(0.0f32));
+    g.starting("Terraria.NPC.waveKills", || g.npc.wave_kills.set(0.0f32));
+    g.starting("Terraria.NPC.waveNumber", || g.npc.wave_number.set(0i32));
+    npcid::class_start(g);
+    g.starting("Terraria.NPC.ShimmeredTownNPCs", || g.npc.shimmered_town_np_cs.set(Arr::<bool>::new((g.npcid.count.get() as i32))));
+    g.starting("Terraria.NPC.taxCollector", || g.npc.tax_collector.set(false));
+    g.starting("Terraria.NPC.freeCake", || g.npc.free_cake.set(false));
+    g.starting("Terraria.NPC.gravity", || g.npc.gravity.set(0.3f32));
+    g.starting("Terraria.NPC.maxAttack", || g.npc.max_attack.set(20i32));
+    g.starting("Terraria.NPC.attackNPC", || g.npc.attack_npc.set(Arr::<i32>::new(g.npc.max_attack.get())));
+    g.starting("Terraria.NPC.fireFlyFriendly", || g.npc.fire_fly_friendly.set(0i32));
+    g.starting("Terraria.NPC.fireFlyChance", || g.npc.fire_fly_chance.set(0i32));
+    g.starting("Terraria.NPC.fireFlyMultiple", || g.npc.fire_fly_multiple.set(0i32));
+    g.starting("Terraria.NPC.butterflyChance", || g.npc.butterfly_chance.set(0i32));
+    g.starting("Terraria.NPC.stinkBugChance", || g.npc.stink_bug_chance.set(0i32));
+    g.starting("Terraria.NPC.golemBoss", || g.npc.golem_boss.set((-1i32)));
+    g.starting("Terraria.NPC.plantBoss", || g.npc.plant_boss.set((-1i32)));
+    g.starting("Terraria.NPC.crimsonBoss", || g.npc.crimson_boss.set((-1i32)));
+    g.starting("Terraria.NPC.deerclopsBoss", || g.npc.deerclops_boss.set((-1i32)));
+    g.starting("Terraria.NPC.pendingDamages", || g.npc.pending_damages.set(List::<Ref<npc_pending_damage::Object>>::new()));
+    g.starting("Terraria.NPC.safeRangeX", || g.npc.safe_range_x.set(i32_f64((((npc::get_s_width(g) / 16i32) as f64) * 0.52f64))));
+    g.starting("Terraria.NPC.safeRangeY", || g.npc.safe_range_y.set(i32_f64((((npc::get_s_height(g) / 16i32) as f64) * 0.52f64))));
+    g.starting("Terraria.NPC.activeRangeX", || g.npc.active_range_x.set(i32_f64(((npc::get_s_width(g) as f64) * 2.1f64))));
+    g.starting("Terraria.NPC.activeRangeY", || g.npc.active_range_y.set(i32_f64(((npc::get_s_height(g) as f64) * 2.1f64))));
+    g.starting("Terraria.NPC.townRangeX", || g.npc.town_range_x.set(npc::get_s_width(g)));
+    g.starting("Terraria.NPC.townRangeY", || g.npc.town_range_y.set(npc::get_s_height(g)));
+    g.starting("Terraria.NPC.noSpawnCycle", || g.npc.no_spawn_cycle.set(false));
+    g.starting("Terraria.NPC.activeTime", || g.npc.active_time.set(750i32));
+    g.starting("Terraria.NPC.defaultSpawnRate", || g.npc.default_spawn_rate.set(600i32));
+    g.starting("Terraria.NPC.defaultMaxSpawns", || g.npc.default_max_spawns.set(5i32));
+    g.starting("Terraria.NPC.maxBuffs", || g.npc.max_buffs.set(20i32));
+    g.starting("Terraria.NPC.savedTaxCollector", || g.npc.saved_tax_collector.set(false));
+    g.starting("Terraria.NPC.savedGoblin", || g.npc.saved_goblin.set(false));
+    g.starting("Terraria.NPC.savedWizard", || g.npc.saved_wizard.set(false));
+    g.starting("Terraria.NPC.savedMech", || g.npc.saved_mech.set(false));
+    g.starting("Terraria.NPC.savedAngler", || g.npc.saved_angler.set(false));
+    g.starting("Terraria.NPC.savedStylist", || g.npc.saved_stylist.set(false));
+    g.starting("Terraria.NPC.savedBartender", || g.npc.saved_bartender.set(false));
+    g.starting("Terraria.NPC.savedGolfer", || g.npc.saved_golfer.set(false));
+    g.starting("Terraria.NPC.boughtCat", || g.npc.bought_cat.set(false));
+    g.starting("Terraria.NPC.boughtDog", || g.npc.bought_dog.set(false));
+    g.starting("Terraria.NPC.boughtBunny", || g.npc.bought_bunny.set(false));
+    g.starting("Terraria.NPC.unlockedSlimeBlueSpawn", || g.npc.unlocked_slime_blue_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedSlimeGreenSpawn", || g.npc.unlocked_slime_green_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedSlimeOldSpawn", || g.npc.unlocked_slime_old_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedSlimePurpleSpawn", || g.npc.unlocked_slime_purple_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedSlimeRainbowSpawn", || g.npc.unlocked_slime_rainbow_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedSlimeRedSpawn", || g.npc.unlocked_slime_red_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedSlimeYellowSpawn", || g.npc.unlocked_slime_yellow_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedSlimeCopperSpawn", || g.npc.unlocked_slime_copper_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedMerchantSpawn", || g.npc.unlocked_merchant_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedDemolitionistSpawn", || g.npc.unlocked_demolitionist_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedPartyGirlSpawn", || g.npc.unlocked_party_girl_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedDyeTraderSpawn", || g.npc.unlocked_dye_trader_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedTruffleSpawn", || g.npc.unlocked_truffle_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedArmsDealerSpawn", || g.npc.unlocked_arms_dealer_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedNurseSpawn", || g.npc.unlocked_nurse_spawn.set(false));
+    g.starting("Terraria.NPC.unlockedPrincessSpawn", || g.npc.unlocked_princess_spawn.set(false));
+    g.starting("Terraria.NPC.combatBookWasUsed", || g.npc.combat_book_was_used.set(false));
+    g.starting("Terraria.NPC.combatBookVolumeTwoWasUsed", || g.npc.combat_book_volume_two_was_used.set(false));
+    g.starting("Terraria.NPC.peddlersSatchelWasUsed", || g.npc.peddlers_satchel_was_used.set(false));
+    g.starting("Terraria.NPC.downedBoss1", || g.npc.downed_boss1.set(false));
+    g.starting("Terraria.NPC.downedBoss2", || g.npc.downed_boss2.set(false));
+    g.starting("Terraria.NPC.downedBoss3", || g.npc.downed_boss3.set(false));
+    g.starting("Terraria.NPC.downedQueenBee", || g.npc.downed_queen_bee.set(false));
+    g.starting("Terraria.NPC.downedSlimeKing", || g.npc.downed_slime_king.set(false));
+    g.starting("Terraria.NPC.downedGoblins", || g.npc.downed_goblins.set(false));
+    g.starting("Terraria.NPC.downedFrost", || g.npc.downed_frost.set(false));
+    g.starting("Terraria.NPC.downedPirates", || g.npc.downed_pirates.set(false));
+    g.starting("Terraria.NPC.downedClown", || g.npc.downed_clown.set(false));
+    g.starting("Terraria.NPC.downedPlantBoss", || g.npc.downed_plant_boss.set(false));
+    g.starting("Terraria.NPC.downedGolemBoss", || g.npc.downed_golem_boss.set(false));
+    g.starting("Terraria.NPC.downedMartians", || g.npc.downed_martians.set(false));
+    g.starting("Terraria.NPC.downedFishron", || g.npc.downed_fishron.set(false));
+    g.starting("Terraria.NPC.downedHalloweenTree", || g.npc.downed_halloween_tree.set(false));
+    g.starting("Terraria.NPC.downedHalloweenKing", || g.npc.downed_halloween_king.set(false));
+    g.starting("Terraria.NPC.downedChristmasIceQueen", || g.npc.downed_christmas_ice_queen.set(false));
+    g.starting("Terraria.NPC.downedChristmasTree", || g.npc.downed_christmas_tree.set(false));
+    g.starting("Terraria.NPC.downedChristmasSantank", || g.npc.downed_christmas_santank.set(false));
+    g.starting("Terraria.NPC.downedAncientCultist", || g.npc.downed_ancient_cultist.set(false));
+    g.starting("Terraria.NPC.downedMoonlord", || g.npc.downed_moonlord.set(false));
+    g.starting("Terraria.NPC.downedTowerSolar", || g.npc.downed_tower_solar.set(false));
+    g.starting("Terraria.NPC.downedTowerVortex", || g.npc.downed_tower_vortex.set(false));
+    g.starting("Terraria.NPC.downedTowerNebula", || g.npc.downed_tower_nebula.set(false));
+    g.starting("Terraria.NPC.downedTowerStardust", || g.npc.downed_tower_stardust.set(false));
+    g.starting("Terraria.NPC.downedEmpressOfLight", || g.npc.downed_empress_of_light.set(false));
+    g.starting("Terraria.NPC.downedQueenSlime", || g.npc.downed_queen_slime.set(false));
+    g.starting("Terraria.NPC.downedDeerclops", || g.npc.downed_deerclops.set(false));
+    g.starting("Terraria.NPC.ShieldStrengthTowerSolar", || g.npc.shield_strength_tower_solar.set(0i32));
+    g.starting("Terraria.NPC.ShieldStrengthTowerVortex", || g.npc.shield_strength_tower_vortex.set(0i32));
+    g.starting("Terraria.NPC.ShieldStrengthTowerNebula", || g.npc.shield_strength_tower_nebula.set(0i32));
+    g.starting("Terraria.NPC.ShieldStrengthTowerStardust", || g.npc.shield_strength_tower_stardust.set(0i32));
+    g.starting("Terraria.NPC.LunarShieldPowerNormal", || g.npc.lunar_shield_power_normal.set(100i32));
+    g.starting("Terraria.NPC.LunarShieldPowerMax", || g.npc.lunar_shield_power_max.set(100i32));
+    g.starting("Terraria.NPC.TowerActiveSolar", || g.npc.tower_active_solar.set(false));
+    g.starting("Terraria.NPC.TowerActiveVortex", || g.npc.tower_active_vortex.set(false));
+    g.starting("Terraria.NPC.TowerActiveNebula", || g.npc.tower_active_nebula.set(false));
+    g.starting("Terraria.NPC.TowerActiveStardust", || g.npc.tower_active_stardust.set(false));
+    g.starting("Terraria.NPC.LunarApocalypseIsUp", || g.npc.lunar_apocalypse_is_up.set(false));
+    g.starting("Terraria.NPC.downedMechBossAny", || g.npc.downed_mech_boss_any.set(false));
+    g.starting("Terraria.NPC.downedMechBoss1", || g.npc.downed_mech_boss1.set(false));
+    g.starting("Terraria.NPC.downedMechBoss2", || g.npc.downed_mech_boss2.set(false));
+    g.starting("Terraria.NPC.downedMechBoss3", || g.npc.downed_mech_boss3.set(false));
+    npcid::class_start(g);
+    g.starting("Terraria.NPC.npcsFoundForCheckActive", || g.npc.npcs_found_for_check_active.set(Arr::<bool>::new((g.npcid.count.get() as i32))));
+    init_data::class_start(g);
+    g.starting("Terraria.NPC.lazyNPCOwnedProjectileSearchArray", || {
+        g.npc.lazy_npc_owned_projectile_search_array.set(Arr::<i32>::new(g.init_data.max_np_cs.get()))
+    });
+    init_data::class_start(g);
+    g.starting("Terraria.NPC.spawnSlotProtected", || g.npc.spawn_slot_protected.set(Arr::<i32>::new(g.init_data.max_np_cs.get())));
+    g.starting("Terraria.NPC.RevengeManager", || g.npc.revenge_manager.set(coin_loss_revenge_system::new(g)));
+    g.starting("Terraria.NPC.travelNPC", || g.npc.travel_npc.set(false));
+    g.starting("Terraria.NPC.KickOutLookForHomeTimeout", || g.npc.kick_out_look_for_home_timeout.set(3600i32));
+    g.starting("Terraria.NPC.cavernMonsterType", || g.npc.cavern_monster_type.set(Arr2::<i32>::new(2i32, 3i32)));
+    g.starting("Terraria.NPC.CommonMasterBossLifeReduction", || g.npc.common_master_boss_life_reduction.set(0.85f64));
+    g.starting("Terraria.NPC.mechQueen", || g.npc.mech_queen.set((-1i32)));
+    g.starting("Terraria.NPC.brainOfGravity", || g.npc.brain_of_gravity.set((-1i32)));
+    g.starting("Terraria.NPC.kingSlimePointCacheSize", || g.npc.king_slime_point_cache_size.set(0i32));
+    g.starting("Terraria.NPC.kingSlimePointCacheSizeMax", || g.npc.king_slime_point_cache_size_max.set(50i32));
+    g.starting("Terraria.NPC.kingSlimePointCache", || g.npc.king_slime_point_cache.set(Arr::<Point>::new(g.npc.king_slime_point_cache_size_max.get())));
+    g.starting("Terraria.NPC.empressRageMode", || g.npc.empress_rage_mode.set(false));
+    g.starting("Terraria.NPC._nearbyBooks", || g.npc.nearby_books.set(Arr::<Point>::new(20i32)));
+    g.starting("Terraria.NPC._deerclopsAttack1Frames", || {
+        g.npc.deerclops_attack1_frames.set(Arr::<i32>::from_vec(vec![12i32, 13i32, 14i32, 13i32, 14i32, 13i32, 14i32, 13i32, 14i32, 15i32, 16i32, 17i32]))
+    });
+    g.starting("Terraria.NPC._deerclopsAttack2Frames", || {
+        g.npc
+            .deerclops_attack2_frames
+            .set(Arr::<i32>::from_vec(vec![12i32, 15i32, 16i32, 17i32, 17i32, 17i32, 17i32, 13i32, 18i32, 18i32, 18i32, 18i32, 12i32]))
+    });
+    g.starting("Terraria.NPC._deerclopsAttack3Frames", || {
+        g.npc
+            .deerclops_attack3_frames
+            .set(Arr::<i32>::from_vec(vec![19i32, 20i32, 21i32, 22i32, 21i32, 22i32, 21i32, 22i32, 23i32, 24i32, 23i32, 24i32, 23i32, 24i32, 20i32, 19i32]))
+    });
+    g.starting("Terraria.NPC.MoonEventRequiredPointsPerWaveLookup", || {
+        g.npc.moon_event_required_points_per_wave_lookup.set(Arr::<i32>::from_vec(vec![
+            0i32, 25i32, 40i32, 50i32, 80i32, 100i32, 160i32, 180i32, 200i32, 250i32, 300i32, 375i32, 450i32, 525i32, 675i32, 850i32, 1025i32, 1325i32,
+            1550i32, 2000i32, 0i32,
+        ]))
+    });
+    g.starting("Terraria.NPC.ladyBugGoodLuckTime", || g.npc.lady_bug_good_luck_time.set(43200i32));
+    g.starting("Terraria.NPC.ladyBugBadLuckTime", || g.npc.lady_bug_bad_luck_time.set((-10800i32)));
+    g.starting("Terraria.NPC.ladyBugRainTime", || g.npc.lady_bug_rain_time.set(1800i32));
+    g.starting("Terraria.NPC.maximumAmountOfTimesLadyBugRainCanStack", || {
+        g.npc.maximum_amount_of_times_lady_bug_rain_can_stack.set((10i32 * g.npc.lady_bug_rain_time.get()))
+    });
+    g.starting("Terraria.NPC.offSetDelayTime", || g.npc.off_set_delay_time.set(60i32));
+    g.starting("Terraria.NPC.PreventJojaColaDialog", || g.npc.prevent_joja_cola_dialog.set(false));
+    g.starting("Terraria.NPC.RerollDryadText", || g.npc.reroll_dryad_text.set(0i32));
+}
+
 /// `NPC.ClearTarget` (NPC.cs:43406).
 #[inline]
 pub fn clear_target<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
@@ -1128,6 +1294,54 @@ pub fn get_zenith_seed_adjustments_before_everything<'a>(g: &'a Gen, this: &Ref<
     if ((((num - 125i32) as u32) <= 6u32) || (num == 139i32)) {
         this.life_max.set(i32_f64((((this.life_max.get() as f32) * 0.8f32) as f64)));
     }
+}
+
+/// `NPC.InitializeMoonLordAttacks2` (NPC.cs:6999).
+pub fn initialize_moon_lord_attacks2<'a>(g: &'a Gen) -> Arr2<i32> {
+    let mut array: Arr2<i32> = Default::default();
+    if !g.npc.moon_lord_attacks_array2.get().is_null() {
+        array = g.npc.moon_lord_attacks_array2.get();
+        {
+            let mut i: i32 = 0i32;
+            while (i < array.get_length(0i32)) {
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < array.get_length(1i32)) {
+                        array.at((i) as i32, (j) as i32).set(0i32);
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    } else {
+        array = Arr2::<i32>::new(2i32, 10i32);
+    }
+    let mut num: f32 = 935.0f32;
+    let mut num2: f32 = (1200.0f32 - num);
+    let mut num3: i32 = 5i32;
+    let mut num4: i32 = i32_f64(((num2 / (num3 as f32)) as f64));
+    array.at((0i32) as i32, (0i32) as i32).set(0i32);
+    array.at((1i32) as i32, (0i32) as i32).set(num4);
+    array.at((0i32) as i32, (1i32) as i32).set(1i32);
+    array.at((1i32) as i32, (1i32) as i32).set(90i32);
+    array.at((0i32) as i32, (2i32) as i32).set(0i32);
+    array.at((1i32) as i32, (2i32) as i32).set(num4);
+    array.at((0i32) as i32, (3i32) as i32).set(2i32);
+    array.at((1i32) as i32, (3i32) as i32).set(135i32);
+    array.at((0i32) as i32, (4i32) as i32).set(0i32);
+    array.at((1i32) as i32, (4i32) as i32).set(num4);
+    array.at((0i32) as i32, (5i32) as i32).set(3i32);
+    array.at((1i32) as i32, (5i32) as i32).set(200i32);
+    array.at((0i32) as i32, (6i32) as i32).set(0i32);
+    array.at((1i32) as i32, (6i32) as i32).set(num4);
+    array.at((0i32) as i32, (7i32) as i32).set(4i32);
+    array.at((1i32) as i32, (7i32) as i32).set(375i32);
+    array.at((0i32) as i32, (8i32) as i32).set(0i32);
+    array.at((1i32) as i32, (8i32) as i32).set(num4);
+    array.at((0i32) as i32, (9i32) as i32).set(2i32);
+    array.at((1i32) as i32, (9i32) as i32).set(135i32);
+    return array.clone();
 }
 
 /// `NPC.IsSpawnSlotInUse` (NPC.cs:81819).

@@ -1892,10 +1892,716 @@ pub fn black_fade_camera_teleport<'a>(g: &'a Gen) {
     g.cloud.last_camera_center.set(Default::default());
 }
 
+/// What `Terraria.Main` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Main") {
+        return;
+    }
+    g.starting("Terraria.Main.mapDelay", || g.main.map_delay.set(2i32));
+    g.starting("Terraria.Main.GameAskedToQuit", || g.main.game_asked_to_quit.set(false));
+    g.starting("Terraria.Main.ForcedMinimumZoom", || g.main.forced_minimum_zoom.set(1.0f32));
+    g.starting("Terraria.Main._uiScaleWanted", || g.main.ui_scale_wanted.set(1.0f32));
+    g.starting("Terraria.Main._uiScaleUsed", || g.main.ui_scale_used.set(1.0f32));
+    g.starting("Terraria.Main.GameZoomTarget", || g.main.game_zoom_target.set(1.0f32));
+    g.starting("Terraria.Main.SettingsEnabled_MinersWobble", || g.main.settings_enabled_miners_wobble.set(true));
+    g.starting("Terraria.Main.SettingsEnabled_AutoReuseAllItems", || g.main.settings_enabled_auto_reuse_all_items.set(false));
+    g.starting("Terraria.Main.SettingPlayWhenUnfocused", || g.main.setting_play_when_unfocused.set(false));
+    g.starting("Terraria.Main.SettingsEnabled_OpaqueBoxBehindTooltips", || g.main.settings_enabled_opaque_box_behind_tooltips.set(true));
+    g.starting("Terraria.Main.MouseBorderColor", || g.main.mouse_border_color.set(Color::new_i32_i32_i32_i32(64i32, 64i32, 64i32, 64i32)));
+    g.starting("Terraria.Main.InvisibleCursorForGamepad", || g.main.invisible_cursor_for_gamepad.set(true));
+    g.starting("Terraria.Main.GamepadDisableCursorItemIconInner", || g.main.gamepad_disable_cursor_item_icon_inner.set(true));
+    g.starting("Terraria.Main.CrouchingEnabled", || g.main.crouching_enabled.set(false));
+    g.starting("Terraria.Main._flashNotificationType", || g.main.flash_notification_type.set(7i32));
+    g.starting("Terraria.Main.CaptureModeDisabled", || g.main.capture_mode_disabled.set(false));
+    g.starting("Terraria.Main.TitleLinks", || g.main.title_links.set(List::<Ref<title_link_button::Object>>::new()));
+    g.starting("Terraria.Main.versionNumber", || g.main.version_number.set(Str::new("v1.4.5.8")));
+    g.starting("Terraria.Main.versionNumber2", || g.main.version_number2.set(Str::new("v1.4.5.8")));
+    g.starting("Terraria.Main.AnnouncementBoxRange", || g.main.announcement_box_range.set((-1i32)));
+    g.starting("Terraria.Main.drunkWorld", || g.main.drunk_world.set(false));
+    g.starting("Terraria.Main.getGoodWorld", || g.main.get_good_world.set(false));
+    g.starting("Terraria.Main.tenthAnniversaryWorld", || g.main.tenth_anniversary_world.set(false));
+    g.starting("Terraria.Main.dontStarveWorld", || g.main.dont_starve_world.set(false));
+    g.starting("Terraria.Main.notTheBeesWorld", || g.main.not_the_bees_world.set(false));
+    g.starting("Terraria.Main.remixWorld", || g.main.remix_world.set(false));
+    g.starting("Terraria.Main.noTrapsWorld", || g.main.no_traps_world.set(false));
+    g.starting("Terraria.Main.zenithWorld", || g.main.zenith_world.set(false));
+    g.starting("Terraria.Main.skyblockWorld", || g.main.skyblock_world.set(false));
+    g.starting("Terraria.Main.vampireSeed", || g.main.vampire_seed.set(false));
+    g.starting("Terraria.Main.infectedSeed", || g.main.infected_seed.set(false));
+    g.starting("Terraria.Main.teamBasedSpawnsSeed", || g.main.team_based_spawns_seed.set(false));
+    g.starting("Terraria.Main.dualDungeonsSeed", || g.main.dual_dungeons_seed.set(false));
+    g.starting("Terraria.Main.moreLightningSeed", || g.main.more_lightning_seed.set(false));
+    g.starting("Terraria.Main.noLightningSeed", || g.main.no_lightning_seed.set(false));
+    g.starting("Terraria.Main._gameModeDifficultyOverride", || g.main.game_mode_difficulty_override.set(Default::default()));
+    g.starting("Terraria.Main.destroyerHB", || g.main.destroyer_hb.set(Vector2::new_f32_f32(0.0f32, 0.0f32)));
+    g.starting("Terraria.Main.LocalFavoriteData", || {
+        g.main.local_favorite_data.set(favorites_file::new(g, crate::given::join(&[&main::get_save_path(g), &Str::new("/favorites.json")]), false))
+    });
+    g.starting("Terraria.Main.CloudFavoritesData", || g.main.cloud_favorites_data.set(favorites_file::new(g, Str::new("favorites.json"), true)));
+    ammo_id::class_start(g);
+    item::class_start(g);
+    g.starting("Terraria.Main.CreativeMenu", || g.main.creative_menu.set(creative_ui::new(g)));
+    g.starting("Terraria.Main._lastPingMousePosition", || g.main.last_ping_mouse_position.set(Vector2::zero()));
+    g.starting("Terraria.Main._lastPingMouseDownTime", || g.main.last_ping_mouse_down_time.set(0.0f64));
+    g.starting("Terraria.Main.LobbyId", || g.main.lobby_id.set(0u64));
+    g.starting("Terraria.Main.ContentLoaded", || g.main.content_loaded.set(false));
+    g.starting("Terraria.Main.toolTipDistance", || g.main.tool_tip_distance.set(6i32));
+    g.starting("Terraria.Main.GlobalTimerPaused", || g.main.global_timer_paused.set(false));
+    g.starting("Terraria.Main.EverLastingTicker", || g.main.ever_lasting_ticker.set(0u64));
+    g.starting("Terraria.Main.TileFrameSeed", || g.main.tile_frame_seed.set((crate::given::new_hash() as u64)));
+    g.starting("Terraria.Main.WaveQuality", || g.main.wave_quality.set(3i32));
+    g.starting("Terraria.Main.UseStormEffects", || g.main.use_storm_effects.set(true));
+    g.starting("Terraria.Main.UseHeatDistortion", || g.main.use_heat_distortion.set(true));
+    g.starting("Terraria.Main.ForegroundSunlightEffects", || g.main.foreground_sunlight_effects.set(true));
+    g.starting("Terraria.Main.UseScreenShake", || g.main.use_screen_shake.set(true));
+    g.starting("Terraria.Main.FlashyEffectsWorld", || g.main.flashy_effects_world.set(true));
+    g.starting("Terraria.Main.FlashyEffectsInterface", || g.main.flashy_effects_interface.set(true));
+    g.starting("Terraria.Main.npcStreamSpeed", || g.main.npc_stream_speed.set(30i32));
+    g.starting("Terraria.Main.offLimitBorderTiles", || g.main.off_limit_border_tiles.set(40i32));
+    g.starting("Terraria.Main.maxMusic", || g.main.max_music.set(105i32));
+    g.starting("Terraria.Main.maxBackgrounds", || g.main.max_backgrounds.set(344i32));
+    g.starting("Terraria.Main.OffsetsNPCOffhand", || {
+        g.main.offsets_npc_offhand.set(Arr::<Vector2>::from_vec(vec![
+            Vector2::new_f32_f32(14.0f32, 34.0f32),
+            Vector2::new_f32_f32(14.0f32, 32.0f32),
+            Vector2::new_f32_f32(14.0f32, 26.0f32),
+            Vector2::new_f32_f32(14.0f32, 22.0f32),
+            Vector2::new_f32_f32(14.0f32, 18.0f32),
+        ]))
+    });
+    g.starting("Terraria.Main.OffsetsPlayerOffhand", || {
+        g.main.offsets_player_offhand.set(Arr::<Vector2>::from_vec(vec![
+            Vector2::new_f32_f32(14.0f32, 20.0f32),
+            Vector2::new_f32_f32(14.0f32, 20.0f32),
+            Vector2::new_f32_f32(14.0f32, 20.0f32),
+            Vector2::new_f32_f32(14.0f32, 18.0f32),
+            Vector2::new_f32_f32(14.0f32, 20.0f32),
+            Vector2::new_f32_f32(16.0f32, 4.0f32),
+            Vector2::new_f32_f32(16.0f32, 16.0f32),
+            Vector2::new_f32_f32(18.0f32, 14.0f32),
+            Vector2::new_f32_f32(18.0f32, 14.0f32),
+            Vector2::new_f32_f32(18.0f32, 14.0f32),
+            Vector2::new_f32_f32(16.0f32, 16.0f32),
+            Vector2::new_f32_f32(16.0f32, 16.0f32),
+            Vector2::new_f32_f32(16.0f32, 16.0f32),
+            Vector2::new_f32_f32(16.0f32, 16.0f32),
+            Vector2::new_f32_f32(14.0f32, 14.0f32),
+            Vector2::new_f32_f32(14.0f32, 14.0f32),
+            Vector2::new_f32_f32(12.0f32, 14.0f32),
+            Vector2::new_f32_f32(14.0f32, 16.0f32),
+            Vector2::new_f32_f32(16.0f32, 16.0f32),
+            Vector2::new_f32_f32(16.0f32, 16.0f32),
+        ]))
+    });
+    g.starting("Terraria.Main.OffsetsPlayerOnhand", || {
+        g.main.offsets_player_onhand.set(Arr::<Vector2>::from_vec(vec![
+            Vector2::new_f32_f32(6.0f32, 19.0f32),
+            Vector2::new_f32_f32(5.0f32, 10.0f32),
+            Vector2::new_f32_f32(12.0f32, 10.0f32),
+            Vector2::new_f32_f32(13.0f32, 17.0f32),
+            Vector2::new_f32_f32(12.0f32, 19.0f32),
+            Vector2::new_f32_f32(5.0f32, 10.0f32),
+            Vector2::new_f32_f32(7.0f32, 17.0f32),
+            Vector2::new_f32_f32(6.0f32, 16.0f32),
+            Vector2::new_f32_f32(6.0f32, 16.0f32),
+            Vector2::new_f32_f32(6.0f32, 16.0f32),
+            Vector2::new_f32_f32(6.0f32, 17.0f32),
+            Vector2::new_f32_f32(7.0f32, 17.0f32),
+            Vector2::new_f32_f32(7.0f32, 17.0f32),
+            Vector2::new_f32_f32(7.0f32, 17.0f32),
+            Vector2::new_f32_f32(8.0f32, 17.0f32),
+            Vector2::new_f32_f32(9.0f32, 16.0f32),
+            Vector2::new_f32_f32(9.0f32, 12.0f32),
+            Vector2::new_f32_f32(8.0f32, 17.0f32),
+            Vector2::new_f32_f32(7.0f32, 17.0f32),
+            Vector2::new_f32_f32(7.0f32, 17.0f32),
+        ]))
+    });
+    g.starting("Terraria.Main.OffsetsPlayerHeadgear", || {
+        g.main.offsets_player_headgear.set(Arr::<Vector2>::from_vec(vec![
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 0.0f32),
+            Vector2::new_f32_f32(0.0f32, 0.0f32),
+            Vector2::new_f32_f32(0.0f32, 0.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 0.0f32),
+            Vector2::new_f32_f32(0.0f32, 0.0f32),
+            Vector2::new_f32_f32(0.0f32, 0.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+            Vector2::new_f32_f32(0.0f32, 2.0f32),
+        ]))
+    });
+    g.starting("Terraria.Main.CurrentPan", || g.main.current_pan.set(Vector2::zero()));
+    g.starting("Terraria.Main.noWindowBorder", || g.main.no_window_border.set(false));
+    g.starting("Terraria.Main.verboseNetplay", || g.main.verbose_netplay.set(false));
+    g.starting("Terraria.Main.stopTimeOuts", || g.main.stop_time_outs.set(false));
+    g.starting("Terraria.Main.showSpam", || g.main.show_spam.set(false));
+    npcid::class_start(g);
+    g.starting("Terraria.Main.townNPCCanSpawn", || g.main.town_npc_can_spawn.set(Arr::<bool>::new((g.npcid.count.get() as i32))));
+    g.starting("Terraria.Main.HealthBarDrawSettings", || g.main.health_bar_draw_settings.set(1u8));
+    g.starting("Terraria.Main.isMouseLeftConsumedByUI", || g.main.is_mouse_left_consumed_by_ui.set(false));
+    g.starting("Terraria.Main.essScale", || g.main.ess_scale.set(1.0f32));
+    g.starting("Terraria.Main.essDir", || g.main.ess_dir.set((-1i32)));
+    g.starting("Terraria.Main.cloudBGX", || g.main.cloud_bgx.set(Arr::<f32>::new(2i32)));
+    g.starting("Terraria.Main.cloudBG", || g.main.cloud_bg.set(Arr::<i32>::from_vec(vec![112i32, 113i32])));
+    g.starting("Terraria.Main.treeMntBGSet1", || g.main.tree_mnt_bg_set1.set(Arr::<i32>::new(2i32)));
+    g.starting("Terraria.Main.treeMntBGSet2", || g.main.tree_mnt_bg_set2.set(Arr::<i32>::new(2i32)));
+    g.starting("Terraria.Main.treeMntBGSet3", || g.main.tree_mnt_bg_set3.set(Arr::<i32>::new(2i32)));
+    g.starting("Terraria.Main.treeMntBGSet4", || g.main.tree_mnt_bg_set4.set(Arr::<i32>::new(2i32)));
+    g.starting("Terraria.Main.treeBGSet1", || g.main.tree_bg_set1.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.treeBGSet2", || g.main.tree_bg_set2.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.treeBGSet3", || g.main.tree_bg_set3.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.treeBGSet4", || g.main.tree_bg_set4.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.corruptBG", || g.main.corrupt_bg.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.jungleBG", || g.main.jungle_bg.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.snowMntBG", || g.main.snow_mnt_bg.set(Arr::<i32>::new(2i32)));
+    g.starting("Terraria.Main.snowBG", || g.main.snow_bg.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.hallowBG", || g.main.hallow_bg.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.crimsonBG", || g.main.crimson_bg.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.desertBackgroundSet", || {
+        g.main.desert_background_set.set({
+            let o_ = Ref::new(background_variant_set::Object::default());
+            o_.pure.set({
+                let o_ = Ref::new(background_variant::Object::default());
+                o_.backgrounds.set(Arr::<i32>::from_vec(vec![(-1i32), (-1i32), (-1i32)]));
+                o_
+            });
+            o_.corrupt.set({
+                let o_ = Ref::new(background_variant::Object::default());
+                o_.backgrounds.set(Arr::<i32>::from_vec(vec![(-1i32), (-1i32), (-1i32)]));
+                o_
+            });
+            o_.crimson.set({
+                let o_ = Ref::new(background_variant::Object::default());
+                o_.backgrounds.set(Arr::<i32>::from_vec(vec![(-1i32), (-1i32), (-1i32)]));
+                o_
+            });
+            o_.hallow.set({
+                let o_ = Ref::new(background_variant::Object::default());
+                o_.backgrounds.set(Arr::<i32>::from_vec(vec![(-1i32), (-1i32), (-1i32)]));
+                o_
+            });
+            o_
+        })
+    });
+    g.starting("Terraria.Main.mushroomBG", || g.main.mushroom_bg.set(Arr::<i32>::new(3i32)));
+    g.starting("Terraria.Main.underworldBG", || g.main.underworld_bg.set(Arr::<i32>::new(5i32)));
+    g.starting("Terraria.Main.treeX", || g.main.tree_x.set(Arr::<i32>::new(4i32)));
+    g.starting("Terraria.Main.treeStyle", || g.main.tree_style.set(Arr::<i32>::new(4i32)));
+    g.starting("Terraria.Main.caveBackX", || g.main.cave_back_x.set(Arr::<i32>::new(4i32)));
+    g.starting("Terraria.Main.caveBackStyle", || g.main.cave_back_style.set(Arr::<i32>::new(4i32)));
+    g.starting("Terraria.Main.debugWords", || g.main.debug_words.set(Str::new("")));
+    g.starting("Terraria.Main.gamePad", || g.main.game_pad.set(false));
+    g.starting("Terraria.Main.snowDust", || g.main.snow_dust.set(0i32));
+    g.starting("Terraria.Main.ingameOptionsWindow", || g.main.ingame_options_window.set(false));
+    g.starting("Terraria.Main.inFancyUI", || g.main.in_fancy_ui.set(false));
+    g.starting("Terraria.Main.onlyDrawFancyUI", || g.main.only_draw_fancy_ui.set(false));
+    g.starting("Terraria.Main.keyString", || g.main.key_string.set(Arr::<Str>::new(100i32)));
+    g.starting("Terraria.Main.keyInt", || g.main.key_int.set(Arr::<i32>::new(100i32)));
+    g.starting("Terraria.Main.gFadeDir", || g.main.g_fade_dir.set(1u8));
+    g.starting("Terraria.Main.showSplash", || g.main.show_splash.set(true));
+    g.starting("Terraria.Main.ignoreErrors", || g.main.ignore_errors.set(true));
+    g.starting("Terraria.Main.defaultIP", || g.main.default_ip.set(Str::new("")));
+    g.starting("Terraria.Main.dayRate", || g.main.day_rate.set(1i32));
+    g.starting("Terraria.Main.desiredWorldTilesUpdateRate", || g.main.desired_world_tiles_update_rate.set(1i32));
+    g.starting("Terraria.Main.MaxWorldViewSize", || g.main.max_world_view_size.set(Point::new(1920i32, 1200i32)));
+    g.starting("Terraria.Main.maxScreenW", || g.main.max_screen_w.set(1920i32));
+    g.starting("Terraria.Main.maxScreenH", || g.main.max_screen_h.set(1200i32));
+    g.starting("Terraria.Main.minScreenW", || g.main.min_screen_w.set(800i32));
+    g.starting("Terraria.Main.minScreenH", || g.main.min_screen_h.set(600i32));
+    g.starting("Terraria.Main.iS", || g.main.i_s.set(1.0f32));
+    g.starting("Terraria.Main.musicPitch", || g.main.music_pitch.set(0.0f32));
+    projectile_id::class_start(g);
+    g.starting("Terraria.Main.projHostile", || g.main.proj_hostile.set(Arr::<bool>::new((g.projectile_id.count.get() as i32))));
+    projectile_id::class_start(g);
+    g.starting("Terraria.Main.projHook", || g.main.proj_hook.set(Arr::<bool>::new((g.projectile_id.count.get() as i32))));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.pvpBuff", || g.main.pvp_buff.set(Arr::<bool>::new(g.buff_id.count.get())));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.persistentBuff", || g.main.persistent_buff.set(Arr::<bool>::new(g.buff_id.count.get())));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.vanityPet", || g.main.vanity_pet.set(Arr::<bool>::new(g.buff_id.count.get())));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.lightPet", || g.main.light_pet.set(Arr::<bool>::new(g.buff_id.count.get())));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.meleeBuff", || g.main.melee_buff.set(Arr::<bool>::new(g.buff_id.count.get())));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.debuff", || g.main.debuff.set(Arr::<bool>::new(g.buff_id.count.get())));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.buffNoSave", || g.main.buff_no_save.set(Arr::<bool>::new(g.buff_id.count.get())));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.buffNoTimeDisplay", || g.main.buff_no_time_display.set(Arr::<bool>::new(g.buff_id.count.get())));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.buffDoubleApply", || g.main.buff_double_apply.set(Arr::<bool>::new(g.buff_id.count.get())));
+    g.starting("Terraria.Main.maxMP", || g.main.max_mp.set(10i32));
+    g.starting("Terraria.Main.recentWorld", || g.main.recent_world.set(Arr::<Str>::new(g.main.max_mp.get())));
+    g.starting("Terraria.Main.recentIP", || g.main.recent_ip.set(Arr::<Str>::new(g.main.max_mp.get())));
+    g.starting("Terraria.Main.recentPort", || g.main.recent_port.set(Arr::<i32>::new(g.main.max_mp.get())));
+    g.starting("Terraria.Main.shortRender", || g.main.short_render.set(true));
+    g.starting("Terraria.Main.BackgroundEnabled", || g.main.background_enabled.set(true));
+    g.starting("Terraria.Main.instantBGTransitionCounter", || g.main.instant_bg_transition_counter.set(2i32));
+    g.starting("Terraria.Main.bgAlphaFrontLayer", || g.main.bg_alpha_front_layer.set(Arr::<f32>::new(16i32)));
+    g.starting("Terraria.Main.bgAlphaFarBackLayer", || g.main.bg_alpha_far_back_layer.set(Arr::<f32>::new(16i32)));
+    g.starting("Terraria.Main.bgFrame", || g.main.bg_frame.set(Arr::<i32>::new(16i32)));
+    g.starting("Terraria.Main.bgFrameCounter", || g.main.bg_frame_counter.set(Arr::<i32>::new(16i32)));
+    g.starting("Terraria.Main.wofNPCIndex", || g.main.wof_npc_index.set((-1i32)));
+    g.starting("Terraria.Main.offScreenRange", || g.main.off_screen_range.set(200i32));
+    g.starting("Terraria.Main.maxMapUpdates", || g.main.max_map_updates.set(250000i32));
+    g.starting("Terraria.Main.mapTimeMax", || g.main.map_time_max.set(30i32));
+    g.starting("Terraria.Main.mapTime", || g.main.map_time.set(g.main.map_time_max.get()));
+    g.starting("Terraria.Main.OurFavoriteColor", || g.main.our_favorite_color.set(Color::new_i32_i32_i32(255i32, 231i32, 69i32)));
+    g.starting("Terraria.Main.mapEnabled", || g.main.map_enabled.set(true));
+    g.starting("Terraria.Main.mapStyle", || g.main.map_style.set(1i32));
+    g.starting("Terraria.Main.mapMinimapDefaultScale", || g.main.map_minimap_default_scale.set(1.05f32));
+    g.starting("Terraria.Main.mapMinimapScale", || g.main.map_minimap_scale.set(g.main.map_minimap_default_scale.get()));
+    g.starting("Terraria.Main.mapMinimapAlpha", || g.main.map_minimap_alpha.set(1.0f32));
+    g.starting("Terraria.Main.mapOverlayScale", || g.main.map_overlay_scale.set(2.5f32));
+    g.starting("Terraria.Main.mapOverlayAlpha", || g.main.map_overlay_alpha.set(0.35f32));
+    g.starting("Terraria.Main.mapFullscreenScale", || g.main.map_fullscreen_scale.set(4.0f32));
+    g.starting("Terraria.Main.mapFullscreenPos", || g.main.map_fullscreen_pos.set(Vector2::new_f32_f32((-1.0f32), (-1.0f32))));
+    g.starting("Terraria.Main.PanTargetMapFullscreen", || g.main.pan_target_map_fullscreen.set(false));
+    g.starting("Terraria.Main.PanTargetMapFullscreenEnd", || g.main.pan_target_map_fullscreen_end.set(Vector2::new_f32_f32((-1.0f32), (-1.0f32))));
+    g.starting("Terraria.Main.Setting_AssetFileWatcherEnabled", || g.main.setting_asset_file_watcher_enabled.set(true));
+    g.starting("Terraria.Main.renderCount", || g.main.render_count.set(99i32));
+    g.starting("Terraria.Main.mcColor", || g.main.mc_color.set(Color::new_f32_f32_f32(1.0f32, 0.6f32, 0.0f32)));
+    g.starting("Terraria.Main.hcColor", || g.main.hc_color.set(Color::new_f32_f32_f32(1.0f32, 0.15f32, 0.1f32)));
+    g.starting("Terraria.Main.creativeModeColor", || g.main.creative_mode_color.set(Color::lerp(Color::hot_pink(), Color::white(), 0.1f32)));
+    g.starting("Terraria.Main.legendaryModeColor", || g.main.legendary_mode_color.set(Color::lime_green()));
+    g.starting("Terraria.Main.highVersionColor", || g.main.high_version_color.set(Color::new_i32_i32_i32(255i32, 255i32, 0i32)));
+    g.starting("Terraria.Main.errorColor", || g.main.error_color.set(Color::new_i32_i32_i32(255i32, 0i32, 0i32)));
+    g.starting("Terraria.Main.shimmerAlpha", || g.main.shimmer_alpha.set(0.0f32));
+    g.starting("Terraria.Main.shimmerDarken", || g.main.shimmer_darken.set(0.0f32));
+    g.starting("Terraria.Main.craftingAlpha", || g.main.crafting_alpha.set(1.0f32));
+    g.starting("Terraria.Main.armorAlpha", || g.main.armor_alpha.set(1.0f32));
+    buff_id::class_start(g);
+    g.starting("Terraria.Main.buffAlpha", || g.main.buff_alpha.set(Arr::<f32>::new(g.buff_id.count.get())));
+    g.starting("Terraria.Main.afterPartyOfDoom", || g.main.after_party_of_doom.set(false));
+    g.starting("Terraria.Main.maxQ", || g.main.max_q.set(true));
+    g.starting("Terraria.Main.gfxQuality", || g.main.gfx_quality.set(1.0f32));
+    g.starting("Terraria.Main.gfxRate", || g.main.gfx_rate.set(0.01f32));
+    g.starting("Terraria.Main.DiscoR", || g.main.disco_r.set(255i32));
+    g.starting("Terraria.Main.teamCooldownLen", || g.main.team_cooldown_len.set(300i32));
+    g.starting("Terraria.Main.qRelease", || g.main.q_release.set(false));
+    g.starting("Terraria.Main.showFrameRate", || g.main.show_frame_rate.set(false));
+    g.starting("Terraria.Main.saveTimer", || g.main.save_timer.set(0i32));
+    g.starting("Terraria.Main.serverStarting", || g.main.server_starting.set(false));
+    g.starting("Terraria.Main.leftWorld", || g.main.left_world.set(0.0f32));
+    g.starting("Terraria.Main.rightWorld", || g.main.right_world.set(134400.0f32));
+    g.starting("Terraria.Main.topWorld", || g.main.top_world.set(0.0f32));
+    g.starting("Terraria.Main.bottomWorld", || g.main.bottom_world.set(38400.0f32));
+    g.starting("Terraria.Main.maxTilesX", || g.main.max_tiles_x.set(((i32_f64((g.main.right_world.get() as f64)) / 16i32) + 1i32)));
+    g.starting("Terraria.Main.maxTilesY", || g.main.max_tiles_y.set(((i32_f64((g.main.bottom_world.get() as f64)) / 16i32) + 1i32)));
+    g.starting("Terraria.Main.maxSectionsX", || g.main.max_sections_x.set((g.main.max_tiles_x.get() / 200i32)));
+    g.starting("Terraria.Main.maxSectionsY", || g.main.max_sections_y.set((g.main.max_tiles_y.get() / 150i32)));
+    g.starting("Terraria.Main.maxDustToDraw", || g.main.max_dust_to_draw.set(6000i32));
+    g.starting("Terraria.Main.maxNetPlayers", || g.main.max_net_players.set(255i32));
+    init_data::class_start(g);
+    g.starting("Terraria.Main.maxNPCs", || g.main.max_np_cs.set(g.init_data.max_np_cs.get()));
+    g.starting("Terraria.Main.maxRain", || g.main.max_rain.set(750i32));
+    g.starting("Terraria.Main.slimeWarningDelay", || g.main.slime_warning_delay.set(420i32));
+    g.starting("Terraria.Main.slimeRainNPCSlots", || g.main.slime_rain_npc_slots.set(0.65f32));
+    npcid::class_start(g);
+    g.starting("Terraria.Main.slimeRainNPC", || g.main.slime_rain_npc.set(Arr::<bool>::new((g.npcid.count.get() as i32))));
+    g.starting("Terraria.Main.liquidAlpha", || g.main.liquid_alpha.set(Arr::<f32>::new(15i32)));
+    g.starting("Terraria.Main.WorldRollingBackupsCountToKeep", || g.main.world_rolling_backups_count_to_keep.set(2i32));
+    g.starting("Terraria.Main.TOWMusicUnlocked", || g.main.tow_music_unlocked.set(false));
+    g.starting("Terraria.Main.swapMusic", || g.main.swap_music.set(false));
+    g.starting("Terraria.Main.caveParallax", || g.main.cave_parallax.set(0.88f32));
+    liquid::class_start(g);
+    g.starting("Terraria.Main.liquid", || g.main.liquid.set(Arr::<liquid::Struct>::new(g.liquid.max_liquid.get())));
+    liquid::class_start(g);
+    g.starting("Terraria.Main.liquidBuffer", || g.main.liquid_buffer.set(Arr::<liquid_buffer::Struct>::new(g.liquid.max_liquid_buffer.get())));
+    g.starting("Terraria.Main.spamCount", || g.main.spam_count.set(0i32));
+    g.starting("Terraria.Main.showItemText", || g.main.show_item_text.set(true));
+    g.starting("Terraria.Main.autoSave", || g.main.auto_save.set(true));
+    g.starting("Terraria.Main.validateSaves", || g.main.validate_saves.set(true));
+    g.starting("Terraria.Main.buffString", || g.main.buff_string.set(Str::new("")));
+    g.starting("Terraria.Main.libPath", || g.main.lib_path.set(Str::new("")));
+    g.starting("Terraria.Main.LogoA", || g.main.logo_a.set(255i32));
+    g.starting("Terraria.Main.statusText", || g.main.status_text.set(Str::new("")));
+    g.starting("Terraria.Main.worldName", || g.main.world_name.set(Str::new("")));
+    g.starting("Terraria.Main.caveBackground", || g.main.cave_background.set(0i32));
+    g.starting("Terraria.Main.teamColor", || g.main.team_color.set(Arr::<Color>::new(6i32)));
+    g.starting("Terraria.Main.dayTime", || g.main.day_time.set(true));
+    g.starting("Terraria.Main.time", || g.main.time.set(13500.0f64));
+    g.starting("Terraria.Main.BartenderHelpTextIndex", || g.main.bartender_help_text_index.set(0i32));
+    g.starting("Terraria.Main.autoPause", || g.main.auto_pause.set(false));
+    projectile_id::class_start(g);
+    g.starting("Terraria.Main.projFrames", || g.main.proj_frames.set(Arr::<i32>::new((g.projectile_id.count.get() as i32))));
+    projectile_id::class_start(g);
+    g.starting("Terraria.Main.projPet", || g.main.proj_pet.set(Arr::<bool>::new((g.projectile_id.count.get() as i32))));
+    g.starting("Terraria.Main.demonTorch", || g.main.demon_torch.set(1.0f32));
+    g.starting("Terraria.Main.demonTorchDir", || g.main.demon_torch_dir.set(1i32));
+    g.starting("Terraria.Main.martianLight", || g.main.martian_light.set(1.0f32));
+    g.starting("Terraria.Main.martianLightDir", || g.main.martian_light_dir.set(1i32));
+    g.starting("Terraria.Main.masterColor", || g.main.master_color.set(1.0f32));
+    g.starting("Terraria.Main.masterColorDir", || g.main.master_color_dir.set(1i32));
+    g.starting("Terraria.Main.placementPreview", || g.main.placement_preview.set(true));
+    banner_system::class_start(g);
+    liquid_id::class_start(g);
+    npcid::class_start(g);
+    tile_id::class_start(g);
+    scene_metrics::class_start(g);
+    g.starting("Terraria.Main._cameraSceneMetrics", || g.main.camera_scene_metrics.set(scene_metrics::new(g)));
+    banner_system::class_start(g);
+    liquid_id::class_start(g);
+    npcid::class_start(g);
+    tile_id::class_start(g);
+    scene_metrics::class_start(g);
+    g.starting("Terraria.Main._playerSceneMetrics", || g.main.player_scene_metrics.set(scene_metrics::new(g)));
+    g.starting("Terraria.Main.SceneState", || g.main.scene_state.set(scene_state::new(g)));
+    g.starting("Terraria.Main.numClouds", || g.main.num_clouds.set(200i32));
+    g.starting("Terraria.Main.numCloudsTemp", || g.main.num_clouds_temp.set(g.main.num_clouds.get()));
+    g.starting("Terraria.Main.windPhysics", || g.main.wind_physics.set(false));
+    g.starting("Terraria.Main.windPhysicsStrength", || g.main.wind_physics_strength.set(0.1f32));
+    g.starting("Terraria.Main.SettingsEnabled_TilesSwayInWind", || g.main.settings_enabled_tiles_sway_in_wind.set(true));
+    g.starting("Terraria.Main.cloud", || g.main.cloud.set(Arr::<Ref<cloud::Object>>::new(200i32)));
+    g.starting("Terraria.Main.resetClouds", || g.main.reset_clouds.set(true));
+    g.starting("Terraria.Main.invAlpha", || g.main.inv_alpha.set(1.0f32));
+    g.starting("Terraria.Main.invDir", || g.main.inv_dir.set(1.0f32));
+    g.starting("Terraria.Main.infoAccMouseOver", || g.main.info_acc_mouse_over.set((-1i32)));
+    g.starting("Terraria.Main.toggleAccMouseOver", || g.main.toggle_acc_mouse_over.set((-1i32)));
+    g.starting("Terraria.Main.equipPageMouseOver", || g.main.equip_page_mouse_over.set((-1i32)));
+    g.starting("Terraria.Main.loadoutMouseOver", || g.main.loadout_mouse_over.set((-1i32)));
+    g.starting("Terraria.Main.mapStyleMouseOver", || g.main.map_style_mouse_over.set((-1i32)));
+    g.starting("Terraria.Main.moonType", || g.main.moon_type.set(0i32));
+    g.starting("Terraria.Main.DefaultSeed", || g.main.default_seed.set(Str::new("")));
+    g.starting("Terraria.Main.musicNoCrossFade", || g.main.music_no_cross_fade.set(Arr::<bool>::new(g.main.max_music.get())));
+    g.starting("Terraria.Main.musicFade", || g.main.music_fade.set(Arr::<f32>::new(g.main.max_music.get())));
+    g.starting("Terraria.Main.musicVolume", || g.main.music_volume.set(1.0f32));
+    g.starting("Terraria.Main.ambientVolume", || g.main.ambient_volume.set(1.0f32));
+    g.starting("Terraria.Main.soundVolume", || g.main.sound_volume.set(1.0f32));
+    g.starting("Terraria.Main.MenuServerMode", || g.main.menu_server_mode.set(3u8));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileLighted", || g.main.tile_lighted.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileMergeDirt", || g.main.tile_merge_dirt.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileCut", || g.main.tile_cut.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileAlch", || g.main.tile_alch.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileShine", || g.main.tile_shine.set(Arr::<i32>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileShine2", || g.main.tile_shine2.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    wall_id::class_start(g);
+    g.starting("Terraria.Main.wallHouse", || g.main.wall_house.set(Arr::<bool>::new((g.wall_id.count.get() as i32))));
+    wall_id::class_start(g);
+    g.starting("Terraria.Main.wallDungeon", || g.main.wall_dungeon.set(Arr::<bool>::new((g.wall_id.count.get() as i32))));
+    wall_id::class_start(g);
+    g.starting("Terraria.Main.wallLight", || g.main.wall_light.set(Arr::<bool>::new((g.wall_id.count.get() as i32))));
+    wall_id::class_start(g);
+    g.starting("Terraria.Main.wallBlend", || g.main.wall_blend.set(Arr::<i32>::new((g.wall_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileStone", || g.main.tile_stone.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileAxe", || g.main.tile_axe.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileHammer", || g.main.tile_hammer.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileWaterDeath", || g.main.tile_water_death.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileLavaDeath", || g.main.tile_lava_death.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileTable", || g.main.tile_table.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileBlockLight", || g.main.tile_block_light.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileNoSunLight", || g.main.tile_no_sun_light.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileDungeon", || g.main.tile_dungeon.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileSpelunker", || g.main.tile_spelunker.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileSolidTop", || g.main.tile_solid_top.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileSolid", || g.main.tile_solid.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileBouncy", || g.main.tile_bouncy.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileOreFinderPriority", || g.main.tile_ore_finder_priority.set(Arr::<i16>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileLargeFrames", || g.main.tile_large_frames.set(Arr::<u8>::new((g.tile_id.count.get() as i32))));
+    wall_id::class_start(g);
+    g.starting("Terraria.Main.wallLargeFrames", || g.main.wall_large_frames.set(Arr::<u8>::new((g.wall_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileRope", || g.main.tile_rope.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileBrick", || g.main.tile_brick.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileMoss", || g.main.tile_moss.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileNoAttach", || g.main.tile_no_attach.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileNoFail", || g.main.tile_no_fail.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileCracked", || g.main.tile_cracked.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileObsidianKill", || g.main.tile_obsidian_kill.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileFrameImportant", || g.main.tile_frame_important.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tilePile", || g.main.tile_pile.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileBlendAll", || g.main.tile_blend_all.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileGlowMask", || g.main.tile_glow_mask.set(Arr::<i16>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileContainer", || g.main.tile_container.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileSign", || g.main.tile_sign.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileMerge", || g.main.tile_merge.set(Arr::<Arr<bool>>::new((g.tile_id.count.get() as i32))));
+    g.starting("Terraria.Main.cageFrames", || g.main.cage_frames.set(25i32));
+    g.starting("Terraria.Main.bunnyCageFrame", || g.main.bunny_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.bunnyCageFrameCounter", || g.main.bunny_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.squirrelCageFrame", || g.main.squirrel_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.squirrelCageFrameCounter", || g.main.squirrel_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.squirrelCageFrameOrange", || g.main.squirrel_cage_frame_orange.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.squirrelCageFrameCounterOrange", || g.main.squirrel_cage_frame_counter_orange.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.mallardCageFrame", || g.main.mallard_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.mallardCageFrameCounter", || g.main.mallard_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.duckCageFrame", || g.main.duck_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.duckCageFrameCounter", || g.main.duck_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.grebeCageFrame", || g.main.grebe_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.grebeCageFrameCounter", || g.main.grebe_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.seagullCageFrame", || g.main.seagull_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.seagullCageFrameCounter", || g.main.seagull_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.birdCageFrame", || g.main.bird_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.birdCageFrameCounter", || g.main.bird_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.redBirdCageFrame", || g.main.red_bird_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.redBirdCageFrameCounter", || g.main.red_bird_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.blueBirdCageFrame", || g.main.blue_bird_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.blueBirdCageFrameCounter", || g.main.blue_bird_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.macawCageFrame", || g.main.macaw_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.macawCageFrameCounter", || g.main.macaw_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.butterflyCageMode", || g.main.butterfly_cage_mode.set(Arr2::<u8>::new(9i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.butterflyCageFrame", || g.main.butterfly_cage_frame.set(Arr2::<i32>::new(9i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.butterflyCageFrameCounter", || g.main.butterfly_cage_frame_counter.set(Arr2::<i32>::new(9i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.dragonflyJarFrameCounter", || g.main.dragonfly_jar_frame_counter.set(Arr2::<i32>::new(7i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.dragonflyJarFrame", || g.main.dragonfly_jar_frame.set(Arr2::<i32>::new(7i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.scorpionCageFrame", || g.main.scorpion_cage_frame.set(Arr2::<i32>::new(2i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.scorpionCageFrameCounter", || g.main.scorpion_cage_frame_counter.set(Arr2::<i32>::new(2i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.snailCageFrame", || g.main.snail_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.snailCageFrameCounter", || g.main.snail_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.snail2CageFrame", || g.main.snail2_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.snail2CageFrameCounter", || g.main.snail2_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.fishBowlFrameMode", || g.main.fish_bowl_frame_mode.set(Arr::<u8>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.fishBowlFrame", || g.main.fish_bowl_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.fishBowlFrameCounter", || g.main.fish_bowl_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.lavaFishBowlFrame", || g.main.lava_fish_bowl_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.lavaFishBowlFrameCounter", || g.main.lava_fish_bowl_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.frogCageFrame", || g.main.frog_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.frogCageFrameCounter", || g.main.frog_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.mouseCageFrame", || g.main.mouse_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.mouseCageFrameCounter", || g.main.mouse_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.turtleCageFrame", || g.main.turtle_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.turtleCageFrameCounter", || g.main.turtle_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.fairyJarFrame", || g.main.fairy_jar_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.fairyJarFrameCounter", || g.main.fairy_jar_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.jellyfishCageMode", || g.main.jellyfish_cage_mode.set(Arr2::<u8>::new(3i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.jellyfishCageFrame", || g.main.jellyfish_cage_frame.set(Arr2::<i32>::new(3i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.jellyfishCageFrameCounter", || g.main.jellyfish_cage_frame_counter.set(Arr2::<i32>::new(3i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.wormCageFrame", || g.main.worm_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.wormCageFrameCounter", || g.main.worm_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.maggotCageFrame", || g.main.maggot_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.maggotCageFrameCounter", || g.main.maggot_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.ratCageFrame", || g.main.rat_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.ratCageFrameCounter", || g.main.rat_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.ladybugCageFrame", || g.main.ladybug_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.ladybugCageFrameCounter", || g.main.ladybug_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.penguinCageFrame", || g.main.penguin_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.penguinCageFrameCounter", || g.main.penguin_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.waterStriderCageFrame", || g.main.water_strider_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.waterStriderCageFrameCounter", || g.main.water_strider_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.seahorseCageFrame", || g.main.seahorse_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.seahorseCageFrameCounter", || g.main.seahorse_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.slugCageFrame", || g.main.slug_cage_frame.set(Arr2::<i32>::new(3i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.slugCageFrameCounter", || g.main.slug_cage_frame_counter.set(Arr2::<i32>::new(3i32, g.main.cage_frames.get())));
+    g.starting("Terraria.Main.owlCageFrame", || g.main.owl_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.owlCageFrameCounter", || g.main.owl_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.grasshopperCageFrame", || g.main.grasshopper_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.grasshopperCageFrameCounter", || g.main.grasshopper_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.pufferfishCageFrame", || g.main.pufferfish_cage_frame.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    g.starting("Terraria.Main.pufferfishCageFrameCounter", || g.main.pufferfish_cage_frame_counter.set(Arr::<i32>::new(g.main.cage_frames.get())));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileSand", || g.main.tile_sand.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileFlame", || g.main.tile_flame.set(Arr::<bool>::new((g.tile_id.count.get() as i32))));
+    npcid::class_start(g);
+    g.starting("Terraria.Main.npcCatchable", || g.main.npc_catchable.set(Arr::<bool>::new((g.npcid.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileFrame", || g.main.tile_frame.set(Arr::<i32>::new((g.tile_id.count.get() as i32))));
+    tile_id::class_start(g);
+    g.starting("Terraria.Main.tileFrameCounter", || g.main.tile_frame_counter.set(Arr::<i32>::new((g.tile_id.count.get() as i32))));
+    wall_id::class_start(g);
+    g.starting("Terraria.Main.wallFrame", || g.main.wall_frame.set(Arr::<u8>::new((g.wall_id.count.get() as i32))));
+    wall_id::class_start(g);
+    g.starting("Terraria.Main.wallFrameCounter", || g.main.wall_frame_counter.set(Arr::<u8>::new((g.wall_id.count.get() as i32))));
+    g.starting("Terraria.Main.backgroundWidth", || g.main.background_width.set(Arr::<i32>::new(g.main.max_backgrounds.get())));
+    g.starting("Terraria.Main.backgroundHeight", || g.main.background_height.set(Arr::<i32>::new(g.main.max_backgrounds.get())));
+    g.starting("Terraria.Main.Hairstyles", || {
+        g.main.hairstyles.set({
+            let o_ = Ref::new(hairstyle_unlocks_helper::Object::default());
+            o_.available_hairstyles.set(List::<i32>::new());
+            o_
+        })
+    });
+    g.starting("Terraria.Main.tilesLoaded", || g.main.tiles_loaded.set(false));
+    g.starting("Terraria.Main.star", || g.main.star.set(Arr::<Ref<star::Object>>::new(400i32)));
+    g.starting("Terraria.Main.item", || g.main.item.set(Arr::<Ref<world_item::Object>>::new(401i32)));
+    g.starting("Terraria.Main.timeItemSlotCannotBeReusedFor", || g.main.time_item_slot_cannot_be_reused_for.set(Arr::<i32>::new(401i32)));
+    g.starting("Terraria.Main.npc", || g.main.npc.set(Arr::<Ref<npc::Object>>::new((g.main.max_np_cs.get() + 1i32))));
+    g.starting("Terraria.Main.projectile", || g.main.projectile.set(Arr::<Ref<projectile::Object>>::new(1001i32)));
+    g.starting("Terraria.Main.chest", || g.main.chest.set(Arr::<Ref<chest::Object>>::new(8000i32)));
+    g.starting("Terraria.Main.sign", || g.main.sign.set(Arr::<Ref<sign::Object>>::new(32000i32)));
+    g.starting("Terraria.Main.itemFrame", || g.main.item_frame.set(Arr::<i32>::new(401i32)));
+    g.starting("Terraria.Main.itemFrameCounter", || g.main.item_frame_counter.set(Arr::<i32>::new(401i32)));
+    item_id::class_start(g);
+    g.starting("Terraria.Main.itemAnimations", || g.main.item_animations.set(Arr::<Ref<draw_animation::Object>>::new((g.item_id.count.get() as i32))));
+    g.starting("Terraria.Main._coinOnWorldAnimation", || g.main.coin_on_world_animation.set(draw_animation_vertical::new(g, 6i32, 8i32, false)));
+    g.starting("Terraria.Main._monkStaffT3OnWorldAnimation", || {
+        g.main.monk_staff_t3_on_world_animation.set(draw_animation_vertical::new(g, 5i32, 3i32, false))
+    });
+    g.starting("Terraria.Main.itemAnimationsRegistered", || g.main.item_animations_registered.set(List::<i32>::new()));
+    g.starting("Terraria.Main.screenWidth", || g.main.screen_width.set(1152i32));
+    g.starting("Terraria.Main.screenHeight", || g.main.screen_height.set(864i32));
+    g.starting("Terraria.Main.screenMaximized", || g.main.screen_maximized.set(true));
+    g.starting("Terraria.Main.screenBorderless", || g.main.screen_borderless.set(true));
+    g.starting("Terraria.Main.teamNamePlateDistance", || g.main.team_name_plate_distance.set(2000i32));
+    g.starting("Terraria.Main.multiplayerNPCSmoothingRange", || g.main.multiplayer_npc_smoothing_range.set(300i32));
+    g.starting("Terraria.Main.Setting_UseReducedMaxLiquids", || g.main.setting_use_reduced_max_liquids.set(false));
+    g.starting("Terraria.Main.PlayerOverheadChatMessageDisplayTime", || g.main.player_overhead_chat_message_display_time.set(400i32));
+    g.starting("Terraria.Main.chatText", || g.main.chat_text.set(Str::new("")));
+    g.starting("Terraria.Main.hotbarScale", || {
+        g.main.hotbar_scale.set(Arr::<f32>::from_vec(vec![1.0f32, 0.75f32, 0.75f32, 0.75f32, 0.75f32, 0.75f32, 0.75f32, 0.75f32, 0.75f32, 0.75f32]))
+    });
+    g.starting("Terraria.Main.mouseTextColorChange", || g.main.mouse_text_color_change.set(1i32));
+    g.starting("Terraria.Main.stackDelay", || g.main.stack_delay.set(7i32));
+    ammo_id::class_start(g);
+    item::class_start(g);
+    g.starting("Terraria.Main.mouseItem", || g.main.mouse_item.set(item::new(g)));
+    ammo_id::class_start(g);
+    item::class_start(g);
+    g.starting("Terraria.Main.guideItem", || g.main.guide_item.set(item::new(g)));
+    ammo_id::class_start(g);
+    item::class_start(g);
+    g.starting("Terraria.Main.reforgeItem", || g.main.reforge_item.set(item::new(g)));
+    g.starting("Terraria.Main.inventoryScale", || g.main.inventory_scale.set(0.75f32));
+    g.starting("Terraria.Main.rulerLineDisplayValues", || g.main.ruler_line_display_values.set(Default::default()));
+    recipe::class_start(g);
+    g.starting("Terraria.Main.recipe", || g.main.recipe.set(Arr::<Ref<recipe::Object>>::new(g.recipe.max_recipes.get())));
+    recipe::class_start(g);
+    g.starting("Terraria.Main.availableRecipe", || g.main.available_recipe.set(Arr::<i32>::new(g.recipe.max_recipes.get())));
+    g.starting("Terraria.Main.player", || g.main.player.set(Arr::<Ref<player::Object>>::new(256i32)));
+    g.starting("Terraria.Main.playerVisualClone", || g.main.player_visual_clone.set(Arr::<Ref<player::Object>>::new(256i32)));
+    g.starting("Terraria.Main.countsAsHostForGameplay", || g.main.counts_as_host_for_gameplay.set(Arr::<bool>::new(256i32)));
+    g.starting("Terraria.Main.blockInput", || g.main.block_input.set(false));
+    g.starting("Terraria.Main.blockKey", || g.main.block_key.set(Str::new("None")));
+    g.starting("Terraria.Main.defaultChestName", || g.main.default_chest_name.set(Str::new("")));
+    g.starting("Terraria.Main.npcChatText", || g.main.npc_chat_text.set(Str::new("")));
+    g.starting("Terraria.Main.shopSellbackHelper", || {
+        g.main.shop_sellback_helper.set({
+            let o_ = Ref::new(item_shop_sellback_helper::Object::default());
+            o_.memos.set(List::<Ref<item_shop_sellback_helper_item_memo::Object>>::new());
+            o_
+        })
+    });
+    g.starting("Terraria.Main.TravelShopMaxSlots", || g.main.travel_shop_max_slots.set(40i32));
+    g.starting("Terraria.Main.travelShop", || g.main.travel_shop.set(Arr::<i32>::new(g.main.travel_shop_max_slots.get())));
+    g.starting("Terraria.Main.anglerWhoFinishedToday", || g.main.angler_who_finished_today.set(List::<Str>::new()));
+    g.starting("Terraria.Main.anglerQuestItemNetIDs", || {
+        g.main.angler_quest_item_net_i_ds.set(Arr::<i32>::from_vec(vec![
+            2450i32, 2451i32, 2452i32, 2453i32, 2454i32, 2455i32, 2456i32, 2457i32, 2458i32, 2459i32, 2460i32, 2461i32, 2462i32, 2463i32, 2464i32, 2465i32,
+            2466i32, 2467i32, 2468i32, 2469i32, 2470i32, 2471i32, 2472i32, 2473i32, 2474i32, 2475i32, 2476i32, 2477i32, 2478i32, 2479i32, 2480i32, 2481i32,
+            2482i32, 2483i32, 2484i32, 2485i32, 2486i32, 2487i32, 2488i32, 4393i32, 4394i32,
+        ]))
+    });
+    g.starting("Terraria.Main.LocalGolfState", || {
+        g.main.local_golf_state.set({
+            let o_ = Ref::new(golf_state::Object::default());
+            o_.golf_score_time_max.set(3600i32);
+            o_.golf_score_delay.set(90i32);
+            o_.hit_records.set(Arr::<Ref<golf_ball_track_record::Object>>::new(1000i32));
+            o_
+        })
+    });
+    g.starting("Terraria.Main.DroneCameraTracker", || g.main.drone_camera_tracker.set(Ref::new(drone_camera_tracker::Object::default())));
+    g.starting("Terraria.Main.Support4K", || g.main.support4_k.set(true));
+    g.starting("Terraria.Main._renderTargetMaxSize", || g.main.render_target_max_size.set(2048i32));
+    g.starting("Terraria.Main.SupportWideScreen", || g.main.support_wide_screen.set(false));
+    g.starting("Terraria.Main._selectedGraphicsProfile", || g.main.selected_graphics_profile.set((if !false { 1i32 } else { 0i32 })));
+    g.starting("Terraria.Main._currentGraphicsProfile", || g.main.current_graphics_profile.set(g.main.selected_graphics_profile.get()));
+    g.starting("Terraria.Main._worldPreparationState", || g.main.world_preparation_state.set(0i32));
+    g.starting("Terraria.Main._drawRand", || g.main.draw_rand.set(Ref::new(crate::given::clock_random())));
+    g.starting("Terraria.Main.temporaryGUIScaleSlider", || g.main.temporary_gui_scale_slider.set((-1.0f32)));
+    g.starting("Terraria.Main.temporaryGUIScaleSliderUpdate", || g.main.temporary_gui_scale_slider_update.set(false));
+    g.starting("Terraria.Main.reforgeCooldown", || g.main.reforge_cooldown.set(0i32));
+    ammo_id::class_start(g);
+    item::class_start(g);
+    g.starting("Terraria.Main.HoverItem", || g.main.hover_item.set(item::new(g)));
+    chat_colors::class_start(g);
+    g.starting("Terraria.Main.imeCompositionStringColor", || g.main.ime_composition_string_color.set(g.chat_colors.server_message.get()));
+    g.starting("Terraria.Main.imePanelAnchor", || g.main.ime_panel_anchor.set(Default::default()));
+    g.starting("Terraria.Main.motd", || g.main.motd.set(Str::new("")));
+    g.starting("Terraria.Main.displayWidth", || g.main.display_width.set(Arr::<i32>::new(99i32)));
+    g.starting("Terraria.Main.displayHeight", || g.main.display_height.set(Arr::<i32>::new(99i32)));
+    g.starting("Terraria.Main.gameMenu", || g.main.game_menu.set(true));
+    g.starting("Terraria.Main.menuChat", || g.main.menu_chat.set(false));
+    g.starting("Terraria.Main.menuBGChangedDay", || g.main.menu_bg_changed_day.set(false));
+    g.starting("Terraria.Main.menuBGChangedNight", || g.main.menu_bg_changed_night.set(false));
+    g.starting("Terraria.Main.lockMenuBGChange", || g.main.lock_menu_bg_change.set(false));
+    g.starting("Terraria.Main.maxLoadPlayer", || g.main.max_load_player.set(1000i32));
+    g.starting("Terraria.Main.maxLoadWorld", || g.main.max_load_world.set(1000i32));
+    g.starting("Terraria.Main.PlayerList", || g.main.player_list.set(List::<Ref<file_data::Object>>::new()));
+    g.starting("Terraria.Main.ActivePlayerFileData", || g.main.active_player_file_data.set(player_file_data::new(g)));
+    g.starting("Terraria.Main.PendingPlayer", || g.main.pending_player.set(Default::default()));
+    g.starting("Terraria.Main.WorldList", || g.main.world_list.set(List::<Ref<file_data::Object>>::new()));
+    status_id::class_start(g);
+    g.starting("Terraria.Main.ActiveWorldFileData", || g.main.active_world_file_data.set(world_file_data::new(g)));
+    g.starting("Terraria.Main.WorldPath", || g.main.world_path.set(crate::given::join(&[&main::get_save_path(g), &Str::new("/"), &Str::new("Worlds")])));
+    g.starting("Terraria.Main.CloudWorldPath", || g.main.cloud_world_path.set(Str::new("worlds")));
+    g.starting("Terraria.Main.PlayerPath", || g.main.player_path.set(crate::given::join(&[&main::get_save_path(g), &Str::new("/"), &Str::new("Players")])));
+    g.starting("Terraria.Main.CloudPlayerPath", || g.main.cloud_player_path.set(Str::new("players")));
+    chest::class_start(g);
+    collision::class_start(g);
+    delegate_methods_minecart::class_start(g);
+    focus_helper::class_start(g);
+    child_safety::class_start(g);
+    tag_effect_stack::class_start(g);
+    hit_tile::class_start(g);
+    ammo_id::class_start(g);
+    buff_id::class_start(g);
+    immunity_cooldown_id::class_start(g);
+    npcid::class_start(g);
+    projectile_id::class_start(g);
+    tile_id::class_start(g);
+    torch_id::class_start(g);
+    item::class_start(g);
+    npc::class_start(g);
+    player::class_start(g);
+    player_builder_acc_toggle_i_ds::class_start(g);
+    projectile::class_start(g);
+    unified_random::class_start(g);
+    utils::class_start(g);
+    world_gen::class_start(g);
+    g.starting("Terraria.Main", || static_new(g));
+}
+
 /// `Main.get_Achievements` (Main.cs:2815).
 #[inline]
 pub fn get_achievements2<'a>(g: &'a Gen) -> Ref<achievement_manager::Object> {
-    return cut("not translated: Main.cs:2815 `instance._achievements`: the class Terraria.Main has the base class Microsoft.Xna.Framework.Game");
+    return cut("not translated: Main.cs:2815 `instance._achievements`: a field of the window");
 }
 
 /// `Main.GetAreaToLight` (Main.cs:65308).
@@ -2071,6 +2777,12 @@ pub fn get_preferred_bg_style_for_player<'a>(g: &'a Gen) -> i32 {
     return num;
 }
 
+/// `Main.get_SavePath` (Main.cs:2698).
+#[inline]
+pub fn get_save_path<'a>(g: &'a Gen) -> Str {
+    return g.save_path();
+}
+
 /// `Main.get_SceneMetrics` (Main.cs:2909).
 #[inline]
 pub fn get_scene_metrics<'a>(g: &'a Gen) -> Ref<scene_metrics::Object> {
@@ -2152,6 +2864,109 @@ pub fn hue2rgb<'a>(g: &'a Gen, mut c: f64, mut t1: f64, mut t2: f64) -> f64 {
     return t1;
 }
 
+/// `Main.Initialize_Entities` (Main.cs:6825).
+pub fn initialize_entities<'a>(g: &'a Gen, this: &Cut) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_menu_items.get()) {
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < 6001i32) {
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < 401i32) {
+            g.main.item.get().at((k) as usize).set(world_item::new(g));
+            unsafe { g.main.item.r() }.at((k) as usize).get().who_am_i.set(k);
+            k += 1;
+        }
+    }
+    {
+        let mut l: i32 = 0i32;
+        while (l < (g.main.max_np_cs.get() + 1i32)) {
+            g.main.npc.get().at((l) as usize).set(npc::new(g));
+            unsafe { g.main.npc.r() }.at((l) as usize).get().who_am_i.set(l);
+            l += 1;
+        }
+    }
+    {
+        let mut m: i32 = 0i32;
+        while (m < 256i32) {
+            g.main.player.get().at((m) as usize).set(player::new(g));
+            unsafe { g.main.player.r() }.at((m) as usize).get().who_am_i.set(m);
+            m += 1;
+        }
+    }
+    {
+        let mut n: i32 = 0i32;
+        while (n < 1001i32) {
+            g.main.projectile.get().at((n) as usize).set({
+                let o_ = Ref::new(projectile::Object::default());
+                o_.owner_hit_check_distance.set(1000.0f32);
+                o_.scale.set(1.0f32);
+                o_.owner.set(255i32);
+                o_.ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.local_ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.step_speed.set(1.0f32);
+                o_.sprite_direction.set(1i32);
+                o_.penetrate.set(1i32);
+                o_.local_npc_immunity.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+                o_.max_penetrate.set(1i32);
+                o_.net_sync_skipped_for_player.set(Arr::<bool>::new(255i32));
+                o_.old_pos.set(Arr::<Vector2>::new(10i32));
+                o_.old_rot.set(Arr::<f32>::new(10i32));
+                o_.old_sprite_direction.set(Arr::<i32>::new(10i32));
+                o_.player_immune.set(Arr::<i32>::new(255i32));
+                o_.misc_text.set(Str::new(""));
+                o_.local_npc_hit_cooldown.set((-2i32));
+                o_.id_static_npc_hit_cooldown.set((-1i32));
+                o_.hostile_damage_scaling.set(g.game_difficulty_data.hostile_projectile_damage_multiplier.get());
+                o_.whip_points_for_collision.set(List::<Vector2>::new());
+                o_.direction.set(1i32);
+                o_
+            });
+            unsafe { g.main.projectile.r() }.at((n) as usize).get().who_am_i.set(n);
+            n += 1;
+        }
+    }
+    {
+        let mut num: i32 = 0i32;
+        while (num < 601i32) {
+            num += 1;
+        }
+    }
+    {
+        let mut num2: i32 = 0i32;
+        while (num2 < (g.main.max_rain.get() + 1i32)) {
+            num2 += 1;
+        }
+    }
+    {
+        let mut num3: i32 = 0i32;
+        while (num3 < 200i32) {
+            g.main.cloud.get().at((num3) as usize).set(Ref::new(cloud::Object::default()));
+            num3 += 1;
+        }
+    }
+    {
+        let mut num4: i32 = 0i32;
+        while (num4 < 100i32) {
+            num4 += 1;
+        }
+    }
+    {
+        let mut num5: i32 = 0i32;
+        while (num5 < 20i32) {
+            num5 += 1;
+        }
+    }
+}
+
 /// `Main.Moondialing` (Main.cs:6326).
 #[inline]
 pub fn moondialing<'a>(g: &'a Gen) {
@@ -2212,6 +3027,215 @@ pub fn start_camera_transition_for_player_teleport<'a>(g: &'a Gen, mut old_posit
     }
     main::black_fade_camera_teleport(g);
     g.main.screen_position.set(main::player_focused_screen_position(g));
+}
+
+/// `Main..cctor` (Main.cs:68006).
+pub fn static_new<'a>(g: &'a Gen) {
+    let mut save_path: Str = main::get_save_path(g);
+    let mut directory_separator_char: u16 = 47u16;
+    g.main.configuration.set(preferences::new(
+        g,
+        crate::given::join(&[&crate::given::join(&[&save_path.clone(), &crate::given::letter(directory_separator_char)]), &Str::new("config.json")]),
+        false,
+        false,
+    ));
+    let mut save_path2: Str = main::get_save_path(g);
+    directory_separator_char = 47u16;
+    g.main.input_profiles.set(preferences::new(
+        g,
+        crate::given::join(&[&crate::given::join(&[&save_path2.clone(), &crate::given::letter(directory_separator_char)]), &Str::new("input profiles.json")]),
+        false,
+        false,
+    ));
+    g.main.pending_resolution_width.set(800i32);
+    g.main.pending_resolution_height.set(600i32);
+    g.main.invasion_progress_mode.set(2i32);
+    g.main.has_interactable_object_that_is_not_a_tile.set(false);
+    g.main.npc_frame_count.set(Arr::<i32>::from_vec(vec![
+        1i32, 2i32, 2i32, 3i32, 6i32, 2i32, 2i32, 1i32, 1i32, 1i32, 1i32, 1i32, 1i32, 1i32, 1i32, 1i32, 2i32, 25i32, 23i32, 25i32, 21i32, 15i32, 26i32, 2i32,
+        10i32, 1i32, 16i32, 16i32, 16i32, 3i32, 1i32, 15i32, 6i32, 1i32, 3i32, 2i32, 2i32, 21i32, 25i32, 1i32, 1i32, 1i32, 3i32, 3i32, 15i32, 3i32, 7i32, 7i32,
+        6i32, 5i32, 6i32, 5i32, 3i32, 3i32, 23i32, 6i32, 3i32, 6i32, 6i32, 2i32, 5i32, 6i32, 5i32, 7i32, 7i32, 4i32, 5i32, 8i32, 1i32, 5i32, 1i32, 2i32, 4i32,
+        16i32, 5i32, 4i32, 4i32, 15i32, 16i32, 16i32, 16i32, 2i32, 4i32, 6i32, 6i32, 18i32, 16i32, 1i32, 1i32, 1i32, 1i32, 1i32, 1i32, 4i32, 3i32, 1i32, 1i32,
+        1i32, 1i32, 1i32, 1i32, 5i32, 6i32, 7i32, 16i32, 1i32, 1i32, 25i32, 23i32, 12i32, 20i32, 21i32, 1i32, 2i32, 2i32, 3i32, 6i32, 1i32, 1i32, 1i32, 15i32,
+        4i32, 11i32, 1i32, 23i32, 6i32, 6i32, 6i32, 1i32, 2i32, 2i32, 1i32, 3i32, 4i32, 1i32, 2i32, 1i32, 4i32, 2i32, 1i32, 15i32, 3i32, 25i32, 4i32, 5i32,
+        7i32, 3i32, 2i32, 12i32, 12i32, 4i32, 4i32, 4i32, 8i32, 8i32, 13i32, 5i32, 6i32, 4i32, 15i32, 23i32, 3i32, 15i32, 8i32, 5i32, 4i32, 13i32, 15i32,
+        12i32, 4i32, 14i32, 14i32, 3i32, 2i32, 5i32, 3i32, 2i32, 3i32, 23i32, 5i32, 14i32, 16i32, 5i32, 2i32, 2i32, 12i32, 3i32, 3i32, 3i32, 3i32, 2i32, 2i32,
+        2i32, 2i32, 2i32, 7i32, 14i32, 15i32, 16i32, 8i32, 3i32, 15i32, 15i32, 16i32, 2i32, 3i32, 20i32, 25i32, 23i32, 26i32, 4i32, 4i32, 16i32, 16i32, 20i32,
+        20i32, 20i32, 2i32, 2i32, 2i32, 2i32, 8i32, 12i32, 3i32, 4i32, 2i32, 4i32, 25i32, 26i32, 26i32, 6i32, 3i32, 3i32, 3i32, 3i32, 3i32, 5i32, 4i32, 4i32,
+        5i32, 4i32, 6i32, 7i32, 15i32, 4i32, 7i32, 6i32, 1i32, 1i32, 2i32, 4i32, 3i32, 5i32, 3i32, 3i32, 3i32, 4i32, 5i32, 6i32, 4i32, 2i32, 1i32, 8i32, 4i32,
+        4i32, 1i32, 8i32, 1i32, 4i32, 15i32, 15i32, 15i32, 15i32, 15i32, 15i32, 16i32, 15i32, 15i32, 15i32, 15i32, 15i32, 3i32, 3i32, 3i32, 3i32, 3i32, 3i32,
+        16i32, 3i32, 6i32, 12i32, 21i32, 21i32, 20i32, 16i32, 15i32, 15i32, 5i32, 5i32, 6i32, 6i32, 5i32, 2i32, 7i32, 2i32, 6i32, 6i32, 6i32, 6i32, 6i32,
+        15i32, 15i32, 15i32, 15i32, 15i32, 11i32, 4i32, 2i32, 2i32, 3i32, 3i32, 3i32, 16i32, 15i32, 16i32, 10i32, 14i32, 12i32, 1i32, 10i32, 8i32, 3i32, 3i32,
+        2i32, 2i32, 2i32, 2i32, 7i32, 15i32, 15i32, 15i32, 6i32, 3i32, 10i32, 10i32, 6i32, 9i32, 8i32, 9i32, 8i32, 20i32, 10i32, 6i32, 23i32, 1i32, 4i32,
+        24i32, 2i32, 4i32, 6i32, 6i32, 13i32, 15i32, 15i32, 15i32, 15i32, 4i32, 4i32, 26i32, 23i32, 8i32, 2i32, 4i32, 4i32, 4i32, 4i32, 2i32, 2i32, 4i32,
+        12i32, 12i32, 9i32, 9i32, 9i32, 1i32, 9i32, 11i32, 2i32, 2i32, 9i32, 5i32, 6i32, 4i32, 18i32, 8i32, 11i32, 1i32, 4i32, 5i32, 8i32, 4i32, 1i32, 1i32,
+        1i32, 1i32, 4i32, 2i32, 5i32, 4i32, 11i32, 5i32, 11i32, 1i32, 1i32, 1i32, 10i32, 10i32, 15i32, 8i32, 17i32, 6i32, 6i32, 1i32, 12i32, 12i32, 13i32,
+        15i32, 9i32, 5i32, 10i32, 7i32, 7i32, 7i32, 7i32, 7i32, 7i32, 7i32, 4i32, 4i32, 16i32, 16i32, 25i32, 5i32, 7i32, 3i32, 13i32, 2i32, 6i32, 2i32, 19i32,
+        19i32, 19i32, 20i32, 26i32, 3i32, 1i32, 1i32, 1i32, 1i32, 1i32, 16i32, 21i32, 9i32, 16i32, 7i32, 6i32, 18i32, 13i32, 20i32, 12i32, 12i32, 20i32, 6i32,
+        14i32, 14i32, 14i32, 14i32, 6i32, 1i32, 3i32, 25i32, 19i32, 20i32, 22i32, 2i32, 4i32, 4i32, 4i32, 11i32, 9i32, 8i32, 1i32, 9i32, 1i32, 8i32, 8i32,
+        12i32, 12i32, 11i32, 11i32, 11i32, 11i32, 11i32, 11i32, 11i32, 11i32, 11i32, 1i32, 6i32, 9i32, 1i32, 1i32, 1i32, 1i32, 1i32, 1i32, 4i32, 1i32, 10i32,
+        1i32, 8i32, 4i32, 1i32, 5i32, 8i32, 8i32, 8i32, 8i32, 9i32, 9i32, 5i32, 4i32, 8i32, 16i32, 8i32, 2i32, 3i32, 3i32, 6i32, 6i32, 7i32, 13i32, 4i32, 4i32,
+        4i32, 4i32, 1i32, 1i32, 1i32, 8i32, 25i32, 11i32, 14i32, 14i32, 14i32, 17i32, 17i32, 17i32, 5i32, 5i32, 5i32, 14i32, 14i32, 14i32, 9i32, 9i32, 9i32,
+        9i32, 17i32, 17i32, 16i32, 16i32, 18i32, 18i32, 10i32, 10i32, 10i32, 10i32, 4i32, 1i32, 6i32, 9i32, 6i32, 4i32, 4i32, 4i32, 14i32, 4i32, 25i32, 13i32,
+        3i32, 7i32, 6i32, 6i32, 1i32, 4i32, 4i32, 4i32, 4i32, 4i32, 4i32, 4i32, 15i32, 15i32, 8i32, 8i32, 2i32, 6i32, 15i32, 15i32, 6i32, 13i32, 5i32, 5i32,
+        7i32, 5i32, 14i32, 14i32, 4i32, 6i32, 21i32, 1i32, 1i32, 1i32, 11i32, 12i32, 6i32, 6i32, 17i32, 6i32, 16i32, 21i32, 16i32, 23i32, 5i32, 16i32, 2i32,
+        28i32, 28i32, 6i32, 6i32, 6i32, 6i32, 6i32, 6i32, 6i32, 7i32, 7i32, 7i32, 7i32, 7i32, 7i32, 7i32, 3i32, 4i32, 6i32, 27i32, 16i32, 2i32, 2i32, 4i32,
+        3i32, 4i32, 23i32, 6i32, 1i32, 1i32, 2i32, 8i32, 8i32, 14i32, 6i32, 6i32, 6i32, 6i32, 6i32, 2i32, 4i32, 14i32, 14i32, 14i32, 14i32, 14i32, 14i32,
+        14i32, 1i32, 1i32, 13i32, 6i32, 13i32, 1i32, 3i32, 16i32, 3i32, 30i32, 3i32, 1i32,
+    ]));
+    g.main.npc_life_bytes.set(Map::<i32, u8>::new());
+    g.main.exit_scale.set(0.8f32);
+    g.main.reforge_scale.set(0.8f32);
+    g.main.client_player.set(player::new(g));
+    g.main.get_ip.set(g.main.default_ip.get());
+    g.main.get_port.set(Str::new(&(7777i32).to_string()));
+    g.main.max_npc_updates.set(5i32);
+    g.main.max_item_updates.set(5i32);
+    g.main.c_up.set(Str::new("W"));
+    g.main.c_left.set(Str::new("A"));
+    g.main.c_down.set(Str::new("S"));
+    g.main.c_right.set(Str::new("D"));
+    g.main.c_jump.set(Str::new("Space"));
+    g.main.c_throw_item.set(Str::new("T"));
+    g.main.c_heal.set(Str::new("H"));
+    g.main.c_mana.set(Str::new("J"));
+    g.main.c_buff.set(Str::new("B"));
+    g.main.c_hook.set(Str::new("E"));
+    g.main.c_torch.set(Str::new("LeftShift"));
+    g.main.c_inv.set(Str::new("Escape"));
+    g.main.c_smart.set(Str::new("LeftControl"));
+    g.main.c_mount.set(Str::new("R"));
+    g.main.c_favorite_key.set(Str::new("LeftAlt"));
+    g.main.c_smart_cursor_mode_is_toggle_and_not_hold.set(true);
+    g.main.smart_cursor_wanted_mouse.set(false);
+    g.main.smart_cursor_wanted_game_pad.set(false);
+    g.main.smart_cursor_showing.set(false);
+    g.main.smart_interact_tile_coords.set(List::<Point>::new());
+    g.main.smart_interact_tile_coords_selected.set(List::<Point>::new());
+    g.main.tile_interaction_lx.set((-1i32));
+    g.main.tile_interaction_ly.set((-1i32));
+    g.main.tile_interaction_hx.set((-1i32));
+    g.main.tile_interaction_hy.set((-1i32));
+    g.main.cursor_override.set((-1i32));
+    g.main.sign_hover.set((-1i32));
+    g.main.c_map_zoom_in.set(Str::new("Add"));
+    g.main.c_map_zoom_out.set(Str::new("Subtract"));
+    g.main.c_map_alpha_up.set(Str::new("PageUp"));
+    g.main.c_map_alpha_down.set(Str::new("PageDown"));
+    g.main.c_map_full.set(Str::new("M"));
+    g.main.c_map_style.set(Str::new("Tab"));
+    g.main.favorite_key.set(164i32);
+    g.main.mouse_color_slider.set({
+        let o_ = Ref::new(color_sliders_set::Object::default());
+        o_.alpha.set(1.0f32);
+        o_
+    });
+    g.main.mouse_border_color_slider.set({
+        let o_ = Ref::new(color_sliders_set::Object::default());
+        o_.alpha.set(1.0f32);
+        o_
+    });
+    g.main.mouse_color.set(Color::new_i32_i32_i32(255i32, 50i32, 95i32));
+    g.main.cursor_color.set(Color::white());
+    g.main.cursor_color_direction.set(1i32);
+    g.main.sign_x.set(0i32);
+    g.main.sign_y.set(0i32);
+    g.main.frame_skip_mode.set(2i32);
+    g.main.improved_subtle_frame_skip.set(true);
+    g.main.throttle_when_inactive.set(true);
+    g.main.unpin_from_core0.set(false);
+    g.main.no_pooling.set(false);
+    g.main.collect_gen0_every_frame.set(false);
+    g.main.should_set_default_ui_scale.set(true);
+    g.main.new_default_ui_scale.set(0.0f32);
+    g.main.start_fullscreen.set(false);
+    g.main.old_status_text.set(Str::new(""));
+    g.main.auto_gen_file_location.set(Default::default());
+    g.main.prevent_updating_targets.set(true);
+    g.main.should_use_windy_day_music.set(false);
+    g.main.should_use_storm_music.set(false);
+    g.main.title_music_style.set(0i32);
+    g.main.title_music_style_random.set(0i32);
+    g.main.min_wind.set(0.34f32);
+    g.main.max_wind.set(0.4f32);
+    g.main.min_rain.set(0.4f32);
+    g.main.max_rain2.set(0.5f32);
+    g.main.ambient_waterfall_x.set((-1.0f32));
+    g.main.ambient_waterfall_y.set((-1.0f32));
+    g.main.ambient_waterfall_strength.set(0.0f32);
+    g.main.ambient_lavafall_x.set((-1.0f32));
+    g.main.ambient_lavafall_y.set((-1.0f32));
+    g.main.ambient_lavafall_strength.set(0.0f32);
+    g.main.ambient_lava_x.set((-1.0f32));
+    g.main.ambient_lava_y.set((-1.0f32));
+    g.main.is_waterfall_music_playing.set(false);
+    g.main.is_lavafall_music_playing.set(false);
+    g.main.projectile_update_loop_index.set((-1i32));
+    g.main.target_frame_time.set(0.01666666753590107f64);
+    g.main.weather_vane_bobframe.set(0i32);
+    g.main.seed_moon_goal.set(16200i32);
+    g.main.max_menu_items.set(16i32);
+    g.main.selected_player.set(0i32);
+    g.main.needs_language_select.set(true);
+    g.main.tooltip_prefix_comparison_item.set(item::new(g));
+    g.main.mouse_text_fake_item.set(item::new(g));
+    g.main.air_hover_item.set(item::new(g));
+    g.main.mouse_text_tooltip_line_text.set(Arr::<Str>::new(30i32));
+    g.main.mouse_text_tooltip_line_color.set(Arr::<Color>::new(30i32));
+    g.main.new_world_name.set(Str::new(""));
+    g.main.shimmer_shine.set(Vector3::new_f32_f32_f32(1.0f32, 0.5f32, 1.0f32));
+    g.main.spec_x.set(Arr::<i32>::new(1000i32));
+    g.main.spec_y.set(Arr::<i32>::new(1000i32));
+    g.main.temp_seeded_random.set(Ref::new(crate::given::clock_random()));
+    g.main.portrait_dummy.set(npc::new(g));
+    g.main.dialogue_portrait_preference.set(0i32);
+    g.main.shop_happiness_text_offset_x.set(26i32);
+    g.main.shop_happiness_text_offset_y.set(98i32);
+    g.main.shop_happiness_icon_offset_x.set(12i32);
+    g.main.shop_happiness_icon_offset_y.set(108i32);
+    g.main.required_objects_for_crafting_text.set(List::<Str>::new());
+    g.main.current_recipe_being_crafted.set((-1i32));
+    g.main.hide_pvp_and_team_icons.set(false);
+    g.main.hover_item_name.set(Str::new(""));
+    g.main.inventory_back.set(Color::new_i32_i32_i32_i32(220i32, 220i32, 220i32, 220i32));
+    g.main.old_clothes_color.set(Arr::<Color>::new(6i32));
+    g.main.smart_cursor_direction_locks.set(Arr::<Point>::from_vec(vec![
+        Point::new(0i32, (-1i32)),
+        Point::new(1i32, (-1i32)),
+        Point::new(1i32, 0i32),
+        Point::new(1i32, 1i32),
+        Point::new(0i32, 1i32),
+        Point::new((-1i32), 1i32),
+        Point::new((-1i32), 0i32),
+        Point::new((-1i32), (-1i32)),
+    ]));
+    g.main.cannot_draw_accessories_horizontally.set(false);
+    g.main.sel_color.set(Color::white());
+    g.main.set_key.set((-1i32));
+    g.main.menu_focus.set(0i32);
+    g.main.h_bar.set((-1.0f32));
+    g.main.s_bar.set((-1.0f32));
+    g.main.l_bar.set(1.0f32);
+    g.main.a_bar.set(1.0f32);
+    g.main.gamepad_cursor_alpha.set(0.0f32);
+    g.main.menu_x_movement.set(0.0f32);
+    g.main.initial_map_scale.set(1.0f32);
+    g.main.map_scale.set(1.0f32);
+    g.main.minimap_top_right_anchor_offset_towards_left.set(52i32);
+    g.main.minimap_top_right_anchor_offset_towards_bottom.set(90i32);
+    g.main.cancel_worm_hole.set(false);
+    g.main.lightning_decay.set(1.0f32);
+    g.main.lightning_speed.set(0.0f32);
+    g.main.background_layer_transition_speed.set(0.05f32);
+    g.main.bg_scale.set(1.0f32);
+    g.main.bg_width_scaled.set(i32_f64(((1024.0f32 * g.main.bg_scale.get()) as f64)));
+    g.main.color_of_surface_backgrounds_base.set(Color::white());
+    g.main.color_of_surface_backgrounds_modified.set(Color::white());
+    g.main.disable_dont_starve_darkness_damage.set(false);
+    g.main.star_game.set(false);
+    g.main.stars_hit.set(0i32);
+    g.main.lady_bug_rain_boost.set(0i32);
+    g.main.is_resizing_and_remaking_targets.set(false);
 }
 
 /// `Main.Sundialing` (Main.cs:6311).
@@ -2549,7 +3573,6 @@ pub fn teleport_effect<'a>(
                             crate::given::note(g, "Dust.CloneDust", &[]);
                             Cut
                         };
-                        let _ = Color::new_i32_i32_i32_i32(255i32, 255i32, 255i32, 255i32);
                     }
                     n += 1;
                 }

@@ -76,6 +76,16 @@ pub fn check_not_spawning_on_screen<'a>(g: &'a Gen, mut spawn_tile_x: i32, mut s
     return true;
 }
 
+/// What `Terraria.NPC+Spawner` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.NPC+Spawner") {
+        return;
+    }
+    g.starting("Terraria.NPC+Spawner.spawnSpaceX", || g.npc_spawner.spawn_space_x.set(2i32));
+    g.starting("Terraria.NPC+Spawner.spawnSpaceY", || g.npc_spawner.spawn_space_y.set(3i32));
+    g.starting("Terraria.NPC+Spawner.fairyLog", || g.npc_spawner.fairy_log.set(false));
+}
+
 /// `NPC+Spawner.GetSpawnArea` (NPC.cs:932).
 pub fn get_spawn_area<'a>(g: &'a Gen, mut player: Ref<player::Object>, spawn_area: &mut Rectangle, safe_area: &mut Rectangle) {
     let mut num: i32 = i32_f64((((npc::get_s_width(g) / 16i32) as f64) * 0.7f64));

@@ -13,3 +13,1710 @@ impl Statics {
         f("Terraria.GameContent.Metadata.TileMaterials.MaterialsByTileId", &self.materials_by_tile_id);
     }
 }
+
+/// What `Terraria.GameContent.Metadata.TileMaterials` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Metadata.TileMaterials") {
+        return;
+    }
+    tile_id::class_start(g);
+    g.starting("Terraria.GameContent.Metadata.TileMaterials", || static_new(g));
+}
+
+/// `GameContent.Metadata.TileMaterials.SetForTileId` (TileMaterials.cs:39).
+#[inline]
+pub fn set_for_tile_id<'a>(g: &'a Gen, mut tile_id: u16, mut material: Ref<tile_material::Object>) {
+    unsafe { g.tile_materials.materials_by_tile_id.r() }.at((tile_id as i32) as usize).set(material.clone());
+}
+
+/// `GameContent.Metadata.TileMaterials..cctor` (TileMaterials.cs:15).
+pub fn static_new<'a>(g: &'a Gen) {
+    g.tile_materials.materials_by_tile_id.set(Arr::<Ref<tile_material::Object>>::new((g.tile_id.count.get() as i32)));
+    g.tile_materials.materials_by_name.set({
+        let d_ = Map::<Str, Ref<tile_material::Object>>::new();
+        d_.add(Str::new("Default"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.949999988079071f32);
+                o_.side_impact_dampening.set(0.9800000190734863f32);
+                o_.club_impact_dampening.set(1.0f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.0f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Dirt"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.8999999761581421f32);
+                o_.side_impact_dampening.set(0.949999988079071f32);
+                o_.club_impact_dampening.set(0.8999999761581421f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.5f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Grass"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.8999999761581421f32);
+                o_.side_impact_dampening.set(0.949999988079071f32);
+                o_.club_impact_dampening.set(1.0f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.5f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Snow"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.5f32);
+                o_.side_impact_dampening.set(0.20000000298023224f32);
+                o_.club_impact_dampening.set(0.6000000238418579f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(1.0f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Wood"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.9399999976158142f32);
+                o_.side_impact_dampening.set(0.9900000095367432f32);
+                o_.club_impact_dampening.set(0.9900000095367432f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.0f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Ice"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.949999988079071f32);
+                o_.side_impact_dampening.set(1.0f32);
+                o_.club_impact_dampening.set(0.9900000095367432f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.0f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Sand"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.30000001192092896f32);
+                o_.side_impact_dampening.set(0.20000000298023224f32);
+                o_.club_impact_dampening.set(0.4000000059604645f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(1.0f32);
+            }
+            o_
+        });
+        d_.add(Str::new("PinkSlime"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(1.0f32);
+                o_.side_impact_dampening.set(1.0f32);
+                o_.club_impact_dampening.set(1.0f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.0f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Organic"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.699999988079071f32);
+                o_.side_impact_dampening.set(0.4000000059604645f32);
+                o_.club_impact_dampening.set(0.800000011920929f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.5f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Sticky"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.10000000149011612f32);
+                o_.side_impact_dampening.set(0.10000000149011612f32);
+                o_.club_impact_dampening.set(0.20000000298023224f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.5f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Plant"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.9800000190734863f32);
+                o_.side_impact_dampening.set(0.9800000190734863f32);
+                o_.club_impact_dampening.set(0.9800000190734863f32);
+                o_.pass_through_dampening.set(0.9900000095367432f32);
+                o_.impact_dampening_resistance_efficiency.set(0.5f32);
+            }
+            o_
+        });
+        d_.add(Str::new("Web"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.9800000190734863f32);
+                o_.side_impact_dampening.set(0.9800000190734863f32);
+                o_.club_impact_dampening.set(0.9800000190734863f32);
+                o_.pass_through_dampening.set(0.949999988079071f32);
+                o_.impact_dampening_resistance_efficiency.set(0.5f32);
+            }
+            o_
+        });
+        d_.add(Str::new("GolfGrass"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.8999999761581421f32);
+                o_.side_impact_dampening.set(0.9800000190734863f32);
+                o_.club_impact_dampening.set(1.5f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.0f32);
+            }
+            o_
+        });
+        d_.add(Str::new("GolfTee"), {
+            let o_ = Ref::new(tile_material::Object::default());
+            if o_.golf_physics.get().is_null() {
+                o_.golf_physics.set(Ref::new(tile_golf_physics::Object::default()));
+            }
+            {
+                let o_ = o_.golf_physics.get();
+                o_.direct_impact_dampening.set(0.8999999761581421f32);
+                o_.side_impact_dampening.set(0.9800000190734863f32);
+                o_.club_impact_dampening.set(1.7999999523162842f32);
+                o_.pass_through_dampening.set(1.0f32);
+                o_.impact_dampening_resistance_efficiency.set(0.0f32);
+            }
+            o_
+        });
+        d_
+    });
+    let mut tile_material: Ref<tile_material::Object> = g.tile_materials.materials_by_name.get().get(&Str::new("Default"));
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.tile_materials.materials_by_tile_id.r() }.len()) {
+            unsafe { g.tile_materials.materials_by_tile_id.r() }.at((i) as usize).set(tile_material.clone());
+            i += 1;
+        }
+    }
+    {
+        let s2_ = {
+            let d_ = Map::<Str, Str>::new();
+            d_.add(Str::new("Dirt"), Str::new("Dirt"));
+            d_.add(Str::new("Stone"), Str::new("Default"));
+            d_.add(Str::new("Grass"), Str::new("Grass"));
+            d_.add(Str::new("Plants"), Str::new("Plant"));
+            d_.add(Str::new("Torches"), Str::new("Default"));
+            d_.add(Str::new("Trees"), Str::new("Default"));
+            d_.add(Str::new("Iron"), Str::new("Default"));
+            d_.add(Str::new("Copper"), Str::new("Default"));
+            d_.add(Str::new("Gold"), Str::new("Default"));
+            d_.add(Str::new("Silver"), Str::new("Default"));
+            d_.add(Str::new("ClosedDoor"), Str::new("Default"));
+            d_.add(Str::new("OpenDoor"), Str::new("Default"));
+            d_.add(Str::new("Heart"), Str::new("Default"));
+            d_.add(Str::new("Bottles"), Str::new("Default"));
+            d_.add(Str::new("Tables"), Str::new("Default"));
+            d_.add(Str::new("Chairs"), Str::new("Default"));
+            d_.add(Str::new("Anvils"), Str::new("Default"));
+            d_.add(Str::new("Furnaces"), Str::new("Default"));
+            d_.add(Str::new("WorkBenches"), Str::new("Default"));
+            d_.add(Str::new("Platforms"), Str::new("Default"));
+            d_.add(Str::new("Saplings"), Str::new("Plant"));
+            d_.add(Str::new("Containers"), Str::new("Default"));
+            d_.add(Str::new("Demonite"), Str::new("Default"));
+            d_.add(Str::new("CorruptGrass"), Str::new("Plant"));
+            d_.add(Str::new("CorruptPlants"), Str::new("Plant"));
+            d_.add(Str::new("Ebonstone"), Str::new("Default"));
+            d_.add(Str::new("DemonAltar"), Str::new("Default"));
+            d_.add(Str::new("Sunflower"), Str::new("Plant"));
+            d_.add(Str::new("Pots"), Str::new("Default"));
+            d_.add(Str::new("PiggyBank"), Str::new("Default"));
+            d_.add(Str::new("WoodBlock"), Str::new("Wood"));
+            d_.add(Str::new("ShadowOrbs"), Str::new("Default"));
+            d_.add(Str::new("CorruptThorns"), Str::new("Plant"));
+            d_.add(Str::new("Candles"), Str::new("Default"));
+            d_.add(Str::new("Chandeliers"), Str::new("Default"));
+            d_.add(Str::new("Jackolanterns"), Str::new("Default"));
+            d_.add(Str::new("Presents"), Str::new("Default"));
+            d_.add(Str::new("Meteorite"), Str::new("Default"));
+            d_.add(Str::new("GrayBrick"), Str::new("Default"));
+            d_.add(Str::new("RedBrick"), Str::new("Default"));
+            d_.add(Str::new("ClayBlock"), Str::new("Default"));
+            d_.add(Str::new("BlueDungeonBrick"), Str::new("Default"));
+            d_.add(Str::new("HangingLanterns"), Str::new("Default"));
+            d_.add(Str::new("GreenDungeonBrick"), Str::new("Default"));
+            d_.add(Str::new("PinkDungeonBrick"), Str::new("Default"));
+            d_.add(Str::new("GoldBrick"), Str::new("Default"));
+            d_.add(Str::new("SilverBrick"), Str::new("Default"));
+            d_.add(Str::new("CopperBrick"), Str::new("Default"));
+            d_.add(Str::new("Spikes"), Str::new("Default"));
+            d_.add(Str::new("WaterCandle"), Str::new("Default"));
+            d_.add(Str::new("Books"), Str::new("Default"));
+            d_.add(Str::new("Cobweb"), Str::new("Web"));
+            d_.add(Str::new("Vines"), Str::new("Plant"));
+            d_.add(Str::new("Sand"), Str::new("Sand"));
+            d_.add(Str::new("Glass"), Str::new("Default"));
+            d_.add(Str::new("Signs"), Str::new("Default"));
+            d_.add(Str::new("Obsidian"), Str::new("Default"));
+            d_.add(Str::new("Ash"), Str::new("Default"));
+            d_.add(Str::new("Hellstone"), Str::new("Default"));
+            d_.add(Str::new("Mud"), Str::new("Organic"));
+            d_.add(Str::new("JungleGrass"), Str::new("Grass"));
+            d_.add(Str::new("JunglePlants"), Str::new("Plant"));
+            d_.add(Str::new("JungleVines"), Str::new("Plant"));
+            d_.add(Str::new("Sapphire"), Str::new("Default"));
+            d_.add(Str::new("Ruby"), Str::new("Default"));
+            d_.add(Str::new("Emerald"), Str::new("Default"));
+            d_.add(Str::new("Topaz"), Str::new("Default"));
+            d_.add(Str::new("Amethyst"), Str::new("Default"));
+            d_.add(Str::new("Diamond"), Str::new("Default"));
+            d_.add(Str::new("JungleThorns"), Str::new("Plant"));
+            d_.add(Str::new("MushroomGrass"), Str::new("Grass"));
+            d_.add(Str::new("MushroomPlants"), Str::new("Plant"));
+            d_.add(Str::new("MushroomTrees"), Str::new("Default"));
+            d_.add(Str::new("Plants2"), Str::new("Plant"));
+            d_.add(Str::new("JunglePlants2"), Str::new("Plant"));
+            d_.add(Str::new("ObsidianBrick"), Str::new("Default"));
+            d_.add(Str::new("HellstoneBrick"), Str::new("Default"));
+            d_.add(Str::new("Hellforge"), Str::new("Default"));
+            d_.add(Str::new("ClayPot"), Str::new("Default"));
+            d_.add(Str::new("Beds"), Str::new("Default"));
+            d_.add(Str::new("Cactus"), Str::new("Default"));
+            d_.add(Str::new("Coral"), Str::new("Default"));
+            d_.add(Str::new("ImmatureHerbs"), Str::new("Plant"));
+            d_.add(Str::new("MatureHerbs"), Str::new("Plant"));
+            d_.add(Str::new("BloomingHerbs"), Str::new("Plant"));
+            d_.add(Str::new("Tombstones"), Str::new("Default"));
+            d_.add(Str::new("Loom"), Str::new("Default"));
+            d_.add(Str::new("Pianos"), Str::new("Default"));
+            d_.add(Str::new("Dressers"), Str::new("Default"));
+            d_.add(Str::new("Benches"), Str::new("Default"));
+            d_.add(Str::new("Bathtubs"), Str::new("Default"));
+            d_.add(Str::new("Banners"), Str::new("Default"));
+            d_.add(Str::new("Lampposts"), Str::new("Default"));
+            d_.add(Str::new("Lamps"), Str::new("Default"));
+            d_.add(Str::new("Kegs"), Str::new("Default"));
+            d_.add(Str::new("ChineseLanterns"), Str::new("Default"));
+            d_.add(Str::new("CookingPots"), Str::new("Default"));
+            d_.add(Str::new("Safes"), Str::new("Default"));
+            d_.add(Str::new("SkullLanterns"), Str::new("Default"));
+            d_.add(Str::new("TrashCan"), Str::new("Default"));
+            d_.add(Str::new("Candelabras"), Str::new("Default"));
+            d_.add(Str::new("Bookcases"), Str::new("Default"));
+            d_.add(Str::new("Thrones"), Str::new("Default"));
+            d_.add(Str::new("Bowls"), Str::new("Default"));
+            d_.add(Str::new("GrandfatherClocks"), Str::new("Default"));
+            d_.add(Str::new("Statues"), Str::new("Default"));
+            d_.add(Str::new("Sawmill"), Str::new("Default"));
+            d_.add(Str::new("Cobalt"), Str::new("Default"));
+            d_.add(Str::new("Mythril"), Str::new("Default"));
+            d_.add(Str::new("HallowedGrass"), Str::new("Grass"));
+            d_.add(Str::new("HallowedPlants"), Str::new("Plant"));
+            d_.add(Str::new("Adamantite"), Str::new("Default"));
+            d_.add(Str::new("Ebonsand"), Str::new("Sand"));
+            d_.add(Str::new("HallowedPlants2"), Str::new("Plant"));
+            d_.add(Str::new("TinkerersWorkbench"), Str::new("Default"));
+            d_.add(Str::new("HallowedVines"), Str::new("Plant"));
+            d_.add(Str::new("Pearlsand"), Str::new("Sand"));
+            d_.add(Str::new("Pearlstone"), Str::new("Default"));
+            d_.add(Str::new("PearlstoneBrick"), Str::new("Default"));
+            d_.add(Str::new("IridescentBrick"), Str::new("Default"));
+            d_.add(Str::new("Mudstone"), Str::new("Default"));
+            d_.add(Str::new("CobaltBrick"), Str::new("Default"));
+            d_.add(Str::new("MythrilBrick"), Str::new("Default"));
+            d_.add(Str::new("Silt"), Str::new("Sand"));
+            d_.add(Str::new("WoodenBeam"), Str::new("Wood"));
+            d_.add(Str::new("CrystalBall"), Str::new("Default"));
+            d_.add(Str::new("DiscoBall"), Str::new("Default"));
+            d_.add(Str::new("MagicalIceBlock"), Str::new("Ice"));
+            d_.add(Str::new("Mannequin"), Str::new("Default"));
+            d_.add(Str::new("Crystals"), Str::new("Default"));
+            d_.add(Str::new("ActiveStoneBlock"), Str::new("Default"));
+            d_.add(Str::new("InactiveStoneBlock"), Str::new("Default"));
+            d_.add(Str::new("Lever"), Str::new("Default"));
+            d_.add(Str::new("AdamantiteForge"), Str::new("Default"));
+            d_.add(Str::new("MythrilAnvil"), Str::new("Default"));
+            d_.add(Str::new("PressurePlates"), Str::new("Default"));
+            d_.add(Str::new("Switches"), Str::new("Default"));
+            d_.add(Str::new("Traps"), Str::new("Default"));
+            d_.add(Str::new("Boulder"), Str::new("Default"));
+            d_.add(Str::new("MusicBoxes"), Str::new("Default"));
+            d_.add(Str::new("DemoniteBrick"), Str::new("Default"));
+            d_.add(Str::new("Explosives"), Str::new("Default"));
+            d_.add(Str::new("InletPump"), Str::new("Default"));
+            d_.add(Str::new("OutletPump"), Str::new("Default"));
+            d_.add(Str::new("Timers"), Str::new("Default"));
+            d_.add(Str::new("CandyCaneBlock"), Str::new("Default"));
+            d_.add(Str::new("GreenCandyCaneBlock"), Str::new("Default"));
+            d_.add(Str::new("SnowBlock"), Str::new("Snow"));
+            d_.add(Str::new("SnowBrick"), Str::new("Default"));
+            d_.add(Str::new("HolidayLights"), Str::new("Default"));
+            d_.add(Str::new("AdamantiteBeam"), Str::new("Default"));
+            d_.add(Str::new("SandstoneBrick"), Str::new("Default"));
+            d_.add(Str::new("EbonstoneBrick"), Str::new("Default"));
+            d_.add(Str::new("RedStucco"), Str::new("Default"));
+            d_.add(Str::new("YellowStucco"), Str::new("Default"));
+            d_.add(Str::new("GreenStucco"), Str::new("Default"));
+            d_.add(Str::new("GrayStucco"), Str::new("Default"));
+            d_.add(Str::new("Ebonwood"), Str::new("Wood"));
+            d_.add(Str::new("RichMahogany"), Str::new("Default"));
+            d_.add(Str::new("Pearlwood"), Str::new("Wood"));
+            d_.add(Str::new("RainbowBrick"), Str::new("Default"));
+            d_.add(Str::new("IceBlock"), Str::new("Ice"));
+            d_.add(Str::new("BreakableIce"), Str::new("Ice"));
+            d_.add(Str::new("CorruptIce"), Str::new("Ice"));
+            d_.add(Str::new("HallowedIce"), Str::new("Ice"));
+            d_.add(Str::new("Stalactite"), Str::new("Default"));
+            d_.add(Str::new("Tin"), Str::new("Default"));
+            d_.add(Str::new("Lead"), Str::new("Default"));
+            d_.add(Str::new("Tungsten"), Str::new("Default"));
+            d_.add(Str::new("Platinum"), Str::new("Default"));
+            d_.add(Str::new("PineTree"), Str::new("Default"));
+            d_.add(Str::new("ChristmasTree"), Str::new("Default"));
+            d_.add(Str::new("Sinks"), Str::new("Default"));
+            d_.add(Str::new("PlatinumCandelabra"), Str::new("Default"));
+            d_.add(Str::new("PlatinumCandle"), Str::new("Default"));
+            d_.add(Str::new("TinBrick"), Str::new("Default"));
+            d_.add(Str::new("TungstenBrick"), Str::new("Default"));
+            d_.add(Str::new("PlatinumBrick"), Str::new("Default"));
+            d_.add(Str::new("ExposedGems"), Str::new("Default"));
+            d_.add(Str::new("GreenMoss"), Str::new("Grass"));
+            d_.add(Str::new("BrownMoss"), Str::new("Grass"));
+            d_.add(Str::new("RedMoss"), Str::new("Grass"));
+            d_.add(Str::new("BlueMoss"), Str::new("Grass"));
+            d_.add(Str::new("PurpleMoss"), Str::new("Grass"));
+            d_.add(Str::new("LongMoss"), Str::new("Plant"));
+            d_.add(Str::new("SmallPiles"), Str::new("Default"));
+            d_.add(Str::new("LargePiles"), Str::new("Default"));
+            d_.add(Str::new("LargePiles2"), Str::new("Default"));
+            d_.add(Str::new("CactusBlock"), Str::new("Organic"));
+            d_.add(Str::new("Cloud"), Str::new("Sand"));
+            d_.add(Str::new("MushroomBlock"), Str::new("Organic"));
+            d_.add(Str::new("LivingWood"), Str::new("Wood"));
+            d_.add(Str::new("LeafBlock"), Str::new("Sand"));
+            d_.add(Str::new("SlimeBlock"), Str::new("Organic"));
+            d_.add(Str::new("BoneBlock"), Str::new("Default"));
+            d_.add(Str::new("FleshBlock"), Str::new("Organic"));
+            d_.add(Str::new("RainCloud"), Str::new("Sand"));
+            d_.add(Str::new("FrozenSlimeBlock"), Str::new("Ice"));
+            d_.add(Str::new("Asphalt"), Str::new("Default"));
+            d_.add(Str::new("CrimsonGrass"), Str::new("Grass"));
+            d_.add(Str::new("FleshIce"), Str::new("Ice"));
+            d_.add(Str::new("CrimsonPlants"), Str::new("Plant"));
+            d_.add(Str::new("Sunplate"), Str::new("Default"));
+            d_.add(Str::new("Crimstone"), Str::new("Default"));
+            d_.add(Str::new("Crimtane"), Str::new("Default"));
+            d_.add(Str::new("CrimsonVines"), Str::new("Plant"));
+            d_.add(Str::new("IceBrick"), Str::new("Ice"));
+            d_.add(Str::new("WaterFountain"), Str::new("Default"));
+            d_.add(Str::new("Shadewood"), Str::new("Wood"));
+            d_.add(Str::new("Cannon"), Str::new("Default"));
+            d_.add(Str::new("LandMine"), Str::new("Default"));
+            d_.add(Str::new("Chlorophyte"), Str::new("Default"));
+            d_.add(Str::new("SnowballLauncher"), Str::new("Default"));
+            d_.add(Str::new("Rope"), Str::new("Default"));
+            d_.add(Str::new("Chain"), Str::new("Default"));
+            d_.add(Str::new("Campfire"), Str::new("Default"));
+            d_.add(Str::new("Firework"), Str::new("Default"));
+            d_.add(Str::new("Blendomatic"), Str::new("Default"));
+            d_.add(Str::new("MeatGrinder"), Str::new("Default"));
+            d_.add(Str::new("Extractinator"), Str::new("Default"));
+            d_.add(Str::new("Solidifier"), Str::new("Default"));
+            d_.add(Str::new("Palladium"), Str::new("Default"));
+            d_.add(Str::new("Orichalcum"), Str::new("Default"));
+            d_.add(Str::new("Titanium"), Str::new("Default"));
+            d_.add(Str::new("Slush"), Str::new("Sand"));
+            d_.add(Str::new("Hive"), Str::new("Organic"));
+            d_.add(Str::new("LihzahrdBrick"), Str::new("Default"));
+            d_.add(Str::new("DyePlants"), Str::new("Plant"));
+            d_.add(Str::new("DyeVat"), Str::new("Default"));
+            d_.add(Str::new("HoneyBlock"), Str::new("Sticky"));
+            d_.add(Str::new("CrispyHoneyBlock"), Str::new("Organic"));
+            d_.add(Str::new("Larva"), Str::new("Default"));
+            d_.add(Str::new("WoodenSpikes"), Str::new("Wood"));
+            d_.add(Str::new("PlantDetritus"), Str::new("Default"));
+            d_.add(Str::new("Crimsand"), Str::new("Sand"));
+            d_.add(Str::new("Teleporter"), Str::new("Default"));
+            d_.add(Str::new("LifeFruit"), Str::new("Plant"));
+            d_.add(Str::new("LihzahrdAltar"), Str::new("Default"));
+            d_.add(Str::new("PlanteraBulb"), Str::new("Plant"));
+            d_.add(Str::new("MetalBars"), Str::new("Default"));
+            d_.add(Str::new("Painting3X3"), Str::new("Default"));
+            d_.add(Str::new("Painting4X3"), Str::new("Default"));
+            d_.add(Str::new("Painting6X4"), Str::new("Default"));
+            d_.add(Str::new("ImbuingStation"), Str::new("Default"));
+            d_.add(Str::new("BubbleMachine"), Str::new("Default"));
+            d_.add(Str::new("Painting2X3"), Str::new("Default"));
+            d_.add(Str::new("Painting3X2"), Str::new("Default"));
+            d_.add(Str::new("Autohammer"), Str::new("Default"));
+            d_.add(Str::new("PalladiumColumn"), Str::new("Default"));
+            d_.add(Str::new("BubblegumBlock"), Str::new("Sticky"));
+            d_.add(Str::new("Titanstone"), Str::new("Default"));
+            d_.add(Str::new("PumpkinBlock"), Str::new("Organic"));
+            d_.add(Str::new("HayBlock"), Str::new("Snow"));
+            d_.add(Str::new("SpookyWood"), Str::new("Wood"));
+            d_.add(Str::new("Pumpkins"), Str::new("Default"));
+            d_.add(Str::new("AmethystGemsparkOff"), Str::new("Default"));
+            d_.add(Str::new("TopazGemsparkOff"), Str::new("Default"));
+            d_.add(Str::new("SapphireGemsparkOff"), Str::new("Default"));
+            d_.add(Str::new("EmeraldGemsparkOff"), Str::new("Default"));
+            d_.add(Str::new("RubyGemsparkOff"), Str::new("Default"));
+            d_.add(Str::new("DiamondGemsparkOff"), Str::new("Default"));
+            d_.add(Str::new("AmberGemsparkOff"), Str::new("Default"));
+            d_.add(Str::new("AmethystGemspark"), Str::new("Default"));
+            d_.add(Str::new("TopazGemspark"), Str::new("Default"));
+            d_.add(Str::new("SapphireGemspark"), Str::new("Default"));
+            d_.add(Str::new("EmeraldGemspark"), Str::new("Default"));
+            d_.add(Str::new("RubyGemspark"), Str::new("Default"));
+            d_.add(Str::new("DiamondGemspark"), Str::new("Default"));
+            d_.add(Str::new("AmberGemspark"), Str::new("Default"));
+            d_.add(Str::new("Womannequin"), Str::new("Default"));
+            d_.add(Str::new("FireflyinaBottle"), Str::new("Default"));
+            d_.add(Str::new("LightningBuginaBottle"), Str::new("Default"));
+            d_.add(Str::new("Cog"), Str::new("Default"));
+            d_.add(Str::new("StoneSlab"), Str::new("Default"));
+            d_.add(Str::new("SandStoneSlab"), Str::new("Default"));
+            d_.add(Str::new("BunnyCage"), Str::new("Default"));
+            d_.add(Str::new("SquirrelCage"), Str::new("Default"));
+            d_.add(Str::new("MallardDuckCage"), Str::new("Default"));
+            d_.add(Str::new("DuckCage"), Str::new("Default"));
+            d_.add(Str::new("BirdCage"), Str::new("Default"));
+            d_.add(Str::new("BlueJay"), Str::new("Default"));
+            d_.add(Str::new("CardinalCage"), Str::new("Default"));
+            d_.add(Str::new("FishBowl"), Str::new("Default"));
+            d_.add(Str::new("HeavyWorkBench"), Str::new("Default"));
+            d_.add(Str::new("CopperPlating"), Str::new("Default"));
+            d_.add(Str::new("SnailCage"), Str::new("Default"));
+            d_.add(Str::new("GlowingSnailCage"), Str::new("Default"));
+            d_.add(Str::new("AmmoBox"), Str::new("Default"));
+            d_.add(Str::new("MonarchButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("PurpleEmperorButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("RedAdmiralButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("UlyssesButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("SulphurButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("TreeNymphButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("ZebraSwallowtailButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("JuliaButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("ScorpionCage"), Str::new("Default"));
+            d_.add(Str::new("BlackScorpionCage"), Str::new("Default"));
+            d_.add(Str::new("FrogCage"), Str::new("Default"));
+            d_.add(Str::new("MouseCage"), Str::new("Default"));
+            d_.add(Str::new("BoneWelder"), Str::new("Default"));
+            d_.add(Str::new("FleshCloningVat"), Str::new("Default"));
+            d_.add(Str::new("GlassKiln"), Str::new("Default"));
+            d_.add(Str::new("LihzahrdFurnace"), Str::new("Default"));
+            d_.add(Str::new("LivingLoom"), Str::new("Default"));
+            d_.add(Str::new("SkyMill"), Str::new("Default"));
+            d_.add(Str::new("IceMachine"), Str::new("Default"));
+            d_.add(Str::new("SteampunkBoiler"), Str::new("Default"));
+            d_.add(Str::new("HoneyDispenser"), Str::new("Default"));
+            d_.add(Str::new("PenguinCage"), Str::new("Default"));
+            d_.add(Str::new("WormCage"), Str::new("Default"));
+            d_.add(Str::new("DynastyWood"), Str::new("Wood"));
+            d_.add(Str::new("RedDynastyShingles"), Str::new("Default"));
+            d_.add(Str::new("BlueDynastyShingles"), Str::new("Default"));
+            d_.add(Str::new("MinecartTrack"), Str::new("Default"));
+            d_.add(Str::new("Coralstone"), Str::new("Default"));
+            d_.add(Str::new("BlueJellyfishBowl"), Str::new("Default"));
+            d_.add(Str::new("GreenJellyfishBowl"), Str::new("Default"));
+            d_.add(Str::new("PinkJellyfishBowl"), Str::new("Default"));
+            d_.add(Str::new("ShipInABottle"), Str::new("Default"));
+            d_.add(Str::new("SeaweedPlanter"), Str::new("Default"));
+            d_.add(Str::new("BorealWood"), Str::new("Wood"));
+            d_.add(Str::new("PalmWood"), Str::new("Wood"));
+            d_.add(Str::new("PalmTree"), Str::new("Default"));
+            d_.add(Str::new("BeachPiles"), Str::new("Default"));
+            d_.add(Str::new("TinPlating"), Str::new("Default"));
+            d_.add(Str::new("Waterfall"), Str::new("Default"));
+            d_.add(Str::new("Lavafall"), Str::new("Default"));
+            d_.add(Str::new("Confetti"), Str::new("Default"));
+            d_.add(Str::new("ConfettiBlack"), Str::new("Default"));
+            d_.add(Str::new("CopperCoinPile"), Str::new("Default"));
+            d_.add(Str::new("SilverCoinPile"), Str::new("Default"));
+            d_.add(Str::new("GoldCoinPile"), Str::new("Default"));
+            d_.add(Str::new("PlatinumCoinPile"), Str::new("Default"));
+            d_.add(Str::new("WeaponsRack"), Str::new("Default"));
+            d_.add(Str::new("FireworksBox"), Str::new("Default"));
+            d_.add(Str::new("LivingFire"), Str::new("Default"));
+            d_.add(Str::new("AlphabetStatues"), Str::new("Default"));
+            d_.add(Str::new("FireworkFountain"), Str::new("Default"));
+            d_.add(Str::new("GrasshopperCage"), Str::new("Default"));
+            d_.add(Str::new("LivingCursedFire"), Str::new("Default"));
+            d_.add(Str::new("LivingDemonFire"), Str::new("Default"));
+            d_.add(Str::new("LivingFrostFire"), Str::new("Default"));
+            d_.add(Str::new("LivingIchor"), Str::new("Default"));
+            d_.add(Str::new("LivingUltrabrightFire"), Str::new("Default"));
+            d_.add(Str::new("Honeyfall"), Str::new("Default"));
+            d_.add(Str::new("ChlorophyteBrick"), Str::new("Default"));
+            d_.add(Str::new("CrimtaneBrick"), Str::new("Default"));
+            d_.add(Str::new("ShroomitePlating"), Str::new("Default"));
+            d_.add(Str::new("MushroomStatue"), Str::new("Default"));
+            d_.add(Str::new("MartianConduitPlating"), Str::new("Default"));
+            d_.add(Str::new("ChimneySmoke"), Str::new("Default"));
+            d_.add(Str::new("CrimsonThorns"), Str::new("Plant"));
+            d_.add(Str::new("VineRope"), Str::new("Default"));
+            d_.add(Str::new("BewitchingTable"), Str::new("Default"));
+            d_.add(Str::new("AlchemyTable"), Str::new("Default"));
+            d_.add(Str::new("Sundial"), Str::new("Default"));
+            d_.add(Str::new("MarbleBlock"), Str::new("Default"));
+            d_.add(Str::new("GoldBirdCage"), Str::new("Default"));
+            d_.add(Str::new("GoldBunnyCage"), Str::new("Default"));
+            d_.add(Str::new("GoldButterflyCage"), Str::new("Default"));
+            d_.add(Str::new("GoldFrogCage"), Str::new("Default"));
+            d_.add(Str::new("GoldGrasshopperCage"), Str::new("Default"));
+            d_.add(Str::new("GoldMouseCage"), Str::new("Default"));
+            d_.add(Str::new("GoldWormCage"), Str::new("Default"));
+            d_.add(Str::new("SilkRope"), Str::new("Default"));
+            d_.add(Str::new("WebRope"), Str::new("Default"));
+            d_.add(Str::new("Marble"), Str::new("Default"));
+            d_.add(Str::new("Granite"), Str::new("Default"));
+            d_.add(Str::new("GraniteBlock"), Str::new("Default"));
+            d_.add(Str::new("MeteoriteBrick"), Str::new("Default"));
+            d_.add(Str::new("PinkSlimeBlock"), Str::new("PinkSlime"));
+            d_.add(Str::new("PeaceCandle"), Str::new("Default"));
+            d_.add(Str::new("WaterDrip"), Str::new("Default"));
+            d_.add(Str::new("LavaDrip"), Str::new("Default"));
+            d_.add(Str::new("HoneyDrip"), Str::new("Default"));
+            d_.add(Str::new("FishingCrate"), Str::new("Default"));
+            d_.add(Str::new("SharpeningStation"), Str::new("Default"));
+            d_.add(Str::new("TargetDummy"), Str::new("Default"));
+            d_.add(Str::new("Bubble"), Str::new("Default"));
+            d_.add(Str::new("PlanterBox"), Str::new("Default"));
+            d_.add(Str::new("LavaMoss"), Str::new("Grass"));
+            d_.add(Str::new("VineFlowers"), Str::new("Plant"));
+            d_.add(Str::new("LivingMahogany"), Str::new("Wood"));
+            d_.add(Str::new("LivingMahoganyLeaves"), Str::new("Sand"));
+            d_.add(Str::new("CrystalBlock"), Str::new("Default"));
+            d_.add(Str::new("TrapdoorOpen"), Str::new("Default"));
+            d_.add(Str::new("TrapdoorClosed"), Str::new("Default"));
+            d_.add(Str::new("TallGateClosed"), Str::new("Default"));
+            d_.add(Str::new("TallGateOpen"), Str::new("Default"));
+            d_.add(Str::new("LavaLamp"), Str::new("Default"));
+            d_.add(Str::new("CageEnchantedNightcrawler"), Str::new("Default"));
+            d_.add(Str::new("CageBuggy"), Str::new("Default"));
+            d_.add(Str::new("CageGrubby"), Str::new("Default"));
+            d_.add(Str::new("CageSluggy"), Str::new("Default"));
+            d_.add(Str::new("ItemFrame"), Str::new("Default"));
+            d_.add(Str::new("Sandstone"), Str::new("Default"));
+            d_.add(Str::new("HardenedSand"), Str::new("Default"));
+            d_.add(Str::new("CorruptHardenedSand"), Str::new("Default"));
+            d_.add(Str::new("CrimsonHardenedSand"), Str::new("Default"));
+            d_.add(Str::new("CorruptSandstone"), Str::new("Default"));
+            d_.add(Str::new("CrimsonSandstone"), Str::new("Default"));
+            d_.add(Str::new("HallowHardenedSand"), Str::new("Default"));
+            d_.add(Str::new("HallowSandstone"), Str::new("Default"));
+            d_.add(Str::new("DesertFossil"), Str::new("Default"));
+            d_.add(Str::new("Fireplace"), Str::new("Default"));
+            d_.add(Str::new("Chimney"), Str::new("Default"));
+            d_.add(Str::new("FossilOre"), Str::new("Default"));
+            d_.add(Str::new("LunarOre"), Str::new("Default"));
+            d_.add(Str::new("LunarBrick"), Str::new("Default"));
+            d_.add(Str::new("LunarMonolith"), Str::new("Default"));
+            d_.add(Str::new("Detonator"), Str::new("Default"));
+            d_.add(Str::new("LunarCraftingStation"), Str::new("Default"));
+            d_.add(Str::new("SquirrelOrangeCage"), Str::new("Default"));
+            d_.add(Str::new("SquirrelGoldCage"), Str::new("Default"));
+            d_.add(Str::new("LunarBlockSolar"), Str::new("Default"));
+            d_.add(Str::new("LunarBlockVortex"), Str::new("Default"));
+            d_.add(Str::new("LunarBlockNebula"), Str::new("Default"));
+            d_.add(Str::new("LunarBlockStardust"), Str::new("Default"));
+            d_.add(Str::new("LogicGateLamp"), Str::new("Default"));
+            d_.add(Str::new("LogicGate"), Str::new("Default"));
+            d_.add(Str::new("ConveyorBeltLeft"), Str::new("Default"));
+            d_.add(Str::new("ConveyorBeltRight"), Str::new("Default"));
+            d_.add(Str::new("LogicSensor"), Str::new("Default"));
+            d_.add(Str::new("WirePipe"), Str::new("Default"));
+            d_.add(Str::new("AnnouncementBox"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockRed"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockRedPlatform"), Str::new("Default"));
+            d_.add(Str::new("WeightedPressurePlate"), Str::new("Default"));
+            d_.add(Str::new("WireBulb"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockGreen"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockBlue"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockYellow"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockPink"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockWhite"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockGreenPlatform"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockBluePlatform"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockYellowPlatform"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockPinkPlatform"), Str::new("Default"));
+            d_.add(Str::new("TeamBlockWhitePlatform"), Str::new("Default"));
+            d_.add(Str::new("GemLocks"), Str::new("Default"));
+            d_.add(Str::new("FakeContainers"), Str::new("Default"));
+            d_.add(Str::new("ProjectilePressurePad"), Str::new("Default"));
+            d_.add(Str::new("GeyserTrap"), Str::new("Default"));
+            d_.add(Str::new("BeeHive"), Str::new("Default"));
+            d_.add(Str::new("PixelBox"), Str::new("Default"));
+            d_.add(Str::new("SillyBalloonPink"), Str::new("PinkSlime"));
+            d_.add(Str::new("SillyBalloonPurple"), Str::new("PinkSlime"));
+            d_.add(Str::new("SillyBalloonGreen"), Str::new("PinkSlime"));
+            d_.add(Str::new("SillyStreamerBlue"), Str::new("Default"));
+            d_.add(Str::new("SillyStreamerGreen"), Str::new("Default"));
+            d_.add(Str::new("SillyStreamerPink"), Str::new("Default"));
+            d_.add(Str::new("SillyBalloonMachine"), Str::new("Default"));
+            d_.add(Str::new("SillyBalloonTile"), Str::new("Default"));
+            d_.add(Str::new("Pigronata"), Str::new("Default"));
+            d_.add(Str::new("PartyMonolith"), Str::new("Default"));
+            d_.add(Str::new("PartyBundleOfBalloonTile"), Str::new("Default"));
+            d_.add(Str::new("PartyPresent"), Str::new("Default"));
+            d_.add(Str::new("SandFallBlock"), Str::new("Default"));
+            d_.add(Str::new("SnowFallBlock"), Str::new("Default"));
+            d_.add(Str::new("SnowCloud"), Str::new("Sand"));
+            d_.add(Str::new("SandDrip"), Str::new("Default"));
+            d_.add(Str::new("DjinnLamp"), Str::new("Default"));
+            d_.add(Str::new("DefendersForge"), Str::new("Default"));
+            d_.add(Str::new("WarTable"), Str::new("Default"));
+            d_.add(Str::new("WarTableBanner"), Str::new("Default"));
+            d_.add(Str::new("ElderCrystalStand"), Str::new("Default"));
+            d_.add(Str::new("Containers2"), Str::new("Default"));
+            d_.add(Str::new("FakeContainers2"), Str::new("Default"));
+            d_.add(Str::new("Tables2"), Str::new("Default"));
+            d_.add(Str::new("DisplayDoll"), Str::new("Default"));
+            d_.add(Str::new("WeaponsRack2"), Str::new("Default"));
+            d_.add(Str::new("IronBrick"), Str::new("Default"));
+            d_.add(Str::new("LeadBrick"), Str::new("Default"));
+            d_.add(Str::new("LesionBlock"), Str::new("Organic"));
+            d_.add(Str::new("HatRack"), Str::new("Default"));
+            d_.add(Str::new("GolfGrass"), Str::new("GolfGrass"));
+            d_.add(Str::new("CrimstoneBrick"), Str::new("Default"));
+            d_.add(Str::new("SmoothSandstone"), Str::new("Default"));
+            d_.add(Str::new("BloodMoonMonolith"), Str::new("Default"));
+            d_.add(Str::new("CrackedBlueDungeonBrick"), Str::new("Default"));
+            d_.add(Str::new("CrackedGreenDungeonBrick"), Str::new("Default"));
+            d_.add(Str::new("CrackedPinkDungeonBrick"), Str::new("Default"));
+            d_.add(Str::new("RollingCactus"), Str::new("Plant"));
+            d_.add(Str::new("AntlionLarva"), Str::new("Plant"));
+            d_.add(Str::new("DrumSet"), Str::new("Default"));
+            d_.add(Str::new("PicnicTable"), Str::new("Default"));
+            d_.add(Str::new("FallenLog"), Str::new("Default"));
+            d_.add(Str::new("PinWheel"), Str::new("Default"));
+            d_.add(Str::new("WeatherVane"), Str::new("Default"));
+            d_.add(Str::new("VoidVault"), Str::new("Default"));
+            d_.add(Str::new("GolfGrassHallowed"), Str::new("GolfGrass"));
+            d_.add(Str::new("GolfCupFlag"), Str::new("Default"));
+            d_.add(Str::new("ShellPile"), Str::new("Organic"));
+            d_.add(Str::new("AntiPortalBlock"), Str::new("Default"));
+            d_.add(Str::new("Toilets"), Str::new("Default"));
+            d_.add(Str::new("Spider"), Str::new("Organic"));
+            d_.add(Str::new("LesionStation"), Str::new("Default"));
+            d_.add(Str::new("SolarBrick"), Str::new("Default"));
+            d_.add(Str::new("VortexBrick"), Str::new("Default"));
+            d_.add(Str::new("NebulaBrick"), Str::new("Default"));
+            d_.add(Str::new("StardustBrick"), Str::new("Default"));
+            d_.add(Str::new("GolfTee"), Str::new("GolfTee"));
+            d_.add(Str::new("MysticSnakeRope"), Str::new("Default"));
+            d_.add(Str::new("GoldGoldfishBowl"), Str::new("Default"));
+            d_.add(Str::new("CatBast"), Str::new("Default"));
+            d_.add(Str::new("GoldStarryGlassBlock"), Str::new("Default"));
+            d_.add(Str::new("BlueStarryGlassBlock"), Str::new("Default"));
+            d_.add(Str::new("VoidMonolith"), Str::new("Default"));
+            d_.add(Str::new("ArrowSign"), Str::new("Default"));
+            d_.add(Str::new("PaintedArrowSign"), Str::new("Default"));
+            d_.add(Str::new("GreenMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("BrownMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("RedMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("BlueMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("PurpleMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("LavaMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("LilyPad"), Str::new("Default"));
+            d_.add(Str::new("Cattail"), Str::new("Plant"));
+            d_.add(Str::new("FoodPlatter"), Str::new("Default"));
+            d_.add(Str::new("BlackDragonflyJar"), Str::new("Default"));
+            d_.add(Str::new("BlueDragonflyJar"), Str::new("Default"));
+            d_.add(Str::new("GreenDragonflyJar"), Str::new("Default"));
+            d_.add(Str::new("OrangeDragonflyJar"), Str::new("Default"));
+            d_.add(Str::new("RedDragonflyJar"), Str::new("Default"));
+            d_.add(Str::new("YellowDragonflyJar"), Str::new("Default"));
+            d_.add(Str::new("GoldDragonflyJar"), Str::new("Default"));
+            d_.add(Str::new("MushroomVines"), Str::new("Plant"));
+            d_.add(Str::new("SeaOats"), Str::new("Plant"));
+            d_.add(Str::new("OasisPlants"), Str::new("Plant"));
+            d_.add(Str::new("BoulderStatue"), Str::new("Default"));
+            d_.add(Str::new("MaggotCage"), Str::new("Default"));
+            d_.add(Str::new("RatCage"), Str::new("Default"));
+            d_.add(Str::new("KryptonMoss"), Str::new("Grass"));
+            d_.add(Str::new("KryptonMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("XenonMoss"), Str::new("Grass"));
+            d_.add(Str::new("XenonMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("LadybugCage"), Str::new("Default"));
+            d_.add(Str::new("ArgonMoss"), Str::new("Grass"));
+            d_.add(Str::new("ArgonMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("EchoBlock"), Str::new("Default"));
+            d_.add(Str::new("OwlCage"), Str::new("Default"));
+            d_.add(Str::new("PupfishBowl"), Str::new("Default"));
+            d_.add(Str::new("GoldLadybugCage"), Str::new("Default"));
+            d_.add(Str::new("LawnFlamingo"), Str::new("Default"));
+            d_.add(Str::new("Grate"), Str::new("Default"));
+            d_.add(Str::new("PottedPlants1"), Str::new("Default"));
+            d_.add(Str::new("PottedPlants2"), Str::new("Default"));
+            d_.add(Str::new("Seaweed"), Str::new("Plant"));
+            d_.add(Str::new("TurtleCage"), Str::new("Default"));
+            d_.add(Str::new("TurtleJungleCage"), Str::new("Default"));
+            d_.add(Str::new("Sandcastles"), Str::new("Default"));
+            d_.add(Str::new("GrebeCage"), Str::new("Default"));
+            d_.add(Str::new("SeagullCage"), Str::new("Default"));
+            d_.add(Str::new("WaterStriderCage"), Str::new("Default"));
+            d_.add(Str::new("GoldWaterStriderCage"), Str::new("Default"));
+            d_.add(Str::new("GrateClosed"), Str::new("Default"));
+            d_.add(Str::new("SeahorseCage"), Str::new("Default"));
+            d_.add(Str::new("GoldSeahorseCage"), Str::new("Default"));
+            d_.add(Str::new("GolfTrophies"), Str::new("Default"));
+            d_.add(Str::new("MarbleColumn"), Str::new("Default"));
+            d_.add(Str::new("BambooBlock"), Str::new("Wood"));
+            d_.add(Str::new("LargeBambooBlock"), Str::new("Wood"));
+            d_.add(Str::new("PlasmaLamp"), Str::new("Default"));
+            d_.add(Str::new("FogMachine"), Str::new("Default"));
+            d_.add(Str::new("AmberStoneBlock"), Str::new("Default"));
+            d_.add(Str::new("GardenGnome"), Str::new("Default"));
+            d_.add(Str::new("PinkFairyJar"), Str::new("Default"));
+            d_.add(Str::new("GreenFairyJar"), Str::new("Default"));
+            d_.add(Str::new("BlueFairyJar"), Str::new("Default"));
+            d_.add(Str::new("Bamboo"), Str::new("Plant"));
+            d_.add(Str::new("SoulBottles"), Str::new("Default"));
+            d_.add(Str::new("TatteredWoodSign"), Str::new("Default"));
+            d_.add(Str::new("BorealBeam"), Str::new("Default"));
+            d_.add(Str::new("RichMahoganyBeam"), Str::new("Default"));
+            d_.add(Str::new("GraniteColumn"), Str::new("Default"));
+            d_.add(Str::new("SandstoneColumn"), Str::new("Default"));
+            d_.add(Str::new("MushroomBeam"), Str::new("Default"));
+            d_.add(Str::new("RockGolemHead"), Str::new("Default"));
+            d_.add(Str::new("HellButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("LavaflyinaBottle"), Str::new("Default"));
+            d_.add(Str::new("MagmaSnailCage"), Str::new("Default"));
+            d_.add(Str::new("TreeTopaz"), Str::new("Default"));
+            d_.add(Str::new("TreeAmethyst"), Str::new("Default"));
+            d_.add(Str::new("TreeSapphire"), Str::new("Default"));
+            d_.add(Str::new("TreeEmerald"), Str::new("Default"));
+            d_.add(Str::new("TreeRuby"), Str::new("Default"));
+            d_.add(Str::new("TreeDiamond"), Str::new("Default"));
+            d_.add(Str::new("TreeAmber"), Str::new("Default"));
+            d_.add(Str::new("GemSaplings"), Str::new("Plant"));
+            d_.add(Str::new("PotsSuspended"), Str::new("Default"));
+            d_.add(Str::new("BrazierSuspended"), Str::new("Default"));
+            d_.add(Str::new("VolcanoSmall"), Str::new("Default"));
+            d_.add(Str::new("VolcanoLarge"), Str::new("Default"));
+            d_.add(Str::new("VanityTreeSakuraSaplings"), Str::new("Plant"));
+            d_.add(Str::new("VanityTreeSakura"), Str::new("Default"));
+            d_.add(Str::new("TeleportationPylon"), Str::new("Default"));
+            d_.add(Str::new("LavafishBowl"), Str::new("Default"));
+            d_.add(Str::new("AmethystBunnyCage"), Str::new("Default"));
+            d_.add(Str::new("TopazBunnyCage"), Str::new("Default"));
+            d_.add(Str::new("SapphireBunnyCage"), Str::new("Default"));
+            d_.add(Str::new("EmeraldBunnyCage"), Str::new("Default"));
+            d_.add(Str::new("RubyBunnyCage"), Str::new("Default"));
+            d_.add(Str::new("DiamondBunnyCage"), Str::new("Default"));
+            d_.add(Str::new("AmberBunnyCage"), Str::new("Default"));
+            d_.add(Str::new("AmethystSquirrelCage"), Str::new("Default"));
+            d_.add(Str::new("TopazSquirrelCage"), Str::new("Default"));
+            d_.add(Str::new("SapphireSquirrelCage"), Str::new("Default"));
+            d_.add(Str::new("EmeraldSquirrelCage"), Str::new("Default"));
+            d_.add(Str::new("RubySquirrelCage"), Str::new("Default"));
+            d_.add(Str::new("DiamondSquirrelCage"), Str::new("Default"));
+            d_.add(Str::new("AmberSquirrelCage"), Str::new("Default"));
+            d_.add(Str::new("PottedLavaPlants"), Str::new("Default"));
+            d_.add(Str::new("PottedLavaPlantTendrils"), Str::new("Default"));
+            d_.add(Str::new("VanityTreeWillowSaplings"), Str::new("Plant"));
+            d_.add(Str::new("VanityTreeYellowWillow"), Str::new("Default"));
+            d_.add(Str::new("MasterTrophyBase"), Str::new("Default"));
+            d_.add(Str::new("AccentSlab"), Str::new("Default"));
+            d_.add(Str::new("TruffleWormCage"), Str::new("Default"));
+            d_.add(Str::new("EmpressButterflyJar"), Str::new("Default"));
+            d_.add(Str::new("SliceOfCake"), Str::new("Default"));
+            d_.add(Str::new("TeaKettle"), Str::new("Default"));
+            d_.add(Str::new("PottedCrystalPlants"), Str::new("Default"));
+            d_.add(Str::new("AbigailsFlower"), Str::new("Plant"));
+            d_.add(Str::new("VioletMoss"), Str::new("Grass"));
+            d_.add(Str::new("VioletMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("RainbowMoss"), Str::new("Grass"));
+            d_.add(Str::new("RainbowMossBrick"), Str::new("Grass"));
+            d_.add(Str::new("StinkbugCage"), Str::new("Default"));
+            d_.add(Str::new("StinkbugHousingBlocker"), Str::new("Default"));
+            d_.add(Str::new("StinkbugHousingBlockerEcho"), Str::new("Default"));
+            d_.add(Str::new("ScarletMacawCage"), Str::new("Default"));
+            d_.add(Str::new("AshGrass"), Str::new("Grass"));
+            d_.add(Str::new("TreeAsh"), Str::new("Default"));
+            d_.add(Str::new("AshWood"), Str::new("Wood"));
+            d_.add(Str::new("CorruptVines"), Str::new("Plant"));
+            d_.add(Str::new("AshPlants"), Str::new("Plant"));
+            d_.add(Str::new("AshVines"), Str::new("Plant"));
+            d_.add(Str::new("ManaCrystal"), Str::new("Default"));
+            d_.add(Str::new("BlueMacawCage"), Str::new("Default"));
+            d_.add(Str::new("ReefBlock"), Str::new("Default"));
+            d_.add(Str::new("ChlorophyteExtractinator"), Str::new("Default"));
+            d_.add(Str::new("ToucanCage"), Str::new("Default"));
+            d_.add(Str::new("YellowCockatielCage"), Str::new("Default"));
+            d_.add(Str::new("GrayCockatielCage"), Str::new("Default"));
+            d_.add(Str::new("ShadowCandle"), Str::new("Default"));
+            d_.add(Str::new("LargePilesEcho"), Str::new("Default"));
+            d_.add(Str::new("LargePiles2Echo"), Str::new("Default"));
+            d_.add(Str::new("SmallPiles2x1Echo"), Str::new("Default"));
+            d_.add(Str::new("SmallPiles1x1Echo"), Str::new("Default"));
+            d_.add(Str::new("PlantDetritus3x2Echo"), Str::new("Default"));
+            d_.add(Str::new("PlantDetritus2x2Echo"), Str::new("Default"));
+            d_.add(Str::new("PotsEcho"), Str::new("Default"));
+            d_.add(Str::new("TNTBarrel"), Str::new("Default"));
+            d_.add(Str::new("PlanteraThorns"), Str::new("Plant"));
+            d_.add(Str::new("GlowTulip"), Str::new("Plant"));
+            d_.add(Str::new("EchoMonolith"), Str::new("Default"));
+            d_.add(Str::new("ShimmerMonolith"), Str::new("Default"));
+            d_.add(Str::new("ShimmerBlock"), Str::new("PinkSlime"));
+            d_.add(Str::new("ShimmerflyinaBottle"), Str::new("Default"));
+            d_.add(Str::new("CorruptJungleGrass"), Str::new("Default"));
+            d_.add(Str::new("CrimsonJungleGrass"), Str::new("Default"));
+            d_.add(Str::new("Moondial"), Str::new("Default"));
+            d_.add(Str::new("BouncyBoulder"), Str::new("Default"));
+            d_.add(Str::new("LifeCrystalBoulder"), Str::new("Default"));
+            d_.add(Str::new("PoopBlock"), Str::new("Sticky"));
+            d_.add(Str::new("ShimmerBrick"), Str::new("Default"));
+            d_.add(Str::new("DirtiestBlock"), Str::new("Dirt"));
+            d_.add(Str::new("LunarRustBrick"), Str::new("Default"));
+            d_.add(Str::new("DarkCelestialBrick"), Str::new("Default"));
+            d_.add(Str::new("AstraBrick"), Str::new("Default"));
+            d_.add(Str::new("CosmicEmberBrick"), Str::new("Default"));
+            d_.add(Str::new("CryocoreBrick"), Str::new("Default"));
+            d_.add(Str::new("MercuryBrick"), Str::new("Default"));
+            d_.add(Str::new("StarRoyaleBrick"), Str::new("Default"));
+            d_.add(Str::new("HeavenforgeBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientBlueBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientGreenBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientPinkBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientGoldBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientSilverBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientCopperBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientObsidianBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientHellstoneBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientCobaltBrick"), Str::new("Default"));
+            d_.add(Str::new("AncientMythrilBrick"), Str::new("Default"));
+            d_.add(Str::new("LavaMossBlock"), Str::new("Default"));
+            d_.add(Str::new("ArgonMossBlock"), Str::new("Default"));
+            d_.add(Str::new("KryptonMossBlock"), Str::new("Default"));
+            d_.add(Str::new("XenonMossBlock"), Str::new("Default"));
+            d_.add(Str::new("VioletMossBlock"), Str::new("Default"));
+            d_.add(Str::new("RainbowMossBlock"), Str::new("Default"));
+            d_
+        }
+        .to_list();
+        for i2_ in 0..s2_.count() {
+            let mut item: KeyValue<Str, Str> = s2_.get(i2_);
+            let mut key: Str = item.key.clone();
+            let mut value: Str = item.value.clone();
+            tile_materials::set_for_tile_id(
+                g,
+                ((match (key.clone()).0.as_deref().unwrap_or("") {
+                    "Dirt" => 0i32,
+                    "Stone" => 1i32,
+                    "Grass" => 2i32,
+                    "Plants" => 3i32,
+                    "Torches" => 4i32,
+                    "Trees" => 5i32,
+                    "Iron" => 6i32,
+                    "Copper" => 7i32,
+                    "Gold" => 8i32,
+                    "Silver" => 9i32,
+                    "ClosedDoor" => 10i32,
+                    "OpenDoor" => 11i32,
+                    "Heart" => 12i32,
+                    "Bottles" => 13i32,
+                    "Tables" => 14i32,
+                    "Chairs" => 15i32,
+                    "Anvils" => 16i32,
+                    "Furnaces" => 17i32,
+                    "WorkBenches" => 18i32,
+                    "Platforms" => 19i32,
+                    "Saplings" => 20i32,
+                    "Containers" => 21i32,
+                    "Demonite" => 22i32,
+                    "CorruptGrass" => 23i32,
+                    "CorruptPlants" => 24i32,
+                    "Ebonstone" => 25i32,
+                    "DemonAltar" => 26i32,
+                    "Sunflower" => 27i32,
+                    "Pots" => 28i32,
+                    "PiggyBank" => 29i32,
+                    "WoodBlock" => 30i32,
+                    "ShadowOrbs" => 31i32,
+                    "CorruptThorns" => 32i32,
+                    "Candles" => 33i32,
+                    "Chandeliers" => 34i32,
+                    "Jackolanterns" => 35i32,
+                    "Presents" => 36i32,
+                    "Meteorite" => 37i32,
+                    "GrayBrick" => 38i32,
+                    "RedBrick" => 39i32,
+                    "ClayBlock" => 40i32,
+                    "BlueDungeonBrick" => 41i32,
+                    "HangingLanterns" => 42i32,
+                    "GreenDungeonBrick" => 43i32,
+                    "PinkDungeonBrick" => 44i32,
+                    "GoldBrick" => 45i32,
+                    "SilverBrick" => 46i32,
+                    "CopperBrick" => 47i32,
+                    "Spikes" => 48i32,
+                    "WaterCandle" => 49i32,
+                    "Books" => 50i32,
+                    "Cobweb" => 51i32,
+                    "Vines" => 52i32,
+                    "Sand" => 53i32,
+                    "Glass" => 54i32,
+                    "Signs" => 55i32,
+                    "Obsidian" => 56i32,
+                    "Ash" => 57i32,
+                    "Hellstone" => 58i32,
+                    "Mud" => 59i32,
+                    "JungleGrass" => 60i32,
+                    "JunglePlants" => 61i32,
+                    "JungleVines" => 62i32,
+                    "Sapphire" => 63i32,
+                    "Ruby" => 64i32,
+                    "Emerald" => 65i32,
+                    "Topaz" => 66i32,
+                    "Amethyst" => 67i32,
+                    "Diamond" => 68i32,
+                    "JungleThorns" => 69i32,
+                    "MushroomGrass" => 70i32,
+                    "MushroomPlants" => 71i32,
+                    "MushroomTrees" => 72i32,
+                    "Plants2" => 73i32,
+                    "JunglePlants2" => 74i32,
+                    "ObsidianBrick" => 75i32,
+                    "HellstoneBrick" => 76i32,
+                    "Hellforge" => 77i32,
+                    "ClayPot" => 78i32,
+                    "Beds" => 79i32,
+                    "Cactus" => 80i32,
+                    "Coral" => 81i32,
+                    "ImmatureHerbs" => 82i32,
+                    "MatureHerbs" => 83i32,
+                    "BloomingHerbs" => 84i32,
+                    "Tombstones" => 85i32,
+                    "Loom" => 86i32,
+                    "Pianos" => 87i32,
+                    "Dressers" => 88i32,
+                    "Benches" => 89i32,
+                    "Bathtubs" => 90i32,
+                    "Banners" => 91i32,
+                    "Lampposts" => 92i32,
+                    "Lamps" => 93i32,
+                    "Kegs" => 94i32,
+                    "ChineseLanterns" => 95i32,
+                    "CookingPots" => 96i32,
+                    "Safes" => 97i32,
+                    "SkullLanterns" => 98i32,
+                    "TrashCan" => 99i32,
+                    "Candelabras" => 100i32,
+                    "Bookcases" => 101i32,
+                    "Thrones" => 102i32,
+                    "Bowls" => 103i32,
+                    "GrandfatherClocks" => 104i32,
+                    "Statues" => 105i32,
+                    "Sawmill" => 106i32,
+                    "Cobalt" => 107i32,
+                    "Mythril" => 108i32,
+                    "HallowedGrass" => 109i32,
+                    "HallowedPlants" => 110i32,
+                    "Adamantite" => 111i32,
+                    "Ebonsand" => 112i32,
+                    "HallowedPlants2" => 113i32,
+                    "TinkerersWorkbench" => 114i32,
+                    "HallowedVines" => 115i32,
+                    "Pearlsand" => 116i32,
+                    "Pearlstone" => 117i32,
+                    "PearlstoneBrick" => 118i32,
+                    "IridescentBrick" => 119i32,
+                    "Mudstone" => 120i32,
+                    "CobaltBrick" => 121i32,
+                    "MythrilBrick" => 122i32,
+                    "Silt" => 123i32,
+                    "WoodenBeam" => 124i32,
+                    "CrystalBall" => 125i32,
+                    "DiscoBall" => 126i32,
+                    "MagicalIceBlock" => 127i32,
+                    "Mannequin" => 128i32,
+                    "Crystals" => 129i32,
+                    "ActiveStoneBlock" => 130i32,
+                    "InactiveStoneBlock" => 131i32,
+                    "Lever" => 132i32,
+                    "AdamantiteForge" => 133i32,
+                    "MythrilAnvil" => 134i32,
+                    "PressurePlates" => 135i32,
+                    "Switches" => 136i32,
+                    "Traps" => 137i32,
+                    "Boulder" => 138i32,
+                    "MusicBoxes" => 139i32,
+                    "DemoniteBrick" => 140i32,
+                    "Explosives" => 141i32,
+                    "InletPump" => 142i32,
+                    "OutletPump" => 143i32,
+                    "Timers" => 144i32,
+                    "CandyCaneBlock" => 145i32,
+                    "GreenCandyCaneBlock" => 146i32,
+                    "SnowBlock" => 147i32,
+                    "SnowBrick" => 148i32,
+                    "HolidayLights" => 149i32,
+                    "AdamantiteBeam" => 150i32,
+                    "SandstoneBrick" => 151i32,
+                    "EbonstoneBrick" => 152i32,
+                    "RedStucco" => 153i32,
+                    "YellowStucco" => 154i32,
+                    "GreenStucco" => 155i32,
+                    "GrayStucco" => 156i32,
+                    "Ebonwood" => 157i32,
+                    "RichMahogany" => 158i32,
+                    "Pearlwood" => 159i32,
+                    "RainbowBrick" => 160i32,
+                    "IceBlock" => 161i32,
+                    "BreakableIce" => 162i32,
+                    "CorruptIce" => 163i32,
+                    "HallowedIce" => 164i32,
+                    "Stalactite" => 165i32,
+                    "Tin" => 166i32,
+                    "Lead" => 167i32,
+                    "Tungsten" => 168i32,
+                    "Platinum" => 169i32,
+                    "PineTree" => 170i32,
+                    "ChristmasTree" => 171i32,
+                    "Sinks" => 172i32,
+                    "PlatinumCandelabra" => 173i32,
+                    "PlatinumCandle" => 174i32,
+                    "TinBrick" => 175i32,
+                    "TungstenBrick" => 176i32,
+                    "PlatinumBrick" => 177i32,
+                    "ExposedGems" => 178i32,
+                    "GreenMoss" => 179i32,
+                    "BrownMoss" => 180i32,
+                    "RedMoss" => 181i32,
+                    "BlueMoss" => 182i32,
+                    "PurpleMoss" => 183i32,
+                    "LongMoss" => 184i32,
+                    "SmallPiles" => 185i32,
+                    "LargePiles" => 186i32,
+                    "LargePiles2" => 187i32,
+                    "CactusBlock" => 188i32,
+                    "Cloud" => 189i32,
+                    "MushroomBlock" => 190i32,
+                    "LivingWood" => 191i32,
+                    "LeafBlock" => 192i32,
+                    "SlimeBlock" => 193i32,
+                    "BoneBlock" => 194i32,
+                    "FleshBlock" => 195i32,
+                    "RainCloud" => 196i32,
+                    "FrozenSlimeBlock" => 197i32,
+                    "Asphalt" => 198i32,
+                    "CrimsonGrass" => 199i32,
+                    "FleshIce" => 200i32,
+                    "CrimsonPlants" => 201i32,
+                    "Sunplate" => 202i32,
+                    "Crimstone" => 203i32,
+                    "Crimtane" => 204i32,
+                    "CrimsonVines" => 205i32,
+                    "IceBrick" => 206i32,
+                    "WaterFountain" => 207i32,
+                    "Shadewood" => 208i32,
+                    "Cannon" => 209i32,
+                    "LandMine" => 210i32,
+                    "Chlorophyte" => 211i32,
+                    "SnowballLauncher" => 212i32,
+                    "Rope" => 213i32,
+                    "Chain" => 214i32,
+                    "Campfire" => 215i32,
+                    "Firework" => 216i32,
+                    "Blendomatic" => 217i32,
+                    "MeatGrinder" => 218i32,
+                    "Extractinator" => 219i32,
+                    "Solidifier" => 220i32,
+                    "Palladium" => 221i32,
+                    "Orichalcum" => 222i32,
+                    "Titanium" => 223i32,
+                    "Slush" => 224i32,
+                    "Hive" => 225i32,
+                    "LihzahrdBrick" => 226i32,
+                    "DyePlants" => 227i32,
+                    "DyeVat" => 228i32,
+                    "HoneyBlock" => 229i32,
+                    "CrispyHoneyBlock" => 230i32,
+                    "Larva" => 231i32,
+                    "WoodenSpikes" => 232i32,
+                    "PlantDetritus" => 233i32,
+                    "Crimsand" => 234i32,
+                    "Teleporter" => 235i32,
+                    "LifeFruit" => 236i32,
+                    "LihzahrdAltar" => 237i32,
+                    "PlanteraBulb" => 238i32,
+                    "MetalBars" => 239i32,
+                    "Painting3X3" => 240i32,
+                    "Painting4X3" => 241i32,
+                    "Painting6X4" => 242i32,
+                    "ImbuingStation" => 243i32,
+                    "BubbleMachine" => 244i32,
+                    "Painting2X3" => 245i32,
+                    "Painting3X2" => 246i32,
+                    "Autohammer" => 247i32,
+                    "PalladiumColumn" => 248i32,
+                    "BubblegumBlock" => 249i32,
+                    "Titanstone" => 250i32,
+                    "PumpkinBlock" => 251i32,
+                    "HayBlock" => 252i32,
+                    "SpookyWood" => 253i32,
+                    "Pumpkins" => 254i32,
+                    "AmethystGemsparkOff" => 255i32,
+                    "TopazGemsparkOff" => 256i32,
+                    "SapphireGemsparkOff" => 257i32,
+                    "EmeraldGemsparkOff" => 258i32,
+                    "RubyGemsparkOff" => 259i32,
+                    "DiamondGemsparkOff" => 260i32,
+                    "AmberGemsparkOff" => 261i32,
+                    "AmethystGemspark" => 262i32,
+                    "TopazGemspark" => 263i32,
+                    "SapphireGemspark" => 264i32,
+                    "EmeraldGemspark" => 265i32,
+                    "RubyGemspark" => 266i32,
+                    "DiamondGemspark" => 267i32,
+                    "AmberGemspark" => 268i32,
+                    "Womannequin" => 269i32,
+                    "FireflyinaBottle" => 270i32,
+                    "LightningBuginaBottle" => 271i32,
+                    "Cog" => 272i32,
+                    "StoneSlab" => 273i32,
+                    "SandStoneSlab" => 274i32,
+                    "BunnyCage" => 275i32,
+                    "SquirrelCage" => 276i32,
+                    "MallardDuckCage" => 277i32,
+                    "DuckCage" => 278i32,
+                    "BirdCage" => 279i32,
+                    "BlueJay" => 280i32,
+                    "CardinalCage" => 281i32,
+                    "FishBowl" => 282i32,
+                    "HeavyWorkBench" => 283i32,
+                    "CopperPlating" => 284i32,
+                    "SnailCage" => 285i32,
+                    "GlowingSnailCage" => 286i32,
+                    "AmmoBox" => 287i32,
+                    "MonarchButterflyJar" => 288i32,
+                    "PurpleEmperorButterflyJar" => 289i32,
+                    "RedAdmiralButterflyJar" => 290i32,
+                    "UlyssesButterflyJar" => 291i32,
+                    "SulphurButterflyJar" => 292i32,
+                    "TreeNymphButterflyJar" => 293i32,
+                    "ZebraSwallowtailButterflyJar" => 294i32,
+                    "JuliaButterflyJar" => 295i32,
+                    "ScorpionCage" => 296i32,
+                    "BlackScorpionCage" => 297i32,
+                    "FrogCage" => 298i32,
+                    "MouseCage" => 299i32,
+                    "BoneWelder" => 300i32,
+                    "FleshCloningVat" => 301i32,
+                    "GlassKiln" => 302i32,
+                    "LihzahrdFurnace" => 303i32,
+                    "LivingLoom" => 304i32,
+                    "SkyMill" => 305i32,
+                    "IceMachine" => 306i32,
+                    "SteampunkBoiler" => 307i32,
+                    "HoneyDispenser" => 308i32,
+                    "PenguinCage" => 309i32,
+                    "WormCage" => 310i32,
+                    "DynastyWood" => 311i32,
+                    "RedDynastyShingles" => 312i32,
+                    "BlueDynastyShingles" => 313i32,
+                    "MinecartTrack" => 314i32,
+                    "Coralstone" => 315i32,
+                    "BlueJellyfishBowl" => 316i32,
+                    "GreenJellyfishBowl" => 317i32,
+                    "PinkJellyfishBowl" => 318i32,
+                    "ShipInABottle" => 319i32,
+                    "SeaweedPlanter" => 320i32,
+                    "BorealWood" => 321i32,
+                    "PalmWood" => 322i32,
+                    "PalmTree" => 323i32,
+                    "BeachPiles" => 324i32,
+                    "TinPlating" => 325i32,
+                    "Waterfall" => 326i32,
+                    "Lavafall" => 327i32,
+                    "Confetti" => 328i32,
+                    "ConfettiBlack" => 329i32,
+                    "CopperCoinPile" => 330i32,
+                    "SilverCoinPile" => 331i32,
+                    "GoldCoinPile" => 332i32,
+                    "PlatinumCoinPile" => 333i32,
+                    "WeaponsRack" => 334i32,
+                    "FireworksBox" => 335i32,
+                    "LivingFire" => 336i32,
+                    "AlphabetStatues" => 337i32,
+                    "FireworkFountain" => 338i32,
+                    "GrasshopperCage" => 339i32,
+                    "LivingCursedFire" => 340i32,
+                    "LivingDemonFire" => 341i32,
+                    "LivingFrostFire" => 342i32,
+                    "LivingIchor" => 343i32,
+                    "LivingUltrabrightFire" => 344i32,
+                    "Honeyfall" => 345i32,
+                    "ChlorophyteBrick" => 346i32,
+                    "CrimtaneBrick" => 347i32,
+                    "ShroomitePlating" => 348i32,
+                    "MushroomStatue" => 349i32,
+                    "MartianConduitPlating" => 350i32,
+                    "ChimneySmoke" => 351i32,
+                    "CrimsonThorns" => 352i32,
+                    "VineRope" => 353i32,
+                    "BewitchingTable" => 354i32,
+                    "AlchemyTable" => 355i32,
+                    "Sundial" => 356i32,
+                    "MarbleBlock" => 357i32,
+                    "GoldBirdCage" => 358i32,
+                    "GoldBunnyCage" => 359i32,
+                    "GoldButterflyCage" => 360i32,
+                    "GoldFrogCage" => 361i32,
+                    "GoldGrasshopperCage" => 362i32,
+                    "GoldMouseCage" => 363i32,
+                    "GoldWormCage" => 364i32,
+                    "SilkRope" => 365i32,
+                    "WebRope" => 366i32,
+                    "Marble" => 367i32,
+                    "Granite" => 368i32,
+                    "GraniteBlock" => 369i32,
+                    "MeteoriteBrick" => 370i32,
+                    "PinkSlimeBlock" => 371i32,
+                    "PeaceCandle" => 372i32,
+                    "WaterDrip" => 373i32,
+                    "LavaDrip" => 374i32,
+                    "HoneyDrip" => 375i32,
+                    "FishingCrate" => 376i32,
+                    "SharpeningStation" => 377i32,
+                    "TargetDummy" => 378i32,
+                    "Bubble" => 379i32,
+                    "PlanterBox" => 380i32,
+                    "LavaMoss" => 381i32,
+                    "VineFlowers" => 382i32,
+                    "LivingMahogany" => 383i32,
+                    "LivingMahoganyLeaves" => 384i32,
+                    "CrystalBlock" => 385i32,
+                    "TrapdoorOpen" => 386i32,
+                    "TrapdoorClosed" => 387i32,
+                    "TallGateClosed" => 388i32,
+                    "TallGateOpen" => 389i32,
+                    "LavaLamp" => 390i32,
+                    "CageEnchantedNightcrawler" => 391i32,
+                    "CageBuggy" => 392i32,
+                    "CageGrubby" => 393i32,
+                    "CageSluggy" => 394i32,
+                    "ItemFrame" => 395i32,
+                    "Sandstone" => 396i32,
+                    "HardenedSand" => 397i32,
+                    "CorruptHardenedSand" => 398i32,
+                    "CrimsonHardenedSand" => 399i32,
+                    "CorruptSandstone" => 400i32,
+                    "CrimsonSandstone" => 401i32,
+                    "HallowHardenedSand" => 402i32,
+                    "HallowSandstone" => 403i32,
+                    "DesertFossil" => 404i32,
+                    "Fireplace" => 405i32,
+                    "Chimney" => 406i32,
+                    "FossilOre" => 407i32,
+                    "LunarOre" => 408i32,
+                    "LunarBrick" => 409i32,
+                    "LunarMonolith" => 410i32,
+                    "Detonator" => 411i32,
+                    "LunarCraftingStation" => 412i32,
+                    "SquirrelOrangeCage" => 413i32,
+                    "SquirrelGoldCage" => 414i32,
+                    "LunarBlockSolar" => 415i32,
+                    "LunarBlockVortex" => 416i32,
+                    "LunarBlockNebula" => 417i32,
+                    "LunarBlockStardust" => 418i32,
+                    "LogicGateLamp" => 419i32,
+                    "LogicGate" => 420i32,
+                    "ConveyorBeltLeft" => 421i32,
+                    "ConveyorBeltRight" => 422i32,
+                    "LogicSensor" => 423i32,
+                    "WirePipe" => 424i32,
+                    "AnnouncementBox" => 425i32,
+                    "TeamBlockRed" => 426i32,
+                    "TeamBlockRedPlatform" => 427i32,
+                    "WeightedPressurePlate" => 428i32,
+                    "WireBulb" => 429i32,
+                    "TeamBlockGreen" => 430i32,
+                    "TeamBlockBlue" => 431i32,
+                    "TeamBlockYellow" => 432i32,
+                    "TeamBlockPink" => 433i32,
+                    "TeamBlockWhite" => 434i32,
+                    "TeamBlockGreenPlatform" => 435i32,
+                    "TeamBlockBluePlatform" => 436i32,
+                    "TeamBlockYellowPlatform" => 437i32,
+                    "TeamBlockPinkPlatform" => 438i32,
+                    "TeamBlockWhitePlatform" => 439i32,
+                    "GemLocks" => 440i32,
+                    "FakeContainers" => 441i32,
+                    "ProjectilePressurePad" => 442i32,
+                    "GeyserTrap" => 443i32,
+                    "BeeHive" => 444i32,
+                    "PixelBox" => 445i32,
+                    "SillyBalloonPink" => 446i32,
+                    "SillyBalloonPurple" => 447i32,
+                    "SillyBalloonGreen" => 448i32,
+                    "SillyStreamerBlue" => 449i32,
+                    "SillyStreamerGreen" => 450i32,
+                    "SillyStreamerPink" => 451i32,
+                    "SillyBalloonMachine" => 452i32,
+                    "SillyBalloonTile" => 453i32,
+                    "Pigronata" => 454i32,
+                    "PartyMonolith" => 455i32,
+                    "PartyBundleOfBalloonTile" => 456i32,
+                    "PartyPresent" => 457i32,
+                    "SandFallBlock" => 458i32,
+                    "SnowFallBlock" => 459i32,
+                    "SnowCloud" => 460i32,
+                    "SandDrip" => 461i32,
+                    "DjinnLamp" => 462i32,
+                    "DefendersForge" => 463i32,
+                    "WarTable" => 464i32,
+                    "WarTableBanner" => 465i32,
+                    "ElderCrystalStand" => 466i32,
+                    "Containers2" => 467i32,
+                    "FakeContainers2" => 468i32,
+                    "Tables2" => 469i32,
+                    "DisplayDoll" => 470i32,
+                    "WeaponsRack2" => 471i32,
+                    "IronBrick" => 472i32,
+                    "LeadBrick" => 473i32,
+                    "LesionBlock" => 474i32,
+                    "HatRack" => 475i32,
+                    "GolfHole" => 476i32,
+                    "GolfGrass" => 477i32,
+                    "CrimstoneBrick" => 478i32,
+                    "SmoothSandstone" => 479i32,
+                    "BloodMoonMonolith" => 480i32,
+                    "CrackedBlueDungeonBrick" => 481i32,
+                    "CrackedGreenDungeonBrick" => 482i32,
+                    "CrackedPinkDungeonBrick" => 483i32,
+                    "RollingCactus" => 484i32,
+                    "AntlionLarva" => 485i32,
+                    "DrumSet" => 486i32,
+                    "PicnicTable" => 487i32,
+                    "FallenLog" => 488i32,
+                    "PinWheel" => 489i32,
+                    "WeatherVane" => 490i32,
+                    "VoidVault" => 491i32,
+                    "GolfGrassHallowed" => 492i32,
+                    "GolfCupFlag" => 493i32,
+                    "GolfTee" => 494i32,
+                    "ShellPile" => 495i32,
+                    "AntiPortalBlock" => 496i32,
+                    "Toilets" => 497i32,
+                    "Spider" => 498i32,
+                    "LesionStation" => 499i32,
+                    "SolarBrick" => 500i32,
+                    "VortexBrick" => 501i32,
+                    "NebulaBrick" => 502i32,
+                    "StardustBrick" => 503i32,
+                    "MysticSnakeRope" => 504i32,
+                    "GoldGoldfishBowl" => 505i32,
+                    "CatBast" => 506i32,
+                    "GoldStarryGlassBlock" => 507i32,
+                    "BlueStarryGlassBlock" => 508i32,
+                    "VoidMonolith" => 509i32,
+                    "ArrowSign" => 510i32,
+                    "PaintedArrowSign" => 511i32,
+                    "GreenMossBrick" => 512i32,
+                    "BrownMossBrick" => 513i32,
+                    "RedMossBrick" => 514i32,
+                    "BlueMossBrick" => 515i32,
+                    "PurpleMossBrick" => 516i32,
+                    "LavaMossBrick" => 517i32,
+                    "LilyPad" => 518i32,
+                    "Cattail" => 519i32,
+                    "FoodPlatter" => 520i32,
+                    "BlackDragonflyJar" => 521i32,
+                    "BlueDragonflyJar" => 522i32,
+                    "GreenDragonflyJar" => 523i32,
+                    "OrangeDragonflyJar" => 524i32,
+                    "RedDragonflyJar" => 525i32,
+                    "YellowDragonflyJar" => 526i32,
+                    "GoldDragonflyJar" => 527i32,
+                    "MushroomVines" => 528i32,
+                    "SeaOats" => 529i32,
+                    "OasisPlants" => 530i32,
+                    "BoulderStatue" => 531i32,
+                    "MaggotCage" => 532i32,
+                    "RatCage" => 533i32,
+                    "KryptonMoss" => 534i32,
+                    "KryptonMossBrick" => 535i32,
+                    "XenonMoss" => 536i32,
+                    "XenonMossBrick" => 537i32,
+                    "LadybugCage" => 538i32,
+                    "ArgonMoss" => 539i32,
+                    "ArgonMossBrick" => 540i32,
+                    "EchoBlock" => 541i32,
+                    "OwlCage" => 542i32,
+                    "PupfishBowl" => 543i32,
+                    "GoldLadybugCage" => 544i32,
+                    "LawnFlamingo" => 545i32,
+                    "Grate" => 546i32,
+                    "PottedPlants1" => 547i32,
+                    "PottedPlants2" => 548i32,
+                    "Seaweed" => 549i32,
+                    "TurtleCage" => 550i32,
+                    "TurtleJungleCage" => 551i32,
+                    "Sandcastles" => 552i32,
+                    "GrebeCage" => 553i32,
+                    "SeagullCage" => 554i32,
+                    "WaterStriderCage" => 555i32,
+                    "GoldWaterStriderCage" => 556i32,
+                    "GrateClosed" => 557i32,
+                    "SeahorseCage" => 558i32,
+                    "GoldSeahorseCage" => 559i32,
+                    "GolfTrophies" => 560i32,
+                    "MarbleColumn" => 561i32,
+                    "BambooBlock" => 562i32,
+                    "LargeBambooBlock" => 563i32,
+                    "PlasmaLamp" => 564i32,
+                    "FogMachine" => 565i32,
+                    "AmberStoneBlock" => 566i32,
+                    "GardenGnome" => 567i32,
+                    "PinkFairyJar" => 568i32,
+                    "GreenFairyJar" => 569i32,
+                    "BlueFairyJar" => 570i32,
+                    "Bamboo" => 571i32,
+                    "SoulBottles" => 572i32,
+                    "TatteredWoodSign" => 573i32,
+                    "BorealBeam" => 574i32,
+                    "RichMahoganyBeam" => 575i32,
+                    "GraniteColumn" => 576i32,
+                    "SandstoneColumn" => 577i32,
+                    "MushroomBeam" => 578i32,
+                    "RockGolemHead" => 579i32,
+                    "HellButterflyJar" => 580i32,
+                    "LavaflyinaBottle" => 581i32,
+                    "MagmaSnailCage" => 582i32,
+                    "TreeTopaz" => 583i32,
+                    "TreeAmethyst" => 584i32,
+                    "TreeSapphire" => 585i32,
+                    "TreeEmerald" => 586i32,
+                    "TreeRuby" => 587i32,
+                    "TreeDiamond" => 588i32,
+                    "TreeAmber" => 589i32,
+                    "GemSaplings" => 590i32,
+                    "PotsSuspended" => 591i32,
+                    "BrazierSuspended" => 592i32,
+                    "VolcanoSmall" => 593i32,
+                    "VolcanoLarge" => 594i32,
+                    "VanityTreeSakuraSaplings" => 595i32,
+                    "VanityTreeSakura" => 596i32,
+                    "TeleportationPylon" => 597i32,
+                    "LavafishBowl" => 598i32,
+                    "AmethystBunnyCage" => 599i32,
+                    "TopazBunnyCage" => 600i32,
+                    "SapphireBunnyCage" => 601i32,
+                    "EmeraldBunnyCage" => 602i32,
+                    "RubyBunnyCage" => 603i32,
+                    "DiamondBunnyCage" => 604i32,
+                    "AmberBunnyCage" => 605i32,
+                    "AmethystSquirrelCage" => 606i32,
+                    "TopazSquirrelCage" => 607i32,
+                    "SapphireSquirrelCage" => 608i32,
+                    "EmeraldSquirrelCage" => 609i32,
+                    "RubySquirrelCage" => 610i32,
+                    "DiamondSquirrelCage" => 611i32,
+                    "AmberSquirrelCage" => 612i32,
+                    "PottedLavaPlants" => 613i32,
+                    "PottedLavaPlantTendrils" => 614i32,
+                    "VanityTreeWillowSaplings" => 615i32,
+                    "VanityTreeYellowWillow" => 616i32,
+                    "MasterTrophyBase" => 617i32,
+                    "AccentSlab" => 618i32,
+                    "TruffleWormCage" => 619i32,
+                    "EmpressButterflyJar" => 620i32,
+                    "SliceOfCake" => 621i32,
+                    "TeaKettle" => 622i32,
+                    "PottedCrystalPlants" => 623i32,
+                    "AbigailsFlower" => 624i32,
+                    "VioletMoss" => 625i32,
+                    "VioletMossBrick" => 626i32,
+                    "RainbowMoss" => 627i32,
+                    "RainbowMossBrick" => 628i32,
+                    "StinkbugCage" => 629i32,
+                    "StinkbugHousingBlocker" => 630i32,
+                    "StinkbugHousingBlockerEcho" => 631i32,
+                    "ScarletMacawCage" => 632i32,
+                    "AshGrass" => 633i32,
+                    "TreeAsh" => 634i32,
+                    "AshWood" => 635i32,
+                    "CorruptVines" => 636i32,
+                    "AshPlants" => 637i32,
+                    "AshVines" => 638i32,
+                    "ManaCrystal" => 639i32,
+                    "BlueMacawCage" => 640i32,
+                    "ReefBlock" => 641i32,
+                    "ChlorophyteExtractinator" => 642i32,
+                    "ToucanCage" => 643i32,
+                    "YellowCockatielCage" => 644i32,
+                    "GrayCockatielCage" => 645i32,
+                    "ShadowCandle" => 646i32,
+                    "LargePilesEcho" => 647i32,
+                    "LargePiles2Echo" => 648i32,
+                    "SmallPiles2x1Echo" => 649i32,
+                    "SmallPiles1x1Echo" => 650i32,
+                    "PlantDetritus3x2Echo" => 651i32,
+                    "PlantDetritus2x2Echo" => 652i32,
+                    "PotsEcho" => 653i32,
+                    "TNTBarrel" => 654i32,
+                    "PlanteraThorns" => 655i32,
+                    "GlowTulip" => 656i32,
+                    "EchoMonolith" => 657i32,
+                    "ShimmerMonolith" => 658i32,
+                    "ShimmerBlock" => 659i32,
+                    "ShimmerflyinaBottle" => 660i32,
+                    "CorruptJungleGrass" => 661i32,
+                    "CrimsonJungleGrass" => 662i32,
+                    "Moondial" => 663i32,
+                    "BouncyBoulder" => 664i32,
+                    "LifeCrystalBoulder" => 665i32,
+                    "PoopBlock" => 666i32,
+                    "ShimmerBrick" => 667i32,
+                    "DirtiestBlock" => 668i32,
+                    "LunarRustBrick" => 669i32,
+                    "DarkCelestialBrick" => 670i32,
+                    "AstraBrick" => 671i32,
+                    "CosmicEmberBrick" => 672i32,
+                    "CryocoreBrick" => 673i32,
+                    "MercuryBrick" => 674i32,
+                    "StarRoyaleBrick" => 675i32,
+                    "HeavenforgeBrick" => 676i32,
+                    "AncientBlueBrick" => 677i32,
+                    "AncientGreenBrick" => 678i32,
+                    "AncientPinkBrick" => 679i32,
+                    "AncientGoldBrick" => 680i32,
+                    "AncientSilverBrick" => 681i32,
+                    "AncientCopperBrick" => 682i32,
+                    "AncientObsidianBrick" => 683i32,
+                    "AncientHellstoneBrick" => 684i32,
+                    "AncientCobaltBrick" => 685i32,
+                    "AncientMythrilBrick" => 686i32,
+                    "LavaMossBlock" => 687i32,
+                    "ArgonMossBlock" => 688i32,
+                    "KryptonMossBlock" => 689i32,
+                    "XenonMossBlock" => 690i32,
+                    "VioletMossBlock" => 691i32,
+                    "RainbowMossBlock" => 692i32,
+                    "Stalactite1x1Echo" => 693i32,
+                    "Stalactite1x2Echo" => 694i32,
+                    "DemonAltarReplica" => 695i32,
+                    "ShadowOrbsReplica" => 696i32,
+                    "CobwebReplica" => 697i32,
+                    "DeadCellsDisplayJar" => 698i32,
+                    "DeadCellsPotionStation" => 699i32,
+                    "AbigailsFlowerReplica" => 700i32,
+                    "GlowTulipReplica" => 701i32,
+                    "LifeFruitReplica" => 702i32,
+                    "JunglePlantsEcho" => 703i32,
+                    "FallenLogEcho" => 704i32,
+                    "OasisPlantsEcho" => 705i32,
+                    "TerragrimShrineEcho" => 706i32,
+                    "BooksEcho" => 707i32,
+                    "Shimmerfall" => 708i32,
+                    "ShimmerDrip" => 709i32,
+                    "PufferfishCage" => 710i32,
+                    "RainbowBoulder" => 711i32,
+                    "Poulder" => 712i32,
+                    "LavaBoulder" => 713i32,
+                    "SpiderBoulder" => 714i32,
+                    "Ghoulder" => 715i32,
+                    "BoulderThatSpawnsPet" => 716i32,
+                    "LavaCloud" => 717i32,
+                    "StarCloud" => 718i32,
+                    "RainbowCloud" => 719i32,
+                    "CRTMonolith" => 720i32,
+                    "RetroMonolith" => 721i32,
+                    "FallenStarBlock" => 722i32,
+                    "KiteAnchor" => 723i32,
+                    "CritterAnchor" => 724i32,
+                    "NoirMonolith" => 725i32,
+                    "CannonBall" => 726i32,
+                    "TeamBlockRedVariant" => 727i32,
+                    "TeamBlockGreenVariant" => 728i32,
+                    "TeamBlockBlueVariant" => 729i32,
+                    "TeamBlockYellowVariant" => 730i32,
+                    "TeamBlockPinkVariant" => 731i32,
+                    "TeamBlockWhiteVariant" => 732i32,
+                    "RadioThingMonolith" => 733i32,
+                    "Feywood" => 734i32,
+                    "HallowedBrick" => 735i32,
+                    "EasterBlock" => 736i32,
+                    "GothicBrick" => 737i32,
+                    "FlinxFurBlock" => 738i32,
+                    "JellyfishBlock" => 739i32,
+                    "ToyBreakerBlock" => 740i32,
+                    "PineWoodBlock" => 741i32,
+                    "HarpyBlock" => 742i32,
+                    "MoonplateBlock" => 743i32,
+                    "LibrarianBlock" => 744i32,
+                    "SpikeBlock" => 745i32,
+                    "OfficeBlock" => 746i32,
+                    "ForbiddenBlock" => 747i32,
+                    "WaterBlock" => 748i32,
+                    "BoulderBlock" => 749i32,
+                    "DamagingSpikeBlock" => 750i32,
+                    "PalworldDigtoiseSleeping" => 751i32,
+                    "PalworldChilletEgg" => 752i32,
+                    "GiantTiki" => 753i32,
+                    _ => throw("KeyNotFoundException"),
+                }) as u16),
+                g.tile_materials.materials_by_name.get().get(&value.clone()),
+            );
+        }
+    }
+}

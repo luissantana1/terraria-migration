@@ -45,3 +45,28 @@ impl Statics {
         f("Terraria.ID.AmmoID.StyngerBolt", &self.stynger_bolt);
     }
 }
+
+/// What `Terraria.ID.AmmoID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.AmmoID") {
+        return;
+    }
+    g.starting("Terraria.ID.AmmoID.None", || g.ammo_id.none.set(0i32));
+    g.starting("Terraria.ID.AmmoID.Gel", || g.ammo_id.gel.set(23i32));
+    g.starting("Terraria.ID.AmmoID.Arrow", || g.ammo_id.arrow.set(40i32));
+    g.starting("Terraria.ID.AmmoID.Coin", || g.ammo_id.coin.set(71i32));
+    g.starting("Terraria.ID.AmmoID.FallenStar", || g.ammo_id.fallen_star.set(75i32));
+    g.starting("Terraria.ID.AmmoID.Bullet", || g.ammo_id.bullet.set(97i32));
+    g.starting("Terraria.ID.AmmoID.Sand", || g.ammo_id.sand.set(169i32));
+    g.starting("Terraria.ID.AmmoID.Dart", || g.ammo_id.dart.set(283i32));
+    g.starting("Terraria.ID.AmmoID.Rocket", || g.ammo_id.rocket.set(771i32));
+    g.starting("Terraria.ID.AmmoID.Solution", || g.ammo_id.solution.set(780i32));
+    g.starting("Terraria.ID.AmmoID.Flare", || g.ammo_id.flare.set(931i32));
+    g.starting("Terraria.ID.AmmoID.Snowball", || g.ammo_id.snowball.set(949i32));
+    g.starting("Terraria.ID.AmmoID.StyngerBolt", || g.ammo_id.stynger_bolt.set(1261i32));
+    g.starting("Terraria.ID.AmmoID.CandyCorn", || g.ammo_id.candy_corn.set(1783i32));
+    g.starting("Terraria.ID.AmmoID.JackOLantern", || g.ammo_id.jack_o_lantern.set(1785i32));
+    g.starting("Terraria.ID.AmmoID.Stake", || g.ammo_id.stake.set(1836i32));
+    g.starting("Terraria.ID.AmmoID.NailFriendly", || g.ammo_id.nail_friendly.set(3108i32));
+    g.starting("Terraria.ID.AmmoID.Acorn", || g.ammo_id.acorn.set(27i32));
+}

@@ -13,3 +13,24 @@ impl trs_worldgen::check::Fields for Object {
         f("Variant", &self.variant);
     }
 }
+
+/// `GameContent.Items.ItemVariants+VariantEntry.AddConditions` (ItemVariants.cs:23).
+#[inline]
+pub fn add_conditions<'a>(g: &'a Gen, this: &Ref<item_variants_variant_entry::Object>, mut conditions: List<Ref<item_variant_condition::Object>>) {
+    this.conditions.get().add_range(conditions.clone());
+}
+
+/// `GameContent.Items.ItemVariants+VariantEntry..ctor` (ItemVariants.cs:18).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut variant: Ref<item_variant::Object>) -> Ref<item_variants_variant_entry::Object> {
+    let this_ = {
+        let o_ = Ref::new(item_variants_variant_entry::Object::default());
+        o_.conditions.set(List::<Ref<item_variant_condition::Object>>::new());
+        o_
+    };
+    let this = &this_;
+
+    this.variant.set(variant.clone());
+
+    this_.clone()
+}

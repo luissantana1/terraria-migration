@@ -13,3 +13,32 @@ impl Statics {
         f("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Times.NightTime", &self.night_time);
     }
 }
+
+/// What `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Times` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Times") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Times.DayTime", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.set({
+            let mut o_ = spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Times.DayTime"), 36i32, Default::default(), Default::default());
+            o_.display_text_priority.set((-1i32));
+            o_.spawn_condition_bestiary_info_element_order_priority.set((-1.0f32));
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Times.NightTime", || {
+        g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.set({
+            let mut o_ = spawn_condition_bestiary_info_element::new(
+                g,
+                Str::new("Bestiary_Times.NightTime"),
+                37i32,
+                Str::new("Images/MapBG1"),
+                Some(Color::new_i32_i32_i32(35i32, 40i32, 40i32)),
+            );
+            o_.display_text_priority.set((-1i32));
+            o_.spawn_condition_bestiary_info_element_order_priority.set((-1.0f32));
+            o_
+        })
+    });
+}

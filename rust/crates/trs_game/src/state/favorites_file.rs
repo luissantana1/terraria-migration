@@ -15,3 +15,19 @@ impl trs_worldgen::check::Fields for Object {
         f("Path", &self.path);
     }
 }
+
+/// `IO.FavoritesFile..ctor` (FavoritesFile.cs:21).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut path: Str, mut is_cloud: bool) -> Ref<favorites_file::Object> {
+    let this_ = {
+        let o_ = Ref::new(favorites_file::Object::default());
+        o_.data.set(Map::<Str, Map<Str, bool>>::new());
+        o_
+    };
+    let this = &this_;
+
+    this.path.set(path.clone());
+    this.is_cloud_save.set(is_cloud);
+
+    this_.clone()
+}

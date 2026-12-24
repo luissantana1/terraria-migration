@@ -33,3 +33,28 @@ impl Statics {
         f("Terraria.ID.ContentSamples.ProjectilesByType", &self.projectiles_by_type);
     }
 }
+
+/// What `Terraria.ID.ContentSamples` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ContentSamples") {
+        return;
+    }
+    g.starting("Terraria.ID.ContentSamples.NpcsByNetId", || g.content_samples.npcs_by_net_id.set(Map::<i32, Ref<npc::Object>>::new()));
+    g.starting("Terraria.ID.ContentSamples.ProjectilesByType", || g.content_samples.projectiles_by_type.set(Map::<i32, Ref<projectile::Object>>::new()));
+    g.starting("Terraria.ID.ContentSamples.ItemsByType", || g.content_samples.items_by_type.set(Map::<i32, Ref<item::Object>>::new()));
+    g.starting("Terraria.ID.ContentSamples.ItemNetIdsByPersistentIds", || g.content_samples.item_net_ids_by_persistent_ids.set(Map::<Str, i32>::new()));
+    g.starting("Terraria.ID.ContentSamples.ItemPersistentIdsByNetIds", || g.content_samples.item_persistent_ids_by_net_ids.set(Map::<i32, Str>::new()));
+    g.starting("Terraria.ID.ContentSamples.CreativeResearchItemPersistentIdOverride", || {
+        g.content_samples.creative_research_item_persistent_id_override.set(Map::<i32, i32>::new())
+    });
+    g.starting("Terraria.ID.ContentSamples.NpcNetIdsByPersistentIds", || g.content_samples.npc_net_ids_by_persistent_ids.set(Map::<Str, i32>::new()));
+    g.starting("Terraria.ID.ContentSamples.NpcPersistentIdsByNetIds", || g.content_samples.npc_persistent_ids_by_net_ids.set(Map::<i32, Str>::new()));
+    g.starting("Terraria.ID.ContentSamples.NpcBestiarySortingId", || g.content_samples.npc_bestiary_sorting_id.set(Map::<i32, i32>::new()));
+    g.starting("Terraria.ID.ContentSamples.NpcBestiaryRarityStars", || g.content_samples.npc_bestiary_rarity_stars.set(Map::<i32, i32>::new()));
+    g.starting("Terraria.ID.ContentSamples.NpcBestiaryCreditIdsByNpcNetIds", || {
+        g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.set(Map::<i32, Str>::new())
+    });
+    g.starting("Terraria.ID.ContentSamples.ItemCreativeSortingId", || {
+        g.content_samples.item_creative_sorting_id.set(Map::<i32, content_samples_creative_helper_item_group_and_order_in_group::Struct>::new())
+    });
+}

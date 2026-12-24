@@ -22,3 +22,17 @@ impl Statics {
         f("Terraria.GameContent.Creative.CreativeItemSacrificesCatalog.Instance", &self.instance);
     }
 }
+
+/// What `Terraria.GameContent.Creative.CreativeItemSacrificesCatalog` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Creative.CreativeItemSacrificesCatalog") {
+        return;
+    }
+    g.starting("Terraria.GameContent.Creative.CreativeItemSacrificesCatalog.Instance", || {
+        g.creative_item_sacrifices_catalog.instance.set({
+            let o_ = Ref::new(creative_item_sacrifices_catalog::Object::default());
+            o_.sacrifice_count_needed_by_item_id.set(Map::<i32, i32>::new());
+            o_
+        })
+    });
+}

@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Back.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Back` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Back") {
+        return;
+    }
+    g.starting("Terraria.ID.ArmorIDs+Back.Count", || g.armor_i_ds_back.count.set(42i32));
+}

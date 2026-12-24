@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.ID.PlayerVariantID.Count", &self.count);
     }
 }
+
+/// What `Terraria.ID.PlayerVariantID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.PlayerVariantID") {
+        return;
+    }
+    g.starting("Terraria.ID.PlayerVariantID.Count", || g.player_variant_id.count.set(12i32));
+}

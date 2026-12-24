@@ -16,6 +16,15 @@ impl Statics {
     }
 }
 
+/// What `Terraria.Lighting` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.Lighting") {
+        return;
+    }
+    g.starting("Terraria.Lighting.OffScreenTiles", || g.lighting.off_screen_tiles.set(45i32));
+    g.starting("Terraria.Lighting._mode", || g.lighting.mode.set(3i32));
+}
+
 /// `Lighting.Clear` (Lighting.cs:179).
 #[inline]
 pub fn clear<'a>(g: &'a Gen) {

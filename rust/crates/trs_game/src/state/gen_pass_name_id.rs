@@ -228,3 +228,144 @@ impl Statics {
         f("Terraria.ID.GenPassNameID.WebsInSpiderCavesAndHoneyPlusSpeleothemsInBeehives", &self.webs_in_spider_caves_and_honey_plus_speleothems_in_beehives);
     }
 }
+
+/// What `Terraria.ID.GenPassNameID` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.GenPassNameID") {
+        return;
+    }
+    g.starting("Terraria.ID.GenPassNameID.Terrain", || g.gen_pass_name_id.terrain.set(Str::new("Terrain")));
+    g.starting("Terraria.ID.GenPassNameID.Skyblock", || g.gen_pass_name_id.skyblock.set(Str::new("Skyblock")));
+    g.starting("Terraria.ID.GenPassNameID.DunesAndPyramidLocations", || g.gen_pass_name_id.dunes_and_pyramid_locations.set(Str::new("Dunes")));
+    g.starting("Terraria.ID.GenPassNameID.OceanSand", || g.gen_pass_name_id.ocean_sand.set(Str::new("Ocean Sand")));
+    g.starting("Terraria.ID.GenPassNameID.SandPatches", || g.gen_pass_name_id.sand_patches.set(Str::new("Sand Patches")));
+    g.starting("Terraria.ID.GenPassNameID.Tunnels", || g.gen_pass_name_id.tunnels.set(Str::new("Tunnels")));
+    g.starting("Terraria.ID.GenPassNameID.MountainCaves", || g.gen_pass_name_id.mountain_caves.set(Str::new("Mount Caves")));
+    g.starting("Terraria.ID.GenPassNameID.DirtWallBackgrounds", || g.gen_pass_name_id.dirt_wall_backgrounds.set(Str::new("Dirt Wall Backgrounds")));
+    g.starting("Terraria.ID.GenPassNameID.RocksInDirt", || g.gen_pass_name_id.rocks_in_dirt.set(Str::new("Rocks In Dirt")));
+    g.starting("Terraria.ID.GenPassNameID.DirtInRocks", || g.gen_pass_name_id.dirt_in_rocks.set(Str::new("Dirt In Rocks")));
+    g.starting("Terraria.ID.GenPassNameID.Clay", || g.gen_pass_name_id.clay.set(Str::new("Clay")));
+    g.starting("Terraria.ID.GenPassNameID.SmallHoles", || g.gen_pass_name_id.small_holes.set(Str::new("Small Holes")));
+    g.starting("Terraria.ID.GenPassNameID.DirtLayerCaves", || g.gen_pass_name_id.dirt_layer_caves.set(Str::new("Dirt Layer Caves")));
+    g.starting("Terraria.ID.GenPassNameID.RockLayerCaves", || g.gen_pass_name_id.rock_layer_caves.set(Str::new("Rock Layer Caves")));
+    g.starting("Terraria.ID.GenPassNameID.SurfaceCaves", || g.gen_pass_name_id.surface_caves.set(Str::new("Surface Caves")));
+    g.starting("Terraria.ID.GenPassNameID.WavyCaves", || g.gen_pass_name_id.wavy_caves.set(Str::new("Wavy Caves")));
+    g.starting("Terraria.ID.GenPassNameID.IceBiome", || g.gen_pass_name_id.ice_biome.set(Str::new("Generate Ice Biome")));
+    g.starting("Terraria.ID.GenPassNameID.Grass", || g.gen_pass_name_id.grass.set(Str::new("Grass")));
+    g.starting("Terraria.ID.GenPassNameID.Jungle", || g.gen_pass_name_id.jungle.set(Str::new("Jungle")));
+    g.starting("Terraria.ID.GenPassNameID.MudCavesToJungleGrass", || g.gen_pass_name_id.mud_caves_to_jungle_grass.set(Str::new("Mud Caves To Grass")));
+    g.starting("Terraria.ID.GenPassNameID.DesertBiome", || g.gen_pass_name_id.desert_biome.set(Str::new("Full Desert")));
+    g.starting("Terraria.ID.GenPassNameID.GlowingMushroomPatches", || g.gen_pass_name_id.glowing_mushroom_patches.set(Str::new("Mushroom Patches")));
+    g.starting("Terraria.ID.GenPassNameID.Marble", || g.gen_pass_name_id.marble.set(Str::new("Marble")));
+    g.starting("Terraria.ID.GenPassNameID.Granite", || g.gen_pass_name_id.granite.set(Str::new("Granite")));
+    g.starting("Terraria.ID.GenPassNameID.FloatingIslands", || g.gen_pass_name_id.floating_islands.set(Str::new("Floating Islands")));
+    g.starting("Terraria.ID.GenPassNameID.DirtToMud", || g.gen_pass_name_id.dirt_to_mud.set(Str::new("Dirt To Mud")));
+    g.starting("Terraria.ID.GenPassNameID.Silt", || g.gen_pass_name_id.silt.set(Str::new("Silt")));
+    g.starting("Terraria.ID.GenPassNameID.OresAndShinies", || g.gen_pass_name_id.ores_and_shinies.set(Str::new("Shinies")));
+    g.starting("Terraria.ID.GenPassNameID.Webs", || g.gen_pass_name_id.webs.set(Str::new("Webs")));
+    g.starting("Terraria.ID.GenPassNameID.Underworld", || g.gen_pass_name_id.underworld.set(Str::new("Underworld")));
+    g.starting("Terraria.ID.GenPassNameID.CorruptionAndCrimson", || g.gen_pass_name_id.corruption_and_crimson.set(Str::new("Corruption")));
+    g.starting("Terraria.ID.GenPassNameID.Lakes", || g.gen_pass_name_id.lakes.set(Str::new("Lakes")));
+    g.starting("Terraria.ID.GenPassNameID.StoneToIceAndSiltPlusMudIntoSlush", || {
+        g.gen_pass_name_id.stone_to_ice_and_silt_plus_mud_into_slush.set(Str::new("Slush"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.DualDungeonsDitherSnake", || {
+        g.gen_pass_name_id.dual_dungeons_dither_snake.set(Str::new("Dual Dungeons Dither Snake"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.Dungeon", || g.gen_pass_name_id.dungeon.set(Str::new("Dungeon")));
+    g.starting("Terraria.ID.GenPassNameID.MountainCaveOpenings", || g.gen_pass_name_id.mountain_cave_openings.set(Str::new("Mountain Caves")));
+    g.starting("Terraria.ID.GenPassNameID.BeachesAndOceanCleanup", || g.gen_pass_name_id.beaches_and_ocean_cleanup.set(Str::new("Beaches")));
+    g.starting("Terraria.ID.GenPassNameID.Gems", || g.gen_pass_name_id.gems.set(Str::new("Gems")));
+    g.starting("Terraria.ID.GenPassNameID.GravitatingSandCleanup", || g.gen_pass_name_id.gravitating_sand_cleanup.set(Str::new("Gravitating Sand")));
+    g.starting("Terraria.ID.GenPassNameID.OceanCaves", || g.gen_pass_name_id.ocean_caves.set(Str::new("Create Ocean Caves")));
+    g.starting("Terraria.ID.GenPassNameID.Shimmer", || g.gen_pass_name_id.shimmer.set(Str::new("Shimmer")));
+    g.starting("Terraria.ID.GenPassNameID.DirtWallCleanup", || g.gen_pass_name_id.dirt_wall_cleanup.set(Str::new("Clean Up Dirt")));
+    g.starting("Terraria.ID.GenPassNameID.Pyramids", || g.gen_pass_name_id.pyramids.set(Str::new("Pyramids")));
+    g.starting("Terraria.ID.GenPassNameID.DirtRockWallRunner", || g.gen_pass_name_id.dirt_rock_wall_runner.set(Str::new("Dirt Rock Wall Runner")));
+    g.starting("Terraria.ID.GenPassNameID.LivingTrees", || g.gen_pass_name_id.living_trees.set(Str::new("Living Trees")));
+    g.starting("Terraria.ID.GenPassNameID.LivingTreeWalls", || g.gen_pass_name_id.living_tree_walls.set(Str::new("Wood Tree Walls")));
+    g.starting("Terraria.ID.GenPassNameID.DemonAndCrimsonAltars", || g.gen_pass_name_id.demon_and_crimson_altars.set(Str::new("Altars")));
+    g.starting("Terraria.ID.GenPassNameID.SurfaceWaterInJungle", || g.gen_pass_name_id.surface_water_in_jungle.set(Str::new("Wet Jungle")));
+    g.starting("Terraria.ID.GenPassNameID.LihzahrdTemple", || g.gen_pass_name_id.lihzahrd_temple.set(Str::new("Jungle Temple")));
+    g.starting("Terraria.ID.GenPassNameID.Beehives", || g.gen_pass_name_id.beehives.set(Str::new("Hives")));
+    g.starting("Terraria.ID.GenPassNameID.JungleShrines", || g.gen_pass_name_id.jungle_shrines.set(Str::new("Jungle Chests")));
+    g.starting("Terraria.ID.GenPassNameID.SettleLiquids", || g.gen_pass_name_id.settle_liquids.set(Str::new("Settle Liquids")));
+    g.starting("Terraria.ID.GenPassNameID.RemoveSurfaceWaterAboveSand", || {
+        g.gen_pass_name_id.remove_surface_water_above_sand.set(Str::new("Remove Water From Sand"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.Oasis", || g.gen_pass_name_id.oasis.set(Str::new("Oasis")));
+    g.starting("Terraria.ID.GenPassNameID.ShellPilesMarblePilesAndSpikePits", || {
+        g.gen_pass_name_id.shell_piles_marble_piles_and_spike_pits.set(Str::new("Shell Piles"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.SmoothWorld", || g.gen_pass_name_id.smooth_world.set(Str::new("Smooth World")));
+    g.starting("Terraria.ID.GenPassNameID.Waterfalls", || g.gen_pass_name_id.waterfalls.set(Str::new("Waterfalls")));
+    g.starting("Terraria.ID.GenPassNameID.FragileIceOverIceBiomeWater", || g.gen_pass_name_id.fragile_ice_over_ice_biome_water.set(Str::new("Ice")));
+    g.starting("Terraria.ID.GenPassNameID.CaveWallVariety", || g.gen_pass_name_id.cave_wall_variety.set(Str::new("Wall Variety")));
+    g.starting("Terraria.ID.GenPassNameID.LifeCrystals", || g.gen_pass_name_id.life_crystals.set(Str::new("Life Crystals")));
+    g.starting("Terraria.ID.GenPassNameID.Statues", || g.gen_pass_name_id.statues.set(Str::new("Statues")));
+    g.starting("Terraria.ID.GenPassNameID.UndergroundHousesAndBuriedChests", || {
+        g.gen_pass_name_id.underground_houses_and_buried_chests.set(Str::new("Buried Chests"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.SurfaceChests", || g.gen_pass_name_id.surface_chests.set(Str::new("Surface Chests")));
+    g.starting("Terraria.ID.GenPassNameID.ChestsInJungleShrines", || g.gen_pass_name_id.chests_in_jungle_shrines.set(Str::new("Jungle Chests Placement")));
+    g.starting("Terraria.ID.GenPassNameID.UnderwaterChests", || g.gen_pass_name_id.underwater_chests.set(Str::new("Water Chests")));
+    g.starting("Terraria.ID.GenPassNameID.SpiderCaves", || g.gen_pass_name_id.spider_caves.set(Str::new("Spider Caves")));
+    g.starting("Terraria.ID.GenPassNameID.GemCaves", || g.gen_pass_name_id.gem_caves.set(Str::new("Gem Caves")));
+    g.starting("Terraria.ID.GenPassNameID.MossAndMossCaves", || g.gen_pass_name_id.moss_and_moss_caves.set(Str::new("Moss")));
+    g.starting("Terraria.ID.GenPassNameID.LihzahrdTemplePart2", || g.gen_pass_name_id.lihzahrd_temple_part2.set(Str::new("Temple")));
+    g.starting("Terraria.ID.GenPassNameID.CaveWallsInEnclosedSpaces", || g.gen_pass_name_id.cave_walls_in_enclosed_spaces.set(Str::new("Cave Walls")));
+    g.starting("Terraria.ID.GenPassNameID.UndergroundJungleTrees", || g.gen_pass_name_id.underground_jungle_trees.set(Str::new("Jungle Trees")));
+    g.starting("Terraria.ID.GenPassNameID.FloatingIslandHouses", || g.gen_pass_name_id.floating_island_houses.set(Str::new("Floating Island Houses")));
+    g.starting("Terraria.ID.GenPassNameID.QuickCleanup", || g.gen_pass_name_id.quick_cleanup.set(Str::new("Quick Cleanup")));
+    g.starting("Terraria.ID.GenPassNameID.PotsGraveyardsAndBoulderPiles", || g.gen_pass_name_id.pots_graveyards_and_boulder_piles.set(Str::new("Pots")));
+    g.starting("Terraria.ID.GenPassNameID.Hellforges", || g.gen_pass_name_id.hellforges.set(Str::new("Hellforge")));
+    g.starting("Terraria.ID.GenPassNameID.SpreadingGrassOnSurfaceSunflowersEvilsOnSurfaceAndLavaCleanup", || {
+        g.gen_pass_name_id.spreading_grass_on_surface_sunflowers_evils_on_surface_and_lava_cleanup.set(Str::new("Spreading Grass"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.SurfaceOreAndStone", || g.gen_pass_name_id.surface_ore_and_stone.set(Str::new("Surface Ore and Stone")));
+    g.starting("Terraria.ID.GenPassNameID.FallenLogsAndWaterFeatures", || g.gen_pass_name_id.fallen_logs_and_water_features.set(Str::new("Place Fallen Log")));
+    g.starting("Terraria.ID.GenPassNameID.Traps", || g.gen_pass_name_id.traps.set(Str::new("Traps")));
+    g.starting("Terraria.ID.GenPassNameID.Piles", || g.gen_pass_name_id.piles.set(Str::new("Piles")));
+    g.starting("Terraria.ID.GenPassNameID.SpawnPoint", || g.gen_pass_name_id.spawn_point.set(Str::new("Spawn Point")));
+    g.starting("Terraria.ID.GenPassNameID.SurfaceDirtWallsToGrassWalls", || g.gen_pass_name_id.surface_dirt_walls_to_grass_walls.set(Str::new("Grass Wall")));
+    g.starting("Terraria.ID.GenPassNameID.SpawnStarterNPCs", || g.gen_pass_name_id.spawn_starter_np_cs.set(Str::new("Guide")));
+    g.starting("Terraria.ID.GenPassNameID.SunflowersPart2", || g.gen_pass_name_id.sunflowers_part2.set(Str::new("Sunflowers")));
+    g.starting("Terraria.ID.GenPassNameID.Trees", || g.gen_pass_name_id.trees.set(Str::new("Planting Trees")));
+    g.starting("Terraria.ID.GenPassNameID.AlchemyHerbs", || g.gen_pass_name_id.alchemy_herbs.set(Str::new("Herbs")));
+    g.starting("Terraria.ID.GenPassNameID.DyePlants", || g.gen_pass_name_id.dye_plants.set(Str::new("Dye Plants")));
+    g.starting("Terraria.ID.GenPassNameID.WebsInSpiderCavesAndHoneyPlusSpeleothemsInBeehives", || {
+        g.gen_pass_name_id.webs_in_spider_caves_and_honey_plus_speleothems_in_beehives.set(Str::new("Webs And Honey"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.GrassPlantsEvilPlantsAndPumpkinsOnSurface", || {
+        g.gen_pass_name_id.grass_plants_evil_plants_and_pumpkins_on_surface.set(Str::new("Weeds"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.GlowingMushroomPlantsUndergroundAndJunglePlants", || {
+        g.gen_pass_name_id.glowing_mushroom_plants_underground_and_jungle_plants.set(Str::new("Glowing Mushrooms and Jungle Plants"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.JunglePlantsPart2", || g.gen_pass_name_id.jungle_plants_part2.set(Str::new("Jungle Plants")));
+    g.starting("Terraria.ID.GenPassNameID.Vines", || g.gen_pass_name_id.vines.set(Str::new("Vines")));
+    g.starting("Terraria.ID.GenPassNameID.Flowers", || g.gen_pass_name_id.flowers.set(Str::new("Flowers")));
+    g.starting("Terraria.ID.GenPassNameID.Mushrooms", || g.gen_pass_name_id.mushrooms.set(Str::new("Mushrooms")));
+    g.starting("Terraria.ID.GenPassNameID.ExposedGemsInIceBiome", || g.gen_pass_name_id.exposed_gems_in_ice_biome.set(Str::new("Gems In Ice Biome")));
+    g.starting("Terraria.ID.GenPassNameID.ExposedGemsUnderground", || g.gen_pass_name_id.exposed_gems_underground.set(Str::new("Random Gems")));
+    g.starting("Terraria.ID.GenPassNameID.LongMoss", || g.gen_pass_name_id.long_moss.set(Str::new("Moss Grass")));
+    g.starting("Terraria.ID.GenPassNameID.DirtWallsIntoMudWallsInJungleAndJungleMinMax", || {
+        g.gen_pass_name_id.dirt_walls_into_mud_walls_in_jungle_and_jungle_min_max.set(Str::new("Muds Walls In Jungle"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.BeeLarvaInBeehives", || g.gen_pass_name_id.bee_larva_in_beehives.set(Str::new("Larva")));
+    g.starting("Terraria.ID.GenPassNameID.SettleLiquidsPart2AndNotTheBees", || {
+        g.gen_pass_name_id.settle_liquids_part2_and_not_the_bees.set(Str::new("Settle Liquids Again"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.CactusPalmTreesAndCoral", || {
+        g.gen_pass_name_id.cactus_palm_trees_and_coral.set(Str::new("Cactus, Palm Trees, & Coral"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.TileCleanup", || g.gen_pass_name_id.tile_cleanup.set(Str::new("Tile Cleanup")));
+    g.starting("Terraria.ID.GenPassNameID.LihzahrdAltar", || g.gen_pass_name_id.lihzahrd_altar.set(Str::new("Lihzahrd Altars")));
+    g.starting("Terraria.ID.GenPassNameID.MicroBiomes", || g.gen_pass_name_id.micro_biomes.set(Str::new("Micro Biomes")));
+    g.starting("Terraria.ID.GenPassNameID.LilypadsCattailsBambooAndSeaweed", || {
+        g.gen_pass_name_id.lilypads_cattails_bamboo_and_seaweed.set(Str::new("Water Plants"))
+    });
+    g.starting("Terraria.ID.GenPassNameID.SpeleothemsAndGemTrees", || g.gen_pass_name_id.speleothems_and_gem_trees.set(Str::new("Stalac")));
+    g.starting("Terraria.ID.GenPassNameID.BrokenTrapCleanup", || g.gen_pass_name_id.broken_trap_cleanup.set(Str::new("Remove Broken Traps")));
+    g.starting("Terraria.ID.GenPassNameID.FinalCleanup", || g.gen_pass_name_id.final_cleanup.set(Str::new("Final Cleanup")));
+}

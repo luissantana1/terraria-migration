@@ -61,3 +61,304 @@ impl Statics {
         f("Terraria.GameContent.TreePaintSystemData.WoodSnow", &self.wood_snow);
     }
 }
+
+/// What `Terraria.GameContent.TreePaintSystemData` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.TreePaintSystemData") {
+        return;
+    }
+    g.starting("Terraria.GameContent.TreePaintSystemData.DefaultNoSpecialGroups", || {
+        g.tree_paint_system_data.default_no_special_groups.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(false);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.DefaultNoSpecialGroups_ForWalls", || {
+        g.tree_paint_system_data.default_no_special_groups_for_walls.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(false);
+            o_.use_wall_shader_hacks.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.DefaultDirt", || {
+        g.tree_paint_system_data.default_dirt.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.03f32);
+            o_.special_group_maximum_hue_value.set(0.08f32);
+            o_.special_group_minimum_saturation_value.set(0.38f32);
+            o_.special_group_maximum_saturation_value.set(0.53f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.CullMud", || {
+        g.tree_paint_system_data.cull_mud.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.hue_test_offset.set(0.5f32);
+            o_.special_group_minimal_hue_value.set(0.42f32);
+            o_.special_group_maximum_hue_value.set(0.55f32);
+            o_.special_group_minimum_saturation_value.set(0.2f32);
+            o_.special_group_maximum_saturation_value.set(0.27f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.WoodPurity", || {
+        g.tree_paint_system_data.wood_purity.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.16666667f32);
+            o_.special_group_maximum_hue_value.set(0.8333333f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.WoodCorruption", || {
+        g.tree_paint_system_data.wood_corruption.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.5f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.27f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.WoodJungle", || {
+        g.tree_paint_system_data.wood_jungle.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.16666667f32);
+            o_.special_group_maximum_hue_value.set(0.8333333f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.WoodHallow", || {
+        g.tree_paint_system_data.wood_hallow.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(0.34f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.WoodSnow", || {
+        g.tree_paint_system_data.wood_snow.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(0.06944445f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.WoodCrimson", || {
+        g.tree_paint_system_data.wood_crimson.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.33333334f32);
+            o_.special_group_maximum_hue_value.set(0.6666667f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.WoodJungleUnderground", || {
+        g.tree_paint_system_data.wood_jungle_underground.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.16666667f32);
+            o_.special_group_maximum_hue_value.set(0.8333333f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.WoodGlowingMushroom", || {
+        g.tree_paint_system_data.wood_glowing_mushroom.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.5f32);
+            o_.special_group_maximum_hue_value.set(0.8333333f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.VanityCherry", || {
+        g.tree_paint_system_data.vanity_cherry.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.8333333f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.VanityYellowWillow", || {
+        g.tree_paint_system_data.vanity_yellow_willow.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(0.025f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.TreeAsh", || {
+        g.tree_paint_system_data.tree_ash.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(0.025f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.GemTreeRuby", || {
+        g.tree_paint_system_data.gem_tree_ruby.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(0.0027777778f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.GemTreeAmber", || {
+        g.tree_paint_system_data.gem_tree_amber.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(0.0027777778f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.GemTreeSapphire", || {
+        g.tree_paint_system_data.gem_tree_sapphire.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(0.0027777778f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.GemTreeEmerald", || {
+        g.tree_paint_system_data.gem_tree_emerald.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(0.0027777778f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.GemTreeAmethyst", || {
+        g.tree_paint_system_data.gem_tree_amethyst.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(0.0027777778f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.GemTreeTopaz", || {
+        g.tree_paint_system_data.gem_tree_topaz.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(0.0027777778f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.GemTreeDiamond", || {
+        g.tree_paint_system_data.gem_tree_diamond.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(0.0027777778f32);
+            o_.invert_special_group_result.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.PalmTreePurity", || {
+        g.tree_paint_system_data.palm_tree_purity.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.15277778f32);
+            o_.special_group_maximum_hue_value.set(0.25f32);
+            o_.special_group_minimum_saturation_value.set(0.88f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.PalmTreeCorruption", || {
+        g.tree_paint_system_data.palm_tree_corruption.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.0f32);
+            o_.special_group_maximum_hue_value.set(1.0f32);
+            o_.special_group_minimum_saturation_value.set(0.4f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.PalmTreeCrimson", || {
+        g.tree_paint_system_data.palm_tree_crimson.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.hue_test_offset.set(0.5f32);
+            o_.special_group_minimal_hue_value.set(0.33333334f32);
+            o_.special_group_maximum_hue_value.set(0.5277778f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.TreePaintSystemData.PalmTreeHallow", || {
+        g.tree_paint_system_data.palm_tree_hallow.set({
+            let mut o_ = Ref::new(tree_painting_settings::Object::default());
+            o_.use_special_groups.set(true);
+            o_.special_group_minimal_hue_value.set(0.5f32);
+            o_.special_group_maximum_hue_value.set(0.6111111f32);
+            o_.special_group_minimum_saturation_value.set(0.0f32);
+            o_.special_group_maximum_saturation_value.set(1.0f32);
+            o_
+        })
+    });
+}

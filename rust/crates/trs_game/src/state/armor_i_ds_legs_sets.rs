@@ -17,3 +17,27 @@ impl Statics {
         f("Terraria.ID.ArmorIDs+Legs+Sets.MannequinIncompatible", &self.mannequin_incompatible);
     }
 }
+
+/// What `Terraria.ID.ArmorIDs+Legs+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.ArmorIDs+Legs+Sets") {
+        return;
+    }
+    armor_i_ds_legs::class_start(g);
+    g.starting("Terraria.ID.ArmorIDs+Legs+Sets.Factory", || g.armor_i_ds_legs_sets.factory.set(set_factory::new(g, g.armor_i_ds_legs.count.get())));
+    g.starting("Terraria.ID.ArmorIDs+Legs+Sets.MannequinIncompatible", || g.armor_i_ds_legs_sets.mannequin_incompatible.set(List::<i32>::new()));
+    g.starting("Terraria.ID.ArmorIDs+Legs+Sets.IncompatibleWithFrogLeg", || {
+        g.armor_i_ds_legs_sets.incompatible_with_frog_leg.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.armor_i_ds_legs_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![106i32, 143i32, 217i32, 222i32, 226i32, 228i32, 138i32]),
+        ))
+    });
+    g.starting("Terraria.ID.ArmorIDs+Legs+Sets.DoesNotSupportSittingDraw", || {
+        g.armor_i_ds_legs_sets.does_not_support_sitting_draw.set(set_factory::create_bool_set_i32s(
+            g,
+            &g.armor_i_ds_legs_sets.factory.get(),
+            Arr::<i32>::from_vec(vec![195i32]),
+        ))
+    });
+}

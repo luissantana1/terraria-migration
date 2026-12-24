@@ -11,3 +11,31 @@ impl Statics {
         f("Terraria.IO.WorldFileData.MAX_USER_SEED_TEXT_LENGTH", &self.max_user_seed_text_length);
     }
 }
+
+/// What `Terraria.IO.WorldFileData` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.IO.WorldFileData") {
+        return;
+    }
+    g.starting("Terraria.IO.WorldFileData.MAX_USER_SEED_TEXT_LENGTH", || g.world_file_data.max_user_seed_text_length.set(40i32));
+}
+
+/// `IO.WorldFileData..ctor` (WorldFileData.cs:323).
+pub fn init<'a>(g: &'a Gen, this: &Ref<file_data::Object>) {
+    file_data::init_string(g, this, Str::new("World"));
+}
+
+/// `IO.WorldFileData..ctor` (WorldFileData.cs:323).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<file_data::Object> {
+    let o_ = {
+        let o_ = Ref::new(file_data::Object::default());
+        o_.kind.set(file_data::KIND_WORLD_FILE_DATA);
+        o_.world_file_data_seed_text.set(Str::new(""));
+        o_.world_file_data_load_status.set(g.status_id.ok.get());
+        o_.world_file_data_has_corruption.set(true);
+        o_
+    };
+    init(g, &o_);
+    o_
+}

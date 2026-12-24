@@ -13,3 +13,11 @@ impl Statics {
         f("Terraria.GameContent.UI.WiresUI+Settings.ToolMode", &self.tool_mode);
     }
 }
+
+/// What `Terraria.GameContent.UI.WiresUI+Settings` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.UI.WiresUI+Settings") {
+        return;
+    }
+    g.starting("Terraria.GameContent.UI.WiresUI+Settings.ToolMode", || g.wires_ui_settings.tool_mode.set(1i32));
+}

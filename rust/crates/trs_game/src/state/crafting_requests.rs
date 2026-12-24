@@ -11,3 +11,13 @@ impl Statics {
         f("Terraria.GameContent.CraftingRequests._pendingCrafts", &self.pending_crafts);
     }
 }
+
+/// What `Terraria.GameContent.CraftingRequests` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.CraftingRequests") {
+        return;
+    }
+    g.starting("Terraria.GameContent.CraftingRequests._pendingCrafts", || {
+        g.crafting_requests.pending_crafts.set(Queue::<crafting_requests_remote_craft_request::Struct>::new())
+    });
+}

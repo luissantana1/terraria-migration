@@ -13,3 +13,20 @@ impl Statics {
         f("Terraria.ID.TorchID+Sets.IsABiomeTorch", &self.is_a_biome_torch);
     }
 }
+
+/// What `Terraria.ID.TorchID+Sets` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.ID.TorchID+Sets") {
+        return;
+    }
+    torch_id::class_start(g);
+    g.starting("Terraria.ID.TorchID+Sets.Factory", || g.torch_id_sets.factory.set(set_factory::new(g, (g.torch_id.count.get() as i32))));
+    g.starting("Terraria.ID.TorchID+Sets.IsABiomeTorch", || {
+        g.torch_id_sets.is_a_biome_torch.set(set_factory::create_bool_set_bool_i32s(
+            g,
+            &g.torch_id_sets.factory.get(),
+            false,
+            Arr::<i32>::from_vec(vec![0i32, 18i32, 19i32, 20i32, 21i32, 23i32, 13i32, 7i32, 9i32, 22i32, 16i32]),
+        ))
+    });
+}

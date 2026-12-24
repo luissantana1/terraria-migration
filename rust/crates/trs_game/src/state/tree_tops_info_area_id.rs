@@ -11,3 +11,11 @@ impl Statics {
         f("Terraria.GameContent.TreeTopsInfo+AreaId.Count", &self.count);
     }
 }
+
+/// What `Terraria.GameContent.TreeTopsInfo+AreaId` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.TreeTopsInfo+AreaId") {
+        return;
+    }
+    g.starting("Terraria.GameContent.TreeTopsInfo+AreaId.Count", || g.tree_tops_info_area_id.count.set(13i32));
+}

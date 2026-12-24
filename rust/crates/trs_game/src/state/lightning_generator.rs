@@ -6,6 +6,7 @@ use super::*;
 pub struct Object {
     pub fork_generation_threshold_angle_fraction: Var<f32>,
     pub fork_length_multiplier: Var<f32>,
+    pub fork_progress_range: Var<float_range::Struct>,
     pub fork_reflect_angle_multiplier: Var<f32>,
     pub fork_rotation_strength_multiplier: Var<f32>,
     pub fork_step_size_multiplier: Var<f32>,
@@ -25,6 +26,7 @@ impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
         f("ForkGenerationThresholdAngleFraction", &self.fork_generation_threshold_angle_fraction);
         f("ForkLengthMultiplier", &self.fork_length_multiplier);
+        f("ForkProgressRange", &self.fork_progress_range);
         f("ForkReflectAngleMultiplier", &self.fork_reflect_angle_multiplier);
         f("ForkRotationStrengthMultiplier", &self.fork_rotation_strength_multiplier);
         f("ForkStepSizeMultiplier", &self.fork_step_size_multiplier);
@@ -53,4 +55,67 @@ impl Statics {
         f("Terraria.GameContent.LightningGenerator.LightningStrikeWeapon", &self.lightning_strike_weapon);
         f("Terraria.GameContent.LightningGenerator.StormLightning", &self.storm_lightning);
     }
+}
+
+/// What `Terraria.GameContent.LightningGenerator` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.LightningGenerator") {
+        return;
+    }
+    g.starting("Terraria.GameContent.LightningGenerator.StormLightning", || {
+        g.lightning_generator.storm_lightning.set({
+            let mut o_ = {
+                let o_ = Ref::new(lightning_generator::Object::default());
+                o_.source_rotation_limit.set(0.34906587f32);
+                o_.length.set(1000.0f32);
+                o_
+            };
+            o_.source_rotation_limit.set(0.34906587f32);
+            o_.length.set(1000.0f32);
+            o_.rotation_strength.set(0.9f32);
+            o_.step_size.set(8i32);
+            o_.layers.set(4i32);
+            o_.layer_strength_factor.set(1.5f32);
+            o_.perpendicular_deviation_factor.set(5.0f32);
+            o_.reduce_randomness_after.set(0.8f32);
+            o_.fork_generation_threshold_angle_fraction.set(0.65f32);
+            o_.fork_reflect_angle_multiplier.set(0.4f32);
+            o_.fork_rotation_strength_multiplier.set(0.9f32);
+            o_.fork_step_size_multiplier.set(0.8f32);
+            o_.fork_length_multiplier.set(0.8f32);
+            o_.max_forks_per_bolt.set(2i32);
+            o_.max_fork_depth.set(2i32);
+            o_.fork_progress_range.set(float_range::new(g, 0.3f32, 0.8f32));
+            o_.solid_tile_collision.set(true);
+            o_
+        })
+    });
+    g.starting("Terraria.GameContent.LightningGenerator.LightningStrikeWeapon", || {
+        g.lightning_generator.lightning_strike_weapon.set({
+            let mut o_ = {
+                let o_ = Ref::new(lightning_generator::Object::default());
+                o_.source_rotation_limit.set(0.34906587f32);
+                o_.length.set(1000.0f32);
+                o_
+            };
+            o_.source_rotation_limit.set(0.08726647f32);
+            o_.length.set(750.0f32);
+            o_.rotation_strength.set(0.9f32);
+            o_.step_size.set(8i32);
+            o_.layers.set(4i32);
+            o_.layer_strength_factor.set(1.5f32);
+            o_.perpendicular_deviation_factor.set(5.0f32);
+            o_.reduce_randomness_after.set(0.8f32);
+            o_.fork_generation_threshold_angle_fraction.set(0.65f32);
+            o_.fork_reflect_angle_multiplier.set(0.4f32);
+            o_.fork_rotation_strength_multiplier.set(0.9f32);
+            o_.fork_step_size_multiplier.set(0.8f32);
+            o_.fork_length_multiplier.set(0.8f32);
+            o_.max_forks_per_bolt.set(2i32);
+            o_.max_fork_depth.set(2i32);
+            o_.fork_progress_range.set(float_range::new(g, 0.3f32, 0.8f32));
+            o_.solid_tile_collision.set(false);
+            o_
+        })
+    });
 }

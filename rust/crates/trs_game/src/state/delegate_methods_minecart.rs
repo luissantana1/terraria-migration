@@ -13,3 +13,10 @@ impl Statics {
         f("Terraria.DelegateMethods+Minecart.rotationOrigin", &self.rotation_origin);
     }
 }
+
+/// What `Terraria.DelegateMethods+Minecart` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.DelegateMethods+Minecart") {
+        return;
+    }
+}

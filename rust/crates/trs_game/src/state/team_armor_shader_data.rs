@@ -11,3 +11,10 @@ impl Statics {
         f("Terraria.GameContent.Dyes.TeamArmorShaderData.isInitialized", &self.is_initialized);
     }
 }
+
+/// What `Terraria.GameContent.Dyes.TeamArmorShaderData` does when it is first used.
+pub fn class_start<'a>(g: &'a Gen) {
+    if !g.first_use("Terraria.GameContent.Dyes.TeamArmorShaderData") {
+        return;
+    }
+}
