@@ -12,6 +12,14 @@ pub struct Vector2D {
 struct_val!(Vector2D { x = "X", y = "Y" });
 
 impl Vector2D {
+    /// The upper bound first, then the lower one.
+    pub fn clamp_vector2_d_vector2_d_vector2_d(a: Self, min: Self, max: Self) -> Self {
+        let clamp = |v: f64, lo: f64, hi: f64| {
+            let v = if v > hi { hi } else { v };
+            if v < lo { lo } else { v }
+        };
+        Vector2D { x: clamp(a.x, min.x, max.x), y: clamp(a.y, min.y, max.y) }
+    }
     #[inline(always)]
     pub fn op_unary_negation(a: Self) -> Self {
         Vector2D { x: -a.x, y: -a.y }
@@ -116,6 +124,14 @@ pub struct Vector2 {
 struct_val!(Vector2 { x = "X", y = "Y" });
 
 impl Vector2 {
+    #[inline(always)]
+    pub fn op_unary_negation(a: Self) -> Self {
+        Vector2 { x: -a.x, y: -a.y }
+    }
+    #[inline(always)]
+    pub fn op_inequality(a: Self, b: Self) -> bool {
+        a != b
+    }
     pub fn unit_y() -> Self {
         Vector2 { x: 0.0, y: 1.0 }
     }
@@ -364,5 +380,21 @@ pub mod math_helper {
     pub fn clamp(v: f32, min: f32, max: f32) -> f32 {
         let v = if v > max { max } else { v };
         if v < min { min } else { v }
+    }
+}
+
+/// `Microsoft.Xna.Framework.Vector4`: a place and a speed together.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct Vector4 {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub w: f32,
+}
+struct_val!(Vector4 { x = "X", y = "Y", z = "Z", w = "W" });
+
+impl Vector4 {
+    pub fn new_vector2_f32_f32(v: Vector2, z: f32, w: f32) -> Self {
+        Vector4 { x: v.x, y: v.y, z, w }
     }
 }

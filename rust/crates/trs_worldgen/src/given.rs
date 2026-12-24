@@ -1,8 +1,8 @@
 //! Questions the generator's code asks the running game, answered for a world that is being made. The translator's table `Given` names them.
 
-use crate::generated::statics::Gen;
+use crate::generated::{statics::Gen, world_gen};
 use crate::rt::{Ref, Str, Var};
-use crate::vals::Rectangle;
+use crate::vals::{Point, Rectangle};
 
 /// `Main.ShouldShowInvisibleBlocksAndWalls`: whether the player at the screen sees echo-coated blocks (an accessory or the Echo Monolith). It
 /// decides how a wall joins its neighbours on screen. Nobody is in the world yet, so the answer is no.
@@ -105,6 +105,37 @@ pub fn new_npc(g: &Gen, x: i32, y: i32, kind: i32) -> i32 {
 
 pub fn townsperson(g: &Gen, slot: i32) -> Ref<Townsperson> {
     g.townsfolk.get(slot)
+}
+
+/// `WorldGen.TownNPCPositionsCleanup`: everyone but the Old Man moves out of the ground, and along when the spawn point has moved.
+pub fn town_npc_positions_cleanup(g: &Gen, original: Point) {
+    let spawn = Point::new(g.main.spawn_tile_x.get(), g.main.spawn_tile_y.get());
+    let moved = original != spawn;
+    let boxes = g.npc_boxes.get();
+    for i in 0..g.townsfolk.count() {
+        let (who, b) = (townsperson(g, i), boxes.at(i as usize).get());
+        if b.width == 0 || who.kind.get() == 37 {
+            continue;
+        }
+        // Their place is always a whole pixel, so `Bottom` is too.
+        let mut p = Point::new((b.x + b.width / 2) >> 4, (b.y + b.height) >> 4);
+        if !world_gen::in_world_i32_i32_i32(g, p.x, p.y, 2) {
+            continue;
+        }
+        if moved {
+            p = Point::new(spawn.x + p.x - original.x, spawn.y);
+            who.home_tile_x.set(spawn.x);
+            who.home_tile_y.set(spawn.y);
+        }
+        let (mut empty, mut floor) = (true, false);
+        world_gen::scan3_by3(g, p.x, p.y, &mut empty, &mut floor);
+        if !empty {
+            p = world_gen::get_adjusted_floor_position(g, p.x, p.y);
+        }
+        if !empty || moved {
+            boxes.at(i as usize).set(Rectangle::new(p.x * 16 + 8 - b.width / 2, p.y * 16 - b.height, b.width, b.height));
+        }
+    }
 }
 
 /// `Collision.EmptyTile`: no tile there, and no NPC in the way (the starting townsfolk stand in the world while later passes build). Nobody plays yet.
@@ -231,6 +262,37 @@ mod tests {
         twin.next_i32(name_count("BunnyNames_White"));
         assert_eq!((bunny, townsperson(&g, bunny).town_npc_variation_index.get()), (1, twin.next_i32(6)));
         assert_eq!(g.npc_boxes.get().at(1).get().height, 20);
+    }
+
+    #[test]
+    fn people_come_out_of_the_ground_and_follow_the_spawn_point() {
+        let g = world("");
+        g.main.spawn_tile_x.set(100);
+        g.main.spawn_tile_y.set(100);
+        new_npc(&g, 100 * 16 + 8, 100 * 16, 37);
+        new_npc(&g, 102 * 16 + 8, 100 * 16, 22);
+        let at = |i: usize| g.npc_boxes.get().at(i).get();
+        let before = (at(0), at(1));
+        town_npc_positions_cleanup(&g, Point::new(100, 100));
+        assert_eq!((at(0), at(1)), before);
+        g.main.spawn_tile_x.set(300);
+        town_npc_positions_cleanup(&g, Point::new(100, 100));
+        assert_eq!((at(0), at(1).x), (before.0, before.1.x + 200 * 16));
+        assert_eq!(townsperson(&g, 1).home_tile_x.get(), 300);
+    }
+
+    #[test]
+    fn a_held_tile_and_a_copied_item_are_what_they_were() {
+        let g = world("");
+        let t = crate::tile::HeldTile::new(g.grid.at(7, 8));
+        t.tile(&g).type_.set(5);
+        assert_eq!(g.grid.at(7, 8).type_.get(), 5);
+        assert!(crate::tile::HeldTile::default().tile(&g).is_null());
+        let item = Ref::new(crate::generated::item::Object::default());
+        item.stack.set(3);
+        let copy = item.copy();
+        item.stack.set(4);
+        assert_eq!((copy.stack.get(), item.stack.get()), (3, 4));
     }
 
     #[test]

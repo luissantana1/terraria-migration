@@ -16,6 +16,435 @@ impl Statics {
     }
 }
 
+/// `GameContent.ExtraSpawnPointManager.GenerateExtraSpawns` (ExtraSpawnPointManager.cs:91).
+pub fn generate_extra_spawns<'a>(g: &'a Gen) {
+    extra_spawn_point_manager::generate_extra_spawns_setup(g);
+    let mut spawn_type: i32 = g.extra_spawn_point_manager.settings.get().spawn_type;
+    if ((spawn_type == 0i32) || (spawn_type != 1i32)) {
+        g.extra_spawn_point_manager.extra_spawn_points.set(Arr::<Point>::new(0i32));
+        return;
+    }
+    g.extra_spawn_point_manager.extra_spawn_points.set(Arr::<Point>::new((g.player_team_id.count.get() as i32)));
+    g.extra_spawn_point_manager.extra_spawn_points.get().at((0i32) as usize).set(Point::new(g.main.spawn_tile_x.get(), g.main.spawn_tile_y.get()));
+    let mut list: List<Point> = List::<Point>::new();
+    {
+        let mut i: i32 = 1i32;
+        while (i < (g.player_team_id.count.get() as i32)) {
+            extra_spawn_point_manager::generate_extra_spawns_try_find_spawn_randomly(
+                g,
+                list.clone(),
+                extra_spawn_point_manager::generate_extra_spawns_get_fallback_spawn(g, i, (g.player_team_id.count.get() as i32)),
+            );
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 1i32;
+        while (j < (g.player_team_id.count.get() as i32)) {
+            let mut point: Point = list.get(g.rand.next_i32(list.count()));
+            unsafe { g.extra_spawn_point_manager.extra_spawn_points.r() }.at((j) as usize).set(point);
+            list.remove(&point);
+            j += 1;
+        }
+    }
+}
+
+/// `GameContent.ExtraSpawnPointManager.GenerateExtraSpawns_GetFallbackSpawn` (ExtraSpawnPointManager.cs:319).
+pub fn generate_extra_spawns_get_fallback_spawn<'a>(g: &'a Gen, mut iteration: i32, mut iteration_max: i32) -> Point {
+    if g.extra_spawn_point_manager.settings.get().skyblock {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { g.extra_spawn_point_manager.list_of_landmasses.r() }.count()) {
+                let mut landmass_data: landmass_data::Struct = unsafe { g.extra_spawn_point_manager.list_of_landmasses.r() }.get(i);
+                if (landmass_data.extra_data == iteration) {
+                    return utils::to_point_vector2(g, landmass_data::get_top(g, &mut landmass_data));
+                }
+                i += 1;
+            }
+        }
+    }
+    let mut num: f32 =
+        extra_spawn_point_manager::generate_extra_spawns_world_percentile_avoid_world_spawn_if_needed(g, ((iteration as f32) / (iteration_max as f32)));
+    let mut num2: i32 = i32_f64((((g.main.max_tiles_x.get() as f32) * num) as f64));
+    let mut num3: i32 = 0i32;
+    let mut num4: i32 = 50i32;
+    let mut max_y: i32 = i32_f64(g.main.world_surface.get());
+    if !g.extra_spawn_point_manager.settings.get().surface {
+        num4 = i32_f64((((g.main.max_tiles_y.get() as f32) * 0.5f32) as f64));
+        max_y = (main::get_underworld_layer(g) - 50i32);
+    }
+    if g.extra_spawn_point_manager.settings.get().round_landmass {
+        if g.extra_spawn_point_manager.settings.get().surface {
+            num4 = 50i32;
+            max_y = i32_f64(g.main.world_surface.get());
+        } else {
+            num4 = (i32_f64(g.main.world_surface.get()) + 100i32);
+            max_y = (main::get_underworld_layer(g) - 50i32);
+        }
+    }
+    if g.extra_spawn_point_manager.settings.get().remix {
+        num4 =
+            i32_f64((math_helper::lerp((g.gen_vars.remix_surface_layer_low.get() as f32), (g.gen_vars.remix_mushroom_layer_high.get() as f32), 0.5f32) as f64));
+        max_y = (g.gen_vars.remix_mushroom_layer_high.get() - 50i32);
+    }
+    num3 = num4;
+    let mut tile: TileRef<'a> = g.grid.at(num2, num3);
+    let mut flag: bool =
+        (!tile::active(g, tile) || (!unsafe { g.main.tile_dungeon.r() }.at((tile.type_.get() as i32) as usize).get() && ((tile.type_.get() as i32) != 226i32)));
+    'l2: while !flag {
+        num3 -= 1;
+        tile = g.grid.at(num2, num3);
+        flag = (!tile::active(g, tile)
+            || (!unsafe { g.main.tile_dungeon.r() }.at((tile.type_.get() as i32) as usize).get() && ((tile.type_.get() as i32) != 226i32)));
+        if (num3 <= 50i32) {
+            break 'l2;
+        }
+    }
+    num3 = extra_spawn_point_manager::generate_extra_spawns_iterate_down_to_floor(g, num2, num3, max_y);
+    return Point::new(num2, num3);
+}
+
+/// `GameContent.ExtraSpawnPointManager.GenerateExtraSpawns_IterateDownToFloor` (ExtraSpawnPointManager.cs:391).
+#[inline]
+pub fn generate_extra_spawns_iterate_down_to_floor<'a>(g: &'a Gen, mut spawn_x: i32, mut spawn_y: i32, mut max_y: i32) -> i32 {
+    if (spawn_y > (g.main.max_tiles_y.get() - 5i32)) {
+        spawn_y = (g.main.max_tiles_y.get() - 5i32);
+    } else if (spawn_y < 5i32) {
+        spawn_y = 5i32;
+    }
+    if (max_y <= spawn_y) {
+        return spawn_y;
+    }
+    let mut extra_liquid: bool = g.extra_spawn_point_manager.settings.get().extra_liquid;
+    {
+        let mut i: i32 = spawn_y;
+        while ((i < max_y) && (i < g.main.max_tiles_y.get())) {
+            let mut tile: TileRef<'a> = g.grid.at(spawn_x, i);
+            if (((tile::active(g, tile) && (extra_liquid || ((tile.liquid.get() as i32) <= 0i32)))
+                && (((tile.type_.get() as i32) < 0i32) || unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()))
+                && (!g.extra_spawn_point_manager.settings.get().remix || (((tile.type_.get() as i32) != 195i32) && ((tile.type_.get() as i32) != 474i32))))
+            {
+                return i;
+            }
+            i += 1;
+        }
+    }
+    return spawn_y;
+}
+
+/// `GameContent.ExtraSpawnPointManager.GenerateExtraSpawns_Setup` (ExtraSpawnPointManager.cs:40).
+pub fn generate_extra_spawns_setup<'a>(g: &'a Gen) {
+    if g.extra_spawn_point_manager.settings.get().skyblock {
+        g.extra_spawn_point_manager.list_of_landmasses.get().clear();
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { g.gen_vars.landmass_data.r() }.count()) {
+                let mut item: landmass_data::Struct = unsafe { g.gen_vars.landmass_data.r() }.get(i);
+                if ((item.data_type == 1i32) && (item.style == 13i32)) {
+                    g.extra_spawn_point_manager.list_of_landmasses.get().add(item);
+                }
+                i += 1;
+            }
+        }
+    } else if g.extra_spawn_point_manager.settings.get().round_landmass {
+        g.extra_spawn_point_manager.list_of_landmasses.get().clear();
+        {
+            let mut j: i32 = 0i32;
+            while (j < unsafe { g.gen_vars.landmass_data.r() }.count()) {
+                let mut item2: landmass_data::Struct = unsafe { g.gen_vars.landmass_data.r() }.get(j);
+                if ((item2.data_type == 0i32)
+                    && !(utils::distance_vector2_vector2(
+                        g,
+                        item2.position,
+                        Vector2::new_f32_f32((g.main.spawn_tile_x.get() as f32), (g.main.spawn_tile_y.get() as f32)),
+                    ) < 300.0f32))
+                {
+                    g.extra_spawn_point_manager.list_of_landmasses.get().add(item2);
+                }
+                j += 1;
+            }
+        }
+    } else {
+        if !g.extra_spawn_point_manager.settings.get().extra_liquid {
+            return;
+        }
+        g.extra_spawn_point_manager.list_of_landmasses.get().clear();
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.gen_vars.landmass_data.r() }.count()) {
+                let mut item3: landmass_data::Struct = unsafe { g.gen_vars.landmass_data.r() }.get(k);
+                if ((item3.data_type == 2i32)
+                    && !(utils::distance_vector2_vector2(
+                        g,
+                        item3.position,
+                        Vector2::new_f32_f32((g.main.spawn_tile_x.get() as f32), (g.main.spawn_tile_y.get() as f32)),
+                    ) < 300.0f32))
+                {
+                    g.extra_spawn_point_manager.list_of_landmasses.get().add(item3);
+                }
+                k += 1;
+            }
+        }
+    }
+}
+
+/// `GameContent.ExtraSpawnPointManager.GenerateExtraSpawns_TryFindSpawnAt` (ExtraSpawnPointManager.cs:203).
+pub fn generate_extra_spawns_try_find_spawn_at<'a>(g: &'a Gen, mut spawn_points: List<Point>, spawn_x: &mut i32, spawn_y: &mut i32, mut max_y: i32) -> bool {
+    (*spawn_y) = extra_spawn_point_manager::generate_extra_spawns_iterate_down_to_floor(g, (*spawn_x), (*spawn_y), max_y);
+    if (g.extra_spawn_point_manager.settings.get().remix && g.extra_spawn_point_manager.settings.get().skyblock) {
+        (*spawn_y) = ((*spawn_y) - 2i32);
+        (*spawn_x) = ((*spawn_x) - 10i32);
+        (*spawn_x) = ((*spawn_x) + g.rand.next_i32(21i32));
+        return true;
+    }
+    let mut num: i32 = 50i32;
+    if g.extra_spawn_point_manager.settings.get().skyblock {
+        num = 15i32;
+    }
+    if g.extra_spawn_point_manager.settings.get().extra_liquid {
+        num = 30i32;
+    }
+    let mut can_spawn: bool = false;
+    let mut teleport_start_x: i32 = math::max_i32(0i32, ((*spawn_x) - num));
+    let mut teleport_range_x: i32 = num;
+    let mut teleport_start_y: i32 = math::max_i32(0i32, ((*spawn_y) - num));
+    let mut teleport_range_y: i32 = num;
+    let mut tiles_to_avoid_for_spawn_team_based_spawns: Arr<i32> = world_gen::get_tiles_to_avoid_for_spawn_team_based_spawns(g);
+    let mut tiles_to_avoid_range: i32 = 50i32;
+    let mut maximum_fall_distance_from_orignal_point: i32 = 100i32;
+    let mut specialized_conditions: Fun<dyn for<'x> Fn(&'x Gen, i32, i32, TileRef<'x>, TileRef<'x>, TileRef<'x>) -> bool> = {
+        let spawn_points = spawn_points.clone();
+        Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32, mut tile: TileRef<'_>, mut left_tile: TileRef<'_>, mut right_tile: TileRef<'_>| -> bool {
+            if ((((((tile.type_.get() as i32) == 135i32) || ((tile.type_.get() as i32) == 48i32)) || ((tile.type_.get() as i32) == 232i32))
+                || ((tile.type_.get() as i32) == 750i32))
+                || unsafe { g.tile_id_sets.boulders.r() }.at((tile.type_.get() as i32) as usize).get())
+            {
+                return false;
+            }
+            if (tile::active(g, left_tile)
+                && ((((((left_tile.type_.get() as i32) == 135i32) || ((left_tile.type_.get() as i32) == 48i32))
+                    || ((left_tile.type_.get() as i32) == 232i32))
+                    || ((left_tile.type_.get() as i32) == 750i32))
+                    || unsafe { g.tile_id_sets.boulders.r() }.at((left_tile.type_.get() as i32) as usize).get()))
+            {
+                return false;
+            }
+            if (tile::active(g, right_tile)
+                && ((((((right_tile.type_.get() as i32) == 135i32) || ((right_tile.type_.get() as i32) == 48i32))
+                    || ((right_tile.type_.get() as i32) == 232i32))
+                    || ((right_tile.type_.get() as i32) == 750i32))
+                    || unsafe { g.tile_id_sets.boulders.r() }.at((right_tile.type_.get() as i32) as usize).get()))
+            {
+                return false;
+            }
+            if (unsafe { g.main.tile_dungeon.r() }.at((tile.type_.get() as i32) as usize).get() || ((tile.type_.get() as i32) == 226i32)) {
+                return false;
+            }
+            if ((tile::half_brick(g, tile) || tile::top_slope(g, tile))
+                && ((((left_tile.liquid.get() as i32) > 0i32) && tile::lava(g, left_tile))
+                    || (((right_tile.liquid.get() as i32) > 0i32) && tile::lava(g, right_tile))))
+            {
+                return false;
+            }
+            let mut point: Point = Point::new(x, y);
+            let mut num2: i32 = 250i32;
+            if (g.extra_spawn_point_manager.settings.get().extra_liquid && ((tile.type_.get() as i32) == 379i32)) {
+                return false;
+            }
+            if (g.extra_spawn_point_manager.settings.get().skyblock && ((tile.type_.get() as i32) != 0i32)) {
+                return false;
+            }
+            if g.extra_spawn_point_manager.settings.get().remix {
+                if (world_gen::get_world_size(g) == 0i32) {
+                    num2 = 150i32;
+                }
+                if (!g.extra_spawn_point_manager.settings.get().skyblock
+                    && ((y < g.gen_vars.remix_surface_layer_low.get()) || (y > g.gen_vars.remix_mushroom_layer_high.get())))
+                {
+                    return false;
+                }
+                if (g.extra_spawn_point_manager.settings.get().skyblock && (y < main::get_underworld_layer(g))) {
+                    return false;
+                }
+            }
+            if (g.extra_spawn_point_manager.settings.get().round_landmass && (world_gen::get_world_size(g) == 0i32)) {
+                num2 = 150i32;
+            }
+            {
+                let mut i: i32 = 0i32;
+                while (i < spawn_points.count()) {
+                    let mut point2: Point = spawn_points.get(i);
+                    let mut num3: i32 = math::abs_i32((point2.x - point.x));
+                    let mut num4: i32 = math::abs_i32((point2.y - point.y));
+                    if ((num3 < num2) && (num4 < num2)) {
+                        return false;
+                    }
+                    i += 1;
+                }
+            }
+            return true;
+        }))
+    };
+    let mut vector: Vector2 =
+        utils::check_for_good_teleportation_spot(g, &mut can_spawn, teleport_start_x, teleport_range_x, teleport_start_y, teleport_range_y, {
+            let mut o_ = Ref::new(utils_random_teleportation_attempt_settings::Object::default());
+            o_.teleportee_size.set(Vector2::new_f32_f32(20.0f32, 42.0f32));
+            o_.teleportee_velocity.set(Vector2::zero());
+            o_.teleportee_gravity_direction.set(1.0f32);
+            o_.avoid_lava.set(true);
+            o_.avoid_any_liquid.set(true);
+            o_.avoid_hurt_tiles.set(true);
+            o_.avoid_walls.set(true);
+            o_.mostly_solid_floor.set(true);
+            o_.strict_range.set(true);
+            o_.maximum_fall_distance_from_orignal_point.set(maximum_fall_distance_from_orignal_point);
+            o_.attempts_before_giving_up.set(250i32);
+            o_.tiles_to_avoid.set(tiles_to_avoid_for_spawn_team_based_spawns.clone());
+            o_.tiles_to_avoid_range.set(tiles_to_avoid_range);
+            o_.specialized_conditions.set(specialized_conditions.clone());
+            o_
+        });
+    if can_spawn {
+        (*spawn_x) = i32_f64(((vector.x / 16.0f32) as f64));
+        (*spawn_y) = i32_f64(((vector.y / 16.0f32) as f64));
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.ExtraSpawnPointManager.GenerateExtraSpawns_TryFindSpawnRandomly` (ExtraSpawnPointManager.cs:115).
+pub fn generate_extra_spawns_try_find_spawn_randomly<'a>(g: &'a Gen, mut spawn_points: List<Point>, mut fallback_spawn: Point) -> bool {
+    let mut num: i32 = 500i32;
+    let mut num2: i32 = 60i32;
+    let mut num3: i32 = 60i32;
+    let mut flag: bool = true;
+    let mut item: landmass_data::Struct = Default::default();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut num4: i32 = 0i32;
+            let mut spawn_y: i32 = num3;
+            let mut num5: i32 = math::max_i32((num3 + 10i32), i32_f64(g.main.world_surface.get()));
+            num4 = (if !flag {
+                g.rand.next_i32_i32((g.main.max_tiles_x.get() / 2i32), (g.main.max_tiles_x.get() - num2))
+            } else {
+                g.rand.next_i32_i32(num2, (g.main.max_tiles_x.get() / 2i32))
+            });
+            if !g.extra_spawn_point_manager.settings.get().surface {
+                num5 = (main::get_underworld_layer(g) - 50i32);
+                spawn_y = g.rand.next_i32_i32((i32_f64(g.main.world_surface.get()) + 200i32), num5);
+            }
+            if g.extra_spawn_point_manager.settings.get().remix {
+                num5 = g.gen_vars.remix_mushroom_layer_high.get();
+                spawn_y = (g.gen_vars.remix_surface_layer_low.get() + 50i32);
+            }
+            if g.extra_spawn_point_manager.settings.get().skyblock {
+                let mut landmass_data: landmass_data::Struct = Default::default();
+                let mut num6: i32 = 500i32;
+                'l2: while (num6 > 0i32) {
+                    num6 -= 1;
+                    if (unsafe { g.extra_spawn_point_manager.list_of_landmasses.r() }.count() <= 0i32) {
+                        break 'l2;
+                    }
+                    landmass_data = g
+                        .extra_spawn_point_manager
+                        .list_of_landmasses
+                        .get()
+                        .get(g.rand.next_i32(unsafe { g.extra_spawn_point_manager.list_of_landmasses.r() }.count()));
+                    if ((!g.extra_spawn_point_manager.settings.get().surface || !((landmass_data.position.y as f64) > g.main.world_surface.get()))
+                        && (!g.extra_spawn_point_manager.settings.get().remix || ((landmass_data.data_type == 1i32) && (landmass_data.style == 13i32))))
+                    {
+                        break 'l2;
+                    }
+                }
+                num4 = i32_f64(
+                    (math_helper::clamp(landmass_data::get_top(g, &mut landmass_data).x, (num2 as f32), ((g.main.max_tiles_x.get() - num2) as f32)) as f64),
+                );
+                spawn_y = i32_f64(
+                    (math_helper::clamp(landmass_data::get_top(g, &mut landmass_data).y, (num3 as f32), ((g.main.max_tiles_y.get() - num3) as f32)) as f64),
+                );
+                num5 = i32_f64(
+                    (math_helper::clamp(((spawn_y + landmass_data.radius_or_half_size) as f32), (num3 as f32), ((g.main.max_tiles_y.get() - num3) as f32))
+                        as f64),
+                );
+                item = landmass_data;
+            } else if (g.extra_spawn_point_manager.settings.get().round_landmass || g.extra_spawn_point_manager.settings.get().extra_liquid) {
+                let mut landmass_data2: landmass_data::Struct = Default::default();
+                let mut vector: Vector2 = Vector2::zero();
+                let mut num7: i32 = 500i32;
+                'l3: while (num7 > 0i32) {
+                    num7 -= 1;
+                    if (unsafe { g.extra_spawn_point_manager.list_of_landmasses.r() }.count() <= 0i32) {
+                        break 'l3;
+                    }
+                    landmass_data2 = g
+                        .extra_spawn_point_manager
+                        .list_of_landmasses
+                        .get()
+                        .get(g.rand.next_i32(unsafe { g.extra_spawn_point_manager.list_of_landmasses.r() }.count()));
+                    vector = landmass_data2.position;
+                    if g.extra_spawn_point_manager.settings.get().round_landmass {
+                        vector = landmass_data::get_top(g, &mut landmass_data2);
+                    }
+                    if ((((!g.extra_spawn_point_manager.settings.get().surface || !((vector.y as f64) > g.main.world_surface.get()))
+                        && (!g.extra_spawn_point_manager.settings.get().remix
+                            || (!(vector.y < (g.gen_vars.remix_surface_layer_low.get() as f32))
+                                && !(vector.y > (g.gen_vars.remix_mushroom_layer_high.get() as f32)))))
+                        && ((!g.extra_spawn_point_manager.settings.get().round_landmass || (num7 <= 250i32)) || (landmass_data2.radius_or_half_size >= 40i32)))
+                        && ((!g.extra_spawn_point_manager.settings.get().extra_liquid || (num7 <= 250i32)) || (landmass_data2.radius_or_half_size >= 10i32)))
+                    {
+                        break 'l3;
+                    }
+                }
+                num4 = i32_f64((math_helper::clamp(vector.x, (num2 as f32), ((g.main.max_tiles_x.get() - num2) as f32)) as f64));
+                spawn_y = i32_f64((math_helper::clamp(vector.y, (num3 as f32), ((g.main.max_tiles_y.get() - num3) as f32)) as f64));
+                num5 = (g.main.max_tiles_y.get() - num3);
+                item = landmass_data2;
+            }
+            flag = !flag;
+            if extra_spawn_point_manager::generate_extra_spawns_try_find_spawn_at(g, spawn_points.clone(), &mut num4, &mut spawn_y, num5) {
+                spawn_points.add(Point::new(num4, spawn_y));
+                if !(item == Default::default()) {
+                    g.extra_spawn_point_manager.list_of_landmasses.get().remove(&item);
+                }
+                return true;
+            }
+            i += 1;
+        }
+    }
+    spawn_points.add(fallback_spawn);
+    return false;
+}
+
+/// `GameContent.ExtraSpawnPointManager.GenerateExtraSpawns_WorldPercentileAvoidWorldSpawnIfNeeded` (ExtraSpawnPointManager.cs:377).
+#[inline]
+pub fn generate_extra_spawns_world_percentile_avoid_world_spawn_if_needed<'a>(g: &'a Gen, mut current_percentile: f32) -> f32 {
+    if (g.extra_spawn_point_manager.settings.get().surface || g.extra_spawn_point_manager.settings.get().remix) {
+        let mut num: f32 = 0.1f32;
+        if (current_percentile < 0.5f32) {
+            return utils::remap_f32_f32_f32_f32_f32_bool(g, current_percentile, 0.0f32, 0.5f32, 0.0f32, (0.5f32 - num), true);
+        }
+        return utils::remap_f32_f32_f32_f32_f32_bool(g, current_percentile, 0.5f32, 1.0f32, (0.5f32 + num), 1.0f32, true);
+    }
+    return current_percentile;
+}
+
+/// `GameContent.ExtraSpawnPointManager.PrepareExtraSpawns` (ExtraSpawnPointManager.cs:417).
+#[inline]
+pub fn prepare_extra_spawns<'a>(g: &'a Gen) {
+    extra_spawn_point_manager::generate_extra_spawns_setup(g);
+    {
+        let mut i: i32 = 1i32;
+        while (i < unsafe { g.extra_spawn_point_manager.extra_spawn_points.r() }.len()) {
+            let mut point: Point = unsafe { g.extra_spawn_point_manager.extra_spawn_points.r() }.at((i) as usize).get();
+            if (((point.y as f64) >= g.main.world_surface.get()) && (point.y < main::get_underworld_layer(g))) {
+                world_gen::do_additional_changes_around_spawn_if_needed(g, point.x, point.y);
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.ExtraSpawnPointManager.ResetExtraSpawns` (ExtraSpawnPointManager.cs:84).
 #[inline]
 pub fn reset_extra_spawns<'a>(g: &'a Gen) {

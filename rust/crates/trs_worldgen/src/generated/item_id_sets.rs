@@ -5,11 +5,13 @@ use super::*;
 #[derive(Default)]
 pub struct Statics {
     pub derived_placement_details: Var<Arr<placement_details::Struct>>,
+    pub error_world_chest_swap_immunity: Var<Arr<bool>>,
     pub is_a_material: Var<Arr<bool>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Terraria.ID.ItemID+Sets.DerivedPlacementDetails", &self.derived_placement_details);
+        f("Terraria.ID.ItemID+Sets.ErrorWorldChestSwapImmunity", &self.error_world_chest_swap_immunity);
         f("Terraria.ID.ItemID+Sets.IsAMaterial", &self.is_a_material);
     }
 }

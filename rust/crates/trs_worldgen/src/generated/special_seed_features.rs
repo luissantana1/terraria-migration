@@ -49,6 +49,12 @@ pub fn get_rainbow_sand_and_black_sand_walls<'a>(g: &'a Gen) -> bool {
     return main::get_only_shimmer_ocean_worlds(g);
 }
 
+/// `GameContent.SpecialSeedFeatures.get_ShimmerSpawnHalfOfWorld` (SpecialSeedFeatures.cs:91).
+#[inline]
+pub fn get_shimmer_spawn_half_of_world<'a>(g: &'a Gen) -> bool {
+    return main::get_only_shimmer_ocean_worlds(g);
+}
+
 /// `GameContent.SpecialSeedFeatures.get_ShouldDropExtraWood` (SpecialSeedFeatures.cs:19).
 #[inline]
 pub fn get_should_drop_extra_wood<'a>(g: &'a Gen) -> bool {

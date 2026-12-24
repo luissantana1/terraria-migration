@@ -9,22 +9,30 @@ pub const KIND_DUNGEON_SHAPES_HOURGLASS_ROOM: u16 = 2;
 pub const KIND_DUNGEON_SHAPES_MOUND_ROOM: u16 = 3;
 /// `Terraria.GameContent.Generation.Dungeon.DungeonShapes+QuadCircleRoom`.
 pub const KIND_DUNGEON_SHAPES_QUAD_CIRCLE_ROOM: u16 = 4;
+/// `Terraria.GameContent.Generation.ShapeBranch`.
+pub const KIND_SHAPE_BRANCH: u16 = 5;
 /// `Terraria.GameContent.Generation.ShapeFloodFill`.
-pub const KIND_SHAPE_FLOOD_FILL: u16 = 5;
+pub const KIND_SHAPE_FLOOD_FILL: u16 = 6;
+/// `Terraria.GameContent.Generation.ShapeRoot`.
+pub const KIND_SHAPE_ROOT: u16 = 7;
+/// `Terraria.GameContent.Generation.ShapeRunner`.
+pub const KIND_SHAPE_RUNNER: u16 = 8;
 /// `Terraria.WorldBuilding.ModShapes+All`.
-pub const KIND_MOD_SHAPES_ALL: u16 = 6;
+pub const KIND_MOD_SHAPES_ALL: u16 = 9;
 /// `Terraria.WorldBuilding.ModShapes+InnerOutline`.
-pub const KIND_MOD_SHAPES_INNER_OUTLINE: u16 = 7;
+pub const KIND_MOD_SHAPES_INNER_OUTLINE: u16 = 10;
 /// `Terraria.WorldBuilding.ModShapes+OuterOutline`.
-pub const KIND_MOD_SHAPES_OUTER_OUTLINE: u16 = 8;
+pub const KIND_MOD_SHAPES_OUTER_OUTLINE: u16 = 11;
 /// `Terraria.WorldBuilding.Shapes+Circle`.
-pub const KIND_SHAPES_CIRCLE: u16 = 9;
+pub const KIND_SHAPES_CIRCLE: u16 = 12;
+/// `Terraria.WorldBuilding.Shapes+Mound`.
+pub const KIND_SHAPES_MOUND: u16 = 13;
 /// `Terraria.WorldBuilding.Shapes+Rectangle`.
-pub const KIND_SHAPES_RECTANGLE: u16 = 10;
+pub const KIND_SHAPES_RECTANGLE: u16 = 14;
 /// `Terraria.WorldBuilding.Shapes+Slime`.
-pub const KIND_SHAPES_SLIME: u16 = 11;
+pub const KIND_SHAPES_SLIME: u16 = 15;
 /// `Terraria.WorldBuilding.Shapes+Tail`.
-pub const KIND_SHAPES_TAIL: u16 = 12;
+pub const KIND_SHAPES_TAIL: u16 = 16;
 /// `Terraria.WorldBuilding.GenShape` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
@@ -45,9 +53,20 @@ pub struct Object {
     pub mod_shapes_outer_outline_use_interior: Var<bool>,
     pub output_data: Var<Ref<shape_data::Object>>,
     pub quit_on_fail: Var<bool>,
+    pub shape_branch_end_points: Var<List<Point>>,
+    pub shape_branch_offset: Var<Point>,
     pub shape_flood_fill_maximum_actions: Var<i32>,
+    pub shape_root_angle: Var<f64>,
+    pub shape_root_distance: Var<f64>,
+    pub shape_root_ending_size: Var<f64>,
+    pub shape_root_starting_size: Var<f64>,
+    pub shape_runner_start_strength: Var<f64>,
+    pub shape_runner_start_velocity: Var<Vector2D>,
+    pub shape_runner_steps: Var<i32>,
     pub shapes_circle_horizontal_radius: Var<i32>,
     pub shapes_circle_vertical_radius: Var<i32>,
+    pub shapes_mound_half_width: Var<i32>,
+    pub shapes_mound_height: Var<i32>,
     pub shapes_rectangle_area: Var<Rectangle>,
     pub shapes_slime_radius: Var<i32>,
     pub shapes_slime_x_scale: Var<f64>,
@@ -98,14 +117,47 @@ impl crate::check::Fields for Object {
         }
         f("_outputData", &self.output_data);
         f("_quitOnFail", &self.quit_on_fail);
+        if matches!(self.kind.get(), KIND_SHAPE_BRANCH) {
+            f("_endPoints", &self.shape_branch_end_points);
+        }
+        if matches!(self.kind.get(), KIND_SHAPE_BRANCH) {
+            f("_offset", &self.shape_branch_offset);
+        }
         if matches!(self.kind.get(), KIND_SHAPE_FLOOD_FILL) {
             f("_maximumActions", &self.shape_flood_fill_maximum_actions);
+        }
+        if matches!(self.kind.get(), KIND_SHAPE_ROOT) {
+            f("_angle", &self.shape_root_angle);
+        }
+        if matches!(self.kind.get(), KIND_SHAPE_ROOT) {
+            f("_distance", &self.shape_root_distance);
+        }
+        if matches!(self.kind.get(), KIND_SHAPE_ROOT) {
+            f("_endingSize", &self.shape_root_ending_size);
+        }
+        if matches!(self.kind.get(), KIND_SHAPE_ROOT) {
+            f("_startingSize", &self.shape_root_starting_size);
+        }
+        if matches!(self.kind.get(), KIND_SHAPE_RUNNER) {
+            f("_startStrength", &self.shape_runner_start_strength);
+        }
+        if matches!(self.kind.get(), KIND_SHAPE_RUNNER) {
+            f("_startVelocity", &self.shape_runner_start_velocity);
+        }
+        if matches!(self.kind.get(), KIND_SHAPE_RUNNER) {
+            f("_steps", &self.shape_runner_steps);
         }
         if matches!(self.kind.get(), KIND_SHAPES_CIRCLE) {
             f("_horizontalRadius", &self.shapes_circle_horizontal_radius);
         }
         if matches!(self.kind.get(), KIND_SHAPES_CIRCLE) {
             f("_verticalRadius", &self.shapes_circle_vertical_radius);
+        }
+        if matches!(self.kind.get(), KIND_SHAPES_MOUND) {
+            f("_halfWidth", &self.shapes_mound_half_width);
+        }
+        if matches!(self.kind.get(), KIND_SHAPES_MOUND) {
+            f("_height", &self.shapes_mound_height);
         }
         if matches!(self.kind.get(), KIND_SHAPES_RECTANGLE) {
             f("_area", &self.shapes_rectangle_area);
@@ -132,17 +184,28 @@ impl crate::check::Fields for Object {
             "Terraria.GameContent.Generation.Dungeon.DungeonShapes+HourglassRoom" => KIND_DUNGEON_SHAPES_HOURGLASS_ROOM,
             "Terraria.GameContent.Generation.Dungeon.DungeonShapes+MoundRoom" => KIND_DUNGEON_SHAPES_MOUND_ROOM,
             "Terraria.GameContent.Generation.Dungeon.DungeonShapes+QuadCircleRoom" => KIND_DUNGEON_SHAPES_QUAD_CIRCLE_ROOM,
+            "Terraria.GameContent.Generation.ShapeBranch" => KIND_SHAPE_BRANCH,
             "Terraria.GameContent.Generation.ShapeFloodFill" => KIND_SHAPE_FLOOD_FILL,
+            "Terraria.GameContent.Generation.ShapeRoot" => KIND_SHAPE_ROOT,
+            "Terraria.GameContent.Generation.ShapeRunner" => KIND_SHAPE_RUNNER,
             "Terraria.WorldBuilding.ModShapes+All" => KIND_MOD_SHAPES_ALL,
             "Terraria.WorldBuilding.ModShapes+InnerOutline" => KIND_MOD_SHAPES_INNER_OUTLINE,
             "Terraria.WorldBuilding.ModShapes+OuterOutline" => KIND_MOD_SHAPES_OUTER_OUTLINE,
             "Terraria.WorldBuilding.Shapes+Circle" => KIND_SHAPES_CIRCLE,
+            "Terraria.WorldBuilding.Shapes+Mound" => KIND_SHAPES_MOUND,
             "Terraria.WorldBuilding.Shapes+Rectangle" => KIND_SHAPES_RECTANGLE,
             "Terraria.WorldBuilding.Shapes+Slime" => KIND_SHAPES_SLIME,
             "Terraria.WorldBuilding.Shapes+Tail" => KIND_SHAPES_TAIL,
             _ => 0,
         });
     }
+}
+
+/// `WorldBuilding.GenShape.Output` (GenShape.cs:22).
+#[inline]
+pub fn output<'a>(g: &'a Gen, this: &Ref<gen_shape::Object>, mut output_data: Ref<shape_data::Object>) -> Ref<gen_shape::Object> {
+    this.output_data.set(output_data.clone());
+    return this.clone();
 }
 
 /// `WorldBuilding.GenShape.UnitApply` (GenShape.cs:13).
@@ -159,11 +222,15 @@ pub fn v_perform<'a>(g: &'a Gen, this: &Ref<gen_shape::Object>, origin: Point, a
     match this.kind.get() {
         gen_shape::KIND_SHAPE_FLOOD_FILL => shape_flood_fill::perform(g, this, origin, action),
         gen_shape::KIND_MOD_SHAPES_OUTER_OUTLINE => mod_shapes_outer_outline::perform(g, this, origin, action),
+        gen_shape::KIND_SHAPES_RECTANGLE => shapes_rectangle::perform(g, this, origin, action),
         gen_shape::KIND_SHAPES_CIRCLE => shapes_circle::perform(g, this, origin, action),
+        gen_shape::KIND_SHAPES_SLIME => shapes_slime::perform(g, this, origin, action),
+        gen_shape::KIND_SHAPES_MOUND => shapes_mound::perform(g, this, origin, action),
         gen_shape::KIND_MOD_SHAPES_INNER_OUTLINE => mod_shapes_inner_outline::perform(g, this, origin, action),
         gen_shape::KIND_MOD_SHAPES_ALL => mod_shapes_all::perform(g, this, origin, action),
-        gen_shape::KIND_SHAPES_SLIME => shapes_slime::perform(g, this, origin, action),
-        gen_shape::KIND_SHAPES_RECTANGLE => shapes_rectangle::perform(g, this, origin, action),
+        gen_shape::KIND_SHAPE_RUNNER => shape_runner::perform(g, this, origin, action),
+        gen_shape::KIND_SHAPE_BRANCH => shape_branch::perform(g, this, origin, action),
+        gen_shape::KIND_SHAPE_ROOT => shape_root::perform(g, this, origin, action),
         gen_shape::KIND_SHAPES_TAIL => shapes_tail::perform(g, this, origin, action),
         gen_shape::KIND_DUNGEON_SHAPES_CIRCLE_ROOM => dungeon_shapes_circle_room::perform(g, this, origin, action),
         gen_shape::KIND_DUNGEON_SHAPES_MOUND_ROOM => dungeon_shapes_mound_room::perform(g, this, origin, action),

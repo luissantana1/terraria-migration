@@ -647,6 +647,19 @@ impl<K: Clone + Eq + std::hash::Hash, V: Clone + Default> Map<K, V> {
     }
 }
 
+/// `KeyValuePair<K, V>`: an entry a walk through a dictionary gives.
+#[derive(Clone, Default, PartialEq)]
+pub struct KeyValue<K, V> {
+    pub key: K,
+    pub value: V,
+}
+impl<K: Clone + Eq + std::hash::Hash, V: Clone + Default> Map<K, V> {
+    /// The entries a `foreach` sees. None of the generator's loops changes the dictionary it walks (in C# that throws).
+    pub fn to_list(&self) -> List<KeyValue<K, V>> {
+        List::from_vec(self.to_vec().into_iter().map(|(key, value)| KeyValue { key, value }).collect())
+    }
+}
+
 /// `HashSet<T>`. Like a dictionary without values: a walk goes through the slots, and a new element takes the slot freed last.
 pub struct Set<T>(Map<T, ()>);
 
@@ -1010,6 +1023,16 @@ mod query_tests {
         let l = List::from_vec(vec![4, -2, 9]);
         assert_eq!((l.min_i32(|x| x), l.max_i32(|x| x + 1)), (-2, 10));
         assert!(std::panic::catch_unwind(|| List::<i32>::new().min_i32(|x| x)).is_err());
+    }
+
+    #[test]
+    fn a_walk_through_a_dictionary_takes_the_freed_slot_first() {
+        let m = Map::new();
+        (1..=3).for_each(|k| m.add(k, k * 10));
+        m.remove(&2);
+        m.add(9, 90);
+        m.set(1, 11);
+        assert_eq!(m.to_list().select(|e| (e.key, e.value)).to_vec(), [(1, 11), (9, 90), (3, 30)]);
     }
 
     #[test]

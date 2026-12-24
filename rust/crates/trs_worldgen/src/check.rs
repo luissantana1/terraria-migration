@@ -115,6 +115,10 @@ impl<'a> Checker<'a> {
             match (&State::decode(old), &*self.state.object(*id)) {
                 (Object::Class(name, a), Object::Class(_, b)) => {
                     for ((f, a), (_, b)) in a.iter().zip(b) {
+                        // The sound and the tooltip text of an item follow from its kind; the client looks them up.
+                        if name == "Terraria.Item" && matches!(f.as_str(), "UseSound" | "ToolTip") {
+                            continue;
+                        }
                         if a != b && !(self.pairs.contains_key(id) && self.fields.get(name).is_some_and(|k| k.contains(f))) && name != "Terraria.Utilities.UnifiedRandom" {
                             self.differences.push(format!("{name}.{f} (object {id}): vanilla changed it from {a:?} to {b:?}, the native state does not have it"));
                         }
@@ -544,4 +548,14 @@ impl<T: Val> Field for BaseSize<'_, T> {
 impl Field for BaseVersion {
     fn load(&self, _: &Value, _: &mut Loader) {}
     fn check(&self, _: &Value, _: &mut Checker, _: &str) {}
+}
+
+/// Only objects a pass makes for itself hold a tile, never the state.
+impl Val for crate::tile::HeldTile {
+    fn load(v: &Value, _: &mut Loader) -> Self {
+        panic!("{v:?}: an object of the state holds a tile")
+    }
+    fn check(&self, _: &Value, c: &mut Checker, path: &str) {
+        c.differ(path, "a tile", "an object of the state".to_string())
+    }
 }

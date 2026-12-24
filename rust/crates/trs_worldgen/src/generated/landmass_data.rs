@@ -11,3 +11,9 @@ pub struct Struct {
     pub extra_data: i32,
 }
 crate::struct_val!(Struct { data_type = "DataType", position = "Position", radius_or_half_size = "RadiusOrHalfSize", style = "Style", extra_data = "ExtraData" });
+
+/// `WorldBuilding.LandmassData.get_Top` (LandmassData.cs:19).
+#[inline]
+pub fn get_top<'a>(g: &'a Gen, this: &mut landmass_data::Struct) -> Vector2 {
+    return Vector2::op_subtraction(this.position, Vector2::new_f32_f32(0.0f32, (this.radius_or_half_size as f32)));
+}

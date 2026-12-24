@@ -673,6 +673,12 @@ pub fn wire3_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut wire3: bool) {
     }
 }
 
+/// `Tile.wire4` (Tile.cs:439).
+#[inline]
+pub fn wire4<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    return (((this.b_tile_header.get() as i32) & 128i32) == 128i32);
+}
+
 /// `Tile.wire4` (Tile.cs:444).
 #[inline]
 pub fn wire4_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut wire4: bool) {

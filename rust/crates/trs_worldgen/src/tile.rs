@@ -91,6 +91,22 @@ impl Deref for TileRef<'_> {
     }
 }
 
+/// A tile in a field of an object. Objects have no lifetime, so it is given back only together with the generator that owns the tile.
+#[derive(Clone, Copy, Default)]
+pub struct HeldTile(Option<std::ptr::NonNull<Tile>>);
+
+impl HeldTile {
+    pub fn new(t: TileRef<'_>) -> Self {
+        HeldTile(t.0.map(Into::into))
+    }
+    #[inline(always)]
+    pub fn tile(self, _: &crate::generated::statics::Gen) -> TileRef<'_> {
+        // SAFETY: tiles are in the grid or in `LooseTiles`; both keep them in place as long as the generator lives. The objects of one generator
+        // never meet another one.
+        TileRef(self.0.map(|t| unsafe { t.as_ref() }))
+    }
+}
+
 /// Tiles outside the world (`new Tile()` in a local variable). They live as long as the generator.
 #[derive(Default)]
 pub struct LooseTiles(std::cell::UnsafeCell<Vec<Box<Tile>>>);

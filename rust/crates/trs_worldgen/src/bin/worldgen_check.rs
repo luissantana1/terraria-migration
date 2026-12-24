@@ -10,6 +10,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use trs_worldgen::check::{check_tiles, Checker, Loader};
 use trs_worldgen::given;
+use trs_worldgen::rt::Ref;
 use trs_worldgen::dump::{Object, State, Value};
 use trs_worldgen::generated::{passes, statics::{Gen, FACTS}};
 use trs_worldgen::probe;
@@ -78,18 +79,8 @@ fn check() -> i32 {
                 run_pass(&g, &Pass { name: name.clone(), weight: *weight, enabled: true, run }, seed);
                 chain = Some((g, passed + 1));
             } else if passed > 0 {
-                let mut c = Checker::new(&s);
-                check_tiles(&g.grid, &s, &mut c.differences);
-                g.visit(&mut |n, var| var.check(&s.static_field(n).unwrap(), &mut c, n));
-                println!("{} the native start and {passed} passes in a row, until {name}", if c.differences.is_empty() { "same     " } else { "DIFFERENT" });
-                c.differences.iter().take(12).for_each(|d| println!("    {d}"));
-                *(if c.differences.is_empty() { &mut good } else { &mut bad }) += 1;
-                if list[..i].iter().any(|p| p.2 == "Guide") {
-                    let d = check_people(dir, &g);
-                    println!("{} the {} people of the new world", if d.is_empty() { "same     " } else { "DIFFERENT" }, g.townsfolk.count());
-                    d.iter().for_each(|d| println!("    {d}"));
-                    *(if d.is_empty() { &mut good } else { &mut bad }) += 1;
-                }
+                let (same, different) = check_chain(dir, &s, &g, &format!("the native start and {passed} passes in a row, until {name}"), list[..i].iter().any(|p| p.2 == "Guide"));
+                (good, bad) = (good + same, bad + different);
             }
         }
         let run = passes::native(name).or_else(|| probe::native(name)).filter(|_| only.is_empty() || only.contains(name));
@@ -108,6 +99,15 @@ fn check() -> i32 {
             }
             let mut l = Loader::new(&s);
             g.visit(&mut |n, var| var.load(&s.static_field(n).unwrap(), &mut l));
+            // The state has only the places of the people; who they are comes from people.txt.
+            for line in std::fs::read_to_string(dir.join("people.txt")).unwrap_or_default().lines().filter(|l| l.starts_with("person")) {
+                let p: Vec<&str> = line.split('\t').collect();
+                if g.npc_boxes.get().at(p[1].parse().unwrap()).get().width > 0 {
+                    let who = given::Townsperson::default();
+                    who.kind.set(p[2].parse().unwrap());
+                    g.townsfolk.add(Ref::new(who));
+                }
+            }
             let mut r = run_pass(&g, &Pass { name: name.clone(), weight: *weight, enabled: true, run }, seed);
             match spoil.as_str() {
                 "tile" => g.grid.at(s.width / 2, s.height / 2).wall.set(999),
@@ -166,11 +166,32 @@ fn check() -> i32 {
         }
         *(if c.differences.is_empty() { &mut good } else { &mut bad }) += 1;
     }
+    if let Some((g, passed)) = chain.filter(|c| c.1 > 0) {
+        let (same, different) = check_chain(dir, &s, &g, &format!("the finished world: the native start and all {passed} passes"), true);
+        (good, bad) = (good + same, bad + different);
+    }
     let (mine, vanilla) = (format!("{:08X}", s.hash()), &manifest.last().unwrap()[1]);
     println!("world hash of the last state: {mine}, vanilla {vanilla}");
     let until = if part > 0 { format!("{part} same until a call the generator has no part for, ") } else { String::new() };
     println!("{good} same, {until}{bad} different, {missing} not native");
     (bad > 0 || &mine != vanilla) as i32
+}
+
+/// The world that came from the native start alone against vanilla's state at this point; the numbers of equal and different answers.
+fn check_chain(dir: &Path, s: &State, g: &Gen, what: &str, people: bool) -> (usize, usize) {
+    let mut c = Checker::new(s);
+    check_tiles(&g.grid, s, &mut c.differences);
+    g.visit(&mut |n, var| var.check(&s.static_field(n).unwrap(), &mut c, n));
+    let mut all = vec![(what.to_string(), c.differences)];
+    if people {
+        all.push((format!("the {} people of the new world", g.townsfolk.count()), check_people(dir, g)));
+    }
+    for (what, d) in &all {
+        println!("{} {what}", if d.is_empty() { "same     " } else { "DIFFERENT" });
+        d.iter().take(12).for_each(|d| println!("    {d}"));
+    }
+    let good = all.iter().filter(|a| a.1.is_empty()).count();
+    (good, all.len() - good)
 }
 
 /// Starts the same world from the base state and compares it with vanilla's state before the first pass.

@@ -5,6 +5,10 @@ use super::*;
 #[derive(Default)]
 pub struct Statics {
     pub after_party_of_doom: Var<bool>,
+    pub angler_quest: Var<i32>,
+    pub angler_quest_finished: Var<bool>,
+    pub angler_quest_item_net_i_ds: Var<Arr<i32>>,
+    pub angler_who_finished_today: Var<List<Str>>,
     pub blood_moon: Var<bool>,
     pub cave_back_style: Var<Arr<i32>>,
     pub cave_back_x: Var<Arr<i32>>,
@@ -37,6 +41,7 @@ pub struct Statics {
     pub liquid: Var<Arr<liquid::Struct>>,
     pub liquid_buffer: Var<Arr<liquid_buffer::Struct>>,
     pub lock_menu_bg_change: Var<bool>,
+    pub max_np_cs: Var<i32>,
     pub max_raining: Var<f32>,
     pub max_tiles_x: Var<i32>,
     pub max_tiles_y: Var<i32>,
@@ -110,6 +115,10 @@ pub struct Statics {
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Terraria.Main.afterPartyOfDoom", &self.after_party_of_doom);
+        f("Terraria.Main.anglerQuest", &self.angler_quest);
+        f("Terraria.Main.anglerQuestFinished", &self.angler_quest_finished);
+        f("Terraria.Main.anglerQuestItemNetIDs", &self.angler_quest_item_net_i_ds);
+        f("Terraria.Main.anglerWhoFinishedToday", &self.angler_who_finished_today);
         f("Terraria.Main.bloodMoon", &self.blood_moon);
         f("Terraria.Main.caveBackStyle", &self.cave_back_style);
         f("Terraria.Main.caveBackX", &self.cave_back_x);
@@ -142,6 +151,7 @@ impl Statics {
         f("Terraria.Main.liquid", &self.liquid);
         f("Terraria.Main.liquidBuffer", &self.liquid_buffer);
         f("Terraria.Main.lockMenuBGChange", &self.lock_menu_bg_change);
+        f("Terraria.Main.maxNPCs", &self.max_np_cs);
         f("Terraria.Main.maxRaining", &self.max_raining);
         f("Terraria.Main.maxTilesX", &self.max_tiles_x);
         f("Terraria.Main.maxTilesY", &self.max_tiles_y);
@@ -212,6 +222,120 @@ impl Statics {
         f("Terraria.Main.xMas", &self.x_mas);
         f("Terraria.Main.zenithWorld", &self.zenith_world);
     }
+}
+
+/// `Main.AnglerQuestSwap` (Main.cs:3851).
+pub fn angler_quest_swap<'a>(g: &'a Gen) {
+    g.main.angler_who_finished_today.get().clear();
+    g.main.angler_quest_finished.set(false);
+    let mut flag: bool = (((((g.npc.downed_boss1.get() || g.npc.downed_boss2.get()) || g.npc.downed_boss3.get()) || g.main.hard_mode.get())
+        || g.npc.downed_slime_king.get())
+        || g.npc.downed_queen_bee.get());
+    let mut flag2: bool = true;
+    while flag2 {
+        flag2 = false;
+        g.main.angler_quest.set(g.rand.next_i32(unsafe { g.main.angler_quest_item_net_i_ds.r() }.len()));
+        let mut num: i32 = unsafe { g.main.angler_quest_item_net_i_ds.r() }.at((g.main.angler_quest.get()) as usize).get();
+        if ((num == 2454i32) && (!g.main.hard_mode.get() || g.world_gen.crimson.get())) {
+            flag2 = true;
+        }
+        if ((num == 2457i32) && g.world_gen.crimson.get()) {
+            flag2 = true;
+        }
+        if ((num == 2462i32) && !g.main.hard_mode.get()) {
+            flag2 = true;
+        }
+        if ((num == 2463i32) && (!g.main.hard_mode.get() || !g.world_gen.crimson.get())) {
+            flag2 = true;
+        }
+        if ((num == 2465i32) && !g.main.hard_mode.get()) {
+            flag2 = true;
+        }
+        if ((num == 2468i32) && !g.main.hard_mode.get()) {
+            flag2 = true;
+        }
+        if ((num == 2471i32) && !g.main.hard_mode.get()) {
+            flag2 = true;
+        }
+        if ((num == 2473i32) && !g.main.hard_mode.get()) {
+            flag2 = true;
+        }
+        if ((num == 2477i32) && !g.world_gen.crimson.get()) {
+            flag2 = true;
+        }
+        if ((num == 2480i32) && !g.main.hard_mode.get()) {
+            flag2 = true;
+        }
+        if ((num == 2483i32) && !g.main.hard_mode.get()) {
+            flag2 = true;
+        }
+        if ((num == 2484i32) && !g.main.hard_mode.get()) {
+            flag2 = true;
+        }
+        if ((num == 2485i32) && g.world_gen.crimson.get()) {
+            flag2 = true;
+        }
+        if ((((num == 2476i32) || (num == 2453i32)) || (num == 2473i32)) && !flag) {
+            flag2 = true;
+        }
+        if !main::get_is_there_a_world_surface(g) {
+            if (num == 2476i32) {
+                flag2 = true;
+            }
+            if (num == 2479i32) {
+                flag2 = true;
+            }
+            if (num == 2480i32) {
+                flag2 = true;
+            }
+            if (num == 2452i32) {
+                flag2 = true;
+            }
+            if (num == 2453i32) {
+                flag2 = true;
+            }
+            if (num == 2481i32) {
+                flag2 = true;
+            }
+            if (num == 2483i32) {
+                flag2 = true;
+            }
+            if (num == 2456i32) {
+                flag2 = true;
+            }
+            if (num == 2458i32) {
+                flag2 = true;
+            }
+            if (num == 2459i32) {
+                flag2 = true;
+            }
+            if (num == 2461i32) {
+                flag2 = true;
+            }
+            if (num == 2467i32) {
+                flag2 = true;
+            }
+            if (num == 2468i32) {
+                flag2 = true;
+            }
+            if (num == 2487i32) {
+                flag2 = true;
+            }
+            if (num == 2488i32) {
+                flag2 = true;
+            }
+            if (num == 2470i32) {
+                flag2 = true;
+            }
+            if (num == 2473i32) {
+                flag2 = true;
+            }
+            if (num == 2474i32) {
+                flag2 = true;
+            }
+        }
+    }
+    ();
 }
 
 /// `Main.ChangeRain` (Main.cs:66211).

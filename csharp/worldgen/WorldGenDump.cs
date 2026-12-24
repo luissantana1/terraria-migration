@@ -141,7 +141,7 @@ namespace Terraria.PortDiag
 			if (ns.StartsWith("Terraria.WorldBuilding") || ns.StartsWith("Terraria.GameContent.Generation") || ns.StartsWith("Terraria.GameContent.Biomes") || ns == "Terraria.ID" || ns == "Terraria.ObjectData")
 				return n != "Terraria.WorldBuilding.WorldGenerator" && !n.StartsWith("Terraria.WorldBuilding.WorldGenerator+");
 			foreach (string s in new[] { "Terraria.WorldGen", "Terraria.Main", "Terraria.Liquid", "Terraria.LiquidBuffer", "Terraria.Framing", "Terraria.Minecart", "Terraria.Chest", "Terraria.Sign", "Terraria.Wiring", "Terraria.Tile", "Terraria.DataStructures.TileEntity",
-				"Terraria.TileObject", "Terraria.DataStructures.TileObjectPreviewData", "Terraria.DataStructures.GameDifficultyLevel", "Terraria.DataStructures.Point16", "Terraria.GameContent.PressurePlateHelper", "Terraria.GameContent.ExtraSpawnPointManager", "Terraria.GameContent.Events.BirthdayParty", "Terraria.NPC" })
+				"Terraria.TileObject", "Terraria.DataStructures.TileObjectPreviewData", "Terraria.DataStructures.GameDifficultyLevel", "Terraria.DataStructures.Point16", "Terraria.GameContent.PressurePlateHelper", "Terraria.GameContent.ExtraSpawnPointManager", "Terraria.GameContent.Events.BirthdayParty", "Terraria.NPC", "Terraria.GameContent.Prefixes.PrefixLegacy", "Terraria.GameContent.UnbreakableWallScan" })
 				if (n == s || (n.StartsWith(s + "+") && s != "Terraria.Main" && s != "Terraria.NPC")) return true;
 			return false;
 		}
@@ -159,7 +159,7 @@ namespace Terraria.PortDiag
 		{
 			Type t = f.FieldType;
 			if (f.Name == "tile") return false;
-			if (f.Name == "rand") return true;
+			if (f.Name == "rand" || f.Name == "anglerWhoFinishedToday") return true;
 			while (t.IsArray) t = t.GetElementType();
 			return Plain(t) || (t.IsValueType && !t.IsGenericType) || Nullable.GetUnderlyingType(t) != null || t == typeof(Chest) || t == typeof(Sign) || t.Name == "BackgroundVariantSet";
 		}

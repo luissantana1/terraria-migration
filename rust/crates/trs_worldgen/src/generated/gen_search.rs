@@ -103,11 +103,11 @@ pub fn require_all<'a>(g: &'a Gen, this: &Ref<gen_search::Object>, mut mode: boo
 /// The virtual `WorldBuilding.GenSearch.Find`.
 pub fn v_find<'a>(g: &'a Gen, this: &Ref<gen_search::Object>, origin: Point) -> Point {
     match this.kind.get() {
-        gen_search::KIND_SEARCHES_DOWN => searches_down::find(g, this, origin),
-        gen_search::KIND_SEARCHES_RECTANGLE => searches_rectangle::find(g, this, origin),
-        gen_search::KIND_SEARCHES_LEFT => searches_left::find(g, this, origin),
-        gen_search::KIND_SEARCHES_RIGHT => searches_right::find(g, this, origin),
         gen_search::KIND_SEARCHES_UP => searches_up::find(g, this, origin),
+        gen_search::KIND_SEARCHES_DOWN => searches_down::find(g, this, origin),
+        gen_search::KIND_SEARCHES_RIGHT => searches_right::find(g, this, origin),
+        gen_search::KIND_SEARCHES_LEFT => searches_left::find(g, this, origin),
+        gen_search::KIND_SEARCHES_RECTANGLE => searches_rectangle::find(g, this, origin),
         _ => cut("GenSearch.Find of a class the generator does not make"),
     }
 }

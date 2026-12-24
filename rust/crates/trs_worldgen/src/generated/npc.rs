@@ -5,9 +5,17 @@ use super::*;
 #[derive(Default)]
 pub struct Statics {
     pub bought_bunny: Var<bool>,
+    pub downed_boss1: Var<bool>,
+    pub downed_boss2: Var<bool>,
     pub downed_boss3: Var<bool>,
     pub downed_golem_boss: Var<bool>,
+    pub downed_plant_boss: Var<bool>,
+    pub downed_queen_bee: Var<bool>,
+    pub downed_slime_king: Var<bool>,
+    pub safe_range_x: Var<i32>,
+    pub safe_range_y: Var<i32>,
     pub saved_mech: Var<bool>,
+    pub saved_stylist: Var<bool>,
     pub saved_tax_collector: Var<bool>,
     pub spawn_slot_protected: Var<Arr<i32>>,
     pub unlocked_demolitionist_spawn: Var<bool>,
@@ -20,9 +28,17 @@ pub struct Statics {
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Terraria.NPC.boughtBunny", &self.bought_bunny);
+        f("Terraria.NPC.downedBoss1", &self.downed_boss1);
+        f("Terraria.NPC.downedBoss2", &self.downed_boss2);
         f("Terraria.NPC.downedBoss3", &self.downed_boss3);
         f("Terraria.NPC.downedGolemBoss", &self.downed_golem_boss);
+        f("Terraria.NPC.downedPlantBoss", &self.downed_plant_boss);
+        f("Terraria.NPC.downedQueenBee", &self.downed_queen_bee);
+        f("Terraria.NPC.downedSlimeKing", &self.downed_slime_king);
+        f("Terraria.NPC.safeRangeX", &self.safe_range_x);
+        f("Terraria.NPC.safeRangeY", &self.safe_range_y);
         f("Terraria.NPC.savedMech", &self.saved_mech);
+        f("Terraria.NPC.savedStylist", &self.saved_stylist);
         f("Terraria.NPC.savedTaxCollector", &self.saved_tax_collector);
         f("Terraria.NPC.spawnSlotProtected", &self.spawn_slot_protected);
         f("Terraria.NPC.unlockedDemolitionistSpawn", &self.unlocked_demolitionist_spawn);

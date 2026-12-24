@@ -34,6 +34,7 @@ pub struct Gen {
     pub ammo_id: ammo_id::Statics,
     pub birthday_party: birthday_party::Statics,
     pub chest: chest::Statics,
+    pub collision: collision::Statics,
     pub desert_description: desert_description::Statics,
     pub dither_snake: dither_snake::Statics,
     pub dither_snake_pass: dither_snake_pass::Statics,
@@ -61,16 +62,21 @@ pub struct Gen {
     pub modifiers_is_touching: modifiers_is_touching::Statics,
     pub modifiers_is_touching_air: modifiers_is_touching_air::Statics,
     pub npc: npc::Statics,
+    pub player_team_id: player_team_id::Statics,
     pub point16: point16::Statics,
+    pub prefix_legacy_item_sets: prefix_legacy_item_sets::Statics,
     pub pressure_plate_helper: pressure_plate_helper::Statics,
     pub tile_id: tile_id::Statics,
     pub tile_id_sets: tile_id_sets::Statics,
     pub tile_id_sets_conversion: tile_id_sets_conversion::Statics,
+    pub tile_id_sets_for_advanced_collision: tile_id_sets_for_advanced_collision::Statics,
     pub tile_id_sets_wiring: tile_id_sets_wiring::Statics,
     pub tile_object: tile_object::Statics,
     pub tile_object_data: tile_object_data::Statics,
     pub tile_object_preview_data: tile_object_preview_data::Statics,
     pub torch_id: torch_id::Statics,
+    pub track_generator: track_generator::Statics,
+    pub unbreakable_wall_scan: unbreakable_wall_scan::Statics,
     pub wall_id: wall_id::Statics,
     pub wall_id_sets: wall_id_sets::Statics,
     pub wall_id_sets_conversion: wall_id_sets_conversion::Statics,
@@ -79,6 +85,8 @@ pub struct Gen {
     pub world_gen_range: world_gen_range::Statics,
     pub world_gen_saved_ore_tiers: world_gen_saved_ore_tiers::Statics,
     pub world_gen_secret_seed: world_gen_secret_seed::Statics,
+    pub world_gen_skyblock: world_gen_skyblock::Statics,
+    pub world_gen_tenth_anniversary_world_info: world_gen_tenth_anniversary_world_info::Statics,
 }
 
 impl Gen {
@@ -99,6 +107,7 @@ impl Gen {
             ammo_id: Default::default(),
             birthday_party: Default::default(),
             chest: Default::default(),
+            collision: Default::default(),
             desert_description: Default::default(),
             dither_snake: Default::default(),
             dither_snake_pass: Default::default(),
@@ -126,16 +135,21 @@ impl Gen {
             modifiers_is_touching: Default::default(),
             modifiers_is_touching_air: Default::default(),
             npc: Default::default(),
+            player_team_id: Default::default(),
             point16: Default::default(),
+            prefix_legacy_item_sets: Default::default(),
             pressure_plate_helper: Default::default(),
             tile_id: Default::default(),
             tile_id_sets: Default::default(),
             tile_id_sets_conversion: Default::default(),
+            tile_id_sets_for_advanced_collision: Default::default(),
             tile_id_sets_wiring: Default::default(),
             tile_object: Default::default(),
             tile_object_data: Default::default(),
             tile_object_preview_data: Default::default(),
             torch_id: Default::default(),
+            track_generator: Default::default(),
+            unbreakable_wall_scan: Default::default(),
             wall_id: Default::default(),
             wall_id_sets: Default::default(),
             wall_id_sets_conversion: Default::default(),
@@ -144,6 +158,8 @@ impl Gen {
             world_gen_range: Default::default(),
             world_gen_saved_ore_tiers: Default::default(),
             world_gen_secret_seed: Default::default(),
+            world_gen_skyblock: Default::default(),
+            world_gen_tenth_anniversary_world_info: Default::default(),
         };
         g.main.max_tiles_x.set(width);
         g.main.max_tiles_y.set(height);
@@ -262,6 +278,7 @@ impl Gen {
     /// Every static field with its C# name.
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Terraria.PortDiag.WorldGenDump.npc", &self.npc_boxes);
+        // `Collision` leaves by-products of its last question in static fields; every question sets them anew, and vanilla's state has none of them.
         self.ammo_id.visit(f);
         self.birthday_party.visit(f);
         self.chest.visit(f);
@@ -292,16 +309,21 @@ impl Gen {
         self.modifiers_is_touching.visit(f);
         self.modifiers_is_touching_air.visit(f);
         self.npc.visit(f);
+        self.player_team_id.visit(f);
         self.point16.visit(f);
+        self.prefix_legacy_item_sets.visit(f);
         self.pressure_plate_helper.visit(f);
         self.tile_id.visit(f);
         self.tile_id_sets.visit(f);
         self.tile_id_sets_conversion.visit(f);
+        self.tile_id_sets_for_advanced_collision.visit(f);
         self.tile_id_sets_wiring.visit(f);
         self.tile_object.visit(f);
         self.tile_object_data.visit(f);
         self.tile_object_preview_data.visit(f);
         self.torch_id.visit(f);
+        self.track_generator.visit(f);
+        self.unbreakable_wall_scan.visit(f);
         self.wall_id.visit(f);
         self.wall_id_sets.visit(f);
         self.wall_id_sets_conversion.visit(f);
@@ -310,5 +332,7 @@ impl Gen {
         self.world_gen_range.visit(f);
         self.world_gen_saved_ore_tiers.visit(f);
         self.world_gen_secret_seed.visit(f);
+        self.world_gen_skyblock.visit(f);
+        self.world_gen_tenth_anniversary_world_info.visit(f);
     }
 }

@@ -16,11 +16,15 @@ pub struct Statics {
     pub corrupt: Var<Arr<bool>>,
     pub cracked_bricks: Var<Arr<bool>>,
     pub crimson: Var<Arr<bool>>,
+    pub dirt: Var<Arr<bool>>,
     pub falling: Var<Arr<bool>>,
     pub frame_important_echo_culling: Var<Arr<bool>>,
     pub frames_on_kill_wall: Var<Arr<bool>>,
+    pub gems: Var<Arr<bool>>,
     pub general_placement_tiles: Var<Arr<bool>>,
     pub gets_checked_for_leaves: Var<Arr<bool>>,
+    pub gets_destroyed_for_meteors: Var<Arr<bool>>,
+    pub hallow: Var<Arr<bool>>,
     pub ices: Var<Arr<bool>>,
     pub is_a_container: Var<Arr<bool>>,
     pub is_a_drip_tile: Var<Arr<bool>>,
@@ -36,14 +40,19 @@ pub struct Statics {
     pub prevents_slopes_during_generation: Var<Arr<bool>>,
     pub prevents_tile_removal_if_on_top_of_it: Var<Arr<bool>>,
     pub prevents_tile_replace_if_on_top_of_it: Var<Arr<bool>>,
+    pub remove_when_under_spawn: Var<Arr<bool>>,
     pub replace_tile_break_down: Var<Arr<bool>>,
     pub replace_tile_break_up: Var<Arr<bool>>,
     pub resets_half_brick_placement_attempt: Var<Arr<bool>>,
     pub save_slopes: Var<Arr<bool>>,
     pub slowly_dies_in_water: Var<Arr<bool>>,
     pub snow: Var<Arr<bool>>,
+    pub suffocate: Var<Arr<bool>>,
     pub tile_moss_brick: Var<Arr<bool>>,
     pub torches: Var<Arr<bool>>,
+    pub touch_damage_bleeding: Var<Arr<bool>>,
+    pub touch_damage_hot: Var<Arr<bool>>,
+    pub touch_damage_immediate: Var<Arr<i32>>,
     pub truncates_walls: Var<Arr<bool>>,
 }
 impl Statics {
@@ -60,11 +69,15 @@ impl Statics {
         f("Terraria.ID.TileID+Sets.Corrupt", &self.corrupt);
         f("Terraria.ID.TileID+Sets.CrackedBricks", &self.cracked_bricks);
         f("Terraria.ID.TileID+Sets.Crimson", &self.crimson);
+        f("Terraria.ID.TileID+Sets.Dirt", &self.dirt);
         f("Terraria.ID.TileID+Sets.Falling", &self.falling);
         f("Terraria.ID.TileID+Sets.FrameImportantEchoCulling", &self.frame_important_echo_culling);
         f("Terraria.ID.TileID+Sets.FramesOnKillWall", &self.frames_on_kill_wall);
+        f("Terraria.ID.TileID+Sets.Gems", &self.gems);
         f("Terraria.ID.TileID+Sets.GeneralPlacementTiles", &self.general_placement_tiles);
         f("Terraria.ID.TileID+Sets.GetsCheckedForLeaves", &self.gets_checked_for_leaves);
+        f("Terraria.ID.TileID+Sets.GetsDestroyedForMeteors", &self.gets_destroyed_for_meteors);
+        f("Terraria.ID.TileID+Sets.Hallow", &self.hallow);
         f("Terraria.ID.TileID+Sets.Ices", &self.ices);
         f("Terraria.ID.TileID+Sets.IsAContainer", &self.is_a_container);
         f("Terraria.ID.TileID+Sets.IsADripTile", &self.is_a_drip_tile);
@@ -80,14 +93,19 @@ impl Statics {
         f("Terraria.ID.TileID+Sets.PreventsSlopesDuringGeneration", &self.prevents_slopes_during_generation);
         f("Terraria.ID.TileID+Sets.PreventsTileRemovalIfOnTopOfIt", &self.prevents_tile_removal_if_on_top_of_it);
         f("Terraria.ID.TileID+Sets.PreventsTileReplaceIfOnTopOfIt", &self.prevents_tile_replace_if_on_top_of_it);
+        f("Terraria.ID.TileID+Sets.RemoveWhenUnderSpawn", &self.remove_when_under_spawn);
         f("Terraria.ID.TileID+Sets.ReplaceTileBreakDown", &self.replace_tile_break_down);
         f("Terraria.ID.TileID+Sets.ReplaceTileBreakUp", &self.replace_tile_break_up);
         f("Terraria.ID.TileID+Sets.ResetsHalfBrickPlacementAttempt", &self.resets_half_brick_placement_attempt);
         f("Terraria.ID.TileID+Sets.SaveSlopes", &self.save_slopes);
         f("Terraria.ID.TileID+Sets.SlowlyDiesInWater", &self.slowly_dies_in_water);
         f("Terraria.ID.TileID+Sets.Snow", &self.snow);
+        f("Terraria.ID.TileID+Sets.Suffocate", &self.suffocate);
         f("Terraria.ID.TileID+Sets.tileMossBrick", &self.tile_moss_brick);
         f("Terraria.ID.TileID+Sets.Torches", &self.torches);
+        f("Terraria.ID.TileID+Sets.TouchDamageBleeding", &self.touch_damage_bleeding);
+        f("Terraria.ID.TileID+Sets.TouchDamageHot", &self.touch_damage_hot);
+        f("Terraria.ID.TileID+Sets.TouchDamageImmediate", &self.touch_damage_immediate);
         f("Terraria.ID.TileID+Sets.TruncatesWalls", &self.truncates_walls);
     }
 }

@@ -1,7 +1,7 @@
 # Plan 74: step 15, world generation in Rust
 
 **Decision (user, 2026-12-23): port everything to Rust first, threads after.** Order: 15 (this plan), 13 (netcode), 15b (no C# left), 12 (scheduler and threads), 14 (mod loader).
-Each sub-step waits for the user's go. **15-0 to 15-6 are done (2026-12-24, status at the end); 15-7 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
+Each sub-step waits for the user's go. **15-0 to 15-7 are done (2026-12-24, status at the end); 15-8 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
 
 **Goal** (`PLATFORM_ARCHITECTURE.md` §11): a faithful port. The same seed gives the same world, tile for tile. The pass list stays a list, so a mod can add, remove or move a pass.
 Saving the `.wld` stays in C# until 15b: the native generator fills the native tile grid and the host saves it.
@@ -208,7 +208,7 @@ for two `ref` parameters (`Aliased`: shared cells). Two methods that would get o
 Spreading Grass, Place Fallen Log, Traps, Grass Wall, Guide.
 
 **The first people.** `given::new_npc` makes everyone the Guide pass can place. A name is not a text but where the text is: a key of the language files (`GuideNames.Andrew`) or `<category>:<index>` for a drawn one; `generated/names.txt` has the
-number of names per category (from the English files, as in vanilla: other languages make no categories). 15-8 must turn it into the text when the world is written. Kinds that no choice of the menu places here stop as "not ported"
+number of names per category (from the English files, as in vanilla: other languages make no categories). 15-9 must turn it into the text when the world is written. Kinds that no choice of the menu places here stop as "not ported"
 (critters from tiles that break).
 
 **The check of the people:** the dump writes `people.txt` (kind, variation, homeless, home, every place that has this name, the size of each name category) and the check compares it after the chain. `tools/worldgen-check.sh --people` makes only
@@ -217,3 +217,20 @@ these files again. The text of a special seed ("for the worthy") draws another n
 **.NET's `List.Sort` moves equal elements** (`rt.rs`, `sort`): three elements have a rule of their own, up to 16 are sorted by insertion. More than 16 stop as "not ported"; only the rooms of a cave house are sorted so far.
 
 **The 3 passes left (15-7):** Micro Biomes, Settle Liquids Again, Final Cleanup.
+
+## 15-7 status (2026-12-24): done
+
+**Result: every pass is native, and whole worlds are equal to vanilla.** From `data/base.bin` and the player's choices alone, all 106 passes run in a row (95 with dual dungeons) and end in vanilla's finished world: every field of every tile, every
+static field and object, the random stream, the people, vanilla's own world hash. On the 10 reference
+worlds of `tools/worldgen-check.sh`. A blind test with two seeds never used before (20261224 small, 8675309 medium) was equal at the first try. 1,774 methods, 120,700 lines in `generated/`.
+
+**Micro Biomes, Settle Liquids Again, Final Cleanup:** dead man's chests, thin ice, sword shrines, campsites, mine tracks and explosives, mahogany trees, spike pits, the finishing touches of the special seeds. Written by hand:
+`given::town_npc_positions_cleanup`. An object that holds a tile keeps a `HeldTile`; `KeyValue` is an entry of a dictionary.
+
+**Reference worlds made again** (same hashes): the dump now has `PrefixLegacy`, `UnbreakableWallScan` and `Main.anglerWhoFinishedToday`. The world list of the script has the number a special seed's text stood for (`#N`), so `--make` gives the same
+worlds each time. Not compared: `Collision`'s static by-products, an item's sound and tooltip objects.
+
+**Still open**
+- 15-8: the other secret seeds and their mixtures, skyblock, "not the bees" and "no traps" alone, "don't starve". Some of their branches stop as "not ported" (`Item.stack` of tile entities, `paintColor`, random spawn).
+- 15-9: the list of passes with their weights and which are on comes from vanilla's `passes.txt` in the check; the game needs a native one (`WorldGen.GenerateWorld`'s list and its conditions). The names of the people become text. Writing the world file.
+- Large worlds have not been compared.

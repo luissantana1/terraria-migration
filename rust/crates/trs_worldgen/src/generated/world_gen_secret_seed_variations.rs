@@ -19,6 +19,54 @@ pub fn get_actually_no_traps_for_real_i_mean_it<'a>(g: &'a Gen) -> bool {
     return false;
 }
 
+/// `WorldGen+SecretSeed+Variations.get_coatEverythingEchoJustSomeThings` (WorldGen.cs:131).
+#[inline]
+pub fn get_coat_everything_echo_just_some_things<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.coat_everything_echo.get()) {
+        return (g.world_gen_secret_seed.active_secret_seed_count.get() >= 4i32);
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_coatEverythingIlluminantJustRandomSpots` (WorldGen.cs:143).
+#[inline]
+pub fn get_coat_everything_illuminant_just_random_spots<'a>(g: &'a Gen) -> bool {
+    if !world_gen_secret_seed_variations::get_coat_everything_illuminant_just_some_things(g) {
+        return world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.coat_everything_echo.get());
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_coatEverythingIlluminantJustSomeThings` (WorldGen.cs:155).
+#[inline]
+pub fn get_coat_everything_illuminant_just_some_things<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.coat_everything_echo.get()) {
+        if ((g.world_gen_secret_seed.active_secret_seed_count.get() < 3i32)
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_gray.get()))
+        {
+            return world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_negative.get());
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_coatEverythingJustInnerBlocks` (WorldGen.cs:115).
+#[inline]
+pub fn get_coat_everything_just_inner_blocks<'a>(g: &'a Gen) -> bool {
+    if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.coat_everything_echo.get())
+        && !world_gen_secret_seed_variations::get_coat_everything_echo_just_some_things(g))
+    {
+        if (!world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_gray.get())
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_negative.get()))
+        {
+            return (g.world_gen_secret_seed.active_secret_seed_count.get() >= 3i32);
+        }
+        return true;
+    }
+    return false;
+}
+
 /// `WorldGen+SecretSeed+Variations.get_errorWorldBalancedChests` (WorldGen.cs:259).
 #[inline]
 pub fn get_error_world_balanced_chests<'a>(g: &'a Gen) -> bool {
@@ -105,6 +153,83 @@ pub fn get_no_surface_no_living_trees<'a>(g: &'a Gen) -> bool {
 pub fn get_no_surface_no_pyramids<'a>(g: &'a Gen) -> bool {
     if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get()) {
         return !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get());
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_noSurfaceNoSwordShrines` (WorldGen.cs:207).
+#[inline]
+pub fn get_no_surface_no_sword_shrines<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get()) {
+        return !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get());
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_paintEverythingGrayJustTheSurface` (WorldGen.cs:47).
+#[inline]
+pub fn get_paint_everything_gray_just_the_surface<'a>(g: &'a Gen) -> bool {
+    if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_gray.get())
+        && !world_gen_secret_seed_variations::get_paint_everything_gray_just_treasure(g))
+    {
+        if (!world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_negative.get())
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.coat_everything_echo.get()))
+        {
+            return world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.coat_everything_illuminant.get());
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_paintEverythingGrayJustTreasure` (WorldGen.cs:63).
+#[inline]
+pub fn get_paint_everything_gray_just_treasure<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_gray.get()) {
+        return (g.world_gen_secret_seed.active_secret_seed_count.get() >= 4i32);
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_paintEverythingGrayUseWhite` (WorldGen.cs:75).
+#[inline]
+pub fn get_paint_everything_gray_use_white<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_gray.get()) {
+        return world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_frozen.get());
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_paintEverythingNegativeJustSomeThings` (WorldGen.cs:103).
+#[inline]
+pub fn get_paint_everything_negative_just_some_things<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_negative.get()) {
+        return (g.world_gen_secret_seed.active_secret_seed_count.get() >= 4i32);
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_paintEverythingNegativeJustUnderground` (WorldGen.cs:87).
+#[inline]
+pub fn get_paint_everything_negative_just_underground<'a>(g: &'a Gen) -> bool {
+    if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_negative.get())
+        && !world_gen_secret_seed_variations::get_paint_everything_negative_just_some_things(g))
+    {
+        if (!world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.paint_everything_gray.get())
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.coat_everything_echo.get()))
+        {
+            return world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.coat_everything_illuminant.get());
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_surfaceIsDesertNormalFunction` (WorldGen.cs:307).
+#[inline]
+pub fn get_surface_is_desert_normal_function<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.surface_is_desert.get()) {
+        return !world_gen_secret_seed_variations::get_surface_is_desert_swap_desert_and_snow_biomes(g);
     }
     return false;
 }

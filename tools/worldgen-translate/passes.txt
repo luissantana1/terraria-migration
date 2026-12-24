@@ -22,6 +22,9 @@ Place Fallen Log
 Traps
 Grass Wall
 Guide
+Micro Biomes
+Settle Liquids Again
+Final Cleanup
 Marble
 Granite
 Underworld
