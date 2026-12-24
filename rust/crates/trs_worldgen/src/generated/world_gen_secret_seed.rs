@@ -723,20 +723,7 @@ pub fn do_error_world_finish<'a>(g: &'a Gen) {
     {
         return;
     }
-    {
-        let mut num18: i32 = 0i32;
-        while (num18 < g.main.max_np_cs.get()) {
-            if ((cut::<bool>("NPC.active") && cut::<bool>("NPC.townNPC")) && (cut::<i32>("NPC.type") != 37i32)) {
-                let mut num19: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 37i32);
-                crate::given::townsperson(g, num19).home_tile_x.set(g.main.spawn_tile_x.get());
-                crate::given::townsperson(g, num19).home_tile_y.set(g.main.spawn_tile_y.get());
-                crate::given::townsperson(g, num19).homeless.set(true);
-                cut::<()>("Entity.position");
-                cut::<()>("NPC.active");
-            }
-            num18 += 1;
-        }
-    }
+    crate::given::replace_people(g, 37, |kind| kind != 37);
 }
 
 /// `WorldGen+SecretSeed.DoErrorWorldGetRandomBlock` (WorldGen.cs:1085).
@@ -2586,20 +2573,7 @@ pub fn do_world_is_frozen_finish<'a>(g: &'a Gen) {
     if (g.world_gen.skyblock_world_gen.get() || !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.endless_christmas.get())) {
         return;
     }
-    {
-        let mut k: i32 = 0i32;
-        while (k < g.main.max_np_cs.get()) {
-            if (cut::<i32>("NPC.type") == 22i32) {
-                let mut num: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 142i32);
-                crate::given::townsperson(g, num).home_tile_x.set(g.main.spawn_tile_x.get());
-                crate::given::townsperson(g, num).home_tile_y.set(g.main.spawn_tile_y.get());
-                crate::given::townsperson(g, num).homeless.set(true);
-                cut::<()>("Entity.position");
-                cut::<()>("NPC.active");
-            }
-            k += 1;
-        }
-    }
+    crate::given::replace_people(g, 142, |kind| kind == 22);
 }
 
 /// `WorldGen+SecretSeed.DoWorldIsInfected` (WorldGen.cs:2023).

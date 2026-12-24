@@ -41,7 +41,6 @@ pub struct Statics {
     pub liquid: Var<Arr<liquid::Struct>>,
     pub liquid_buffer: Var<Arr<liquid_buffer::Struct>>,
     pub lock_menu_bg_change: Var<bool>,
-    pub max_np_cs: Var<i32>,
     pub max_raining: Var<f32>,
     pub max_tiles_x: Var<i32>,
     pub max_tiles_y: Var<i32>,
@@ -151,7 +150,6 @@ impl Statics {
         f("Terraria.Main.liquid", &self.liquid);
         f("Terraria.Main.liquidBuffer", &self.liquid_buffer);
         f("Terraria.Main.lockMenuBGChange", &self.lock_menu_bg_change);
-        f("Terraria.Main.maxNPCs", &self.max_np_cs);
         f("Terraria.Main.maxRaining", &self.max_raining);
         f("Terraria.Main.maxTilesX", &self.max_tiles_x);
         f("Terraria.Main.maxTilesY", &self.max_tiles_y);
@@ -429,12 +427,6 @@ pub fn get_difficulty<'a>(g: &'a Gen) -> f32 {
 #[inline]
 pub fn get_game_mode<'a>(g: &'a Gen) -> i32 {
     return g.game_mode.get();
-}
-
-/// `Main.get_IsJourneyMode` (Main.cs:2719).
-#[inline]
-pub fn get_is_journey_mode<'a>(g: &'a Gen) -> bool {
-    return (main::get_game_mode(g) == 3i32);
 }
 
 /// `Main.get_IsRainingForever` (Main.cs:3140).

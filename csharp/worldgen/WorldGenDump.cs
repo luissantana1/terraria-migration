@@ -64,6 +64,10 @@ namespace Terraria.PortDiag
 			try
 			{
 				Directory.CreateDirectory(Dir);
+				// WORLDGEN_SPECIAL=skyblock,remix,...: special seeds by their name in the server's settings file.
+				string special = Environment.GetEnvironmentVariable("WORLDGEN_SPECIAL");
+				if (!string.IsNullOrEmpty(special))
+					foreach (string n in special.Split(',')) WorldGenerationOptions.Options.First(o => o.ServerConfigName == n).Enabled = true;
 				Cleared();
 				if (Environment.GetEnvironmentVariable("WORLDGEN_CLEARED") != null) Environment.Exit(0);
 				// WORLDGEN_SECRET=dualDungeons,...: secret seeds by the name of their field in WorldGen.SecretSeed, as if their text had been typed.
@@ -72,6 +76,13 @@ namespace Terraria.PortDiag
 				{
 					foreach (string n in secret.Split(',')) WorldGen.SecretSeed.Enable((WorldGen.SecretSeed)typeof(WorldGen.SecretSeed).GetField(n).GetValue(null), false);
 					File.WriteAllText(Path.Combine(Dir, "secret.txt"), secret);
+				}
+				// WORLDGEN_MODE=0-3: classic, expert, master, journey.
+				string mode = Environment.GetEnvironmentVariable("WORLDGEN_MODE");
+				if (!string.IsNullOrEmpty(mode))
+				{
+					Terraria.Main.GameMode = int.Parse(mode);
+					File.WriteAllText(Path.Combine(Dir, "mode.txt"), mode);
 				}
 				// WORLDGEN_NUMBER: the seed as a number. The text of a special seed draws another one each time.
 				string number = Environment.GetEnvironmentVariable("WORLDGEN_NUMBER");
@@ -83,6 +94,10 @@ namespace Terraria.PortDiag
 				File.WriteAllLines(Path.Combine(Dir, "manifest.txt"), m.Skip(_skip).Select((p, i) => (i + 1) + "\t" + p.Name + "\t" + (p.Skipped ? "skipped" : p.RandNext.ToString("X8")))
 					.Concat(new[] { "hash\t" + m.Last().Hash.GetValueOrDefault().ToString("X8") }).ToArray());
 				File.WriteAllLines(Path.Combine(Dir, "people.txt"), People().ToArray());
+				// The words of the texts on signs, which the native generator knows by category and number.
+				var lm = Terraria.Localization.LanguageManager.Instance;
+				var cats = (Dictionary<string, List<string>>)typeof(Terraria.Localization.LanguageManager).GetField("_categoryGroupedKeys", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(lm);
+				File.WriteAllLines(Path.Combine(Dir, "texts.txt"), cats["Epitaph"].Select((k, i) => "Epitaph:" + i + "\t" + lm.GetTextValue("Epitaph." + k).Replace("\r", "").Replace("\n", "\\n")).ToArray());
 				code = 0;
 			}
 			catch (Exception e) { Console.Error.WriteLine("WORLDGEN DUMP FAILED: " + e); }
@@ -106,7 +121,7 @@ namespace Terraria.PortDiag
 			{
 				try { _pass.Apply(progress, configuration); }
 				catch (Exception e) { File.AppendAllText(Path.Combine(Dir, "exceptions.txt"), Name + "\t" + e.GetType().Name + "\t" + e.Message + "\n"); throw; }
-				finally { Write(Name); }
+				finally { _done++; if (!_onlyEnds || _done == _last) Write(Name); }
 			}
 		}
 
@@ -342,6 +357,9 @@ namespace Terraria.PortDiag
 			foreach (var c in names) yield return "names\t" + c.Key + "\t" + c.Value.Count;
 		}
 
+		// WORLDGEN_ENDS=1: only the state before the first pass and the finished world.
+		static readonly bool _onlyEnds = Environment.GetEnvironmentVariable("WORLDGEN_ENDS") != null;
+		static int _done;
 		static readonly bool _onlyPeople = Environment.GetEnvironmentVariable("WORLDGEN_PEOPLE") != null;
 
 		static void Write(string pass, string file = null)
@@ -361,7 +379,7 @@ namespace Terraria.PortDiag
 			foreach (FieldInfo f in _roots)
 			{
 				// The content tables are read at the start and at the end only; a table a pass changed would show in the last state.
-				if (Table(f.DeclaringType) && _state != 0 && _state != _last) continue;
+				if (Table(f.DeclaringType) && _state != 0 && _state != _last && !_onlyEnds) continue;
 				string name = f.DeclaringType.FullName + "." + FieldName(f);
 				byte[] b = Bytes(w => Value(w, f.GetValue(null)));
 				byte[] old;

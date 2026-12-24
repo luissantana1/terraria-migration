@@ -46,3 +46,27 @@ pub fn get_deny_some_generation<'a>(g: &'a Gen) -> bool {
     }
     return false;
 }
+
+/// `WorldGen+Skyblock.get_spawnShimmerPool` (WorldGen.cs:3083).
+#[inline]
+pub fn get_spawn_shimmer_pool<'a>(g: &'a Gen) -> bool {
+    if g.world_gen.skyblock_world_gen.get() {
+        if !g.world_gen.tenth_anniversary_world_gen.get() {
+            return !g.world_gen.get_good_world_gen.get();
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `WorldGen+Skyblock.get_spawnSolidifier` (WorldGen.cs:3067).
+#[inline]
+pub fn get_spawn_solidifier<'a>(g: &'a Gen) -> bool {
+    if g.world_gen.skyblock_world_gen.get() {
+        if !g.world_gen.tenth_anniversary_world_gen.get() {
+            return !g.world_gen.get_good_world_gen.get();
+        }
+        return true;
+    }
+    return false;
+}

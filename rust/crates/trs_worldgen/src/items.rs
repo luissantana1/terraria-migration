@@ -9,7 +9,26 @@ fn bytes(a: &Arr<bool>) -> Vec<u8> {
     (0..a.len() as usize).map(|i| a.at(i).get() as u8).collect()
 }
 
-/// `Item.SetDefaults(type)`. The colours of dyes are looked up on screens only: a server has none, and a world file does not keep them.
+/// The dyes in the order `DyeInitializer` gives them their numbers, from 1: for armour, then for hair.
+#[rustfmt::skip]
+const DYES: [i32; 120] = [
+    1007, 1019, 1038, 1051, 1008, 1020, 1039, 1052, 1009, 1021, 1040, 1053, 1010, 1022, 1041, 1054, 1011, 1023, 1042, 1055,
+    1012, 1024, 1043, 1056, 1013, 1025, 1044, 1057, 1014, 1026, 1045, 1058, 1015, 1027, 1046, 1059, 1016, 1028, 1047, 1060,
+    1017, 1029, 1048, 1061, 1018, 1030, 1049, 1062, 2874, 2875, 2876, 2877, 1050, 1037, 3558, 2871, 3559, 1031, 1032, 3550,
+    1063, 1035, 1036, 3552, 1065, 1033, 1034, 3551, 1064, 1068, 1069, 1070, 1066, 1067, 3556, 2869, 2870, 2873, 3026, 3027,
+    3553, 3554, 3555, 3190, 1969, 2864, 2872, 2878, 2879, 2885, 2884, 2883, 3025, 3039, 3040, 3041, 3042, 3560, 3561, 3562,
+    3024, 4663, 4662, 4778, 3534, 3028, 3557, 3978, 3038, 3600, 3597, 3598, 3599, 3533, 3535, 3526, 3527, 3528, 3529, 3530,
+];
+#[rustfmt::skip]
+const HAIR_DYES: [i32; 12] = [
+    3259, 1977, 1978, 1979, 1980, 1981, 1982, 1983, 1984, 1985, 1986, 2863,
+];
+
+fn dye_number(list: &[i32], type_: i32, none: i32) -> i32 {
+    list.iter().position(|&d| d == type_).map_or(none, |i| i as i32 + 1)
+}
+
+/// `Item.SetDefaults(type)`.
 pub fn set_defaults(g: &Gen, item: &Ref<Object>, type_: i32) {
     let m = &g.main;
     let mechdusa = m.remix_world.get() && m.get_good_world.get();
@@ -22,7 +41,7 @@ pub fn set_defaults(g: &Gen, item: &Ref<Object>, type_: i32) {
         conditions: on.iter().filter(|c| c.1).map(|c| 1 << (c.0 - 1)).sum(),
         infected_seed: m.infected_seed.get(),
         dye_types: [type_, type_],
-        dye: [(0, -1); 2],
+        dye: [(dye_number(&DYES, type_, 0), dye_number(&HAIR_DYES, type_, -1)); 2],
     };
     let mut r = item.record();
     if let Err(e) = defaults_env::set_defaults(&inputs, &mut r, type_, None) {

@@ -126,7 +126,9 @@ pub fn clear_area_above_teleporter<'a>(g: &'a Gen, this: &Ref<teleporter_generat
 pub fn clear_tile<'a>(g: &'a Gen, this: &Ref<teleporter_generator::Object>, mut x: i32, mut y: i32, tile: &mut TileRef<'a>) {
     (*tile) = g.grid.at(x, y);
     if tile::active(g, (*tile)) {
-        cut::<()>("Testing.Invariant.Assert");
+        {
+            let _ = world_gen::can_kill_tile_i32_i32(g, x, y);
+        };
         tile::clear_tile(g, (*tile));
         tile::clear_block_paint_and_coating(g, (*tile));
     }
@@ -174,7 +176,7 @@ pub fn place_support<'a>(g: &'a Gen, this: &Ref<teleporter_generator::Object>, m
 #[inline]
 pub fn place_teleporter<'a>(g: &'a Gen, this: &Ref<teleporter_generator::Object>, mut x: i32, mut y: i32) {
     world_gen::place_tile(g, x, y, 235i32, false, false, (-1i32), 0i32);
-    cut::<()>("Testing.Invariant.Assert");
+    ();
     world_gen::place_tile(g, x, (y - 1i32), 135i32, true, false, (-1i32), 4i32);
     world_gen::add_wire(g, x, (y - 1i32), this.wire_color.get());
     world_gen::add_wire(g, x, y, this.wire_color.get());

@@ -9767,6 +9767,13 @@ pub fn pass_silt<'a>(g: &'a Gen) {
     return;
 }
 
+/// The pass "Skyblock" (WorldGen.cs:11558).
+pub fn pass_skyblock<'a>(g: &'a Gen) {
+    g.progress.text("LegacyWorldGen.12");
+    world_gen::generate_sky_block_world(g);
+    return;
+}
+
 /// The pass "Slush" (WorldGen.cs:14780).
 pub fn pass_slush<'a>(g: &'a Gen) {
     if !world_gen_skyblock::get_deny_all_generation(g) {
@@ -10179,7 +10186,7 @@ pub fn pass_spawn_point<'a>(g: &'a Gen) {
                 let mut num9: i32 = ((num4 - num6) + g.rand.next_i32((num6 * 2i32)));
                 if world_gen::in_world_i32_i32_i32(g, num8, num9, 10i32) {
                     let mut tile: TileRef<'a> = g.grid.at(num8, num9);
-                    if ((!tile::active(g, tile) && ((tile.liquid.get() as i32) <= 0i32)) && cut::<bool>("Player.Spawn_IsAreaValidSpawn")) {
+                    if ((!tile::active(g, tile) && ((tile.liquid.get() as i32) <= 0i32)) && player::spawn_is_area_valid_spawn(g, num8, num9, true)) {
                         g.main.spawn_tile_x.set(num8);
                         g.main.spawn_tile_y.set(num9);
                         flag2 = true;
@@ -10190,7 +10197,7 @@ pub fn pass_spawn_point<'a>(g: &'a Gen) {
             if !flag2 {
                 g.main.spawn_tile_x.set(num3);
                 g.main.spawn_tile_y.set(num4);
-                cut::<()>("Player.Spawn_ForceClearArea");
+                player::spawn_force_clear_area(g, num3, num4);
             }
         } else {
             if special_seed_features::get_spawn_on_beach(g) {
@@ -13523,6 +13530,7 @@ pub fn native(name: &str) -> Option<crate::run::PassFn> {
     Some(match name {
         "Terrain" => pass_terrain,
         "Jungle" => pass_jungle,
+        "Skyblock" => pass_skyblock,
         "Dunes" => pass_dunes,
         "Ocean Sand" => pass_ocean_sand,
         "Sand Patches" => pass_sand_patches,

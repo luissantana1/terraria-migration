@@ -25,6 +25,7 @@ Guide
 Micro Biomes
 Settle Liquids Again
 Final Cleanup
+Skyblock
 Marble
 Granite
 Underworld

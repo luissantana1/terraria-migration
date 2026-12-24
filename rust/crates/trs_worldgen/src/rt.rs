@@ -254,6 +254,91 @@ impl<T> Default for List<T> {
         List(None)
     }
 }
+fn swap_if_greater<T>(v: &mut [T], f: &mut impl FnMut(&T, &T) -> i32, a: usize, b: usize) {
+    if a != b && f(&v[a], &v[b]) > 0 {
+        v.swap(a, b);
+    }
+}
+
+/// `ArraySortHelper<T>.IntroSort` of `v[lo..=hi]`.
+fn intro_sort<T: Clone>(v: &mut [T], lo: usize, mut hi: usize, mut depth: usize, f: &mut impl FnMut(&T, &T) -> i32) {
+    while hi > lo {
+        match hi - lo + 1 {
+            2 => return swap_if_greater(v, f, lo, hi),
+            3 => {
+                swap_if_greater(v, f, lo, hi - 1);
+                swap_if_greater(v, f, lo, hi);
+                return swap_if_greater(v, f, hi - 1, hi);
+            }
+            4..=16 => {
+                for i in lo..hi {
+                    let mut j = i + 1;
+                    while j > lo && f(&v[j], &v[j - 1]) < 0 {
+                        v.swap(j, j - 1);
+                        j -= 1;
+                    }
+                }
+                return;
+            }
+            _ => (),
+        }
+        if depth == 0 {
+            return heap_sort(&mut v[lo..=hi], f);
+        }
+        depth -= 1;
+        let middle = lo + (hi - lo) / 2;
+        swap_if_greater(v, f, lo, middle);
+        swap_if_greater(v, f, lo, hi);
+        swap_if_greater(v, f, middle, hi);
+        let pivot = v[middle].clone();
+        v.swap(middle, hi - 1);
+        let (mut left, mut right) = (lo, hi - 1);
+        while left < right {
+            left += 1;
+            while f(&v[left], &pivot) < 0 {
+                left += 1;
+            }
+            right -= 1;
+            while f(&pivot, &v[right]) < 0 {
+                right -= 1;
+            }
+            if left >= right {
+                break;
+            }
+            v.swap(left, right);
+        }
+        v.swap(left, hi - 1);
+        intro_sort(v, left + 1, hi, depth, f);
+        hi = left - 1;
+    }
+}
+
+fn heap_sort<T: Clone>(v: &mut [T], f: &mut impl FnMut(&T, &T) -> i32) {
+    let n = v.len();
+    let mut down = |v: &mut [T], mut i: usize, n: usize| {
+        let d = v[i - 1].clone();
+        while i <= n / 2 {
+            let mut child = 2 * i;
+            if child < n && f(&v[child - 1], &v[child]) < 0 {
+                child += 1;
+            }
+            if f(&d, &v[child - 1]) >= 0 {
+                break;
+            }
+            v[i - 1] = v[child - 1].clone();
+            i = child;
+        }
+        v[i - 1] = d;
+    };
+    for i in (1..=n / 2).rev() {
+        down(v, i, n);
+    }
+    for i in (2..=n).rev() {
+        v.swap(0, i - 1);
+        down(v, 1, i - 1);
+    }
+}
+
 impl<T: Clone> List<T> {
     pub fn new() -> Self {
         Self::from_vec(Vec::new())
@@ -370,25 +455,12 @@ impl<T: Clone> List<T> {
     pub fn max_i32(&self, f: impl FnMut(T) -> i32) -> i32 {
         self.to_vec().into_iter().map(f).max().unwrap_or_else(|| throw("InvalidOperationException: no elements"))
     }
-    /// `Sort(comparison)`. .NET's sort does not keep the order of equal elements: three have a rule of their own, up to 16 are sorted by insertion.
-    /// Longer lists would need its quicksort.
+    /// `Sort(comparison)`: .NET's introspective sort, step by step. It does not keep the order of equal elements, so another sort could give another list.
     pub fn sort(&self, mut f: impl FnMut(T, T) -> i32) {
         let mut v = self.to_vec();
-        assert!(v.len() <= 16, "not ported: sorting more than 16 elements");
-        if v.len() == 3 {
-            for (a, b) in [(0, 1), (0, 2), (1, 2)] {
-                if f(v[a].clone(), v[b].clone()) > 0 {
-                    v.swap(a, b);
-                }
-            }
-        } else {
-            for i in 1..v.len() {
-                let mut j = i;
-                while j > 0 && f(v[j].clone(), v[j - 1].clone()) < 0 {
-                    v.swap(j, j - 1);
-                    j -= 1;
-                }
-            }
+        if v.len() > 1 {
+            let (last, depth) = (v.len() - 1, 2 * (v.len().ilog2() as usize + 1));
+            intro_sort(&mut v, 0, last, depth, &mut |a, b| f(a.clone(), b.clone()));
         }
         self.with(|w| *w = v);
     }
@@ -1023,6 +1095,37 @@ mod query_tests {
         let l = List::from_vec(vec![4, -2, 9]);
         assert_eq!((l.min_i32(|x| x), l.max_i32(|x| x + 1)), (-2, 10));
         assert!(std::panic::catch_unwind(|| List::<i32>::new().min_i32(|x| x)).is_err());
+    }
+
+    /// The numbers come from .NET's own `List<int>.Sort(comparison)` on the same lists; many elements are equal.
+    #[test]
+    fn sorting_ends_in_the_same_order_as_dotnet() {
+        let hash = |h: u64, v: i32| (h ^ v as u32 as u64).wrapping_mul(1099511628211);
+        let (mut s, mut h) = (1u32, 14695981039346656037u64);
+        let mut next = || {
+            s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+            s >> 8
+        };
+        for n in 0..400 {
+            let m = 1 + next() % (n + 1);
+            let l = List::from_vec((0..n as i32).map(|i| (next() % m) as i32 * 1000 + i).collect());
+            l.sort(|a, b| (a / 1000).cmp(&(b / 1000)) as i32);
+            h = l.to_vec().into_iter().fold(h, hash);
+        }
+        assert_eq!(h, 14220965931642456851);
+        // A list that splits badly every time, for the heap sort.
+        let (n, k) = (2000, 1000);
+        let mut a = vec![0; n];
+        for i in 0..k {
+            a[i] = if i % 2 == 0 { i + 1 } else { k + i } as i32;
+            a[k + i] = 2 * (i as i32 + 1);
+        }
+        let (l, mut calls) = (List::from_vec(a), 0);
+        l.sort(|x, y| {
+            calls += 1;
+            (x / 3).cmp(&(y / 3)) as i32
+        });
+        assert_eq!((l.to_vec().into_iter().fold(14695981039346656037, hash), calls), (16612965946063941125, 32166));
     }
 
     #[test]

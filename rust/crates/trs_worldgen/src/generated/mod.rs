@@ -251,6 +251,7 @@ pub mod passes;
 pub mod pit_entrance;
 pub mod placement_details;
 pub mod placement_hook;
+pub mod player;
 pub mod player_team_id;
 pub mod point16;
 pub mod pre_gen_dungeon_entrance_settings;

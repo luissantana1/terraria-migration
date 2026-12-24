@@ -74,6 +74,7 @@ static class Facts
 	public static bool IsCut(ITypeSymbol t)
 	{
 		if (t == null) return false;
+		if (t.ToDisplayString() == "System.Collections.Generic.List<Microsoft.Xna.Framework.Color>") return false;
 		if (t is IArrayTypeSymbol a) return IsCut(a.ElementType);
 		if (t is INamedTypeSymbol g && g.IsGenericType && g.TypeArguments.Any(IsCut)) return true;
 		if (t.TypeKind == TypeKind.TypeParameter || t.TypeKind == TypeKind.Enum) return false;
@@ -102,12 +103,12 @@ static class Facts
 	// Fields that are never null.
 	public static readonly HashSet<string> Present = new HashSet<string> { "Terraria.Main.ActiveWorldFileData", "Terraria.Main.rand" };
 	// Calls that do nothing during generation: sounds, messages to clients that do not exist, the map's redraw list.
-	public static readonly HashSet<string> Silent = new HashSet<string> { "Terraria.Audio.SoundEngine", "Terraria.NetMessage", "Terraria.Map.MapUpdateQueue", "Terraria.GameContent.Achievements.AchievementsHelper" };
+	public static readonly HashSet<string> Silent = new HashSet<string> { "Terraria.Audio.SoundEngine", "Terraria.NetMessage", "Terraria.Map.MapUpdateQueue", "Terraria.Testing.Invariant", "Terraria.GameContent.Achievements.AchievementsHelper" };
 	// Writes into these change nothing anybody sees: `NewDust` and `NewGore` gave the spare entry.
 	public static bool Scratch(ITypeSymbol t) => t != null && t.ToDisplayString() is "Terraria.Dust" or "Terraria.Gore" or "Terraria.Projectile";
 	// Plain static values of an engine class (which bosses are beaten) and the data of items are part of the generator's state; what items do is not.
-	// The checks of mannequins, hat racks, weapon racks and pylons are tile code that happens to live with their tile entities.
-	static bool TileCheck(ISymbol m) => m is IMethodSymbol { IsStatic: true } && m.Name is "Framing_CheckTile" or "IsBreakable" or "GetPylonStyleFromTile" or "GetPylonItemTypeFromTileStyle";
+	// The checks of mannequins, hat racks, weapon racks and pylons are tile code that happens to live with their tile entities, and so are the checks of a spawn point.
+	static bool TileCheck(ISymbol m) => m is IMethodSymbol { IsStatic: true } && (m.Name is "Framing_CheckTile" or "IsBreakable" or "GetPylonStyleFromTile" or "GetPylonItemTypeFromTileStyle" || m.Name.StartsWith("Spawn_") && m.ContainingType.ToDisplayString() == "Terraria.Player");
 	public static bool IsCutMember(ISymbol m) => TileCheck(m) ? false : m.ContainingType.ToDisplayString() == "Terraria.Item" ? m is IMethodSymbol { MethodKind: MethodKind.Ordinary, IsStatic: false }
 		: IsCut(m.ContainingType) && !(m is IFieldSymbol { IsStatic: true } f && m.ContainingType.ToDisplayString() == "Terraria.NPC" && Translator.Prim(f.Type) != null);
 	public static readonly HashSet<string> SilentMethods = new HashSet<string> { "Terraria.Player.InterruptItemUsageIfOverTile" };
@@ -355,6 +356,8 @@ sealed class Translator
 	{
 		string p = Prim(t);
 		if (p != null) return p;
+		// `coatingColors`: only the number of them counts.
+		if (Full(t) == "System.Collections.Generic.List<Microsoft.Xna.Framework.Color>") return "i32";
 		if (Facts.IsCut(t)) return "Cut";
 		if (t.SpecialType == SpecialType.System_String) return "Str";
 		if (Full(t) == "Terraria.Utilities.UnifiedRandom") return "Ref<Rand>";
@@ -614,7 +617,7 @@ sealed class Translator
 		var n = new SortedDictionary<string, HashSet<string>>(StringComparer.Ordinal);
 		foreach (string f in Directory.GetFiles(folder, "Terraria.Localization.Content.en-US*.json").OrderBy(x => x, StringComparer.Ordinal))
 			foreach (var c in System.Text.Json.JsonDocument.Parse(File.ReadAllText(f), new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true }).RootElement.EnumerateObject())
-				if (c.Name.Contains("Names")) foreach (var k in c.Value.EnumerateObject()) if (!k.Name.Contains('$')) { if (!n.TryGetValue(c.Name, out var s)) n[c.Name] = s = new HashSet<string>(); s.Add(k.Name); }
+				if (c.Name.Contains("Names") || c.Name == "Epitaph") foreach (var k in c.Value.EnumerateObject()) if (!k.Name.Contains('$')) { if (!n.TryGetValue(c.Name, out var s)) n[c.Name] = s = new HashSet<string>(); s.Add(k.Name); }
 		return string.Concat(n.Select(c => c.Key + "\t" + c.Value.Count + "\n"));
 	}
 	/// `configuration.CreateBiome<T>()`: a new object with the settings of the file.
@@ -972,12 +975,24 @@ sealed class Emit
 			case IVariableDeclarationGroupOperation g: return string.Concat(g.Declarations.SelectMany(d => d.Declarators.Select(v => Declare(v, v.Initializer ?? d.Initializer))));
 			case IExpressionStatementOperation e: return Effect(e.Operation);
 			case IReturnOperation r: return _ret(r.ReturnedValue == null ? null : Expr(r.ReturnedValue)) + ";\n";
+			// The ghost out of a broken tombstone. In journey mode the players' slider for spawn rates changes its chance; before anybody plays that slider stands at 1.
+			case IConditionalOperation cj when cj.Syntax is IfStatementSyntax && cj.Condition.Syntax.ToString() == "Main.IsJourneyMode" && cj.WhenTrue.Syntax.ToString().Contains("power.GetRemappedSliderValueFor("): return "";
+			case IConditionalOperation cj when cj.WhenFalse == null && cj.Condition.Syntax.ToString().Contains("NPC.CountNPCS(316)") && cj.WhenTrue.Syntax.ToString().Contains("NPC.SpawnOnPlayer(player.whoAmI, 316, "): _t.NpcSlots(cj.Syntax); return "if " + Expr(cj.Condition) + " {\ncrate::given::spawn_ghost(g);\n}\n";
 			case IConditionalOperation c:
 				bool? known = Known(c.Condition);
 				if (known != null) return known.Value ? Stmt1(c.WhenTrue) : c.WhenFalse == null ? "" : Stmt1(c.WhenFalse);
 				string cond = Expr(c.Condition), yes = Block(c.WhenTrue);
 				if (c.WhenFalse == null || (c.WhenFalse is IConditionalOperation ec && Known(ec.Condition) == false && ec.WhenFalse == null)) return "if " + cond + " " + yes + "\n";
 				return "if " + cond + " " + yes + " else " + (c.WhenFalse is IConditionalOperation e2 && Known(e2.Condition) == null ? Stmt1(c.WhenFalse).TrimEnd() : Block(c.WhenFalse)) + "\n";
+			// The two secret seeds that put someone else in the place of the people who are there.
+			case IForLoopOperation f when f.Body.Syntax.ToString() is var text && text.Contains("].position = Main.npc["):
+				_t.NpcSlots(f.Syntax);
+				if (text.Contains(".active && ") && text.Contains(".townNPC && ") && text.Contains(".type != 37)") && text.Contains(", 37);")) return "crate::given::replace_people(g, 37, |kind| kind != 37);\n";
+				if (text.Contains("if (Main.npc[k].type == 22)") && text.Contains(", 142);")) return "crate::given::replace_people(g, 142, |kind| kind == 22);\n";
+				throw No(f);
+			// `NewNPC` or a meteor asks whether somebody stands there.
+			case IForLoopOperation f when f.Body.Syntax.ToString() is var text && text.Contains("new Rectangle((int)Main.npc[l].position.X, (int)Main.npc[l].position.Y, Main.npc[l].width, Main.npc[l].height)") && text.Contains("rectangle.Intersects(value2)") && text.Contains("return false;"):
+				return "if crate::given::someone_in(g, rectangle) {\n" + _ret("false") + ";\n}\n";
 			case IForLoopOperation f: return "{\n" + string.Concat(f.Before.Select(Stmt)) + Loop(f, f.Condition, f.Body, string.Concat(f.AtLoopBottom.Select(Stmt)), true) + "}\n";
 			case IWhileLoopOperation w:
 				if (w.ConditionIsUntil) throw No(op);
@@ -1378,6 +1393,8 @@ sealed class Emit
 		if (IsGenRand(op)) return "g.rand.clone()";
 		if (op.Type?.SpecialType == SpecialType.System_Boolean && Known(op) is bool kb) return kb ? "true" : "false";
 		if (op is IFieldReferenceOperation ff && Facts.Fixed.TryGetValue(ff.Field.ToDisplayString(), out var fv)) return Literal(fv, op.Type, op);
+		if (op is IPropertyReferenceOperation { Property: { Name: "Value" }, Instance: IInvocationOperation { TargetMethod: { Name: "RandomFromCategory" } } rc } && rc.Arguments[1].Value.Syntax.ToString() == "genRand")
+			return "crate::given::random_text(g, \"" + rc.Arguments[0].Value.ConstantValue.Value + "\")";
 		// The special seeds the player chose, by the name of their class.
 		if (op is IPropertyReferenceOperation { Property: { Name: "Enabled" }, Instance: IInvocationOperation { TargetMethod: { Name: "Get" } og } } && og.ContainingType.Name == "WorldGenerationOptions") return "g.special." + Translator.Snake(og.TypeArguments[0].Name.Replace("WorldSeedOption_", "")) + ".get()";
 		if (op is IMemberReferenceOperation rd && Facts.Read.TryGetValue(rd.Member.ToDisplayString(), out string given)) return given;
@@ -1447,6 +1464,14 @@ sealed class Emit
 			return "{\nlet p_ = " + Cast(Expr(pv), "f32", "f64", i) + ";\ng.progress.text(\"" + TextKey(pt) + "\");\ng.progress.set_f64(p_);\n}";
 		}
 		if (name == "Terraria.WorldGen.TownNPCPositionsCleanup") { _t.MethodName(m.ContainingType.GetMembers("Scan3By3").OfType<IMethodSymbol>().Single()); return "crate::given::town_npc_positions_cleanup(g, " + Expr(i.Arguments[0].Value) + ")"; }
+		// Small animals, dust and colours: given.rs has what they draw.
+		if (name == "Terraria.WorldGen.KillTile_DropBait") { _t.NpcSlots(i.Syntax); return "crate::given::kill_tile_drop_bait(g, " + string.Join(", ", i.Arguments.Select(a => Expr(a.Value))) + ")"; }
+		if (name == "Terraria.NPC.CountNPCS") return "crate::given::npc_count(g, &[" + Expr(i.Arguments[0].Value) + "])";
+		// "A meteorite has landed!": nobody is there to read it.
+		if (name == "Terraria.Chat.ChatHelper.BroadcastChatMessage") return "()";
+		if (name == "Terraria.WorldGen.paintEffect") return "crate::given::paint_effect(g)";
+		if (name == "Terraria.WorldGen.coatingColors") return "crate::given::coats(g, " + string.Join(", ", i.Arguments.Select(a => Expr(a.Value))) + ")";
+		if (name == "Terraria.WorldGen.paintCoatEffect") return "crate::given::paint_coat_effect(g, " + string.Join(", ", i.Arguments.Skip(2).Select(a => Expr(a.Value))) + ")";
 		if (name is "Terraria.Item.Clone" or "Terraria.Item.DeepClone") return Receiver(i.Instance) + ".copy()";
 		if (name == "Terraria.Collision.EmptyTile") return "crate::given::empty_tile(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
 		if (name is "Terraria.Item.SetDefaults" or "Terraria.Item.Prefix" && i.Arguments.Skip(1).All(a => a.ArgumentKind == ArgumentKind.DefaultValue))

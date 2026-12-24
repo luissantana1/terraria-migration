@@ -178,7 +178,8 @@ impl Val for Str {
             Value::Str(s) => Some(s.as_str()),
             _ => None,
         };
-        if self.0.as_deref() != o {
+        let mine = self.0.as_deref().map(|s| c.state.texts.get(s).map_or(s, |t| t));
+        if mine != o {
             c.differ(path, format!("{:?}", self.0), format!("{o:?}"));
         }
     }

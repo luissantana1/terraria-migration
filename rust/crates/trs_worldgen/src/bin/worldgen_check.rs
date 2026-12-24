@@ -26,10 +26,12 @@ fn main() {
 fn check() -> i32 {
     let mut args = std::env::args().skip(1);
     let (mut dir, mut only, mut changes, mut spoil) = (None, HashSet::new(), false, String::new());
+    let mut ends = false;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--pass" => drop(only.insert(args.next().expect("--pass NAME"))),
             "--changes" => changes = true,
+            "--ends" => ends = true,
             "--write-base" => {
                 let from = args.next().expect("--write-base CLEARED.BIN OUT");
                 let data = start::write_base(&State::from_bytes(&std::fs::read(&from).unwrap()));
@@ -70,6 +72,9 @@ fn check() -> i32 {
             }
         }
     }
+    if ends {
+        return bad as i32 | check_ends(dir, &mut s, chain.map(|c| c.0), &list, &manifest, seed);
+    }
     for (i, (enabled, weight, name)) in list.iter().enumerate() {
         if !enabled {
             continue;
@@ -92,6 +97,7 @@ fn check() -> i32 {
         let done = run.map(|run| {
             let g = Gen::new(s.width, s.height);
             g.seed.set(seed);
+            g.game_mode.set(std::fs::read_to_string(dir.join("mode.txt")).map_or(0, |t| t.trim().parse().unwrap()));
             for x in 0..s.width {
                 for (t, d) in g.grid.column(x).iter().zip(&s.tiles[(x * s.height) as usize..]) {
                     t.set_data(*d);
@@ -177,6 +183,38 @@ fn check() -> i32 {
     (bad > 0 || &mine != vanilla) as i32
 }
 
+/// A world of which only the start and the end are written (WORLDGEN_ENDS=1): all passes in a row. Vanilla's random fingerprints name the first pass that goes another way.
+fn check_ends(dir: &Path, s: &mut State, g: Option<Gen>, list: &[(bool, f64, String)], manifest: &[Vec<String>], seed: i32) -> i32 {
+    let Some(g) = g else { return 1 };
+    let vanilla_errors = std::fs::read_to_string(dir.join("exceptions.txt")).unwrap_or_default();
+    let (mut bad, mut first, mut passed, mut ms) = (0, true, 0, 0.0);
+    for (i, (_, weight, name)) in list.iter().enumerate().filter(|p| p.1.0) {
+        let Some(run) = passes::native(name) else {
+            println!("DIFFERENT {name}: not native");
+            return 1;
+        };
+        let r = run_pass(&g, &Pass { name: name.clone(), weight: *weight, enabled: true, run }, seed);
+        passed += 1;
+        ms += r.millis;
+        let threw = vanilla_errors.lines().any(|l| l.split('\t').next() == Some(name));
+        if r.not_ported.is_some() || r.error.is_some() != threw {
+            println!("DIFFERENT {name}: native ended with {:?}, vanilla {}", r.error, if threw { "with an exception" } else { "normally" });
+            bad += 1;
+        }
+        let mine = format!("{:08X}", r.rand_next.unwrap());
+        if mine != manifest[i][2] && first {
+            println!("DIFFERENT {name}: the first pass with another random stream, native {mine}, vanilla {}", manifest[i][2]);
+            first = false;
+            bad += 1;
+        }
+    }
+    s.advance().expect("the finished world");
+    bad += check_chain(dir, s, &g, &format!("the finished world: the native start and all {passed} passes ({ms:.0} ms)"), true).1;
+    let (mine, vanilla) = (format!("{:08X}", s.hash()), &manifest.last().unwrap()[1]);
+    println!("{}", if bad == 0 && &mine == vanilla { "all same".into() } else { format!("{bad} different, hash {mine}, vanilla {vanilla}") });
+    (bad > 0 || &mine != vanilla) as i32
+}
+
 /// The world that came from the native start alone against vanilla's state at this point; the numbers of equal and different answers.
 fn check_chain(dir: &Path, s: &State, g: &Gen, what: &str, people: bool) -> (usize, usize) {
     let mut c = Checker::new(s);
@@ -214,7 +252,8 @@ fn check_start(dir: &Path, s: &State, seed: i32, spoil: &str) -> Option<(Option<
     });
     // The day the world was made on is not written down; what it decided is.
     let today = if plain(s, "Terraria.Main.xMas") != 0 { (12, 25) } else if plain(s, "Terraria.Main.halloween") != 0 { (10, 31) } else { (1, 1) };
-    let c = Choices { width: s.width, height: s.height, seed, evil: plain(s, "Terraria.WorldGen.WorldGenParam_Evil"), game_mode: 0, special: special.collect(), today };
+    let game_mode = std::fs::read_to_string(dir.join("mode.txt")).map_or(0, |t| t.trim().parse().unwrap());
+    let c = Choices { width: s.width, height: s.height, seed, evil: plain(s, "Terraria.WorldGen.WorldGenParam_Evil"), game_mode, special: special.collect(), today };
     let secret: Vec<String> = std::fs::read_to_string(dir.join("secret.txt")).map(|t| t.trim().split(',').map(String::from).collect()).unwrap_or_default();
     println!("    {c:?}{}", if secret.is_empty() { String::new() } else { format!(", secret seeds {secret:?}") });
     let g = match std::panic::catch_unwind(|| start::start(&start::base(), &c, |g| secret.iter().for_each(|n| assert!(given::enable_secret_seed(g, n), "no secret seed {n}")))) {
@@ -268,6 +307,9 @@ fn check_people(dir: &Path, g: &Gen) -> Vec<String> {
     let Ok(text) = std::fs::read_to_string(dir.join("people.txt")) else { return vec!["no people.txt: tools/worldgen-check.sh --people makes it".into()] };
     let mut d = Vec::new();
     let mut found = 0;
+    // Someone replaced by another keeps their slot, without a place.
+    let there = |slot: i32| slot < g.townsfolk.count() && g.npc_boxes.get().at(slot as usize).get().width > 0;
+    let here = (0..g.townsfolk.count()).filter(|&i| there(i)).count();
     for line in text.lines() {
         let p: Vec<&str> = line.split('\t').collect();
         if p[0] == "names" {
@@ -276,9 +318,9 @@ fn check_people(dir: &Path, g: &Gen) -> Vec<String> {
             }
             continue;
         }
-        let slot = found;
+        let slot: i32 = p[1].parse().unwrap();
         found += 1;
-        if slot >= g.townsfolk.count() {
+        if !there(slot) {
             continue;
         }
         let who = given::townsperson(g, slot);
@@ -288,8 +330,8 @@ fn check_people(dir: &Path, g: &Gen) -> Vec<String> {
             d.push(format!("native {} {name}, vanilla {}", mine.join(" "), p[1..].join(" ")));
         }
     }
-    if found != g.townsfolk.count() {
-        d.push(format!("native {} people, vanilla {found}", g.townsfolk.count()));
+    if found != here {
+        d.push(format!("native {here} people, vanilla {found}"));
     }
     d
 }

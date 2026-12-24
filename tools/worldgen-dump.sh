@@ -6,6 +6,9 @@
 # WORLDGEN_CLEARED=1: only writes cleared.bin (the state before `Reset`) next to the files that are there.
 # WORLDGEN_SECRET=dualDungeons,...: secret seeds that are on, by the name of their field in WorldGen.SecretSeed (kept in secret.txt).
 # WORLDGEN_PEOPLE=1: writes no states, only the lists and people.txt (who lives in the new world).
+# WORLDGEN_SPECIAL=skyblock,remix,...: special seeds that are on, by their name in the server's settings file.
+# WORLDGEN_MODE=0-3: classic (as without it), expert, master, journey.
+# WORLDGEN_ENDS=1: writes only the state before the first pass and the finished world (worldgen_check --ends).
 # WORLDGEN_NUMBER=N: the seed as a number; the text of a special seed draws another one each time.
 # Real saves are never touched: own HOME and save folder.
 set -euo pipefail

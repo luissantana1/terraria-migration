@@ -127,6 +127,8 @@ pub struct State {
     pub width: i32,
     pub height: i32,
     pub tiles: Vec<TileData>,
+    /// The words of the texts the generator writes on signs, by category and number (texts.txt).
+    pub texts: HashMap<String, String>,
 }
 
 impl State {
@@ -138,7 +140,9 @@ impl State {
     }
 
     fn empty(dir: &Path) -> State {
-        State { dir: dir.into(), index: 0, pass: String::new(), statics: HashMap::new(), objects: HashMap::new(), decoded: Default::default(), width: 0, height: 0, tiles: Vec::new() }
+        let texts = std::fs::read_to_string(dir.join("texts.txt")).unwrap_or_default();
+        let texts = texts.lines().filter_map(|l| l.split_once('\t')).map(|(k, t)| (k.to_string(), t.replace("\\n", "\n"))).collect();
+        State { dir: dir.into(), index: 0, pass: String::new(), statics: HashMap::new(), objects: HashMap::new(), decoded: Default::default(), width: 0, height: 0, tiles: Vec::new(), texts }
     }
 
     /// A whole state from one file's contents.

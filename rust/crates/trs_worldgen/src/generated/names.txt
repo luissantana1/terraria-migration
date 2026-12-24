@@ -25,6 +25,7 @@ DogNames_Labrador	19
 DogNames_PitBull	14
 DryadNames	21
 DyeTraderNames	16
+Epitaph	47
 GoblinTinkererNames	25
 GolferNames	8
 GuideNames	36

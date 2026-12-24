@@ -1,7 +1,7 @@
 # Plan 74: step 15, world generation in Rust
 
 **Decision (user, 2026-12-23): port everything to Rust first, threads after.** Order: 15 (this plan), 13 (netcode), 15b (no C# left), 12 (scheduler and threads), 14 (mod loader).
-Each sub-step waits for the user's go. **15-0 to 15-7 are done (2026-12-24, status at the end); 15-8 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
+Each sub-step waits for the user's go. **15-0 to 15-8 are done (2026-12-24, status at the end); 15-9 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
 
 **Goal** (`PLATFORM_ARCHITECTURE.md` §11): a faithful port. The same seed gives the same world, tile for tile. The pass list stays a list, so a mod can add, remove or move a pass.
 Saving the `.wld` stays in C# until 15b: the native generator fills the native tile grid and the host saves it.
@@ -234,3 +234,19 @@ worlds each time. Not compared: `Collision`'s static by-products, an item's soun
 - 15-8: the other secret seeds and their mixtures, skyblock, "not the bees" and "no traps" alone, "don't starve". Some of their branches stop as "not ported" (`Item.stack` of tile entities, `paintColor`, random spawn).
 - 15-9: the list of passes with their weights and which are on comes from vanilla's `passes.txt` in the check; the game needs a native one (`WorldGen.GenerateWorld`'s list and its conditions). The names of the people become text. Writing the world file.
 - Large worlds have not been compared.
+
+## 15-8 status (2026-12-24): done
+
+**Result: every special seed and all 37 secret seeds make vanilla's world.** `tools/worldgen-seeds.sh [--make] [NAME]...` has 67 whole worlds: the 8 special seeds and the 37 secret seeds one by one, 15 mixtures, skyblock, "not the bees"
+and a mixture at medium size, a **large** normal world, and expert, master and journey worlds. Each starts from `data/base.bin`, runs all passes and is compared with vanilla's finished world (tiles, state, people, hash); vanilla's random
+fingerprints name the first pass that goes another way. 67 of 67 are equal, and so are 12 random mixtures made afterwards as a blind test. It takes 3 minutes; `--make` about 25 (5.9 GB in `~/.cache/trs-worldgen-seeds`).
+The Skyblock pass is new (108 passes now). The gate `tools/worldgen-check.sh` stays the pass-by-pass check of the reference worlds.
+
+**Dump program:** `WORLDGEN_ENDS=1` (start and finished world only), `WORLDGEN_SPECIAL`, `WORLDGEN_MODE`, `texts.txt`. A new world for the matrix goes at the **end** of the script's list: the seeds count up along it.
+
+**Written by hand** (`given.rs`, `rt.rs`, `items.rs`): people replaced by Old Men or Santa Claus, small animals out of broken plants, the ghost out of a tombstone, the draws of paint dust, .NET's introspective sort (equal to .NET on 401 lists),
+the numbers of dyes, the words on tombstones (kept as `Epitaph:N`; 15-9 turns them into text, like the names).
+
+**Not covered by a comparison:** no small or large world of the matrix ever drew for a small animal (the medium ones were not counted), so that code is only read against the C# and unit-tested. Eight tombstone ghosts were rolled; vanilla has
+none in those finished worlds. About 40 calls still stop as "not ported": what needs a player or an open game (`Player.GetClosestRollLuck`, `Player.HasItem`, boots and staff bonuses), items in display furniture (`Item.stack`, `TEHatRack`,
+`TEDisplayDoll`), the placement hook of pylons. No world of the matrix reached one; the random calls of the gate's two probe worlds reach the first and the last.
