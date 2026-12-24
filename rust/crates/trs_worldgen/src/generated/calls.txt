@@ -1,0 +1,130 @@
+CanKillTile	i:Int32	j:Int32	context:SpecialKillTileContext
+CanKillTile	i:Int32	j:Int32
+CanKillTile	i:Int32	j:Int32	blockDamaged:Boolean&
+Check1x1	x:Int32	y:Int32	type:Int32
+Check1x2	x:Int32	j:Int32	type:UInt16
+Check1x2Top	x:Int32	j:Int32	type:UInt16
+Check1xX	x:Int32	j:Int32	type:Int16
+Check2x1	i:Int32	y:Int32	type:UInt16
+Check2x2	i:Int32	j:Int32	type:Int32
+Check2x2Style	i:Int32	j:Int32	type:Int32
+Check2x3Wall	x:Int32	y:Int32
+Check2x5	i:Int32	j:Int32	type:Int32
+Check2xX	i:Int32	j:Int32	type:UInt16
+Check3x1	i:Int32	j:Int32	type:Int32
+Check3x2	i:Int32	j:Int32	type:Int32
+Check3x2Wall	x:Int32	y:Int32
+Check3x3	i:Int32	j:Int32	type:Int32
+Check3x3Wall	x:Int32	y:Int32
+Check3x4	i:Int32	j:Int32	type:Int32
+Check3x5	i:Int32	j:Int32	type:Int32
+Check3x6	i:Int32	j:Int32	type:Int32
+Check4x2	i:Int32	j:Int32	type:Int32
+Check4x3Wall	x:Int32	y:Int32
+Check4x4	i:Int32	j:Int32	type:Int32
+Check5x4	i:Int32	j:Int32	type:Int32
+Check6x3	i:Int32	j:Int32	type:Int32
+Check6x4Wall	x:Int32	y:Int32
+CheckAlch	x:Int32	y:Int32
+CheckAnchor	x:Int32	y:Int32
+CheckAndAdjustMultiDirectionalTile	i:Int32	j:Int32	type:Int32	newFrameDirection:Int32&
+CheckBamboo	x:Int32	y:Int32
+CheckBanner	x:Int32	j:Int32	type:Byte
+CheckBoulderChest	i:Int32	j:Int32
+CheckCactus	i:Int32	j:Int32
+CheckCannon	i:Int32	j:Int32	type:Int32
+CheckCatTail	x:Int32	j:Int32
+CheckChand	i:Int32	j:Int32	type:Int32
+CheckChest	i:Int32	j:Int32	type:Int32
+CheckDoorClosed	i:Int32	j:Int32	tileCache:Tile	type:Int32
+CheckDoorOpen	i:Int32	j:Int32	tileCache:Tile
+CheckDye	x:Int32	y:Int32
+CheckFoodPlatter	x:Int32	y:Int32	type:Int32
+CheckGnome	x:Int32	j:Int32
+CheckGolf1x1	x:Int32	y:Int32	type:Int32
+CheckJunglePlant	i:Int32	j:Int32	type:Int32
+CheckLilyPad	x:Int32	y:Int32
+CheckLogicTiles	x:Int32	y:Int32	type:Int32
+CheckMB	i:Int32	j:Int32	type:Int32
+CheckMan	i:Int32	j:Int32
+CheckOasisPlant	i:Int32	j:Int32	type:Int32
+CheckOnTable1x1	x:Int32	y:Int32	type:Int32
+CheckOrb	i:Int32	j:Int32	type:Int32
+CheckPalmTree	i:Int32	j:Int32
+CheckPile	i:Int32	y:Int32
+CheckPot	i:Int32	j:Int32	type:Int32
+CheckProjectilePressurePad	i:Int32	j:Int32
+CheckProjectilePressurePad_GetPossiblePlacementDirections	i:Int32	j:Int32	canUp:Boolean&	canLeft:Boolean&	canRight:Boolean&	canDown:Boolean&
+CheckRockGolemHead	x:Int32	y:Int32
+CheckSign	x:Int32	y:Int32	type:UInt16
+CheckStalactite	x:Int32	j:Int32
+CheckStalactiteEcho	x:Int32	j:Int32
+CheckStinkbugBlocker	x:Int32	y:Int32
+CheckSunflower	i:Int32	j:Int32	type:Int32
+CheckSuper	x:Int32	y:Int32	type:Int32
+CheckTallGate	x:Int32	y:Int32	type:Int32
+CheckTileAnchors	sx:Int32	sy:Int32	w:Int32	h:Int32	mode:Int32	anchor:AnchorType
+CheckTileBreakability	x:Int32	y:Int32
+CheckTileBreakability_HasReasonToReturnEarly	ignoreType:Int32	target:Tile	scanForContainer:Boolean
+CheckTileFrames	type:Int32	sx:Int32	sy:Int32	w:Int32	h:Int32	styleX:Int32	frameXinc:Int32	styleY:Int32	frameYinc:Int32
+CheckTorch	x:Int32	y:Int32
+CheckTrapDoor	x:Int32	y:Int32	type:Int32
+CheckTree	i:Int32	j:Int32
+CheckUnderwaterPlant	type:UInt16	x:Int32	y:Int32
+CheckVines	i:Int32	j:Int32	type:Int32	tileCache:Tile
+CheckWeaponsRack	i:Int32	j:Int32
+CheckWoman	i:Int32	j:Int32
+CheckXmasTree	x:Int32	y:Int32
+IsRope	x:Int32	y:Int32	rangeToCheck:Int32
+IsRope	x:Int32	y:Int32	topRopeY:Int32&	bottomRopeY:Int32&	rangeToCheck:Int32
+IsTileReplaceable	x:Int32	y:Int32
+KillTile	i:Int32	j:Int32	fail:Boolean	effectOnly:Boolean	noItem:Boolean
+KillWall	i:Int32	j:Int32	fail:Boolean
+KillWire	i:Int32	j:Int32
+Place1x2Top	x:Int32	y:Int32	type:UInt16	style:Int32
+Place2xX	x:Int32	y:Int32	type:UInt16	style:Int32
+Place3x2	x:Int32	y:Int32	type:UInt16	style:Int32
+Place4x2	x:Int32	y:Int32	type:UInt16	direction:Int32	style:Int32
+PlaceAlch	x:Int32	y:Int32	style:Int32
+PlaceBamboo	x:Int32	y:Int32
+PlaceCatTail	x:Int32	j:Int32
+PlaceChand	x:Int32	y:Int32	type:UInt16	style:Int32
+PlaceChest	x:Int32	y:Int32	type:UInt16	notNearOtherChests:Boolean	style:Int32
+PlaceChilletEggs
+PlaceJunglePlant	X2:Int32	Y2:Int32	type:UInt16	styleX:Int32	styleY:Int32	inheritPaint:Boolean
+PlaceLilyPad	x:Int32	j:Int32
+PlaceOasis	X:Int32	Y:Int32
+PlaceOasisPlant	X:Int32	Y:Int32	type:UInt16
+PlaceObject	x:Int32	y:Int32	type:Int32	mute:Boolean	style:Int32	alternate:Int32	random:Int32	direction:Int32
+PlacePot	x:Int32	y:Int32	type:UInt16	style:Int32
+PlacePumpkin	x:Int32	superY:Int32
+PlaceSandTrap	i:Int32	j:Int32
+PlaceSmallPile	i:Int32	j:Int32	pileStyle:Int32	pileSize:Int32	type:UInt16
+PlaceStatueTrap	x:Int32	y:Int32
+PlaceSuitableHerbHere	x:Int32	y:Int32
+PlaceTight	x:Int32	y:Int32	spiders:Boolean
+PlaceTile	i:Int32	j:Int32	Type:Int32	mute:Boolean	forced:Boolean	plr:Int32	style:Int32
+PlaceTorchesAroundSpawn	spawnX:Int32	spawnY:Int32
+PlaceUncheckedStalactite	x:Int32	y:Int32	preferSmall:Boolean	variation:Int32	spiders:Boolean
+PlaceWall	i:Int32	j:Int32	type:Int32	mute:Boolean
+PlaceWire	i:Int32	j:Int32
+PoundTile	i:Int32	j:Int32
+RangeFrame	startX:Int32	startY:Int32	endX:Int32	endY:Int32
+ReplaceTile	x:Int32	y:Int32	targetType:Int32	targetStyle:Int32
+SlopeTile	i:Int32	j:Int32	slope:Int32	noEffects:Boolean	quiet:Boolean
+SolidTile	testTile:Tile
+SolidTile	p:Point
+SolidTile	i:Int32	j:Int32	noDoors:Boolean
+SolidTile2	testTile:Tile
+SolidTile2	p:Point
+SolidTile2	i:Int32	j:Int32
+SolidTile3	p:Point
+SolidTile3	i:Int32	j:Int32
+SolidTile3	t:Tile
+SolidTileAllowBottomSlope	i:Int32	j:Int32
+SolidTileAllowLeftSlope	i:Int32	j:Int32
+SolidTileAllowRightSlope	i:Int32	j:Int32
+SolidTileAllowTopSlope	i:Int32	j:Int32
+SpreadGrass	i:Int32	j:Int32	dirt:Int32	grass:Int32	repeat:Boolean	color:TileColorCache
+SquareTileFrame	i:Int32	j:Int32	resetFrame:Boolean
+TileFrame	i:Int32	j:Int32	resetFrame:Boolean	noBreak:Boolean

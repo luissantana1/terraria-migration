@@ -4,16 +4,70 @@ use super::*;
 /// The static fields of `Terraria.ID.TileID+Sets` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub basic_chest: Var<Arr<bool>>,
+    pub basic_chest_fake: Var<Arr<bool>>,
+    pub basic_dresser: Var<Arr<bool>>,
+    pub boulders: Var<Arr<bool>>,
+    pub breakable_when_placing: Var<Arr<bool>>,
+    pub campfires: Var<Arr<bool>>,
     pub can_be_cleared_during_generation: Var<Arr<bool>>,
+    pub frame_important_echo_culling: Var<Arr<bool>>,
+    pub frames_on_kill_wall: Var<Arr<bool>>,
+    pub gets_checked_for_leaves: Var<Arr<bool>>,
+    pub ices: Var<Arr<bool>>,
+    pub is_a_drip_tile: Var<Arr<bool>>,
+    pub is_a_tree_trunk: Var<Arr<bool>>,
+    pub is_beam: Var<Arr<bool>>,
+    pub is_shakeable: Var<Arr<bool>>,
+    pub is_vine: Var<Arr<bool>>,
+    pub mud: Var<Arr<bool>>,
+    pub not_really_solid: Var<Arr<bool>>,
     pub ore: Var<Arr<bool>>,
+    pub paintings: Var<Arr<bool>>,
+    pub platforms: Var<Arr<bool>>,
+    pub prevents_tile_removal_if_on_top_of_it: Var<Arr<bool>>,
+    pub prevents_tile_replace_if_on_top_of_it: Var<Arr<bool>>,
+    pub replace_tile_break_down: Var<Arr<bool>>,
+    pub replace_tile_break_up: Var<Arr<bool>>,
+    pub resets_half_brick_placement_attempt: Var<Arr<bool>>,
     pub save_slopes: Var<Arr<bool>>,
+    pub snow: Var<Arr<bool>>,
+    pub tile_moss_brick: Var<Arr<bool>>,
+    pub torches: Var<Arr<bool>>,
     pub truncates_walls: Var<Arr<bool>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.ID.TileID+Sets.BasicChest", &self.basic_chest);
+        f("Terraria.ID.TileID+Sets.BasicChestFake", &self.basic_chest_fake);
+        f("Terraria.ID.TileID+Sets.BasicDresser", &self.basic_dresser);
+        f("Terraria.ID.TileID+Sets.Boulders", &self.boulders);
+        f("Terraria.ID.TileID+Sets.BreakableWhenPlacing", &self.breakable_when_placing);
+        f("Terraria.ID.TileID+Sets.Campfires", &self.campfires);
         f("Terraria.ID.TileID+Sets.CanBeClearedDuringGeneration", &self.can_be_cleared_during_generation);
+        f("Terraria.ID.TileID+Sets.FrameImportantEchoCulling", &self.frame_important_echo_culling);
+        f("Terraria.ID.TileID+Sets.FramesOnKillWall", &self.frames_on_kill_wall);
+        f("Terraria.ID.TileID+Sets.GetsCheckedForLeaves", &self.gets_checked_for_leaves);
+        f("Terraria.ID.TileID+Sets.Ices", &self.ices);
+        f("Terraria.ID.TileID+Sets.IsADripTile", &self.is_a_drip_tile);
+        f("Terraria.ID.TileID+Sets.IsATreeTrunk", &self.is_a_tree_trunk);
+        f("Terraria.ID.TileID+Sets.IsBeam", &self.is_beam);
+        f("Terraria.ID.TileID+Sets.IsShakeable", &self.is_shakeable);
+        f("Terraria.ID.TileID+Sets.IsVine", &self.is_vine);
+        f("Terraria.ID.TileID+Sets.Mud", &self.mud);
+        f("Terraria.ID.TileID+Sets.NotReallySolid", &self.not_really_solid);
         f("Terraria.ID.TileID+Sets.Ore", &self.ore);
+        f("Terraria.ID.TileID+Sets.Paintings", &self.paintings);
+        f("Terraria.ID.TileID+Sets.Platforms", &self.platforms);
+        f("Terraria.ID.TileID+Sets.PreventsTileRemovalIfOnTopOfIt", &self.prevents_tile_removal_if_on_top_of_it);
+        f("Terraria.ID.TileID+Sets.PreventsTileReplaceIfOnTopOfIt", &self.prevents_tile_replace_if_on_top_of_it);
+        f("Terraria.ID.TileID+Sets.ReplaceTileBreakDown", &self.replace_tile_break_down);
+        f("Terraria.ID.TileID+Sets.ReplaceTileBreakUp", &self.replace_tile_break_up);
+        f("Terraria.ID.TileID+Sets.ResetsHalfBrickPlacementAttempt", &self.resets_half_brick_placement_attempt);
         f("Terraria.ID.TileID+Sets.SaveSlopes", &self.save_slopes);
+        f("Terraria.ID.TileID+Sets.Snow", &self.snow);
+        f("Terraria.ID.TileID+Sets.tileMossBrick", &self.tile_moss_brick);
+        f("Terraria.ID.TileID+Sets.Torches", &self.torches);
         f("Terraria.ID.TileID+Sets.TruncatesWalls", &self.truncates_walls);
     }
 }

@@ -1,7 +1,7 @@
 # Plan 74: step 15, world generation in Rust
 
 **Decision (user, 2026-12-23): port everything to Rust first, threads after.** Order: 15 (this plan), 13 (netcode), 15b (no C# left), 12 (scheduler and threads), 14 (mod loader).
-Each sub-step waits for the user's go. **15-0 and 15-1 are done (2026-12-23, status at the end); 15-2 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
+Each sub-step waits for the user's go. **15-0, 15-1 and 15-2 are done (2026-12-23, status at the end); 15-3 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
 
 **Goal** (`PLATFORM_ARCHITECTURE.md` §11): a faithful port. The same seed gives the same world, tile for tile. The pass list stays a list, so a mod can add, remove or move a pass.
 Saving the `.wld` stays in C# until 15b: the native generator fills the native tile grid and the host saves it.
@@ -99,3 +99,42 @@ the two worlds looked at), Mushrooms, Muds Walls In Jungle. Turning them on is a
 
 **What the translator still refuses** (all passes at once: 101 places; more will show behind them): `try`/`catch` 13, generic methods 12, types 12, classes with a base class 10, `genRand` passed as a value 9, `new` of a class 8, `lock` 5,
 `out var` 5, object initializers 5, switch expressions 3, `goto` 3, dictionaries, list methods, arrays with two dimensions; and pass classes (`TerrainPass`, `JunglePass`), which are not lambdas.
+
+## 15-2 status (2026-12-23): done
+
+**Result:** the shared tile layer is native: 122 named `WorldGen` methods (`Check*`, `Place*`, `TileFrame`, `KillTile`, `PlaceTile`, `PlaceObject`, `SpreadGrass`, slopes, wires...) and the five hooks of `TileObjectData`, with everything
+below them (`TileObject`, `TileObjectData`, `Chest`, `Framing`, `Minecart`...): 494 methods, 34,300 lines in `generated/`. It is translated, not connected to `terraria_rs`: the native versions there belong to the live game's data and hooks.
+Nothing in the game uses it yet (15-9).
+
+**How it was checked**
+- **Single calls against the original server** (`csharp/worldgen/Probe.cs`, `trs_worldgen/src/probe.rs`): behind a finished world, one extra pass per method calls it 200 times (3,000 for `TileFrame`, `SquareTileFrame`, `KillTile`,
+  `PlaceTile`, `PlaceObject`) with made-up places and arguments, half of them next to a tile just removed. After each call: result, `out` values, random stream, hash of 31 x 31 tiles; after each pass the whole state. 130 methods, 40,000
+  calls a world, two worlds (`probe1`, `probe2`): **no difference.** Five method runs stop early because they reach something the generator does not have: `KillTile` at call 1,407 of 3,000 in probe1 (a creature falling out of a tree;
+  all 3,000 the same in probe2), `PlaceObject` at 946 in both (pylons), `SquareTileFrame` at 1,150 and `TileFrame` at 328 in probe2 (endless recursion, see below; all 3,000 the same in probe1).
+- **The 5 passes** still end in vanilla's state on all 8 worlds. The gate `tools/worldgen-check.sh` covers passes and probes (about a minute). `worldgen_check` now also compares the translator's fixed values with vanilla's after every pass.
+- **Trial with real passes (not kept):** 71 of the 106 passes now translate without more work and **all 71 are the same on all 8 worlds** (list below). One small world: 1.7 s for the 71 together.
+
+**New in the translator**
+- `Facts`: during generation some flags never change (`generatingWorld`, `gameMenu`, `dedServ`, `netMode` = 2 as on the reference server). Conditions on them are decided while translating and the dead branches drop out.
+- **The engine boundary:** players, NPCs, projectiles, tile entities, events and so on are the empty type `Cut`; code that would use one becomes `cut("name")`. Reaching it ends the pass with that name (no translated `catch` holds it), so a gap
+  is always reported, never silent. Known answers are in `given.rs` (dust, gore, items on the ground, projectiles, no tile entities, no players, `EmptyTile` with the places of the townsfolk).
+- `try`/`catch`, `goto`, `goto case`, `switch` expressions and patterns, `out var`, `ref` to fields, `??`, `?.`, object initializers, class constructors, delegates to static methods (vanilla's tables hold them; the dump writes them by
+  name), two-dimensional arrays, `HashSet` types, `Dictionary`, `Queue`, more list methods, indexers, `lock`, `genRand` as a value.
+- `passes.txt` also takes `method CLASS.NAME` and `delegate CLASS.NAME`.
+
+**Found on the way**
+- `Dust.NewDustDirect(... random ...).velocity = x` lost the random draws on its left side. The probes caught it; no pass had shown it.
+- `Main.netMode` is 2 in the reference, not 0 as first assumed. The probes caught that too (tree leaves draw random numbers only with 0).
+- **Vanilla has endless recursion** when a large object's tile stands with a frame that belongs to no object (`Check2x2` and others call `TileFrame` on the same tile). The reference server survives it, most likely because Mono turns a full
+  stack into an exception that the `catch` in `TileFrame` takes. The native side stops at 10,000 levels with `not ported: endless recursion`. No pass in the 8 worlds gets there.
+- Run native generation on a thread with a large stack (the checker uses 1 GB of address space).
+
+**Ready to turn on** (names for `passes.txt`; belongs to 15-3 to 15-7): Ocean Sand; Sand Patches; Tunnels; Mount Caves; Dirt Wall Backgrounds; Rocks In Dirt; Dirt In Rocks; Clay; Small Holes; Dirt Layer Caves; Rock Layer Caves; Surface Caves; Wavy Caves; Generate Ice Biome; Grass; Mud Caves To Grass; Mushroom Patches; Floating Islands; Dirt To Mud; Silt; Shinies; Webs; Corruption; Lakes; Slush; Mountain Caves; Beaches; Gems; Gravitating Sand; Create Ocean Caves; Shimmer; Clean Up Dirt; Dirt Rock Wall Runner; Wood Tree Walls; Altars; Wet Jungle; Jungle Chests; Remove Water From Sand; Oasis; Waterfalls; Ice; Life Crystals; Statues; Jungle Trees; Quick Cleanup; Hellforge; Surface Ore and Stone; Piles; Spawn Point; Sunflowers; Planting Trees; Herbs; Dye Plants; Webs And Honey; Weeds; Glowing Mushrooms and Jungle Plants; Jungle Plants; Vines; Flowers; Mushrooms; Gems In Ice Biome; Random Gems; Moss Grass; Muds Walls In Jungle; Larva; Cactus, Palm Trees, & Coral; Tile Cleanup; Lihzahrd Altars; Water Plants; Stalac; Remove Broken Traps.
+
+**The 35 passes left and why:** biome classes with a base class (Dunes, Full Desert, Marble, Hives, Shell Piles, Buried Chests, Micro Biomes); pass classes (Terrain, Jungle); `Utils.SelectRandom` and chest contents (Pyramids, Living Trees,
+Surface Chests, Jungle Chests Placement, Water Chests, Temple, Floating Island Houses); a `List` passed as `IEnumerable` (Spider Caves, Gem Caves, Moss, Cave Walls, Grass Wall, Final Cleanup); progress texts put together (Underworld, Settle
+Liquids, Spreading Grass, Place Fallen Log, Settle Liquids Again); `TeleporterGenerator` (Smooth World, Pots); shapes (Wall Variety); one missing call each (Granite, Jungle Temple, Traps); the Dungeon; Guide (NPCs). More will show behind the first
+reason. **So 15-3, 15-4, 15-6 and 15-7 are mostly these 35 passes now**; the lines in the table above count code that is already translated.
+
+**Still open for later steps:** what an item is (15-6: `Item.SetDefaults`, prefixes), NPCs that stand in the world (15-6), starting values without a dump (`Reset`, `clearWorld`, content tables; 15-3), a client's `netMode` 0 (15-9: whole worlds
+made by the client must equal the server's).

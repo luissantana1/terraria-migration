@@ -22,6 +22,14 @@ impl Vector2D {
         (x * x + y * y).sqrt()
     }
     #[inline(always)]
+    pub fn op_subtraction(a: Self, b: Self) -> Self {
+        Vector2D { x: a.x - b.x, y: a.y - b.y }
+    }
+    #[inline(always)]
+    pub fn length(self) -> f64 {
+        (self.x * self.x + self.y * self.y).sqrt()
+    }
+    #[inline(always)]
     pub fn op_addition(a: Self, b: Self) -> Self {
         Vector2D { x: a.x + b.x, y: a.y + b.y }
     }
@@ -34,7 +42,38 @@ pub struct Vector2 {
 }
 struct_val!(Vector2 { x = "X", y = "Y" });
 
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
+impl Vector2 {
+    #[inline(always)]
+    pub fn new_f32_f32(x: f32, y: f32) -> Self {
+        Vector2 { x, y }
+    }
+    #[inline(always)]
+    pub fn op_addition(a: Self, b: Self) -> Self {
+        Vector2 { x: a.x + b.x, y: a.y + b.y }
+    }
+    #[inline(always)]
+    pub fn op_subtraction(a: Self, b: Self) -> Self {
+        Vector2 { x: a.x - b.x, y: a.y - b.y }
+    }
+    #[inline(always)]
+    pub fn length(self) -> f32 {
+        ((self.x * self.x + self.y * self.y) as f64).sqrt() as f32
+    }
+    #[inline(always)]
+    pub fn distance_vector2_vector2(a: Self, b: Self) -> f32 {
+        Self::op_subtraction(a, b).length()
+    }
+    #[inline(always)]
+    pub fn op_multiply_vector2_f32(a: Self, k: f32) -> Self {
+        Vector2 { x: a.x * k, y: a.y * k }
+    }
+    #[inline(always)]
+    pub fn op_multiply_vector2_vector2(a: Self, b: Self) -> Self {
+        Vector2 { x: a.x * b.x, y: a.y * b.y }
+    }
+}
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]
 pub struct Point {
     pub x: i32,
     pub y: i32,
@@ -62,6 +101,18 @@ impl Rectangle {
     pub fn new(x: i32, y: i32, width: i32, height: i32) -> Self {
         Rectangle { x, y, width, height }
     }
+    pub fn contains_point(self, p: Point) -> bool {
+        self.contains_i32_i32(p.x, p.y)
+    }
+    pub fn inflate(&mut self, x: i32, y: i32) {
+        self.x -= x;
+        self.y -= y;
+        self.width += x * 2;
+        self.height += y * 2;
+    }
+    pub fn intersects_rectangle(self, o: Rectangle) -> bool {
+        o.x < self.x.wrapping_add(self.width) && self.x < o.x.wrapping_add(o.width) && o.y < self.y.wrapping_add(self.height) && self.y < o.y.wrapping_add(o.height)
+    }
     pub fn left(self) -> i32 {
         self.x
     }
@@ -85,12 +136,74 @@ pub mod math {
     pub fn abs_f64(x: f64) -> f64 {
         x.abs()
     }
+    /// `Math.Max` and `Math.Min` for integers.
+    #[inline(always)]
+    pub fn max_i32(a: i32, b: i32) -> i32 {
+        a.max(b)
+    }
+    #[inline(always)]
+    pub fn min_i32(a: i32, b: i32) -> i32 {
+        a.min(b)
+    }
+    /// `Math.Max` and `Math.Min` for doubles: NaN wins.
+    #[inline(always)]
+    pub fn max_f64(a: f64, b: f64) -> f64 {
+        if a > b || a.is_nan() { a } else { b }
+    }
+    #[inline(always)]
+    pub fn min_f64(a: f64, b: f64) -> f64 {
+        if a < b || a.is_nan() { a } else { b }
+    }
+    #[inline(always)]
+    pub fn sign_i32(x: i32) -> i32 {
+        x.signum()
+    }
+    #[inline(always)]
+    pub fn pow(x: f64, y: f64) -> f64 {
+        x.powf(y)
+    }
+    #[inline(always)]
+    pub fn ceiling(x: f64) -> f64 {
+        x.ceil()
+    }
+    /// `Utils.Clamp`: the upper bound is looked at first. (With NaN, `CompareTo` would put it below everything; nothing here clamps one.)
+    #[inline(always)]
+    pub fn clamp<T: PartialOrd>(v: T, min: T, max: T) -> T {
+        if v > max {
+            max
+        } else if v < min {
+            min
+        } else {
+            v
+        }
+    }
     #[inline(always)]
     pub fn sqrt(x: f64) -> f64 {
         x.sqrt()
     }
     #[inline(always)]
+    pub fn abs_f32(x: f32) -> f32 {
+        x.abs()
+    }
+    #[inline(always)]
+    pub fn sin(x: f64) -> f64 {
+        x.sin()
+    }
+    #[inline(always)]
+    pub fn cos(x: f64) -> f64 {
+        x.cos()
+    }
+    #[inline(always)]
     pub fn abs_i32(x: i32) -> i32 {
-        x.checked_abs().expect("OverflowException: Math.Abs(int.MinValue)")
+        x.checked_abs().unwrap_or_else(|| crate::rt::throw("OverflowException: Math.Abs(int.MinValue)"))
+    }
+}
+
+/// XNA's `MathHelper`.
+pub mod math_helper {
+    #[inline(always)]
+    pub fn clamp(v: f32, min: f32, max: f32) -> f32 {
+        let v = if v > max { max } else { v };
+        if v < min { min } else { v }
     }
 }

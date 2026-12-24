@@ -9,10 +9,15 @@ pub struct Statics {
     pub lava_line: Var<i32>,
     pub m_cave_x: Var<Arr<i32>>,
     pub m_cave_y: Var<Arr<i32>>,
+    pub max_oasis: Var<i32>,
     pub max_tunnels: Var<i32>,
     pub mud_wall: Var<bool>,
     pub num_m_caves: Var<i32>,
+    pub num_oasis: Var<i32>,
     pub num_tunnels: Var<i32>,
+    pub oasis_height: Var<i32>,
+    pub oasis_position: Var<Arr<Point>>,
+    pub oasis_width: Var<Arr<i32>>,
     pub rock_layer: Var<f64>,
     pub rock_layer_high: Var<f64>,
     pub small_holes_beach_avoidance: Var<i32>,
@@ -30,10 +35,15 @@ impl Statics {
         f("Terraria.WorldBuilding.GenVars.lavaLine", &self.lava_line);
         f("Terraria.WorldBuilding.GenVars.mCaveX", &self.m_cave_x);
         f("Terraria.WorldBuilding.GenVars.mCaveY", &self.m_cave_y);
+        f("Terraria.WorldBuilding.GenVars.maxOasis", &self.max_oasis);
         f("Terraria.WorldBuilding.GenVars.maxTunnels", &self.max_tunnels);
         f("Terraria.WorldBuilding.GenVars.mudWall", &self.mud_wall);
         f("Terraria.WorldBuilding.GenVars.numMCaves", &self.num_m_caves);
+        f("Terraria.WorldBuilding.GenVars.numOasis", &self.num_oasis);
         f("Terraria.WorldBuilding.GenVars.numTunnels", &self.num_tunnels);
+        f("Terraria.WorldBuilding.GenVars.oasisHeight", &self.oasis_height);
+        f("Terraria.WorldBuilding.GenVars.oasisPosition", &self.oasis_position);
+        f("Terraria.WorldBuilding.GenVars.oasisWidth", &self.oasis_width);
         f("Terraria.WorldBuilding.GenVars.rockLayer", &self.rock_layer);
         f("Terraria.WorldBuilding.GenVars.rockLayerHigh", &self.rock_layer_high);
         f("Terraria.WorldBuilding.GenVars.smallHolesBeachAvoidance", &self.small_holes_beach_avoidance);

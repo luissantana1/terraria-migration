@@ -2,9 +2,31 @@
 use super::*;
 
 /// `Terraria.DataStructures.Point16`.
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]
 pub struct Struct {
     pub x: i16,
     pub y: i16,
 }
 crate::struct_val!(Struct { x = "X", y = "Y" });
+
+/// The static fields of `Terraria.DataStructures.Point16` the translated code uses.
+#[derive(Default)]
+pub struct Statics {
+    pub zero: Var<point16::Struct>,
+}
+impl Statics {
+    pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.DataStructures.Point16.Zero", &self.zero);
+    }
+}
+
+/// `DataStructures.Point16..ctor` (Point16.cs:21).
+#[inline]
+pub fn new_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> point16::Struct {
+    let mut this = Struct::default();
+
+    this.x = (x as i16);
+    this.y = (y as i16);
+
+    this
+}

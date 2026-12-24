@@ -1,6 +1,7 @@
 //! The pass list and its runner (`WorldGenerator`): named passes in order, each with its own fresh random stream.
 
 use crate::generated::statics::Gen;
+use crate::rt::{Exception, NotPorted};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 pub type PassFn = fn(&Gen);
@@ -44,10 +45,23 @@ pub struct PassResult {
     pub millis: f64,
     /// The exception that ended the pass early. Vanilla reports it and goes on with the next pass, and so does this.
     pub error: Option<String>,
+    /// The pass reached code of the running game, which the generator does not have. Always a gap in the port.
+    pub not_ported: Option<&'static str>,
+}
+
+/// What an unwinding call reported.
+pub fn message(e: &(dyn std::any::Any + Send)) -> String {
+    if let Some(e) = e.downcast_ref::<Exception>() {
+        return e.0.clone();
+    }
+    if let Some(e) = e.downcast_ref::<NotPorted>() {
+        return format!("not ported: {}", e.0);
+    }
+    e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
 }
 
 pub fn run_pass(g: &Gen, pass: &Pass, seed: i32) -> PassResult {
-    let mut r = PassResult { name: pass.name.clone(), rand_next: None, millis: 0.0, error: None };
+    let mut r = PassResult { name: pass.name.clone(), rand_next: None, millis: 0.0, error: None, not_ported: None };
     if !pass.enabled {
         return r;
     }
@@ -55,7 +69,8 @@ pub fn run_pass(g: &Gen, pass: &Pass, seed: i32) -> PassResult {
     g.rand.reseed(seed);
     g.progress.start(pass.weight);
     if let Err(e) = catch_unwind(AssertUnwindSafe(|| (pass.run)(g))) {
-        r.error = Some(e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default());
+        r.not_ported = e.downcast_ref::<NotPorted>().map(|e| e.0);
+        r.error = Some(message(&*e));
     }
     g.progress.end();
     r.millis = t.elapsed().as_secs_f64() * 1e3;

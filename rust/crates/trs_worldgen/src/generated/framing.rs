@@ -18,6 +18,20 @@ impl Statics {
     }
 }
 
+/// `Framing.GetTileSafely` (Framing.cs:426).
+#[inline]
+pub fn get_tile_safely_i32_i32<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> TileRef<'a> {
+    if !world_gen::in_world_i32_i32_i32(g, i, j, 0i32) {
+        return g.loose.add();
+    }
+    let mut tile: TileRef<'a> = g.grid.at(i, j);
+    if tile.is_null() {
+        tile = g.loose.add();
+        g.grid.at(i, j).set_data(tile.data());
+    }
+    return tile;
+}
+
 /// `Framing.WallFrame` (Framing.cs:326).
 pub fn wall_frame<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut reset_frame: bool) {
     if (((((i <= 0i32) || (j <= 0i32)) || (i >= (g.main.max_tiles_x.get() - 1i32))) || (j >= (g.main.max_tiles_y.get() - 1i32))) || g.grid.at(i, j).is_null()) {

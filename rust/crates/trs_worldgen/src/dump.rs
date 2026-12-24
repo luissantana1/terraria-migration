@@ -25,6 +25,7 @@ pub enum Object {
     Array(Vec<i32>, Vec<Value>),
     List(Vec<Value>),
     Set(Vec<Value>),
+    Queue(Vec<Value>),
     Map(Vec<(Value, Value)>),
 }
 
@@ -90,6 +91,7 @@ impl<'a> Cur<'a> {
             3 => Object::List((0..self.i32()).map(|_| self.value()).collect()),
             4 => Object::Set((0..self.i32()).map(|_| self.value()).collect()),
             5 => Object::Map((0..self.i32()).map(|_| (self.value(), self.value())).collect()),
+            6 => Object::Queue((0..self.i32()).map(|_| self.value()).collect()),
             k => panic!("object kind {k}"),
         }
     }

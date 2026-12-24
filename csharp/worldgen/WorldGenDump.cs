@@ -14,6 +14,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Microsoft.Xna.Framework;
 using Terraria.WorldBuilding;
 
 namespace Terraria.PortDiag
@@ -21,9 +22,12 @@ namespace Terraria.PortDiag
 	public static class WorldGenDump
 	{
 		static readonly string Dir = Environment.GetEnvironmentVariable("WORLDGEN_DUMP");
-		static int _state, _last;
+		static readonly string Calls = Environment.GetEnvironmentVariable("WORLDGEN_CALLS");
+		static int _state, _last, _skip;
 		static byte[][] _columns;
 		static List<FieldInfo> _roots;
+		// Where the NPCs stand: nothing is placed on them.
+		static readonly Rectangle[] npc = new Rectangle[200];
 		static readonly Dictionary<string, byte[]> _statics = new Dictionary<string, byte[]>();
 		static readonly Dictionary<object, int> _ids = new Dictionary<object, int>(new ByRef());
 		static readonly Dictionary<int, byte[]> _objects = new Dictionary<int, byte[]>();
@@ -64,7 +68,7 @@ namespace Terraria.PortDiag
 				c.OnPassesLoaded = Wrap;
 				WorldGen.GenerateWorld(null, c);
 				var m = WorldGen.Manifest.GenPassResults;
-				File.WriteAllLines(Path.Combine(Dir, "manifest.txt"), m.Select((p, i) => (i + 1) + "\t" + p.Name + "\t" + (p.Skipped ? "skipped" : p.RandNext.ToString("X8")))
+				File.WriteAllLines(Path.Combine(Dir, "manifest.txt"), m.Skip(_skip).Select((p, i) => (i + 1) + "\t" + p.Name + "\t" + (p.Skipped ? "skipped" : p.RandNext.ToString("X8")))
 					.Concat(new[] { "hash\t" + m.Last().Hash.GetValueOrDefault().ToString("X8") }).ToArray());
 				code = 0;
 			}
@@ -85,14 +89,28 @@ namespace Terraria.PortDiag
 			}
 		}
 
+		sealed class Before : GenPass
+		{
+			public Before() : base("before the probes", 1.0) { }
+			protected override void ApplyPass(GenerationProgress progress, Terraria.IO.GameConfiguration configuration) { Write("before"); }
+		}
+
 		static void Wrap(WorldGenerator.Controller c)
 		{
 			List<GenPass> passes = c.Passes;
+			if (Calls != null)
+			{
+				// The probes: the world is made as always, and only the passes behind it are written.
+				_skip = passes.Count;
+				passes.Add(new Before());
+				passes.AddRange(Probe.All(Calls, Dir));
+				passes = c.Passes.Skip(++_skip).ToList();
+			}
 			_last = passes.Count(p => p.Enabled);
 			File.WriteAllLines(Path.Combine(Dir, "passes.txt"), passes.Select((p, i) => (i + 1) + "\t" + (p.Enabled ? 1 : 0) + "\t" + p.Weight.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "\t" + p.Name).ToArray());
 			File.WriteAllText(Path.Combine(Dir, "seed.txt"), Terraria.Main.ActiveWorldFileData.Seed + "\n");
-			Write("before");
-			for (int i = 0; i < passes.Count; i++) passes[i] = new Wrapped(passes[i]);
+			if (Calls == null) Write("before");
+			for (int i = 0; i < passes.Count; i++) c.Passes[_skip + i] = new Wrapped(passes[i]);
 		}
 
 		static bool RootType(Type t)
@@ -101,8 +119,9 @@ namespace Terraria.PortDiag
 			string n = t.FullName, ns = t.Namespace ?? "";
 			if (ns.StartsWith("Terraria.WorldBuilding") || ns.StartsWith("Terraria.GameContent.Generation") || ns.StartsWith("Terraria.GameContent.Biomes") || ns == "Terraria.ID" || ns == "Terraria.ObjectData")
 				return n != "Terraria.WorldBuilding.WorldGenerator" && !n.StartsWith("Terraria.WorldBuilding.WorldGenerator+");
-			foreach (string s in new[] { "Terraria.WorldGen", "Terraria.Main", "Terraria.Liquid", "Terraria.LiquidBuffer", "Terraria.Framing", "Terraria.Minecart", "Terraria.Chest", "Terraria.Sign", "Terraria.Wiring", "Terraria.Tile", "Terraria.DataStructures.TileEntity" })
-				if (n == s || (n.StartsWith(s + "+") && s != "Terraria.Main")) return true;
+			foreach (string s in new[] { "Terraria.WorldGen", "Terraria.Main", "Terraria.Liquid", "Terraria.LiquidBuffer", "Terraria.Framing", "Terraria.Minecart", "Terraria.Chest", "Terraria.Sign", "Terraria.Wiring", "Terraria.Tile", "Terraria.DataStructures.TileEntity",
+				"Terraria.TileObject", "Terraria.DataStructures.TileObjectPreviewData", "Terraria.DataStructures.GameDifficultyLevel", "Terraria.DataStructures.Point16", "Terraria.GameContent.PressurePlateHelper", "Terraria.NPC" })
+				if (n == s || (n.StartsWith(s + "+") && s != "Terraria.Main" && s != "Terraria.NPC")) return true;
 			return false;
 		}
 
@@ -111,7 +130,7 @@ namespace Terraria.PortDiag
 			string ns = t.Namespace ?? "", n = t.FullName ?? "";
 			if (typeof(Delegate).IsAssignableFrom(t) || n.StartsWith("Terraria.WorldBuilding.WorldGenerator") || n.Contains("GenerationProgress")) return false;
 			return ns.StartsWith("Terraria.WorldBuilding") || ns.StartsWith("Terraria.GameContent.Generation") || ns.StartsWith("Terraria.GameContent.Biomes") || ns == "Terraria.ObjectData" || ns == "Terraria.Modules"
-				|| ns == "Terraria.DataStructures" || ns == "Terraria.GameContent.Tile_Entities" || ns == "Terraria.Enums" || n.StartsWith("Terraria.WorldGen+") || n == "Terraria.Chest" || n == "Terraria.Sign" || n == "Terraria.Item" || n == "Terraria.Utilities.UnifiedRandom";
+				|| ns == "Terraria.DataStructures" || n == "Terraria.GameContent.TreeTopsInfo" || n.StartsWith("Terraria.GameContent.TreeTopsInfo+") || ns == "Terraria.GameContent.Tile_Entities" || ns == "Terraria.Enums" || n.StartsWith("Terraria.WorldGen+") || n == "Terraria.Chest" || n == "Terraria.Sign" || n == "Terraria.Item" || n == "Terraria.Utilities.UnifiedRandom";
 		}
 
 		// Main holds the whole engine: only plain values, arrays of plain values, chests and signs.
@@ -121,7 +140,7 @@ namespace Terraria.PortDiag
 			if (f.Name == "tile") return false;
 			if (f.Name == "rand") return true;
 			while (t.IsArray) t = t.GetElementType();
-			return Plain(t) || (t.IsValueType && !t.IsGenericType) || t == typeof(Chest) || t == typeof(Sign);
+			return Plain(t) || (t.IsValueType && !t.IsGenericType) || Nullable.GetUnderlyingType(t) != null || t == typeof(Chest) || t == typeof(Sign);
 		}
 
 		static bool Plain(Type t) { return t.IsPrimitive || t.IsEnum || t == typeof(string); }
@@ -133,7 +152,7 @@ namespace Terraria.PortDiag
 				foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
 				{
 					if (f.IsLiteral || typeof(Delegate).IsAssignableFrom(f.FieldType) || f.Name.StartsWith("CS$")) continue;
-					if (t == typeof(Terraria.Main) && !MainField(f)) continue;
+					if ((t == typeof(Terraria.Main) || t == typeof(Terraria.NPC)) && !MainField(f)) continue;
 					r.Add(f);
 				}
 			return r;
@@ -145,7 +164,7 @@ namespace Terraria.PortDiag
 			if (_fields.TryGetValue(t, out r)) return r;
 			var l = new List<FieldInfo>();
 			for (Type b = t; b != null && b != typeof(object) && b != typeof(ValueType); b = b.BaseType)
-				l.AddRange(b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Where(f => !typeof(Delegate).IsAssignableFrom(f.FieldType)));
+				l.AddRange(b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Where(f => !typeof(Delegate).IsAssignableFrom(f.FieldType) || t == typeof(Terraria.DataStructures.PlacementHook)));
 			return _fields[t] = l.ToArray();
 		}
 
@@ -187,6 +206,8 @@ namespace Terraria.PortDiag
 			byte tag = Tag(t);
 			if (tag != 0) { w.Write(tag); Prim(w, v, tag); return; }
 			if (t == typeof(string)) { w.Write((byte)13); Str(w, (string)v); return; }
+			// A delegate is written as the name of its method.
+			if (v is Delegate) { w.Write((byte)13); Str(w, ((Delegate)v).Method.DeclaringType.Name + "." + ((Delegate)v).Method.Name); return; }
 			if (t.IsValueType && !(v is IntPtr) && !(v is UIntPtr))
 			{
 				w.Write((byte)15);
@@ -221,6 +242,7 @@ namespace Terraria.PortDiag
 			if (d == typeof(List<>)) return 3;
 			if (d == typeof(HashSet<>)) return 4;
 			if (d == typeof(Dictionary<,>)) return 5;
+			if (d == typeof(Queue<>)) return 6;
 			return 0;
 		}
 
@@ -249,7 +271,7 @@ namespace Terraria.PortDiag
 			if (c != 0)
 			{
 				w.Write(c);
-				w.Write(((ICollection)(c == 4 ? new ArrayList(((IEnumerable)v).Cast<object>().ToArray()) : v)).Count);
+				w.Write(((ICollection)(c == 4 || c == 6 ? new ArrayList(((IEnumerable)v).Cast<object>().ToArray()) : v)).Count);
 				if (c == 5) foreach (DictionaryEntry x in Entries((IDictionary)v)) { Value(w, x.Key); Value(w, x.Value); }
 				else foreach (object x in (IEnumerable)v) Value(w, x);
 				return;
@@ -283,7 +305,12 @@ namespace Terraria.PortDiag
 
 		static void Write(string pass)
 		{
-			if (_roots == null) _roots = Roots();
+			if (_roots == null) { _roots = Roots(); _roots.Add(typeof(WorldGenDump).GetField("npc", BindingFlags.Static | BindingFlags.NonPublic)); }
+			for (int i = 0; i < npc.Length; i++)
+			{
+				NPC n = Terraria.Main.npc[i];
+				npc[i] = n == null || !n.active ? default(Rectangle) : new Rectangle((int)n.position.X, (int)n.position.Y, n.width, n.height);
+			}
 			_visited = new HashSet<int>();
 			_queue = new Queue<object>();
 			var statics = new List<KeyValuePair<string, byte[]>>();

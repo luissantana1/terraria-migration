@@ -4,26 +4,126 @@ use super::*;
 /// The static fields of `Terraria.Main` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub blood_moon: Var<bool>,
+    pub chest: Var<Arr<Ref<chest::Object>>>,
+    pub cloud_alpha: Var<f32>,
+    pub day_time: Var<bool>,
+    pub dont_starve_world: Var<bool>,
+    pub drunk_world: Var<bool>,
+    pub game_mode_difficulty_override: Var<Option<f32>>,
+    pub get_good_world: Var<bool>,
+    pub halloween: Var<bool>,
+    pub hard_mode: Var<bool>,
+    pub infected_seed: Var<bool>,
     pub max_tiles_x: Var<i32>,
     pub max_tiles_y: Var<i32>,
+    pub moon_phase: Var<i32>,
+    pub not_the_bees_world: Var<bool>,
+    pub raining: Var<bool>,
+    pub remix_world: Var<bool>,
     pub rock_layer: Var<f64>,
+    pub sign: Var<Arr<Ref<sign::Object>>>,
+    pub tenth_anniversary_world: Var<bool>,
+    pub tile_alch: Var<Arr<bool>>,
     pub tile_cut: Var<Arr<bool>>,
     pub tile_dungeon: Var<Arr<bool>>,
     pub tile_frame_important: Var<Arr<bool>>,
+    pub tile_moss: Var<Arr<bool>>,
+    pub tile_no_attach: Var<Arr<bool>>,
+    pub tile_rope: Var<Arr<bool>>,
+    pub tile_solid: Var<Arr<bool>>,
+    pub tile_solid_top: Var<Arr<bool>>,
     pub tile_stone: Var<Arr<bool>>,
+    pub tile_table: Var<Arr<bool>>,
+    pub time: Var<f64>,
+    pub wall_dungeon: Var<Arr<bool>>,
     pub wall_large_frames: Var<Arr<u8>>,
     pub world_surface: Var<f64>,
+    pub zenith_world: Var<bool>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.Main.bloodMoon", &self.blood_moon);
+        f("Terraria.Main.chest", &self.chest);
+        f("Terraria.Main.cloudAlpha", &self.cloud_alpha);
+        f("Terraria.Main.dayTime", &self.day_time);
+        f("Terraria.Main.dontStarveWorld", &self.dont_starve_world);
+        f("Terraria.Main.drunkWorld", &self.drunk_world);
+        f("Terraria.Main._gameModeDifficultyOverride", &self.game_mode_difficulty_override);
+        f("Terraria.Main.getGoodWorld", &self.get_good_world);
+        f("Terraria.Main.halloween", &self.halloween);
+        f("Terraria.Main.hardMode", &self.hard_mode);
+        f("Terraria.Main.infectedSeed", &self.infected_seed);
         f("Terraria.Main.maxTilesX", &self.max_tiles_x);
         f("Terraria.Main.maxTilesY", &self.max_tiles_y);
+        f("Terraria.Main.moonPhase", &self.moon_phase);
+        f("Terraria.Main.notTheBeesWorld", &self.not_the_bees_world);
+        f("Terraria.Main.raining", &self.raining);
+        f("Terraria.Main.remixWorld", &self.remix_world);
         f("Terraria.Main.rockLayer", &self.rock_layer);
+        f("Terraria.Main.sign", &self.sign);
+        f("Terraria.Main.tenthAnniversaryWorld", &self.tenth_anniversary_world);
+        f("Terraria.Main.tileAlch", &self.tile_alch);
         f("Terraria.Main.tileCut", &self.tile_cut);
         f("Terraria.Main.tileDungeon", &self.tile_dungeon);
         f("Terraria.Main.tileFrameImportant", &self.tile_frame_important);
+        f("Terraria.Main.tileMoss", &self.tile_moss);
+        f("Terraria.Main.tileNoAttach", &self.tile_no_attach);
+        f("Terraria.Main.tileRope", &self.tile_rope);
+        f("Terraria.Main.tileSolid", &self.tile_solid);
+        f("Terraria.Main.tileSolidTop", &self.tile_solid_top);
         f("Terraria.Main.tileStone", &self.tile_stone);
+        f("Terraria.Main.tileTable", &self.tile_table);
+        f("Terraria.Main.time", &self.time);
+        f("Terraria.Main.wallDungeon", &self.wall_dungeon);
         f("Terraria.Main.wallLargeFrames", &self.wall_large_frames);
         f("Terraria.Main.worldSurface", &self.world_surface);
+        f("Terraria.Main.zenithWorld", &self.zenith_world);
     }
+}
+
+/// `Main.get_Difficulty` (Main.cs:2789).
+#[inline]
+pub fn get_difficulty<'a>(g: &'a Gen) -> f32 {
+    let mut num: f32 = g.game_difficulty_level.classic.get();
+    {
+        if g.main.game_mode_difficulty_override.get().is_some() {
+            num = g.main.game_mode_difficulty_override.get().expect("InvalidOperationException");
+        } else if (main::get_game_mode(g) == 1i32) {
+            num = g.game_difficulty_level.expert.get();
+        } else if (main::get_game_mode(g) == 2i32) {
+            num = g.game_difficulty_level.master.get();
+        }
+        if g.main.get_good_world.get() {
+            num += 1.0;
+        }
+    }
+    return num;
+}
+
+/// `Main.get_GameMode` (Main.cs:2702).
+#[inline]
+pub fn get_game_mode<'a>(g: &'a Gen) -> i32 {
+    return g.game_mode.get();
+}
+
+/// `Main.get_IsJourneyMode` (Main.cs:2719).
+#[inline]
+pub fn get_is_journey_mode<'a>(g: &'a Gen) -> bool {
+    return (main::get_game_mode(g) == 3i32);
+}
+
+/// `Main.get_onlyShimmerOceanWorlds` (Main.cs:2761).
+#[inline]
+pub fn get_only_shimmer_ocean_worlds<'a>(g: &'a Gen) -> bool {
+    if (((g.main.drunk_world.get() && g.main.tenth_anniversary_world.get()) && !g.main.remix_world.get()) && !g.main.zenith_world.get()) {
+        return !g.main.not_the_bees_world.get();
+    }
+    return false;
+}
+
+/// `Main.get_UnderworldLayer` (Main.cs:2886).
+#[inline]
+pub fn get_underworld_layer<'a>(g: &'a Gen) -> i32 {
+    return (g.main.max_tiles_y.get() - 200i32);
 }

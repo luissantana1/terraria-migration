@@ -4,12 +4,16 @@ use super::*;
 /// `Terraria.GameContent.Generation.Dungeon.DungeonGenVars`: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
+    pub brick_tile_type: Var<u16>,
+    pub brick_wall_type: Var<u16>,
     pub inner_potential_dungeon_bounds: Var<Ref<dungeon_bounds::Object>>,
     pub is_dungeon_tile: Var<Arr<bool>>,
     pub outer_potential_dungeon_bounds: Var<Ref<dungeon_bounds::Object>>,
 }
 impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("brickTileType", &self.brick_tile_type);
+        f("brickWallType", &self.brick_wall_type);
         f("innerPotentialDungeonBounds", &self.inner_potential_dungeon_bounds);
         f("isDungeonTile", &self.is_dungeon_tile);
         f("outerPotentialDungeonBounds", &self.outer_potential_dungeon_bounds);

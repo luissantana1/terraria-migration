@@ -15,12 +15,16 @@ impl crate::check::Fields for Object {
 /// The static fields of `Terraria.WorldGen+SecretSeed` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub active_secret_seed_count: Var<i32>,
+    pub actually_no_traps: Var<Ref<world_gen_secret_seed::Object>>,
     pub dual_dungeons: Var<Ref<world_gen_secret_seed::Object>>,
     pub no_surface: Var<Ref<world_gen_secret_seed::Object>>,
     pub surface_is_desert: Var<Ref<world_gen_secret_seed::Object>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.WorldGen+SecretSeed.activeSecretSeedCount", &self.active_secret_seed_count);
+        f("Terraria.WorldGen+SecretSeed.actuallyNoTraps", &self.actually_no_traps);
         f("Terraria.WorldGen+SecretSeed.dualDungeons", &self.dual_dungeons);
         f("Terraria.WorldGen+SecretSeed.noSurface", &self.no_surface);
         f("Terraria.WorldGen+SecretSeed.surfaceIsDesert", &self.surface_is_desert);

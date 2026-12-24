@@ -4,7 +4,7 @@
 //! changed in vanilla either: such a change is reported too, so a forgotten side effect cannot hide.
 
 use crate::dump::{Changes, Object, State, Value};
-use crate::rt::{Arr, List, Ref, Str, Var};
+use crate::rt::{Arr, Arr2, Cut, Fun, List, Map, Queue, Ref, Str, Var};
 use crate::tile::{TileData, TileRef};
 use std::any::Any;
 use std::collections::{HashMap, HashSet};
@@ -251,6 +251,100 @@ impl<T: Val> Val for List<T> {
         let Object::List(items) = o else { return c.differ(path, "a list", format!("{o:?}")) };
         check_items(&self.to_vec(), &items, c, path);
     }
+}
+
+impl<T: Val> Val for Arr2<T> {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        let Value::Object(id) = v else { return Arr2::default() };
+        if let Some(a) = l.known(*id) {
+            return a;
+        }
+        let Object::Array(dims, items) = l.state.object(*id) else { panic!("object {id} is not an array") };
+        assert_eq!(dims.len(), 2, "object {id} has {} dimensions", dims.len());
+        let a = Arr2::from_vec(dims[0], dims[1], items.iter().map(|v| T::load(v, l)).collect());
+        l.made.insert(*id, Box::new(a.clone()));
+        a
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Some((id, o)) = c.enter(v, self.flat().address(), path) else { return };
+        c.whole.insert(id);
+        let Object::Array(dims, items) = o else { return c.differ(path, "an array", format!("{o:?}")) };
+        if dims != [self.size().0, self.size().1] {
+            return c.differ(path, format!("{:?}", self.size()), format!("{dims:?}"));
+        }
+        let mine: Vec<T> = (0..self.len() as usize).map(|i| self.flat().at(i).get()).collect();
+        check_items(&mine, &items, c, path);
+    }
+}
+
+impl<T: Val> Val for Queue<T> {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        let Value::Object(id) = v else { return Queue::default() };
+        if let Some(a) = l.known(*id) {
+            return a;
+        }
+        let Object::Queue(items) = l.state.object(*id) else { panic!("object {id} is not a queue") };
+        let a = Queue::new();
+        l.made.insert(*id, Box::new(a.clone()));
+        items.iter().for_each(|v| a.enqueue(T::load(v, l)));
+        a
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Some((id, o)) = c.enter(v, self.address(), path) else { return };
+        c.whole.insert(id);
+        let Object::Queue(items) = o else { return c.differ(path, "a queue", format!("{o:?}")) };
+        check_items(&self.to_vec(), &items, c, path);
+    }
+}
+
+impl<K: Val + Eq + std::hash::Hash + std::fmt::Debug, V: Val> Val for Map<K, V> {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        let Value::Object(id) = v else { return Map::default() };
+        if let Some(a) = l.known(*id) {
+            return a;
+        }
+        let Object::Map(items) = l.state.object(*id) else { panic!("object {id} is not a dictionary") };
+        let a = Map::new();
+        l.made.insert(*id, Box::new(a.clone()));
+        items.iter().for_each(|(k, v)| a.set(K::load(k, l), V::load(v, l)));
+        a
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Some((id, o)) = c.enter(v, self.address(), path) else { return };
+        c.whole.insert(id);
+        let Object::Map(items) = o else { return c.differ(path, "a dictionary", format!("{o:?}")) };
+        // By key: the order of the entries depends on slots freed earlier, which the dump does not hold. The translator refuses to walk a dictionary.
+        if items.len() != self.count() as usize {
+            c.differ(path, format!("{} entries", self.count()), items.len());
+        }
+        let state = c.state;
+        for (k, v) in &items {
+            let k = K::load(k, &mut Loader::new(state));
+            match self.contains_key(&k) {
+                true => self.get(&k).check(v, c, &format!("{path}[{k:?}]")),
+                false => c.differ(path, "no entry", format!("{k:?}")),
+            }
+        }
+    }
+}
+
+/// The dump holds a delegate as the name of its method. No pass changes one, so they are not compared.
+impl<T: Copy + 'static> Val for Fun<T> {
+    fn load(v: &Value, _: &mut Loader) -> Self {
+        match v {
+            Value::Null => Fun::Null,
+            Value::Str(s) => crate::generated::delegates::find(s).map_or_else(|| Fun::Cut(s.to_string().leak()), Fun::Known),
+            _ => panic!("{v:?} is not a delegate"),
+        }
+    }
+    fn check(&self, _: &Value, _: &mut Checker, _: &str) {}
+}
+/// Objects of the running game.
+impl Val for Cut {
+    fn load(_: &Value, _: &mut Loader) -> Self {
+        Cut
+    }
+    fn check(&self, _: &Value, _: &mut Checker, _: &str) {}
 }
 
 fn field<'v>(fields: &'v [(String, Value)], name: &str, what: &str) -> &'v Value {

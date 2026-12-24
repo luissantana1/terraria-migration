@@ -86,8 +86,22 @@ impl Deref for TileRef<'_> {
     fn deref(&self) -> &Tile {
         match self.0 {
             Some(t) => t,
-            None => panic!("NullReferenceException: a tile"),
+            None => crate::rt::throw("NullReferenceException: a tile"),
         }
+    }
+}
+
+/// Tiles outside the world (`new Tile()` in a local variable). They live as long as the generator.
+#[derive(Default)]
+pub struct LooseTiles(std::cell::UnsafeCell<Vec<Box<Tile>>>);
+
+impl LooseTiles {
+    pub fn add(&self) -> TileRef<'_> {
+        // SAFETY: not `Sync`, and the borrow ends here. The boxes never move or go away while `self` lives, so the reference stays good.
+        let all = unsafe { &mut *self.0.get() };
+        all.push(Box::default());
+        let t: *const Tile = &**all.last().unwrap();
+        TileRef(Some(unsafe { &*t }))
     }
 }
 
@@ -125,7 +139,7 @@ impl Grid {
 #[cold]
 #[inline(never)]
 fn outside(x: i32, y: i32) -> ! {
-    panic!("IndexOutOfRangeException: tile {x}, {y}")
+    crate::rt::throw(&format!("IndexOutOfRangeException: tile {x}, {y}"))
 }
 
 /// `WorldGenerator.HashWorld`: vanilla's fingerprint of the saved part of every tile.

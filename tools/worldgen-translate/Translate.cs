@@ -43,9 +43,64 @@ static class Program
 		}
 		Directory.CreateDirectory(a[2]);
 		foreach (var f in t.Files()) File.WriteAllText(Path.Combine(a[2], f.Key), f.Value);
-		Console.WriteLine($"{passes.Count} passes, {t.MethodCount} methods, {t.Files().Values.Sum(v => v.Count(ch => ch == '\n'))} lines");
+		Console.WriteLine($"{passes.Count(p => !p.StartsWith("method ") && !p.StartsWith("delegate "))} passes, {t.MethodCount} methods, {t.Files().Values.Sum(v => v.Count(ch => ch == '\n'))} lines");
 		return 0;
 	}
+}
+
+/// What the translator knows about the running game while a world is generated.
+static class Facts
+{
+	// Flags that have one value from the first pass to the last. The translator stops at code that writes one, and worldgen_check compares them with
+	// vanilla's state after every pass. The network mode is the server's, where the reference worlds are made (a client in single player has 0; what a
+	// pass does is the same, only effects nobody sees differ). Conditions on them are decided here and the dead branches are not translated: that is most of the engine code the shared tile methods mention.
+	public static readonly Dictionary<string, object> Fixed = new Dictionary<string, object>
+	{
+		["Terraria.WorldGen.isGeneratingOrLoadingWorld"] = true, ["Terraria.WorldGen.generatingWorld"] = true, ["Terraria.WorldGen.generatingWorldOnThisThread"] = true,
+		["Terraria.Main.netMode"] = 2, ["Terraria.Main.gameMenu"] = true, ["Terraria.Main.dedServ"] = true,
+	};
+
+	// Classes of the running game. A value of such a type is `Cut` in Rust, and code that would use one is `cut("name")`: it ends the run with the
+	// name (no `catch` holds it), so reaching one is seen at once.
+	static readonly string[] CutTypes = { "Terraria.Player", "Terraria.NPC", "Terraria.Projectile", "Terraria.WorldItem", "Terraria.Dust", "Terraria.Gore", "Terraria.NetMessage", "Terraria.Entity", "Terraria.Netplay", "Terraria.CombatText",
+		"Terraria.SceneMetrics", "Terraria.Wiring", "Microsoft.Xna.Framework.Color", "Terraria.Lighting", "Terraria.Recipe", "Terraria.RemoteClient", "Terraria.MessageBuffer", "Terraria.Graphics.", "Terraria.Net.", "Terraria.UI.", "Terraria.GameContent.UI.", "Terraria.Audio.", "Terraria.Localization.", "Terraria.Social.", "Terraria.Achievements.",
+		"Terraria.GameContent.Achievements.", "Terraria.GameContent.Creative.", "Terraria.Map.", "Terraria.GameContent.Events.", "Terraria.Chat.", "Terraria.GameContent.Tile_Entities.", "Terraria.DataStructures.TileEntity", "Terraria.GameContent.TextureAssets",
+		"Terraria.GameContent.Drawing.", "Terraria.GameContent.ItemDropRules.", "Terraria.GameContent.TeleportPylonsSystem", "Terraria.GameContent.FixExploitManEaters", "Terraria.Testing.", "Terraria.IO.", "Microsoft.Xna.Framework.Graphics.", "Microsoft.Xna.Framework.Audio.", "ReLogic.Content." };
+
+	// Values that only say where something came from. Making or passing one does nothing.
+	static bool Inert(string f) => f == "Terraria.DataStructures.IEntitySource" || f.StartsWith("Terraria.DataStructures.EntitySource_") || f.StartsWith("Terraria.DataStructures.AEntitySource_");
+	public static bool IsInert(ITypeSymbol t) => t != null && Inert(t.ToDisplayString());
+
+	public static bool IsCut(ITypeSymbol t)
+	{
+		if (t == null) return false;
+		if (t is IArrayTypeSymbol a) return IsCut(a.ElementType);
+		if (t is INamedTypeSymbol g && g.IsGenericType && g.TypeArguments.Any(IsCut)) return true;
+		if (t.TypeKind == TypeKind.TypeParameter || t.TypeKind == TypeKind.Enum) return false;
+		string f = t.ToDisplayString();
+		return Inert(f) || CutTypes.Any(c => c.EndsWith(".") ? f.StartsWith(c) : f == c || f.StartsWith(c + "."));
+	}
+
+	// Calls with a known answer during generation. The arguments are still computed: they can draw random numbers.
+	public static readonly Dictionary<string, string> Answers = new Dictionary<string, string>
+	{
+		["Terraria.Main.ShouldShowInvisibleBlocksAndWalls"] = "crate::given::show_invisible_blocks_and_walls()",
+		["Terraria.Dust.NewDust"] = "crate::given::NO_DUST", ["Terraria.Gore.NewGore"] = "crate::given::NO_GORE", ["Terraria.Item.NewItem"] = "crate::given::NO_ITEM", ["Terraria.Dust.NewDustDirect"] = "Cut", ["Terraria.Gore.NewGoreDirect"] = "Cut", ["Terraria.Player.FindClosest"] = "0u8",
+	};
+	// Fields of the running game the generator may read.
+	public static readonly Dictionary<string, string> Read = new Dictionary<string, string> { ["Terraria.IO.WorldFileData.GameMode"] = "g.game_mode.get()", ["Terraria.Player.chest"] = "-1", ["Terraria.Item.axe"] = "0i32", ["Terraria.Player.active"] = "false", ["string.Empty"] = "Str::new(\"\")" };
+	// Fields that are never null.
+	public static readonly HashSet<string> Present = new HashSet<string> { "Terraria.Main.ActiveWorldFileData" };
+	// Calls that do nothing during generation: sounds, messages to clients that do not exist, the map's redraw list.
+	public static readonly HashSet<string> Silent = new HashSet<string> { "Terraria.Audio.SoundEngine", "Terraria.NetMessage", "Terraria.Map.MapUpdateQueue", "Terraria.GameContent.Achievements.AchievementsHelper" };
+	// Writes into these change nothing anybody sees: `NewDust` and `NewGore` gave the spare entry.
+	public static bool Scratch(ITypeSymbol t) => t != null && t.ToDisplayString() is "Terraria.Dust" or "Terraria.Gore" or "Terraria.Projectile";
+	// Plain static values of an engine class (which bosses are beaten) and the data of items are part of the generator's state; what items do is not.
+	// The checks of mannequins, hat racks, weapon racks and pylons are tile code that happens to live with their tile entities.
+	static bool TileCheck(ISymbol m) => m is IMethodSymbol { IsStatic: true } && m.Name is "Framing_CheckTile" or "IsBreakable" or "GetPylonStyleFromTile" or "GetPylonItemTypeFromTileStyle";
+	public static bool IsCutMember(ISymbol m) => TileCheck(m) ? false : m.ContainingType.ToDisplayString() == "Terraria.Item" ? m is IMethodSymbol { MethodKind: MethodKind.Ordinary, IsStatic: false }
+		: IsCut(m.ContainingType) && !(m is IFieldSymbol { IsStatic: true } f && m.ContainingType.ToDisplayString() == "Terraria.NPC" && Translator.Prim(f.Type) != null);
+	public static readonly HashSet<string> SilentMethods = new HashSet<string> { "Terraria.Player.InterruptItemUsageIfOverTile" };
 }
 
 sealed class Translator
@@ -63,6 +118,8 @@ sealed class Translator
 	readonly Dictionary<string, string> _passFns = new Dictionary<string, string>();
 	List<(string name, string weight, string condition)> _order = new List<(string, string, string)>();
 	public int MethodCount;
+	readonly List<(string name, string path, string type)> _delegates = new List<(string, string, string)>();
+	readonly List<IMethodSymbol> _roots = new List<IMethodSymbol>();
 
 	public Translator(Compilation c) { _c = c; }
 
@@ -105,6 +162,7 @@ sealed class Translator
 	// Two C# names of one class that only differ in case or a leading underscore (GenVars.JungleX and jungleX): the later one gets a number.
 	string MemberName(ISymbol m)
 	{
+		if (m is IPropertySymbol { IsIndexer: true }) return "item";
 		string n = Snake(m.Name);
 		var same = m.ContainingType.GetMembers().Where(o => (o is IFieldSymbol f && f.AssociatedSymbol == null || o is IPropertySymbol) && Snake(o.Name) == n).ToList();
 		int i = same.FindIndex(o => SymbolEqualityComparer.Default.Equals(o, m));
@@ -138,7 +196,7 @@ sealed class Translator
 	// The progress object is part of `Gen`, and the pass configuration is not used by the translated passes: neither is a parameter in Rust.
 	static bool Dropped(ITypeSymbol t) { string f = Full(t); return f == "Terraria.WorldBuilding.GenerationProgress" || f == "Terraria.IO.GameConfiguration"; }
 
-	static string Prim(ITypeSymbol t)
+	public static string Prim(ITypeSymbol t)
 	{
 		if (t.TypeKind == TypeKind.Enum) t = ((INamedTypeSymbol)t).EnumUnderlyingType;
 		switch (t.SpecialType)
@@ -158,14 +216,20 @@ sealed class Translator
 
 	static bool IsList(ITypeSymbol t) => t is INamedTypeSymbol n && n.IsGenericType && Full(n.OriginalDefinition) == "System.Collections.Generic.List<T>";
 	static bool IsNullable(ITypeSymbol t) => t.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
-	static bool IsSource(ISymbol s) => s.DeclaringSyntaxReferences.Length > 0;
+	public static bool IsSource(ISymbol s) => s.DeclaringSyntaxReferences.Length > 0;
 
 	public string Type(ITypeSymbol t, SyntaxNode at)
 	{
 		string p = Prim(t);
 		if (p != null) return p;
+		if (Facts.IsCut(t)) return "Cut";
 		if (t.SpecialType == SpecialType.System_String) return "Str";
-		if (t is IArrayTypeSymbol a) { if (a.Rank != 1) throw new Unsupported(at, "an array with " + a.Rank + " dimensions"); return "Arr<" + Type(a.ElementType, at) + ">"; }
+		if (Full(t) == "Terraria.Utilities.UnifiedRandom") return "Ref<Rand>";
+		if (t is IArrayTypeSymbol a) { if (a.Rank > 2) throw new Unsupported(at, "an array with " + a.Rank + " dimensions"); return (a.Rank == 2 ? "Arr2<" : "Arr<") + Type(a.ElementType, at) + ">"; }
+		if (t is INamedTypeSymbol col && col.IsGenericType && Full(col.OriginalDefinition) == "System.Collections.Generic.HashSet<T>") return "Set<" + Type(col.TypeArguments[0], at) + ">";
+		if (t is INamedTypeSymbol que && que.IsGenericType && Full(que.OriginalDefinition) == "System.Collections.Generic.Queue<T>") return "Queue<" + Type(que.TypeArguments[0], at) + ">";
+		if (t is INamedTypeSymbol dic && dic.IsGenericType && Full(dic.OriginalDefinition) == "System.Collections.Generic.Dictionary<TKey, TValue>") return "Map<" + Type(dic.TypeArguments[0], at) + ", " + Type(dic.TypeArguments[1], at) + ">";
+		if (t is INamedTypeSymbol del && del.TypeKind == TypeKind.Delegate) return "Fun<" + Signature(del, at) + ">";
 		if (IsNullable(t)) return "Option<" + Type(((INamedTypeSymbol)t).TypeArguments[0], at) + ">";
 		if (IsList(t)) return "List<" + Type(((INamedTypeSymbol)t).TypeArguments[0], at) + ">";
 		if (IsTile(t)) return "TileRef<'a>";
@@ -184,6 +248,13 @@ sealed class Translator
 		throw new Unsupported(at, "the type " + Full(t));
 	}
 
+	/// A delegate type as a Rust function pointer. Only named methods become delegates, so there is nothing to capture.
+	string Signature(INamedTypeSymbol d, SyntaxNode at)
+	{
+		var m = d.DelegateInvokeMethod;
+		return "for<'x> fn(" + string.Join(", ", new[] { "&'x Gen" }.Concat(m.Parameters.Select(p => (p.RefKind == RefKind.None ? "" : "&mut ") + Type(p.Type, at)))).Replace("'a", "'x") + ")" + (m.ReturnsVoid ? "" : " -> " + Type(m.ReturnType, at).Replace("'a", "'x"));
+	}
+
 	string Struct(INamedTypeSymbol n, SyntaxNode at)
 	{
 		string m = Module(n);
@@ -191,12 +262,16 @@ sealed class Translator
 		_structs[m] = "";
 		var fs = n.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst).Select(f => (name: MemberName(f.AssociatedSymbol ?? f), cs: (f.AssociatedSymbol ?? f).Name, ty: Type(f.Type, at))).ToList();
 		if (fs.Any(f => f.ty.Contains("'a"))) throw new Unsupported(at, "a struct that holds a tile");
-		_structs[m] = "/// `" + CsName(n) + "`.\n#[derive(Clone, Copy, Default, Debug, PartialEq)]\npub struct Struct {\n" + string.Concat(fs.Select(f => $"pub {f.name}: {f.ty},\n")) + "}\ncrate::struct_val!(Struct { "
+		string hash = fs.Any(f => f.ty is "f32" or "f64" || !IsPlain(f.ty)) ? "" : ", Eq, Hash";
+		string copy = n.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst).All(f => IsCopy(f.Type)) ? ", Copy" : "";
+		_structs[m] = "/// `" + CsName(n) + "`.\n#[derive(Clone" + copy + ", Default, Debug, PartialEq" + hash + ")]\npub struct Struct {\n" + string.Concat(fs.Select(f => $"pub {f.name}: {f.ty},\n")) + "}\ncrate::struct_val!(Struct { "
 			+ string.Join(", ", fs.Select(f => f.name + " = \"" + f.cs + "\"")) + " });\n";
 		return m + "::Struct";
 	}
 
-	static bool IsCopy(ITypeSymbol t) => Prim(t) != null || IsTile(t) || (t.IsValueType && !IsNullable(t)) || (IsNullable(t) && IsCopy(((INamedTypeSymbol)t).TypeArguments[0]));
+	static bool IsPlain(string ty) => ty is "bool" or "u8" or "i8" or "u16" or "i16" or "u32" or "i32" or "u64" or "i64" or "Point";
+
+	public static bool IsCopy(ITypeSymbol t) => Prim(t) != null || IsTile(t) || Facts.IsCut(t) || t.TypeKind == TypeKind.Delegate || (t.IsValueType && !IsNullable(t) && IsSource(t) && t.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst).All(f => IsCopy(f.Type))) || (t.IsValueType && !IsSource(t) && !IsNullable(t)) || (IsNullable(t) && IsCopy(((INamedTypeSymbol)t).TypeArguments[0]));
 
 	public string StaticField(ISymbol f, ITypeSymbol type, SyntaxNode at)
 	{
@@ -205,8 +280,17 @@ sealed class Translator
 		string m = Module(f.ContainingType), n = MemberName(f);
 		if (!_statics.TryGetValue(m, out var d)) _statics[m] = d = new SortedDictionary<string, (string, string)>(StringComparer.Ordinal);
 		d[n] = (CsName(f.ContainingType) + "." + f.Name, ty);
+		if (HoldsDelegate(type) && _inits.TryAdd("g." + m + "." + n, null))
+		{
+			if (!(f.DeclaringSyntaxReferences[0].GetSyntax() is VariableDeclaratorSyntax v && v.Initializer != null)) throw new Unsupported(at, "a static field with a delegate and no initializer");
+			_inits["g." + m + "." + n] = new Emit(this, null).Value(((IFieldInitializerOperation)_c.GetSemanticModel(v.SyntaxTree).GetOperation(v.Initializer)).Value);
+		}
 		return "g." + m + "." + n;
 	}
+
+	/// Static fields with delegates: the dump cannot hold those, so they get their declared value. Set in Gen::new, not compared.
+	readonly SortedDictionary<string, string> _inits = new SortedDictionary<string, string>(StringComparer.Ordinal);
+	static bool HoldsDelegate(ITypeSymbol t) => t.TypeKind == TypeKind.Delegate || (t.IsValueType && Prim(t) == null && IsSource(t) && t.GetMembers().OfType<IFieldSymbol>().Any(f => !f.IsStatic && HoldsDelegate(f.Type)));
 
 	public string InstanceField(ISymbol f, ITypeSymbol type, SyntaxNode at)
 	{
@@ -284,8 +368,17 @@ sealed class Translator
 		}
 		foreach (string p in passes)
 		{
+			if (p.StartsWith("method ") || p.StartsWith("delegate "))
+			{
+				string full = p.Substring(p.IndexOf(' ')).Trim(), cls = full.Substring(0, full.LastIndexOf('.')), pat = "^" + System.Text.RegularExpressions.Regex.Escape(full.Substring(cls.Length + 1)).Replace("\\*", ".*") + "$";
+				var ms = _c.GetTypeByMetadataName(cls)?.GetMembers().OfType<IMethodSymbol>().Where(m => m.MethodKind == MethodKind.Ordinary && System.Text.RegularExpressions.Regex.IsMatch(m.Name, pat)).ToList();
+				if (ms == null || ms.Count == 0) Errors.Add("no method " + full);
+				else if (p[0] == 'd') foreach (var m in ms) Try(() => _delegates.Add((m.ContainingType.Name + "." + m.Name, Method(m, null), "for<'x> fn(" + string.Join(", ", m.Parameters.Select(q => Type(q.Type, null)).Prepend("&'x Gen")) + ")" + (m.ReturnsVoid ? "" : " -> " + Type(m.ReturnType, null)))));
+				else foreach (var m in ms) Try(() => { Method(m, null); _roots.Add(m); });
+				continue;
+			}
 			if (!bodies.TryGetValue(p, out var f)) { Errors.Add("no pass named " + p + " with a body in AddPasses"); continue; }
-			string fn = "pass_" + Snake(p.Replace("&", "and").Replace(" ", ""));
+			string fn = "pass_" + Snake(p.Replace("&", "and").Replace(" ", "").Replace(",", "").Replace("-", "").Replace("'", ""));
 			_passFns[p] = "passes::" + fn;
 			Module(wg);
 			if (!_modules.ContainsKey("passes")) _modules["passes"] = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -322,7 +415,8 @@ sealed class Translator
 		if (body == null) throw new Unsupported(d, "a method without a body");
 		if (op is IConstructorBodyOperation c && c.Initializer != null && m.ContainingType.IsValueType) throw new Unsupported(d, "a constructor that calls another");
 		bool ctor = m.MethodKind == MethodKind.Constructor;
-		if (ctor && !m.ContainingType.IsValueType) throw new Unsupported(d, "a class constructor");
+		bool obj = ctor && !m.ContainingType.IsValueType;
+		if (obj && op is IConstructorBodyOperation oc && oc.Initializer != null && !(oc.Initializer is IExpressionStatementOperation io && io.Operation is IInvocationOperation ii && ii.TargetMethod.ContainingType.SpecialType == SpecialType.System_Object)) throw new Unsupported(d, "a constructor that calls another");
 		var ps = new List<string> { "g: &'a Gen" };
 		string self = null;
 		if (!m.IsStatic && !ctor)
@@ -333,10 +427,29 @@ sealed class Translator
 		}
 		ps.AddRange(m.Parameters.Where(p => !Dropped(p.Type)).Select(p => p.RefKind == RefKind.None ? "mut " + Snake(p.Name) + ": " + Type(p.Type, d) : Snake(p.Name) + ": &mut " + Type(p.Type, d)));
 		string ret = ctor ? " -> " + Type(m.ContainingType, d) : m.ReturnsVoid ? "" : " -> " + Type(m.ReturnType, d);
-		string b = new Emit(this, m).Body(body);
-		if (ctor) b = "{\nlet mut this = Struct::default();\n" + b.Substring(1, b.Length - 2) + "\nthis\n}";
+		string b = new Emit(this, m, m.ReturnsVoid ? "()" : Type(m.ReturnType, d)).Body(body);
+		if (obj) b = "{\nlet this_ = " + Fresh(m.ContainingType, d) + ";\nlet this = &this_;\n" + b.Substring(1, b.Length - 2) + "\nthis_.clone()\n}";
+		else if (ctor) b = "{\nlet mut this = Struct::default();\n" + b.Substring(1, b.Length - 2) + "\nthis\n}";
 		int lines = b.Count(ch => ch == '\n');
 		return "/// `" + CsName(m.ContainingType).Replace("Terraria.", "") + "." + m.Name + "` (" + Program.Place(d).Split(' ')[0] + ").\n" + (lines < 25 ? "#[inline]\n" : "") + "pub fn " + MethodName(m) + "<'a>(" + string.Join(", ", ps) + ")" + ret + " " + b + "\n";
+	}
+
+	/// A new object with its field initializers done.
+	public string Fresh(INamedTypeSymbol t, SyntaxNode at)
+	{
+		string ty = Type(t, at), sets = "";
+		foreach (var m in t.GetMembers())
+			foreach (var r in m.IsStatic || m.IsImplicitlyDeclared ? Enumerable.Empty<SyntaxReference>() : m.DeclaringSyntaxReferences)
+			{
+				var init = r.GetSyntax() is VariableDeclaratorSyntax v ? v.Initializer : r.GetSyntax() is PropertyDeclarationSyntax p ? p.Initializer : null;
+				if (init == null) continue;
+				var mt = (m as IFieldSymbol)?.Type ?? ((IPropertySymbol)m).Type;
+				if (Facts.IsCut(mt)) continue;
+				var op = (ISymbolInitializerOperation)_c.GetSemanticModel(init.SyntaxTree).GetOperation(init);
+				sets += "o_." + InstanceField(m, mt, at) + ".set(" + new Emit(this, null).Value(op.Value) + ");\n";
+			}
+		string make = ty.Substring(0, 3) + "::new(" + ty.Substring(4, ty.Length - 5) + "::default())";
+		return sets == "" ? make : "{\nlet o_ = " + make + ";\n" + sets + "o_\n}";
 	}
 
 	public static string F64(double d)
@@ -348,6 +461,33 @@ sealed class Translator
 	}
 
 	// ---- the files ----
+
+	/// The table of methods for the probes: those whose parameters can be made from a number or from the place in the world.
+	(string, string) Calls()
+	{
+		string table = "", calls = ""; int n = 0;
+		foreach (var m in _roots)
+		{
+			var args = new List<string>(); string lets = "", outs = ""; bool ok = true;
+			for (int k = 0; k < m.Parameters.Length; k++)
+			{
+				var p = m.Parameters[k]; string prim = Prim(p.Type);
+				if (p.RefKind != RefKind.None && prim != null) { lets += $"let mut o{k}: {prim} = Default::default();\n"; args.Add($"&mut o{k}"); outs += $", o{k} as i32"; }
+				else if (prim == "bool") args.Add($"a[{k}] != 0");
+				else if (prim != null && prim[0] != 'f') args.Add($"a[{k}] as {prim}");
+				else if (IsTile(p.Type)) args.Add("g.grid.at(x, y)");
+				else if (p.Type.Name == "Point") args.Add("Point::new(x, y)");
+				else if (p.Type.Name == "TileColorCache") args.Add("Default::default()");
+				else ok = false;
+			}
+			if (!ok) continue;
+			table += m.Name + string.Concat(m.Parameters.Select(p => "\t" + p.Name + ":" + p.Type.MetadataName + (p.RefKind == RefKind.None ? "" : "&"))) + "\n";
+			string call = Method(m, null) + "(" + string.Join(", ", args.Prepend("g")) + ")";
+			string ret = m.ReturnsVoid ? "" : m.ReturnType.Name == "Point" ? "v.x.wrapping_mul(31).wrapping_add(v.y)" : "v as i32";
+			calls += $"{n++} => {{\n{lets}{(ret == "" ? "" : "let v = ")}{call};\nvec![{(ret == "" ? "0" : ret)}{outs}]\n}}\n";
+		}
+		return (table, calls);
+	}
 
 	public Dictionary<string, string> Files()
 	{
@@ -366,7 +506,7 @@ sealed class Translator
 			if (_statics.TryGetValue(m.Key, out var sf))
 			{
 				b.Append("/// The static fields of `" + CsName(_moduleOwner[m.Key]) + "` the translated code uses.\n#[derive(Default)]\npub struct Statics {\n" + string.Concat(sf.Select(f => $"pub {f.Key}: Var<{f.Value.ty}>,\n")) + "}\n");
-				b.Append("impl Statics {\npub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {\n" + string.Concat(sf.Select(f => $"f(\"{f.Value.cs}\", &self.{f.Key});\n")) + "}\n}\n\n");
+				b.Append("impl Statics {\npub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {\n" + string.Concat(sf.Where(f => !_inits.ContainsKey("g." + m.Key + "." + f.Key)).Select(f => $"f(\"{f.Value.cs}\", &self.{f.Key});\n")) + "}\n}\n\n");
 			}
 			foreach (var f in m.Value) b.Append(f.Value).Append('\n');
 			r[m.Key + ".rs"] = b.ToString();
@@ -376,13 +516,17 @@ sealed class Translator
 		p.Append("/// Vanilla's passes in order: name, weight in the progress bar, and the C# condition under which `AddPasses` adds it (empty: always).\npub const ORDER: &[(&str, f64, &str)] = &[\n"
 			+ string.Concat(_order.Select(o => $"(\"{o.name}\", {o.weight}, \"{o.condition.Replace("\"", "\\\"")}\"),\n")) + "];\n");
 		r["passes.rs"] = p.ToString();
-		var g = new StringBuilder(head + "use super::*;\n\n/// The whole state of one world generation: the world, the random stream and C#'s static fields. Always shared, never `&mut` (see rt.rs).\npub struct Gen {\npub grid: Grid,\npub rand: Rand,\npub progress: Progress,\n");
+		r["delegates.rs"] = head + uses + "/// The method of that C# name, if it has that type. For delegates in vanilla's data tables.\npub fn find<T: Copy + 'static>(name: &str) -> Option<T> {\nlet f: Box<dyn std::any::Any> = match name {\n" + string.Concat(_delegates.Select(d => $"\"{d.name}\" => Box::new({d.path} as {d.type}),\n")) + "_ => return None,\n};\nf.downcast_ref().copied()\n}\n";
+		var (table, calls) = Calls();
+		r["calls.txt"] = table;
+		r["calls.rs"] = head + uses + "/// The shared methods of passes.txt a probe can call (probe.rs): name and parameters.\npub const TABLE: &str = include_str!(\"calls.txt\");\n\n/// Calls the method of that line; the result, then the values of its `out` parameters.\npub fn call(g: &Gen, index: usize, a: &[i32], x: i32, y: i32) -> Vec<i32> {\nmatch index {\n" + calls + "_ => panic!(\"no method {index}\"),\n}\n}\n";
+		var g = new StringBuilder(head + "use super::*;\n\n/// What the translated code takes as given: these static fields have these values during every pass.\npub const FACTS: &[(&str, i32)] = &[\n" + string.Concat(Facts.Fixed.OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => $"(\"{f.Key}\", {Convert.ToInt32(f.Value)}),\n")) + "];\n\n/// The whole state of one world generation: the world, the random stream and C#'s static fields. Always shared, never `&mut` (see rt.rs).\npub struct Gen {\npub grid: Grid,\npub rand: Ref<Rand>,\npub loose: LooseTiles,\n/// `Main.GameMode`: 0 classic, 1 expert, 2 master, 3 journey.\npub game_mode: Var<i32>,\n/// The place of every NPC in the world, in pixels; no width: a free slot.\npub npc_boxes: Var<Arr<Rectangle>>,\npub progress: Progress,\n");
 		foreach (string m in _statics.Keys) g.Append($"pub {m}: {m}::Statics,\n");
-		g.Append("}\n\nimpl Gen {\n/// An empty world; every static field is zero or null.\npub fn new(width: i32, height: i32) -> Gen {\nlet g = Gen {\ngrid: Grid::new(width, height),\nrand: Rand::new(0),\nprogress: Progress::default(),\n" + string.Concat(_statics.Keys.Select(m => $"{m}: Default::default(),\n"))
-			+ "};\ng.main.max_tiles_x.set(width);\ng.main.max_tiles_y.set(height);\ng\n}\n/// Every static field with its C# name.\npub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {\n" + string.Concat(_statics.Keys.Select(m => $"self.{m}.visit(f);\n")) + "}\n}\n");
+		g.Append("}\n\nimpl Gen {\n/// An empty world; every static field is zero or null.\npub fn new(width: i32, height: i32) -> Gen {\nlet g = Gen {\ngrid: Grid::new(width, height),\nrand: Ref::new(Rand::new(0)),\nloose: LooseTiles::default(),\ngame_mode: Default::default(),\nnpc_boxes: Var::new(Arr::new(200)),\nprogress: Progress::default(),\n" + string.Concat(_statics.Keys.Select(m => $"{m}: Default::default(),\n"))
+			+ "};\ng.main.max_tiles_x.set(width);\ng.main.max_tiles_y.set(height);\n" + string.Concat(_inits.Select(i => i.Key + ".set(" + i.Value + ");\n")) + "g\n}\n/// Every static field with its C# name.\npub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {\nf(\"Terraria.PortDiag.WorldGenDump.npc\", &self.npc_boxes);\n" + string.Concat(_statics.Keys.Select(m => $"self.{m}.visit(f);\n")) + "}\n}\n");
 		r["statics.rs"] = g.ToString();
 		r["mod.rs"] = head + "// The C# text decides the shape of this code, not Rust's habits.\n#![allow(unused_mut, unused_variables, unused_assignments, unused_parens, unused_imports, unused_braces, unused_labels, unused_unsafe, unreachable_code, dead_code, arithmetic_overflow)]\n#![allow(clippy::all)]\n\n"
-			+ "pub use crate::progress::Progress;\npub use crate::rt::*;\npub use crate::tile::{Grid, Tile, TileData, TileRef};\npub use crate::vals::*;\npub use statics::Gen;\n\n" + string.Concat(_modules.Keys.Append("statics").OrderBy(x => x, StringComparer.Ordinal).Select(m => $"pub mod {m};\n"));
+			+ "pub use crate::progress::Progress;\npub use crate::rt::*;\npub use crate::tile::{Grid, LooseTiles, Tile, TileData, TileRef};\npub use crate::vals::*;\npub use statics::Gen;\n\n" + string.Concat(_modules.Keys.Append("statics").Append("calls").Append("delegates").OrderBy(x => x, StringComparer.Ordinal).Select(m => $"pub mod {m};\n"));
 		return r;
 	}
 }
@@ -396,7 +540,19 @@ sealed class Emit
 	readonly Dictionary<ILabelSymbol, (string jump, string label)> _jumps = new Dictionary<ILabelSymbol, (string, string)>(SymbolEqualityComparer.Default);
 	readonly HashSet<string> _used = new HashSet<string>();
 
-	public Emit(Translator t, IMethodSymbol m) { _t = t; _m = m; }
+	readonly string _retTy;
+	/// Writes a `return` for the place the code stands in: inside a `try` it leaves the closure first.
+	Func<string, string> _ret;
+	/// Declarations the next statement needs in front of it (`out var x`).
+	readonly List<string> _hoist = new List<string>();
+
+	public Emit(Translator t, IMethodSymbol m, string ret = "()")
+	{
+		_t = t; _m = m; _retTy = ret;
+		_ret = v => v != null ? "return " + v : m != null && m.MethodKind == MethodKind.Constructor ? (m.ContainingType.IsValueType ? "return this" : "return this_.clone()") : "return";
+	}
+
+	public string Value(IOperation op) => Expr(op);
 
 	public string Body(IBlockOperation b) => Block(b);
 
@@ -404,13 +560,83 @@ sealed class Emit
 
 	// ---- statements ----
 
-	string Block(IOperation op)
+	string Block(IOperation op) => "{\n" + (op is IBlockOperation b ? Sequence(b.Operations) : Stmt(op)) + "}";
+
+	/// Statements in a row. A label splits them: what stands before it goes into a labelled block, and `goto` leaves that block.
+	string Sequence(IEnumerable<IOperation> ops)
 	{
-		if (op is IBlockOperation b) return "{\n" + string.Concat(b.Operations.Select(Stmt)) + "}";
-		return "{\n" + Stmt(op) + "}";
+		var list = ops.ToList();
+		int at = list.FindLastIndex(o => o is ILabeledOperation);
+		if (at >= 0)
+		{
+			var l = (ILabeledOperation)list[at];
+			string label = "'g" + ++_n;
+			_jumps[l.Label] = ("break " + label, label);
+			string before = Sequence(list.Take(at)), after = Sequence((l.Operation == null ? Enumerable.Empty<IOperation>() : new[] { l.Operation }).Concat(list.Skip(at + 1)));
+			return (_used.Contains(label) ? label + ": {\n" + before + "}\n" : before) + after;
+		}
+		var b = new StringBuilder();
+		foreach (var o in list)
+		{
+			b.Append(Stmt(o));
+			if (Ends(o)) break;
+		}
+		return b.ToString();
 	}
 
+	/// Whether nothing after this statement can run.
+	bool Ends(IOperation op)
+	{
+		switch (op)
+		{
+			case IReturnOperation or IThrowOperation or IBranchOperation: return true;
+			case IBlockOperation b: return !b.Operations.Any(o => o is ILabeledOperation) && b.Operations.Any(Ends);
+			case ITryOperation t: return Ends(t.Body) && t.Catches.All(c => Ends(c.Handler));
+			case ILockOperation l: return Ends(l.Body);
+			case IConditionalOperation c:
+				bool? k = Known(c.Condition);
+				if (k != null) return k.Value ? Ends(c.WhenTrue) : c.WhenFalse != null && Ends(c.WhenFalse);
+				return c.WhenFalse != null && Ends(c.WhenTrue) && Ends(c.WhenFalse);
+		}
+		return false;
+	}
+
+	/// The value of a condition that is decided by the facts of generation, or null.
+	static bool? Known(IOperation op)
+	{
+		if (op.ConstantValue.HasValue) return op.ConstantValue.Value as bool?;
+		switch (op)
+		{
+			case IParenthesizedOperation p: return Known(p.Operand);
+			case IFieldReferenceOperation f: return Facts.Fixed.TryGetValue(f.Field.ToDisplayString(), out var v) ? v as bool? : null;
+			case IUnaryOperation u when u.OperatorKind == UnaryOperatorKind.Not && u.OperatorMethod == null: return !Known(u.Operand);
+			case IBinaryOperation b:
+				if (b.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr)
+				{
+					bool stop = b.OperatorKind == BinaryOperatorKind.ConditionalOr;
+					bool? l = Known(b.LeftOperand), r = Known(b.RightOperand);
+					if (l == stop || (r == stop && Pure(b.LeftOperand))) return stop;
+					return l == !stop ? r : null;
+				}
+				if (b.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals && IsNull(b.RightOperand) && (Strip(b.LeftOperand).Type?.ToDisplayString() == "Terraria.WorldBuilding.GenerationProgress" || Strip(b.LeftOperand) is IFieldReferenceOperation pf && Facts.Present.Contains(pf.Field.ToDisplayString()))) return b.OperatorKind == BinaryOperatorKind.NotEquals;
+				if (b.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals && Number(b.LeftOperand) is int x && Number(b.RightOperand) is int y) return (x == y) == (b.OperatorKind == BinaryOperatorKind.Equals);
+				return null;
+		}
+		return null;
+	}
+	static int? Number(IOperation op) => op.ConstantValue.HasValue ? op.ConstantValue.Value as int? : op is IFieldReferenceOperation f && Facts.Fixed.TryGetValue(f.Field.ToDisplayString(), out var v) ? v as int? : null;
+
 	string Stmt(IOperation op)
+	{
+		int mark = _hoist.Count;
+		string s = Stmt1(op);
+		if (_hoist.Count == mark) return s;
+		string pre = string.Concat(_hoist.Skip(mark));
+		_hoist.RemoveRange(mark, _hoist.Count - mark);
+		return pre + s;
+	}
+
+	string Stmt1(IOperation op)
 	{
 		switch (op)
 		{
@@ -418,11 +644,13 @@ sealed class Emit
 			case IEmptyOperation: return "";
 			case IVariableDeclarationGroupOperation g: return string.Concat(g.Declarations.SelectMany(d => d.Declarators.Select(v => Declare(v, v.Initializer ?? d.Initializer))));
 			case IExpressionStatementOperation e: return Effect(e.Operation);
-			case IReturnOperation r:
-				if (r.ReturnedValue == null) return _m != null && _m.MethodKind == MethodKind.Constructor ? "return this;\n" : "return;\n";
-				return "return " + Expr(r.ReturnedValue) + ";\n";
+			case IReturnOperation r: return _ret(r.ReturnedValue == null ? null : Expr(r.ReturnedValue)) + ";\n";
 			case IConditionalOperation c:
-				return "if " + Expr(c.Condition) + " " + Block(c.WhenTrue) + (c.WhenFalse == null ? "" : " else " + (c.WhenFalse is IConditionalOperation ? Stmt(c.WhenFalse).TrimEnd() : Block(c.WhenFalse))) + "\n";
+				bool? known = Known(c.Condition);
+				if (known != null) return known.Value ? Stmt1(c.WhenTrue) : c.WhenFalse == null ? "" : Stmt1(c.WhenFalse);
+				string cond = Expr(c.Condition), yes = Block(c.WhenTrue);
+				if (c.WhenFalse == null || (c.WhenFalse is IConditionalOperation ec && Known(ec.Condition) == false && ec.WhenFalse == null)) return "if " + cond + " " + yes + "\n";
+				return "if " + cond + " " + yes + " else " + (c.WhenFalse is IConditionalOperation e2 && Known(e2.Condition) == null ? Stmt1(c.WhenFalse).TrimEnd() : Block(c.WhenFalse)) + "\n";
 			case IForLoopOperation f: return "{\n" + string.Concat(f.Before.Select(Stmt)) + Loop(f, f.Condition, f.Body, string.Concat(f.AtLoopBottom.Select(Stmt)), true) + "}\n";
 			case IWhileLoopOperation w:
 				if (w.ConditionIsUntil) throw No(op);
@@ -430,17 +658,44 @@ sealed class Emit
 			case IForEachLoopOperation e: return ForEach(e);
 			case ISwitchOperation s: return Switch(s);
 			case IBranchOperation b:
-				if (b.BranchKind == BranchKind.GoTo || !_jumps.TryGetValue(b.Target, out var j)) throw No(op, "a goto");
+				if (!_jumps.TryGetValue(b.Target, out var j)) throw No(op, "a goto");
 				_used.Add(j.label);
 				return j.jump + ";\n";
-			case IThrowOperation t: return "panic!(\"" + (t.Exception?.Type?.Name ?? "rethrow") + "\");\n";
+			case IThrowOperation t: return "throw(\"" + (t.Exception is IConversionOperation x ? x.Operand.Type.Name : t.Exception?.Type?.Name ?? "rethrow") + "\");\n";
+			case ILockOperation k: return Block(k.Body) + "\n";
+			case ITryOperation t: return Try(t);
+			case ILabeledOperation l: return Block(op.Parent is IBlockOperation ? throw No(op, "a label") : l);
 		}
 		throw No(op, "the statement");
+	}
+
+	/// `try { } catch { }`: the body is a closure that says how it ended. The locals it changes stay changed when it throws, as in C#.
+	string Try(ITryOperation t)
+	{
+		if (t.Finally != null || t.Catches.Length != 1) throw No(t, "a try with finally or several catches");
+		var c = t.Catches[0];
+		if (c.Filter != null || c.ExceptionDeclarationOrExpression != null || !(c.ExceptionType == null || c.ExceptionType.ToDisplayString() is "System.Exception" or "object")) throw No(c, "a catch that looks at the exception");
+		int n = ++_n;
+		var outer = new Dictionary<ILabelSymbol, (string jump, string label)>(_jumps, SymbolEqualityComparer.Default);
+		var ret = _ret;
+		int k = 0;
+		var marks = new List<(string mark, string jump, string label)>();
+		foreach (var e in outer) { string mark = $"t{n}:{k}"; marks.Add((mark, e.Value.jump, e.Value.label)); _jumps[e.Key] = ($"return Flow::Jump({k})", mark); k++; }
+		bool returns = false;
+		_ret = v => { returns = true; return "return Flow::Return(" + (v ?? "()") + ")"; };
+		string body = Sequence(t.Body.Operations);
+		_ret = ret;
+		foreach (var e in outer) _jumps[e.Key] = e.Value;
+		string arms = "";
+		if (returns) arms += "Some(Flow::Return(v_)) => { " + _ret(_retTy == "()" ? null : "v_") + "; }\n";
+		for (int i = 0; i < k; i++) if (_used.Contains(marks[i].mark)) { _used.Add(marks[i].label); arms += $"Some(Flow::Jump({i})) => {{ {marks[i].jump}; }}\n"; }
+		return "match attempt(|| -> Flow<" + _retTy + "> {\n" + body + "Flow::Next\n}) {\n" + arms + (Ends(t.Body) ? "Some(_) => unreachable!(),\n" : "Some(_) => {}\n") + "None => " + Block(c.Handler) + "\n}\n";
 	}
 
 	string Declare(IVariableDeclaratorOperation v, IVariableInitializerOperation init)
 	{
 		if (v.Symbol.IsRef) throw No(v, "a ref local");
+		if (Facts.IsInert(v.Symbol.Type)) return "let mut " + Translator.Snake(v.Symbol.Name) + " = Cut;\n";
 		return "let mut " + Translator.Snake(v.Symbol.Name) + ": " + _t.Type(v.Symbol.Type, v.Syntax) + " = " + (init == null ? "Default::default()" : Expr(init.Value)) + ";\n";
 	}
 
@@ -463,6 +718,7 @@ sealed class Emit
 	{
 		var src = e.Collection is IConversionOperation c && c.IsImplicit ? c.Operand : e.Collection;
 		bool list = src.Type is INamedTypeSymbol nt && nt.IsGenericType && nt.OriginalDefinition.ToDisplayString() == "System.Collections.Generic.List<T>";
+		if (Kind(src.Type) == "Set") list = true;
 		if (!list && !(src.Type is IArrayTypeSymbol a && a.Rank == 1)) throw No(e, "foreach over " + src.Type.ToDisplayString());
 		if (!(e.LoopControlVariable is IVariableDeclaratorOperation v)) throw No(e);
 		int n = ++_n;
@@ -471,7 +727,7 @@ sealed class Emit
 		string b = Block(e.Body);
 		string item = list ? $"s{n}_.get(i{n}_)" : $"s{n}_.at(i{n}_ as usize).get()";
 		if (!SymbolEqualityComparer.Default.Equals(v.Symbol.Type, list ? ((INamedTypeSymbol)src.Type).TypeArguments[0] : ((IArrayTypeSymbol)src.Type).ElementType)) throw No(e, "foreach with a conversion");
-		return $"{{\nlet s{n}_ = {Expr(src)};\n" + (_used.Contains("'l" + n) ? $"'l{n}: " : "") + $"for i{n}_ in 0..s{n}_.{(list ? "count" : "len")}() {{\nlet mut {Translator.Snake(v.Symbol.Name)}: {_t.Type(v.Symbol.Type, e.Syntax)} = {item};\n{b.Substring(2)}\n}}\n";
+		return $"{{\nlet s{n}_ = {Expr(src)}{(Kind(src.Type) == "Set" ? ".to_list()" : "")};\n" + (_used.Contains("'l" + n) ? $"'l{n}: " : "") + $"for i{n}_ in 0..s{n}_.{(list ? "count" : "len")}() {{\nlet mut {Translator.Snake(v.Symbol.Name)}: {_t.Type(v.Symbol.Type, e.Syntax)} = {item};\n{b.Substring(2)}\n}}\n";
 	}
 
 	string Switch(ISwitchOperation s)
@@ -480,18 +736,26 @@ sealed class Emit
 		string label = "'s" + n;
 		_jumps[s.ExitLabel] = ("break " + label, label);
 		var arms = new List<string>(); string dflt = "_ => {}\n";
-		string ty = Translator_Prim(s.Value.Type) ?? throw No(s, "a switch on " + s.Value.Type.ToDisplayString());
+		if (Translator_Prim(s.Value.Type) == null) throw No(s, "a switch on " + s.Value.Type.ToDisplayString());
+		// `goto case`: the match runs again with that value.
+		string again = "'s" + ++_n;
+		foreach (var sec in s.Cases) foreach (var c in sec.Clauses) if (c.Label != null && c is ISingleValueCaseClauseOperation gv) _jumps[c.Label] = ("{ w" + n + "_ = " + Literal(gv.Value.ConstantValue.Value, s.Value.Type, gv) + "; continue " + again + "; }", again);
 		foreach (var sec in s.Cases)
 		{
 			var body = sec.Body.SelectMany(b => b is IBlockOperation bl && sec.Body.Length == 1 ? bl.Operations.AsEnumerable() : new[] { b }).ToList();
 			if (body.Count > 0 && body.Last() is IBranchOperation br && SymbolEqualityComparer.Default.Equals(br.Target, s.ExitLabel)) body.RemoveAt(body.Count - 1);
-			string text = "{\n" + string.Concat(body.Select(Stmt)) + "}\n";
+			string text = "{\n" + Sequence(body) + "}\n";
 			if (sec.Clauses.Any(c => c is IDefaultCaseClauseOperation)) { dflt = "_ => " + text; continue; }
 			arms.Add(string.Join(" | ", sec.Clauses.Select(c =>
 			{
 				var v = c is ISingleValueCaseClauseOperation sv ? sv.Value : c is IPatternCaseClauseOperation pc && pc.Guard == null && pc.Pattern is IConstantPatternOperation cp ? cp.Value : throw No(c, "a case");
 				return Literal(v.ConstantValue.Value, s.Value.Type, v);
 			})) + " => " + text);
+		}
+		if (_used.Contains(again))
+		{
+			string lm = "match w" + n + "_ {\n" + string.Concat(arms) + dflt + "}";
+			return "{\nlet mut w" + n + "_ = " + Expr(s.Value) + ";\n" + again + ": loop {\n" + (_used.Contains(label) ? label + ": {\n" + lm + "\n}" : lm) + "\nbreak;\n}\n}\n";
 		}
 		string m = "match " + Expr(s.Value) + " {\n" + string.Concat(arms) + dflt + "}";
 		return _used.Contains(label) ? label + ": {\n" + m + "\n}\n" : m + "\n";
@@ -519,16 +783,61 @@ sealed class Emit
 		return Expr(op) + ";\n";
 	}
 
+	// ---- the engine boundary ----
+
+	/// The rest of the program stops here if it is ever reached.
+	string Cut(IOperation op, string name)
+	{
+		foreach (var d in op.DescendantsAndSelf().OfType<IDeclarationExpressionOperation>()) Hoist(d);
+		string t = op.Type == null || op.Type.SpecialType == SpecialType.System_Void ? "()" : _t.Type(op.Type, op.Syntax);
+		return "cut::<" + t + ">(\"" + name.Replace("Terraria.", "").Split('(')[0] + "\")";
+	}
+
+	static IOperation Instance(IOperation op) => op switch { IMemberReferenceOperation m => m.Instance, IArrayElementReferenceOperation a => a.ArrayReference, IInvocationOperation i => i.Instance, _ => null };
+	static bool TouchesCut(IOperation op) => op is IMemberReferenceOperation m && Facts.IsCutMember(m.Member) || Instance(op) is IOperation i && (Facts.IsCut(i.Type) || TouchesCut(i));
+	static bool TouchesScratch(IOperation op) => Instance(op) is IOperation i && (Facts.Scratch(i.Type) || TouchesScratch(i));
+
+	string Hoist(IDeclarationExpressionOperation d)
+	{
+		if (!(d.Expression is ILocalReferenceOperation l)) throw No(d);
+		string n = Translator.Snake(l.Local.Name), text = "let mut " + n + ": " + _t.Type(l.Local.Type, d.Syntax) + " = Default::default();\n";
+		if (!_hoist.Contains(text)) _hoist.Add(text);
+		return n;
+	}
+
+	/// The parts of `ops` that do something, for a call that is left out.
+	string Effects(IEnumerable<IOperation> ops)
+	{
+		bool was = _idle;
+		_idle = true;
+		string r = string.Concat(ops.Where(o => !Pure(o)).Select(o => "let _ = " + Expr(o) + ";\n"));
+		_idle = was;
+		return r;
+	}
+	/// What finding a spare dust does on the way: `Main.dust[Dust.NewDust(...)]` computes the arguments, and they can draw random numbers.
+	string ScratchEffects(IOperation op) => op switch
+	{
+		IMemberReferenceOperation m => m.Instance == null ? "" : ScratchEffects(m.Instance),
+		IArrayElementReferenceOperation a => ScratchEffects(a.ArrayReference) + Effects(a.Indices),
+		_ => Effects(new[] { op }),
+	};
+	/// The value being computed goes nowhere, so what it reads from a spare dust does not matter.
+	bool _idle;
+
 	// ---- places ----
 
 	/// Something that can be read and written. Var: `Text` is an expression for a `&Var<T>`; otherwise it is a Rust place.
 	sealed class Place { public string Text; public bool Var; public string Field; public Func<string> Get; public Func<string, string> Set; public bool Pure = true; public ITypeSymbol Type; }
 
-	static bool Pure(IOperation op) => op == null || !op.DescendantsAndSelf().Any(o => o is IInvocationOperation || o is IAssignmentOperation || o is IIncrementOrDecrementOperation || o is IObjectCreationOperation || o is IArrayCreationOperation || (o is IPropertyReferenceOperation p && !Known(p)));
-	static bool Known(IPropertyReferenceOperation p) => !(p.Property.DeclaringSyntaxReferences.Length > 0) || Translator.IsAuto(p.Property);
+	static bool Pure(IOperation op) => op == null || !op.DescendantsAndSelf().Any(o => (o is IInvocationOperation i && !PureCall(i)) || (o is IObjectCreationOperation n && !(n.Type.IsValueType && !Translator.IsSource(n.Type))) || o is IAssignmentOperation || o is IIncrementOrDecrementOperation || o is IObjectCreationOperation || o is IArrayCreationOperation || (o is IPropertyReferenceOperation p && !Simple(p)));
+	// `Main.tile[x, y].active()` and its kind only read the tile.
+	static bool PureCall(IInvocationOperation i) => i.TargetMethod.ContainingType.ToDisplayString() is "Terraria.Tile" && i.TargetMethod.Parameters.Length == 0 && !i.TargetMethod.ReturnsVoid || i.TargetMethod.ContainingType.ToDisplayString() == "System.Math";
+	static bool Simple(IPropertyReferenceOperation p) => IsGenRand(p) || !(p.Property.DeclaringSyntaxReferences.Length > 0) || Translator.IsAuto(p.Property);
 
 	static bool IsGenRand(IOperation op) => op is IPropertyReferenceOperation p && p.Property.ToDisplayString() == "Terraria.WorldGen.genRand" || op is IFieldReferenceOperation f && f.Field.ToDisplayString() == "Terraria.Main.rand";
 	static bool IsMainTile(IOperation op) => op is IFieldReferenceOperation f && f.Field.ToDisplayString() == "Terraria.Main.tile";
+
+	readonly Stack<string> _access = new Stack<string>();
 
 	Place PlaceOf(IOperation op, bool pureUse = true)
 	{
@@ -540,7 +849,11 @@ sealed class Emit
 			case IFieldReferenceOperation f:
 				if (IsMainTile(f)) throw No(op, "Main.tile without an index");
 				return Member(f.Field, f.Field.Type, f.Instance, op);
+			case IConditionalAccessInstanceOperation: return new Place { Text = _access.Peek(), Type = op.Type };
 			case IPropertyReferenceOperation p when Translator.IsAuto(p.Property): return Member(p.Property, p.Property.Type, p.Instance, op);
+			case IArrayElementReferenceOperation a when a.Indices.Length == 2 && !IsMainTile(a.ArrayReference):
+				bool pure2 = pureUse && a.Indices.All(Pure);
+				return new Place { Text = ArrayOf(a.ArrayReference, pure2) + ".at((" + Expr(a.Indices[0]) + ") as i32, (" + Expr(a.Indices[1]) + ") as i32)", Var = true, Pure = false, Type = op.Type };
 			case IArrayElementReferenceOperation a when a.Indices.Length == 1 && !IsMainTile(a.ArrayReference):
 				bool pure = pureUse && Pure(a.Indices[0]);
 				return new Place { Text = ArrayOf(a.ArrayReference, pure) + ".at((" + Expr(a.Indices[0]) + ") as usize)", Var = true, Pure = false, Type = op.Type };
@@ -577,7 +890,7 @@ sealed class Emit
 	}
 
 	string Load(Place p) => p.Var ? p.Text + ".get()" + (p.Field ?? "") : p.Text + (CopyType(p.Type) ? "" : ".clone()");
-	static bool CopyType(ITypeSymbol t) => Translator_Prim(t) != null || t.ToDisplayString() == "Terraria.Tile" || t.IsValueType;
+	static bool CopyType(ITypeSymbol t) => Translator.IsCopy(t);
 
 	string Store(Place p, string v)
 	{
@@ -589,6 +902,9 @@ sealed class Emit
 	string Assign(ISimpleAssignmentOperation a, bool value)
 	{
 		if (a.IsRef) throw No(a, "a ref assignment");
+		if (!value && TouchesScratch(a.Target)) return ScratchEffects(a.Target) + Effects(new[] { a.Value });
+		if (TouchesCut(a.Target)) return value ? Cut(a, a.Target.Syntax.ToString()) : "cut::<()>(\"" + Name(a.Target) + "\");\n";
+		if (Facts.IsInert(a.Target.Type)) return "";
 		if (a.Target is IPropertyReferenceOperation p && !Translator.IsAuto(p.Property))
 		{
 			if (value) throw No(a, "a property assignment used as a value");
@@ -596,14 +912,18 @@ sealed class Emit
 		}
 		if (a.Target is IArrayElementReferenceOperation e && IsMainTile(e.ArrayReference))
 		{
-			if (value || !(a.Value is IObjectCreationOperation o && o.Arguments.Length == 0)) throw No(a, "a tile reference stored in the world");
-			return "g.grid.at(" + Expr(e.Indices[0]) + ", " + Expr(e.Indices[1]) + ").set_data(TileData::default());\n";
+			// Vanilla does this only where the world has no tile object yet; the native grid always has one, so the values are copied.
+			if (value) throw No(a, "a tile reference stored in the world");
+			return "g.grid.at(" + Expr(e.Indices[0]) + ", " + Expr(e.Indices[1]) + ").set_data(" + Expr(a.Value) + ".data());\n";
 		}
+		if (a.Target is IFieldReferenceOperation fx && Facts.Fixed.ContainsKey(fx.Field.ToDisplayString())) throw No(a, "a write to a flag the translator takes as fixed");
 		if (a.Target is IDiscardOperation) return "let _ = " + Expr(a.Value) + ";\n";
 		var t = PlaceOf(a.Target, Pure(a.Value)) ?? throw No(a.Target, "an assignment to this");
 		if (!value) return Store(t, Expr(a.Value));
 		return "{\nlet x_ = " + Expr(a.Value) + ";\n" + Store(t, CopyType(t.Type) ? "x_" : "x_.clone()") + "x_\n}";
 	}
+
+	static string Name(IOperation op) => (op is IMemberReferenceOperation m ? m.Member.ToDisplayString() : op.Syntax.ToString()).Replace("Terraria.", "").Replace("\"", "'");
 
 	string SetProperty(IPropertyReferenceOperation p, ISimpleAssignmentOperation a)
 	{
@@ -611,7 +931,9 @@ sealed class Emit
 		if (full == "Terraria.WorldBuilding.GenerationProgress.Message") return "g.progress.text(\"" + TextKey(a.Value) + "\");\n";
 		if (full == "Terraria.WorldBuilding.GenerationProgress.Value") return "g.progress.set_f64(" + Expr(a.Value) + ");\n";
 		if (IsListType(p.Property.ContainingType) && p.Property.IsIndexer) return ArrayOf(p.Instance, false) + ".set(" + Expr(p.Arguments[0].Value) + ", " + Expr(a.Value) + ");\n";
-		if (p.Property.DeclaringSyntaxReferences.Length == 0 || p.Property.IsIndexer || p.Property.SetMethod == null) throw No(p, "setting " + full);
+		if (Kind(p.Property.ContainingType) == "Map" && p.Property.IsIndexer) return ArrayOf(p.Instance, false) + ".set(" + Expr(p.Arguments[0].Value) + ", " + Expr(a.Value) + ");\n";
+		if (p.Property.DeclaringSyntaxReferences.Length == 0 || p.Property.SetMethod == null) throw No(p, "setting " + full);
+		if (p.Property.IsIndexer) return Call(p.Property.SetMethod, p.Instance, p.Arguments.Select(x => ((IParameterSymbol)p.Property.SetMethod.Parameters[x.Parameter.Ordinal], Expr(x.Value), Pure(x.Value))).Append((p.Property.SetMethod.Parameters.Last(), Expr(a.Value), Pure(a.Value))).ToList(), a) + ";\n";
 		return Call(p.Property.SetMethod, p.Instance, new List<(IParameterSymbol, string, bool)> { (p.Property.SetMethod.Parameters[0], Expr(a.Value), Pure(a.Value)) }, a) + ";\n";
 	}
 
@@ -621,11 +943,22 @@ sealed class Emit
 		if (v is IPropertyReferenceOperation p && p.Property.ToDisplayString() == "Terraria.Localization.LocalizedText.Value" && p.Instance is IArrayElementReferenceOperation e
 			&& e.ArrayReference is IFieldReferenceOperation f && f.Field.ToDisplayString() == "Terraria.Lang.gen" && e.Indices[0].ConstantValue.HasValue) return "LegacyWorldGen." + e.Indices[0].ConstantValue.Value;
 		if (v is IInvocationOperation i && i.TargetMethod.ContainingType.ToDisplayString() == "Terraria.Localization.Language" && i.TargetMethod.Name == "GetTextValue" && i.Arguments.Length == 1 && i.Arguments[0].Value.ConstantValue.HasValue) return (string)i.Arguments[0].Value.ConstantValue.Value;
+		// A text with a percentage behind it: the percentage is the pass's progress value.
+		if (v is IBinaryOperation b && b.OperatorKind == BinaryOperatorKind.Add) return TextKey(b.LeftOperand);
+		if (v is IConversionOperation c) return TextKey(c.Operand);
 		throw No(v, "a progress text");
 	}
 
 	string Compound(ICompoundAssignmentOperation a, bool value)
 	{
+		if (!value && TouchesScratch(a.Target)) return ScratchEffects(a.Target) + Effects(new[] { a.Value });
+		if (TouchesCut(a.Target)) return value ? Cut(a, Name(a.Target)) : "cut::<()>(\"" + Name(a.Target) + "\");\n";
+		if (a.Target is IPropertyReferenceOperation pr && !Translator.IsAuto(pr.Property))
+		{
+			if (value || a.OperatorMethod != null || !Pure(pr.Instance) || pr.Property.SetMethod == null || pr.Property.IsIndexer) throw No(a, "a compound assignment to a property");
+			string pt = Translator_Prim(pr.Type) ?? throw No(a), pm = Translator_Prim(a.Value.Type) ?? throw No(a);
+			return Call(pr.Property.SetMethod, pr.Instance, new List<(IParameterSymbol, string, bool)> { (pr.Property.SetMethod.Parameters[0], Cast(Binary(a.OperatorKind, Cast(Property(pr), pt, pm, a), Expr(a.Value), pm, a), pm, pt, a), false) }, a) + ";\n";
+		}
 		var t = PlaceOf(a.Target, Pure(a.Value));
 		if (t == null) throw No(a.Target, "a compound assignment to this");
 		string calc(string left)
@@ -645,6 +978,14 @@ sealed class Emit
 	string Increment(IIncrementOrDecrementOperation a, bool value)
 	{
 		if (a.OperatorMethod != null || a.IsLifted) throw No(a);
+		if (!value && TouchesScratch(a.Target)) return ScratchEffects(a.Target);
+		if (TouchesCut(a.Target)) return value ? Cut(a, Name(a.Target)) : "cut::<()>(\"" + Name(a.Target) + "\");\n";
+		if (a.Target is IPropertyReferenceOperation pr && !Translator.IsAuto(pr.Property))
+		{
+			if (value || !Pure(pr.Instance) || pr.Property.SetMethod == null || pr.Property.IsIndexer) throw No(a, "an increment of a property");
+			string pt = Translator_Prim(pr.Type) ?? throw No(a);
+			return Call(pr.Property.SetMethod, pr.Instance, new List<(IParameterSymbol, string, bool)> { (pr.Property.SetMethod.Parameters[0], "(" + Property(pr) + (a.Kind == OperationKind.Increment ? " + " : " - ") + (pt[0] == 'f' ? "1.0" : "1") + ")", false) }, a) + ";\n";
+		}
 		var t = PlaceOf(a.Target) ?? throw No(a.Target, "an increment of this");
 		string ty = Translator_Prim(t.Type) ?? throw No(a), one = ty[0] == 'f' ? "1.0" : "1", sign = a.Kind == OperationKind.Increment ? "+" : "-";
 		if (!value) return !t.Var ? $"{t.Text} {sign}= {one};\n" : t.Pure && t.Field == null ? $"{t.Text}.set({t.Text}.get() {sign} {one});\n"
@@ -678,9 +1019,24 @@ sealed class Emit
 	string Expr(IOperation op)
 	{
 		if (op.ConstantValue.HasValue && op.Type != null && !(op is IConversionOperation cv && cv.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)) return Literal(op.ConstantValue.Value, op.Type, op);
-		if (IsGenRand(op)) throw No(op, "the random stream as a value");
+		if (IsGenRand(op)) return "g.rand.clone()";
+		if (op.Type?.SpecialType == SpecialType.System_Boolean && Known(op) is bool kb) return kb ? "true" : "false";
+		if (op is IFieldReferenceOperation ff && Facts.Fixed.TryGetValue(ff.Field.ToDisplayString(), out var fv)) return Literal(fv, op.Type, op);
+		if (op is IMemberReferenceOperation rd && Facts.Read.TryGetValue(rd.Member.ToDisplayString(), out string given)) return given;
+		if (op is IArrayElementReferenceOperation && Facts.Scratch(op.Type)) { string e = ScratchEffects(op); return e == "" ? "Cut" : "{\n" + e + "Cut\n}"; }
+		if (_idle && TouchesScratch(op) && Translator_Prim(op.Type) is string idle) return idle + "::default()";
+		if (Facts.IsInert(op.Type) && !(op is ILocalReferenceOperation or IParameterReferenceOperation)) return Pure(op) || op is IObjectCreationOperation || op is IInvocationOperation || op is IConversionOperation ? "Cut" : throw No(op, "a source with effects");
+		if (op is IInvocationOperation inv && Special(inv) is string sp) return sp;
+		if (!(op is ILocalReferenceOperation or IParameterReferenceOperation or IConversionOperation or IDefaultValueOperation or ILiteralOperation or IParenthesizedOperation or IConditionalAccessInstanceOperation or IConditionalOperation or ICoalesceOperation)
+			&& (Facts.IsCut(op.Type) || TouchesCut(op) || (op is IInvocationOperation ci && Facts.IsCutMember(ci.TargetMethod)))) return Cut(op, op is IInvocationOperation ni ? ni.TargetMethod.ToDisplayString() : op is IObjectCreationOperation ? "new " + op.Type.ToDisplayString() : Name(op));
 		switch (op)
 		{
+			case ISwitchExpressionOperation s: return SwitchValue(s);
+			case IIsPatternOperation i: return IsPattern(i);
+			case ICoalesceOperation c: return Coalesce(c);
+			case IConditionalAccessOperation c: return Access(c);
+			case IDelegateCreationOperation d: return Delegate(d);
+			case IConditionalAccessInstanceOperation: return Load(PlaceOf(op));
 			case IParenthesizedOperation p: return Expr(p.Operand);
 			case IDefaultValueOperation: return "Default::default()";
 			case ILiteralOperation l when !l.ConstantValue.HasValue || l.ConstantValue.Value == null: return "Default::default()";
@@ -691,6 +1047,7 @@ sealed class Emit
 			case IUnaryOperation u: return Unary(u);
 			case IBinaryOperation b: return BinaryOp(b);
 			case IConversionOperation c: return Convert_(c);
+			case IConditionalOperation c when Known(c.Condition) is bool k: return Expr(k ? c.WhenTrue : c.WhenFalse);
 			case IConditionalOperation c: return "(if " + Expr(c.Condition) + " { " + Expr(c.WhenTrue) + " } else { " + Expr(c.WhenFalse) + " })";
 			case ISimpleAssignmentOperation a: return Assign(a, true);
 			case ICompoundAssignmentOperation a: return Compound(a, true);
@@ -702,12 +1059,106 @@ sealed class Emit
 		throw No(op, "the expression");
 	}
 
+	/// Calls with a fixed answer or no effect during generation (see Facts), or null.
+	string Special(IInvocationOperation i)
+	{
+		var m = i.TargetMethod;
+		string name = m.ContainingType.ToDisplayString() + "." + m.Name;
+		if (Facts.Answers.TryGetValue(name, out string answer))
+		{
+			string e = Effects(i.Arguments.Select(a => a.Value));
+			return e == "" ? answer : "{\n" + e + answer + "\n}";
+		}
+		// Nothing makes a tile entity while a world is made (given.rs), so none is found and none has to go.
+		if (m.Name == "TryGetAt" && m.ContainingType.ToDisplayString() == "Terraria.DataStructures.TileEntity") { Args(i.Arguments); return "crate::given::tile_entity_at(" + string.Join(", ", i.Arguments.Take(2).Select(a => Expr(a.Value))) + ")"; }
+		if (m.Name == "Kill" && m.IsStatic && (m.ContainingType.Name == "TileEntityType" || m.ContainingType.ToDisplayString().StartsWith("Terraria.GameContent.Tile_Entities."))) { string e = Effects(i.Arguments.Select(a => a.Value)); return e == "" ? "()" : "{\n" + e + "}"; }
+		if (name == "Terraria.Collision.EmptyTile") return "crate::given::empty_tile(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
+		if (name == "Terraria.Projectile.NewProjectile")
+			return "{\n" + Effects(i.Arguments.Where(a => a.Parameter.Name != "Type").Select(a => a.Value)) + "crate::given::new_projectile(" + Expr(i.Arguments.First(a => a.Parameter.Name == "Type").Value) + ")\n}";
+		if (Facts.Silent.Contains(m.ContainingType.ToDisplayString()) || Facts.SilentMethods.Contains(name))
+		{
+			if (!(i.Parent is IExpressionStatementOperation)) return m.ReturnsVoid ? throw No(i) : null;
+			string e = Effects(i.Arguments.Select(a => a.Value));
+			return e == "" ? "()" : "{\n" + e + "}";
+		}
+		return null;
+	}
+
+	string SwitchValue(ISwitchExpressionOperation s)
+	{
+		string b = "(match " + Expr(s.Value) + " {\n"; bool all = false;
+		foreach (var a in s.Arms)
+		{
+			string pat = Pattern(a.Pattern, s.Value.Type);
+			b += pat + (a.Guard == null ? "" : " if " + Expr(a.Guard)) + " => " + Expr(a.Value) + ",\n";
+			all |= pat == "_" && a.Guard == null;
+		}
+		return b + (all ? "" : "_ => throw(\"SwitchExpressionException\"),\n") + "})";
+	}
+
+	string Pattern(IPatternOperation p, ITypeSymbol type)
+	{
+		switch (p)
+		{
+			case IDiscardPatternOperation: return "_";
+			case IConstantPatternOperation c when c.Value.ConstantValue.HasValue && c.Value.ConstantValue.Value != null && Translator_Prim(type) is string t && t[0] != 'f': return Literal(c.Value.ConstantValue.Value, type, p).Trim('(', ')');
+			case IBinaryPatternOperation b when b.OperatorKind == BinaryOperatorKind.Or: return Pattern(b.LeftPattern, type) + " | " + Pattern(b.RightPattern, type);
+			case IRelationalPatternOperation r when Translator_Prim(type) is string t && t[0] != 'f':
+				string v = Literal(r.Value.ConstantValue.Value, type, p).Trim('(', ')');
+				return r.OperatorKind switch { BinaryOperatorKind.LessThan => ".." + v, BinaryOperatorKind.LessThanOrEqual => "..=" + v, BinaryOperatorKind.GreaterThanOrEqual => v + "..", _ => throw No(p, "a > pattern") };
+		}
+		throw No(p, "a pattern");
+	}
+
+	string IsPattern(IIsPatternOperation i)
+	{
+		var p = i.Pattern; string not = "";
+		if (p is INegatedPatternOperation n) { p = n.Pattern; not = "!"; }
+		if (p is IConstantPatternOperation c && c.Value.ConstantValue.HasValue && c.Value.ConstantValue.Value == null) return not + Receiver(i.Value) + ".is_null()";
+		return not + "matches!(" + Expr(i.Value) + ", " + Pattern(p, i.Value.Type) + ")";
+	}
+
+	string Coalesce(ICoalesceOperation c)
+	{
+		if (c.Value.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+			return c.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ? "(match " + Expr(c.Value) + " { None => " + Expr(c.WhenNull) + ", c_ => c_ })" : "(match " + Expr(c.Value) + " { Some(c_) => c_, None => " + Expr(c.WhenNull) + " })";
+		return "{\nlet c_ = " + Expr(c.Value) + ";\nif c_.is_null() { " + Expr(c.WhenNull) + " } else { c_ }\n}";
+	}
+
+	string Access(IConditionalAccessOperation c)
+	{
+		if (c.Operation.Type.ToDisplayString() == "Terraria.WorldBuilding.GenerationProgress") return Expr(c.WhenNotNull);
+		if (c.Operation.Type.IsValueType) throw No(c, "?. on a nullable value");
+		string n = "a" + ++_n + "_";
+		string of = Expr(c.Operation);
+		_access.Push(n);
+		string v = Expr(c.WhenNotNull);
+		_access.Pop();
+		if (c.Type.SpecialType == SpecialType.System_Void) return "{\nlet " + n + " = " + of + ";\nif !" + n + ".is_null() { " + v + "; }\n}";
+		bool wrap = c.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && c.WhenNotNull.Type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T;
+		return "{\nlet " + n + " = " + of + ";\nif " + n + ".is_null() { Default::default() } else { " + (wrap ? "Some(" + v + ")" : v) + " }\n}";
+	}
+
+	string Delegate(IDelegateCreationOperation d)
+	{
+		if (d.Target is IMethodReferenceOperation m && m.Method.IsStatic) return "Fun::new(" + _t.Method(m.Method, d.Syntax) + ")";
+		throw No(d, "a delegate that is not a static method");
+	}
+
+	/// "List", "Set" or "Map" for .NET's collections.
+	static string Kind(ITypeSymbol t) => t is INamedTypeSymbol n && n.IsGenericType ? n.OriginalDefinition.ToDisplayString() switch { "System.Collections.Generic.List<T>" => "List", "System.Collections.Generic.HashSet<T>" => "Set", "System.Collections.Generic.Queue<T>" => "Queue", "System.Collections.Generic.Dictionary<TKey, TValue>" => "Map", _ => null } : null;
+
 	static bool IsListType(ITypeSymbol t) => t is INamedTypeSymbol n && n.IsGenericType && n.OriginalDefinition.ToDisplayString() == "System.Collections.Generic.List<T>";
 
 	string Property(IPropertyReferenceOperation p)
 	{
 		if (Translator.IsAuto(p.Property)) return Load(PlaceOf(p));
-		if (p.Instance?.Type is IArrayTypeSymbol at && at.Rank == 1 && p.Property.Name == "Length") return ArrayOf(p.Instance, true) + ".len()";
+		if (Kind(p.Property.ContainingType) is "Set" or "Map" or "Queue")
+		{
+			if (p.Property.Name == "Count") return ArrayOf(p.Instance, true) + ".count()";
+			if (p.Property.IsIndexer) return ArrayOf(p.Instance, false) + ".get(&" + Expr(p.Arguments[0].Value) + ")";
+		}
+		if (p.Instance?.Type is IArrayTypeSymbol at && p.Property.Name == "Length") return ArrayOf(p.Instance, true) + ".len()";
 		if (IsListType(p.Property.ContainingType))
 		{
 			if (p.Property.Name == "Count") return ArrayOf(p.Instance, true) + ".count()";
@@ -717,7 +1168,8 @@ sealed class Emit
 			return p.Property.Name == "HasValue" ? Expr(p.Instance) + ".is_some()" : Expr(p.Instance) + ".expect(\"InvalidOperationException\")";
 		if (p.Property.DeclaringSyntaxReferences.Length == 0 && p.Property.ContainingType.IsValueType && Extern(p.Property.ContainingType) is string x)
 			return p.Property.IsStatic ? x + "::" + Translator.Snake(p.Property.Name) + "()" : Expr(p.Instance) + "." + Translator.Snake(p.Property.Name) + "()";
-		if (p.Property.DeclaringSyntaxReferences.Length == 0 || p.Property.IsIndexer || p.Property.GetMethod == null) throw No(p, "the property " + p.Property.ToDisplayString());
+		if (p.Property.DeclaringSyntaxReferences.Length == 0 || p.Property.GetMethod == null) throw No(p, "the property " + p.Property.ToDisplayString());
+		if (p.Property.IsIndexer) return Call(p.Property.GetMethod, p.Instance, p.Arguments.Select(x => ((IParameterSymbol)p.Property.GetMethod.Parameters[x.Parameter.Ordinal], Expr(x.Value), Pure(x.Value))).ToList(), p);
 		return Call(p.Property.GetMethod, p.Instance, new List<(IParameterSymbol, string, bool)>(), p);
 	}
 
@@ -741,8 +1193,20 @@ sealed class Emit
 
 	string BinaryOp(IBinaryOperation b)
 	{
-		if (b.IsLifted) throw No(b, "an operator on nullable values");
+		if (b.IsLifted && !IsNull(b.LeftOperand) && !IsNull(b.RightOperand)) throw No(b, "an operator on nullable values");
 		bool eq = b.OperatorKind == BinaryOperatorKind.Equals, ne = b.OperatorKind == BinaryOperatorKind.NotEquals;
+		if ((eq || ne) && (Facts.IsCut(b.LeftOperand.Type) || Facts.IsCut(b.RightOperand.Type))) return "cut::<bool>(\"" + Name(b) + "\")";
+		if (b.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr)
+		{
+			bool skip = b.OperatorKind == BinaryOperatorKind.ConditionalAnd;
+			if (Known(b.LeftOperand) == skip) return Expr(b.RightOperand);
+			if (Known(b.RightOperand) == skip) return Expr(b.LeftOperand);
+		}
+		if ((eq || ne) && (IsNull(b.RightOperand) || IsNull(b.LeftOperand)))
+		{
+			var side = Strip(IsNull(b.RightOperand) ? b.LeftOperand : b.RightOperand);
+			if (side.Type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T) return Expr(side) + (eq ? ".is_none()" : ".is_some()");
+		}
 		if ((eq || ne) && (IsNull(b.RightOperand) || IsNull(b.LeftOperand))) return (ne ? "!" : "") + Receiver(Strip(IsNull(b.RightOperand) ? b.LeftOperand : b.RightOperand)) + ".is_null()";
 		if (b.OperatorMethod != null && b.OperatorMethod.ContainingType.SpecialType != SpecialType.System_String)
 			return Call(b.OperatorMethod, null, new List<(IParameterSymbol, string, bool)> { (b.OperatorMethod.Parameters[0], Expr(b.LeftOperand), Pure(b.LeftOperand)), (b.OperatorMethod.Parameters[1], Expr(b.RightOperand), Pure(b.RightOperand)) }, b);
@@ -795,6 +1259,8 @@ sealed class Emit
 		if (from == null) return "Default::default()";
 		if (SymbolEqualityComparer.Default.Equals(from, to)) return Expr(c.Operand);
 		if (to.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && SymbolEqualityComparer.Default.Equals(((INamedTypeSymbol)to).TypeArguments[0], from)) return "Some(" + Expr(c.Operand) + ")";
+		if (IsNull(c.Operand)) return "Default::default()";
+		if (Facts.IsCut(to)) return Facts.IsCut(from) ? Expr(c.Operand) : throw No(c);
 		string f = Translator_Prim(from), t = Translator_Prim(to);
 		if (f != null && t != null) return Cast(Expr(c.Operand), f, t, c);
 		throw No(c, "a conversion from " + from.ToDisplayString() + " to " + to.ToDisplayString());
@@ -802,6 +1268,8 @@ sealed class Emit
 
 	string NewArray(IArrayCreationOperation a)
 	{
+		if (Facts.IsCut(a.Type)) return Cut(a, "new " + a.Type.ToDisplayString());
+		if (a.DimensionSizes.Length == 2 && a.Initializer == null) return "Arr2::<" + _t.Type(((IArrayTypeSymbol)a.Type).ElementType, a.Syntax) + ">::new(" + Expr(a.DimensionSizes[0]) + ", " + Expr(a.DimensionSizes[1]) + ")";
 		if (a.DimensionSizes.Length != 1) throw No(a, "an array with several dimensions");
 		string el = _t.Type(((IArrayTypeSymbol)a.Type).ElementType, a.Syntax);
 		if (a.Initializer == null) return "Arr::<" + el + ">::new(" + Expr(a.DimensionSizes[0]) + ")";
@@ -810,68 +1278,97 @@ sealed class Emit
 
 	string Create(IObjectCreationOperation o)
 	{
-		if (o.Initializer != null) throw No(o, "an object initializer");
-		if (IsListType(o.Type) && o.Arguments.Length == 0) return "List::<" + _t.Type(((INamedTypeSymbol)o.Type).TypeArguments[0], o.Syntax) + ">::new()";
-		if (o.Type.IsValueType)
+		string make;
+		if (o.Type.ToDisplayString() == "Terraria.Tile") make = o.Arguments.Length == 0 ? "g.loose.add()" : throw No(o, "a tile copy");
+		else if (o.Type.ToDisplayString() == "Terraria.Utilities.UnifiedRandom") make = o.Arguments.Length == 1 ? "Ref::new(Rand::new(" + Expr(o.Arguments[0].Value) + "))" : throw No(o, "a random stream seeded by the clock");
+		else if (Kind(o.Type) != null) { string t = _t.Type(o.Type, o.Syntax); make = o.Arguments.Length == 0 ? t.Replace("<", "::<").Replace("::<" + "'", "<'") + "::new()" : throw No(o, "a collection made from another"); int k = t.IndexOf('<'); make = t.Substring(0, k) + "::" + t.Substring(k) + "::new()"; }
+		else if (o.Type.IsValueType && o.Arguments.Length == 0) make = _t.Type(o.Type, o.Syntax) + "::default()";
+		else if (o.Type.IsValueType || !o.Constructor.IsImplicitlyDeclared) { var args = Args(o.Arguments, out string pre, out string post); make = Call(o.Constructor, null, args, o, pre, post); }
+		else make = _t.Fresh((INamedTypeSymbol)o.Type, o.Syntax);
+		if (o.Initializer == null) return make;
+		string s = "{\nlet mut o_ = " + make + ";\n";
+		foreach (var i in o.Initializer.Initializers)
 		{
-			if (o.Arguments.Length == 0) return _t.Type(o.Type, o.Syntax) + "::default()";
-			return Call(o.Constructor, null, Args(o.Arguments), o);
+			if (i is ISimpleAssignmentOperation a && a.Target is IMemberReferenceOperation m && (m is IFieldReferenceOperation || (m is IPropertyReferenceOperation pr && Translator.IsAuto(pr.Property))))
+			{
+				if (Facts.IsCut(m.Type)) { s += Effects(new[] { a.Value }); continue; }
+				string n = _t.InstanceField(m.Member, m.Type, i.Syntax);
+				s += o.Type.IsValueType ? "o_." + n + " = " + Expr(a.Value) + ";\n" : "o_." + n + ".set(" + Expr(a.Value) + ");\n";
+			}
+			else if (i is IInvocationOperation add && add.TargetMethod.Name == "Add" && Kind(o.Type) is "List" or "Set") s += "o_.add(" + Expr(((IInvocationOperation)i).Arguments[0].Value) + ");\n";
+			else throw No(i, "an initializer");
 		}
-		throw No(o, "a new " + o.Type.ToDisplayString());
+		return s + "o_\n}";
 	}
 
-	/// The arguments in the order C# evaluates them.
-	List<(IParameterSymbol, string, bool)> Args(IEnumerable<IArgumentOperation> args)
+	/// The arguments in the order C# evaluates them. `pre` and `post` go around the call: a `ref` to a field or an array element works on a copy.
+	List<(IParameterSymbol, string, bool)> Args(IEnumerable<IArgumentOperation> args, out string pre, out string post)
 	{
 		var r = new List<(IParameterSymbol, string, bool)>();
+		pre = post = "";
 		foreach (var a in args)
 		{
 			if (a.Parameter.Type.ToDisplayString() is "Terraria.WorldBuilding.GenerationProgress" or "Terraria.IO.GameConfiguration") continue;
 			if (a.Parameter.RefKind == RefKind.None || a.Parameter.RefKind == RefKind.In) { r.Add((a.Parameter, Expr(a.Value), Pure(a.Value))); continue; }
-			if (a.Value is IDeclarationExpressionOperation) throw No(a, "an out variable declaration");
+			if (a.Value is IDeclarationExpressionOperation d) { r.Add((a.Parameter, "&mut " + Hoist(d), true)); continue; }
+			if (a.Value is IDiscardOperation) { r.Add((a.Parameter, "&mut Default::default()", true)); continue; }
 			var p = PlaceOf(a.Value) ?? throw No(a, "a ref argument");
-			if (p.Var) throw No(a, "a ref argument that is not a local variable");
-			r.Add((a.Parameter, "&mut " + p.Text, true));
+			if (!p.Var) { r.Add((a.Parameter, "&mut " + p.Text, true)); continue; }
+			if (args.Any(o => !Pure(o.Value))) throw No(a, "a ref to a field next to an argument with effects");
+			int n = ++_n;
+			pre += $"let f{n}_ = &{p.Text};\nlet mut m{n}_ = f{n}_.get();\n";
+			post += $"f{n}_.set(m{n}_);\n";
+			r.Add((a.Parameter, $"&mut m{n}_{p.Field}", true));
 		}
 		return r;
 	}
+	List<(IParameterSymbol, string, bool)> Args(IEnumerable<IArgumentOperation> args)
+	{
+		var r = Args(args, out string pre, out _);
+		return pre == "" ? r : throw No(args.First(), "a ref argument here");
+	}
 
-	// Methods that ask the running game, not the world; rust/crates/trs_worldgen/src/given.rs answers for them, with the reason.
-	static readonly Dictionary<string, string> Given = new Dictionary<string, string> { ["Terraria.Main.ShouldShowInvisibleBlocksAndWalls()"] = "crate::given::show_invisible_blocks_and_walls()" };
-
-	static readonly HashSet<string> Silent = new HashSet<string> { "Terraria.Audio.SoundEngine" };
+	static IOperation Bare(IOperation op) { while (op is IConversionOperation c) op = c.Operand; return op; }
 
 	string Invoke(IInvocationOperation i)
 	{
 		var m = i.TargetMethod; string cls = m.ContainingType.ToDisplayString();
-		// Sounds: nobody hears them during generation, and vanilla's PlaySound does nothing on this path but look at the listener.
-		if (Silent.Contains(cls)) { if (i.Arguments.Any(a => !Pure(a.Value)) || i.Parent is not IExpressionStatementOperation) throw No(i, "a sound call with effects"); return "()"; }
-		if (Given.TryGetValue(m.ToDisplayString(), out string given)) return given;
 		if (cls == "Terraria.WorldBuilding.GenerationProgress") return "g.progress." + _t.MethodName(m) + "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
 		if (cls == "Terraria.Utilities.UnifiedRandom")
-		{
-			if (!IsGenRand(i.Instance)) throw No(i, "a second random stream");
-			return "g.rand." + _t.MethodName(m) + "(" + string.Join(", ", Args(i.Arguments).OrderBy(a => a.Item1.Ordinal).Select(a => a.Item2)) + ")";
-		}
+			return (IsGenRand(i.Instance) ? "g.rand" : Receiver(i.Instance)) + "." + _t.MethodName(m) + "(" + string.Join(", ", Args(i.Arguments).OrderBy(a => a.Item1.Ordinal).Select(a => a.Item2)) + ")";
 		if (cls == "System.Math" || cls == "Microsoft.Xna.Framework.MathHelper")
 			return (cls == "System.Math" ? "math::" : "math_helper::") + Translator.Snake(m.Name) + (m.Name is "Abs" or "Max" or "Min" or "Sign" or "Clamp" && cls == "System.Math" ? "_" + Translator_Prim(m.Parameters[0].Type) : "") + (m.Name == "Round" && m.Parameters.Length > 1 ? "_" + m.Parameters.Length : "")
 				+ "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
-		if (IsListType(m.ContainingType))
+		if (cls == "Terraria.Utils" && m.Name == "Clamp" && m.IsGenericMethod) return "math::clamp(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
+		if (cls == "Terraria.Utils" && m.Name == "NextFromList" && m.IsGenericMethod) return (IsGenRand(i.Arguments[0].Value) ? "g.rand" : Receiver(i.Arguments[0].Value)) + ".next_from_list(&" + Expr(i.Arguments[1].Value) + ")";
+		if (cls == "System.Array" && m.Name == "Clear") return Receiver(Bare(i.Arguments[0].Value)) + ".clear_range(" + Expr(i.Arguments[1].Value) + ", " + Expr(i.Arguments[2].Value) + ")";
+		if (cls == "Terraria.Utils" && m.Name == "Swap" && m.IsGenericMethod)
 		{
-			if (m.Name is "Add" or "Clear") return ArrayOf(i.Instance, false) + "." + Translator.Snake(m.Name) + "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
-			throw No(i, "the list method " + m.Name);
+			Place a = PlaceOf(i.Arguments[0].Value) ?? throw No(i), b = PlaceOf(i.Arguments[1].Value) ?? throw No(i);
+			return "{\nlet s_ = " + Load(a) + ";\nlet w_ = " + Load(b) + ";\n" + Store(a, "w_") + Store(b, "s_") + "}";
 		}
-		return Call(m, i.Instance, Args(i.Arguments), i);
+		if (m.MethodKind == MethodKind.DelegateInvoke) return Receiver(i.Instance) + ".f()(" + string.Join(", ", new[] { "g" }.Concat(Args(i.Arguments).OrderBy(a => a.Item1.Ordinal).Select(a => a.Item2))) + ")";
+		if (m.ContainingType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && m.Name == "GetValueOrDefault" && m.Parameters.Length == 0) return Expr(i.Instance) + ".unwrap_or_default()";
+		if (Kind(m.ContainingType) is string kind)
+		{
+			string name = Translator.Snake(m.Name);
+			bool byRef = m.Name is "Contains" or "IndexOf" or "Remove" or "ContainsKey" or "TryGetValue";
+			if (!(m.Name is "Add" or "Clear" or "Contains" or "ContainsKey" or "TryGetValue" or "Remove" or "RemoveAt" or "Insert" or "IndexOf" or "AddRange" or "ToArray" or "Reverse" or "Enqueue" or "Dequeue") || m.Parameters.Length > 2) throw No(i, "the " + kind + " method " + m.Name);
+			var l = Args(i.Arguments).Select(a => a.Item2).ToList();
+			if (byRef) l[0] = "&" + l[0];
+			return ArrayOf(i.Instance, false) + "." + name + "(" + string.Join(", ", l) + ")";
+		}
+		var args = Args(i.Arguments, out string pre, out string post);
+		return Call(m, i.Instance, args, i, pre, post);
 	}
 
 	/// A call. Rust evaluates arguments left to right, as C# does; when the C# text names them in another order they are computed first.
-	string Call(IMethodSymbol m, IOperation inst, List<(IParameterSymbol p, string e, bool pure)> args, IOperation at)
+	string Call(IMethodSymbol m, IOperation inst, List<(IParameterSymbol p, string e, bool pure)> args, IOperation at, string pre = "", string post = "")
 	{
-		string pre = "", post = "";
 		if (args.Zip(args.Skip(1)).Any(z => z.First.p.Ordinal > z.Second.p.Ordinal) && args.Count(a => !a.pure) > 0)
 		{
 			int n = ++_n;
-			pre = string.Concat(args.Select((a, k) => $"let a{n}_{k} = {a.e};\n"));
+			pre += string.Concat(args.Select((a, k) => $"let a{n}_{k} = {a.e};\n"));
 			args = args.Select((a, k) => (a.p, $"a{n}_{k}", true)).ToList();
 		}
 		var ps = args.OrderBy(a => a.p.Ordinal).Select(a => a.e).ToList();
@@ -887,7 +1384,7 @@ sealed class Emit
 				if (p != null && !p.Var) self = p.Text == "this" ? "this" : "&mut " + p.Text;
 				else if (p != null && _t.Mutates(m))
 				{
-					pre += "let v_ = &" + p.Text + ";\nlet mut t_ = v_.get();\n"; self = "&mut t_" + (p.Field ?? ""); post = "v_.set(t_);\n";
+					pre += "let v_ = &" + p.Text + ";\nlet mut t_ = v_.get();\n"; self = "&mut t_" + (p.Field ?? ""); post += "v_.set(t_);\n";
 				}
 				else self = "&mut { " + Expr(inst) + " }";
 			}
@@ -905,6 +1402,7 @@ sealed class Emit
 			ps.Insert(0, "g");
 			call = _t.Method(m, at.Syntax) + "(" + string.Join(", ", ps) + ")";
 		}
+		if (m.ReturnsVoid && post != "") return "{\n" + pre + call + ";\n" + post + "}";
 		if (post != "") return "{\n" + pre + "let r_ = " + call + ";\n" + post + "r_\n}";
 		return pre == "" ? call : "{\n" + pre + call + "\n}";
 	}

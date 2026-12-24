@@ -4,7 +4,7 @@
 //! shared reference: `&Gen` is never `&mut`, reads and writes happen exactly where the C# text has them, and no borrow can be held across a call.
 //! One generator runs on one thread: nothing here is `Sync`.
 
-use std::cell::UnsafeCell;
+use std::cell::{Cell, UnsafeCell};
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -45,16 +45,74 @@ impl<T: Default + Clone> Default for Var<T> {
     }
 }
 
+/// A C# exception on its way to a `catch`.
+pub struct Exception(pub String);
+
+/// The end of a run that reached code of the running game (see [`cut`]). No translated `catch` stops it.
+pub struct NotPorted(pub &'static str);
+
+/// `throw`. Not a Rust panic with its message and backtrace: vanilla's generator throws and catches as part of its normal work.
+#[cold]
+#[inline(never)]
+pub fn throw(what: &str) -> ! {
+    std::panic::resume_unwind(Box::new(Exception(what.to_string())))
+}
+
+/// Stands where vanilla's code uses the running game (players, NPCs, projectiles, saving). The generator should never get there.
+#[cold]
+#[inline(never)]
+pub fn cut<T>(what: &'static str) -> T {
+    std::panic::resume_unwind(Box::new(NotPorted(what)))
+}
+
+/// A variable of a type of the running game. It has no contents.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]
+pub struct Cut;
+
+impl Cut {
+    pub fn is_null(&self) -> bool {
+        cut("a null check on an object of the running game")
+    }
+}
+
+/// How the body of a `try` ended: it ran to its end, returned from the method, or left a loop outside the `try`.
+pub enum Flow<R> {
+    Next,
+    Return(R),
+    Jump(u32),
+}
+
+thread_local! {
+    static DEPTH: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Runs the body of a `try`; none when it threw. All recursion of the tile checks goes through here (`TileFrame` has a `try`), so this is also
+/// where endless recursion ends: vanilla has a few cases, and its process dies there (Mono throws a StackOverflowException that the `catch` takes).
+pub fn attempt<R>(f: impl FnOnce() -> Flow<R>) -> Option<Flow<R>> {
+    let depth = DEPTH.get();
+    if depth > 10_000 {
+        cut::<()>("endless recursion");
+    }
+    DEPTH.set(depth + 1);
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    DEPTH.set(depth);
+    match r {
+        Ok(r) => Some(r),
+        Err(e) if e.is::<NotPorted>() => std::panic::resume_unwind(e),
+        Err(_) => None,
+    }
+}
+
 #[cold]
 #[inline(never)]
 fn null() -> ! {
-    panic!("NullReferenceException")
+    throw("NullReferenceException")
 }
 
 #[cold]
 #[inline(never)]
 fn out_of_range(i: usize, n: usize) -> ! {
-    panic!("IndexOutOfRangeException: {} of {n}", i as i64)
+    throw(&format!("IndexOutOfRangeException: {} of {n}", i as i64))
 }
 
 /// `T[]`: a shared reference, null by default.
@@ -105,7 +163,9 @@ impl<T: Clone> Arr<T> {
 }
 impl<T: Clone + Default> Arr<T> {
     pub fn new(n: i32) -> Self {
-        assert!(n >= 0, "OverflowException: array of {n}");
+        if n < 0 {
+            throw("OverflowException: an array of negative length");
+        }
         Arr(Some((0..n).map(|_| Var::default()).collect()))
     }
 }
@@ -206,11 +266,269 @@ impl<T: Clone> List<T> {
     pub fn to_vec(&self) -> Vec<T> {
         self.with(|v| v.clone())
     }
+    pub fn to_array(&self) -> Arr<T> {
+        Arr::from_vec(self.to_vec())
+    }
+    pub fn add_range(&self, o: List<T>) {
+        let more = o.to_vec();
+        self.with(|v| v.extend(more));
+    }
+    pub fn insert(&self, i: i32, x: T) {
+        self.with(|v| if i as usize <= v.len() { v.insert(i as usize, x) } else { out_of_range(i as usize, v.len()) })
+    }
+    pub fn remove_at(&self, i: i32) {
+        drop(self.with(|v| if (i as usize) < v.len() { v.remove(i as usize) } else { out_of_range(i as usize, v.len()) }))
+    }
+    pub fn reverse(&self) {
+        self.with(|v| v.reverse());
+    }
     pub fn is_null(&self) -> bool {
         self.0.is_none()
     }
     pub(crate) fn address(&self) -> usize {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
+    }
+}
+
+impl<T: Clone + PartialEq> List<T> {
+    pub fn index_of(&self, x: &T) -> i32 {
+        self.with(|v| v.iter().position(|y| y == x).map_or(-1, |i| i as i32))
+    }
+    pub fn contains(&self, x: &T) -> bool {
+        self.index_of(x) >= 0
+    }
+    pub fn remove(&self, x: &T) -> bool {
+        let i = self.index_of(x);
+        if i >= 0 {
+            self.remove_at(i);
+        }
+        i >= 0
+    }
+}
+
+/// `T[,]`: a shared reference, null by default.
+pub struct Arr2<T>(Arr<T>, i32, i32);
+
+impl<T> Clone for Arr2<T> {
+    fn clone(&self) -> Self {
+        Arr2(self.0.clone(), self.1, self.2)
+    }
+}
+impl<T> Default for Arr2<T> {
+    fn default() -> Self {
+        Arr2(Arr(None), 0, 0)
+    }
+}
+impl<T: Clone> Arr2<T> {
+    pub fn from_vec(a: i32, b: i32, v: Vec<T>) -> Self {
+        assert_eq!(v.len(), a as usize * b as usize);
+        Arr2(Arr::from_vec(v), a, b)
+    }
+    #[inline(always)]
+    pub fn at(&self, i: i32, j: i32) -> &Var<T> {
+        if self.is_null() {
+            null()
+        }
+        if i as u32 >= self.1 as u32 || j as u32 >= self.2 as u32 {
+            out_of_range(if i as u32 >= self.1 as u32 { i } else { j } as usize, self.2 as usize)
+        }
+        self.0.at(i as usize * self.2 as usize + j as usize)
+    }
+    pub fn len(&self) -> i32 {
+        self.0.len()
+    }
+    pub fn size(&self) -> (i32, i32) {
+        (self.1, self.2)
+    }
+    pub fn is_null(&self) -> bool {
+        self.0.is_null()
+    }
+    pub(crate) fn flat(&self) -> &Arr<T> {
+        &self.0
+    }
+}
+impl<T: Clone + Default> Arr2<T> {
+    pub fn new(a: i32, b: i32) -> Self {
+        Arr2(Arr::new(a * b), a, b)
+    }
+    /// `Array.Clear`: counts through the rows.
+    pub fn clear_range(&self, from: i32, n: i32) {
+        self.0.clear_range(from, n);
+    }
+}
+impl<T: Clone + Default> Arr<T> {
+    /// `Array.Clear`.
+    pub fn clear_range(&self, from: i32, n: i32) {
+        if from < 0 || n < 0 || from + n > self.len() {
+            throw("IndexOutOfRangeException: Array.Clear");
+        }
+        (from..from + n).for_each(|i| self.at(i as usize).set(T::default()));
+    }
+}
+
+/// `Queue<T>`.
+pub struct Queue<T>(Option<Rc<UnsafeCell<std::collections::VecDeque<T>>>>);
+
+impl<T> Clone for Queue<T> {
+    fn clone(&self) -> Self {
+        Queue(self.0.clone())
+    }
+}
+impl<T> Default for Queue<T> {
+    fn default() -> Self {
+        Queue(None)
+    }
+}
+impl<T: Clone> Queue<T> {
+    pub fn new() -> Self {
+        Queue(Some(Default::default()))
+    }
+    fn with<R>(&self, f: impl FnOnce(&mut std::collections::VecDeque<T>) -> R) -> R {
+        match &self.0 {
+            // SAFETY: as in `List::with`.
+            Some(v) => f(unsafe { &mut *v.get() }),
+            None => null(),
+        }
+    }
+    pub fn enqueue(&self, x: T) {
+        self.with(|v| v.push_back(x));
+    }
+    pub fn dequeue(&self) -> T {
+        self.with(|v| v.pop_front()).unwrap_or_else(|| throw("InvalidOperationException: an empty queue"))
+    }
+    pub fn count(&self) -> i32 {
+        self.with(|v| v.len() as i32)
+    }
+    pub fn clear(&self) {
+        drop(self.with(std::mem::take));
+    }
+    pub fn to_vec(&self) -> Vec<T> {
+        self.with(|v| v.iter().cloned().collect())
+    }
+    pub(crate) fn address(&self) -> usize {
+        self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
+    }
+}
+
+/// `Dictionary<K, V>`. Entries keep .NET's order: new ones go to the slot that was freed last, else to the end.
+pub struct Map<K, V>(Option<Rc<UnsafeCell<MapData<K, V>>>>);
+
+struct MapData<K, V> {
+    slots: Vec<Option<(K, V)>>,
+    free: Vec<usize>,
+    index: std::collections::HashMap<K, usize>,
+}
+
+impl<K, V> Clone for Map<K, V> {
+    fn clone(&self) -> Self {
+        Map(self.0.clone())
+    }
+}
+impl<K, V> Default for Map<K, V> {
+    fn default() -> Self {
+        Map(None)
+    }
+}
+impl<K: Clone + Eq + std::hash::Hash, V: Clone + Default> Map<K, V> {
+    pub fn new() -> Self {
+        Map(Some(Rc::new(UnsafeCell::new(MapData { slots: Vec::new(), free: Vec::new(), index: Default::default() }))))
+    }
+    fn with<R>(&self, f: impl FnOnce(&mut MapData<K, V>) -> R) -> R {
+        match &self.0 {
+            // SAFETY: as in `List::with`.
+            Some(v) => f(unsafe { &mut *v.get() }),
+            None => null(),
+        }
+    }
+    /// `map[k] = v`.
+    pub fn set(&self, k: K, v: V) {
+        let old = self.with(|m| {
+            if let Some(&i) = m.index.get(&k) {
+                return m.slots[i].replace((k, v));
+            }
+            let i = m.free.pop().unwrap_or(m.slots.len());
+            if i == m.slots.len() {
+                m.slots.push(None);
+            }
+            m.index.insert(k.clone(), i);
+            m.slots[i].replace((k, v))
+        });
+        drop(old);
+    }
+    pub fn add(&self, k: K, v: V) {
+        if self.contains_key(&k) {
+            throw("ArgumentException: the key is there already");
+        }
+        self.set(k, v);
+    }
+    pub fn try_get_value(&self, k: &K, out: &mut V) -> bool {
+        let v = self.with(|m| m.index.get(k).map(|&i| m.slots[i].as_ref().unwrap().1.clone()));
+        let found = v.is_some();
+        *out = v.unwrap_or_default();
+        found
+    }
+    pub fn get(&self, k: &K) -> V {
+        let mut v = V::default();
+        if !self.try_get_value(k, &mut v) {
+            throw("KeyNotFoundException");
+        }
+        v
+    }
+    pub fn contains_key(&self, k: &K) -> bool {
+        self.with(|m| m.index.contains_key(k))
+    }
+    pub fn remove(&self, k: &K) -> bool {
+        let old = self.with(|m| {
+            m.index.remove(k).map(|i| {
+                m.free.push(i);
+                m.slots[i].take()
+            })
+        });
+        old.is_some()
+    }
+    pub fn count(&self) -> i32 {
+        self.with(|m| m.index.len() as i32)
+    }
+    pub fn clear(&self) {
+        drop(self.with(|m| {
+            m.index.clear();
+            m.free.clear();
+            std::mem::take(&mut m.slots)
+        }));
+    }
+    pub fn is_null(&self) -> bool {
+        self.0.is_none()
+    }
+    pub fn to_vec(&self) -> Vec<(K, V)> {
+        self.with(|m| m.slots.iter().flatten().cloned().collect())
+    }
+    pub(crate) fn address(&self) -> usize {
+        self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
+    }
+}
+
+/// A delegate made from a static method: a function pointer, null by default.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub enum Fun<T> {
+    #[default]
+    Null,
+    Known(T),
+    /// A method of the running game the generator does not have.
+    Cut(&'static str),
+}
+impl<T: Copy> Fun<T> {
+    pub fn new(f: T) -> Self {
+        Fun::Known(f)
+    }
+    pub fn f(&self) -> T {
+        match *self {
+            Fun::Known(f) => f,
+            Fun::Cut(name) => cut(name),
+            Fun::Null => null(),
+        }
+    }
+    pub fn is_null(&self) -> bool {
+        matches!(self, Fun::Null)
     }
 }
 
@@ -233,10 +551,14 @@ impl Rand {
         self.with(|r| r.next())
     }
     pub fn next_i32(&self, max: i32) -> i32 {
-        self.with(|r| r.next_max(max)).unwrap_or_else(|_| panic!("ArgumentOutOfRangeException: Next({max})"))
+        self.with(|r| r.next_max(max)).unwrap_or_else(|_| throw("ArgumentOutOfRangeException: Next(max)"))
     }
     pub fn next_i32_i32(&self, min: i32, max: i32) -> i32 {
-        self.with(|r| r.next_range(min, max)).unwrap_or_else(|_| panic!("ArgumentOutOfRangeException: Next({min}, {max})"))
+        self.with(|r| r.next_range(min, max)).unwrap_or_else(|_| throw("ArgumentOutOfRangeException: Next(min, max)"))
+    }
+    /// `Utils.NextFromList`.
+    pub fn next_from_list<T: Clone>(&self, a: &Arr<T>) -> T {
+        a.at(self.next_i32(a.len()) as usize).get()
     }
     pub fn next_double(&self) -> f64 {
         self.with(|r| r.next_double())
@@ -300,6 +622,32 @@ mod tests {
     }
 
     #[test]
+    fn a_try_holds_exceptions_but_not_the_engine_boundary() {
+        let mut n = 0;
+        assert!(attempt::<()>(|| {
+            n = 5;
+            throw("x")
+        })
+        .is_none());
+        assert_eq!(n, 5, "what the body did before stays done");
+        assert!(matches!(attempt(|| Flow::Return(3)), Some(Flow::Return(3))));
+        let e = std::panic::catch_unwind(|| attempt::<()>(|| cut("NPC.NewNPC"))).err().unwrap();
+        assert_eq!(e.downcast_ref::<NotPorted>().unwrap().0, "NPC.NewNPC");
+    }
+
+    #[test]
+    fn a_map_reuses_the_slot_freed_last() {
+        let m: Map<i32, i32> = Map::new();
+        (0..4).for_each(|i| m.set(i, i * 10));
+        assert!(m.remove(&1) && m.remove(&2) && !m.remove(&2));
+        m.set(7, 70);
+        assert_eq!(m.to_vec(), [(0, 0), (7, 70), (3, 30)].map(|x| x));
+        let mut v = 5;
+        assert!(!m.try_get_value(&1, &mut v) && v == 0);
+        assert_eq!((m.count(), m.get(&7)), (3, 70));
+    }
+
+    #[test]
     fn arrays_and_lists_are_shared() {
         let a: Arr<i32> = Arr::new(3);
         let b = a.clone();
@@ -310,6 +658,10 @@ mod tests {
         let l: List<i32> = List::new();
         l.clone().add(4);
         assert_eq!((l.count(), l.get(0)), (1, 4));
+        let two: Arr2<u8> = Arr2::new(2, 3);
+        two.at(1, 2).set(9);
+        assert_eq!(two.at(1, 2).get(), 9);
+        assert!(attempt(|| Flow::Return(two.at(0, 3).get())).is_none(), "inside the block, outside the row");
         let n: Ref<i32> = Ref::default();
         assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| *n)).is_err());
     }
