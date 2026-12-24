@@ -12,6 +12,24 @@ impl crate::check::Fields for Object {
     }
 }
 
+/// `WorldBuilding.ShapeData.AddBounds` (ShapeData.cs:34).
+#[inline]
+pub fn add_bounds<'a>(g: &'a Gen, this: &Ref<shape_data::Object>, mut min_x: i32, mut min_y: i32, mut max_x: i32, mut max_y: i32) {
+    {
+        let mut i: i32 = min_x;
+        while (i <= max_x) {
+            {
+                let mut j: i32 = min_y;
+                while (j <= max_y) {
+                    shape_data::add_i32_i32(g, this, i, j);
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `WorldBuilding.ShapeData.Add` (ShapeData.cs:25).
 #[inline]
 pub fn add_i32_i32<'a>(g: &'a Gen, this: &Ref<shape_data::Object>, mut x: i32, mut y: i32) {
@@ -19,6 +37,12 @@ pub fn add_i32_i32<'a>(g: &'a Gen, this: &Ref<shape_data::Object>, mut x: i32, m
     if !this.points.get().contains(&item) {
         this.points.get().add(item);
     }
+}
+
+/// `WorldBuilding.ShapeData.Clear` (ShapeData.cs:70).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<shape_data::Object>) {
+    this.points.get().clear();
 }
 
 /// `WorldBuilding.ShapeData.Contains` (ShapeData.cs:75).

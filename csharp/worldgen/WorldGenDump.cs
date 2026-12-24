@@ -66,6 +66,13 @@ namespace Terraria.PortDiag
 				Directory.CreateDirectory(Dir);
 				Cleared();
 				if (Environment.GetEnvironmentVariable("WORLDGEN_CLEARED") != null) Environment.Exit(0);
+				// WORLDGEN_SECRET=dualDungeons,...: secret seeds by the name of their field in WorldGen.SecretSeed, as if their text had been typed.
+				string secret = Environment.GetEnvironmentVariable("WORLDGEN_SECRET");
+				if (!string.IsNullOrEmpty(secret))
+				{
+					foreach (string n in secret.Split(',')) WorldGen.SecretSeed.Enable((WorldGen.SecretSeed)typeof(WorldGen.SecretSeed).GetField(n).GetValue(null), false);
+					File.WriteAllText(Path.Combine(Dir, "secret.txt"), secret);
+				}
 				var c = new WorldGenerator.Controller();
 				c.OnPassesLoaded = Wrap;
 				WorldGen.GenerateWorld(null, c);

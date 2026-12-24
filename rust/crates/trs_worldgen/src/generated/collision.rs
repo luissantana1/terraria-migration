@@ -195,6 +195,119 @@ pub fn can_hit_line<'a>(
     }
 }
 
+/// `Collision.CanHit` (Collision.cs:388).
+pub fn can_hit_point_i32_i32_point_i32_i32<'a>(
+    g: &'a Gen,
+    mut position1: Point,
+    mut width1: i32,
+    mut height1: i32,
+    mut position2: Point,
+    mut width2: i32,
+    mut height2: i32,
+) -> bool {
+    let mut num: i32 = ((position1.x + (width1 / 2i32)) / 16i32);
+    let mut num2: i32 = ((position1.y + (height1 / 2i32)) / 16i32);
+    let mut num3: i32 = ((position2.x + (width2 / 2i32)) / 16i32);
+    let mut num4: i32 = ((position2.y + (height2 / 2i32)) / 16i32);
+    if (num <= 1i32) {
+        num = 1i32;
+    }
+    if (num >= g.main.max_tiles_x.get()) {
+        num = (g.main.max_tiles_x.get() - 1i32);
+    }
+    if (num3 <= 1i32) {
+        num3 = 1i32;
+    }
+    if (num3 >= g.main.max_tiles_x.get()) {
+        num3 = (g.main.max_tiles_x.get() - 1i32);
+    }
+    if (num2 <= 1i32) {
+        num2 = 1i32;
+    }
+    if (num2 >= (g.main.max_tiles_y.get() - 40i32)) {
+        num2 = (g.main.max_tiles_y.get() - 40i32);
+    }
+    if (num4 <= 1i32) {
+        num4 = 1i32;
+    }
+    if (num4 >= (g.main.max_tiles_y.get() - 40i32)) {
+        num4 = (g.main.max_tiles_y.get() - 40i32);
+    }
+    match attempt(|| -> Flow<bool> {
+        loop {
+            let mut num5: i32 = math::abs_i32((num - num3));
+            let mut num6: i32 = math::abs_i32((num2 - num4));
+            if ((num == num3) && (num2 == num4)) {
+                return Flow::Return(true);
+            }
+            if (num5 > num6) {
+                num = (if (num >= num3) { (num - 1i32) } else { (num + 1i32) });
+                if g.grid.at(num, (num2 - 1i32)).is_null() {
+                    return Flow::Return(false);
+                }
+                if g.grid.at(num, (num2 + 1i32)).is_null() {
+                    return Flow::Return(false);
+                }
+                if (((((((((((!tile::in_active(g, g.grid.at(num, (num2 - 1i32))) && tile::active(g, g.grid.at(num, (num2 - 1i32))))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num, (num2 - 1i32)).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num, (num2 - 1i32)).type_.get() as i32) as usize).get())
+                    && ((tile::slope(g, g.grid.at(num, (num2 - 1i32))) as i32) == 0i32))
+                    && !tile::half_brick(g, g.grid.at(num, (num2 - 1i32))))
+                    && !tile::in_active(g, g.grid.at(num, (num2 + 1i32))))
+                    && tile::active(g, g.grid.at(num, (num2 + 1i32))))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num, (num2 + 1i32)).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num, (num2 + 1i32)).type_.get() as i32) as usize).get())
+                    && ((tile::slope(g, g.grid.at(num, (num2 + 1i32))) as i32) == 0i32))
+                    && !tile::half_brick(g, g.grid.at(num, (num2 + 1i32))))
+                {
+                    return Flow::Return(false);
+                }
+            } else {
+                num2 = (if (num2 >= num4) { (num2 - 1i32) } else { (num2 + 1i32) });
+                if g.grid.at((num - 1i32), num2).is_null() {
+                    return Flow::Return(false);
+                }
+                if g.grid.at((num + 1i32), num2).is_null() {
+                    return Flow::Return(false);
+                }
+                if (((((((((((!tile::in_active(g, g.grid.at((num - 1i32), num2)) && tile::active(g, g.grid.at((num - 1i32), num2)))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at((num - 1i32), num2).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((num - 1i32), num2).type_.get() as i32) as usize).get())
+                    && ((tile::slope(g, g.grid.at((num - 1i32), num2)) as i32) == 0i32))
+                    && !tile::half_brick(g, g.grid.at((num - 1i32), num2)))
+                    && !tile::in_active(g, g.grid.at((num + 1i32), num2)))
+                    && tile::active(g, g.grid.at((num + 1i32), num2)))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at((num + 1i32), num2).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((num + 1i32), num2).type_.get() as i32) as usize).get())
+                    && ((tile::slope(g, g.grid.at((num + 1i32), num2)) as i32) == 0i32))
+                    && !tile::half_brick(g, g.grid.at((num + 1i32), num2)))
+                {
+                    return Flow::Return(false);
+                }
+            }
+            if g.grid.at(num, num2).is_null() {
+                return Flow::Return(false);
+            }
+            if !(((tile::in_active(g, g.grid.at(num, num2)) || !tile::active(g, g.grid.at(num, num2)))
+                || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num, num2).type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num, num2).type_.get() as i32) as usize).get())
+            {
+                break;
+            }
+        }
+        return Flow::Return(false);
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => unreachable!(),
+        None => {
+            return false;
+        }
+    }
+}
+
 /// `Collision.SolidTiles` (Collision.cs:3468).
 pub fn solid_tiles_i32_i32_i32_i32<'a>(g: &'a Gen, mut start_x: i32, mut end_x: i32, mut start_y: i32, mut end_y: i32) -> bool {
     if (start_x < 0i32) {

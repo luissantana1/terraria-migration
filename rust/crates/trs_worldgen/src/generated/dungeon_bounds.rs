@@ -47,6 +47,12 @@ pub fn contains_i32_i32<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut 
     return this.hitbox.get().expect("InvalidOperationException").contains_i32_i32(x, y);
 }
 
+/// `GameContent.Generation.Dungeon.DungeonBounds.Contains` (DungeonBounds.cs:170).
+#[inline]
+pub fn contains_point<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut point: Point) -> bool {
+    return dungeon_bounds::contains_i32_i32(g, this, point.x, point.y);
+}
+
 /// `GameContent.Generation.Dungeon.DungeonBounds.ContainsWithFluff` (DungeonBounds.cs:149).
 #[inline]
 pub fn contains_with_fluff_i32_i32_i32<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut x: i32, mut y: i32, mut fluff: i32) -> bool {
@@ -65,16 +71,43 @@ pub fn contains_with_fluff_i32_i32_i32<'a>(g: &'a Gen, this: &Ref<dungeon_bounds
     return rectangle.contains_i32_i32(x, y);
 }
 
+/// `GameContent.Generation.Dungeon.DungeonBounds.ContainsWithFluff` (DungeonBounds.cs:140).
+#[inline]
+pub fn contains_with_fluff_point_i32<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut point: Point, mut fluff: i32) -> bool {
+    if (fluff == 0i32) {
+        return dungeon_bounds::contains_i32_i32(g, this, point.x, point.y);
+    }
+    return dungeon_bounds::contains_with_fluff_i32_i32_i32(g, this, point.x, point.y, fluff);
+}
+
 /// `GameContent.Generation.Dungeon.DungeonBounds.get_Bottom` (DungeonBounds.cs:91).
 #[inline]
 pub fn get_bottom<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
     return this.bounds_bottom.get();
 }
 
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Center` (DungeonBounds.cs:101).
+#[inline]
+pub fn get_center<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> Point {
+    return Point::new(
+        ((dungeon_bounds::get_left(g, this) + dungeon_bounds::get_right(g, this)) / 2i32),
+        ((dungeon_bounds::get_top(g, this) + dungeon_bounds::get_bottom(g, this)) / 2i32),
+    );
+}
+
 /// `GameContent.Generation.Dungeon.DungeonBounds.get_Height` (DungeonBounds.cs:39).
 #[inline]
 pub fn get_height<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
     return (this.bounds_bottom.get() - this.bounds_top.get());
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Hitbox` (DungeonBounds.cs:23).
+#[inline]
+pub fn get_hitbox2<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> Rectangle {
+    if this.hitbox.get().is_some() {
+        return this.hitbox.get().expect("InvalidOperationException");
+    }
+    return Rectangle::empty();
 }
 
 /// `GameContent.Generation.Dungeon.DungeonBounds.get_Left` (DungeonBounds.cs:55).
@@ -87,6 +120,15 @@ pub fn get_left<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
 #[inline]
 pub fn get_right<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
     return this.bounds_right.get();
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Size` (DungeonBounds.cs:43).
+#[inline]
+pub fn get_size<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
+    if (dungeon_bounds::get_width(g, this) <= dungeon_bounds::get_height(g, this)) {
+        return dungeon_bounds::get_height(g, this);
+    }
+    return dungeon_bounds::get_width(g, this);
 }
 
 /// `GameContent.Generation.Dungeon.DungeonBounds.get_Top` (DungeonBounds.cs:79).
@@ -113,6 +155,12 @@ pub fn get_y<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
     return this.bounds_top.get();
 }
 
+/// `GameContent.Generation.Dungeon.DungeonBounds.HasHitbox` (DungeonBounds.cs:235).
+#[inline]
+pub fn has_hitbox<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> bool {
+    return this.hitbox.get().is_some();
+}
+
 /// `GameContent.Generation.Dungeon.DungeonBounds.Inflate` (DungeonBounds.cs:108).
 #[inline]
 pub fn inflate<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut amount: i32) {
@@ -126,6 +174,15 @@ pub fn inflate<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut amount: i
     );
 }
 
+/// `GameContent.Generation.Dungeon.DungeonBounds.Intersects` (DungeonBounds.cs:184).
+#[inline]
+pub fn intersects_dungeon_bounds<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut bounds: Ref<dungeon_bounds::Object>) -> bool {
+    if !dungeon_bounds::has_hitbox(g, &bounds) {
+        return false;
+    }
+    return dungeon_bounds::intersects_rectangle(g, this, dungeon_bounds::get_hitbox2(g, &bounds));
+}
+
 /// `GameContent.Generation.Dungeon.DungeonBounds.Intersects` (DungeonBounds.cs:193).
 #[inline]
 pub fn intersects_rectangle<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut hitbox: Rectangle) -> bool {
@@ -133,6 +190,15 @@ pub fn intersects_rectangle<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, 
         return false;
     }
     return this.hitbox.get().expect("InvalidOperationException").intersects_rectangle(hitbox);
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.RandomPointInBounds` (DungeonBounds.cs:103).
+#[inline]
+pub fn random_point_in_bounds<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut gen_rand: Ref<Rand>) -> Point {
+    return Point::new(
+        gen_rand.next_i32_i32(dungeon_bounds::get_left(g, this), (dungeon_bounds::get_right(g, this) + 1i32)),
+        gen_rand.next_i32_i32(dungeon_bounds::get_top(g, this), (dungeon_bounds::get_bottom(g, this) + 1i32)),
+    );
 }
 
 /// `GameContent.Generation.Dungeon.DungeonBounds.Reset` (DungeonBounds.cs:340).
@@ -177,6 +243,47 @@ pub fn set_right<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut value: 
 #[inline]
 pub fn set_top<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut value: i32) {
     this.bounds_top.set(i32_f64((math_helper::clamp((value as f32), 10.0f32, ((g.main.max_tiles_y.get() - 10i32) as f32)) as f64)));
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.UpdateBounds` (DungeonBounds.cs:294).
+#[inline]
+pub fn update_bounds_dungeon_bounds<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut bounds: Ref<dungeon_bounds::Object>) {
+    if ((dungeon_bounds::get_width(g, this) == 0i32) || (dungeon_bounds::get_height(g, this) == 0i32)) {
+        dungeon_bounds::set_bounds_i32_i32_i32_i32(
+            g,
+            this,
+            dungeon_bounds::get_left(g, &bounds),
+            dungeon_bounds::get_top(g, &bounds),
+            dungeon_bounds::get_right(g, &bounds),
+            dungeon_bounds::get_bottom(g, &bounds),
+        );
+    } else {
+        dungeon_bounds::update_bounds_i32_i32_i32_i32(
+            g,
+            this,
+            dungeon_bounds::get_left(g, &bounds),
+            dungeon_bounds::get_top(g, &bounds),
+            dungeon_bounds::get_right(g, &bounds),
+            dungeon_bounds::get_bottom(g, &bounds),
+        );
+    }
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.UpdateBounds` (DungeonBounds.cs:274).
+#[inline]
+pub fn update_bounds_i32_i32<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut x: i32, mut y: i32) {
+    if (x < this.bounds_left.get()) {
+        dungeon_bounds::set_left(g, this, x);
+    }
+    if (x > this.bounds_right.get()) {
+        dungeon_bounds::set_right(g, this, x);
+    }
+    if (y < this.bounds_top.get()) {
+        dungeon_bounds::set_top(g, this, y);
+    }
+    if (y > this.bounds_bottom.get()) {
+        dungeon_bounds::set_bottom(g, this, y);
+    }
 }
 
 /// `GameContent.Generation.Dungeon.DungeonBounds.UpdateBounds` (DungeonBounds.cs:306).

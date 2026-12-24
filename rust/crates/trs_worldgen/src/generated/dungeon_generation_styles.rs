@@ -4,24 +4,36 @@ use super::*;
 /// The static fields of `Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub beehive: Var<Ref<dungeon_generation_style_data::Object>>,
     pub cavern: Var<Ref<dungeon_generation_style_data::Object>>,
     pub corruption: Var<Ref<dungeon_generation_style_data::Object>>,
     pub crimson: Var<Ref<dungeon_generation_style_data::Object>>,
+    pub crystal: Var<Ref<dungeon_generation_style_data::Object>>,
     pub desert: Var<Ref<dungeon_generation_style_data::Object>>,
     pub hallow: Var<Ref<dungeon_generation_style_data::Object>>,
     pub jungle: Var<Ref<dungeon_generation_style_data::Object>>,
+    pub living_mahogany: Var<Ref<dungeon_generation_style_data::Object>>,
+    pub living_wood: Var<Ref<dungeon_generation_style_data::Object>>,
+    pub shimmer: Var<Ref<dungeon_generation_style_data::Object>>,
     pub snow: Var<Ref<dungeon_generation_style_data::Object>>,
+    pub spider: Var<Ref<dungeon_generation_style_data::Object>>,
     pub temple: Var<Ref<dungeon_generation_style_data::Object>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Beehive", &self.beehive);
         f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Cavern", &self.cavern);
         f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Corruption", &self.corruption);
         f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Crimson", &self.crimson);
+        f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Crystal", &self.crystal);
         f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Desert", &self.desert);
         f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Hallow", &self.hallow);
         f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Jungle", &self.jungle);
+        f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.LivingMahogany", &self.living_mahogany);
+        f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.LivingWood", &self.living_wood);
+        f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Shimmer", &self.shimmer);
         f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Snow", &self.snow);
+        f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Spider", &self.spider);
         f("Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles.Temple", &self.temple);
     }
 }
@@ -72,4 +84,70 @@ pub fn get_current_dungeon_style<'a>(g: &'a Gen) -> Ref<dungeon_generation_style
     dungeon_generation_style_data.edge_dither.set(false);
     dungeon_generation_style_data.biome_room_type.set(6i32);
     return dungeon_generation_style_data.clone();
+}
+
+/// `GameContent.Generation.Dungeon.DungeonGenerationStyles.GetStyleForTile` (DungeonGenerationStyles.cs:722).
+#[inline]
+pub fn get_style_for_tile<'a>(
+    g: &'a Gen,
+    mut styles: List<Ref<dungeon_generation_style_data::Object>>,
+    mut tile_type: i32,
+) -> Ref<dungeon_generation_style_data::Object> {
+    {
+        let s1_ = styles.clone();
+        'l1: for i1_ in 0..s1_.count() {
+            let mut style: Ref<dungeon_generation_style_data::Object> = s1_.get(i1_);
+            if dungeon_generation_style_data::tile_is_in_style(g, &style, tile_type, false, true) {
+                return style.clone();
+            }
+            if (style.sub_styles.get().is_null() || (unsafe { style.sub_styles.r() }.count() <= 0i32)) {
+                continue 'l1;
+            }
+            {
+                let s2_ = style.sub_styles.get();
+                for i2_ in 0..s2_.count() {
+                    let mut sub_style: Ref<dungeon_generation_style_data::Object> = s2_.get(i2_);
+                    if dungeon_generation_style_data::tile_is_in_style(g, &sub_style, tile_type, false, true) {
+                        return sub_style.clone();
+                    }
+                }
+            }
+        }
+    }
+    return Default::default();
+}
+
+/// `GameContent.Generation.Dungeon.DungeonGenerationStyles.GetStyleForWall` (DungeonGenerationStyles.cs:745).
+pub fn get_style_for_wall<'a>(
+    g: &'a Gen,
+    mut styles: List<Ref<dungeon_generation_style_data::Object>>,
+    mut wall_type: i32,
+) -> Ref<dungeon_generation_style_data::Object> {
+    {
+        let s1_ = styles.clone();
+        'l1: for i1_ in 0..s1_.count() {
+            let mut style: Ref<dungeon_generation_style_data::Object> = s1_.get(i1_);
+            if (((((style.style.get() as i32) == 0i32) && (wall_type >= 0i32)) && (wall_type < (g.wall_id.count.get() as i32)))
+                && unsafe { g.main.wall_dungeon.r() }.at((wall_type) as usize).get())
+            {
+                return style.clone();
+            }
+            if dungeon_generation_style_data::wall_is_in_style(g, &style, wall_type, false, true) {
+                return style.clone();
+            }
+            if (style.sub_styles.get().is_null() || (unsafe { style.sub_styles.r() }.count() <= 0i32)) {
+                continue 'l1;
+            }
+            {
+                let s2_ = style.sub_styles.get();
+                for i2_ in 0..s2_.count() {
+                    let mut sub_style: Ref<dungeon_generation_style_data::Object> = s2_.get(i2_);
+                    if dungeon_generation_style_data::wall_is_in_style(g, &sub_style, wall_type, false, true) {
+                        return sub_style.clone();
+                    }
+                }
+            }
+        }
+    }
+    return Default::default();
 }

@@ -20,6 +20,7 @@ pub struct Statics {
     pub desert_hive_left: Var<i32>,
     pub desert_hive_low: Var<i32>,
     pub desert_hive_right: Var<i32>,
+    pub dual_dungeon_allow_trap_generation_in_dungeon: Var<bool>,
     pub dungeon_beach_padding: Var<i32>,
     pub dungeon_gen_vars: Var<List<Ref<dungeon_gen_vars::Object>>>,
     pub ebon_stone: Var<u16>,
@@ -157,6 +158,7 @@ impl Statics {
         f("Terraria.WorldBuilding.GenVars.desertHiveLeft", &self.desert_hive_left);
         f("Terraria.WorldBuilding.GenVars.desertHiveLow", &self.desert_hive_low);
         f("Terraria.WorldBuilding.GenVars.desertHiveRight", &self.desert_hive_right);
+        f("Terraria.WorldBuilding.GenVars.DualDungeon_AllowTrapGenerationInDungeon", &self.dual_dungeon_allow_trap_generation_in_dungeon);
         f("Terraria.WorldBuilding.GenVars.dungeonBeachPadding", &self.dungeon_beach_padding);
         f("Terraria.WorldBuilding.GenVars.dungeonGenVars", &self.dungeon_gen_vars);
         f("Terraria.WorldBuilding.GenVars.ebonStone", &self.ebon_stone);

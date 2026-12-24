@@ -4,6 +4,7 @@
 # Output: $WORLDGEN_DIR/NAME/ (default ~/.cache/trs-worldgen): state_NNN.bin, passes.txt, seed.txt, manifest.txt, log.txt.
 # WORLDGEN_CALLS=FILE (generated/calls.txt): makes the world, then calls each method of that list many times and dumps the state around each (Probe.cs).
 # WORLDGEN_CLEARED=1: only writes cleared.bin (the state before `Reset`) next to the files that are there.
+# WORLDGEN_SECRET=dualDungeons,...: secret seeds that are on, by the name of their field in WorldGen.SecretSeed (kept in secret.txt).
 # Real saves are never touched: own HOME and save folder.
 set -euo pipefail
 M="$(cd "$(dirname "$0")/.." && pwd)"

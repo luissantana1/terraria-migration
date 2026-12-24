@@ -4,7 +4,7 @@
 //! changed in vanilla either: such a change is reported too, so a forgotten side effect cannot hide.
 
 use crate::dump::{Changes, Object, State, Value};
-use crate::rt::{Arr, Arr2, Boxed, Cut, Fun, List, Map, Queue, Ref, Set, Str, Var};
+use crate::rt::{Arr, Arr2, Boxed, Cut, Fun, List, Map, Pair, Queue, Ref, Set, Str, Var};
 use crate::tile::{TileData, TileRef};
 use std::any::Any;
 use std::rc::Rc;
@@ -408,6 +408,12 @@ impl<T: Val + Copy> Fields for Boxed<T> {
         f("Value", &self.value);
     }
 }
+impl<A: Val + Default + Clone + 'static, B: Val + Default + Clone + 'static> Fields for Pair<A, B> {
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn Field)) {
+        f("m_Item1", &self.item1);
+        f("m_Item2", &self.item2);
+    }
+}
 impl<T: Fields> Val for Ref<T> {
     fn load(v: &Value, l: &mut Loader) -> Self {
         let id = match v {
@@ -487,4 +493,51 @@ pub fn check_tiles(grid: &crate::tile::Grid, s: &State, out: &mut Vec<String>) {
         out.push(format!("{n} tiles differ, x {x0}..{x1}, y {y0}..{y1}"));
         out.extend(first);
     }
+}
+
+/// The list that a class such as `DitherSnake : List<T>` is: vanilla's state has its private array, with room to spare, and its size.
+pub fn list_base<T: Val>(list: &Var<List<T>>, f: &mut dyn FnMut(&str, &dyn Field)) {
+    f("_items", &BaseItems(list));
+    f("_size", &BaseSize(list));
+    f("_version", &BaseVersion);
+}
+struct BaseItems<'a, T>(&'a Var<List<T>>);
+struct BaseSize<'a, T>(&'a Var<List<T>>);
+/// Counts the changes; nothing depends on it.
+struct BaseVersion;
+
+impl<T: Val> Field for BaseItems<'_, T> {
+    fn load(&self, v: &Value, l: &mut Loader) {
+        let Value::Object(id) = v else { panic!("{v:?} is not a list's array") };
+        let o = l.state.object(*id);
+        let Object::Array(_, items) = &*o else { panic!("object {id} is not an array") };
+        self.0.set(List::new());
+        items.iter().for_each(|v| self.0.get().add(T::load(v, l)));
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Value::Object(id) = v else { return c.differ(path, "an array", format!("{v:?}")) };
+        c.whole.insert(*id);
+        let o = c.state.object(*id);
+        let Object::Array(_, items) = &*o else { return c.differ(path, "an array", format!("{o:?}")) };
+        let mine = self.0.get().to_vec();
+        if mine.len() <= items.len() {
+            check_items(&mine, &items[..mine.len()], c, path);
+        }
+    }
+}
+impl<T: Val> Field for BaseSize<'_, T> {
+    fn load(&self, v: &Value, l: &mut Loader) {
+        let list = self.0.get();
+        let n = i32::load(v, l);
+        while list.count() > n {
+            list.remove_at(list.count() - 1);
+        }
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        self.0.get().count().check(v, c, path)
+    }
+}
+impl Field for BaseVersion {
+    fn load(&self, _: &Value, _: &mut Loader) {}
+    fn check(&self, _: &Value, _: &mut Checker, _: &str) {}
 }

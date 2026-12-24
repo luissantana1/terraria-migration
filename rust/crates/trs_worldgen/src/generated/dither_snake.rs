@@ -7,5 +7,249 @@ pub struct Object {
     pub base_: Var<List<Ref<dungeon_control_line::Object>>>,
 }
 impl crate::check::Fields for Object {
-    fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        crate::check::list_base(&self.base_, f);
+    }
+}
+
+/// The static fields of `Terraria.GameContent.Biomes.DitherSnake` the translated code uses.
+#[derive(Default)]
+pub struct Statics {
+    pub circle_test_points: Var<Arr<Vector2D>>,
+    pub extra_buffer: Var<f64>,
+}
+impl Statics {
+    pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.GameContent.Biomes.DitherSnake.CircleTestPoints", &self.circle_test_points);
+        f("Terraria.GameContent.Biomes.DitherSnake.ExtraBuffer", &self.extra_buffer);
+    }
+}
+
+/// `GameContent.Biomes.DitherSnake.Add` (DitherSnake.cs:23).
+#[inline]
+pub fn add<'a>(g: &'a Gen, this: &Ref<dither_snake::Object>, mut line: Ref<dungeon_control_line::Object>) {
+    if (this.base_.get().count() > 0i32) {
+        let mut dungeon_control_line: Ref<dungeon_control_line::Object> = this.base_.get().last();
+        dungeon_control_line.next.set(line.clone());
+        line.prev.set(dungeon_control_line.clone());
+    }
+    line.index.set(this.base_.get().count());
+    this.base_.get().add(line.clone());
+}
+
+/// `GameContent.Biomes.DitherSnake.AdjustTangentsToPreventSelfIntersection` (DitherSnake.cs:236).
+#[inline]
+pub fn adjust_tangents_to_prevent_self_intersection<'a>(g: &'a Gen, this: &Ref<dither_snake::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 100i32) {
+            let mut flag: bool = false;
+            {
+                let mut enumerator: Enumerator<Ref<dungeon_control_line::Object>> = Enumerator::new(&this.base_.get());
+                {
+                    while enumerator.move_next() {
+                        if dungeon_control_line::adjust_tangents_to_prevent_self_intersection(g, &enumerator.current()) {
+                            flag = true;
+                        }
+                    }
+                }
+            }
+            if !flag {
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Biomes.DitherSnake.GetClosestLineTo` (DitherSnake.cs:35).
+#[inline]
+pub fn get_closest_line_to<'a>(g: &'a Gen, this: &Ref<dither_snake::Object>, mut pos: Vector2D) -> Ref<dungeon_control_line::Object> {
+    let mut result: Ref<dungeon_control_line::Object> = Default::default();
+    let mut num: f64 = 1.7976931348623157e308f64;
+    let mut enumerator: Enumerator<Ref<dungeon_control_line::Object>> = Enumerator::new(&this.base_.get());
+    while enumerator.move_next() {
+        let mut current: Ref<dungeon_control_line::Object> = enumerator.current();
+        let mut num2: f64 = utils::distance_vector2_d_vector2_d(g, dungeon_control_line::get_center(g, &current), pos);
+        if (num2 < num) {
+            result = current.clone();
+            num = num2;
+        }
+    }
+    return result.clone();
+}
+
+/// `GameContent.Biomes.DitherSnake.GetLineContaining` (DitherSnake.cs:55).
+#[inline]
+pub fn get_line_containing<'a>(
+    g: &'a Gen,
+    this: &Ref<dither_snake::Object>,
+    mut pos: Vector2D,
+    mut initial_guess: Ref<dungeon_control_line::Object>,
+    mut depth: i32,
+) -> Ref<dungeon_control_line::Object> {
+    if initial_guess.is_null() {
+        initial_guess = dither_snake::get_closest_line_to(g, this, pos);
+    }
+    if (depth == 3i32) {
+        return Default::default();
+    }
+    if ((Vector2D::dot_vector2_d_vector2_d(Vector2D::op_subtraction(pos, initial_guess.start.get()), initial_guess.start_tangent.get()) < 0.0f64)
+        && !initial_guess.prev.get().is_null())
+    {
+        return dither_snake::get_line_containing(g, this, pos, initial_guess.prev.get(), (depth + 1i32));
+    }
+    if ((Vector2D::dot_vector2_d_vector2_d(Vector2D::op_subtraction(pos, initial_guess.end.get()), initial_guess.end_tangent.get()) < 0.0f64)
+        && !initial_guess.next.get().is_null())
+    {
+        return dither_snake::get_line_containing(g, this, pos, initial_guess.next.get(), (depth + 1i32));
+    }
+    return initial_guess.clone();
+}
+
+/// `GameContent.Biomes.DitherSnake.GetPositionAlongSnake` (DitherSnake.cs:87).
+#[inline]
+pub fn get_position_along_snake<'a>(g: &'a Gen, this: &Ref<dither_snake::Object>, mut pos: Vector2D) -> f64 {
+    let mut line_containing: Ref<dungeon_control_line::Object> = dither_snake::get_line_containing(g, this, pos, Default::default(), 0i32);
+    let mut normalized_line_progress: f64 = Default::default();
+    if !dungeon_control_line::can_paint(g, &line_containing, i32_f64(pos.x), i32_f64(pos.y), &mut Default::default(), &mut normalized_line_progress) {
+        normalized_line_progress = 0.5f64;
+    }
+    return ((line_containing.index.get() as f64) + normalized_line_progress);
+}
+
+/// `GameContent.Biomes.DitherSnake.GetRoomPositionInsideBorder` (DitherSnake.cs:141).
+pub fn get_room_position_inside_border<'a>(
+    g: &'a Gen,
+    this: &Ref<dither_snake::Object>,
+    mut line: Ref<dungeon_control_line::Object>,
+    mut normalized_distance_along: f64,
+    mut normalized_distance_from: f64,
+    mut room_radius: i32,
+    orientation: &mut i32,
+) -> Vector2D {
+    (*orientation) = 0i32;
+    let mut target: Vector2D = Vector2D::lerp_vector2_d_vector2_d_f64(line.start.get(), line.end.get(), normalized_distance_along);
+    let mut potential_room_position: Vector2D = dungeon_control_line::get_potential_room_position(g, &line, normalized_distance_along, (-1.0f64), room_radius);
+    let mut potential_room_position2: Vector2D = dungeon_control_line::get_potential_room_position(g, &line, normalized_distance_along, 1.0f64, room_radius);
+    let mut target2: Vector2D = (if (potential_room_position.y < potential_room_position2.y) { potential_room_position } else { potential_room_position2 });
+    let mut target3: Vector2D = (if (potential_room_position.y > potential_room_position2.y) { potential_room_position } else { potential_room_position2 });
+    {
+        let mut i: i32 = 0i32;
+        while (i < 4i32) {
+            let mut potential_room_position3: Vector2D =
+                dungeon_control_line::get_potential_room_position(g, &line, normalized_distance_along, normalized_distance_from, room_radius);
+            if dither_snake::is_circle_inside_border_with_matching_style(g, this, line.clone(), potential_room_position3, room_radius) {
+                let mut num: f64 = utils::distance_vector2_d_vector2_d(g, potential_room_position3, target);
+                let mut num2: f64 = utils::distance_vector2_d_vector2_d(g, potential_room_position3, target2);
+                let mut num3: f64 = utils::distance_vector2_d_vector2_d(g, potential_room_position3, target3);
+                if ((num < num2) && (num < num3)) {
+                    (*orientation) = 2i32;
+                } else if (num2 < num3) {
+                    (*orientation) = 1i32;
+                } else {
+                    (*orientation) = 3i32;
+                }
+                return potential_room_position3;
+            }
+            normalized_distance_from = (normalized_distance_from * 0.8f64);
+            i += 1;
+        }
+    }
+    (*orientation) = 2i32;
+    return dungeon_control_line::get_center(g, &line);
+}
+
+/// `GameContent.Biomes.DitherSnake.IsCircleInsideBorderWithMatchingStyle` (DitherSnake.cs:112).
+#[inline]
+pub fn is_circle_inside_border_with_matching_style<'a>(
+    g: &'a Gen,
+    this: &Ref<dither_snake::Object>,
+    mut nearby_line: Ref<dungeon_control_line::Object>,
+    mut center: Vector2D,
+    mut radius: i32,
+) -> bool {
+    let mut num: f64 = ((radius as f64) * g.dither_snake.extra_buffer.get());
+    let mut circle_test_points: Arr<Vector2D> = g.dither_snake.circle_test_points.get();
+    {
+        let s1_ = circle_test_points.clone();
+        for i1_ in 0..s1_.len() {
+            let mut val: Vector2D = s1_.at(i1_ as usize).get();
+            let mut val2: Vector2D = Vector2D::op_addition(center, Vector2D::op_multiply_vector2_d_f64(val, num));
+            let mut line_containing: Ref<dungeon_control_line::Object> = dither_snake::get_line_containing(g, this, val2, nearby_line.clone(), 0i32);
+            if (line_containing.is_null() || !line_containing.style.get().same(&nearby_line.style.get())) {
+                return false;
+            }
+            if !dungeon_control_line::is_inside_border(g, &line_containing, utils::to_point_vector2_d(g, val2)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+/// `GameContent.Biomes.DitherSnake.IsLineInsideBorder` (DitherSnake.cs:290).
+#[inline]
+pub fn is_line_inside_border_vector2_d_vector2_d<'a>(g: &'a Gen, this: &Ref<dither_snake::Object>, mut from: Vector2D, mut to: Vector2D) -> bool {
+    let line: Rc<Var<Ref<dungeon_control_line::Object>>> = Rc::new(Var::new(dither_snake::get_closest_line_to(g, this, from)));
+    return utils::plot_line_point_point_tile_action_attempt_bool(
+        g,
+        utils::to_point_vector2_d(g, from),
+        utils::to_point_vector2_d(g, to),
+        {
+            let line = line.clone();
+            let self_ = this.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> bool {
+                let this = &self_;
+                line.set(dither_snake::get_line_containing(g, this, Vector2D::new_f64_f64((x as f64), (y as f64)), line.get(), 0i32));
+                return (if (!line.get().is_null() && dungeon_control_line::is_inside_border(g, &line.get(), Point::new(x, y))) { true } else { false });
+            }))
+        },
+        true,
+    );
+}
+
+/// `GameContent.Biomes.DitherSnake.IsLineInsideBorder` (DitherSnake.cs:258).
+#[inline]
+pub fn is_line_inside_border_vector2_d_vector2_d_i32<'a>(
+    g: &'a Gen,
+    this: &Ref<dither_snake::Object>,
+    mut from: Vector2D,
+    mut to: Vector2D,
+    mut half_width: i32,
+) -> bool {
+    let mut val: Vector2D = Vector2D::op_multiply_vector2_d_f64(
+        utils::rotated_by_vector2_d_f64_vector2_d(
+            g,
+            utils::safe_normalize_vector2_d_vector2_d(g, Vector2D::op_subtraction(to, from), Vector2D::unit_x()),
+            1.5707963267948966f64,
+            Default::default(),
+        ),
+        (half_width as f64),
+    );
+    if dither_snake::is_line_inside_border_vector2_d_vector2_d(g, this, Vector2D::op_addition(from, val), Vector2D::op_addition(to, val)) {
+        return dither_snake::is_line_inside_border_vector2_d_vector2_d(g, this, Vector2D::op_subtraction(from, val), Vector2D::op_subtraction(to, val));
+    }
+    return false;
+}
+
+/// `GameContent.Biomes.DitherSnake.SetTangents` (DitherSnake.cs:206).
+#[inline]
+pub fn set_tangents<'a>(g: &'a Gen, this: &Ref<dither_snake::Object>) {
+    let mut dungeon_control_line: Ref<dungeon_control_line::Object> = this.base_.get().get(0i32);
+    dungeon_control_line.start_tangent.set(dungeon_control_line.normalized_line_direction.get());
+    while !dungeon_control_line.next.get().is_null() {
+        let mut next: Ref<dungeon_control_line::Object> = dungeon_control_line.next.get();
+        dungeon_control_line.end_tangent.set(Vector2D::op_unary_negation({
+            let x_ = utils::safe_normalize_vector2_d_vector2_d(
+                g,
+                Vector2D::op_addition(dungeon_control_line.normalized_line_direction.get(), next.normalized_line_direction.get()),
+                Default::default(),
+            );
+            next.start_tangent.set(x_);
+            x_
+        }));
+        dungeon_control_line = next.clone();
+    }
+    dungeon_control_line.end_tangent.set(Vector2D::op_unary_negation(dungeon_control_line.normalized_line_direction.get()));
 }

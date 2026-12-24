@@ -69,6 +69,15 @@ pub fn any_water<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
     return false;
 }
 
+/// `Tile.anyWire` (Tile.cs:737).
+#[inline]
+pub fn any_wire<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    if (((this.s_tile_header.get() as i32) & 896i32) == 0i32) {
+        return (((this.b_tile_header.get() as i32) & 128i32) != 0i32);
+    }
+    return true;
+}
+
 /// `Tile.BlockColorAndCoating` (Tile.cs:876).
 #[inline]
 pub fn block_color_and_coating<'a>(g: &'a Gen, this: TileRef<'a>) -> tile_color_cache::Struct {
@@ -195,6 +204,13 @@ pub fn clear_tile<'a>(g: &'a Gen, this: TileRef<'a>) {
     tile::clear_slope(g, this);
     tile::active_bool(g, this, false);
     tile::in_active_bool(g, this, false);
+}
+
+/// `Tile.ClearTileAndPaint` (Tile.cs:138).
+#[inline]
+pub fn clear_tile_and_paint<'a>(g: &'a Gen, this: TileRef<'a>) {
+    tile::clear_tile(g, this);
+    tile::clear_block_paint_and_coating(g, this);
 }
 
 /// `Tile.ClearWallPaintAndCoating` (Tile.cs:913).
@@ -601,6 +617,12 @@ pub fn wire<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
     return (((this.s_tile_header.get() as i32) & 128i32) == 128i32);
 }
 
+/// `Tile.wire2` (Tile.cs:642).
+#[inline]
+pub fn wire2<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    return (((this.s_tile_header.get() as i32) & 256i32) == 256i32);
+}
+
 /// `Tile.wire2` (Tile.cs:647).
 #[inline]
 pub fn wire2_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut wire2: bool) {
@@ -609,6 +631,12 @@ pub fn wire2_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut wire2: bool) {
     } else {
         this.s_tile_header.set((((this.s_tile_header.get() as i32) & 65279i32) as u16));
     }
+}
+
+/// `Tile.wire3` (Tile.cs:659).
+#[inline]
+pub fn wire3<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    return (((this.s_tile_header.get() as i32) & 512i32) == 512i32);
 }
 
 /// `Tile.wire3` (Tile.cs:664).

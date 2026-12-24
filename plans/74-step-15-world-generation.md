@@ -1,7 +1,7 @@
 # Plan 74: step 15, world generation in Rust
 
 **Decision (user, 2026-12-23): port everything to Rust first, threads after.** Order: 15 (this plan), 13 (netcode), 15b (no C# left), 12 (scheduler and threads), 14 (mod loader).
-Each sub-step waits for the user's go. **15-0 to 15-4 are done (2026-12-24, status at the end); 15-5 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
+Each sub-step waits for the user's go. **15-0 to 15-5 are done (2026-12-24, status at the end); 15-6 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
 
 **Goal** (`PLATFORM_ARCHITECTURE.md` §11): a faithful port. The same seed gives the same world, tile for tile. The pass list stays a list, so a mod can add, remove or move a pass.
 Saving the `.wld` stays in C# until 15b: the native generator fills the native tile grid and the host saves it.
@@ -180,3 +180,23 @@ worthy, skyblock) and the generator's random stream. Every plain field of every 
 
 **The 23 passes left:** Dungeon (15-5); Shell Piles, Smooth World, Wall Variety, Buried Chests, Surface Chests, Jungle Chests Placement, Water Chests, Spider Caves, Gem Caves, Moss, Temple, Cave Walls, Floating Island Houses, Pots, Spreading
 Grass, Place Fallen Log, Traps, Grass Wall, Guide, Micro Biomes, Settle Liquids Again, Final Cleanup (15-6, 15-7). Surface Chests, Water Chests and Moss already translate without more work (not compared yet).
+
+## 15-5 status (2026-12-24): done
+
+**Result:** the Dungeon is native and equals vanilla on all 8 worlds: **84 of the 106 passes.** The chain from the native start has 52 passes and ends at Shell Piles. 1,432 methods, 100,300 lines in `generated/`.
+
+**Dual dungeons.** The largest part of the dungeon code (`DualDungeonLayoutProvider`, the biome rooms, the entrances) runs only with the secret seed of that name, which also has a pass of its own, "Dual Dungeons Dither Snake"
+(native too). Two worlds were added for it, `dual1` and `dual2`: both are equal, 45 passes in a row. The seed's text is scrambled in the source, so the dump switches it on by the name of its field (`WORLDGEN_SECRET=dualDungeons`,
+written to `secret.txt`; natively `given::enable_secret_seed`, 27 seeds by name). The other secret seeds and their mixtures have not been compared.
+
+**The Old Man** is the first person of a new world: `given::new_npc`, `Gen::townsfolk` (kind, name, home) and `Gen::npc_boxes`. Other kinds stop as "not ported"; the Guide pass (15-7) needs them, with names drawn from the
+language files.
+
+**New in the translator:** queries (`System.Linq`; made at once), an interface as the base of two class families, class primary constructors, `Tuple`, enumerators, delegates of an object's method, nullable comparisons, one variable passed
+for two `ref` parameters (`Aliased`: shared cells). Two methods that would get one Rust name are now an error (`ToRotation(Vector2D)` and `ToRotationVector2D` did).
+- **ILSpy writes the instruction `neg` of a float as `0 - x`.** The true result for 0 is -0.0. The translator now makes a negation of it. Code ported by hand from `pristine/` may have the same small difference; it matters only for
+  `atan2`, a division by zero or a comparison of bits.
+
+**The check** now loads and compares classes that are lists themselves (`DitherSnake : List<T>`); before, it skipped their contents. `WORLDGEN_TRACE=1` prints where a C# exception came from.
+
+**The 22 passes left:** the list of 15-4 without the Dungeon.

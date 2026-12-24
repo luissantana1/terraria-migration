@@ -5,9 +5,11 @@ use super::*;
 #[derive(Default)]
 pub struct Statics {
     pub dungeon: Var<i32>,
+    pub early_game: Var<i32>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Terraria.GameContent.Generation.Dungeon.DualDungeonUnbreakableWallTiers.Dungeon", &self.dungeon);
+        f("Terraria.GameContent.Generation.Dungeon.DualDungeonUnbreakableWallTiers.EarlyGame", &self.early_game);
     }
 }

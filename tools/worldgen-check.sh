@@ -4,14 +4,15 @@
 #   tools/worldgen-check.sh [--pass NAME]...      exit 0: everything same. Four worlds at a time.
 # The worlds probe1 and probe2 test single shared methods instead of passes (15-2, csharp/worldgen/Probe.cs).
 # The start is checked too: from data/base.bin and the player's choices alone, then all passes in a row up to the first that is not native.
-# --make first makes the ten standard worlds (about 9 minutes, 6.8 GB). Needed again when the method list in passes.txt or the dump program changes.
+# dual1 and dual2 have the secret seed "dual dungeons" (a pass and a dungeon layout of their own).
+# --make first makes the twelve standard worlds (about 11 minutes, 7.7 GB). Needed again when the method list in passes.txt or the dump program changes.
 set -euo pipefail
 M="$(cd "$(dirname "$0")/.." && pwd)"; D="${WORLDGEN_DIR:-$HOME/.cache/trs-worldgen}"
 if [ "${1:-}" = --make ]; then
   shift
   # Size, name, seed.
-  printf '%s\n' '1 small1 1234567' '1 zenith get fixed boi' '1 worthy for the worthy' '1 remix dont dig up' '1 party celebrationmk10' '1 small2 987654' '1 drunk 05162020' '2 medium1 424242' '1 probe1 1234567' '1 probe2 dont dig up' \
-    | xargs -P 3 -d '\n' -I{} bash -c 'read -r z n s <<<"$1"; case "$n" in probe*) export WORLDGEN_CALLS="$2/rust/crates/trs_worldgen/src/generated/calls.txt";; esac; "$2/tools/worldgen-dump.sh" "$n" "$s" "$z"' _ {} "$M"
+  printf '%s\n' '1 small1 1234567' '1 zenith get fixed boi' '1 worthy for the worthy' '1 remix dont dig up' '1 party celebrationmk10' '1 small2 987654' '1 drunk 05162020' '2 medium1 424242' '1 probe1 1234567' '1 probe2 dont dig up' '1 dual1 1234567' '1 dual2 777' \
+    | xargs -P 3 -d '\n' -I{} bash -c 'read -r z n s <<<"$1"; case "$n" in probe*) export WORLDGEN_CALLS="$2/rust/crates/trs_worldgen/src/generated/calls.txt";; dual*) export WORLDGEN_SECRET=dualDungeons;; esac; "$2/tools/worldgen-dump.sh" "$n" "$s" "$z"' _ {} "$M"
 fi
 "$M/tools/worldgen-translate/run.sh" --check
 (cd "$M/rust" && cargo build --release -q -p trs_worldgen 2>/dev/null) || { echo "the crate does not build" >&2; exit 2; }

@@ -3,6 +3,14 @@ use super::*;
 
 /// `Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData`.
 pub const KIND_DUNGEON_GENERATION_STYLE_DATA: u16 = 1;
+/// `Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles+BeehiveStyleData`.
+pub const KIND_DUNGEON_GENERATION_STYLES_BEEHIVE_STYLE_DATA: u16 = 2;
+/// `Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles+LivingWoodStyleData`.
+pub const KIND_DUNGEON_GENERATION_STYLES_LIVING_WOOD_STYLE_DATA: u16 = 3;
+/// `Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles+ShimmerStyleData`.
+pub const KIND_DUNGEON_GENERATION_STYLES_SHIMMER_STYLE_DATA: u16 = 4;
+/// `Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles+TempleStyleData`.
+pub const KIND_DUNGEON_GENERATION_STYLES_TEMPLE_STYLE_DATA: u16 = 5;
 /// `Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
@@ -42,8 +50,10 @@ pub struct Object {
     pub style: Var<u8>,
     pub sub_styles: Var<List<Ref<dungeon_generation_style_data::Object>>>,
     pub table_item_types: Var<Arr<i32>>,
+    pub tile_paint_color: Var<Option<u8>>,
     pub unbreakable_wall_progression_tier: Var<i32>,
     pub vase_or_statue_item_types: Var<Arr<i32>>,
+    pub wall_paint_color: Var<Option<u8>>,
     pub window_closed_glass_wall_type: Var<u16>,
     pub window_edge_wall_type: Var<u16>,
     pub window_glass_wall_type: Var<u16>,
@@ -86,8 +96,10 @@ impl crate::check::Fields for Object {
         f("Style", &self.style);
         f("SubStyles", &self.sub_styles);
         f("TableItemTypes", &self.table_item_types);
+        f("TilePaintColor", &self.tile_paint_color);
         f("UnbreakableWallProgressionTier", &self.unbreakable_wall_progression_tier);
         f("VaseOrStatueItemTypes", &self.vase_or_statue_item_types);
+        f("WallPaintColor", &self.wall_paint_color);
         f("WindowClosedGlassWallType", &self.window_closed_glass_wall_type);
         f("WindowEdgeWallType", &self.window_edge_wall_type);
         f("WindowGlassWallType", &self.window_glass_wall_type);
@@ -97,7 +109,184 @@ impl crate::check::Fields for Object {
     fn set_class(&self, name: &str) {
         self.kind.set(match name {
             "Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData" => KIND_DUNGEON_GENERATION_STYLE_DATA,
+            "Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles+BeehiveStyleData" => KIND_DUNGEON_GENERATION_STYLES_BEEHIVE_STYLE_DATA,
+            "Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles+LivingWoodStyleData" => KIND_DUNGEON_GENERATION_STYLES_LIVING_WOOD_STYLE_DATA,
+            "Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles+ShimmerStyleData" => KIND_DUNGEON_GENERATION_STYLES_SHIMMER_STYLE_DATA,
+            "Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles+TempleStyleData" => KIND_DUNGEON_GENERATION_STYLES_TEMPLE_STYLE_DATA,
             _ => 0,
         });
     }
+}
+
+/// `GameContent.Generation.Dungeon.DungeonGenerationStyleData.CanGenerateFeatureAt` (DungeonGenerationStyleData.cs:97).
+#[inline]
+pub fn can_generate_feature_at<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_generation_style_data::Object>,
+    mut data: Ref<dungeon_data::Object>,
+    mut room: Ref<dungeon_room::Object>,
+    mut feature: Ref<i_dungeon_feature::Object>,
+    mut x: i32,
+    mut y: i32,
+) -> bool {
+    return true;
+}
+
+/// `GameContent.Generation.Dungeon.DungeonGenerationStyleData.GetBookshelfMinMaxSizes` (DungeonGenerationStyleData.cs:102).
+#[inline]
+pub fn get_bookshelf_min_max_sizes<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_generation_style_data::Object>,
+    mut default_min: i32,
+    mut default_max: i32,
+    min: &mut i32,
+    max: &mut i32,
+) {
+    (*min) = default_min;
+    (*max) = default_max;
+}
+
+/// `GameContent.Generation.Dungeon.DungeonGenerationStyleData.GetPlatformStyle` (DungeonGenerationStyleData.cs:150).
+#[inline]
+pub fn get_platform_style<'a>(g: &'a Gen, this: &Ref<dungeon_generation_style_data::Object>, mut gen_rand: Ref<Rand>) -> i32 {
+    let mut num: i32 = (if (this.platform_item_types.get().is_null() || (unsafe { this.platform_item_types.r() }.len() == 0i32)) {
+        (-1i32)
+    } else {
+        this.platform_item_types.get().at((gen_rand.next_i32(unsafe { this.platform_item_types.r() }.len())) as usize).get()
+    });
+    if (num >= 0i32) {
+        return (unsafe { g.item_id_sets.derived_placement_details.r() }.at((num) as usize).get().tile_style as i32);
+    }
+    return (-1i32);
+}
+
+/// `GameContent.Generation.Dungeon.DungeonGenerationStyleData.GetWindowPlatformStyle` (DungeonGenerationStyleData.cs:160).
+#[inline]
+pub fn get_window_platform_style<'a>(g: &'a Gen, this: &Ref<dungeon_generation_style_data::Object>, mut gen_rand: Ref<Rand>) -> i32 {
+    let mut num: i32 = (if (this.window_platform_item_types.get().is_null() || (unsafe { this.window_platform_item_types.r() }.len() == 0i32)) {
+        (-1i32)
+    } else {
+        this.window_platform_item_types.get().at((gen_rand.next_i32(unsafe { this.window_platform_item_types.r() }.len())) as usize).get()
+    });
+    if (num >= 0i32) {
+        return (unsafe { g.item_id_sets.derived_placement_details.r() }.at((num) as usize).get().tile_style as i32);
+    }
+    return (-1i32);
+}
+
+/// `GameContent.Generation.Dungeon.DungeonGenerationStyleData.TileIsInStyle` (DungeonGenerationStyleData.cs:108).
+#[inline]
+pub fn tile_is_in_style<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_generation_style_data::Object>,
+    mut tile_type: i32,
+    mut include_cracked: bool,
+    mut include_extras: bool,
+) -> bool {
+    if (this.brick_grass_tile_type.get().is_some() && (tile_type == (this.brick_grass_tile_type.get().expect("InvalidOperationException") as i32))) {
+        return true;
+    }
+    if (include_cracked && (tile_type == (this.brick_cracked_tile_type.get() as i32))) {
+        return true;
+    }
+    if (include_extras && !this.extra_tile_types.get().is_null()) {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.extra_tile_types.r() }.len()) {
+                if (tile_type == (unsafe { this.extra_tile_types.r() }.at((i) as usize).get() as i32)) {
+                    return true;
+                }
+                i += 1;
+            }
+        }
+    }
+    return (tile_type == (this.brick_tile_type.get() as i32));
+}
+
+/// The virtual `GameContent.Generation.Dungeon.DungeonGenerationStyleData.CanGenerateFeatureAt`.
+pub fn v_can_generate_feature_at<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_generation_style_data::Object>,
+    data: Ref<dungeon_data::Object>,
+    room: Ref<dungeon_room::Object>,
+    feature: Ref<i_dungeon_feature::Object>,
+    x: i32,
+    y: i32,
+) -> bool {
+    match this.kind.get() {
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLE_DATA => {
+            dungeon_generation_style_data::can_generate_feature_at(g, this, data, room, feature, x, y)
+        }
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLES_SHIMMER_STYLE_DATA => {
+            dungeon_generation_styles_shimmer_style_data::can_generate_feature_at(g, this, data, room, feature, x, y)
+        }
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLES_LIVING_WOOD_STYLE_DATA => {
+            dungeon_generation_styles_living_wood_style_data::can_generate_feature_at(g, this, data, room, feature, x, y)
+        }
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLES_BEEHIVE_STYLE_DATA => {
+            dungeon_generation_styles_beehive_style_data::can_generate_feature_at(g, this, data, room, feature, x, y)
+        }
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLES_TEMPLE_STYLE_DATA => {
+            dungeon_generation_styles_temple_style_data::can_generate_feature_at(g, this, data, room, feature, x, y)
+        }
+        _ => cut("DungeonGenerationStyleData.CanGenerateFeatureAt of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Generation.Dungeon.DungeonGenerationStyleData.GetBookshelfMinMaxSizes`.
+pub fn v_get_bookshelf_min_max_sizes<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_generation_style_data::Object>,
+    default_min: i32,
+    default_max: i32,
+    min: &mut i32,
+    max: &mut i32,
+) {
+    match this.kind.get() {
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLE_DATA => {
+            dungeon_generation_style_data::get_bookshelf_min_max_sizes(g, this, default_min, default_max, min, max)
+        }
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLES_SHIMMER_STYLE_DATA => {
+            dungeon_generation_style_data::get_bookshelf_min_max_sizes(g, this, default_min, default_max, min, max)
+        }
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLES_LIVING_WOOD_STYLE_DATA => {
+            dungeon_generation_styles_living_wood_style_data::get_bookshelf_min_max_sizes(g, this, default_min, default_max, min, max)
+        }
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLES_BEEHIVE_STYLE_DATA => {
+            dungeon_generation_style_data::get_bookshelf_min_max_sizes(g, this, default_min, default_max, min, max)
+        }
+        dungeon_generation_style_data::KIND_DUNGEON_GENERATION_STYLES_TEMPLE_STYLE_DATA => {
+            dungeon_generation_style_data::get_bookshelf_min_max_sizes(g, this, default_min, default_max, min, max)
+        }
+        _ => cut("DungeonGenerationStyleData.GetBookshelfMinMaxSizes of a class the generator does not make"),
+    }
+}
+
+/// `GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle` (DungeonGenerationStyleData.cs:131).
+#[inline]
+pub fn wall_is_in_style<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_generation_style_data::Object>,
+    mut wall_type: i32,
+    mut include_windows: bool,
+    mut include_extras: bool,
+) -> bool {
+    if (include_windows
+        && (((wall_type == (this.window_glass_wall_type.get() as i32)) || (wall_type == (this.window_edge_wall_type.get() as i32)))
+            || (wall_type == (this.window_closed_glass_wall_type.get() as i32))))
+    {
+        return true;
+    }
+    if (include_extras && !this.extra_wall_types.get().is_null()) {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.extra_wall_types.r() }.len()) {
+                if (wall_type == (unsafe { this.extra_wall_types.r() }.at((i) as usize).get() as i32)) {
+                    return true;
+                }
+                i += 1;
+            }
+        }
+    }
+    return (wall_type == (this.brick_wall_type.get() as i32));
 }

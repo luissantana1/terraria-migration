@@ -55,6 +55,10 @@ pub struct NotPorted(pub &'static str);
 #[cold]
 #[inline(never)]
 pub fn throw(what: &str) -> ! {
+    // WORLDGEN_TRACE=1: where it came from.
+    if std::env::var_os("WORLDGEN_TRACE").is_some() {
+        eprintln!("{what}\n{}", std::backtrace::Backtrace::force_capture());
+    }
     std::panic::resume_unwind(Box::new(Exception(what.to_string())))
 }
 
@@ -215,6 +219,12 @@ impl<T> PartialEq for Ref<T> {
         self.same(o)
     }
 }
+impl<T> Eq for Ref<T> {}
+impl<T> std::hash::Hash for Ref<T> {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        self.address().hash(h)
+    }
+}
 impl<T> std::fmt::Debug for Ref<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str(if self.is_null() { "null" } else { "an object" })
@@ -310,6 +320,79 @@ impl<T: Clone> List<T> {
     }
     pub(crate) fn address(&self) -> usize {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
+    }
+}
+
+/// The queries of `System.Linq` and the list methods that take a condition. Each makes its result at once.
+impl<T: Clone> List<T> {
+    fn made(&self, f: impl FnOnce(Vec<T>) -> Vec<T>) -> Self {
+        Self::from_vec(f(self.to_vec()))
+    }
+    pub fn skip(&self, n: i32) -> Self {
+        self.made(|v| v.into_iter().skip(n.max(0) as usize).collect())
+    }
+    pub fn concat(&self, o: &Self) -> Self {
+        self.made(|mut v| {
+            v.extend(o.to_vec());
+            v
+        })
+    }
+    pub fn take_while(&self, mut f: impl FnMut(T) -> bool) -> Self {
+        self.made(|v| v.into_iter().take_while(|x| f(x.clone())).collect())
+    }
+    pub fn filter(&self, mut f: impl FnMut(T) -> bool) -> Self {
+        self.made(|v| v.into_iter().filter(|x| f(x.clone())).collect())
+    }
+    pub fn find_index(&self, mut f: impl FnMut(T) -> bool) -> i32 {
+        self.to_vec().into_iter().position(|x| f(x)).map_or(-1, |i| i as i32)
+    }
+    pub fn select<U: Clone>(&self, f: impl FnMut(T) -> U) -> List<U> {
+        List::from_vec(self.to_vec().into_iter().map(f).collect())
+    }
+    pub fn select_many<U: Clone>(&self, mut f: impl FnMut(T) -> List<U>) -> List<U> {
+        List::from_vec(self.to_vec().into_iter().flat_map(|x| f(x).to_vec()).collect())
+    }
+    pub fn first(&self) -> T {
+        self.with(|v| v.first().cloned()).unwrap_or_else(|| throw("InvalidOperationException: no elements"))
+    }
+    pub fn last(&self) -> T {
+        self.with(|v| v.last().cloned()).unwrap_or_else(|| throw("InvalidOperationException: no elements"))
+    }
+    pub fn any(&self) -> bool {
+        self.count() > 0
+    }
+    pub fn any_where(&self, f: impl FnMut(T) -> bool) -> bool {
+        self.to_vec().into_iter().any(f)
+    }
+    /// Equal keys keep their order; NaN comes first, as `double.CompareTo` has it.
+    pub fn order_by_f64(&self, mut f: impl FnMut(T) -> f64) -> Self {
+        self.made(|v| {
+            let mut k: Vec<(f64, T)> = v.into_iter().map(|x| (f(x.clone()), x)).collect();
+            k.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or_else(|| b.0.is_nan().cmp(&a.0.is_nan())));
+            k.into_iter().map(|x| x.1).collect()
+        })
+    }
+    pub fn average_f64(&self, f: impl FnMut(T) -> f64) -> f64 {
+        let v: Vec<f64> = self.to_vec().into_iter().map(f).collect();
+        if v.is_empty() {
+            throw("InvalidOperationException: no elements");
+        }
+        v.iter().fold(0.0, |a, b| a + b) / v.len() as f64
+    }
+}
+impl List<f64> {
+    /// `Max()`: NaN only when there is nothing else.
+    pub fn max_f64(&self) -> f64 {
+        self.to_vec().into_iter().reduce(|a, b| if b > a || a.is_nan() { b } else { a }).unwrap_or_else(|| throw("InvalidOperationException: no elements"))
+    }
+}
+impl<T: Clone + Eq + std::hash::Hash> List<T> {
+    pub fn to_set(&self) -> Set<T> {
+        let s = Set::new();
+        self.to_vec().into_iter().for_each(|x| {
+            s.add(x);
+        });
+        s
     }
 }
 
@@ -659,6 +742,31 @@ pub struct Boxed<T: Copy> {
     pub value: Var<T>,
 }
 
+/// `Tuple<A, B>`.
+#[derive(Default)]
+pub struct Pair<A: Clone, B: Clone> {
+    pub item1: Var<A>,
+    pub item2: Var<B>,
+}
+
+/// `List<T>.Enumerator`.
+pub struct Enumerator<T> {
+    list: List<T>,
+    next: i32,
+}
+impl<T: Clone> Enumerator<T> {
+    pub fn new(l: &List<T>) -> Self {
+        Enumerator { list: l.clone(), next: 0 }
+    }
+    pub fn move_next(&mut self) -> bool {
+        self.next += 1;
+        self.next <= self.list.count()
+    }
+    pub fn current(&self) -> T {
+        self.list.get(self.next - 1)
+    }
+}
+
 /// `UnifiedRandom` as an object: the generator's stream (`Main.rand`, `WorldGen.genRand`).
 pub struct Rand(UnsafeCell<terraria_rs::unified_random::UnifiedRandom>);
 
@@ -825,5 +933,42 @@ mod tests {
         assert!(attempt(|| Flow::Return(two.at(0, 3).get())).is_none(), "inside the block, outside the row");
         let n: Ref<i32> = Ref::default();
         assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| *n)).is_err());
+    }
+}
+
+#[cfg(test)]
+mod query_tests {
+    use super::*;
+
+    #[test]
+    fn queries_give_new_lists() {
+        let l = List::from_vec(vec![3, 1, 2, 1]);
+        assert_eq!(l.skip(2).to_vec(), [2, 1]);
+        assert_eq!(l.skip(-1).concat(&l.skip(9)).to_vec(), [3, 1, 2, 1]);
+        assert_eq!(l.take_while(|x| x != 2).to_vec(), [3, 1]);
+        assert_eq!(l.filter(|x| x == 1).count(), 2);
+        assert_eq!((l.find_index(|x| x == 1), l.find_index(|x| x == 7)), (1, -1));
+        assert_eq!(l.select_many(|x| List::from_vec(vec![x; x as usize])).count(), 7);
+        assert_eq!(l.to_set().to_vec(), [3, 1, 2]);
+        assert_eq!((l.first(), l.last(), l.any(), List::<i32>::new().any()), (3, 1, true, false));
+        assert_eq!(l.to_vec(), [3, 1, 2, 1]);
+    }
+
+    #[test]
+    fn ordering_is_stable_and_empty_lists_throw() {
+        let l = List::from_vec(vec![(2.0, 'a'), (1.0, 'b'), (2.0, 'c'), (f64::NAN, 'd'), (1.0, 'e')]);
+        assert_eq!(l.order_by_f64(|x| x.0).select(|x| x.1).to_vec(), ['d', 'b', 'e', 'a', 'c']);
+        assert_eq!(List::from_vec(vec![1.0, 4.0]).average_f64(|x| x), 2.5);
+        assert_eq!(List::from_vec(vec![f64::NAN, 1.0, 4.0, 2.0]).max_f64(), 4.0);
+        assert!(std::panic::catch_unwind(|| List::<f64>::new().max_f64()).is_err());
+    }
+
+    #[test]
+    fn objects_are_equal_by_identity_in_sets() {
+        let (a, b) = (Ref::new(1), Ref::new(1));
+        let s = Set::new();
+        assert!(s.add(a.clone()) && s.add(b) && !s.add(a.clone()) && s.contains(&a) && s.count() == 2);
+        let mut e = Enumerator::new(&List::from_vec(vec![5, 6]));
+        assert!(e.move_next() && e.current() == 5 && e.move_next() && e.current() == 6 && !e.move_next());
     }
 }

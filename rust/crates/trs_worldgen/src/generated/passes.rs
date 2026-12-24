@@ -1690,6 +1690,16 @@ pub fn pass_dirt_wall_backgrounds<'a>(g: &'a Gen) {
     return;
 }
 
+/// The pass "Dual Dungeons Dither Snake" (DitherSnakePass.cs:28).
+pub fn pass_dual_dungeons_dither_snake<'a>(g: &'a Gen) {
+    let pass = {
+        let o_ = Ref::new(gen_pass::Object::default());
+        o_.kind.set(gen_pass::KIND_DITHER_SNAKE_PASS);
+        o_
+    };
+    dither_snake_pass::apply_pass(g, &pass);
+}
+
 /// The pass "Dunes" (WorldGen.cs:11564).
 pub fn pass_dunes<'a>(g: &'a Gen) {
     dungeon_crawler::setup_dungeon_gen_var_variables(g, gen_vars::get_current_dungeon_gen_vars(g), g.rand.clone());
@@ -1778,6 +1788,121 @@ pub fn pass_dunes<'a>(g: &'a Gen) {
                 }
                 i += 1;
             }
+        }
+    }
+    return;
+}
+
+/// The pass "Dungeon" (WorldGen.cs:14840).
+pub fn pass_dungeon<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_all_generation(g) {
+        g.progress.set_f64(0.0f64);
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { g.gen_vars.dungeon_gen_vars.r() }.count()) {
+                dungeon_crawler::setup_dungeon_data(g, i, (i == 0i32));
+                dungeon_crawler::setup_dungeon_data_variables(g, i, g.rand.clone());
+                i += 1;
+            }
+        }
+        gen_vars::set_current_dungeon2(g, 0i32);
+        let mut dungeon_location: i32 = gen_vars::get_current_dungeon_gen_vars(g).dungeon_location.get();
+        let mut num: i32 = (i32_f64(((g.main.world_surface.get() + g.main.rock_layer.get()) / 2.0f64)) + g.rand.next_i32_i32((-200i32), 200i32));
+        let mut num2: i32 = (i32_f64(((g.main.world_surface.get() + g.main.rock_layer.get()) / 2.0f64)) + 200i32);
+        let mut j: i32 = num;
+        let mut flag: bool = false;
+        {
+            let mut k: i32 = 0i32;
+            'l2: while (k < 10i32) {
+                if world_gen::solid_tile_i32_i32_bool(g, dungeon_location, (j + k), false) {
+                    flag = true;
+                    break 'l2;
+                }
+                k += 1;
+            }
+        }
+        if !flag {
+            {
+                while ((j < num2) && !world_gen::solid_tile_i32_i32_bool(g, dungeon_location, (j + 10i32), false)) {
+                    j += 1;
+                }
+            }
+        }
+        if flag {
+            let mut num3: i32 = 60i32;
+            let mut num4: i32 = 0i32;
+            'l4: while world_gen::solid_tile_i32_i32_bool(g, dungeon_location, (j - num4), false) {
+                num4 += 1;
+                if (num4 == num3) {
+                    break 'l4;
+                }
+            }
+            if (num4 < num3) {
+                j = (j + (num3 - num4));
+            }
+        }
+        if (g.world_gen.drunk_world_gen.get() && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get())) {
+            j = (i32_f64(g.main.world_surface.get()) + 70i32);
+        }
+        if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.surface_is_desert.get()) {
+            world_gen::dungeon_desert_cleanup(g, dungeon_location);
+        }
+        dungeon_crawler::make_dungeon(g, dungeon_location, j);
+        if (unsafe { g.dungeon_crawler.dungeon_data.r() }.count() > 1i32) {
+            {
+                let mut l: i32 = 1i32;
+                while (l < unsafe { g.dungeon_crawler.dungeon_data.r() }.count()) {
+                    gen_vars::set_current_dungeon2(g, l);
+                    dungeon_location = gen_vars::get_current_dungeon_gen_vars(g).dungeon_location.get();
+                    let mut num5: i32 = (i32_f64(((g.main.world_surface.get() + g.main.rock_layer.get()) / 2.0f64)) + g.rand.next_i32_i32((-200i32), 200i32));
+                    num2 = (i32_f64(((g.main.world_surface.get() + g.main.rock_layer.get()) / 2.0f64)) + 200i32);
+                    j = num5;
+                    flag = false;
+                    {
+                        let mut m: i32 = 0i32;
+                        'l6: while (m < 10i32) {
+                            if world_gen::solid_tile_i32_i32_bool(g, dungeon_location, (j + m), false) {
+                                flag = true;
+                                break 'l6;
+                            }
+                            m += 1;
+                        }
+                    }
+                    if !flag {
+                        {
+                            while ((j < num2) && !world_gen::solid_tile_i32_i32_bool(g, dungeon_location, (j + 10i32), false)) {
+                                j += 1;
+                            }
+                        }
+                    }
+                    if flag {
+                        let mut num6: i32 = 60i32;
+                        let mut num7: i32 = 0i32;
+                        'l8: while world_gen::solid_tile_i32_i32_bool(g, dungeon_location, (j - num7), false) {
+                            num7 += 1;
+                            if (num7 == num6) {
+                                break 'l8;
+                            }
+                        }
+                        if (num7 < num6) {
+                            j = (j + (num6 - num7));
+                        }
+                    }
+                    if (g.world_gen.drunk_world_gen.get() && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get())) {
+                        j = (i32_f64(g.main.world_surface.get()) + 70i32);
+                    }
+                    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.surface_is_desert.get()) {
+                        world_gen::dungeon_desert_cleanup(g, dungeon_location);
+                    }
+                    dungeon_crawler::make_dungeon(g, dungeon_location, j);
+                    l += 1;
+                }
+            }
+            gen_vars::set_current_dungeon2(g, 0i32);
+        }
+        g.dungeon_crawler.dungeon_data.get().clear();
+        if ((g.world_gen.dont_starve_world_gen.get() && !g.world_gen.tenth_anniversary_world_gen.get()) && !g.world_gen.remix_world_gen.get()) {
+            world_gen::lava_layer_caverer(g);
         }
     }
     return;
@@ -6013,7 +6138,7 @@ pub fn pass_rock_layer_caves<'a>(g: &'a Gen) {
                         let mut i2: i32 = g.rand.next_i32_i32(0i32, g.main.max_tiles_x.get());
                         let mut j2: i32 = g.rand.next_i32_i32(i32_f64(g.gen_vars.rock_layer_high.get()), g.main.max_tiles_y.get());
                         world_gen::tile_runner(g, i2, j2, (num4 as f64), steps, type2, false, num5, num6, true, true, (-1i32));
-                        world_gen::tile_runner(g, i2, j2, (num4 as f64), steps, type2, false, (0.0f64 - num5), (0.0f64 - num6), true, true, (-1i32));
+                        world_gen::tile_runner(g, i2, j2, (num4 as f64), steps, type2, false, (-num5), (-num6), true, true, (-1i32));
                     }
                     j += 1;
                 }
@@ -9838,6 +9963,8 @@ pub fn native(name: &str) -> Option<crate::run::PassFn> {
         "Corruption" => pass_corruption,
         "Lakes" => pass_lakes,
         "Slush" => pass_slush,
+        "Dual Dungeons Dither Snake" => pass_dual_dungeons_dither_snake,
+        "Dungeon" => pass_dungeon,
         "Mountain Caves" => pass_mountain_caves,
         "Beaches" => pass_beaches,
         "Gems" => pass_gems,
@@ -9929,7 +10056,7 @@ pub const ORDER: &[(&str, f64, &str)] = &[
     ("Corruption", 1094.237060546875, ""),
     ("Lakes", 12.176600456237793, ""),
     ("Slush", 55.185699462890625, ""),
-    ("?DitherSnakePass", 1.0, "(!Skyblock.denyAllGeneration && SecretSeed.dualDungeons.Enabled)"),
+    ("Dual Dungeons Dither Snake", 1.0, "(!Skyblock.denyAllGeneration && SecretSeed.dualDungeons.Enabled)"),
     ("Dungeon", 477.1962890625, ""),
     ("Mountain Caves", 11.481900215148926, ""),
     ("Beaches", 7.828700065612793, ""),

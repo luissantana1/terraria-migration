@@ -3,7 +3,318 @@ use super::*;
 
 /// `Terraria.GameContent.Generation.Dungeon.DungeonData`: the fields the translated code uses.
 #[derive(Default)]
-pub struct Object {}
+pub struct Object {
+    pub banner_styles: Var<Arr<i32>>,
+    pub chandelier_item_type: Var<i32>,
+    pub created_dungeon_entrance_on_surface: Var<bool>,
+    pub door_item_type: Var<i32>,
+    pub dungeon_bounds: Var<Ref<dungeon_bounds::Object>>,
+    pub dungeon_door_data: Var<List<dungeon_door_data::Struct>>,
+    pub dungeon_entrance: Var<Ref<dungeon_entrance::Object>>,
+    pub dungeon_entrance_strength_x: Var<f64>,
+    pub dungeon_entrance_strength_x2: Var<f64>,
+    pub dungeon_entrance_strength_y: Var<f64>,
+    pub dungeon_entrance_strength_y2: Var<f64>,
+    pub dungeon_features: Var<List<Ref<i_dungeon_feature::Object>>>,
+    pub dungeon_halls: Var<List<Ref<dungeon_hall::Object>>>,
+    pub dungeon_platform_data: Var<List<dungeon_platform_data::Struct>>,
+    pub dungeon_rooms: Var<List<Ref<dungeon_room::Object>>>,
+    pub dungeon_step_scalar: Var<f64>,
+    pub global_feature_scalar: Var<f64>,
+    pub hall_interior_to_exterior_ratio: Var<f64>,
+    pub hall_slant_variant_scalar: Var<f64>,
+    pub hall_step_scalar: Var<f64>,
+    pub hall_strength_scalar: Var<f64>,
+    pub iteration: Var<i32>,
+    pub lantern_styles: Var<Arr<i32>>,
+    pub last_dungeon_hall: Var<Vector2D>,
+    pub make_next_pit_trap_flooded: Var<bool>,
+    pub outer_progression_bounds: Var<Arr<Ref<dungeon_bounds::Object>>>,
+    pub platform_item_type: Var<i32>,
+    pub protected_dungeon_bounds: Var<List<Ref<dungeon_bounds::Object>>>,
+    pub room_interior_to_exterior_ratio: Var<f64>,
+    pub room_slant_variant_scalar: Var<f64>,
+    pub room_step_scalar: Var<f64>,
+    pub room_strength_scalar: Var<f64>,
+    pub shelf_styles: Var<Arr<i32>>,
+    pub type_: Var<i32>,
+    pub use_skewed_dungeon_entrance_halls: Var<bool>,
+    pub wall_variants: Var<Arr<i32>>,
+}
 impl crate::check::Fields for Object {
-    fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("bannerStyles", &self.banner_styles);
+        f("chandelierItemType", &self.chandelier_item_type);
+        f("createdDungeonEntranceOnSurface", &self.created_dungeon_entrance_on_surface);
+        f("doorItemType", &self.door_item_type);
+        f("dungeonBounds", &self.dungeon_bounds);
+        f("dungeonDoorData", &self.dungeon_door_data);
+        f("dungeonEntrance", &self.dungeon_entrance);
+        f("dungeonEntranceStrengthX", &self.dungeon_entrance_strength_x);
+        f("dungeonEntranceStrengthX2", &self.dungeon_entrance_strength_x2);
+        f("dungeonEntranceStrengthY", &self.dungeon_entrance_strength_y);
+        f("dungeonEntranceStrengthY2", &self.dungeon_entrance_strength_y2);
+        f("dungeonFeatures", &self.dungeon_features);
+        f("dungeonHalls", &self.dungeon_halls);
+        f("dungeonPlatformData", &self.dungeon_platform_data);
+        f("dungeonRooms", &self.dungeon_rooms);
+        f("dungeonStepScalar", &self.dungeon_step_scalar);
+        f("globalFeatureScalar", &self.global_feature_scalar);
+        f("hallInteriorToExteriorRatio", &self.hall_interior_to_exterior_ratio);
+        f("hallSlantVariantScalar", &self.hall_slant_variant_scalar);
+        f("hallStepScalar", &self.hall_step_scalar);
+        f("hallStrengthScalar", &self.hall_strength_scalar);
+        f("Iteration", &self.iteration);
+        f("lanternStyles", &self.lantern_styles);
+        f("lastDungeonHall", &self.last_dungeon_hall);
+        f("makeNextPitTrapFlooded", &self.make_next_pit_trap_flooded);
+        f("outerProgressionBounds", &self.outer_progression_bounds);
+        f("platformItemType", &self.platform_item_type);
+        f("protectedDungeonBounds", &self.protected_dungeon_bounds);
+        f("roomInteriorToExteriorRatio", &self.room_interior_to_exterior_ratio);
+        f("roomSlantVariantScalar", &self.room_slant_variant_scalar);
+        f("roomStepScalar", &self.room_step_scalar);
+        f("roomStrengthScalar", &self.room_strength_scalar);
+        f("shelfStyles", &self.shelf_styles);
+        f("Type", &self.type_);
+        f("useSkewedDungeonEntranceHalls", &self.use_skewed_dungeon_entrance_halls);
+        f("wallVariants", &self.wall_variants);
+    }
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData.CanGenerateFeatureAt` (DungeonData.cs:124).
+pub fn can_generate_feature_at<'a>(g: &'a Gen, this: &Ref<dungeon_data::Object>, mut feature: Ref<i_dungeon_feature::Object>, mut x: i32, mut y: i32) -> bool {
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 5i32) {
+        return false;
+    }
+    if ((g.grid.at(x, y).wall.get() as i32) == 350i32) {
+        return false;
+    }
+    if (dungeon_bounds::contains_i32_i32(g, &this.dungeon_entrance.get().bounds.get(), x, y)
+        && !dungeon_entrance::v_can_generate_feature_at(g, &this.dungeon_entrance.get(), this.clone(), feature.clone(), x, y))
+    {
+        return false;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.protected_dungeon_bounds.r() }.count()) {
+            if dungeon_bounds::contains_i32_i32(g, &unsafe { this.protected_dungeon_bounds.r() }.get(i), x, y) {
+                return false;
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.dungeon_features.r() }.count()) {
+            let mut dungeon_feature: Ref<i_dungeon_feature::Object> = unsafe { this.dungeon_features.r() }.get(j);
+            if dungeon_feature::is(&dungeon_feature) {
+                let mut dungeon_feature2: Ref<i_dungeon_feature::Object> = {
+                    let c_ = dungeon_feature.clone();
+                    if c_.is_null() || dungeon_feature::is(&c_) {
+                        c_
+                    } else {
+                        throw("InvalidCastException")
+                    }
+                };
+                if ((dungeon_feature2.dungeon_feature_generated.get()
+                    && dungeon_bounds::contains_i32_i32(g, &dungeon_feature2.dungeon_feature_bounds.get(), x, y))
+                    && !dungeon_feature::v_can_generate_feature_at(g, &dungeon_feature2, this.clone(), feature.clone(), x, y))
+                {
+                    return false;
+                }
+            }
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { this.dungeon_rooms.r() }.count()) {
+            let mut dungeon_room: Ref<dungeon_room::Object> = unsafe { this.dungeon_rooms.r() }.get(k);
+            if ((dungeon_room.generated.get() && dungeon_bounds::contains_i32_i32(g, &dungeon_room.outer_bounds.get(), x, y))
+                && !dungeon_room::v_can_generate_feature_at(g, &dungeon_room, this.clone(), feature.clone(), x, y))
+            {
+                return false;
+            }
+            k += 1;
+        }
+    }
+    return true;
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData.CanGenerateFeatureInArea` (DungeonData.cs:100).
+#[inline]
+pub fn can_generate_feature_in_area_i_dungeon_feature_dungeon_bounds<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_data::Object>,
+    mut feature: Ref<i_dungeon_feature::Object>,
+    mut bounds: Ref<dungeon_bounds::Object>,
+) -> bool {
+    if !dungeon_bounds::has_hitbox(g, &bounds) {
+        return false;
+    }
+    return dungeon_data::can_generate_feature_in_area_i_dungeon_feature_rectangle(g, this, feature.clone(), dungeon_bounds::get_hitbox2(g, &bounds));
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData.CanGenerateFeatureInArea` (DungeonData.cs:92).
+#[inline]
+pub fn can_generate_feature_in_area_i_dungeon_feature_i32_i32_i32<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_data::Object>,
+    mut feature: Ref<i_dungeon_feature::Object>,
+    mut x: i32,
+    mut y: i32,
+    mut fluff: i32,
+) -> bool {
+    let mut dungeon_bounds: Ref<dungeon_bounds::Object> = Ref::new(dungeon_bounds::Object::default());
+    dungeon_bounds::set_bounds_i32_i32_i32_i32(g, &dungeon_bounds, (x - fluff), (y - fluff), (x + fluff), (y + fluff));
+    dungeon_bounds::calculate_hitbox(g, &dungeon_bounds);
+    return dungeon_data::can_generate_feature_in_area_i_dungeon_feature_dungeon_bounds(g, this, feature.clone(), dungeon_bounds.clone());
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData.CanGenerateFeatureInArea` (DungeonData.cs:109).
+#[inline]
+pub fn can_generate_feature_in_area_i_dungeon_feature_rectangle<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_data::Object>,
+    mut feature: Ref<i_dungeon_feature::Object>,
+    mut hitbox: Rectangle,
+) -> bool {
+    {
+        let mut i: i32 = hitbox.left();
+        while (i <= hitbox.right()) {
+            {
+                let mut j: i32 = hitbox.top();
+                while (j <= hitbox.bottom()) {
+                    if !dungeon_data::can_generate_feature_at(g, this, feature.clone(), i, j) {
+                        return false;
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData.get_genVars` (DungeonData.cs:86).
+#[inline]
+pub fn get_gen_vars<'a>(g: &'a Gen, this: &Ref<dungeon_data::Object>) -> Ref<dungeon_gen_vars::Object> {
+    return unsafe { g.gen_vars.dungeon_gen_vars.r() }.get(this.iteration.get());
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData.get_HallSizeScalar` (DungeonData.cs:88).
+#[inline]
+pub fn get_hall_size_scalar<'a>(g: &'a Gen, this: &Ref<dungeon_data::Object>) -> f64 {
+    return ((this.hall_strength_scalar.get() + this.hall_step_scalar.get()) / 2.0f64);
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData.get_RoomSizeScalar` (DungeonData.cs:90).
+#[inline]
+pub fn get_room_size_scalar<'a>(g: &'a Gen, this: &Ref<dungeon_data::Object>) -> f64 {
+    return ((this.room_strength_scalar.get() + this.room_step_scalar.get()) / 2.0f64);
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData.IsAnyRoomInBounds` (DungeonData.cs:195).
+#[inline]
+pub fn is_any_room_in_bounds<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_data::Object>,
+    room_found: &mut Ref<dungeon_room::Object>,
+    mut bounds: Ref<dungeon_bounds::Object>,
+    mut settings: dungeon_room_search_settings::Struct,
+) -> bool {
+    (*room_found) = Default::default();
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.dungeon_rooms.r() }.count()) {
+            'c1: {
+                let mut dungeon_room: Ref<dungeon_room::Object> = unsafe { this.dungeon_rooms.r() }.get(i);
+                if !dungeon_utils::room_can_be_chosen(g, dungeon_room.clone(), settings.clone()) {
+                    break 'c1;
+                }
+                if settings.use_outer_bounds {
+                    if !dungeon_bounds::intersects_dungeon_bounds(g, &dungeon_room.outer_bounds.get(), bounds.clone()) {
+                        break 'c1;
+                    }
+                } else if !dungeon_bounds::intersects_dungeon_bounds(g, &dungeon_room.inner_bounds.get(), bounds.clone()) {
+                    break 'c1;
+                }
+                (*room_found) = dungeon_room.clone();
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData.IsAnyRoomInSpot` (DungeonData.cs:168).
+#[inline]
+pub fn is_any_room_in_spot<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_data::Object>,
+    room_found: &mut Ref<dungeon_room::Object>,
+    mut x: i32,
+    mut y: i32,
+    mut settings: dungeon_room_search_settings::Struct,
+) -> bool {
+    (*room_found) = Default::default();
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.dungeon_rooms.r() }.count()) {
+            'c1: {
+                let mut dungeon_room: Ref<dungeon_room::Object> = unsafe { this.dungeon_rooms.r() }.get(i);
+                if !dungeon_utils::room_can_be_chosen(g, dungeon_room.clone(), settings.clone()) {
+                    break 'c1;
+                }
+                if settings.use_outer_bounds {
+                    if !dungeon_bounds::contains_with_fluff_i32_i32_i32(g, &dungeon_room.outer_bounds.get(), x, y, settings.fluff) {
+                        break 'c1;
+                    }
+                } else if !dungeon_bounds::contains_with_fluff_i32_i32_i32(g, &dungeon_room.inner_bounds.get(), x, y, settings.fluff) {
+                    break 'c1;
+                }
+                (*room_found) = dungeon_room.clone();
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `GameContent.Generation.Dungeon.DungeonData..ctor` (DungeonData.cs:222).
+pub fn new<'a>(g: &'a Gen) -> Ref<dungeon_data::Object> {
+    let this_ = {
+        let o_ = Ref::new(dungeon_data::Object::default());
+        o_.dungeon_rooms.set(List::<Ref<dungeon_room::Object>>::new());
+        o_.dungeon_halls.set(List::<Ref<dungeon_hall::Object>>::new());
+        o_.dungeon_features.set(List::<Ref<i_dungeon_feature::Object>>::new());
+        o_.dungeon_door_data.set(List::<dungeon_door_data::Struct>::new());
+        o_.dungeon_platform_data.set(List::<dungeon_platform_data::Struct>::new());
+        o_.protected_dungeon_bounds.set(List::<Ref<dungeon_bounds::Object>>::new());
+        o_.last_dungeon_hall.set(Vector2D::zero());
+        o_.dungeon_bounds.set(Ref::new(dungeon_bounds::Object::default()));
+        o_.outer_progression_bounds.set(Arr::<Ref<dungeon_bounds::Object>>::new(0i32));
+        o_.wall_variants.set(Arr::<i32>::new(3i32));
+        o_.lantern_styles.set(Arr::<i32>::new(3i32));
+        o_.shelf_styles.set(Arr::<i32>::new(3i32));
+        o_.banner_styles.set(Arr::<i32>::new(6i32));
+        o_.global_feature_scalar.set(1.0f64);
+        o_.dungeon_step_scalar.set(1.0f64);
+        o_.hall_strength_scalar.set(1.0f64);
+        o_.hall_step_scalar.set(1.0f64);
+        o_.hall_interior_to_exterior_ratio.set(0.5f64);
+        o_.hall_slant_variant_scalar.set(1.0f64);
+        o_.room_strength_scalar.set(1.0f64);
+        o_.room_step_scalar.set(1.0f64);
+        o_.room_interior_to_exterior_ratio.set(0.5f64);
+        o_.room_slant_variant_scalar.set(1.0f64);
+        o_
+    };
+    let this = &this_;
+
+    this_.clone()
 }

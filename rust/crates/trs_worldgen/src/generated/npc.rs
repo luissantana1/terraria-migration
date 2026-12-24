@@ -6,10 +6,12 @@ use super::*;
 pub struct Statics {
     pub downed_boss3: Var<bool>,
     pub downed_golem_boss: Var<bool>,
+    pub spawn_slot_protected: Var<Arr<i32>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Terraria.NPC.downedBoss3", &self.downed_boss3);
         f("Terraria.NPC.downedGolemBoss", &self.downed_golem_boss);
+        f("Terraria.NPC.spawnSlotProtected", &self.spawn_slot_protected);
     }
 }

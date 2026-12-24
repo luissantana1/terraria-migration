@@ -3,9 +3,45 @@ use super::*;
 
 /// `Terraria.GameContent.Biomes.DungeonControlLine`: the fields the translated code uses.
 #[derive(Default)]
-pub struct Object {}
+pub struct Object {
+    pub cross_tangent: Var<f64>,
+    pub curve_line: Var<bool>,
+    pub end: Var<Vector2D>,
+    pub end_normal: Var<Vector2D>,
+    pub end_radius: Var<f64>,
+    pub end_tangent: Var<Vector2D>,
+    pub index: Var<i32>,
+    pub line_length: Var<f64>,
+    pub next: Var<Ref<dungeon_control_line::Object>>,
+    pub normalized_line_direction: Var<Vector2D>,
+    pub prev: Var<Ref<dungeon_control_line::Object>>,
+    pub progression_stage: Var<i32>,
+    pub start: Var<Vector2D>,
+    pub start_normal: Var<Vector2D>,
+    pub start_radius: Var<f64>,
+    pub start_tangent: Var<Vector2D>,
+    pub style: Var<Ref<dungeon_generation_style_data::Object>>,
+}
 impl crate::check::Fields for Object {
-    fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("CrossTangent", &self.cross_tangent);
+        f("CurveLine", &self.curve_line);
+        f("End", &self.end);
+        f("EndNormal", &self.end_normal);
+        f("EndRadius", &self.end_radius);
+        f("EndTangent", &self.end_tangent);
+        f("Index", &self.index);
+        f("LineLength", &self.line_length);
+        f("Next", &self.next);
+        f("NormalizedLineDirection", &self.normalized_line_direction);
+        f("Prev", &self.prev);
+        f("ProgressionStage", &self.progression_stage);
+        f("Start", &self.start);
+        f("StartNormal", &self.start_normal);
+        f("StartRadius", &self.start_radius);
+        f("StartTangent", &self.start_tangent);
+        f("Style", &self.style);
+    }
 }
 
 /// The static fields of `Terraria.GameContent.Biomes.DungeonControlLine` the translated code uses.
@@ -17,4 +53,299 @@ impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Terraria.GameContent.Biomes.DungeonControlLine.NormalizedDistanceSafeFromDither", &self.normalized_distance_safe_from_dither);
     }
+}
+
+/// `GameContent.Biomes.DungeonControlLine.AdjustTangentsToPreventSelfIntersection` (DungeonControlLine.cs:306).
+#[inline]
+pub fn adjust_tangents_to_prevent_self_intersection<'a>(g: &'a Gen, this: &Ref<dungeon_control_line::Object>) -> bool {
+    if !dungeon_control_line::is_self_intersecting(g, this) {
+        return false;
+    }
+    let mut start_tangent: Vector2D = utils::safe_normalize_vector2_d_vector2_d(
+        g,
+        Vector2D::op_subtraction(this.start_tangent.get(), Vector2D::op_division_vector2_d_f64(this.end_tangent.get(), 2.0f64)),
+        Default::default(),
+    );
+    let mut end_tangent: Vector2D = utils::safe_normalize_vector2_d_vector2_d(
+        g,
+        Vector2D::op_subtraction(this.end_tangent.get(), Vector2D::op_division_vector2_d_f64(this.start_tangent.get(), 2.0f64)),
+        Default::default(),
+    );
+    if !this.prev.get().is_null() {
+        this.start_tangent.set(start_tangent);
+        this.prev.get().end_tangent.set(Vector2D::op_unary_negation(this.start_tangent.get()));
+    }
+    if !this.next.get().is_null() {
+        this.end_tangent.set(end_tangent);
+        this.next.get().start_tangent.set(Vector2D::op_unary_negation(this.end_tangent.get()));
+    }
+    return true;
+}
+
+/// `GameContent.Biomes.DungeonControlLine.CacheNormals` (DungeonControlLine.cs:93).
+#[inline]
+pub fn cache_normals<'a>(g: &'a Gen, this: &Ref<dungeon_control_line::Object>) {
+    this.start_normal.set(Vector2D::new_f64_f64(this.start_tangent.get().y, (-this.start_tangent.get().x)));
+    this.end_normal.set(Vector2D::new_f64_f64((-this.end_tangent.get().y), this.end_tangent.get().x));
+    this.cross_tangent.set(Vector2D::cross(this.start_tangent.get(), this.end_tangent.get()));
+}
+
+/// `GameContent.Biomes.DungeonControlLine.CanPaint` (DungeonControlLine.cs:106).
+pub fn can_paint<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_control_line::Object>,
+    mut x: i32,
+    mut y: i32,
+    distance: &mut f64,
+    normalized_line_progress: &mut f64,
+) -> bool {
+    (*distance) = 0.0f64;
+    (*normalized_line_progress) = 0.0f64;
+    let mut val: Vector2D = Vector2D::new_f64_f64((x as f64), (y as f64));
+    let mut val2: Vector2D = Vector2D::op_subtraction(val, this.start.get());
+    let mut num: f64 = Vector2D::dot_vector2_d_vector2_d(val2, this.start_tangent.get());
+    if (num < 0.0f64) {
+        if !this.prev.get().is_null() {
+            return false;
+        }
+        (*normalized_line_progress) = 0.0f64;
+        (*distance) = val2.length();
+        return true;
+    }
+    let mut val3: Vector2D = Vector2D::op_subtraction(val, this.end.get());
+    let mut num2: f64 = Vector2D::dot_vector2_d_vector2_d(val3, this.end_tangent.get());
+    if (num2 < 0.0f64) {
+        if !this.next.get().is_null() {
+            return false;
+        }
+        (*normalized_line_progress) = 1.0f64;
+        (*distance) = val3.length();
+        return true;
+    }
+    let mut num3: f64 = Vector2D::dot_vector2_d_vector2_d(val2, this.start_normal.get());
+    let mut num4: f64 = Vector2D::dot_vector2_d_vector2_d(val3, this.end_normal.get());
+    let mut num5: f64 = ((num + num2) / 2.0f64);
+    num = (num * num);
+    num2 = (num2 * num2);
+    let mut num6: f64 = (num / (num + num2));
+    let mut value: f64 = (((num3 * (1.0f64 - num6)) + (num4 * num6)) - (((num5 * this.cross_tangent.get()) * num6) * (1.0f64 - num6)));
+    (*distance) = math::abs_f64(value);
+    (*normalized_line_progress) = num6;
+    return true;
+}
+
+/// `GameContent.Biomes.DungeonControlLine.get_Center` (DungeonControlLine.cs:53).
+#[inline]
+pub fn get_center<'a>(g: &'a Gen, this: &Ref<dungeon_control_line::Object>) -> Vector2D {
+    return Vector2D::op_division_vector2_d_f64(Vector2D::op_addition(this.end.get(), this.start.get()), 2.0f64);
+}
+
+/// `GameContent.Biomes.DungeonControlLine.GetPotentialRoomPosition` (DungeonControlLine.cs:362).
+#[inline]
+pub fn get_potential_room_position<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_control_line::Object>,
+    mut normalized_distance_along: f64,
+    mut normalized_offset: f64,
+    mut room_radius: i32,
+) -> Vector2D {
+    let mut val: Vector2D = utils::safe_normalize_vector2_d_vector2_d(
+        g,
+        Vector2D::lerp_vector2_d_vector2_d_f64(this.start_normal.get(), this.end_normal.get(), normalized_distance_along),
+        Default::default(),
+    );
+    let mut num: f64 = (((utils::lerp(g, this.start_radius.get(), this.end_radius.get(), normalized_distance_along)
+        * g.dungeon_control_line.normalized_distance_safe_from_dither.get())
+        - 4.0f64)
+        - (room_radius as f64));
+    return Vector2D::op_addition(
+        Vector2D::lerp_vector2_d_vector2_d_f64(this.start.get(), this.end.get(), normalized_distance_along),
+        Vector2D::op_multiply_vector2_d_f64(Vector2D::op_multiply_vector2_d_f64(val, num), normalized_offset),
+    );
+}
+
+/// `GameContent.Biomes.DungeonControlLine.GetStyleWithDitheredTransition` (DungeonControlLine.cs:204).
+#[inline]
+pub fn get_style_with_dithered_transition<'a>(
+    g: &'a Gen,
+    this: &Ref<dungeon_control_line::Object>,
+    mut x: i32,
+    mut y: i32,
+    mut normalized_line_progress: f64,
+) -> Ref<dungeon_generation_style_data::Object> {
+    if (normalized_line_progress < 0.25f64) {
+        if ((!this.prev.get().is_null() && !this.prev.get().style.get().same(&this.style.get()))
+            && (utils::remap_f64_f64_f64_f64_f64_bool(g, normalized_line_progress, 0.0f64, 0.25f64, 0.5f64, 1.0f64, true)
+                <= unsafe { g.dither_snake_pass.bayer_dither.r() }.at((x % 4i32) as i32, (y % 4i32) as i32).get()))
+        {
+            return this.prev.get().style.get();
+        }
+    } else if ((((normalized_line_progress > 0.75f64) && !this.next.get().is_null()) && !this.next.get().style.get().same(&this.style.get()))
+        && (utils::remap_f64_f64_f64_f64_f64_bool(g, normalized_line_progress, 0.75f64, 1.0f64, 0.0f64, 0.5f64, true)
+            >= unsafe { g.dither_snake_pass.bayer_dither.r() }.at((x % 4i32) as i32, (y % 4i32) as i32).get()))
+    {
+        return this.next.get().style.get();
+    }
+    return this.style.get();
+}
+
+/// `GameContent.Biomes.DungeonControlLine.IsInsideBorder` (DungeonControlLine.cs:353).
+#[inline]
+pub fn is_inside_border<'a>(g: &'a Gen, this: &Ref<dungeon_control_line::Object>, mut point: Point) -> bool {
+    let mut distance: f64 = Default::default();
+    let mut normalized_line_progress: f64 = Default::default();
+    if dungeon_control_line::can_paint(g, this, point.x, point.y, &mut distance, &mut normalized_line_progress) {
+        return (distance
+            < ((utils::lerp(g, this.start_radius.get(), this.end_radius.get(), normalized_line_progress)
+                * g.dungeon_control_line.normalized_distance_safe_from_dither.get())
+                - 4.0f64));
+    }
+    return false;
+}
+
+/// `GameContent.Biomes.DungeonControlLine.IsSelfIntersecting` (DungeonControlLine.cs:284).
+#[inline]
+pub fn is_self_intersecting<'a>(g: &'a Gen, this: &Ref<dungeon_control_line::Object>) -> bool {
+    dungeon_control_line::cache_normals(g, this);
+    let mut num: f64 = Vector2D::cross(this.start_normal.get(), this.end_normal.get());
+    let mut val: Vector2D = Vector2D::op_subtraction(this.end.get(), this.start.get());
+    let mut value: f64 = (Vector2D::cross(val, this.end_normal.get()) / num);
+    let mut value2: f64 = (Vector2D::cross(val, this.start_normal.get()) / num);
+    if !(math::abs_f64(value) < this.start_radius.get()) {
+        return (math::abs_f64(value2) < this.end_radius.get());
+    }
+    return true;
+}
+
+/// `GameContent.Biomes.DungeonControlLine..ctor` (DungeonControlLine.cs:68).
+#[inline]
+pub fn new_vector2_d_vector2_d_f64_f64_i32_dungeon_generation_style_data<'a>(
+    g: &'a Gen,
+    mut start: Vector2D,
+    mut end: Vector2D,
+    mut start_radius: f64,
+    mut end_radius: f64,
+    mut progression_stage: i32,
+    mut style: Ref<dungeon_generation_style_data::Object>,
+) -> Ref<dungeon_control_line::Object> {
+    let this_ = Ref::new(dungeon_control_line::Object::default());
+    let this = &this_;
+
+    this.start.set(start);
+    this.end.set(end);
+    this.start_radius.set(start_radius);
+    this.end_radius.set(end_radius);
+    this.progression_stage.set(progression_stage);
+    this.style.set(style.clone());
+    let mut v: Vector2D = Vector2D::op_subtraction(this.end.get(), this.start.get());
+    this.line_length.set(v.length());
+    this.normalized_line_direction.set(utils::safe_normalize_vector2_d_vector2_d(g, v, Vector2D::unit_x()));
+
+    this_.clone()
+}
+
+/// `GameContent.Biomes.DungeonControlLine.Paint` (DungeonControlLine.cs:164).
+pub fn paint_i32_i32<'a>(g: &'a Gen, this: &Ref<dungeon_control_line::Object>, mut x: i32, mut y: i32) {
+    let mut distance: f64 = Default::default();
+    let mut normalized_line_progress: f64 = Default::default();
+    if !dungeon_control_line::can_paint(g, this, x, y, &mut distance, &mut normalized_line_progress) {
+        return;
+    }
+    let mut num: f64 = utils::lerp(g, this.start_radius.get(), this.end_radius.get(), normalized_line_progress);
+    let mut num2: f64 = (distance / num);
+    if (num2 > 1.0f64) {
+        return;
+    }
+    let mut style_with_dithered_transition: Ref<dungeon_generation_style_data::Object> =
+        dungeon_control_line::get_style_with_dithered_transition(g, this, x, y, normalized_line_progress);
+    if dungeon_control_line::skip_paint_for_edge(g, x, y, style_with_dithered_transition.clone(), num2) {
+        return;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    tile::clear_everything(g, tile);
+    tile::active_bool(g, tile, true);
+    tile.type_.set(style_with_dithered_transition.brick_tile_type.get());
+    tile.wall.set(style_with_dithered_transition.brick_wall_type.get());
+    if (style_with_dithered_transition.unbreakable_wall_progression_tier.get() <= g.dual_dungeon_unbreakable_wall_tiers.early_game.get()) {
+        return;
+    }
+    let mut num3: i32 = i32_f64((num * g.dungeon_control_line.normalized_distance_safe_from_dither.get()));
+    let mut num4: f64 = (distance - (num3 as f64));
+    if ((num4 >= (-4.0f64)) && (num4 <= 0.0f64)) {
+        let mut num5: i32 = style_with_dithered_transition.unbreakable_wall_progression_tier.get();
+        if (num4 <= (-2.0f64)) {
+            num5 = (num5 + 16i32);
+        }
+        tile.wall.set(350u16);
+        tile::wall_color_u8(g, tile, (num5 as u8));
+    }
+}
+
+/// `GameContent.Biomes.DungeonControlLine.Paint` (DungeonControlLine.cs:264).
+#[inline]
+pub fn paint_rectangle<'a>(g: &'a Gen, this: &Ref<dungeon_control_line::Object>, mut dungeon_bounds: Rectangle) {
+    dungeon_control_line::cache_normals(g, this);
+    let mut num: f64 = math::greater(this.start_radius.get(), this.end_radius.get());
+    let mut point: Point = utils::to_point_vector2_d(g, this.start.get());
+    let mut point2: Point = utils::to_point_vector2_d(g, this.end.get());
+    let mut value: Rectangle =
+        Rectangle::union_rectangle_rectangle(Rectangle::new(point.x, point.y, 1i32, 1i32), Rectangle::new(point2.x, point2.y, 1i32, 1i32));
+    value.inflate(i32_f64(num), i32_f64(num));
+    let mut rectangle: Rectangle = Rectangle::intersect_rectangle_rectangle(value, dungeon_bounds);
+    {
+        let mut i: i32 = rectangle.left();
+        while (i <= rectangle.right()) {
+            {
+                let mut j: i32 = rectangle.top();
+                while (j <= rectangle.bottom()) {
+                    dungeon_control_line::paint_i32_i32(g, this, i, j);
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Biomes.DungeonControlLine.SkipPaintForEdge` (DungeonControlLine.cs:220).
+pub fn skip_paint_for_edge<'a>(
+    g: &'a Gen,
+    mut x: i32,
+    mut y: i32,
+    mut style: Ref<dungeon_generation_style_data::Object>,
+    mut normalized_distance_for_point: f64,
+) -> bool {
+    if (normalized_distance_for_point <= g.dungeon_control_line.normalized_distance_safe_from_dither.get()) {
+        return false;
+    }
+    let mut num: f64 = (1.0f64
+        - ((normalized_distance_for_point - g.dungeon_control_line.normalized_distance_safe_from_dither.get())
+            / (1.0f64 - g.dungeon_control_line.normalized_distance_safe_from_dither.get())));
+    if !style.edge_dither.get() {
+        return (num < 0.25f64);
+    }
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 5i32) {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if (!tile.is_null() && !tile::active(g, tile)) {
+        return true;
+    }
+    if (num <= unsafe { g.dither_snake_pass.bayer_dither.r() }.at((x % 4i32) as i32, (y % 4i32) as i32).get()) {
+        return true;
+    }
+    let mut num2: f64 = utils::lerp(g, 0.0f64, 0.949999988079071f64, (1.0f64 - num));
+    if ((utils::next_float_unified_random(g, g.rand.clone()) as f64) <= num2) {
+        return true;
+    }
+    if ((num <= 0.09375f64) && (g.rand.next_i32(3i32) != 0i32)) {
+        return true;
+    }
+    if ((num <= 0.125f64) && (g.rand.next_i32(2i32) == 0i32)) {
+        return true;
+    }
+    if ((num <= 0.15625f64) && (g.rand.next_i32(4i32) == 0i32)) {
+        return true;
+    }
+    return false;
 }

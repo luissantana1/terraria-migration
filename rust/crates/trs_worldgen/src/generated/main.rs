@@ -18,6 +18,8 @@ pub struct Statics {
     pub dont_starve_world: Var<bool>,
     pub drunk_world: Var<bool>,
     pub dual_dungeons_seed: Var<bool>,
+    pub dungeon_x: Var<i32>,
+    pub dungeon_y: Var<i32>,
     pub force_halloween_for_today: Var<bool>,
     pub force_halloween_forever: Var<bool>,
     pub force_x_mas_for_today: Var<bool>,
@@ -66,10 +68,12 @@ pub struct Statics {
     pub team_based_spawns_seed: Var<bool>,
     pub tenth_anniversary_world: Var<bool>,
     pub tile_alch: Var<Arr<bool>>,
+    pub tile_cracked: Var<Arr<bool>>,
     pub tile_cut: Var<Arr<bool>>,
     pub tile_dungeon: Var<Arr<bool>>,
     pub tile_frame_important: Var<Arr<bool>>,
     pub tile_lava_death: Var<Arr<bool>>,
+    pub tile_lighted: Var<Arr<bool>>,
     pub tile_moss: Var<Arr<bool>>,
     pub tile_no_attach: Var<Arr<bool>>,
     pub tile_obsidian_kill: Var<Arr<bool>>,
@@ -118,6 +122,8 @@ impl Statics {
         f("Terraria.Main.dontStarveWorld", &self.dont_starve_world);
         f("Terraria.Main.drunkWorld", &self.drunk_world);
         f("Terraria.Main.dualDungeonsSeed", &self.dual_dungeons_seed);
+        f("Terraria.Main.dungeonX", &self.dungeon_x);
+        f("Terraria.Main.dungeonY", &self.dungeon_y);
         f("Terraria.Main.forceHalloweenForToday", &self.force_halloween_for_today);
         f("Terraria.Main.forceHalloweenForever", &self.force_halloween_forever);
         f("Terraria.Main.forceXMasForToday", &self.force_x_mas_for_today);
@@ -166,10 +172,12 @@ impl Statics {
         f("Terraria.Main.teamBasedSpawnsSeed", &self.team_based_spawns_seed);
         f("Terraria.Main.tenthAnniversaryWorld", &self.tenth_anniversary_world);
         f("Terraria.Main.tileAlch", &self.tile_alch);
+        f("Terraria.Main.tileCracked", &self.tile_cracked);
         f("Terraria.Main.tileCut", &self.tile_cut);
         f("Terraria.Main.tileDungeon", &self.tile_dungeon);
         f("Terraria.Main.tileFrameImportant", &self.tile_frame_important);
         f("Terraria.Main.tileLavaDeath", &self.tile_lava_death);
+        f("Terraria.Main.tileLighted", &self.tile_lighted);
         f("Terraria.Main.tileMoss", &self.tile_moss);
         f("Terraria.Main.tileNoAttach", &self.tile_no_attach);
         f("Terraria.Main.tileObsidianKill", &self.tile_obsidian_kill);
@@ -314,6 +322,17 @@ pub fn get_is_raining_forever<'a>(g: &'a Gen) -> bool {
 pub fn get_only_shimmer_ocean_worlds<'a>(g: &'a Gen) -> bool {
     if (((g.main.drunk_world.get() && g.main.tenth_anniversary_world.get()) && !g.main.remix_world.get()) && !g.main.zenith_world.get()) {
         return !g.main.not_the_bees_world.get();
+    }
+    return false;
+}
+
+/// `Main.get_onlyShimmerOceanWorldsGeneration` (Main.cs:2773).
+#[inline]
+pub fn get_only_shimmer_ocean_worlds_generation<'a>(g: &'a Gen) -> bool {
+    if (((g.world_gen.drunk_world_gen.get() && g.world_gen.tenth_anniversary_world_gen.get()) && !g.world_gen.remix_world_gen.get())
+        && !g.world_gen.everything_world_gen.get())
+    {
+        return !g.world_gen.not_the_bees.get();
     }
     return false;
 }

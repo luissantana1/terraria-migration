@@ -28,14 +28,20 @@ pub struct Gen {
     pub world_id: Var<i32>,
     /// The place of every NPC in the world, in pixels; no width: a free slot.
     pub npc_boxes: Var<Arr<Rectangle>>,
+    /// Who lives in the new world, by the same slots.
+    pub townsfolk: List<Ref<crate::given::Townsperson>>,
     pub progress: Progress,
     pub ammo_id: ammo_id::Statics,
     pub birthday_party: birthday_party::Statics,
     pub chest: chest::Statics,
     pub desert_description: desert_description::Statics,
+    pub dither_snake: dither_snake::Statics,
+    pub dither_snake_pass: dither_snake_pass::Statics,
     pub dual_dungeon_unbreakable_wall_tiers: dual_dungeon_unbreakable_wall_tiers::Statics,
     pub dungeon_control_line: dungeon_control_line::Statics,
+    pub dungeon_crawler: dungeon_crawler::Statics,
     pub dungeon_generation_styles: dungeon_generation_styles::Statics,
+    pub dungeon_global_paintings: dungeon_global_paintings::Statics,
     pub dungeon_side: dungeon_side::Statics,
     pub extra_spawn_point_manager: extra_spawn_point_manager::Statics,
     pub framing: framing::Statics,
@@ -50,6 +56,7 @@ pub struct Gen {
     pub minecart: minecart::Statics,
     pub mod_shapes_inner_outline: mod_shapes_inner_outline::Statics,
     pub mod_shapes_outer_outline: mod_shapes_outer_outline::Statics,
+    pub modifiers_is_touching_air: modifiers_is_touching_air::Statics,
     pub npc: npc::Statics,
     pub point16: point16::Statics,
     pub pressure_plate_helper: pressure_plate_helper::Statics,
@@ -84,14 +91,19 @@ impl Gen {
             today: Var::new((1, 1)),
             world_id: Default::default(),
             npc_boxes: Var::new(Arr::new(200)),
+            townsfolk: List::new(),
             progress: Progress::default(),
             ammo_id: Default::default(),
             birthday_party: Default::default(),
             chest: Default::default(),
             desert_description: Default::default(),
+            dither_snake: Default::default(),
+            dither_snake_pass: Default::default(),
             dual_dungeon_unbreakable_wall_tiers: Default::default(),
             dungeon_control_line: Default::default(),
+            dungeon_crawler: Default::default(),
             dungeon_generation_styles: Default::default(),
+            dungeon_global_paintings: Default::default(),
             dungeon_side: Default::default(),
             extra_spawn_point_manager: Default::default(),
             framing: Default::default(),
@@ -106,6 +118,7 @@ impl Gen {
             minecart: Default::default(),
             mod_shapes_inner_outline: Default::default(),
             mod_shapes_outer_outline: Default::default(),
+            modifiers_is_touching_air: Default::default(),
             npc: Default::default(),
             point16: Default::default(),
             pressure_plate_helper: Default::default(),
@@ -247,9 +260,13 @@ impl Gen {
         self.birthday_party.visit(f);
         self.chest.visit(f);
         self.desert_description.visit(f);
+        self.dither_snake.visit(f);
+        self.dither_snake_pass.visit(f);
         self.dual_dungeon_unbreakable_wall_tiers.visit(f);
         self.dungeon_control_line.visit(f);
+        self.dungeon_crawler.visit(f);
         self.dungeon_generation_styles.visit(f);
+        self.dungeon_global_paintings.visit(f);
         self.dungeon_side.visit(f);
         self.extra_spawn_point_manager.visit(f);
         self.framing.visit(f);
@@ -264,6 +281,7 @@ impl Gen {
         self.minecart.visit(f);
         self.mod_shapes_inner_outline.visit(f);
         self.mod_shapes_outer_outline.visit(f);
+        self.modifiers_is_touching_air.visit(f);
         self.npc.visit(f);
         self.point16.visit(f);
         self.pressure_plate_helper.visit(f);

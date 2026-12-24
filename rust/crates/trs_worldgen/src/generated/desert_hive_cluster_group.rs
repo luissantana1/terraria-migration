@@ -12,6 +12,7 @@ impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Height", &self.height);
         f("Width", &self.width);
+        crate::check::list_base(&self.base_, f);
     }
 }
 

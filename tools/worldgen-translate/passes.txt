@@ -1,6 +1,8 @@
 # The passes to translate, by name (WorldGen.AddPasses). One a line.
 # Also "method CLASS.NAME" (translated and probed), "delegate CLASS.NAME" (a method the content tables point to), "function CLASS.NAME" (translated only).
 Terrain
+Dungeon
+Dual Dungeons Dither Snake
 Marble
 Granite
 Underworld

@@ -9,6 +9,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 use trs_worldgen::check::{check_tiles, Checker, Loader};
+use trs_worldgen::given;
 use trs_worldgen::dump::{Object, State, Value};
 use trs_worldgen::generated::{passes, statics::{Gen, FACTS}};
 use trs_worldgen::probe;
@@ -187,8 +188,9 @@ fn check_start(dir: &Path, s: &State, seed: i32, spoil: &str) -> Option<(Option<
     // The day the world was made on is not written down; what it decided is.
     let today = if plain(s, "Terraria.Main.xMas") != 0 { (12, 25) } else if plain(s, "Terraria.Main.halloween") != 0 { (10, 31) } else { (1, 1) };
     let c = Choices { width: s.width, height: s.height, seed, evil: plain(s, "Terraria.WorldGen.WorldGenParam_Evil"), game_mode: 0, special: special.collect(), today };
-    println!("    {c:?}");
-    let g = match std::panic::catch_unwind(|| start::start(&start::base(), &c, |_| ())) {
+    let secret: Vec<String> = std::fs::read_to_string(dir.join("secret.txt")).map(|t| t.trim().split(',').map(String::from).collect()).unwrap_or_default();
+    println!("    {c:?}{}", if secret.is_empty() { String::new() } else { format!(", secret seeds {secret:?}") });
+    let g = match std::panic::catch_unwind(|| start::start(&start::base(), &c, |g| secret.iter().for_each(|n| assert!(given::enable_secret_seed(g, n), "no secret seed {n}")))) {
         Ok(g) => g,
         Err(e) => return Some((None, vec![format!("Reset ended early: {}", message(&*e))])),
     };
@@ -203,6 +205,10 @@ fn check_start(dir: &Path, s: &State, seed: i32, spoil: &str) -> Option<(Option<
     let mut known = HashSet::from(["Terraria.Main.rand".to_string(), "Terraria.WorldGen.Manifest".into(), "Terraria.WorldGen._generator".into()]);
     // Set by `clearWorld` from the clock: different in every run of vanilla too.
     known.extend(["windCounter", "extremeWindCounter", "numStars"].map(|n| format!("Terraria.Main.{n}")));
+    // The secret seeds that are on changed since `cleared.bin`; each is compared by its own field, this list has the same objects.
+    if !secret.is_empty() {
+        known.insert("Terraria.WorldGen+SecretSeed.AllSecretSeeds".into());
+    }
     g.visit(&mut |n, var| {
         known.insert(n.to_string());
         var.check(&s.static_field(n).unwrap(), &mut k, n)

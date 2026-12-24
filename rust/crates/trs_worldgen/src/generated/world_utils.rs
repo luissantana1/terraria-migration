@@ -47,6 +47,18 @@ pub fn tile_frame<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: b
     }
 }
 
+/// `WorldBuilding.WorldUtils.WallFrame` (WorldUtils.cs:91).
+#[inline]
+pub fn wall_frame<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: bool) {
+    framing::wall_frame(g, x, y, true);
+    if frame_neighbors {
+        framing::wall_frame(g, (x + 1i32), y, true);
+        framing::wall_frame(g, (x - 1i32), y, true);
+        framing::wall_frame(g, x, (y + 1i32), true);
+        framing::wall_frame(g, x, (y - 1i32), true);
+    }
+}
+
 /// `WorldBuilding.WorldUtils.WireLine` (WorldUtils.cs:111).
 pub fn wire_line<'a>(g: &'a Gen, mut start: Point, mut end: Point) {
     let mut point: Point = start;

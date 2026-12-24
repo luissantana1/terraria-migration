@@ -13,6 +13,43 @@ struct_val!(Vector2D { x = "X", y = "Y" });
 
 impl Vector2D {
     #[inline(always)]
+    pub fn op_unary_negation(a: Self) -> Self {
+        Vector2D { x: -a.x, y: -a.y }
+    }
+    #[inline(always)]
+    pub fn op_implicit(p: Point) -> Self {
+        Vector2D { x: p.x as f64, y: p.y as f64 }
+    }
+    pub fn unit_x() -> Self {
+        Vector2D { x: 1.0, y: 0.0 }
+    }
+    pub fn unit_y() -> Self {
+        Vector2D { x: 0.0, y: 1.0 }
+    }
+    #[inline(always)]
+    pub fn op_equality(a: Self, b: Self) -> bool {
+        a == b
+    }
+    #[inline(always)]
+    pub fn op_inequality(a: Self, b: Self) -> bool {
+        a != b
+    }
+    #[inline(always)]
+    pub fn dot_vector2_d_vector2_d(a: Self, b: Self) -> f64 {
+        a.x * b.x + a.y * b.y
+    }
+    #[inline(always)]
+    pub fn cross(a: Self, b: Self) -> f64 {
+        a.x * b.y - a.y * b.x
+    }
+    #[inline(always)]
+    pub fn length_squared(self) -> f64 {
+        self.x * self.x + self.y * self.y
+    }
+    pub fn normalize_vector2_d(a: Self) -> Self {
+        Self::op_multiply_vector2_d_f64(a, 1.0 / (a.x * a.x + a.y * a.y).sqrt())
+    }
+    #[inline(always)]
     pub fn new_f64_f64(x: f64, y: f64) -> Self {
         Vector2D { x, y }
     }
@@ -79,6 +116,13 @@ pub struct Vector2 {
 struct_val!(Vector2 { x = "X", y = "Y" });
 
 impl Vector2 {
+    pub fn unit_y() -> Self {
+        Vector2 { x: 0.0, y: 1.0 }
+    }
+    #[inline(always)]
+    pub fn lerp_vector2_vector2_f32(a: Self, b: Self, k: f32) -> Self {
+        Vector2 { x: math_helper::lerp(a.x, b.x, k), y: math_helper::lerp(a.y, b.y, k) }
+    }
     #[inline(always)]
     pub fn new_f32_f32(x: f32, y: f32) -> Self {
         Vector2 { x, y }
@@ -132,6 +176,10 @@ struct_val!(Point { x = "X", y = "Y" });
 
 impl Point {
     #[inline(always)]
+    pub fn op_inequality(a: Self, b: Self) -> bool {
+        a != b
+    }
+    #[inline(always)]
     pub fn new(x: i32, y: i32) -> Self {
         Point { x, y }
     }
@@ -154,6 +202,17 @@ pub struct Rectangle {
 struct_val!(Rectangle { x = "X", y = "Y", width = "Width", height = "Height" });
 
 impl Rectangle {
+    pub fn intersect_rectangle_rectangle(a: Self, b: Self) -> Self {
+        if !a.intersects_rectangle(b) {
+            return Self::empty();
+        }
+        let (x, y) = (a.x.max(b.x), a.y.max(b.y));
+        Rectangle::new(x, y, a.right().min(b.right()) - x, a.bottom().min(b.bottom()) - y)
+    }
+    pub fn union_rectangle_rectangle(a: Self, b: Self) -> Self {
+        let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+        Rectangle::new(x, y, a.right().max(b.right()) - x, a.bottom().max(b.bottom()) - y)
+    }
     pub fn empty() -> Self {
         Rectangle::default()
     }
@@ -218,6 +277,17 @@ pub mod math {
         if a > b || a.is_nan() { a } else { b }
     }
     #[inline(always)]
+    pub fn min_f32(a: f32, b: f32) -> f32 {
+        if a < b || a.is_nan() { a } else { b }
+    }
+    #[inline(always)]
+    pub fn sign_f64(x: f64) -> i32 {
+        if x.is_nan() {
+            crate::rt::throw("ArithmeticException: Math.Sign(NaN)")
+        }
+        (x > 0.0) as i32 - (x < 0.0) as i32
+    }
+    #[inline(always)]
     pub fn min_f64(a: f64, b: f64) -> f64 {
         if a < b || a.is_nan() { a } else { b }
     }
@@ -237,6 +307,11 @@ pub mod math {
     #[inline(always)]
     pub fn ceiling(x: f64) -> f64 {
         x.ceil()
+    }
+    /// One step of `Utils.Max`: `b` when it is greater than `a`.
+    #[inline(always)]
+    pub fn greater<T: PartialOrd>(a: T, b: T) -> T {
+        if b > a { b } else { a }
     }
     /// `Utils.Clamp`: the upper bound is looked at first. (With NaN, `CompareTo` would put it below everything; nothing here clamps one.)
     #[inline(always)]
@@ -258,6 +333,10 @@ pub mod math {
         x.abs()
     }
     #[inline(always)]
+    pub fn atan2(y: f64, x: f64) -> f64 {
+        y.atan2(x)
+    }
+    #[inline(always)]
     pub fn sin(x: f64) -> f64 {
         x.sin()
     }
@@ -273,6 +352,10 @@ pub mod math {
 
 /// XNA's `MathHelper`.
 pub mod math_helper {
+    #[inline(always)]
+    pub fn lerp(a: f32, b: f32, k: f32) -> f32 {
+        a + (b - a) * k
+    }
     #[inline(always)]
     pub fn max(a: f32, b: f32) -> f32 {
         if a > b { a } else { b }
