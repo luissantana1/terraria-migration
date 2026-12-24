@@ -11,3 +11,37 @@ pub struct Struct {
     pub distance: i32,
 }
 trs_worldgen::struct_val!(Struct { src = "src", dst = "dst", distance_order = "distanceOrder", preservation_order = "preservationOrder", distance = "distance" });
+
+/// `GameContent.EmergencyStacking+Transfer.CompareTo` (EmergencyStacking.cs:131).
+#[inline]
+pub fn compare_to<'a>(g: &'a Gen, this: &mut emergency_stacking_transfer::Struct, mut other: emergency_stacking_transfer::Struct) -> i32 {
+    let mut num: i32 = 0i32;
+    if (num == 0i32) {
+        num = ((this.distance_order).cmp(&(other.distance_order)) as i32);
+    }
+    if (num == 0i32) {
+        num = ((this.preservation_order).cmp(&(other.preservation_order)) as i32);
+    }
+    if (num == 0i32) {
+        num = ((this.distance).cmp(&(other.distance)) as i32);
+    }
+    return num;
+}
+
+/// `GameContent.EmergencyStacking+Transfer.get_HasOwnership` (EmergencyStacking.cs:109).
+#[inline]
+pub fn get_has_ownership<'a>(g: &'a Gen, this: &mut emergency_stacking_transfer::Struct) -> bool {
+    if (this.src.player_index_the_item_is_reserved_for.get() == g.main.my_player.get()) {
+        return (this.dst.player_index_the_item_is_reserved_for.get() == g.main.my_player.get());
+    }
+    return false;
+}
+
+/// `GameContent.EmergencyStacking+Transfer.get_NumToTransfer` (EmergencyStacking.cs:121).
+#[inline]
+pub fn get_num_to_transfer<'a>(g: &'a Gen, this: &mut emergency_stacking_transfer::Struct) -> i32 {
+    if !item::can_stack(g, this.src.inner.get(), this.dst.inner.get()) {
+        return 0i32;
+    }
+    return math::min_i32(world_item::get_stack(g, &this.src), (world_item::get_max_stack(g, &this.dst) - world_item::get_stack(g, &this.dst)));
+}

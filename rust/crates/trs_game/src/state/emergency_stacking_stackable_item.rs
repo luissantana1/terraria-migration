@@ -10,3 +10,19 @@ pub struct Struct {
     pub item: Ref<world_item::Object>,
 }
 trs_worldgen::struct_val!(Struct { type_ = "type", age = "age", is_on_screen = "isOnScreen", item = "item" });
+
+/// `GameContent.EmergencyStacking+StackableItem.IsPreferredDestination` (EmergencyStacking.cs:81).
+#[inline]
+pub fn is_preferred_destination<'a>(
+    g: &'a Gen,
+    this: &mut emergency_stacking_stackable_item::Struct,
+    mut other: emergency_stacking_stackable_item::Struct,
+) -> bool {
+    if (this.is_on_screen != other.is_on_screen) {
+        return this.is_on_screen;
+    }
+    if (this.age != other.age) {
+        return (this.age < other.age);
+    }
+    return (this.item.who_am_i.get() < other.item.who_am_i.get());
+}

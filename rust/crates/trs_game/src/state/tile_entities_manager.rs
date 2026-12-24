@@ -13,3 +13,21 @@ impl trs_worldgen::check::Fields for Object {
         f("_types", &self.types);
     }
 }
+
+/// `DataStructures.TileEntitiesManager.GenerateInstance` (TileEntitiesManager.cs:65).
+#[inline]
+pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>, mut id: i32) -> Ref<tile_entity::Object> {
+    if tile_entities_manager::invalid_entity_id(g, this, id) {
+        return Default::default();
+    }
+    return tile_entity::v_generate_instance(g, &this.types.get().get(&id));
+}
+
+/// `DataStructures.TileEntitiesManager.InvalidEntityID` (TileEntitiesManager.cs:17).
+#[inline]
+pub fn invalid_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>, mut id: i32) -> bool {
+    if (id >= 0i32) {
+        return (id >= this.next_entity_id.get());
+    }
+    return true;
+}

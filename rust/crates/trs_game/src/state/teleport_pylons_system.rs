@@ -17,3 +17,118 @@ impl trs_worldgen::check::Fields for Object {
         f("_sceneMetrics", &self.scene_metrics);
     }
 }
+
+/// `GameContent.TeleportPylonsSystem.RequestImmediateUpdate` (TeleportPylonsSystem.cs:51).
+#[inline]
+pub fn request_immediate_update<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) {
+    {
+        this.cooldown_for_updating_pylons_list.set(2147483647i32);
+        teleport_pylons_system::update_pylons_list_and_broadcast_changes(g, this);
+    }
+}
+
+/// `GameContent.TeleportPylonsSystem.SpawnInWorldDust` (TeleportPylonsSystem.cs:338).
+pub fn spawn_in_world_dust<'a>(g: &'a Gen, mut tile_style: i32, mut dust_box: Rectangle) {
+    let mut r: f32 = 1.0f32;
+    let mut g_: f32 = 1.0f32;
+    let mut b: f32 = 1.0f32;
+    match (tile_style as u8) {
+        0u8 => {
+            r = 0.05f32;
+            g_ = 0.8f32;
+            b = 0.3f32;
+        }
+        1u8 => {
+            r = 0.7f32;
+            g_ = 0.8f32;
+            b = 0.05f32;
+        }
+        2u8 => {
+            r = 0.5f32;
+            g_ = 0.3f32;
+            b = 0.7f32;
+        }
+        3u8 => {
+            r = 0.4f32;
+            g_ = 0.4f32;
+            b = 0.6f32;
+        }
+        4u8 => {
+            r = 0.2f32;
+            g_ = 0.2f32;
+            b = 0.95f32;
+        }
+        5u8 => {
+            r = 0.85f32;
+            g_ = 0.45f32;
+            b = 0.1f32;
+        }
+        6u8 => {
+            r = 1.0f32;
+            g_ = 1.0f32;
+            b = 1.2f32;
+        }
+        7u8 => {
+            r = 0.4f32;
+            g_ = 0.7f32;
+            b = 1.2f32;
+        }
+        8u8 => {
+            r = 0.7f32;
+            g_ = 0.7f32;
+            b = 0.7f32;
+        }
+        9u8 => {
+            r = 0.05f32;
+            g_ = 0.8f32;
+            b = 0.3f32;
+        }
+        10u8 => {
+            r = 0.05f32;
+            g_ = 0.8f32;
+            b = 0.3f32;
+        }
+        _ => {}
+    }
+    let mut num: i32 = {
+        let n3_: Vector2 = utils::top_left(g, dust_box);
+        let n4_: i32 = dust_box.width;
+        let n5_: i32 = dust_box.height;
+        let n6_: i32 = 43i32;
+        let n7_: f32 = 0.0f32;
+        let n8_: f32 = 0.0f32;
+        let n9_: i32 = 254i32;
+        let _ = Color::new_f32_f32_f32_f32(r, g_, b, 1.0f32);
+        let n10_: f32 = 0.5f32;
+        crate::given::note(
+            g,
+            "Dust.NewDust",
+            &[n3_.x as f64, n3_.y as f64, n4_ as f64, n5_ as f64, n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64, n10_ as f64],
+        );
+        6000i32
+    };
+}
+
+/// `GameContent.TeleportPylonsSystem.UpdatePylonsListAndBroadcastChanges` (TeleportPylonsSystem.cs:60).
+#[inline]
+pub fn update_pylons_list_and_broadcast_changes<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) {
+    {
+        let s_ = this.pylons.get();
+        let w_ = this.pylons_old.get();
+        this.pylons.set(w_);
+        this.pylons_old.set(s_);
+    };
+    this.pylons.get().clear();
+    let mut pylon_type: u8 = Default::default();
+    cut::<()>("not translated: TeleportPylonsSystem.cs:64 `foreach (TileEntity value in TileEntity.ByPosition.Values) { if (value is TETeleportationP...`: foreach over System.Collections.Generic.Dictionary<Terraria.DataStructures.Point16, Terraria.DataStructures.TileEntity>.ValueCollection (Loop)");
+    let mut enumerable: List<teleport_pylon_info::Struct> =
+        cut("not translated: TeleportPylonsSystem.cs:76 `_pylonsOld.Except(_pylons)`: the query Except/v (Invocation)");
+    cut::<()>("not translated: TeleportPylonsSystem.cs:77 `_pylons.Except(_pylonsOld)`: the query Except/v (Invocation)");
+    {
+        let s2_ = enumerable.clone();
+        for i2_ in 0..s2_.count() {
+            let mut item3: teleport_pylon_info::Struct = s2_.get(i2_);
+            cut::<()>("Net.NetManager.BroadcastOrLoopback");
+        }
+    }
+}

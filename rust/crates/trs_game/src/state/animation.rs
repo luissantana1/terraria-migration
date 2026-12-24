@@ -42,3 +42,86 @@ impl Statics {
         f("Terraria.Animation._temporaryAnimations", &self.temporary_animations);
     }
 }
+
+/// `Animation.NewTemporaryAnimation` (Animation.cs:102).
+#[inline]
+pub fn new_temporary_animation<'a>(g: &'a Gen, mut type_: i32, mut tile_type: u16, mut x: i32, mut y: i32) {
+    let mut coordinates: point16::Struct = point16::new_i32_i32(g, x, y);
+    if ((((x >= 0i32) && (x < g.main.max_tiles_x.get())) && (y >= 0i32)) && (y < g.main.max_tiles_y.get())) {
+        let mut animation: Ref<animation::Object> = Ref::new(animation::Object::default());
+        animation::set_defaults(g, &animation, type_);
+        animation.tile_type.set(tile_type);
+        animation.coordinates.set(coordinates);
+        animation.temporary.set(true);
+        g.animation.awaiting_addition.get().add(animation.clone());
+        {
+            net_message::send_temporary_animation(g, (-1i32), type_, (tile_type as i32), x, y);
+        }
+    }
+}
+
+/// `Animation.SetDefaults` (Animation.cs:40).
+pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<animation::Object>, mut type_: i32) {
+    this.tile_type.set(0u16);
+    this.frame.set(0i32);
+    this.frame_max.set(0i32);
+    this.frame_counter.set(0i32);
+    this.frame_counter_max.set(0i32);
+    this.temporary.set(false);
+    match type_ {
+        0i32 => {
+            this.frame_max.set(5i32);
+            this.frame_counter_max.set(12i32);
+            this.frame_data.set(Arr::<i32>::new(this.frame_max.get()));
+            {
+                let mut l: i32 = 0i32;
+                while (l < this.frame_max.get()) {
+                    unsafe { this.frame_data.r() }.at((l) as usize).set((l + 1i32));
+                    l += 1;
+                }
+            }
+        }
+        1i32 => {
+            this.frame_max.set(5i32);
+            this.frame_counter_max.set(12i32);
+            this.frame_data.set(Arr::<i32>::new(this.frame_max.get()));
+            {
+                let mut j: i32 = 0i32;
+                while (j < this.frame_max.get()) {
+                    unsafe { this.frame_data.r() }.at((j) as usize).set((5i32 - j));
+                    j += 1;
+                }
+            }
+        }
+        2i32 => {
+            this.frame_counter_max.set(6i32);
+            this.frame_data.set(Arr::<i32>::from_vec(vec![1i32, 2i32, 2i32, 2i32, 1i32]));
+            this.frame_max.set(unsafe { this.frame_data.r() }.len());
+        }
+        3i32 => {
+            this.frame_max.set(5i32);
+            this.frame_counter_max.set(5i32);
+            this.frame_data.set(Arr::<i32>::new(this.frame_max.get()));
+            {
+                let mut k: i32 = 0i32;
+                while (k < this.frame_max.get()) {
+                    unsafe { this.frame_data.r() }.at((k) as usize).set(k);
+                    k += 1;
+                }
+            }
+        }
+        4i32 => {
+            this.frame_max.set(3i32);
+            this.frame_counter_max.set(5i32);
+            this.frame_data.set(Arr::<i32>::new(this.frame_max.get()));
+            {
+                let mut i: i32 = 0i32;
+                while (i < this.frame_max.get()) {
+                    unsafe { this.frame_data.r() }.at((i) as usize).set((9i32 + i));
+                    i += 1;
+                }
+            }
+        }
+        _ => {}
+    }
+}

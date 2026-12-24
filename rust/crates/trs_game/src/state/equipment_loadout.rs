@@ -15,3 +15,30 @@ impl trs_worldgen::check::Fields for Object {
         f("Hide", &self.hide);
     }
 }
+
+/// `EquipmentLoadout.CreateItemArray` (EquipmentLoadout.cs:21).
+#[inline]
+pub fn create_item_array<'a>(g: &'a Gen, this: &Ref<equipment_loadout::Object>, mut length: i32) -> Arr<Ref<item::Object>> {
+    let mut array: Arr<Ref<item::Object>> = Arr::<Ref<item::Object>>::new(length);
+    {
+        let mut i: i32 = 0i32;
+        while (i < length) {
+            array.at((i) as usize).set(item::new(g));
+            i += 1;
+        }
+    }
+    return array.clone();
+}
+
+/// `EquipmentLoadout..ctor` (EquipmentLoadout.cs:14).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<equipment_loadout::Object> {
+    let this_ = Ref::new(equipment_loadout::Object::default());
+    let this = &this_;
+
+    this.armor.set(equipment_loadout::create_item_array(g, this, 20i32));
+    this.dye.set(equipment_loadout::create_item_array(g, this, 10i32));
+    this.hide.set(Arr::<bool>::new(10i32));
+
+    this_.clone()
+}

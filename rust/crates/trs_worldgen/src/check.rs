@@ -293,6 +293,18 @@ impl<T: Val> Val for Arr2<T> {
     }
 }
 
+/// Wiring's work lists: empty whenever a state is written, so only whether they are there counts.
+impl<T: Val> Val for crate::rt::DoubleStack<T> {
+    fn load(v: &Value, _: &mut Loader) -> Self {
+        if matches!(v, Value::Object(_)) { Self::new() } else { Self::default() }
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        if self.is_null() == matches!(v, Value::Object(_)) || !self.is_null() && self.count() != 0 {
+            c.differ(path, "an empty list", format!("{v:?}"));
+        }
+    }
+}
+
 impl<T: Val> Val for Queue<T> {
     fn load(v: &Value, l: &mut Loader) -> Self {
         let Value::Object(id) = v else { return Queue::default() };
@@ -478,7 +490,8 @@ impl<T: Fields> Val for Ref<T> {
         a
     }
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
-        if matches!(v, Value::Other(_)) && self.is_null() {
+        // Closed: the state file does not say what is in it.
+        if matches!(v, Value::Other(_)) {
             return;
         }
         let Some((_, o)) = c.enter(v, self.address(), path) else { return };

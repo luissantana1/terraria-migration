@@ -14,6 +14,10 @@ pub struct Game {
     pub statics: Statics,
     /// What step 13 will tell other players.
     pub sync: crate::sync::SyncEvents,
+    /// Sounds, dust and the like, for the client that draws them.
+    pub effects: crate::given::Effects,
+    /// Tiles that are not in the world (`new Tile()`).
+    pub loose: trs_worldgen::tile::LooseTiles,
 }
 
 impl Deref for Game {
@@ -24,9 +28,14 @@ impl Deref for Game {
 }
 
 impl Game {
+    /// `Main.rand`, which `WorldGen.genRand` also is.
+    pub fn rand(&self) -> trs_worldgen::rt::Ref<trs_worldgen::rt::Rand> {
+        self.statics.main.rand.get()
+    }
+
     /// An empty world; every static field is zero or null.
     pub fn new(width: i32, height: i32) -> Game {
-        Game { grid: Grid::new(width, height), statics: Statics::default(), sync: Default::default() }
+        Game { grid: Grid::new(width, height), statics: Statics::default(), sync: Default::default(), effects: Default::default(), loose: Default::default() }
     }
 
     /// The state the C# host wrote.
@@ -42,6 +51,16 @@ impl Game {
                 field.load(&v, &mut l);
             }
         });
+        // The state file leaves the slots closed where nobody plays. Vanilla has a player there who is not active.
+        let players = g.main.player.get();
+        let cracks = (g.hit_tile.rand.get(), g.hit_tile.last_crack.get());
+        for i in (0..if players.is_null() { 0 } else { players.len() }).filter(|i| players.at(*i as usize).get().is_null()) {
+            let p = crate::state::player::new(&g);
+            p.who_am_i.set(i);
+            players.at(i as usize).set(p);
+        }
+        g.hit_tile.rand.set(cracks.0);
+        g.hit_tile.last_crack.set(cracks.1);
         g
     }
 

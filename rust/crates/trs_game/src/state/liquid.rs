@@ -53,3 +53,82 @@ impl Statics {
         f("Terraria.Liquid.wetCounter", &self.wet_counter);
     }
 }
+
+/// `Liquid.AddWater` (Liquid.cs:1169).
+pub fn add_water<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if (((((((g.grid.at(x, y).is_null() || tile::checking_liquid(g, tile)) || (x >= (g.main.max_tiles_x.get() - 5i32)))
+        || (y >= (g.main.max_tiles_y.get() - 5i32)))
+        || (x < 5i32))
+        || (y < 5i32))
+        || ((tile.liquid.get() as i32) == 0i32))
+        || (((tile::nactive(g, tile) && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+            && ((tile.type_.get() as i32) != 546i32))
+            && !unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get()))
+    {
+        return;
+    }
+    if (g.liquid.num_liquid.get() >= (g.liquid.cur_max_liquid.get() - 1i32)) {
+        liquid_buffer::add_buffer(g, x, y);
+        return;
+    }
+    tile::checking_liquid_bool(g, tile, true);
+    tile::skip_liquid_bool(g, tile, false);
+    {
+        let v_ = &unsafe { g.main.liquid.r() }.at((g.liquid.num_liquid.get()) as usize);
+        let w_ = 0i32;
+        let mut t_ = v_.get();
+        t_.kill = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.main.liquid.r() }.at((g.liquid.num_liquid.get()) as usize);
+        let w_ = x;
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.main.liquid.r() }.at((g.liquid.num_liquid.get()) as usize);
+        let w_ = y;
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.main.liquid.r() }.at((g.liquid.num_liquid.get()) as usize);
+        let w_ = 0i32;
+        let mut t_ = v_.get();
+        t_.delay = w_;
+        v_.set(t_);
+    }
+    g.liquid.num_liquid.set(g.liquid.num_liquid.get() + 1);
+    {
+        liquid::net_send_liquid(g, x, y);
+    }
+    if !tile::active(g, tile) {
+        return;
+    }
+    let mut flag: bool = false;
+    if tile::lava(g, tile) {
+        if tile_object_data::check_lava_death_tile(g, tile) {
+            flag = true;
+        }
+    } else if tile_object_data::check_water_death_tile(g, tile) {
+        flag = true;
+    }
+    if flag {
+        world_gen::kill_tile(g, x, y, false, false, false);
+        {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+}
+
+/// `Liquid.NetSendLiquid` (Liquid.cs:57).
+#[inline]
+pub fn net_send_liquid<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    {
+        g.liquid.net_change_set.get().add(((x & 65535i32).wrapping_shl(16i32 as u32) | (y & 65535i32)));
+    }
+}

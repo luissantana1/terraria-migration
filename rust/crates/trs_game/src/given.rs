@@ -1,0 +1,195 @@
+//! What the translated gameplay code finds outside itself. The translator names these functions (`PlaySpecial` in Translate.cs).
+
+use crate::game::Game;
+use crate::state::{item, item_variant, npc, point16, tile_entity, tile_object_data};
+use std::cell::RefCell;
+use terraria_rs::item::defaults::{ColorSource, ColorValue};
+use terraria_rs::item::defaults_env::{run_defaults, Inputs, ERR_DYE_REQUEST};
+use terraria_rs::item::{defaults_table::VANILLA_ITEM_COUNT, prefix::prefix_item};
+use trs_worldgen::items::{dye_number, DYES, HAIR_DYES};
+use trs_worldgen::rt::{throw, Arr, Ref, Str};
+use trs_worldgen::tile::TileRef;
+use trs_worldgen::vals::Color;
+
+/// A sound, dust, gore or another thing only a client shows, by the C# method vanilla calls for it, with its numbers. On a server these calls do
+/// nothing; the host will hand them to the client that draws them (15b-10).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Effect {
+    pub what: &'static str,
+    pub numbers: Vec<f64>,
+}
+
+#[derive(Default)]
+pub struct Effects(RefCell<Vec<Effect>>);
+
+impl Effects {
+    /// The effects since the last call, in their order.
+    pub fn take(&self) -> Vec<Effect> {
+        self.0.take()
+    }
+}
+
+pub fn note(g: &Game, what: &'static str, numbers: &[f64]) {
+    g.effects.0.borrow_mut().push(Effect { what, numbers: numbers.to_vec() });
+}
+
+/// `TileEntityType<T>.EntityTypeID`: the order of `TileEntitiesManager.RegisterAll`.
+pub mod entity_id {
+    pub const TE_TRAINING_DUMMY: i32 = 0;
+    pub const TE_ITEM_FRAME: i32 = 1;
+    pub const TE_LOGIC_SENSOR: i32 = 2;
+    pub const TE_DISPLAY_DOLL: i32 = 3;
+    pub const TE_WEAPONS_RACK: i32 = 4;
+    pub const TE_HAT_RACK: i32 = 5;
+    pub const TE_FOOD_PLATTER: i32 = 6;
+    pub const TE_TELEPORTATION_PYLON: i32 = 7;
+    pub const TE_DEAD_CELLS_DISPLAY_JAR: i32 = 8;
+    pub const TE_KITE_ANCHOR: i32 = 9;
+    pub const TE_CRITTER_ANCHOR: i32 = 10;
+}
+
+/// `TileEntity.TryGetAt<T>`.
+pub fn tile_entity_at(g: &Game, x: i32, y: i32, result: &mut Ref<tile_entity::Object>, is: fn(&Ref<tile_entity::Object>) -> bool) -> bool {
+    *result = Ref::default();
+    let mut found = Ref::default();
+    if g.tile_entity.by_position.get().try_get_value(&point16::Struct { x: x as i16, y: y as i16 }, &mut found) && is(&found) {
+        *result = found;
+    }
+    !result.is_null()
+}
+
+/// `TileEntityType<T>.Find`.
+pub fn find_tile_entity(g: &Game, x: i32, y: i32, is: fn(&Ref<tile_entity::Object>) -> bool) -> i32 {
+    let mut found = Ref::default();
+    if tile_entity_at(g, x, y, &mut found, is) { found.id.get() } else { -1 }
+}
+
+/// `TileEntity.TryGet<T>`.
+pub fn tile_entity_by_id(g: &Game, id: i32, result: &mut Ref<tile_entity::Object>, is: fn(&Ref<tile_entity::Object>) -> bool) -> bool {
+    *result = Ref::default();
+    let mut found = Ref::default();
+    if g.tile_entity.by_id.get().try_get_value(&id, &mut found) && is(&found) {
+        *result = found;
+    }
+    !result.is_null()
+}
+
+/// `Item.SetDefaults(type, variant)`: the native version, on the item's record.
+pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant: Ref<item_variant::Object>) {
+    let (m, v) = (&g.main, &g.item_variants);
+    let known = [&v.stronger_variant, &v.weaker_variant, &v.rebalanced_variant, &v.enabled_variant, &v.disabled_boss_summon_variant];
+    let wanted = if variant.is_null() { None } else { Some(known.iter().position(|k| k.get().same(&variant)).unwrap_or_else(|| throw("an item variant nobody knows")) as u8 + 1) };
+    let mechdusa = m.remix_world.get() && m.get_good_world.get();
+    let on = [m.remix_world.get(), m.get_good_world.get(), mechdusa, m.skyblock_world.get()];
+    let bytes = |a: &Arr<bool>| (0..a.len() as usize).map(|i| a.at(i).get() as u8).collect::<Vec<u8>>();
+    let (hook, material) = (bytes(&m.proj_hook.get()), bytes(&g.item_id_sets.is_a_material.get()));
+    let mut asked = [type_, type_];
+    let mut r = item.record();
+    let (before, mut result) = (r, None);
+    // A few items take the look of another one: the second run knows that one's dye too.
+    for _ in 0..2 {
+        r = before;
+        let inputs = Inputs {
+            item_count: VANILLA_ITEM_COUNT,
+            proj_hook: &hook,
+            is_a_material: &material,
+            conditions: on.iter().enumerate().filter(|c| *c.1).map(|c| 1 << c.0).sum(),
+            infected_seed: m.infected_seed.get(),
+            dye_types: asked,
+            dye: asked.map(|t| (dye_number(&DYES, t, 0), dye_number(&HAIR_DYES, t, -1))),
+        };
+        match run_defaults(&inputs, &mut r, type_, wanted) {
+            (Err(ERR_DYE_REQUEST), Some(other)) => asked[1] = other,
+            (Err(e), _) => throw(&format!("Item.SetDefaults({type_}): error {e}")),
+            (Ok(done), _) => {
+                result = Some(done);
+                break;
+            }
+        }
+    }
+    let done = result.unwrap_or_else(|| throw("Item.SetDefaults: a third dye"));
+    item.set_record(&r);
+    item.variant.set(if done.variant == 0 { Ref::default() } else { known[done.variant as usize - 1].get() });
+    let me = || g.main.player.get().at(g.main.my_player.get() as usize).get();
+    item.color.set(match done.color {
+        ColorValue::Default => Color::default(),
+        ColorValue::Literal(r, g, b, a) => Color::new_i32_i32_i32_i32(r, g, b, a),
+        ColorValue::Player(ColorSource::Hair) => me().hair_color.get(),
+        ColorValue::Player(ColorSource::Pants) => me().pants_color.get(),
+        ColorValue::Player(ColorSource::Shirt) => me().shirt_color.get(),
+        ColorValue::Player(ColorSource::Skin) => me().skin_color.get(),
+    });
+}
+
+/// `Item.Prefix(want, out top)`: the native version.
+pub fn item_prefix_i32_ref_bool(g: &Game, item: &Ref<item::Object>, want: i32, top: &mut bool) -> bool {
+    let mut r = item.record();
+    let (accessory, vanity) = (r.accessory != 0, r.vanity != 0);
+    let done = g.rand().with(|s| prefix_item(&mut r, want, s, accessory, vanity)).unwrap_or_else(|_| throw("ArgumentOutOfRangeException: Next(max)"));
+    item.set_record(&r);
+    *top = done.unwrap_or(false);
+    done.is_some()
+}
+
+pub fn item_prefix_i32(g: &Game, item: &Ref<item::Object>, want: i32) -> bool {
+    item_prefix_i32_ref_bool(g, item, want, &mut false)
+}
+
+/// `DateTime.Now.Ticks`: only seeds and "how long ago" use it.
+pub fn clock_ticks() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as i64 / 100) + 621355968000000000
+}
+
+/// `new UnifiedRandom()`: seeded by the clock, as in vanilla (the cracks of a tile that is being dug).
+pub fn clock_random() -> trs_worldgen::rt::Rand {
+    trs_worldgen::rt::Rand::new((clock_ticks() / 10000) as i32 & i32::MAX)
+}
+
+/// `Language.RandomFromCategory(category, Main.rand).Value`: the text's category and number (`GuideNames:3`). The words come with the texts (15b-7).
+pub fn random_text(g: &Game, category: &Str) -> Str {
+    let category = category.0.as_deref().unwrap_or("");
+    Str::new(&format!("{category}:{}", g.rand().next_i32(trs_worldgen::given::name_count(category))))
+}
+
+/// `NPC.GiveTownUniqueDataToNPCsThatNeedIt` (NPC.cs:81826) with the profiles of `TownNPCProfiles`: a pet draws its looks and a name that goes with
+/// them; everybody else with a profile draws a second name, and keeps that one.
+pub fn town_npc_data(g: &Game, type_: i32, slot: i32) {
+    let n = unsafe { g.main.npc.r() }.at(slot as usize).get();
+    if !npc::get_is_like_a_town_npc(g, &n) {
+        return;
+    }
+    npc::set_given_name2(g, &n, npc::get_new_npc_name(g, type_));
+    let pet = match type_ {
+        637 => Some(("Cat", ["Siamese", "Black", "OrangeTabby", "RussianBlue", "Silver", "White"])),
+        638 => Some(("Dog", ["Labrador", "PitBull", "Beagle", "Corgi", "Dalmation", "Husky"])),
+        656 => Some(("Bunny", ["White", "Angora", "Dutch", "Flemish", "Lop", "Silver"])),
+        _ => None,
+    };
+    if let Some((base, looks)) = pet {
+        let look = g.rand().next_i32(6);
+        n.town_npc_variation_index.set(look);
+        npc::set_given_name2(g, &n, random_text(g, &Str::new(&format!("{base}Names_{}", looks[look as usize]))));
+    } else if matches!(type_, 17..=20 | 22 | 37 | 38 | 54 | 107 | 108 | 124 | 142 | 160 | 178 | 207..=209 | 227..=229 | 353 | 368 | 369 | 441 | 453 | 550 | 588 | 633 | 663 | 670 | 678..=684) {
+        n.town_npc_variation_index.set(0);
+        npc::set_given_name2(g, &n, npc::get_new_npc_name(g, n.type_.get()));
+    }
+    if unsafe { g.npc.shimmered_town_np_cs.r() }.at(type_ as usize).get() {
+        n.town_npc_variation_index.set(1);
+    }
+    n.needs_unique_info_update.set(true);
+}
+
+/// `TileObjectData.GetStyleOverride` of a tile's own table entry, called: `GetStyle_Detritus`, `GetStyle_SmallPiles`, `GetStyle_Stalactite`.
+pub fn tile_style(g: &Game, tile: &TileRef, data: &Ref<tile_object_data::Object>) -> Option<Ref<tile_object_data::Object>> {
+    let y = tile.frame_y.get();
+    let sub = match tile.type_.get() {
+        233 if y >= 36 => 0,
+        185 if y >= 18 => 0,
+        165 if y >= 90 => 2,
+        165 if y >= 72 => 1,
+        165 if y >= 36 => 0,
+        165 | 185 | 233 => return Some(data.clone()),
+        _ => return None,
+    };
+    Some(tile_object_data::get_sub_tiles2(g, data).get(sub))
+}

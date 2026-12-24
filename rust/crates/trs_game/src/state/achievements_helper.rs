@@ -21,3 +21,248 @@ impl Statics {
         f("Terraria.GameContent.Achievements.AchievementsHelper.mayhemOK", &self.mayhem_ok);
     }
 }
+
+/// `GameContent.Achievements.AchievementsHelper.HandleSpecialEvent` (AchievementsHelper.cs:282).
+pub fn handle_special_event<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut event_id: i32) {
+    if (player.who_am_i.get() != g.main.my_player.get()) {
+        return;
+    }
+    match event_id {
+        1i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("STAR_POWER"), Str::new("Use")),
+            );
+            if ((player.stat_life_max.get() == 500i32) && (player.stat_mana_max.get() == 200i32)) {
+                achievement_condition::v_complete(
+                    g,
+                    &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("TOPPED_OFF"), Str::new("Use")),
+                );
+            }
+        }
+        2i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("GET_A_LIFE"), Str::new("Use")),
+            );
+            if ((player.stat_life_max.get() == 500i32) && (player.stat_mana_max.get() == 200i32)) {
+                achievement_condition::v_complete(
+                    g,
+                    &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("TOPPED_OFF"), Str::new("Use")),
+                );
+            }
+        }
+        3i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("NOT_THE_BEES"), Str::new("Use")),
+            );
+        }
+        4i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("WATCH_YOUR_STEP"), Str::new("Hit")),
+            );
+        }
+        6i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("YOU_AND_WHAT_ARMY"), Str::new("Spawn")),
+            );
+        }
+        5i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("RAINBOWS_AND_UNICORNS"), Str::new("Use")),
+            );
+        }
+        7i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("THROWING_LINES"), Str::new("Use")),
+            );
+        }
+        17i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("FLY_A_KITE_ON_A_WINDY_DAY"), Str::new("Use")),
+            );
+        }
+        8i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("LUCKY_BREAK"), Str::new("Hit")),
+            );
+        }
+        9i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("VEHICULAR_MANSLAUGHTER"), Str::new("Hit")),
+            );
+        }
+        10i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("ROCK_BOTTOM"), Str::new("Reach")),
+            );
+        }
+        11i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("INTO_ORBIT"), Str::new("Reach")),
+            );
+        }
+        12i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("WHERES_MY_HONEY"), Str::new("Reach")),
+            );
+        }
+        13i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("JEEPERS_CREEPERS"), Str::new("Reach")),
+            );
+        }
+        14i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("ITS_GETTING_HOT_IN_HERE"), Str::new("Reach")),
+            );
+        }
+        15i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("FUNKYTOWN"), Str::new("Reach")),
+            );
+        }
+        16i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("I_AM_LOOT"), Str::new("Peek")),
+            );
+        }
+        18i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("FOUND_GRAVEYARD"), Str::new("Reach")),
+            );
+        }
+        19i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("GO_LAVA_FISHING"), Str::new("Do")),
+            );
+        }
+        20i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("TALK_TO_NPC_AT_MAX_HAPPINESS"), Str::new("Do")),
+            );
+        }
+        21i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("PET_THE_PET"), Str::new("Do")),
+            );
+        }
+        22i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("FIND_A_FAIRY"), Str::new("Do")),
+            );
+        }
+        23i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("DIE_TO_DEAD_MANS_CHEST"), Str::new("Do")),
+            );
+        }
+        24i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("GAIN_TORCH_GODS_FAVOR"), Str::new("Use")),
+            );
+        }
+        25i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(
+                    g,
+                    &main::get_achievements2(g),
+                    Str::new("DRINK_BOTTLED_WATER_WHILE_DROWNING"),
+                    Str::new("Use"),
+                ),
+            );
+        }
+        26i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("PLAY_ON_A_SPECIAL_SEED"), Str::new("Do")),
+            );
+        }
+        27i32 => {
+            achievement_condition::v_complete(
+                g,
+                &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("PURIFY_ENTIRE_WORLD"), Str::new("Do")),
+            );
+        }
+        _ => {}
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.MechaMayhem_Clear` (AchievementsHelper.cs:430).
+#[inline]
+pub fn mecha_mayhem_clear<'a>(g: &'a Gen) {
+    let mut found_skeletron_prime: bool = Default::default();
+    let mut found_destroyer: bool = Default::default();
+    let mut found_twins: bool = Default::default();
+    achievements_helper::scan_for_mechs(g, &mut found_skeletron_prime, &mut found_destroyer, &mut found_twins);
+    if !((found_skeletron_prime | found_destroyer) | found_twins) {
+        g.achievements_helper.mayhem1down.set(false);
+        g.achievements_helper.mayhem2down.set(false);
+        g.achievements_helper.mayhem3down.set(false);
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.MechaMayhem_Start` (AchievementsHelper.cs:441).
+#[inline]
+pub fn mecha_mayhem_start<'a>(g: &'a Gen) {
+    let mut found_skeletron_prime: bool = Default::default();
+    let mut found_destroyer: bool = Default::default();
+    let mut found_twins: bool = Default::default();
+    achievements_helper::scan_for_mechs(g, &mut found_skeletron_prime, &mut found_destroyer, &mut found_twins);
+    g.achievements_helper.mayhem_ok.set(((found_skeletron_prime & found_destroyer) & found_twins));
+}
+
+/// `GameContent.Achievements.AchievementsHelper.NotifyProgressionEvent` (AchievementsHelper.cs:227).
+#[inline]
+pub fn notify_progression_event<'a>(g: &'a Gen, mut event_id: i32) {
+    {
+        crate::sync::send_data(g, 98i32, (-1i32), (-1i32), Default::default(), event_id, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.ScanForMechs` (AchievementsHelper.cs:485).
+#[inline]
+pub fn scan_for_mechs<'a>(g: &'a Gen, found_skeletron_prime: &mut bool, found_destroyer: &mut bool, found_twins: &mut bool) {
+    (*found_skeletron_prime) = false;
+    (*found_destroyer) = false;
+    let mut flag: bool = false;
+    let mut flag2: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if n_pc.active.get() {
+                let mut type_: i32 = n_pc.type_.get();
+                (*found_skeletron_prime) = ((*found_skeletron_prime) | (type_ == 127i32));
+                (*found_destroyer) = ((*found_destroyer) | (type_ == 134i32));
+                flag = (flag | (type_ == 126i32));
+                flag2 = (flag2 | (type_ == 125i32));
+            }
+            i += 1;
+        }
+    }
+    (*found_twins) = (flag & flag2);
+}

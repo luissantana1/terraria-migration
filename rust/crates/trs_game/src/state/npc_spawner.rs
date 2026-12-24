@@ -15,3 +15,122 @@ impl Statics {
         f("Terraria.NPC+Spawner.spawnSpaceY", &self.spawn_space_y);
     }
 }
+
+/// `NPC+Spawner.CanSpawnInTile` (NPC.cs:5438).
+#[inline]
+pub fn can_spawn_in_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (tile::nactive(g, g.grid.at(x, y)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()) {
+        return false;
+    }
+    if tile::any_lava(g, g.grid.at(x, y)) {
+        return false;
+    }
+    return true;
+}
+
+/// `NPC+Spawner.CanSpawnInTiles` (NPC.cs:5423).
+#[inline]
+pub fn can_spawn_in_tiles<'a>(g: &'a Gen, mut tile_rect: Rectangle) -> bool {
+    {
+        let mut i: i32 = tile_rect.left();
+        while (i < tile_rect.right()) {
+            {
+                let mut j: i32 = tile_rect.top();
+                while (j < tile_rect.bottom()) {
+                    if !npc_spawner::can_spawn_in_tile(g, i, j) {
+                        return false;
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
+/// `NPC+Spawner.CheckNotSpawningOnScreen` (NPC.cs:5451).
+#[inline]
+pub fn check_not_spawning_on_screen<'a>(g: &'a Gen, mut spawn_tile_x: i32, mut spawn_tile_y: i32) -> bool {
+    let mut rectangle: Rectangle = Rectangle::new((spawn_tile_x * 16i32), (spawn_tile_y * 16i32), 16i32, 16i32);
+    let mut num: i32 = (npc::get_s_width(g) / 2i32);
+    let mut num2: i32 = (npc::get_s_height(g) / 2i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((i) as usize).get();
+            if (player.active.get() && (!g.main.dual_dungeons_seed.get() || !player.inside_unbreakable_walls.get())) {
+                let mut value: Rectangle = Rectangle::new(
+                    i32_f64((((player::entity_get_center(g, &player).x - (num as f32)) - (g.npc.safe_range_x.get() as f32)) as f64)),
+                    i32_f64((((player::entity_get_center(g, &player).y - (num2 as f32)) - (g.npc.safe_range_y.get() as f32)) as f64)),
+                    (npc::get_s_width(g) + (g.npc.safe_range_x.get() * 2i32)),
+                    (npc::get_s_height(g) + (g.npc.safe_range_y.get() * 2i32)),
+                );
+                if rectangle.intersects_rectangle(value) {
+                    return false;
+                }
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
+/// `NPC+Spawner.GetSpawnArea` (NPC.cs:932).
+pub fn get_spawn_area<'a>(g: &'a Gen, mut player: Ref<player::Object>, spawn_area: &mut Rectangle, safe_area: &mut Rectangle) {
+    let mut num: i32 = i32_f64((((npc::get_s_width(g) / 16i32) as f64) * 0.7f64));
+    let mut num2: i32 = i32_f64((((npc::get_s_height(g) / 16i32) as f64) * 0.7f64));
+    g.npc.safe_range_x.set(i32_f64((((npc::get_s_width(g) / 16i32) as f64) * 0.52f64)));
+    g.npc.safe_range_y.set(i32_f64((((npc::get_s_height(g) / 16i32) as f64) * 0.52f64)));
+    if (((player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get() == 1254i32)
+        || (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get() == 1299i32))
+        || player.scope.get())
+    {
+        let mut num3: f32 = 1.5f32;
+        if ((player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get() == 1254i32) && player.scope.get()) {
+            num3 = 1.25f32;
+        } else if (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get() == 1254i32) {
+            num3 = 1.5f32;
+        } else if (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get() == 1299i32) {
+            num3 = 1.5f32;
+        } else if player.scope.get() {
+            num3 = 2.0f32;
+        }
+        num = (num + i32_f64(((((npc::get_s_width(g) / 16i32) as f64) * 0.5f64) / (num3 as f64))));
+        num2 = (num2 + i32_f64(((((npc::get_s_height(g) / 16i32) as f64) * 0.5f64) / (num3 as f64))));
+        g.npc.safe_range_x.set((g.npc.safe_range_x.get() + i32_f64(((((npc::get_s_width(g) / 16i32) as f64) * 0.5f64) / (num3 as f64)))));
+        g.npc.safe_range_y.set((g.npc.safe_range_y.get() + i32_f64(((((npc::get_s_height(g) / 16i32) as f64) * 0.5f64) / (num3 as f64)))));
+    }
+    (*spawn_area) = world_utils::clamp_to_world(
+        g,
+        utils::centered_rectangle_point_point(g, utils::to_tile_coordinates_vector2(g, player.position.get()), Point::new((num * 2i32), (num2 * 2i32))),
+        0i32,
+    );
+    (*safe_area) = utils::centered_rectangle_point_point(
+        g,
+        utils::to_tile_coordinates_vector2(g, player.position.get()),
+        Point::new((g.npc.safe_range_x.get() * 2i32), (g.npc.safe_range_y.get() * 2i32)),
+    );
+    if ((g.main.dual_dungeons_seed.get() && !player::get_zone_overworld_height(g, &player)) && !player::get_zone_sky_height(g, &player)) {
+        (*safe_area) = utils::centered_rectangle_point_point(
+            g,
+            utils::to_tile_coordinates_vector2(g, player.position.get()),
+            Point::new(g.npc.safe_range_x.get(), g.npc.safe_range_y.get()),
+        );
+    }
+}
+
+/// `NPC+Spawner.HasTileSpawnSpace` (NPC.cs:5413).
+#[inline]
+pub fn has_tile_spawn_space<'a>(g: &'a Gen, mut spawn_tile_x: i32, mut spawn_tile_y: i32) -> bool {
+    let mut rectangle: Rectangle = Rectangle::new(
+        (spawn_tile_x - (g.npc_spawner.spawn_space_x.get() / 2i32)),
+        (spawn_tile_y - g.npc_spawner.spawn_space_y.get()),
+        g.npc_spawner.spawn_space_x.get(),
+        g.npc_spawner.spawn_space_y.get(),
+    );
+    if world_gen::in_world_rectangle_i32(g, rectangle, 0i32) {
+        return npc_spawner::can_spawn_in_tiles(g, rectangle);
+    }
+    return false;
+}

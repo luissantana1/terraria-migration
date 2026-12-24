@@ -19,3 +19,10 @@ impl trs_worldgen::check::Fields for Object {
         f("Type", &self.type_);
     }
 }
+
+/// `GameContent.Items.TagEffectState.ResetNPCSlotData` (TagEffectState.cs:43).
+#[inline]
+pub fn reset_npc_slot_data<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>, mut npc_index: i32) {
+    unsafe { this.time_left_on_npc.r() }.at((npc_index) as usize).set(0i32);
+    unsafe { this.proc_time_left_on_npc.r() }.at((npc_index) as usize).set(0i32);
+}

@@ -25,3 +25,229 @@ impl Statics {
         f("Terraria.Framing.wallFrameSize", &self.wall_frame_size);
     }
 }
+
+/// `Framing.FindBlockStyle` (Framing.cs:141).
+#[inline]
+pub fn find_block_style<'a>(g: &'a Gen, mut block_tile: TileRef<'a>) -> framing_block_style::Struct {
+    return unsafe { g.framing.block_style_lookup.r() }.at((tile::block_type(g, block_tile)) as usize).get();
+}
+
+/// `Framing.GetTileSafely` (Framing.cs:426).
+#[inline]
+pub fn get_tile_safely_i32_i32<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> TileRef<'a> {
+    if !world_gen::in_world_i32_i32_i32(g, i, j, 0i32) {
+        return g.loose.add();
+    }
+    let mut tile: TileRef<'a> = g.grid.at(i, j);
+    if tile.is_null() {
+        tile = g.loose.add();
+        g.grid.at(i, j).set_data(tile.data());
+    }
+    return tile;
+}
+
+/// `Framing.GetTileSafely` (Framing.cs:416).
+#[inline]
+pub fn get_tile_safely_point<'a>(g: &'a Gen, mut pt: Point) -> TileRef<'a> {
+    return framing::get_tile_safely_i32_i32(g, pt.x, pt.y);
+}
+
+/// `Framing.GetTileSafely` (Framing.cs:410).
+#[inline]
+pub fn get_tile_safely_vector2<'a>(g: &'a Gen, mut position: Vector2) -> TileRef<'a> {
+    position = Vector2::op_division_vector2_f32(position, 16.0f32);
+    return framing::get_tile_safely_i32_i32(g, i32_f64((position.x as f64)), i32_f64((position.y as f64)));
+}
+
+/// `Framing.SelfFrame8Way` (Framing.cs:193).
+pub fn self_frame8_way<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut center_tile: TileRef<'a>, mut reset_frame: bool) {
+    if !tile::active(g, center_tile) {
+        return;
+    }
+    let mut block_style: framing_block_style::Struct = framing::find_block_style(g, center_tile);
+    let mut num: i32 = 0i32;
+    let mut block_style2: framing_block_style::Struct = Default::default();
+    if block_style.top {
+        let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, (j - 1i32));
+        if (tile::active(g, tile_safely) && framing::will_it_blend(g, center_tile.type_.get(), tile_safely.type_.get())) {
+            block_style2 = framing::find_block_style(g, tile_safely);
+            if block_style2.bottom {
+                num = (num | 1i32);
+            } else {
+                framing_block_style::clear(g, &mut block_style2);
+            }
+        }
+    }
+    let mut block_style3: framing_block_style::Struct = Default::default();
+    if block_style.left {
+        let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_i32_i32(g, (i - 1i32), j);
+        if (tile::active(g, tile_safely2) && framing::will_it_blend(g, center_tile.type_.get(), tile_safely2.type_.get())) {
+            block_style3 = framing::find_block_style(g, tile_safely2);
+            if block_style3.right {
+                num = (num | 2i32);
+            } else {
+                framing_block_style::clear(g, &mut block_style3);
+            }
+        }
+    }
+    let mut block_style4: framing_block_style::Struct = Default::default();
+    if block_style.right {
+        let mut tile_safely3: TileRef<'a> = framing::get_tile_safely_i32_i32(g, (i + 1i32), j);
+        if (tile::active(g, tile_safely3) && framing::will_it_blend(g, center_tile.type_.get(), tile_safely3.type_.get())) {
+            block_style4 = framing::find_block_style(g, tile_safely3);
+            if block_style4.left {
+                num = (num | 4i32);
+            } else {
+                framing_block_style::clear(g, &mut block_style4);
+            }
+        }
+    }
+    let mut block_style5: framing_block_style::Struct = Default::default();
+    if block_style.bottom {
+        let mut tile_safely4: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, (j + 1i32));
+        if (tile::active(g, tile_safely4) && framing::will_it_blend(g, center_tile.type_.get(), tile_safely4.type_.get())) {
+            block_style5 = framing::find_block_style(g, tile_safely4);
+            if block_style5.top {
+                num = (num | 8i32);
+            } else {
+                framing_block_style::clear(g, &mut block_style5);
+            }
+        }
+    }
+    if (block_style2.left && block_style3.top) {
+        let mut tile_safely5: TileRef<'a> = framing::get_tile_safely_i32_i32(g, (i - 1i32), (j - 1i32));
+        if (tile::active(g, tile_safely5) && framing::will_it_blend(g, center_tile.type_.get(), tile_safely5.type_.get())) {
+            let mut block_style6: framing_block_style::Struct = framing::find_block_style(g, tile_safely5);
+            if (block_style6.right && block_style6.bottom) {
+                num = (num | 16i32);
+            }
+        }
+    }
+    if (block_style2.right && block_style4.top) {
+        let mut tile_safely6: TileRef<'a> = framing::get_tile_safely_i32_i32(g, (i + 1i32), (j - 1i32));
+        if (tile::active(g, tile_safely6) && framing::will_it_blend(g, center_tile.type_.get(), tile_safely6.type_.get())) {
+            let mut block_style7: framing_block_style::Struct = framing::find_block_style(g, tile_safely6);
+            if (block_style7.left && block_style7.bottom) {
+                num = (num | 32i32);
+            }
+        }
+    }
+    if (block_style5.left && block_style3.bottom) {
+        let mut tile_safely7: TileRef<'a> = framing::get_tile_safely_i32_i32(g, (i - 1i32), (j + 1i32));
+        if (tile::active(g, tile_safely7) && framing::will_it_blend(g, center_tile.type_.get(), tile_safely7.type_.get())) {
+            let mut block_style8: framing_block_style::Struct = framing::find_block_style(g, tile_safely7);
+            if (block_style8.right && block_style8.top) {
+                num = (num | 64i32);
+            }
+        }
+    }
+    if (block_style5.right && block_style4.bottom) {
+        let mut tile_safely8: TileRef<'a> = framing::get_tile_safely_i32_i32(g, (i + 1i32), (j + 1i32));
+        if (tile::active(g, tile_safely8) && framing::will_it_blend(g, center_tile.type_.get(), tile_safely8.type_.get())) {
+            let mut block_style9: framing_block_style::Struct = framing::find_block_style(g, tile_safely8);
+            if (block_style9.left && block_style9.top) {
+                num = (num | 128i32);
+            }
+        }
+    }
+    if reset_frame {
+        tile::frame_number_u8(g, center_tile, (g.rand().next_i32_i32(0i32, 3i32) as u8));
+    }
+    let mut point: point16::Struct =
+        unsafe { unsafe { g.framing.self_frame8_way_lookup.r() }.at((num) as usize).r() }.at((tile::frame_number(g, center_tile) as i32) as usize).get();
+    center_tile.frame_x.set(point.x);
+    center_tile.frame_y.set(point.y);
+}
+
+/// `Framing.WallFrame` (Framing.cs:326).
+pub fn wall_frame<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut reset_frame: bool) {
+    if (((((i <= 0i32) || (j <= 0i32)) || (i >= (g.main.max_tiles_x.get() - 1i32))) || (j >= (g.main.max_tiles_y.get() - 1i32))) || g.grid.at(i, j).is_null()) {
+        return;
+    }
+    if ((g.grid.at(i, j).wall.get() as i32) >= (g.wall_id.count.get() as i32)) {
+        g.grid.at(i, j).wall.set(0u16);
+    }
+    let mut tile: TileRef<'a> = g.grid.at(i, j);
+    if ((tile.wall.get() as i32) == 0i32) {
+        tile::wall_color_u8(g, tile, 0u8);
+        tile::clear_wall_paint_and_coating(g, tile);
+        return;
+    }
+    let mut num: i32 = 0i32;
+    let mut flag: bool = main::should_show_invisible_blocks_and_walls(g);
+    if ((j - 1i32) >= 0i32) {
+        let mut tile2: TileRef<'a> = g.grid.at(i, (j - 1i32));
+        if ((!tile2.is_null()
+            && (((tile2.wall.get() as i32) > 0i32)
+                || (tile::active(g, tile2) && unsafe { g.tile_id_sets.truncates_walls.r() }.at((tile2.type_.get() as i32) as usize).get())))
+            && (flag || !tile::invisible_wall(g, tile2)))
+        {
+            num = 1i32;
+        }
+    }
+    if ((i - 1i32) >= 0i32) {
+        let mut tile2: TileRef<'a> = g.grid.at((i - 1i32), j);
+        if ((!tile2.is_null()
+            && (((tile2.wall.get() as i32) > 0i32)
+                || (tile::active(g, tile2) && unsafe { g.tile_id_sets.truncates_walls.r() }.at((tile2.type_.get() as i32) as usize).get())))
+            && (flag || !tile::invisible_wall(g, tile2)))
+        {
+            num = (num | 2i32);
+        }
+    }
+    if ((i + 1i32) <= (g.main.max_tiles_x.get() - 1i32)) {
+        let mut tile2: TileRef<'a> = g.grid.at((i + 1i32), j);
+        if ((!tile2.is_null()
+            && (((tile2.wall.get() as i32) > 0i32)
+                || (tile::active(g, tile2) && unsafe { g.tile_id_sets.truncates_walls.r() }.at((tile2.type_.get() as i32) as usize).get())))
+            && (flag || !tile::invisible_wall(g, tile2)))
+        {
+            num = (num | 4i32);
+        }
+    }
+    if ((j + 1i32) <= (g.main.max_tiles_y.get() - 1i32)) {
+        let mut tile2: TileRef<'a> = g.grid.at(i, (j + 1i32));
+        if ((!tile2.is_null()
+            && (((tile2.wall.get() as i32) > 0i32)
+                || (tile::active(g, tile2) && unsafe { g.tile_id_sets.truncates_walls.r() }.at((tile2.type_.get() as i32) as usize).get())))
+            && (flag || !tile::invisible_wall(g, tile2)))
+        {
+            num = (num | 8i32);
+        }
+    }
+    let mut num2: i32 = 0i32;
+    if ((unsafe { g.main.wall_large_frames.r() }.at((tile.wall.get() as i32) as usize).get() as i32) == 1i32) {
+        num2 = (unsafe { unsafe { g.framing.phlebas_tile_frame_number_lookup.r() }.at((j % 4i32) as usize).r() }.at((i % 3i32) as usize).get() - 1i32);
+        tile::wall_frame_number_u8(g, tile, (num2 as u8));
+    } else if ((unsafe { g.main.wall_large_frames.r() }.at((tile.wall.get() as i32) as usize).get() as i32) == 2i32) {
+        num2 = (unsafe { unsafe { g.framing.lazure_tile_frame_number_lookup.r() }.at((i % 2i32) as usize).r() }.at((j % 2i32) as usize).get() - 1i32);
+        tile::wall_frame_number_u8(g, tile, (num2 as u8));
+    } else if reset_frame {
+        num2 = g.rand().next_i32_i32(0i32, 3i32);
+        if (((tile.wall.get() as i32) == 21i32) && (g.rand().next_i32(2i32) == 0i32)) {
+            num2 = 2i32;
+        }
+        tile::wall_frame_number_u8(g, tile, (num2 as u8));
+    } else {
+        num2 = (tile::wall_frame_number(g, tile) as i32);
+    }
+    if (num == 15i32) {
+        num = (num + unsafe { unsafe { g.framing.center_wall_frame_lookup.r() }.at((i % 3i32) as usize).r() }.at((j % 3i32) as usize).get());
+    }
+    let mut point: point16::Struct = unsafe { unsafe { g.framing.wall_frame_lookup.r() }.at((num) as usize).r() }.at((num2) as usize).get();
+    tile::wall_frame_x_i32(g, tile, (point.x as i32));
+    tile::wall_frame_y_i32(g, tile, (point.y as i32));
+}
+
+/// `Framing.WillItBlend` (Framing.cs:180).
+#[inline]
+pub fn will_it_blend<'a>(g: &'a Gen, mut my_type: u16, mut other_type: u16) -> bool {
+    if (unsafe { g.tile_id_sets.forced_dirt_merging.r() }.at((my_type as i32) as usize).get() && ((other_type as i32) == 0i32)) {
+        return true;
+    }
+    if (unsafe { g.main.tile_brick.r() }.at((my_type as i32) as usize).get() && unsafe { g.main.tile_brick.r() }.at((other_type as i32) as usize).get()) {
+        return true;
+    }
+    return ((unsafe { g.tile_id_sets.gemspark_framing_types.r() }.at((other_type as i32) as usize).get() as i32)
+        == (unsafe { g.tile_id_sets.gemspark_framing_types.r() }.at((my_type as i32) as usize).get() as i32));
+}

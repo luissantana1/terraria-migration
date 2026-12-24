@@ -17,3 +17,149 @@ impl Statics {
         f("Terraria.GameContent.PressurePlateHelper.PressurePlatesPressed", &self.pressure_plates_pressed);
     }
 }
+
+/// `GameContent.PressurePlateHelper.DestroyPlate` (PressurePlateHelper.cs:94).
+#[inline]
+pub fn destroy_plate<'a>(g: &'a Gen, mut location: Point) {
+    if g.pressure_plate_helper.pressure_plates_pressed.get().try_get_value(&location, &mut Default::default()) {
+        g.pressure_plate_helper.pressure_plates_pressed.get().remove(&location);
+        pressure_plate_helper::poke_location(g, location);
+    }
+}
+
+/// `GameContent.PressurePlateHelper.MoveAwayFrom` (PressurePlateHelper.cs:130).
+#[inline]
+pub fn move_away_from<'a>(g: &'a Gen, mut location: Point, mut player: i32) {
+    let mut value: Arr<bool> = Default::default();
+    if !g.pressure_plate_helper.pressure_plates_pressed.get().try_get_value(&location, &mut value) {
+        return;
+    }
+    value.at((player) as usize).set(false);
+    let mut flag: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < value.len()) {
+            if value.at((i) as usize).get() {
+                flag = true;
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    if !flag {
+        {
+            g.pressure_plate_helper.pressure_plates_pressed.get().remove(&location);
+        }
+        pressure_plate_helper::poke_location(g, location);
+    }
+}
+
+/// `GameContent.PressurePlateHelper.MoveInto` (PressurePlateHelper.cs:115).
+#[inline]
+pub fn move_into<'a>(g: &'a Gen, mut location: Point, mut player: i32) {
+    let mut value: Arr<bool> = Default::default();
+    if g.pressure_plate_helper.pressure_plates_pressed.get().try_get_value(&location, &mut value) {
+        value.at((player) as usize).set(true);
+        return;
+    }
+    {
+        g.pressure_plate_helper.pressure_plates_pressed.get().set(location, Arr::<bool>::new(255i32));
+    }
+    g.pressure_plate_helper.pressure_plates_pressed.get().get(&location).at((player) as usize).set(true);
+    pressure_plate_helper::poke_location(g, location);
+}
+
+/// `GameContent.PressurePlateHelper.PokeLocation` (PressurePlateHelper.cs:156).
+#[inline]
+pub fn poke_location<'a>(g: &'a Gen, mut location: Point) {
+    {
+        g.wiring.block_player_teleportation_for_one_iteration.set(true);
+        wiring::hit_switch(g, location.x, location.y);
+        crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), location.x, (location.y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `GameContent.PressurePlateHelper.UpdatePlayerPosition` (PressurePlateHelper.cs:51).
+pub fn update_player_position<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
+    let mut p: Point = Point::new(1i32, 1i32);
+    let mut vector: Vector2 = utils::to_vector2_point(g, p);
+    let mut tiles_in: List<Point> = collision::get_tiles_in(
+        g,
+        Vector2::op_addition(unsafe { g.pressure_plate_helper.player_last_position.r() }.at((player.who_am_i.get()) as usize).get(), vector),
+        Vector2::op_subtraction(
+            Vector2::op_addition(
+                unsafe { g.pressure_plate_helper.player_last_position.r() }.at((player.who_am_i.get()) as usize).get(),
+                player::entity_get_size(g, &player),
+            ),
+            vector,
+        ),
+    );
+    let mut tiles_in2: List<Point> = collision::get_tiles_in(
+        g,
+        Vector2::op_addition(player::entity_get_top_left(g, &player), vector),
+        Vector2::op_subtraction(player::entity_get_bottom_right(g, &player), vector),
+    );
+    let mut hitbox: Rectangle = player::entity_get_hitbox(g, &player);
+    hitbox.inflate((-p.x), (-p.y));
+    let mut hitbox2: Rectangle = player::entity_get_hitbox(g, &player);
+    hitbox2.x = i32_f64((unsafe { g.pressure_plate_helper.player_last_position.r() }.at((player.who_am_i.get()) as usize).get().x as f64));
+    hitbox2.y = i32_f64((unsafe { g.pressure_plate_helper.player_last_position.r() }.at((player.who_am_i.get()) as usize).get().y as f64));
+    hitbox2.inflate((-p.x), (-p.y));
+    {
+        let mut i: i32 = 0i32;
+        while (i < tiles_in.count()) {
+            let mut point: Point = tiles_in.get(i);
+            let mut tile: TileRef<'a> = g.grid.at(point.x, point.y);
+            if (tile::active(g, tile) && ((tile.type_.get() as i32) == 428i32)) {
+                {
+                    let v_ = &g.pressure_plate_helper.pressure_plate_bounds;
+                    let w_ = (point.x * 16i32);
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &g.pressure_plate_helper.pressure_plate_bounds;
+                    let w_ = (((point.y * 16i32) + 16i32) - g.pressure_plate_helper.pressure_plate_bounds.get().height);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+                if (!hitbox.intersects_rectangle(g.pressure_plate_helper.pressure_plate_bounds.get()) && !tiles_in2.contains(&point)) {
+                    pressure_plate_helper::move_away_from(g, point, player.who_am_i.get());
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < tiles_in2.count()) {
+            let mut point2: Point = tiles_in2.get(j);
+            let mut tile2: TileRef<'a> = g.grid.at(point2.x, point2.y);
+            if (tile::active(g, tile2) && ((tile2.type_.get() as i32) == 428i32)) {
+                {
+                    let v_ = &g.pressure_plate_helper.pressure_plate_bounds;
+                    let w_ = (point2.x * 16i32);
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &g.pressure_plate_helper.pressure_plate_bounds;
+                    let w_ = (((point2.y * 16i32) + 16i32) - g.pressure_plate_helper.pressure_plate_bounds.get().height);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+                if (hitbox.intersects_rectangle(g.pressure_plate_helper.pressure_plate_bounds.get())
+                    && (!tiles_in.contains(&point2) || !hitbox2.intersects_rectangle(g.pressure_plate_helper.pressure_plate_bounds.get())))
+                {
+                    pressure_plate_helper::move_into(g, point2, player.who_am_i.get());
+                }
+            }
+            j += 1;
+        }
+    }
+    unsafe { g.pressure_plate_helper.player_last_position.r() }.at((player.who_am_i.get()) as usize).set(player.position.get());
+}

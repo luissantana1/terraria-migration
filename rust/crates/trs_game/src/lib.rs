@@ -2,6 +2,7 @@
 //! the C# host writes (csharp/common/PortDiag/StateDump.cs, tools/state-dump.sh).
 
 pub mod game;
+pub mod given;
 pub mod state;
 pub mod sync;
 pub mod tick;

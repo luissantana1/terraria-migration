@@ -21,3 +21,18 @@ impl trs_worldgen::check::Fields for Object {
         f("_unlockedByTeammate", &self.unlocked_by_teammate);
     }
 }
+
+/// `GameContent.Creative.ItemsSacrificedUnlocksTracker..ctor` (ItemsSacrificedUnlocksTracker.cs:30).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<items_sacrificed_unlocks_tracker::Object> {
+    let this_ = Ref::new(items_sacrificed_unlocks_tracker::Object::default());
+    let this = &this_;
+
+    this.sacrifice_count_by_item_persistent_id.set(Map::<Str, i32>::new());
+    this.sacrifices_count_by_item_id_cache.set(Map::<i32, i32>::new());
+    this.unlocked_by_teammate.set(Map::<i32, Str>::new());
+    this.newly_unlocked.set(Set::<i32>::new());
+    this.last_edit_id.set(0i32);
+
+    this_.clone()
+}

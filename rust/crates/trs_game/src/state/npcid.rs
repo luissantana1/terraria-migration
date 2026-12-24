@@ -15,3 +15,12 @@ impl Statics {
         f("Terraria.ID.NPCID.NetIdMap", &self.net_id_map);
     }
 }
+
+/// `ID.NPCID.FromNetId` (NPCID.cs:12478).
+#[inline]
+pub fn from_net_id<'a>(g: &'a Gen, mut id: i32) -> i32 {
+    if (id < 0i32) {
+        return unsafe { g.npcid.net_id_map.r() }.at(((-id) - 1i32) as usize).get();
+    }
+    return id;
+}

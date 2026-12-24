@@ -15,3 +15,61 @@ impl trs_worldgen::check::Fields for Object {
         f("_stumpCoords", &self.stump_coords);
     }
 }
+
+/// `GameContent.Events.MysticLogFairiesEvent.FallenLogDestroyed` (MysticLogFairiesEvent.cs:127).
+#[inline]
+pub fn fallen_log_destroyed<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
+    {
+        mystic_log_fairies_event::scan_whole_overworld_for_logs(g, this);
+    }
+}
+
+/// `GameContent.Events.MysticLogFairiesEvent.GetStumpTopLeft` (MysticLogFairiesEvent.cs:168).
+#[inline]
+pub fn get_stump_top_left<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>, mut stump_random_point: Point) -> Point {
+    let mut tile: TileRef<'a> = g.grid.at(stump_random_point.x, stump_random_point.y);
+    let mut result: Point = stump_random_point;
+    result.x = (result.x - ((tile.frame_x.get() as i32) / 18i32));
+    result.y = (result.y - ((tile.frame_y.get() as i32) / 18i32));
+    return result;
+}
+
+/// `GameContent.Events.MysticLogFairiesEvent.ScanWholeOverworldForLogs` (MysticLogFairiesEvent.cs:135).
+pub fn scan_whole_overworld_for_logs<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
+    this.stump_coords.get().clear();
+    g.npc_spawner.fairy_log.set(false);
+    let mut num: i32 = (i32_f64(g.main.world_surface.get()) - 10i32);
+    let mut num2: i32 = 100i32;
+    let mut num3: i32 = (g.main.max_tiles_x.get() - 100i32);
+    if g.main.remix_world.get() {
+        num = (g.main.max_tiles_y.get() - 350i32);
+        num2 = i32_f64(g.main.rock_layer.get());
+    }
+    let mut num4: i32 = 3i32;
+    let mut num5: i32 = 2i32;
+    let mut list: List<Point> = List::<Point>::new();
+    {
+        let mut i: i32 = 100i32;
+        while (i < num3) {
+            {
+                let mut num6: i32 = num;
+                while (num6 >= num2) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, num6);
+                    if ((tile::active(g, tile) && ((tile.type_.get() as i32) == 488i32)) && ((tile.liquid.get() as i32) == 0i32)) {
+                        list.add(Point::new(i, num6));
+                        g.npc_spawner.fairy_log.set(true);
+                    }
+                    num6 = (num6 - num5);
+                }
+            }
+            i = (i + num4);
+        }
+    }
+    {
+        let s3_ = list.clone();
+        for i3_ in 0..s3_.count() {
+            let mut item: Point = s3_.get(i3_);
+            this.stump_coords.get().add(mystic_log_fairies_event::get_stump_top_left(g, this, item));
+        }
+    }
+}

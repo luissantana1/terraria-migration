@@ -19,3 +19,51 @@ impl Statics {
         f("Terraria.GameContent.BannerSystem.newBanner", &self.new_banner);
     }
 }
+
+/// `GameContent.BannerSystem.BannerToItem` (BannerSystem.cs:341).
+pub fn banner_to_item<'a>(g: &'a Gen, mut banner: i32) -> i32 {
+    let mut num: i32 = 0i32;
+    if (banner == 292i32) {
+        return 5673i32;
+    }
+    if (banner == 291i32) {
+        return 5672i32;
+    }
+    if (banner == 290i32) {
+        return 5651i32;
+    }
+    if (banner == 289i32) {
+        return 5352i32;
+    }
+    if (banner >= 276i32) {
+        return ((4965i32 + banner) - 276i32);
+    }
+    if (banner >= 274i32) {
+        return ((4687i32 + banner) - 274i32);
+    }
+    if (banner == 273i32) {
+        return 4602i32;
+    }
+    if (banner >= 267i32) {
+        return ((4541i32 + banner) - 267i32);
+    }
+    if (banner >= 257i32) {
+        return ((3837i32 + banner) - 257i32);
+    }
+    if (banner >= 252i32) {
+        return ((3789i32 + banner) - 252i32);
+    }
+    if (banner == 251i32) {
+        return 3780i32;
+    }
+    if (banner >= 249i32) {
+        return ((3593i32 + banner) - 249i32);
+    }
+    if (banner >= 186i32) {
+        return ((3390i32 + banner) - 186i32);
+    }
+    if (banner >= 88i32) {
+        return ((2897i32 + banner) - 88i32);
+    }
+    return ((1615i32 + banner) - 1i32);
+}

@@ -29,3 +29,29 @@ impl trs_worldgen::check::Fields for Object {
         f("_waitingForBallToSettle", &self.waiting_for_ball_to_settle);
     }
 }
+
+/// `GameContent.Golf.GolfState.GetLastHitBall` (GolfState.cs:102).
+#[inline]
+pub fn get_last_hit_ball<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) -> Ref<projectile::Object> {
+    if ((((this.last_hit_golf_ball.get().is_null() || !this.last_hit_golf_ball.get().active.get())
+        || !unsafe { g.projectile_id_sets.is_a_golf_ball.r() }.at((this.last_hit_golf_ball.get().type_.get()) as usize).get())
+        || (this.last_hit_golf_ball.get().owner.get() != g.main.my_player.get()))
+        || (this.last_recorded_swing_count.get() != i32_f64((unsafe { this.last_hit_golf_ball.get().ai.r() }.at((1i32) as usize).get() as f64))))
+    {
+        return Default::default();
+    }
+    return this.last_hit_golf_ball.get();
+}
+
+/// `GameContent.Golf.GolfState.TryGetCameraTrackingPosition` (GolfState.cs:52).
+#[inline]
+pub fn try_get_camera_tracking_position<'a>(g: &'a Gen, this: &Ref<golf_state::Object>, camera_position: &mut Vector2) -> bool {
+    let mut last_hit_ball: Ref<projectile::Object> = golf_state::get_last_hit_ball(g, this);
+    if (!last_hit_ball.is_null() && this.waiting_for_ball_to_settle.get()) {
+        (*camera_position) = projectile::entity_get_center(g, &last_hit_ball);
+        return true;
+    }
+    cut::<()>("not translated: GolfState.cs:60 `Main.gameTimeCache.TotalGameTime.TotalSeconds`: the property System.TimeSpan.TotalSeconds (PropertyReference)");
+    (*camera_position) = Default::default();
+    return false;
+}

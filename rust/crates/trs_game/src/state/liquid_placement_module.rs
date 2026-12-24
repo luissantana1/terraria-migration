@@ -13,3 +13,20 @@ impl trs_worldgen::check::Fields for Object {
         f("water", &self.water);
     }
 }
+
+/// `Modules.LiquidPlacementModule..ctor` (LiquidPlacementModule.cs:11).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<liquid_placement_module::Object>) -> Ref<liquid_placement_module::Object> {
+    let this_ = Ref::new(liquid_placement_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.water.set(0i32);
+        this.lava.set(0i32);
+    } else {
+        this.water.set(copy_from.water.get());
+        this.lava.set(copy_from.lava.get());
+    }
+
+    this_.clone()
+}

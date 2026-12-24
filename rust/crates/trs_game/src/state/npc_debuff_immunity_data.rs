@@ -15,3 +15,31 @@ impl trs_worldgen::check::Fields for Object {
         f("SpecificallyImmuneTo", &self.specifically_immune_to);
     }
 }
+
+/// `DataStructures.NPCDebuffImmunityData.ApplyToNPC` (NPCDebuffImmunityData.cs:13).
+#[inline]
+pub fn apply_to_npc<'a>(g: &'a Gen, this: &Ref<npc_debuff_immunity_data::Object>, mut npc: Ref<npc::Object>) {
+    if (this.immune_to_whips.get() || this.immune_to_all_buffs_that_are_not_whips.get()) {
+        {
+            let mut i: i32 = 1i32;
+            while (i < g.buff_id.count.get()) {
+                let mut flag: bool = unsafe { g.buff_id_sets.is_an_npc_whip_debuff.r() }.at((i) as usize).get();
+                let mut flag2: bool = false;
+                flag2 = (flag2 | (flag && this.immune_to_whips.get()));
+                flag2 = (flag2 | (!flag && this.immune_to_all_buffs_that_are_not_whips.get()));
+                unsafe { npc.buff_immune.r() }.at((i) as usize).set(flag2);
+                i += 1;
+            }
+        }
+    }
+    if !this.specifically_immune_to.get().is_null() {
+        {
+            let mut j: i32 = 0i32;
+            while (j < unsafe { this.specifically_immune_to.r() }.len()) {
+                let mut num: i32 = unsafe { this.specifically_immune_to.r() }.at((j) as usize).get();
+                unsafe { npc.buff_immune.r() }.at((num) as usize).set(true);
+                j += 1;
+            }
+        }
+    }
+}

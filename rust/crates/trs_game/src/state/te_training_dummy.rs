@@ -15,3 +15,11 @@ impl Statics {
         f("Terraria.GameContent.Tile_Entities.TETrainingDummy.playerBoxes", &self.player_boxes);
     }
 }
+
+/// `GameContent.Tile_Entities.TETrainingDummy.ClearBoxes` (TETrainingDummy.cs:36).
+#[inline]
+pub fn clear_boxes<'a>(g: &'a Gen) {
+    g.te_training_dummy.player_boxes.get().clear();
+    g.te_training_dummy.player_box_filled.set(false);
+    g.te_training_dummy.npc_slots_full.set(false);
+}

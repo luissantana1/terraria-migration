@@ -100,7 +100,7 @@ impl HeldTile {
         HeldTile(t.0.map(Into::into))
     }
     #[inline(always)]
-    pub fn tile(self, _: &crate::generated::statics::Gen) -> TileRef<'_> {
+    pub fn tile<G>(self, _: &G) -> TileRef<'_> {
         // SAFETY: tiles are in the grid or in `LooseTiles`; both keep them in place as long as the generator lives. The objects of one generator
         // never meet another one.
         TileRef(self.0.map(|t| unsafe { t.as_ref() }))

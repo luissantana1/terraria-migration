@@ -240,3 +240,819 @@ impl Statics {
         f("Terraria.SceneMetrics.ZoneScanSize", &self.zone_scan_size);
     }
 }
+
+/// `SceneMetrics.AddPlayerEffects` (SceneMetrics.cs:759).
+#[inline]
+pub fn add_player_effects<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>, mut player: Ref<player::Object>) {
+    this.perspective_player.set(player.clone());
+    if (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get() == 148i32) {
+        this.zone_water_candle.set(true);
+    }
+    if (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get() == 3117i32) {
+        this.zone_peace_candle.set(true);
+    }
+    if (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get() == 5322i32) {
+        this.zone_shadow_candle.set(true);
+    }
+    if (player.music_box.get() >= 0i32) {
+        this.active_music_box.set(player.music_box.get());
+    }
+    if player.music_box_silence.get() {
+        this.music_box_silence.set(true);
+    }
+    if player.happy_fun_torch_time.get() {
+        this.in_torch_god_minigame.set(true);
+    }
+}
+
+/// `SceneMetrics.AggregateTileCounts` (SceneMetrics.cs:591).
+pub fn aggregate_tile_counts<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) {
+    let mut num: i32 = (-10i32);
+    if g.main.infected_seed.get() {
+        num = (num * 3i32);
+    }
+    if (unsafe { this.tile_counts.r() }.at((27i32) as usize).get() > 0i32) {
+        this.has_sunflower.set(true);
+    }
+    if (unsafe { this.tile_counts.r() }.at((567i32) as usize).get() > 0i32) {
+        this.has_garden_gnome.set(true);
+    }
+    this.shimmer_tile_count.set(unsafe { this.liquid_counts.r() }.at((3i32) as usize).get());
+    this.honey_block_count.set(unsafe { this.tile_counts.r() }.at((229i32) as usize).get());
+    this.holy_tile_count.set(
+        ((((((((unsafe { this.tile_counts.r() }.at((109i32) as usize).get() + unsafe { this.tile_counts.r() }.at((492i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((110i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((113i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((117i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((116i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((164i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((403i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((402i32) as usize).get()),
+    );
+    this.snow_tile_count.set(
+        ((((((unsafe { this.tile_counts.r() }.at((147i32) as usize).get() + unsafe { this.tile_counts.r() }.at((148i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((161i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((162i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((164i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((163i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((200i32) as usize).get()),
+    );
+    if g.main.remix_world.get() {
+        this.jungle_tile_count.set(
+            ((((unsafe { this.tile_counts.r() }.at((60i32) as usize).get() + unsafe { this.tile_counts.r() }.at((61i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((62i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((74i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((225i32) as usize).get()),
+        );
+        this.evil_tile_count.set(
+            ((((((((((unsafe { this.tile_counts.r() }.at((23i32) as usize).get() + unsafe { this.tile_counts.r() }.at((661i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((24i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((25i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((32i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((112i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((163i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((400i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((398i32) as usize).get())
+                + (unsafe { this.tile_counts.r() }.at((27i32) as usize).get() * num))
+                + unsafe { this.tile_counts.r() }.at((474i32) as usize).get()),
+        );
+        this.blood_tile_count.set(
+            ((((((((((unsafe { this.tile_counts.r() }.at((199i32) as usize).get() + unsafe { this.tile_counts.r() }.at((662i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((201i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((203i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((200i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((401i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((399i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((234i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((352i32) as usize).get())
+                + (unsafe { this.tile_counts.r() }.at((27i32) as usize).get() * num))
+                + unsafe { this.tile_counts.r() }.at((195i32) as usize).get()),
+        );
+    } else {
+        this.jungle_tile_count.set(
+            (((((unsafe { this.tile_counts.r() }.at((60i32) as usize).get() + unsafe { this.tile_counts.r() }.at((61i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((62i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((74i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((226i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((225i32) as usize).get()),
+        );
+        this.evil_tile_count.set(
+            (((((((((unsafe { this.tile_counts.r() }.at((23i32) as usize).get() + unsafe { this.tile_counts.r() }.at((661i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((24i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((25i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((32i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((112i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((163i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((400i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((398i32) as usize).get())
+                + (unsafe { this.tile_counts.r() }.at((27i32) as usize).get() * num)),
+        );
+        this.blood_tile_count.set(
+            (((((((((unsafe { this.tile_counts.r() }.at((199i32) as usize).get() + unsafe { this.tile_counts.r() }.at((662i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((201i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((203i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((200i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((401i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((399i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((234i32) as usize).get())
+                + unsafe { this.tile_counts.r() }.at((352i32) as usize).get())
+                + (unsafe { this.tile_counts.r() }.at((27i32) as usize).get() * num)),
+        );
+    }
+    this.mushroom_tile_count.set(
+        (((unsafe { this.tile_counts.r() }.at((70i32) as usize).get() + unsafe { this.tile_counts.r() }.at((71i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((72i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((528i32) as usize).get()),
+    );
+    this.meteor_tile_count.set(unsafe { this.tile_counts.r() }.at((37i32) as usize).get());
+    this.dungeon_tile_count.set(
+        (((((unsafe { this.tile_counts.r() }.at((41i32) as usize).get() + unsafe { this.tile_counts.r() }.at((43i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((44i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((481i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((482i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((483i32) as usize).get()),
+    );
+    this.sand_tile_count.set(
+        (((((((((((unsafe { this.tile_counts.r() }.at((53i32) as usize).get() + unsafe { this.tile_counts.r() }.at((112i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((116i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((234i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((397i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((398i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((402i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((399i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((396i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((400i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((403i32) as usize).get())
+            + unsafe { this.tile_counts.r() }.at((401i32) as usize).get()),
+    );
+    this.party_monolith_count.set(unsafe { this.tile_counts.r() }.at((455i32) as usize).get());
+    this.graveyard_tile_count.set(unsafe { this.tile_counts.r() }.at((85i32) as usize).get());
+    this.graveyard_tile_count.set((this.graveyard_tile_count.get() - (unsafe { this.tile_counts.r() }.at((27i32) as usize).get() / 2i32)));
+    if (unsafe { this.tile_counts.r() }.at((27i32) as usize).get() > 0i32) {
+        this.has_sunflower.set(true);
+    }
+    if (this.graveyard_tile_count.get() > g.scene_metrics.graveyard_tile_min.get()) {
+        this.has_sunflower.set(false);
+    }
+    if (this.graveyard_tile_count.get() < 0i32) {
+        this.graveyard_tile_count.set(0i32);
+    }
+    if (this.holy_tile_count.get() < 0i32) {
+        this.holy_tile_count.set(0i32);
+    }
+    if (this.evil_tile_count.get() < 0i32) {
+        this.evil_tile_count.set(0i32);
+    }
+    if (this.blood_tile_count.get() < 0i32) {
+        this.blood_tile_count.set(0i32);
+    }
+    let mut holy_tile_count: i32 = this.holy_tile_count.get();
+    this.holy_tile_count.set((this.holy_tile_count.get() - this.evil_tile_count.get()));
+    this.holy_tile_count.set((this.holy_tile_count.get() - this.blood_tile_count.get()));
+    this.evil_tile_count.set((this.evil_tile_count.get() - holy_tile_count));
+    this.blood_tile_count.set((this.blood_tile_count.get() - holy_tile_count));
+    if (this.holy_tile_count.get() < 0i32) {
+        this.holy_tile_count.set(0i32);
+    }
+    if (this.evil_tile_count.get() < 0i32) {
+        this.evil_tile_count.set(0i32);
+    }
+    if (this.blood_tile_count.get() < 0i32) {
+        this.blood_tile_count.set(0i32);
+    }
+    this.desert_sand_tile_count.set(math::max_i32(0i32, (this.sand_tile_count.get() - this.ocean_sand_tile_count.get())));
+}
+
+/// `SceneMetrics.CalculateZones` (SceneMetrics.cs:673).
+pub fn calculate_zones<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) {
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_point(g, this.tile_center.get());
+    this.behind_backwall.set(((tile_safely.wall.get() as i32) > 0i32));
+    this.zone_sky_height.set(((this.tile_center.get().y as f64) <= (g.main.world_surface.get() * 0.3499999940395355f64)));
+    this.zone_overworld_height.set(
+        (((this.tile_center.get().y as f64) <= g.main.world_surface.get())
+            && ((this.tile_center.get().y as f64) > (g.main.world_surface.get() * 0.3499999940395355f64))),
+    );
+    this.below_surface.set(((this.tile_center.get().y as f64) > g.main.world_surface.get()));
+    this.zone_dirt_layer_height
+        .set((((this.tile_center.get().y as f64) <= g.main.rock_layer.get()) && ((this.tile_center.get().y as f64) > g.main.world_surface.get())));
+    this.zone_rock_layer_height
+        .set(((this.tile_center.get().y <= main::get_underworld_layer(g)) && ((this.tile_center.get().y as f64) > g.main.rock_layer.get())));
+    this.zone_underworld_height.set((this.tile_center.get().y > main::get_underworld_layer(g)));
+    this.zone_corrupt.set(scene_metrics::get_enough_tiles_for_corruption(g, this));
+    this.zone_crimson.set(scene_metrics::get_enough_tiles_for_crimson(g, this));
+    this.zone_hallow.set(scene_metrics::get_enough_tiles_for_hallow(g, this));
+    this.zone_jungle.set((scene_metrics::get_enough_tiles_for_jungle(g, this) && !this.zone_underworld_height.get()));
+    this.zone_snow.set(scene_metrics::get_enough_tiles_for_snow(g, this));
+    this.zone_desert.set(scene_metrics::get_enough_tiles_for_desert(g, this));
+    this.zone_glowshroom.set(scene_metrics::get_enough_tiles_for_glowing_mushroom(g, this));
+    this.zone_meteor.set(scene_metrics::get_enough_tiles_for_meteor(g, this));
+    this.zone_graveyard.set(scene_metrics::get_enough_tiles_for_graveyard(g, this));
+    let mut num: f64 = g.main.world_surface.get();
+    if (g.main.drunk_world.get() || !main::get_is_there_a_world_surface(g)) {
+        num = math::max_f64(num, ((g.main.dungeon_y.get() + 40i32) as f64));
+    }
+    this.zone_dungeon.set(
+        ((scene_metrics::get_enough_tiles_for_dungeon(g, this) && ((this.tile_center.get().y as f64) > num))
+            && unsafe { g.main.wall_dungeon.r() }.at((tile_safely.wall.get() as i32) as usize).get()),
+    );
+    this.zone_lihzhard_temple.set(((tile_safely.wall.get() as i32) == 87i32));
+    this.zone_granite.set((((tile_safely.wall.get() as i32) == 184i32) || ((tile_safely.wall.get() as i32) == 180i32)));
+    this.zone_marble.set((((tile_safely.wall.get() as i32) == 183i32) || ((tile_safely.wall.get() as i32) == 178i32)));
+    this.zone_hive.set((((tile_safely.wall.get() as i32) == 108i32) || ((tile_safely.wall.get() as i32) == 86i32)));
+    this.zone_gem_cave.set((((tile_safely.wall.get() as i32) >= 48i32) && ((tile_safely.wall.get() as i32) <= 53i32)));
+    this.zone_beach.set(world_gen::ocean_depths(g, this.tile_center.get().x, this.tile_center.get().y));
+    this.zone_underground_desert.set(
+        (((this.zone_desert.get() && this.below_surface.get())
+            && ((unsafe { g.wall_id_sets_conversion.sandstone.r() }.at((tile_safely.wall.get() as i32) as usize).get()
+                || unsafe { g.wall_id_sets_conversion.hardened_sand.r() }.at((tile_safely.wall.get() as i32) as usize).get())
+                || ((tile_safely.wall.get() as i32) == 223i32)))
+            && !unsafe { g.main.wall_house.r() }.at((tile_safely.wall.get() as i32) as usize).get()),
+    );
+    this.surface_atmospherics.set(world_gen::is_surface_for_atmospherics(g, this.tile_center.get()));
+    if (g.main.remix_world.get() && this.zone_dungeon.get()) {
+        this.surface_atmospherics.set(false);
+    }
+    this.zone_rain.set((g.main.raining.get() && this.surface_atmospherics.get()));
+    this.zone_sandstorm.set(((this.zone_desert.get() && this.surface_atmospherics.get()) && g.sandstorm.happening.get()));
+    if this.zone_sandstorm.get() {
+        this.zone_rain.set(false);
+    }
+    this.underground_for_shimmering.set(
+        (((this.tile_center.get().y as f64) > (g.main.world_surface.get() + 84.0f64)) && (this.tile_center.get().y < (g.main.max_tiles_y.get() - 396i32))),
+    );
+    this.zone_shimmer.set(((scene_metrics::get_enough_tiles_for_shimmer(g, this) && this.underground_for_shimmering.get()) && !this.zone_dungeon.get()));
+    this.zone_water_candle.set((this.water_candle_count.get() > 0i32));
+    this.zone_peace_candle.set((this.peace_candle_count.get() > 0i32));
+    this.zone_shadow_candle.set((this.shadow_candle_count.get() > 0i32));
+    if ((g.main.dual_dungeons_seed.get() && this.below_surface.get()) && !this.zone_underworld_height.get()) {
+        let mut n_pc_spawning_flags_for_dual_dungeons: npc_spawning_flags_for_dual_dungeons::Struct = Default::default();
+        {
+            let mut i: i32 = 0i32;
+            while ((i < 300i32)
+                && (!npc_spawning_flags_for_dual_dungeons::can_scan(
+                    g,
+                    &mut n_pc_spawning_flags_for_dual_dungeons,
+                    this.tile_center.get().x,
+                    (this.tile_center.get().y + i),
+                ) || !npc_spawning_flags_for_dual_dungeons::scan_zones_for(
+                    g,
+                    &mut n_pc_spawning_flags_for_dual_dungeons,
+                    this.tile_center.get().x,
+                    (this.tile_center.get().y + i),
+                )))
+            {
+                i += 1;
+            }
+        }
+        this.zone_dungeon
+            .set((n_pc_spawning_flags_for_dual_dungeons.zone_dungeon && unsafe { g.main.wall_dungeon.r() }.at((tile_safely.wall.get() as i32) as usize).get()));
+        this.zone_snow.set(n_pc_spawning_flags_for_dual_dungeons.zone_snow);
+        this.zone_glowshroom.set(n_pc_spawning_flags_for_dual_dungeons.zone_glowshroom);
+        this.zone_corrupt.set(n_pc_spawning_flags_for_dual_dungeons.zone_corrupt);
+        this.zone_crimson.set(n_pc_spawning_flags_for_dual_dungeons.zone_crimson);
+        this.zone_jungle.set(n_pc_spawning_flags_for_dual_dungeons.zone_jungle);
+        this.zone_hallow.set(n_pc_spawning_flags_for_dual_dungeons.zone_hallow);
+        this.zone_lihzhard_temple.set(n_pc_spawning_flags_for_dual_dungeons.zone_lihzhard_temple);
+        this.zone_underground_desert.set(
+            ((n_pc_spawning_flags_for_dual_dungeons.zone_underground_desert
+                && ((unsafe { g.wall_id_sets_conversion.sandstone.r() }.at((tile_safely.wall.get() as i32) as usize).get()
+                    || unsafe { g.wall_id_sets_conversion.hardened_sand.r() }.at((tile_safely.wall.get() as i32) as usize).get())
+                    || ((tile_safely.wall.get() as i32) == 223i32)))
+                && !unsafe { g.main.wall_house.r() }.at((tile_safely.wall.get() as i32) as usize).get()),
+        );
+    }
+}
+
+/// `SceneMetrics.get_CloseEnoughToDD2LanePortal` (SceneMetrics.cs:289).
+#[inline]
+pub fn get_close_enough_to_dd2_lane_portal<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return scene_metrics::within_range_of_npc(g, this, 549i32, (g.scene_metrics.npc_event_zone_radius.get() as f64));
+}
+
+/// `SceneMetrics.get_CloseEnoughToNebulaTower` (SceneMetrics.cs:285).
+#[inline]
+pub fn get_close_enough_to_nebula_tower<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return scene_metrics::within_range_of_npc(g, this, 507i32, (g.scene_metrics.npc_event_zone_radius.get() as f64));
+}
+
+/// `SceneMetrics.get_CloseEnoughToSolarTower` (SceneMetrics.cs:281).
+#[inline]
+pub fn get_close_enough_to_solar_tower<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return scene_metrics::within_range_of_npc(g, this, 517i32, (g.scene_metrics.npc_event_zone_radius.get() as f64));
+}
+
+/// `SceneMetrics.get_CloseEnoughToStardustTower` (SceneMetrics.cs:287).
+#[inline]
+pub fn get_close_enough_to_stardust_tower<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return scene_metrics::within_range_of_npc(g, this, 493i32, (g.scene_metrics.npc_event_zone_radius.get() as f64));
+}
+
+/// `SceneMetrics.get_CloseEnoughToVortexTower` (SceneMetrics.cs:283).
+#[inline]
+pub fn get_close_enough_to_vortex_tower<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return scene_metrics::within_range_of_npc(g, this, 422i32, (g.scene_metrics.npc_event_zone_radius.get() as f64));
+}
+
+/// `SceneMetrics.get_DesertTileThreshold` (SceneMetrics.cs:173).
+#[inline]
+pub fn get_desert_tile_threshold<'a>(g: &'a Gen) -> i32 {
+    if g.world_gen_skyblock.low_tiles.get() {
+        return g.scene_metrics.desert_tile_skyblock_threshold.get();
+    }
+    return g.scene_metrics.desert_tile_normal_threshold.get();
+}
+
+/// `SceneMetrics.get_EnoughTilesForCorruption` (SceneMetrics.cs:269).
+#[inline]
+pub fn get_enough_tiles_for_corruption<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.evil_tile_count.get() >= g.scene_metrics.corruption_tile_threshold.get());
+}
+
+/// `SceneMetrics.get_EnoughTilesForCrimson` (SceneMetrics.cs:271).
+#[inline]
+pub fn get_enough_tiles_for_crimson<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.blood_tile_count.get() >= g.scene_metrics.crimson_tile_threshold.get());
+}
+
+/// `SceneMetrics.get_EnoughTilesForDesert` (SceneMetrics.cs:267).
+#[inline]
+pub fn get_enough_tiles_for_desert<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.desert_sand_tile_count.get() >= scene_metrics::get_desert_tile_threshold(g));
+}
+
+/// `SceneMetrics.get_EnoughTilesForDungeon` (SceneMetrics.cs:275).
+#[inline]
+pub fn get_enough_tiles_for_dungeon<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.dungeon_tile_count.get() >= g.scene_metrics.dungeon_tile_threshold.get());
+}
+
+/// `SceneMetrics.get_EnoughTilesForGlowingMushroom` (SceneMetrics.cs:265).
+#[inline]
+pub fn get_enough_tiles_for_glowing_mushroom<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.mushroom_tile_count.get() >= g.scene_metrics.mushroom_tile_threshold.get());
+}
+
+/// `SceneMetrics.get_EnoughTilesForGraveyard` (SceneMetrics.cs:277).
+#[inline]
+pub fn get_enough_tiles_for_graveyard<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.graveyard_tile_count.get() >= g.scene_metrics.graveyard_tile_threshold.get());
+}
+
+/// `SceneMetrics.get_EnoughTilesForHallow` (SceneMetrics.cs:261).
+#[inline]
+pub fn get_enough_tiles_for_hallow<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.holy_tile_count.get() >= g.scene_metrics.hallow_tile_threshold.get());
+}
+
+/// `SceneMetrics.get_EnoughTilesForJungle` (SceneMetrics.cs:259).
+#[inline]
+pub fn get_enough_tiles_for_jungle<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.jungle_tile_count.get() >= g.scene_metrics.jungle_tile_threshold.get());
+}
+
+/// `SceneMetrics.get_EnoughTilesForMeteor` (SceneMetrics.cs:273).
+#[inline]
+pub fn get_enough_tiles_for_meteor<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.meteor_tile_count.get() >= g.scene_metrics.meteor_tile_threshold.get());
+}
+
+/// `SceneMetrics.get_EnoughTilesForShimmer` (SceneMetrics.cs:257).
+#[inline]
+pub fn get_enough_tiles_for_shimmer<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.shimmer_tile_count.get() >= g.scene_metrics.shimmer_tile_threshold.get());
+}
+
+/// `SceneMetrics.get_EnoughTilesForSnow` (SceneMetrics.cs:263).
+#[inline]
+pub fn get_enough_tiles_for_snow<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
+    return (this.snow_tile_count.get() >= scene_metrics::get_snow_tile_threshold(g));
+}
+
+/// `SceneMetrics.get_SnowTileThreshold` (SceneMetrics.cs:161).
+#[inline]
+pub fn get_snow_tile_threshold<'a>(g: &'a Gen) -> i32 {
+    if g.world_gen_skyblock.low_tiles.get() {
+        return g.scene_metrics.snow_tile_skyblock_threshold.get();
+    }
+    return g.scene_metrics.snow_tile_normal_threshold.get();
+}
+
+/// `SceneMetrics.IsValidForOreFinder` (SceneMetrics.cs:900).
+#[inline]
+pub fn is_valid_for_ore_finder<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
+    if ((t.type_.get() as i32) == 227i32) {
+        if ((t.frame_x.get() as i32) >= 272i32) {
+            return ((t.frame_x.get() as i32) <= 374i32);
+        }
+        return false;
+    }
+    if ((t.type_.get() as i32) == 129i32) {
+        return ((t.frame_x.get() as i32) >= 324i32);
+    }
+    return true;
+}
+
+/// `SceneMetrics.Reset` (SceneMetrics.cs:793).
+pub fn reset<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) {
+    this.last_scan_time.set(4294967295u32);
+    this.tile_counts.get().clear_range(0i32, unsafe { this.tile_counts.r() }.len());
+    this.liquid_counts.get().clear_range(0i32, unsafe { this.liquid_counts.r() }.len());
+    this.closest_npc_position.get().clear_range(0i32, unsafe { this.closest_npc_position.r() }.len());
+    this.sand_tile_count.set(0i32);
+    this.evil_tile_count.set(0i32);
+    this.blood_tile_count.set(0i32);
+    this.graveyard_tile_count.set(0i32);
+    this.desert_sand_tile_count.set(0i32);
+    this.mushroom_tile_count.set(0i32);
+    this.snow_tile_count.set(0i32);
+    this.holy_tile_count.set(0i32);
+    this.honey_block_count.set(0i32);
+    this.shimmer_tile_count.set(0i32);
+    this.meteor_tile_count.set(0i32);
+    this.jungle_tile_count.set(0i32);
+    this.dungeon_tile_count.set(0i32);
+    this.ocean_sand_tile_count.set(0i32);
+    this.has_campfire.set(false);
+    this.has_sunflower.set(false);
+    this.has_garden_gnome.set(false);
+    this.has_star_in_bottle.set(false);
+    this.has_heart_lantern.set(false);
+    this.has_clock.set(false);
+    this.has_cat_bast.set(false);
+    this.active_music_box.set((-1i32));
+    this.music_box_silence.set(false);
+    this.water_candle_count.set(0i32);
+    this.peace_candle_count.set(0i32);
+    this.shadow_candle_count.set(0i32);
+    this.active_fountain_color.set((-1i32));
+    this.active_monolith_type.set((-1i32));
+    this.party_monolith_count.set(0i32);
+    this.blood_moon_monolith.set(false);
+    this.moon_lord_monolith.set(false);
+    this.echo_monolith.set(false);
+    this.shimmer_monolith_state.set(0i32);
+    this.crt_monolith.set(false);
+    this.retro_monolith.set(false);
+    this.noir_monolith.set(false);
+    this.radio_thing_monolith.set(false);
+    this.behind_backwall.set(false);
+    this.below_surface.set(false);
+    this.zone_sky_height.set(false);
+    this.zone_overworld_height.set(false);
+    this.zone_dirt_layer_height.set(false);
+    this.zone_rock_layer_height.set(false);
+    this.zone_underworld_height.set(false);
+    this.zone_corrupt.set(false);
+    this.zone_crimson.set(false);
+    this.zone_hallow.set(false);
+    this.zone_jungle.set(false);
+    this.zone_snow.set(false);
+    this.zone_desert.set(false);
+    this.zone_glowshroom.set(false);
+    this.zone_meteor.set(false);
+    this.zone_graveyard.set(false);
+    this.zone_dungeon.set(false);
+    this.zone_lihzhard_temple.set(false);
+    this.zone_granite.set(false);
+    this.zone_marble.set(false);
+    this.zone_hive.set(false);
+    this.zone_gem_cave.set(false);
+    this.zone_beach.set(false);
+    this.zone_underground_desert.set(false);
+    this.surface_atmospherics.set(false);
+    this.zone_rain.set(false);
+    this.zone_sandstorm.set(false);
+    this.underground_for_shimmering.set(false);
+    this.zone_shimmer.set(false);
+    this.zone_water_candle.set(false);
+    this.zone_peace_candle.set(false);
+    this.zone_shadow_candle.set(false);
+    this.in_torch_god_minigame.set(false);
+    this.npc_banner_buff.get().clear_range(0i32, unsafe { this.npc_banner_buff.r() }.len());
+    this.has_banner.set(false);
+    this.can_play_credits_roll.set(false);
+    this.best_ore_type.set((-1i32));
+    this.best_ore_position.set(Default::default());
+    this.best_ore_dist_sq.set(2147483647i32);
+    this.town_npc_count.set(0i32);
+    this.perspective_player.set(g.scene_metrics.dummy_player.get());
+}
+
+/// `SceneMetrics.Scan` (SceneMetrics.cs:332).
+#[inline]
+pub fn scan<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>, mut settings: scene_metrics_scan_settings::Struct) {
+    if ((this.last_scan_time.get() != main::get_game_update_count2(g))
+        || !Vector2::op_equality(this.center.get(), settings.biome_scan_center_position_in_world))
+    {
+        scene_metrics::reset(g, this);
+        this.last_scan_time.set(main::get_game_update_count2(g));
+        this.center.set(settings.biome_scan_center_position_in_world);
+        this.tile_center.set(utils::clamped_in_world(g, utils::to_tile_coordinates_vector2(g, this.center.get()), 0i32));
+        scene_metrics::scan_tiles(g, this);
+        if settings.visual_scan_area.is_some() {
+            scene_metrics::scan_on_screen_tiles(g, this, settings.visual_scan_area.expect("InvalidOperationException"));
+        }
+        if settings.scan_npc_positions {
+            scene_metrics::scan_npc_positions(g, this);
+        }
+        scene_metrics::aggregate_tile_counts(g, this);
+        scene_metrics::calculate_zones(g, this);
+        if !settings.perspective_player.is_null() {
+            scene_metrics::add_player_effects(g, this, settings.perspective_player.clone());
+        }
+        this.can_play_credits_roll.set((this.active_music_box.get() == 85i32));
+    }
+}
+
+/// `SceneMetrics.ScanNPCPositions` (SceneMetrics.cs:739).
+#[inline]
+pub fn scan_npc_positions<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if n_pc.active.get() {
+                let mut vector: Vector2 = unsafe { this.closest_npc_position.r() }.at((n_pc.type_.get()) as usize).get();
+                if (Vector2::op_equality(vector, Vector2::zero())
+                    || (Vector2::distance_squared_vector2_vector2(this.center.get(), npc::entity_get_center(g, &n_pc))
+                        < Vector2::distance_squared_vector2_vector2(this.center.get(), vector)))
+                {
+                    this.closest_npc_position.get().at((n_pc.type_.get()) as usize).set(npc::entity_get_center(g, &n_pc));
+                }
+                if (n_pc.town_npc.get()
+                    && utils::centered_rectangle_vector2_vector2(g, this.center.get(), g.scene_metrics.town_npc_rect_size.get())
+                        .contains_point(utils::to_point_vector2(g, npc::entity_get_center(g, &n_pc))))
+                {
+                    this.town_npc_count.set(this.town_npc_count.get() + 1);
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `SceneMetrics.ScanOnScreenTiles` (SceneMetrics.cs:458).
+pub fn scan_on_screen_tiles<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>, mut visual_scan_area: Rectangle) {
+    visual_scan_area = world_utils::clamp_to_world(g, visual_scan_area, 0i32);
+    {
+        let mut i: i32 = visual_scan_area.left();
+        while (i < visual_scan_area.right()) {
+            {
+                let mut j: i32 = visual_scan_area.top();
+                while (j < visual_scan_area.bottom()) {
+                    'c2: {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if (tile.is_null() || !tile::active(g, tile)) {
+                            break 'c2;
+                        }
+                        if ((tile.type_.get() as i32) == 104i32) {
+                            this.has_clock.set(true);
+                        }
+                        match tile.type_.get() {
+                            139u16 => {
+                                if ((tile.frame_x.get() as i32) >= 36i32) {
+                                    let mut num: i32 = ((tile.frame_y.get() as i32) / 36i32);
+                                    if (num == 100i32) {
+                                        this.music_box_silence.set(true);
+                                    } else {
+                                        this.active_music_box.set(num);
+                                    }
+                                }
+                            }
+                            207u16 => {
+                                if ((tile.frame_y.get() as i32) >= 72i32) {
+                                    match ((tile.frame_x.get() as i32) / 36i32) {
+                                        0i32 => {
+                                            this.active_fountain_color.set(0i32);
+                                        }
+                                        1i32 => {
+                                            this.active_fountain_color.set(12i32);
+                                        }
+                                        2i32 => {
+                                            this.active_fountain_color.set(3i32);
+                                        }
+                                        3i32 => {
+                                            this.active_fountain_color.set(5i32);
+                                        }
+                                        4i32 => {
+                                            this.active_fountain_color.set(2i32);
+                                        }
+                                        5i32 => {
+                                            this.active_fountain_color.set(10i32);
+                                        }
+                                        6i32 => {
+                                            this.active_fountain_color.set(4i32);
+                                        }
+                                        7i32 => {
+                                            this.active_fountain_color.set(9i32);
+                                        }
+                                        8i32 => {
+                                            this.active_fountain_color.set(8i32);
+                                        }
+                                        9i32 => {
+                                            this.active_fountain_color.set(6i32);
+                                        }
+                                        _ => {
+                                            this.active_fountain_color.set((-1i32));
+                                        }
+                                    }
+                                }
+                            }
+                            410u16 => {
+                                if ((tile.frame_y.get() as i32) >= 56i32) {
+                                    let mut active_monolith_type: i32 = ((tile.frame_x.get() as i32) / 36i32);
+                                    this.active_monolith_type.set(active_monolith_type);
+                                }
+                            }
+                            509u16 => {
+                                if ((tile.frame_y.get() as i32) >= 56i32) {
+                                    this.active_monolith_type.set(4i32);
+                                }
+                            }
+                            480u16 => {
+                                if ((tile.frame_y.get() as i32) >= 54i32) {
+                                    this.blood_moon_monolith.set(true);
+                                }
+                            }
+                            657u16 => {
+                                if ((tile.frame_y.get() as i32) >= 54i32) {
+                                    this.echo_monolith.set(true);
+                                }
+                            }
+                            658u16 => {
+                                let mut shimmer_monolith_state: i32 = ((tile.frame_y.get() as i32) / 54i32);
+                                this.shimmer_monolith_state.set(shimmer_monolith_state);
+                            }
+                            720u16 => {
+                                if ((tile.frame_y.get() as i32) >= 54i32) {
+                                    this.crt_monolith.set(true);
+                                }
+                            }
+                            721u16 => {
+                                if ((tile.frame_y.get() as i32) >= 54i32) {
+                                    this.retro_monolith.set(true);
+                                }
+                            }
+                            725u16 => {
+                                if ((tile.frame_y.get() as i32) >= 54i32) {
+                                    this.noir_monolith.set(true);
+                                }
+                            }
+                            733u16 => {
+                                if ((tile.frame_y.get() as i32) >= 54i32) {
+                                    this.radio_thing_monolith.set(true);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `SceneMetrics.ScanTiles` (SceneMetrics.cs:359).
+pub fn scan_tiles<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) {
+    let mut tile_rectangle: Rectangle = utils::centered_rectangle_point_point(g, this.tile_center.get(), g.scene_metrics.zone_scan_size.get());
+    tile_rectangle = world_utils::clamp_to_world(g, tile_rectangle, 0i32);
+    {
+        let mut i: i32 = tile_rectangle.left();
+        while (i < tile_rectangle.right()) {
+            {
+                let mut j: i32 = tile_rectangle.top();
+                while (j < tile_rectangle.bottom()) {
+                    'c2: {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if tile.is_null() {
+                            break 'c2;
+                        }
+                        if !tile::active(g, tile) {
+                            if ((tile.liquid.get() as i32) > 0i32) {
+                                {
+                                    let v_ = &unsafe { this.liquid_counts.r() }.at((tile::liquid_type(g, tile) as i32) as usize);
+                                    let mut t_ = v_.get();
+                                    t_ += 1;
+                                    v_.set(t_);
+                                }
+                            }
+                            break 'c2;
+                        }
+                        {
+                            let v_ = &unsafe { this.tile_counts.r() }.at((tile.type_.get() as i32) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.tile_id_sets.is_desert_biome_sand.r() }.at((tile.type_.get() as i32) as usize).get() && world_gen::ocean_depths(g, i, j))
+                        {
+                            this.ocean_sand_tile_count.set(this.ocean_sand_tile_count.get() + 1);
+                        }
+                        if (unsafe { g.tile_id_sets.campfires.r() }.at((tile.type_.get() as i32) as usize).get() && ((tile.frame_y.get() as i32) < 36i32)) {
+                            this.has_campfire.set(true);
+                        }
+                        if (((tile.type_.get() as i32) == 49i32) && ((tile.frame_x.get() as i32) < 18i32)) {
+                            this.water_candle_count.set(this.water_candle_count.get() + 1);
+                        }
+                        if (((tile.type_.get() as i32) == 372i32) && ((tile.frame_x.get() as i32) < 18i32)) {
+                            this.peace_candle_count.set(this.peace_candle_count.get() + 1);
+                        }
+                        if (((tile.type_.get() as i32) == 646i32) && ((tile.frame_x.get() as i32) < 18i32)) {
+                            this.shadow_candle_count.set(this.shadow_candle_count.get() + 1);
+                        }
+                        if (((tile.type_.get() as i32) == 405i32) && ((tile.frame_x.get() as i32) < 54i32)) {
+                            this.has_campfire.set(true);
+                        }
+                        if (((tile.type_.get() as i32) == 506i32) && ((tile.frame_x.get() as i32) < 72i32)) {
+                            this.has_cat_bast.set(true);
+                        }
+                        if ((((tile.type_.get() as i32) == 42i32) && ((tile.frame_y.get() as i32) >= 324i32)) && ((tile.frame_y.get() as i32) <= 358i32)) {
+                            this.has_heart_lantern.set(true);
+                        }
+                        if ((((tile.type_.get() as i32) == 42i32) && ((tile.frame_y.get() as i32) >= 252i32)) && ((tile.frame_y.get() as i32) <= 286i32)) {
+                            this.has_star_in_bottle.set(true);
+                        }
+                        if ((tile.type_.get() as i32) == 91i32) {
+                            let mut num: i32 = ((tile.frame_x.get() as i32) / 18i32);
+                            {
+                                let mut num2: i16 = tile.frame_y.get();
+                                while ((num2 as i32) >= 54i32) {
+                                    num = (num + 111i32);
+                                    num2 = (((num2 as i32) - 54i32) as i16);
+                                }
+                            }
+                            let mut flag: bool = false;
+                            if (((((tile.frame_x.get() as i32) < 396i32) && ((tile.frame_y.get() as i32) < 54i32)) || (num == 311i32)) || (num == 312i32)) {
+                                flag = true;
+                            }
+                            if !flag {
+                                let mut num3: i32 = (((tile.frame_x.get() as i32) / 18i32) - 21i32);
+                                {
+                                    let mut num4: i32 = (tile.frame_y.get() as i32);
+                                    while (num4 >= 54i32) {
+                                        num3 = (num3 + 90i32);
+                                        num3 = (num3 + 21i32);
+                                        num4 = (num4 - 54i32);
+                                    }
+                                }
+                                if (num >= 311i32) {
+                                    num3 -= 1;
+                                }
+                                if (num >= 312i32) {
+                                    num3 -= 1;
+                                }
+                                let mut num5: i32 = banner_system::banner_to_item(g, num3);
+                                if ({
+                                    let k_ = num5;
+                                    k_ >= 0 && k_ < g.item_id_sets.banner_strength.get().len()
+                                } && unsafe { g.item_id_sets.banner_strength.r() }.at((num5) as usize).get().enabled)
+                                {
+                                    unsafe { this.npc_banner_buff.r() }.at((num3) as usize).set(true);
+                                    this.has_banner.set(true);
+                                }
+                            }
+                        }
+                        scene_metrics::update_ore_finder(g, this, Point::new(i, j), tile);
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `SceneMetrics.UpdateOreFinder` (SceneMetrics.cs:879).
+#[inline]
+pub fn update_ore_finder<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>, mut pos: Point, mut tile: TileRef<'a>) {
+    let mut num: i32 = (unsafe { g.main.tile_ore_finder_priority.r() }.at((tile.type_.get() as i32) as usize).get() as i32);
+    if (num <= 0i32) {
+        return;
+    }
+    let mut num2: i32 = (if (this.best_ore_type.get() < 0i32) {
+        (-1i32)
+    } else {
+        (unsafe { g.main.tile_ore_finder_priority.r() }.at((this.best_ore_type.get()) as usize).get() as i32)
+    });
+    if ((num >= num2) && scene_metrics::is_valid_for_ore_finder(g, tile)) {
+        let mut point: Point = Point::new((pos.x - this.tile_center.get().x), (pos.y - this.tile_center.get().y));
+        let mut num3: i32 = ((point.x * point.x) + (point.y * point.y));
+        if ((num != num2) || (num3 < this.best_ore_dist_sq.get())) {
+            this.best_ore_type.set((tile.type_.get() as i32));
+            this.best_ore_position.set(pos);
+            this.best_ore_dist_sq.set(num3);
+        }
+    }
+}
+
+/// `SceneMetrics.WithinRangeOfNPC` (SceneMetrics.cs:917).
+#[inline]
+pub fn within_range_of_npc<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>, mut type_: i32, mut range: f64) -> bool {
+    let mut vector: Vector2 = unsafe { this.closest_npc_position.r() }.at((type_) as usize).get();
+    if Vector2::op_inequality(vector, Vector2::zero()) {
+        return ((Vector2::distance_squared_vector2_vector2(this.center.get(), vector) as f64) <= (range * range));
+    }
+    return false;
+}

@@ -1,8 +1,12 @@
+Terraria.Achievements.Achievement.Description	outside: Terraria.Localization.LocalizedText
+Terraria.Achievements.Achievement.FriendlyName	outside: Terraria.Localization.LocalizedText
 Terraria.Achievements.Achievement.OnCompleted	an event
+Terraria.Achievements.Achievement._tracker	the type Terraria.Achievements.IAchievementTracker
 Terraria.Achievements.AchievementCondition.OnComplete	an event
 Terraria.Achievements.AchievementCondition._tracker	the type Terraria.Achievements.IAchievementTracker
 Terraria.Achievements.AchievementManager.OnAchievementCompleted	an event
 Terraria.Achievements.AchievementManager._ioLock	outside: object
+Terraria.Achievements.AchievementManager._serializerSettings	the type Newtonsoft.Json.JsonSerializerSettings
 Terraria.Chest._particlePool	outside: Terraria.Graphics.Renderers.ParticlePool<Terraria.Graphics.Renderers.RoomCheckParticle>
 Terraria.DataStructures.ActiveSections.SectionActivated	an event
 Terraria.DataStructures.ArmorSetBonus.Description	outside: Terraria.Localization.LocalizedText
@@ -10,10 +14,6 @@ Terraria.DataStructures.ArmorSetBonus.Effect	a delegate
 Terraria.DataStructures.ArmorSetBonus.ItemSetBonusDecidedBy	outside: Terraria.Localization.LocalizedText[]
 Terraria.DataStructures.ArmorSetBonus.ItemSetBonusEquipped	outside: Terraria.Localization.LocalizedText
 Terraria.DataStructures.ArmorSetBonus.ItemSetBonusGeneral	outside: Terraria.Localization.LocalizedText
-Terraria.DataStructures.BufferPool.bufferLock	outside: object
-Terraria.DataStructures.CachedBuffer.Reader	outside: System.IO.BinaryReader
-Terraria.DataStructures.CachedBuffer.Writer	outside: System.IO.BinaryWriter
-Terraria.DataStructures.CachedBuffer._memoryStream	outside: System.IO.MemoryStream
 Terraria.DataStructures.PlacementHook.Empty	a delegate
 Terraria.DataStructures.RichRoomCheckFeedback._particlePool	outside: Terraria.Graphics.Renderers.ParticlePool<Terraria.Graphics.Renderers.RoomCheckParticle>
 Terraria.DataStructures.SettingsForCharacterPreview.CustomAnimation	a delegate
@@ -343,8 +343,7 @@ Terraria.Server.Game.Exiting	an event
 Terraria.Utils._floodFillBitset	outside: Terraria.Utilities.BitSet2D
 Terraria.Utils._substitutionRegex	the type System.Text.RegularExpressions.Regex
 Terraria.Utils.charLengths	outside: System.Collections.Generic.Dictionary<ReLogic.Graphics.DynamicSpriteFont, float[]>
-Terraria.Wiring._wireDirectionList	the type Terraria.DataStructures.DoubleStack<byte>
-Terraria.Wiring._wireList	the type Terraria.DataStructures.DoubleStack<Terraria.DataStructures.Point16>
+Terraria.WorldGen+CheckTreeSettings.IsGroundValid	a delegate
 Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Amber	a delegate
 Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Amethyst	a delegate
 Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Diamond	a delegate

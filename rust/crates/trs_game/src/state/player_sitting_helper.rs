@@ -10,3 +10,17 @@ pub struct Struct {
     pub sitting_index: i32,
 }
 trs_worldgen::struct_val!(Struct { is_sitting = "isSitting", details = "details", offset_for_seat = "offsetForSeat", sitting_index = "sittingIndex" });
+
+/// `GameContent.PlayerSittingHelper.SitUp` (PlayerSittingHelper.cs:89).
+#[inline]
+pub fn sit_up<'a>(g: &'a Gen, this: &mut player_sitting_helper::Struct, mut player: Ref<player::Object>, mut multiplayer_broadcast: bool) {
+    if this.is_sitting {
+        this.is_sitting = false;
+        this.offset_for_seat = Vector2::zero();
+        this.sitting_index = (-1i32);
+        this.details = Default::default();
+        if (multiplayer_broadcast && (g.main.my_player.get() == player.who_am_i.get())) {
+            crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+}

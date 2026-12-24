@@ -4,6 +4,8 @@
 out Terraria.Net.
 out Terraria.Netplay
 out Terraria.NetMessage
+out Terraria.Chat.
+out Terraria.DataStructures.BufferPool
 out Terraria.MessageBuffer
 out Terraria.RemoteClient
 out Terraria.RemoteServer
@@ -12,6 +14,8 @@ out Terraria.Social.
 out Terraria.Graphics.
 out Terraria.UI.
 out Terraria.GameContent.UI.
+# The Grand Design's mode, set by the player's message.
+in Terraria.GameContent.UI.WiresUI.Settings
 out Terraria.GameContent.Drawing.
 out Terraria.GameContent.Skies.
 out Terraria.GameContent.Shaders.

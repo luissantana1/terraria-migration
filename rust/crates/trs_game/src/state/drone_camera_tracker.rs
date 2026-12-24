@@ -13,3 +13,19 @@ impl trs_worldgen::check::Fields for Object {
         f("_trackedProjectile", &self.tracked_projectile);
     }
 }
+
+/// `DataStructures.DroneCameraTracker.TryTracking` (DroneCameraTracker.cs:23).
+#[inline]
+pub fn try_tracking<'a>(g: &'a Gen, this: &Ref<drone_camera_tracker::Object>, camera_position: &mut Vector2) -> bool {
+    (*camera_position) = Default::default();
+    if ((((this.tracked_projectile.get().is_null() || !this.tracked_projectile.get().active.get())
+        || (this.tracked_projectile.get().type_.get() != this.last_tracked_type.get()))
+        || (this.tracked_projectile.get().owner.get() != g.main.my_player.get()))
+        || !main::get_local_player(g).remote_vision_for_drone.get())
+    {
+        this.tracked_projectile.set(Default::default());
+        return false;
+    }
+    (*camera_position) = projectile::entity_get_center(g, &this.tracked_projectile.get());
+    return true;
+}

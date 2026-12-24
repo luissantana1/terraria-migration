@@ -80,3 +80,27 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// `Achievements.AchievementCondition.Complete` (AchievementCondition.cs:37).
+#[inline]
+pub fn complete<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>) {
+    if !this.is_completed.get() {
+        this.is_completed.set(true);
+        cut::<()>("not translated: AchievementCondition.cs:42 `OnComplete`: the expression (EventReference)");
+    }
+}
+
+/// The virtual `Achievements.AchievementCondition.Complete`.
+pub fn v_complete<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>) {
+    match this.kind.get() {
+        achievement_condition::KIND_CUSTOM_FLAG_CONDITION => achievement_condition::complete(g, this),
+        achievement_condition::KIND_CUSTOM_FLOAT_CONDITION => custom_float_condition::complete(g, this),
+        achievement_condition::KIND_CUSTOM_INT_CONDITION => custom_int_condition::complete(g, this),
+        achievement_condition::KIND_ITEM_CRAFT_CONDITION => achievement_condition::complete(g, this),
+        achievement_condition::KIND_ITEM_PICKUP_CONDITION => achievement_condition::complete(g, this),
+        achievement_condition::KIND_NPC_KILLED_CONDITION => achievement_condition::complete(g, this),
+        achievement_condition::KIND_PROGRESSION_EVENT_CONDITION => achievement_condition::complete(g, this),
+        achievement_condition::KIND_TILE_DESTROYED_CONDITION => achievement_condition::complete(g, this),
+        _ => cut("AchievementCondition.Complete of a class the generator does not make"),
+    }
+}

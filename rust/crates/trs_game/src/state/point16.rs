@@ -21,3 +21,14 @@ impl Statics {
         f("Terraria.DataStructures.Point16.Zero", &self.zero);
     }
 }
+
+/// `DataStructures.Point16..ctor` (Point16.cs:21).
+#[inline]
+pub fn new_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> point16::Struct {
+    let mut this = Struct::default();
+
+    this.x = (x as i16);
+    this.y = (y as i16);
+
+    this
+}

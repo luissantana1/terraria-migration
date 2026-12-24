@@ -28,3 +28,30 @@ impl Statics {
         f("Terraria.HitTile.rand", &self.rand);
     }
 }
+
+/// `HitTile..ctor` (HitTile.cs:113).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<hit_tile::Object> {
+    let this_ = Ref::new(hit_tile::Object::default());
+    let this = &this_;
+
+    g.hit_tile.rand.set(Ref::new(crate::given::clock_random()));
+    this.data.set(Arr::<hit_tile_hit_tile_object::Struct>::new(501i32));
+    this.order.set(Arr::<i32>::new(501i32));
+    {
+        let mut i: i32 = 0i32;
+        while (i <= 500i32) {
+            {
+                let v_ = &unsafe { this.data.r() }.at((i) as usize);
+                let mut t_ = v_.get();
+                hit_tile_hit_tile_object::clear(g, &mut t_);
+                v_.set(t_);
+            };
+            unsafe { this.order.r() }.at((i) as usize).set(i);
+            i += 1;
+        }
+    }
+    this.buffer_location.set(0i32);
+
+    this_.clone()
+}

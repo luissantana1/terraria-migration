@@ -50,3 +50,178 @@ impl Statics {
         f("Terraria.Chest.dresserTypeToIcon", &self.dresser_type_to_icon);
     }
 }
+
+/// `Chest.CanDestroyChest` (Chest.cs:603).
+#[inline]
+pub fn can_destroy_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    let mut value: Ref<chest::Object> = Default::default();
+    if !g.chest.chests_by_coords.get().try_get_value(&Point::new(x, y), &mut value) {
+        return true;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < value.max_items.get()) {
+            if ((!unsafe { value.item.r() }.at((i) as usize).get().is_null() && (unsafe { value.item.r() }.at((i) as usize).get().type_.get() > 0i32))
+                && (unsafe { value.item.r() }.at((i) as usize).get().stack.get() > 0i32))
+            {
+                return false;
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
+/// `Chest.CreateBank` (Chest.cs:136).
+#[inline]
+pub fn create_bank<'a>(g: &'a Gen, mut index: i32) -> Ref<chest::Object> {
+    return chest::new(g, index, 0i32, 0i32, true, 40i32);
+}
+
+/// `Chest.DestroyChest` (Chest.cs:619).
+#[inline]
+pub fn destroy_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    let mut value: Ref<chest::Object> = Default::default();
+    if !g.chest.chests_by_coords.get().try_get_value(&Point::new(x, y), &mut value) {
+        return true;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < value.max_items.get()) {
+            if ((!unsafe { value.item.r() }.at((i) as usize).get().is_null() && (unsafe { value.item.r() }.at((i) as usize).get().type_.get() > 0i32))
+                && (unsafe { value.item.r() }.at((i) as usize).get().stack.get() > 0i32))
+            {
+                return false;
+            }
+            i += 1;
+        }
+    }
+    let mut num: i32 = value.index.get();
+    chest::remove_chest(g, num);
+    if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() == num) {
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.set((-1i32));
+    }
+    return true;
+}
+
+/// `Chest.FillWithEmptyInstances` (Chest.cs:151).
+#[inline]
+pub fn fill_with_empty_instances<'a>(g: &'a Gen, this: &Ref<chest::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.max_items.get()) {
+            this.item.get().at((i) as usize).set(item::new(g));
+            i += 1;
+        }
+    }
+    this.items_got_set.set(true);
+}
+
+/// `Chest.FindChest` (Chest.cs:507).
+#[inline]
+pub fn find_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> i32 {
+    let mut value: Ref<chest::Object> = Default::default();
+    if g.chest.chests_by_coords.get().try_get_value(&Point::new(x, y), &mut value) {
+        return value.index.get();
+    }
+    return (-1i32);
+}
+
+/// `Chest.IsLocked` (Chest.cs:290).
+#[inline]
+pub fn is_locked_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    return chest::is_locked_tile(g, g.grid.at(x, y));
+}
+
+/// `Chest.IsLocked` (Chest.cs:295).
+#[inline]
+pub fn is_locked_tile<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
+    if t.is_null() {
+        return true;
+    }
+    if (((t.type_.get() as i32) == 21i32)
+        && ((((((((t.frame_x.get() as i32) >= 72i32) && ((t.frame_x.get() as i32) <= 106i32))
+            || (((t.frame_x.get() as i32) >= 144i32) && ((t.frame_x.get() as i32) <= 178i32)))
+            || (((t.frame_x.get() as i32) >= 828i32) && ((t.frame_x.get() as i32) <= 1006i32)))
+            || (((t.frame_x.get() as i32) >= 1296i32) && ((t.frame_x.get() as i32) <= 1330i32)))
+            || (((t.frame_x.get() as i32) >= 1368i32) && ((t.frame_x.get() as i32) <= 1402i32)))
+            || (((t.frame_x.get() as i32) >= 1440i32) && ((t.frame_x.get() as i32) <= 1474i32))))
+    {
+        return true;
+    }
+    if ((t.type_.get() as i32) == 467i32) {
+        return (((t.frame_x.get() as i32) / 36i32) == 13i32);
+    }
+    return false;
+}
+
+/// `Chest..ctor` (Chest.cs:185).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut index: i32, mut x: i32, mut y: i32, mut bank: bool, mut max_items: i32) -> Ref<chest::Object> {
+    let this_ = Ref::new(chest::Object::default());
+    let this = &this_;
+
+    this.max_items.set(max_items);
+    this.item.set(Arr::<Ref<item::Object>>::new(max_items));
+    this.index.set(index);
+    this.x.set(x);
+    this.y.set(y);
+    this.bank_chest.set(bank);
+    this.name.set(Str::new(""));
+
+    this_.clone()
+}
+
+/// `Chest.RemoveChest` (Chest.cs:126).
+#[inline]
+pub fn remove_chest<'a>(g: &'a Gen, mut chest_index: i32) {
+    let mut chest: Ref<chest::Object> = unsafe { g.main.chest.r() }.at((chest_index) as usize).get();
+    if !chest.is_null() {
+        g.chest.chests_by_coords.get().remove(&Point::new(chest.x.get(), chest.y.get()));
+    }
+    unsafe { g.main.chest.r() }.at((chest_index) as usize).set(Default::default());
+}
+
+/// `Chest.UsingChest` (Chest.cs:492).
+#[inline]
+pub fn using_chest<'a>(g: &'a Gen, mut i: i32) -> i32 {
+    if !unsafe { g.main.chest.r() }.at((i) as usize).get().is_null() {
+        {
+            let mut j: i32 = 0i32;
+            while (j < 255i32) {
+                if (unsafe { g.main.player.r() }.at((j) as usize).get().active.get() && (unsafe { g.main.player.r() }.at((j) as usize).get().chest.get() == i))
+                {
+                    return j;
+                }
+                j += 1;
+            }
+        }
+    }
+    return (-1i32);
+}
+
+/// `Chest.VisualizeChestTransfer` (Chest.cs:312).
+#[inline]
+pub fn visualize_chest_transfer<'a>(
+    g: &'a Gen,
+    mut position: Vector2,
+    mut chest_position: Vector2,
+    mut item_type: i32,
+    mut settings: chest_item_transfer_visualization_settings::Struct,
+) {
+    let mut bits_byte: bits_byte::Struct = bits_byte::new(
+        g,
+        settings.randomize_start_position,
+        settings.randomize_end_position,
+        settings.transition_in,
+        settings.fullbright,
+        false,
+        false,
+        false,
+        false,
+    );
+    {
+        let n1_: u8 = 24u8;
+        crate::given::note(g, "GameContent.Drawing.ParticleOrchestrator.BroadcastOrRequestParticleSpawn", &[n1_ as f64]);
+    };
+}

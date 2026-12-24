@@ -11,3 +11,32 @@ impl Statics {
         f("Terraria.GameContent.Tile_Entities.TEKiteAnchor._myEntityID", &self.my_entity_id);
     }
 }
+
+/// `GameContent.Tile_Entities.TEKiteAnchor.GenerateInstance` (TEKiteAnchor.cs:31).
+#[inline]
+pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
+    return te_kite_anchor::new(g);
+}
+
+/// `GameContent.Tile_Entities.TEKiteAnchor.Kill` (TEKiteAnchor.cs:36).
+#[inline]
+pub fn kill<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    tile_entity::kill(g, x, y, (g.te_kite_anchor.my_entity_id.get() as i32));
+}
+
+/// `GameContent.Tile_Entities.TEKiteAnchor..ctor` (TEKiteAnchor.cs:11).
+pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    this.type_.set(g.te_kite_anchor.my_entity_id.get());
+}
+
+/// `GameContent.Tile_Entities.TEKiteAnchor..ctor` (TEKiteAnchor.cs:11).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(tile_entity::Object::default());
+        o_.kind.set(tile_entity::KIND_TE_KITE_ANCHOR);
+        o_
+    };
+    init(g, &o_);
+    o_
+}

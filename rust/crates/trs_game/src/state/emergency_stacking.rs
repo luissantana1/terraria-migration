@@ -27,3 +27,336 @@ impl Statics {
         f("Terraria.GameContent.EmergencyStacking.stackableItemsScratch", &self.stackable_items_scratch);
     }
 }
+
+/// `GameContent.EmergencyStacking.AddToOrderedList` (EmergencyStacking.cs:405).
+#[inline]
+pub fn add_to_ordered_list<'a>(g: &'a Gen, mut list: List<emergency_stacking_transfer::Struct>, mut limit: i32, mut item: emergency_stacking_transfer::Struct) {
+    let mut i: i32 = Default::default();
+    {
+        i = 0i32;
+        while ((i < list.count()) && (emergency_stacking_transfer::compare_to(g, &mut item, list.get(i)) >= 0i32)) {
+            i += 1;
+        }
+    }
+    if (i != limit) {
+        if (list.count() == limit) {
+            list.remove_at((list.count() - 1i32));
+        }
+        list.insert(i, item.clone());
+    }
+}
+
+/// `GameContent.EmergencyStacking.AnyContains` (EmergencyStacking.cs:421).
+#[inline]
+pub fn any_contains<'a>(g: &'a Gen, mut rects: List<Rectangle>, mut point: Point) -> bool {
+    {
+        let s1_ = rects.clone();
+        for i1_ in 0..s1_.count() {
+            let mut rect: Rectangle = s1_.get(i1_);
+            if rect.contains_point(point) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/// `GameContent.EmergencyStacking.ClearPendingTransfersInvolving` (EmergencyStacking.cs:210).
+#[inline]
+pub fn clear_pending_transfers_involving<'a>(g: &'a Gen, mut item: Ref<world_item::Object>) {
+    if (unsafe { g.emergency_stacking.pending_transfers.r() }.count() != 0i32) {
+        ();
+        {
+            let q1_ = g.emergency_stacking.pending_transfers.get();
+            let f1_: Fun<dyn for<'x> Fn(&'x Gen, emergency_stacking_transfer::Struct) -> bool> = {
+                let item = item.clone();
+                Fun::Known(Rc::new(move |g: &Gen, mut t: emergency_stacking_transfer::Struct| -> bool {
+                    return (t.src.same(&item.clone()) || t.dst.same(&item.clone()));
+                }))
+            };
+            q1_.remove_all(|x_| f1_.f()(g, x_))
+        };
+    }
+}
+
+/// `GameContent.EmergencyStacking.DistanceBetween` (EmergencyStacking.cs:433).
+#[inline]
+pub fn distance_between<'a>(g: &'a Gen, mut a: Ref<world_item::Object>, mut b: Ref<world_item::Object>) -> i32 {
+    let mut vector: Vector2 = Vector2::op_subtraction(a.position.get(), b.position.get());
+    return (math::abs_i32(i32_f64((vector.x as f64))) + math::abs_i32(i32_f64((vector.y as f64))));
+}
+
+/// `GameContent.EmergencyStacking.DoTransfer` (EmergencyStacking.cs:366).
+#[inline]
+pub fn do_transfer<'a>(g: &'a Gen, mut t: emergency_stacking_transfer::Struct) {
+    let mut src: Ref<world_item::Object> = t.src.clone();
+    let mut dst: Ref<world_item::Object> = t.dst.clone();
+    ();
+    if !emergency_stacking_transfer::get_has_ownership(g, &mut t) {
+        return;
+    }
+    let mut num_to_transfer: i32 = emergency_stacking_transfer::get_num_to_transfer(g, &mut t);
+    if (num_to_transfer != 0i32) {
+        world_item::set_stack(g, &src, (world_item::get_stack(g, &src) - num_to_transfer));
+        world_item::set_stack(g, &dst, (world_item::get_stack(g, &dst) + num_to_transfer));
+        if (world_item::get_stack(g, &src) <= 0i32) {
+            world_item::turn_to_air(g, &src);
+        }
+        if (world_item::get_stack(g, &dst) == world_item::get_max_stack(g, &dst)) {
+            emergency_stacking::on_reaching_max_stack(g, dst.clone());
+        }
+        {
+            world_item::sync_item(g, &dst);
+            world_item::sync_item(g, &src);
+        }
+    }
+}
+
+/// `GameContent.EmergencyStacking.EmergencyStackItemsToMakeSpace` (EmergencyStacking.cs:219).
+#[inline]
+pub fn emergency_stack_items_to_make_space<'a>(g: &'a Gen, free_slot: &mut i32) -> bool {
+    let mut limit: i32 =
+        math::max_i32(g.emergency_stacking.items_to_stack_each_time.get(), (unsafe { g.emergency_stacking.pending_transfers.r() }.count() + 1i32));
+    ();
+    g.emergency_stacking.pending_transfers.get().clear();
+    emergency_stacking::find_best_transfers(g, emergency_stacking::memo_stackable_items(g), g.emergency_stacking.pending_transfers.get(), limit);
+    emergency_stacking::process_pending_transfers_ref_i32(g, &mut (*free_slot));
+    emergency_stacking::request_ownership_release_for_pending_transfers(g);
+    return ((*free_slot) < 400i32);
+}
+
+/// `GameContent.EmergencyStacking.FindBestTransfers` (EmergencyStacking.cs:317).
+pub fn find_best_transfers<'a>(
+    g: &'a Gen,
+    mut stackable_items: Arr<emergency_stacking_stackable_item::Struct>,
+    mut transfers: List<emergency_stacking_transfer::Struct>,
+    mut limit: i32,
+) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < stackable_items.len()) {
+            'c1: {
+                let mut stackable_item: emergency_stacking_stackable_item::Struct = stackable_items.at((i) as usize).get();
+                if (stackable_item.type_ == 0i32) {
+                    break 'c1;
+                }
+                let mut transfer: emergency_stacking_transfer::Struct = {
+                    let mut o_ = emergency_stacking_transfer::Struct::default();
+                    o_.distance_order = 2147483647i32;
+                    o_
+                };
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < stackable_items.len()) {
+                        'c2: {
+                            let mut other: emergency_stacking_stackable_item::Struct = stackable_items.at((j) as usize).get();
+                            if ((((stackable_item.type_ != other.type_) || stackable_item.item.same(&other.item.clone()))
+                                || emergency_stacking_stackable_item::is_preferred_destination(g, &mut stackable_item, other.clone()))
+                                || !item::can_stack(g, stackable_item.item.inner.get(), other.item.inner.get()))
+                            {
+                                break 'c2;
+                            }
+                            let mut num: i32 = emergency_stacking::distance_between(g, stackable_item.item.clone(), other.item.clone());
+                            if (num <= g.emergency_stacking.max_transfer_distance.get()) {
+                                let mut obj: Ref<emergency_stacking_group::Object> =
+                                    emergency_stacking::get_group_lookup2(g).at((stackable_item.type_) as usize).get();
+                                let mut transfer2: emergency_stacking_transfer::Struct = {
+                                    let mut o_ = emergency_stacking_transfer::Struct::default();
+                                    o_.src = stackable_item.item.clone();
+                                    o_.dst = other.item.clone();
+                                    o_.distance_order = (num / obj.distance_step_size.get());
+                                    o_.preservation_order = obj.stacking_priority.get();
+                                    o_.distance = num;
+                                    o_
+                                };
+                                if stackable_item.is_on_screen {
+                                    transfer2.distance_order = (transfer2.distance_order + g.emergency_stacking.on_screen_distance_priority_penalty.get());
+                                }
+                                if (emergency_stacking_transfer::compare_to(g, &mut transfer2, transfer.clone()) < 0i32) {
+                                    transfer = transfer2.clone();
+                                }
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                if !transfer.src.is_null() {
+                    emergency_stacking::add_to_ordered_list(g, transfers.clone(), limit, transfer.clone());
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.EmergencyStacking.get_GroupLookup` (EmergencyStacking.cs:183).
+#[inline]
+pub fn get_group_lookup2<'a>(g: &'a Gen) -> Arr<Ref<emergency_stacking_group::Object>> {
+    if !g.emergency_stacking.group_lookup.get().is_null() {
+        return g.emergency_stacking.group_lookup.get();
+    }
+    let mut count: i32 = unsafe { g.emergency_stacking.preservation_order.r() }.count();
+    {
+        let s1_ = g.emergency_stacking.preservation_order.get();
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<emergency_stacking_group::Object> = s1_.get(i1_);
+            item.stacking_priority.set({
+                let o_ = count;
+                count = o_ - 1;
+                o_
+            });
+        }
+    }
+    cut::<()>("not translated: EmergencyStacking.cs:194 `Enumerable.Range(0, ItemID.Count)`: the query Range/v (Invocation)");
+    return g.emergency_stacking.group_lookup.get();
+}
+
+/// `GameContent.EmergencyStacking.GetPlayerViewRects` (EmergencyStacking.cs:302).
+#[inline]
+pub fn get_player_view_rects<'a>(g: &'a Gen) -> List<Rectangle> {
+    let mut list: List<Rectangle> = g.emergency_stacking.player_view_rects_scratch.get();
+    list.clear();
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((i) as usize).get();
+            if player.active.get() {
+                list.add(utils::centered_rectangle_point_point(
+                    g,
+                    utils::to_point_vector2(g, player::entity_get_center(g, &player)),
+                    g.emergency_stacking.player_view_rect_size.get(),
+                ));
+            }
+            i += 1;
+        }
+    }
+    return list.clone();
+}
+
+/// `GameContent.EmergencyStacking.HasPendingTransferInvolving` (EmergencyStacking.cs:200).
+#[inline]
+pub fn has_pending_transfer_involving<'a>(g: &'a Gen, mut item: Ref<world_item::Object>) -> bool {
+    if (unsafe { g.emergency_stacking.pending_transfers.r() }.count() == 0i32) {
+        return false;
+    }
+    ();
+    return {
+        let q1_ = g.emergency_stacking.pending_transfers.get();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, emergency_stacking_transfer::Struct) -> bool> = {
+            let item = item.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut t: emergency_stacking_transfer::Struct| -> bool {
+                return (t.src.same(&item.clone()) || t.dst.same(&item.clone()));
+            }))
+        };
+        q1_.any_where(|x_| f1_.f()(g, x_))
+    };
+}
+
+/// `GameContent.EmergencyStacking.MemoStackableItems` (EmergencyStacking.cs:279).
+#[inline]
+pub fn memo_stackable_items<'a>(g: &'a Gen) -> Arr<emergency_stacking_stackable_item::Struct> {
+    let mut player_view_rects: List<Rectangle> = emergency_stacking::get_player_view_rects(g);
+    let mut array: Arr<emergency_stacking_stackable_item::Struct> = g.emergency_stacking.stackable_items_scratch.get();
+    array.clear_range(0i32, array.len());
+    {
+        let mut i: i32 = 0i32;
+        while (i < 400i32) {
+            let mut world_item: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((i) as usize).get();
+            ();
+            if (((!world_item::get_is_air(g, &world_item) && (world_item::get_stack(g, &world_item) < world_item::get_max_stack(g, &world_item)))
+                && (world_item.shimmer_time.get() == 0.0f32))
+                && (unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((i) as usize).get() == 0i32))
+            {
+                array.at((i) as usize).set({
+                    let mut o_ = emergency_stacking_stackable_item::Struct::default();
+                    o_.type_ = world_item::get_type(g, &world_item);
+                    o_.age = world_item.time_since_item_spawned.get();
+                    o_.is_on_screen = emergency_stacking::any_contains(
+                        g,
+                        player_view_rects.clone(),
+                        utils::to_point_vector2(g, world_item::entity_get_center(g, &world_item)),
+                    );
+                    o_.item = world_item.clone();
+                    o_
+                });
+            }
+            i += 1;
+        }
+    }
+    return array.clone();
+}
+
+/// `GameContent.EmergencyStacking.OnReachingMaxStack` (EmergencyStacking.cs:439).
+#[inline]
+pub fn on_reaching_max_stack<'a>(g: &'a Gen, mut item: Ref<world_item::Object>) {
+    match world_item::get_type(g, &item) {
+        71i32 => {
+            crate::given::item_set_defaults(g, &item.inner.get(), 72i32, Default::default());
+        }
+        72i32 => {
+            crate::given::item_set_defaults(g, &item.inner.get(), 73i32, Default::default());
+        }
+        73i32 => {
+            crate::given::item_set_defaults(g, &item.inner.get(), 74i32, Default::default());
+        }
+        _ => {}
+    }
+}
+
+/// `GameContent.EmergencyStacking.ProcessPendingTransfers` (EmergencyStacking.cs:238).
+#[inline]
+pub fn process_pending_transfers_ref_i32<'a>(g: &'a Gen, free_slot: &mut i32) {
+    (*free_slot) = 400i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.emergency_stacking.pending_transfers.r() }.count()) {
+            emergency_stacking::update_destination_from_previous_transfers(g, g.emergency_stacking.pending_transfers.get(), i);
+            let mut t: emergency_stacking_transfer::Struct = unsafe { g.emergency_stacking.pending_transfers.r() }.get(i);
+            emergency_stacking::do_transfer(g, t.clone());
+            if world_item::get_is_air(g, &t.src) {
+                (*free_slot) = math::min_i32((*free_slot), t.src.who_am_i.get());
+            }
+            i += 1;
+        }
+    }
+    {
+        let q2_ = g.emergency_stacking.pending_transfers.get();
+        let f2_: Fun<dyn for<'x> Fn(&'x Gen, emergency_stacking_transfer::Struct) -> bool> = {
+            Fun::Known(Rc::new(move |g: &Gen, mut transfer: emergency_stacking_transfer::Struct| -> bool {
+                return (emergency_stacking_transfer::get_num_to_transfer(g, &mut transfer) == 0i32);
+            }))
+        };
+        q2_.remove_all(|x_| f2_.f()(g, x_))
+    };
+}
+
+/// `GameContent.EmergencyStacking.RequestOwnershipReleaseForPendingTransfers` (EmergencyStacking.cs:396).
+#[inline]
+pub fn request_ownership_release_for_pending_transfers<'a>(g: &'a Gen) {
+    {
+        let s1_ = g.emergency_stacking.pending_transfers.get();
+        for i1_ in 0..s1_.count() {
+            let mut pending_transfer: emergency_stacking_transfer::Struct = s1_.get(i1_);
+            world_item::find_owner(g, &pending_transfer.src, true);
+            world_item::find_owner(g, &pending_transfer.dst, true);
+        }
+    }
+}
+
+/// `GameContent.EmergencyStacking.UpdateDestinationFromPreviousTransfers` (EmergencyStacking.cs:259).
+#[inline]
+pub fn update_destination_from_previous_transfers<'a>(g: &'a Gen, mut transfers: List<emergency_stacking_transfer::Struct>, mut i: i32) {
+    let mut value: emergency_stacking_transfer::Struct = transfers.get(i);
+    let mut dst: Ref<world_item::Object> = value.dst.clone();
+    let mut num: i32 = (i - 1i32);
+    while (world_item::get_is_air(g, &dst) && (num >= 0i32)) {
+        if transfers.get(num).src.same(&dst.clone()) {
+            dst = transfers.get(num).dst.clone();
+        }
+        num -= 1;
+    }
+    if !dst.same(&value.dst.clone()) {
+        value.dst = dst.clone();
+        transfers.set(i, value.clone());
+    }
+}

@@ -8,3 +8,14 @@ pub struct Struct {
     pub happiness_report: Str,
 }
 trs_worldgen::struct_val!(Struct { price_adjustment = "PriceAdjustment", happiness_report = "HappinessReport" });
+
+/// `ShoppingSettings.get_NotInShop` (ShoppingSettings.cs:9).
+#[inline]
+pub fn get_not_in_shop<'a>(g: &'a Gen) -> shopping_settings::Struct {
+    return {
+        let mut o_ = shopping_settings::Struct::default();
+        o_.price_adjustment = 1.0f32;
+        o_.happiness_report = Str::new("");
+        o_
+    };
+}

@@ -17,3 +17,39 @@ impl trs_worldgen::check::Fields for Object {
         f("_SelectedBinding", &self.selected_binding);
     }
 }
+
+/// `Player+SelectionRadial..ctor` (Player.cs:584).
+pub fn new<'a>(g: &'a Gen, mut mode: i32) -> Ref<player_selection_radial::Object> {
+    let this_ = {
+        let o_ = Ref::new(player_selection_radial::Object::default());
+        o_.selected_binding.set((-1i32));
+        o_
+    };
+    let this = &this_;
+
+    this.mode.set(mode);
+    let mut radial_count: i32 = 0i32;
+    match mode {
+        0i32 => {
+            radial_count = 4i32;
+        }
+        1i32 => {
+            radial_count = 10i32;
+        }
+        2i32 => {
+            radial_count = 4i32;
+        }
+        _ => {}
+    }
+    this.radial_count.set(radial_count);
+    this.bindings.set(Arr::<i32>::new(this.radial_count.get()));
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.radial_count.get()) {
+            unsafe { this.bindings.r() }.at((i) as usize).set((-1i32));
+            i += 1;
+        }
+    }
+
+    this_.clone()
+}

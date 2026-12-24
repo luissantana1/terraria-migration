@@ -19,3 +19,26 @@ impl Statics {
         f("Terraria.LiquidBuffer.numLiquidBuffer", &self.num_liquid_buffer);
     }
 }
+
+/// `LiquidBuffer.AddBuffer` (LiquidBuffer.cs:11).
+#[inline]
+pub fn add_buffer<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    if ((g.liquid_buffer.num_liquid_buffer.get() < (g.liquid.max_liquid_buffer.get() - 2i32)) && !tile::checking_liquid(g, g.grid.at(x, y))) {
+        tile::checking_liquid_bool(g, g.grid.at(x, y), true);
+        {
+            let v_ = &unsafe { g.main.liquid_buffer.r() }.at((g.liquid_buffer.num_liquid_buffer.get()) as usize);
+            let w_ = x;
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &unsafe { g.main.liquid_buffer.r() }.at((g.liquid_buffer.num_liquid_buffer.get()) as usize);
+            let w_ = y;
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        g.liquid_buffer.num_liquid_buffer.set(g.liquid_buffer.num_liquid_buffer.get() + 1);
+    }
+}

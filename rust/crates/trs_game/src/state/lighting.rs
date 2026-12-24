@@ -15,3 +15,21 @@ impl Statics {
         f("Terraria.Lighting.OffScreenTiles", &self.off_screen_tiles);
     }
 }
+
+/// `Lighting.Clear` (Lighting.cs:179).
+#[inline]
+pub fn clear<'a>(g: &'a Gen) {
+    cut::<()>("Graphics.Light.ILightingEngine.Clear");
+}
+
+/// `Lighting.get_Mode` (Lighting.cs:31).
+#[inline]
+pub fn get_mode2<'a>(g: &'a Gen) -> i32 {
+    return g.lighting.mode.get();
+}
+
+/// `Lighting.get_UsingNewLighting` (Lighting.cs:75).
+#[inline]
+pub fn get_using_new_lighting<'a>(g: &'a Gen) -> bool {
+    return (lighting::get_mode2(g) == 3i32);
+}

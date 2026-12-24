@@ -29,6 +29,8 @@ pub struct Statics {
     pub snowball_cannon_cool_down: Var<i32>,
     pub teleport: Var<Arr<Vector2>>,
     pub to_process: Var<Map<point16::Struct, u8>>,
+    pub wire_direction_list: Var<DoubleStack<u8>>,
+    pub wire_list: Var<DoubleStack<point16::Struct>>,
     pub wire_skip: Var<Map<point16::Struct, bool>>,
 }
 impl Statics {
@@ -58,6 +60,4366 @@ impl Statics {
         f("Terraria.Wiring.snowballCannonCoolDown", &self.snowball_cannon_cool_down);
         f("Terraria.Wiring._teleport", &self.teleport);
         f("Terraria.Wiring._toProcess", &self.to_process);
+        f("Terraria.Wiring._wireDirectionList", &self.wire_direction_list);
+        f("Terraria.Wiring._wireList", &self.wire_list);
         f("Terraria.Wiring._wireSkip", &self.wire_skip);
+    }
+}
+
+/// `Wiring.Actuate` (Wiring.cs:389).
+#[inline]
+pub fn actuate<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
+    let mut tile: TileRef<'a> = g.grid.at(i, j);
+    if !tile::actuator(g, tile) {
+        return false;
+    }
+    if tile::in_active(g, tile) {
+        wiring::re_active(g, i, j);
+    } else {
+        wiring::de_active(g, i, j);
+    }
+    return true;
+}
+
+/// `Wiring.ActuateForced` (Wiring.cs:407).
+#[inline]
+pub fn actuate_forced<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    if tile::in_active(g, g.grid.at(i, j)) {
+        wiring::re_active(g, i, j);
+    } else {
+        wiring::de_active(g, i, j);
+    }
+}
+
+/// `Wiring.CheckLogicGate` (Wiring.cs:720).
+pub fn check_logic_gate<'a>(g: &'a Gen, mut lamp_x: i32, mut lamp_y: i32) {
+    if !world_gen::in_world_i32_i32_i32(g, lamp_x, lamp_y, 1i32) {
+        return;
+    }
+    {
+        let mut i: i32 = lamp_y;
+        'l1: while (i < g.main.max_tiles_y.get()) {
+            let mut tile: TileRef<'a> = g.grid.at(lamp_x, i);
+            if !tile::active(g, tile) {
+                break 'l1;
+            }
+            if ((tile.type_.get() as i32) == 420i32) {
+                let mut value: bool = Default::default();
+                g.wiring.gates_done.get().try_get_value(&point16::new_i32_i32(g, lamp_x, i), &mut value);
+                let mut num: i32 = ((tile.frame_y.get() as i32) / 18i32);
+                let mut flag: bool = ((tile.frame_x.get() as i32) == 18i32);
+                let mut flag2: bool = ((tile.frame_x.get() as i32) == 36i32);
+                if (num < 0i32) {
+                    break 'l1;
+                }
+                let mut num2: i32 = 0i32;
+                let mut num3: i32 = 0i32;
+                let mut flag3: bool = false;
+                {
+                    let mut num4: i32 = (i - 1i32);
+                    'l2: while (num4 > 0i32) {
+                        let mut tile2: TileRef<'a> = g.grid.at(lamp_x, num4);
+                        if (!tile::active(g, tile2) || ((tile2.type_.get() as i32) != 419i32)) {
+                            break 'l2;
+                        }
+                        if ((tile2.frame_x.get() as i32) == 36i32) {
+                            flag3 = true;
+                            break 'l2;
+                        }
+                        num2 += 1;
+                        num3 = (num3 + utils::to_int(g, ((tile2.frame_x.get() as i32) == 18i32)));
+                        num4 -= 1;
+                    }
+                }
+                let mut flag4: bool = false;
+                match num {
+                    0i32 => {
+                        flag4 = (num2 == num3);
+                    }
+                    2i32 => {
+                        flag4 = (num2 != num3);
+                    }
+                    1i32 => {
+                        flag4 = (num3 > 0i32);
+                    }
+                    3i32 => {
+                        flag4 = (num3 == 0i32);
+                    }
+                    4i32 => {
+                        flag4 = (num3 == 1i32);
+                    }
+                    5i32 => {
+                        flag4 = (num3 != 1i32);
+                    }
+                    _ => {
+                        return;
+                    }
+                }
+                let mut flag5: bool = (!flag3 & flag2);
+                let mut flag6: bool = false;
+                if (flag3 && ((framing::get_tile_safely_i32_i32(g, lamp_x, lamp_y).frame_x.get() as i32) == 36i32)) {
+                    flag6 = true;
+                }
+                if !(((flag4 != flag) | flag5) | flag6) {
+                    break 'l1;
+                }
+                let _ = (((tile.frame_x.get() as i32) % 18i32) / 18i32);
+                tile.frame_x.set(((18i32 * utils::to_int(g, flag4)) as i16));
+                if flag3 {
+                    tile.frame_x.set(36i16);
+                }
+                wiring::skip_wire_i32_i32(g, lamp_x, i);
+                world_gen::square_tile_frame(g, lamp_x, i, true);
+                net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), lamp_x, i, 0u8);
+                let mut flag7: bool = (!flag3 | flag6);
+                if flag6 {
+                    if ((num3 == 0i32) || (num2 == 0i32)) {
+                        flag7 = false;
+                    }
+                    flag7 = (g.rand().next_i32(num2) < num3);
+                }
+                if flag5 {
+                    flag7 = false;
+                }
+                if flag7 {
+                    if !value {
+                        g.wiring.gates_next.get().enqueue(point16::new_i32_i32(g, lamp_x, i));
+                        break 'l1;
+                    }
+                    let mut position: Vector2 = Vector2::op_subtraction(
+                        Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((lamp_x as f32), (i as f32)), 16.0f32),
+                        Vector2::new_f32(10.0f32),
+                    );
+                    utils::poof_of_smoke(g, position);
+                    crate::sync::send_data(
+                        g,
+                        106i32,
+                        (-1i32),
+                        (-1i32),
+                        Default::default(),
+                        i32_f64((position.x as f64)),
+                        position.y,
+                        0.0f32,
+                        0.0f32,
+                        0i32,
+                        0i32,
+                        0i32,
+                    );
+                }
+                break 'l1;
+            }
+            if ((tile.type_.get() as i32) != 419i32) {
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Wiring.CheckMech` (Wiring.cs:455).
+#[inline]
+pub fn check_mech<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut time: i32) -> bool {
+    {
+        let mut k: i32 = 0i32;
+        while (k < g.wiring.num_mechs.get()) {
+            if ((unsafe { g.wiring.mech_x.r() }.at((k) as usize).get() == i) && (unsafe { g.wiring.mech_y.r() }.at((k) as usize).get() == j)) {
+                return false;
+            }
+            k += 1;
+        }
+    }
+    if (g.wiring.num_mechs.get() < 999i32) {
+        unsafe { g.wiring.mech_x.r() }.at((g.wiring.num_mechs.get()) as usize).set(i);
+        unsafe { g.wiring.mech_y.r() }.at((g.wiring.num_mechs.get()) as usize).set(j);
+        unsafe { g.wiring.mech_time.r() }.at((g.wiring.num_mechs.get()) as usize).set(time);
+        g.wiring.num_mechs.set(g.wiring.num_mechs.get() + 1);
+        return true;
+    }
+    return false;
+}
+
+/// `Wiring.ClearAll` (Wiring.cs:125).
+#[inline]
+pub fn clear_all<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 20i32) {
+            unsafe { g.wiring.in_pump_x.r() }.at((i) as usize).set(0i32);
+            unsafe { g.wiring.in_pump_y.r() }.at((i) as usize).set(0i32);
+            unsafe { g.wiring.out_pump_x.r() }.at((i) as usize).set(0i32);
+            unsafe { g.wiring.out_pump_y.r() }.at((i) as usize).set(0i32);
+            i += 1;
+        }
+    }
+    g.wiring.num_in_pump.set(0i32);
+    g.wiring.num_out_pump.set(0i32);
+    {
+        let mut j: i32 = 0i32;
+        while (j < 1000i32) {
+            unsafe { g.wiring.mech_time.r() }.at((j) as usize).set(0i32);
+            unsafe { g.wiring.mech_x.r() }.at((j) as usize).set(0i32);
+            unsafe { g.wiring.mech_y.r() }.at((j) as usize).set(0i32);
+            j += 1;
+        }
+    }
+    g.wiring.num_mechs.set(0i32);
+}
+
+/// `Wiring.DeActive` (Wiring.cs:3278).
+#[inline]
+pub fn de_active<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    if (!tile::active(g, g.grid.at(i, j))
+        || ((((g.grid.at(i, j).type_.get() as i32) == 226i32) && ((j as f64) > g.main.world_surface.get())) && !g.npc.downed_plant_boss.get()))
+    {
+        return;
+    }
+    let mut flag: bool = (unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get()
+        && !unsafe { g.tile_id_sets.not_really_solid.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get());
+    match g.grid.at(i, j).type_.get() {
+        314u16 | 379u16 | 386u16 | 387u16 | 388u16 | 389u16 | 476u16 => {
+            flag = false;
+        }
+        _ => {}
+    }
+    if (flag
+        && (!tile::active(g, g.grid.at(i, (j - 1i32)))
+            || (!unsafe { g.tile_id_sets.prevents_actuation_under.r() }.at((g.grid.at(i, (j - 1i32)).type_.get() as i32) as usize).get()
+                && world_gen::can_kill_tile_i32_i32(g, i, j))))
+    {
+        tile::in_active_bool(g, g.grid.at(i, j), true);
+        world_gen::square_tile_frame(g, i, j, false);
+        {
+            net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+        }
+    }
+}
+
+/// `Wiring.ExplodeMine` (Wiring.cs:3157).
+#[inline]
+pub fn explode_mine<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    {
+        world_gen::kill_tile(g, i, j, false, false, true);
+        net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+        projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+            g,
+            wiring::get_projectile_source(g, i, j),
+            (((i * 16i32) + 8i32) as f32),
+            (((j * 16i32) + 8i32) as f32),
+            0.0f32,
+            0.0f32,
+            164i32,
+            250i32,
+            10.0f32,
+            g.main.my_player.get(),
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            Default::default(),
+        );
+    }
+}
+
+/// `Wiring.Extractinator` (Wiring.cs:2633).
+pub fn extractinator<'a>(g: &'a Gen, mut source_x: i32, mut source_y: i32) {
+    let mut tile: TileRef<'a> = g.grid.at(source_x, source_y);
+    let mut num: i32 = source_x;
+    let mut num2: i32 = source_y;
+    num = (num - (((tile.frame_x.get() as i32) % 54i32) / 18i32));
+    num2 = (num2 - (((tile.frame_y.get() as i32) % 54i32) / 18i32));
+    let mut time: i32 = 60i32;
+    let mut chest_index: i32 = Default::default();
+    if ((!wiring::check_mech(g, num, num2, time) || !wiring::try_find_chest_for_extractinator(g, num, num2, &mut chest_index))
+        || (chest::using_chest(g, chest_index) != (-1i32)))
+    {
+        return;
+    }
+    let mut type_: i32 = (tile.type_.get() as i32);
+    let mut item: Arr<Ref<item::Object>> = unsafe { g.main.chest.r() }.at((chest_index) as usize).get().item.get();
+    {
+        let mut num3: i32 = (unsafe { g.main.chest.r() }.at((chest_index) as usize).get().max_items.get() - 1i32);
+        'l1: while (num3 >= 0i32) {
+            let mut item2: Ref<item::Object> = item.at((num3) as usize).get();
+            if !item::get_is_air(g, &item2) {
+                let mut item_type: i32 = Default::default();
+                let mut stack: i32 = Default::default();
+                extractinator_helper::roll_extractinator_drop(
+                    g,
+                    unsafe { g.item_id_sets.extractinator_mode.r() }.at((item2.type_.get()) as usize).get(),
+                    type_,
+                    &mut item_type,
+                    &mut stack,
+                );
+                if (item_type > 0i32) {
+                    if ({
+                        let v_ = &item2.stack;
+                        let mut t_ = v_.get();
+                        let o_ = t_;
+                        t_ = o_ - 1;
+                        v_.set(t_);
+                        o_ - 1
+                    } <= 0i32)
+                    {
+                        item::turn_to_air(g, &item2);
+                    }
+                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                        g,
+                        Source("EntitySource_Wiring"),
+                        (num * 16i32),
+                        (num2 * 16i32),
+                        32i32,
+                        32i32,
+                        item_type,
+                        stack,
+                        false,
+                        (-1i32),
+                        0i32,
+                        Default::default(),
+                        Default::default(),
+                    );
+                    break 'l1;
+                }
+            }
+            num3 -= 1;
+        }
+    }
+}
+
+/// `Wiring.GetItemSource` (Wiring.cs:991).
+#[inline]
+pub fn get_item_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_tile_y: i32) -> Source {
+    return Source("EntitySource_Wiring");
+}
+
+/// `Wiring.GetNPCSource` (Wiring.cs:986).
+#[inline]
+pub fn get_npc_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_tile_y: i32) -> Source {
+    return Source("EntitySource_Wiring");
+}
+
+/// `Wiring.GetProjectileSource` (Wiring.cs:981).
+#[inline]
+pub fn get_projectile_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_tile_y: i32) -> Source {
+    return Source("EntitySource_Wiring");
+}
+
+/// `Wiring.GeyserTrap` (Wiring.cs:3167).
+#[inline]
+pub fn geyser_trap<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    let mut tile: TileRef<'a> = g.grid.at(i, j);
+    if ((tile.type_.get() as i32) != 443i32) {
+        return;
+    }
+    let mut num: i32 = ((tile.frame_x.get() as i32) / 36i32);
+    let mut num2: i32 = (i - (((tile.frame_x.get() as i32) - (num * 36i32)) / 18i32));
+    if wiring::check_mech(g, num2, j, 200i32) {
+        let mut zero: Vector2 = Vector2::zero();
+        let mut zero2: Vector2 = Vector2::zero();
+        let mut num3: i32 = 654i32;
+        let mut damage: i32 = 20i32;
+        if (num < 2i32) {
+            zero = Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32(((num2 + 1i32) as f32), (j as f32)), 16.0f32);
+            zero2 = Vector2::new_f32_f32(0.0f32, (-8.0f32));
+        } else {
+            zero = Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32(((num2 + 1i32) as f32), ((j + 1i32) as f32)), 16.0f32);
+            zero2 = Vector2::new_f32_f32(0.0f32, 8.0f32);
+        }
+        if (num3 != 0i32) {
+            projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                g,
+                wiring::get_projectile_source(g, num2, j),
+                (i32_f64((zero.x as f64)) as f32),
+                (i32_f64((zero.y as f64)) as f32),
+                zero2.x,
+                zero2.y,
+                num3,
+                damage,
+                2.0f32,
+                g.main.my_player.get(),
+                0.0f32,
+                0.0f32,
+                0.0f32,
+                Default::default(),
+            );
+        }
+    }
+}
+
+/// `Wiring.HitSwitch` (Wiring.cs:259).
+pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    if (!world_gen::in_world_i32_i32_i32(g, i, j, 0i32) || g.grid.at(i, j).is_null()) {
+        return;
+    }
+    if (((((((g.grid.at(i, j).type_.get() as i32) == 135i32) || ((g.grid.at(i, j).type_.get() as i32) == 314i32))
+        || ((g.grid.at(i, j).type_.get() as i32) == 423i32))
+        || ((g.grid.at(i, j).type_.get() as i32) == 428i32))
+        || ((g.grid.at(i, j).type_.get() as i32) == 442i32))
+        || ((g.grid.at(i, j).type_.get() as i32) == 476i32))
+    {
+        {
+            let n1_: i32 = 28i32;
+            let n2_: i32 = (i * 16i32);
+            let n3_: i32 = (j * 16i32);
+            let n4_: i32 = 0i32;
+            let n5_: f32 = 1.0f32;
+            let n6_: f32 = 0.0f32;
+            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
+            Cut
+        };
+        wiring::trip_wire(g, i, j, 1i32, 1i32);
+    } else if ((g.grid.at(i, j).type_.get() as i32) == 440i32) {
+        {
+            let n7_: i32 = 28i32;
+            let n8_: i32 = ((i * 16i32) + 16i32);
+            let n9_: i32 = ((j * 16i32) + 16i32);
+            let n10_: i32 = 0i32;
+            let n11_: f32 = 1.0f32;
+            let n12_: f32 = 0.0f32;
+            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n7_ as f64, n8_ as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64]);
+            Cut
+        };
+        wiring::trip_wire(g, i, j, 3i32, 3i32);
+    } else if ((g.grid.at(i, j).type_.get() as i32) == 136i32) {
+        if ((g.grid.at(i, j).frame_y.get() as i32) == 0i32) {
+            g.grid.at(i, j).frame_y.set(18i16);
+        } else {
+            g.grid.at(i, j).frame_y.set(0i16);
+        }
+        {
+            let n13_: i32 = 28i32;
+            let n14_: i32 = (i * 16i32);
+            let n15_: i32 = (j * 16i32);
+            let n16_: i32 = 0i32;
+            let n17_: f32 = 1.0f32;
+            let n18_: f32 = 0.0f32;
+            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n13_ as f64, n14_ as f64, n15_ as f64, n16_ as f64, n17_ as f64, n18_ as f64]);
+            Cut
+        };
+        wiring::trip_wire(g, i, j, 1i32, 1i32);
+    } else if ((g.grid.at(i, j).type_.get() as i32) == 210i32) {
+        wiring::explode_mine(g, i, j);
+    } else if ((g.grid.at(i, j).type_.get() as i32) == 443i32) {
+        wiring::geyser_trap(g, i, j);
+    } else if ((g.grid.at(i, j).type_.get() as i32) == 144i32) {
+        if ((g.grid.at(i, j).frame_y.get() as i32) == 0i32) {
+            g.grid.at(i, j).frame_y.set(18i16);
+            {
+                wiring::check_mech(g, i, j, 18000i32);
+            }
+        } else {
+            g.grid.at(i, j).frame_y.set(0i16);
+        }
+        {
+            let n19_: i32 = 28i32;
+            let n20_: i32 = (i * 16i32);
+            let n21_: i32 = (j * 16i32);
+            let n22_: i32 = 0i32;
+            let n23_: f32 = 1.0f32;
+            let n24_: f32 = 0.0f32;
+            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n19_ as f64, n20_ as f64, n21_ as f64, n22_ as f64, n23_ as f64, n24_ as f64]);
+            Cut
+        };
+    } else if (((g.grid.at(i, j).type_.get() as i32) == 441i32) || ((g.grid.at(i, j).type_.get() as i32) == 468i32)) {
+        let mut num: i32 = (((g.grid.at(i, j).frame_x.get() as i32) / 18i32) * (-1i32));
+        let mut num2: i32 = (((g.grid.at(i, j).frame_y.get() as i32) / 18i32) * (-1i32));
+        num = (num % 4i32);
+        if (num < (-1i32)) {
+            num = (num + 2i32);
+        }
+        num = (num + i);
+        num2 = (num2 + j);
+        {
+            let n25_: i32 = 28i32;
+            let n26_: i32 = (i * 16i32);
+            let n27_: i32 = (j * 16i32);
+            let n28_: i32 = 0i32;
+            let n29_: f32 = 1.0f32;
+            let n30_: f32 = 0.0f32;
+            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n25_ as f64, n26_ as f64, n27_ as f64, n28_ as f64, n29_ as f64, n30_ as f64]);
+            Cut
+        };
+        wiring::trip_wire(g, num, num2, 2i32, 2i32);
+    } else if ((g.grid.at(i, j).type_.get() as i32) == 467i32) {
+        if (((g.grid.at(i, j).frame_x.get() as i32) / 36i32) == 4i32) {
+            let mut num3: i32 = (((g.grid.at(i, j).frame_x.get() as i32) / 18i32) * (-1i32));
+            let mut num4: i32 = (((g.grid.at(i, j).frame_y.get() as i32) / 18i32) * (-1i32));
+            num3 = (num3 % 4i32);
+            if (num3 < (-1i32)) {
+                num3 = (num3 + 2i32);
+            }
+            num3 = (num3 + i);
+            num4 = (num4 + j);
+            {
+                let n31_: i32 = 28i32;
+                let n32_: i32 = (i * 16i32);
+                let n33_: i32 = (j * 16i32);
+                let n34_: i32 = 0i32;
+                let n35_: f32 = 1.0f32;
+                let n36_: f32 = 0.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n31_ as f64, n32_ as f64, n33_ as f64, n34_ as f64, n35_ as f64, n36_ as f64]);
+                Cut
+            };
+            wiring::trip_wire(g, num3, num4, 2i32, 2i32);
+        }
+    } else {
+        if (((g.grid.at(i, j).type_.get() as i32) != 132i32) && ((g.grid.at(i, j).type_.get() as i32) != 411i32)) {
+            return;
+        }
+        let mut num5: i16 = 36i16;
+        let mut num6: i32 = (((g.grid.at(i, j).frame_x.get() as i32) / 18i32) * (-1i32));
+        let mut num7: i32 = (((g.grid.at(i, j).frame_y.get() as i32) / 18i32) * (-1i32));
+        num6 = (num6 % 4i32);
+        if (num6 < (-1i32)) {
+            num6 = (num6 + 2i32);
+            num5 = (-36i16);
+        }
+        num6 = (num6 + i);
+        num7 = (num7 + j);
+        if ((g.grid.at(num6, num7).type_.get() as i32) == 411i32) {
+            wiring::check_mech(g, num6, num7, 60i32);
+        }
+        {
+            let mut k: i32 = num6;
+            while (k < (num6 + 2i32)) {
+                {
+                    let mut l: i32 = num7;
+                    while (l < (num7 + 2i32)) {
+                        if (((g.grid.at(k, l).type_.get() as i32) == 132i32) || ((g.grid.at(k, l).type_.get() as i32) == 411i32)) {
+                            g.grid.at(k, l).frame_x.set((((g.grid.at(k, l).frame_x.get() as i32) + (num5 as i32)) as i16));
+                        }
+                        l += 1;
+                    }
+                }
+                k += 1;
+            }
+        }
+        world_gen::tile_frame(g, num6, num7, false, false);
+        {
+            let n39_: i32 = 28i32;
+            let n40_: i32 = (i * 16i32);
+            let n41_: i32 = (j * 16i32);
+            let n42_: i32 = 0i32;
+            let n43_: f32 = 1.0f32;
+            let n44_: f32 = 0.0f32;
+            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n39_ as f64, n40_ as f64, n41_ as f64, n42_ as f64, n43_ as f64, n44_ as f64]);
+            Cut
+        };
+        wiring::trip_wire(g, num6, num7, 2i32, 2i32);
+    }
+}
+
+/// `Wiring.HitWire` (Wiring.cs:837).
+pub fn hit_wire<'a>(g: &'a Gen, mut next: DoubleStack<point16::Struct>, mut wire_type: i32) {
+    g.wiring.wire_direction_list.get().clear(true);
+    {
+        let mut i: i32 = 0i32;
+        while (i < next.count()) {
+            let mut point: point16::Struct = next.pop_front();
+            wiring::skip_wire_point16(g, point);
+            g.wiring.to_process.get().add(point, 4u8);
+            next.push_back(point);
+            g.wiring.wire_direction_list.get().push_back(0u8);
+            i += 1;
+        }
+    }
+    g.wiring.current_wire_color.set(wire_type);
+    while (next.count() > 0i32) {
+        let mut key: point16::Struct = next.pop_front();
+        let mut num: i32 = (g.wiring.wire_direction_list.get().pop_front() as i32);
+        let mut x: i32 = (key.x as i32);
+        let mut y: i32 = (key.y as i32);
+        if !g.wiring.wire_skip.get().contains_key(&key) {
+            wiring::hit_wire_single(g, x, y);
+        }
+        {
+            let mut j: i32 = 0i32;
+            while (j < 4i32) {
+                'c3: {
+                    let mut num2: i32 = Default::default();
+                    let mut num3: i32 = Default::default();
+                    match j {
+                        0i32 => {
+                            num2 = x;
+                            num3 = (y + 1i32);
+                        }
+                        1i32 => {
+                            num2 = x;
+                            num3 = (y - 1i32);
+                        }
+                        2i32 => {
+                            num2 = (x + 1i32);
+                            num3 = y;
+                        }
+                        3i32 => {
+                            num2 = (x - 1i32);
+                            num3 = y;
+                        }
+                        _ => {
+                            num2 = x;
+                            num3 = (y + 1i32);
+                        }
+                    }
+                    if ((((num2 < 2i32) || (num2 >= (g.main.max_tiles_x.get() - 2i32))) || (num3 < 2i32)) || (num3 >= (g.main.max_tiles_y.get() - 2i32))) {
+                        break 'c3;
+                    }
+                    let mut tile: TileRef<'a> = g.grid.at(num2, num3);
+                    if tile.is_null() {
+                        break 'c3;
+                    }
+                    let mut tile2: TileRef<'a> = g.grid.at(x, y);
+                    if tile2.is_null() {
+                        break 'c3;
+                    }
+                    let mut b: u8 = 3u8;
+                    if (((tile.type_.get() as i32) == 424i32) || ((tile.type_.get() as i32) == 445i32)) {
+                        b = 0u8;
+                    }
+                    if ((tile2.type_.get() as i32) == 424i32) {
+                        match ((tile2.frame_x.get() as i32) / 18i32) {
+                            0i32 => {
+                                if (j != num) {
+                                    break 'c3;
+                                }
+                            }
+                            1i32 => {
+                                if (((((num != 0i32) || (j != 3i32)) && ((num != 3i32) || (j != 0i32))) && ((num != 1i32) || (j != 2i32)))
+                                    && ((num != 2i32) || (j != 1i32)))
+                                {
+                                    break 'c3;
+                                }
+                            }
+                            2i32 => {
+                                if (((((num != 0i32) || (j != 2i32)) && ((num != 2i32) || (j != 0i32))) && ((num != 1i32) || (j != 3i32)))
+                                    && ((num != 3i32) || (j != 1i32)))
+                                {
+                                    break 'c3;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    if ((tile2.type_.get() as i32) == 445i32) {
+                        if (j != num) {
+                            break 'c3;
+                        }
+                        if g.wiring.pixel_box_triggers.get().contains_key(&key) {
+                            {
+                                let m_ = g.wiring.pixel_box_triggers.get().clone();
+                                let k_ = key;
+                                m_.set(k_, (((m_.get(&k_) as i32) | (((if !((j == 0i32) | (j == 1i32)) { 1i32 } else { 2i32 }) as u8) as i32)) as u8));
+                            }
+                        } else {
+                            g.wiring.pixel_box_triggers.get().set(key, ((if !((j == 0i32) | (j == 1i32)) { 1u32 } else { 2u32 }) as u8));
+                        }
+                    }
+                    if !(match wire_type {
+                        1i32 => tile::wire(g, tile),
+                        2i32 => tile::wire2(g, tile),
+                        3i32 => tile::wire3(g, tile),
+                        4i32 => tile::wire4(g, tile),
+                        _ => false,
+                    }) {
+                        break 'c3;
+                    }
+                    let mut point2: point16::Struct = point16::new_i32_i32(g, num2, num3);
+                    let mut value: u8 = Default::default();
+                    if g.wiring.to_process.get().try_get_value(&point2, &mut value) {
+                        value -= 1;
+                        if ((value as i32) == 0i32) {
+                            g.wiring.to_process.get().remove(&point2);
+                        } else {
+                            g.wiring.to_process.get().set(point2, value);
+                        }
+                        break 'c3;
+                    }
+                    next.push_back(point2);
+                    g.wiring.wire_direction_list.get().push_back((j as u8));
+                    if ((b as i32) > 0i32) {
+                        g.wiring.to_process.get().add(point2, b);
+                    }
+                }
+                j += 1;
+            }
+        }
+    }
+    g.wiring.wire_skip.get().clear();
+    g.wiring.to_process.get().clear();
+}
+
+/// `Wiring.HitWireSingle` (Wiring.cs:996).
+pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    let mut tile: TileRef<'a> = g.grid.at(i, j);
+    let mut forced_state_where_true_is_on: Option<bool> = Default::default();
+    let mut do_skip_wires: bool = true;
+    let mut type_: i32 = (tile.type_.get() as i32);
+    if tile::actuator(g, tile) {
+        wiring::actuate_forced(g, i, j);
+    }
+    if !tile::active(g, tile) {
+        return;
+    }
+    match type_ {
+        144i32 => {
+            wiring::hit_switch(g, i, j);
+            world_gen::square_tile_frame(g, i, j, true);
+            net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+        }
+        421i32 => {
+            if !tile::actuator(g, tile) {
+                tile.type_.set(422u16);
+                world_gen::square_tile_frame(g, i, j, true);
+                net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+            }
+        }
+        422i32 => {
+            if !tile::actuator(g, tile) {
+                tile.type_.set(421u16);
+                world_gen::square_tile_frame(g, i, j, true);
+                net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+            }
+        }
+        _ => {}
+    }
+    if ((type_ >= 255i32) && (type_ <= 268i32)) {
+        if !tile::actuator(g, tile) {
+            if (type_ >= 262i32) {
+                tile.type_.set((((tile.type_.get() as i32) - 7i32) as u16));
+            } else {
+                tile.type_.set((((tile.type_.get() as i32) + 7i32) as u16));
+            }
+            world_gen::square_tile_frame(g, i, j, true);
+            net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+        }
+        return;
+    }
+    match type_ {
+        419i32 => {
+            let mut num50: i32 = 18i32;
+            if ((tile.frame_x.get() as i32) >= num50) {
+                num50 = (-num50);
+            }
+            if ((tile.frame_x.get() as i32) == 36i32) {
+                num50 = 0i32;
+            }
+            wiring::skip_wire_i32_i32(g, i, j);
+            tile.frame_x.set((((tile.frame_x.get() as i32) + num50) as i16));
+            world_gen::square_tile_frame(g, i, j, true);
+            net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+            g.wiring.lamps_to_check.get().enqueue(point16::new_i32_i32(g, i, j));
+            return;
+        }
+        406i32 => {
+            let mut num18: i32 = (((tile.frame_x.get() as i32) % 54i32) / 18i32);
+            let mut num19: i32 = (((tile.frame_y.get() as i32) % 54i32) / 18i32);
+            let mut num20: i32 = (i - num18);
+            let mut num21: i32 = (j - num19);
+            let mut num22: i32 = 54i32;
+            if ((g.grid.at(num20, num21).frame_y.get() as i32) >= 108i32) {
+                num22 = (-108i32);
+            }
+            {
+                let mut num23: i32 = num20;
+                while (num23 < (num20 + 3i32)) {
+                    {
+                        let mut num24: i32 = num21;
+                        while (num24 < (num21 + 3i32)) {
+                            wiring::skip_wire_i32_i32(g, num23, num24);
+                            g.grid.at(num23, num24).frame_y.set((((g.grid.at(num23, num24).frame_y.get() as i32) + num22) as i16));
+                            num24 += 1;
+                        }
+                    }
+                    num23 += 1;
+                }
+            }
+            net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), (num20 + 1i32), (num21 + 1i32), 3i32, 0u8);
+            return;
+        }
+        452i32 => {
+            let mut num11: i32 = (((tile.frame_x.get() as i32) % 54i32) / 18i32);
+            let mut num12: i32 = (((tile.frame_y.get() as i32) % 54i32) / 18i32);
+            let mut num13: i32 = (i - num11);
+            let mut num14: i32 = (j - num12);
+            let mut num15: i32 = 54i32;
+            if ((g.grid.at(num13, num14).frame_x.get() as i32) >= 54i32) {
+                num15 = (-54i32);
+            }
+            {
+                let mut num16: i32 = num13;
+                while (num16 < (num13 + 3i32)) {
+                    {
+                        let mut num17: i32 = num14;
+                        while (num17 < (num14 + 3i32)) {
+                            wiring::skip_wire_i32_i32(g, num16, num17);
+                            g.grid.at(num16, num17).frame_x.set((((g.grid.at(num16, num17).frame_x.get() as i32) + num15) as i16));
+                            num17 += 1;
+                        }
+                    }
+                    num16 += 1;
+                }
+            }
+            net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), (num13 + 1i32), (num14 + 1i32), 3i32, 0u8);
+            return;
+        }
+        411i32 => {
+            let mut num43: i32 = (((tile.frame_x.get() as i32) % 36i32) / 18i32);
+            let mut num44: i32 = (((tile.frame_y.get() as i32) % 36i32) / 18i32);
+            let mut num45: i32 = (i - num43);
+            let mut num46: i32 = (j - num44);
+            let mut num47: i32 = 36i32;
+            if ((g.grid.at(num45, num46).frame_x.get() as i32) >= 36i32) {
+                num47 = (-36i32);
+            }
+            {
+                let mut num48: i32 = num45;
+                while (num48 < (num45 + 2i32)) {
+                    {
+                        let mut num49: i32 = num46;
+                        while (num49 < (num46 + 2i32)) {
+                            wiring::skip_wire_i32_i32(g, num48, num49);
+                            g.grid.at(num48, num49).frame_x.set((((g.grid.at(num48, num49).frame_x.get() as i32) + num47) as i16));
+                            num49 += 1;
+                        }
+                    }
+                    num48 += 1;
+                }
+            }
+            net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num45, num46, 2i32, 2i32, 0u8);
+            return;
+        }
+        356i32 => {
+            let mut num: i32 = (((tile.frame_x.get() as i32) % 36i32) / 18i32);
+            let mut num2: i32 = (((tile.frame_y.get() as i32) % 54i32) / 18i32);
+            let mut num3: i32 = (i - num);
+            let mut num4: i32 = (j - num2);
+            {
+                let mut k: i32 = num3;
+                while (k < (num3 + 2i32)) {
+                    {
+                        let mut l: i32 = num4;
+                        while (l < (num4 + 3i32)) {
+                            wiring::skip_wire_i32_i32(g, k, l);
+                            l += 1;
+                        }
+                    }
+                    k += 1;
+                }
+            }
+            if (!g.main.fast_forward_time_to_dawn.get() && (g.main.sundial_cooldown.get() == 0i32)) {
+                main::sundialing(g);
+            }
+            net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num3, num4, 2i32, 2i32, 0u8);
+            return;
+        }
+        663i32 => {
+            let mut num25: i32 = (((tile.frame_x.get() as i32) % 36i32) / 18i32);
+            let mut num26: i32 = (((tile.frame_y.get() as i32) % 54i32) / 18i32);
+            let mut num27: i32 = (i - num25);
+            let mut num28: i32 = (j - num26);
+            {
+                let mut num29: i32 = num27;
+                while (num29 < (num27 + 2i32)) {
+                    {
+                        let mut num30: i32 = num28;
+                        while (num30 < (num28 + 3i32)) {
+                            wiring::skip_wire_i32_i32(g, num29, num30);
+                            num30 += 1;
+                        }
+                    }
+                    num29 += 1;
+                }
+            }
+            if (!g.main.fast_forward_time_to_dusk.get() && (g.main.moondial_cooldown.get() == 0i32)) {
+                main::moondialing(g);
+            }
+            net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num27, num28, 2i32, 2i32, 0u8);
+            return;
+        }
+        425i32 => {
+            let mut num5: i32 = (((tile.frame_x.get() as i32) % 36i32) / 18i32);
+            let mut num6: i32 = (((tile.frame_y.get() as i32) % 36i32) / 18i32);
+            let mut num7: i32 = (i - num5);
+            let mut num8: i32 = (j - num6);
+            {
+                let mut m: i32 = num7;
+                while (m < (num7 + 2i32)) {
+                    {
+                        let mut n: i32 = num8;
+                        while (n < (num8 + 2i32)) {
+                            wiring::skip_wire_i32_i32(g, m, n);
+                            n += 1;
+                        }
+                    }
+                    m += 1;
+                }
+            }
+            if g.main.announcement_box_disabled.get() {
+                return;
+            }
+            let mut pink: Color = Color::pink();
+            let mut num9: i32 = sign::read_sign(g, num7, num8, false);
+            if (((num9 == (-1i32)) || unsafe { g.main.sign.r() }.at((num9) as usize).get().is_null())
+                || unsafe { g.main.sign.r() }.at((num9) as usize).get().text.get().is_null_or_white_space())
+            {
+                return;
+            }
+            if (g.main.announcement_box_range.get() == (-1i32)) {
+                {
+                    crate::sync::send_data(
+                        g,
+                        107i32,
+                        (-1i32),
+                        (-1i32),
+                        {
+                            crate::given::note(g, "Localization.NetworkText.FromLiteral", &[]);
+                            Cut
+                        },
+                        255i32,
+                        ((pink.r() as i32) as f32),
+                        ((pink.g_() as i32) as f32),
+                        ((pink.b() as i32) as f32),
+                        460i32,
+                        0i32,
+                        0i32,
+                    );
+                }
+            } else {
+                {
+                    {
+                        let mut num10: i32 = 0i32;
+                        while (num10 < 255i32) {
+                            if (unsafe { g.main.player.r() }.at((num10) as usize).get().active.get()
+                                && (player::entity_distance(
+                                    g,
+                                    &unsafe { g.main.player.r() }.at((num10) as usize).get(),
+                                    Vector2::new_f32_f32((((num7 * 16i32) + 16i32) as f32), (((num8 * 16i32) + 16i32) as f32)),
+                                ) <= (g.main.announcement_box_range.get() as f32)))
+                            {
+                                crate::sync::send_data(
+                                    g,
+                                    107i32,
+                                    num10,
+                                    (-1i32),
+                                    {
+                                        crate::given::note(g, "Localization.NetworkText.FromLiteral", &[]);
+                                        Cut
+                                    },
+                                    255i32,
+                                    ((pink.r() as i32) as f32),
+                                    ((pink.g_() as i32) as f32),
+                                    ((pink.b() as i32) as f32),
+                                    460i32,
+                                    0i32,
+                                    0i32,
+                                );
+                            }
+                            num10 += 1;
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        405i32 => {
+            wiring::toggle_fire_place(g, i, j, tile, forced_state_where_true_is_on, do_skip_wires);
+            return;
+        }
+        209i32 => {
+            let mut num31: i32 = (((tile.frame_x.get() as i32) % 72i32) / 18i32);
+            let mut num32: i32 = (((tile.frame_y.get() as i32) % 54i32) / 18i32);
+            let mut num33: i32 = (i - num31);
+            let mut num34: i32 = (j - num32);
+            let mut num35: i32 = ((tile.frame_y.get() as i32) / 54i32);
+            let mut num36: i32 = ((tile.frame_x.get() as i32) / 72i32);
+            let mut num37: i32 = (-1i32);
+            if ((num31 == 1i32) || (num31 == 2i32)) {
+                num37 = num32;
+            }
+            let mut num38: i32 = 0i32;
+            if (num31 == 3i32) {
+                num38 = (-54i32);
+            }
+            if (num31 == 0i32) {
+                num38 = 54i32;
+            }
+            if ((num35 >= 8i32) && (num38 > 0i32)) {
+                num38 = 0i32;
+            }
+            if ((num35 == 0i32) && (num38 < 0i32)) {
+                num38 = 0i32;
+            }
+            let mut flag: bool = false;
+            if (num38 != 0i32) {
+                {
+                    let mut num39: i32 = num33;
+                    while (num39 < (num33 + 4i32)) {
+                        {
+                            let mut num40: i32 = num34;
+                            while (num40 < (num34 + 3i32)) {
+                                wiring::skip_wire_i32_i32(g, num39, num40);
+                                g.grid.at(num39, num40).frame_y.set((((g.grid.at(num39, num40).frame_y.get() as i32) + num38) as i16));
+                                num40 += 1;
+                            }
+                        }
+                        num39 += 1;
+                    }
+                }
+                flag = true;
+            }
+            if (((num36 == 3i32) || (num36 == 4i32)) && ((num37 == 0i32) || (num37 == 1i32))) {
+                num38 = (if (num36 == 3i32) { 72i32 } else { (-72i32) });
+                {
+                    let mut num41: i32 = num33;
+                    while (num41 < (num33 + 4i32)) {
+                        {
+                            let mut num42: i32 = num34;
+                            while (num42 < (num34 + 3i32)) {
+                                wiring::skip_wire_i32_i32(g, num41, num42);
+                                g.grid.at(num41, num42).frame_x.set((((g.grid.at(num41, num42).frame_x.get() as i32) + num38) as i16));
+                                num42 += 1;
+                            }
+                        }
+                        num41 += 1;
+                    }
+                }
+                flag = true;
+            }
+            if flag {
+                net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num33, num34, 4i32, 3i32, 0u8);
+            }
+            if (num37 == (-1i32)) {
+                return;
+            }
+            let mut flag2: bool = true;
+            if (((num36 == 3i32) || (num36 == 4i32)) && (num37 < 2i32)) {
+                flag2 = false;
+            }
+            let mut damage: i32 = 0i32;
+            let mut knock_back: f32 = 0.0f32;
+            let mut time: i32 = 30i32;
+            match num36 {
+                0i32 => {
+                    if (g.wiring.cannon_cool_down.get() > 0i32) {
+                        return;
+                    }
+                    damage = 300i32;
+                    knock_back = 8.0f32;
+                    time = 480i32;
+                }
+                1i32 => {
+                    if (g.wiring.bunny_cannon_cool_down.get() > 0i32) {
+                        return;
+                    }
+                    damage = 350i32;
+                    knock_back = 8.0f32;
+                    time = 3600i32;
+                }
+                _ => {}
+            }
+            if (wiring::check_mech(g, num33, num34, time) & flag2) {
+                match num36 {
+                    0i32 => {
+                        g.wiring.cannon_cool_down.set(120i32);
+                    }
+                    1i32 => {
+                        g.wiring.bunny_cannon_cool_down.set(480i32);
+                    }
+                    _ => {}
+                }
+                world_gen::shoot_from_cannon(g, num33, num34, num35, (num36 + 1i32), damage, knock_back, g.wiring.current_user.get(), true);
+            }
+            return;
+        }
+        212i32 => {
+            let mut num51: i32 = (((tile.frame_x.get() as i32) % 54i32) / 18i32);
+            let mut num52: i32 = (((tile.frame_y.get() as i32) % 54i32) / 18i32);
+            let mut num53: i32 = (i - num51);
+            let mut num54: i32 = (j - num52);
+            let mut num55: i32 = ((tile.frame_x.get() as i32) / 54i32);
+            let mut num56: i32 = (-1i32);
+            if (num51 == 1i32) {
+                num56 = num52;
+            }
+            let mut num57: i32 = 0i32;
+            if (num51 == 0i32) {
+                num57 = (-54i32);
+            }
+            if (num51 == 2i32) {
+                num57 = 54i32;
+            }
+            if ((num55 >= 1i32) && (num57 > 0i32)) {
+                num57 = 0i32;
+            }
+            if ((num55 == 0i32) && (num57 < 0i32)) {
+                num57 = 0i32;
+            }
+            let mut flag3: bool = false;
+            if (num57 != 0i32) {
+                {
+                    let mut num58: i32 = num53;
+                    while (num58 < (num53 + 3i32)) {
+                        {
+                            let mut num59: i32 = num54;
+                            while (num59 < (num54 + 3i32)) {
+                                wiring::skip_wire_i32_i32(g, num58, num59);
+                                g.grid.at(num58, num59).frame_x.set((((g.grid.at(num58, num59).frame_x.get() as i32) + num57) as i16));
+                                num59 += 1;
+                            }
+                        }
+                        num58 += 1;
+                    }
+                }
+                flag3 = true;
+            }
+            if flag3 {
+                net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num53, num54, 3i32, 3i32, 0u8);
+            }
+            if (((num56 != (-1i32)) && (g.wiring.snowball_cannon_cool_down.get() == 0i32)) && wiring::check_mech(g, num53, num54, 60i32)) {
+                g.wiring.snowball_cannon_cool_down.set(15i32);
+                let mut num60: f32 = (12.0f32 + ((g.rand().next_i32(450i32) as f32) * 0.01f32));
+                let mut num61: f32 = (g.rand().next_i32_i32(85i32, 105i32) as f32);
+                let mut num62: f32 = (g.rand().next_i32_i32((-35i32), 11i32) as f32);
+                let mut type2: i32 = 166i32;
+                let mut damage2: i32 = 35i32;
+                let mut knock_back2: f32 = 3.5f32;
+                let mut vector: Vector2 = Vector2::new_f32_f32(((((num53 + 2i32) * 16i32) - 8i32) as f32), ((((num54 + 2i32) * 16i32) - 8i32) as f32));
+                if (((tile.frame_x.get() as i32) / 54i32) == 0i32) {
+                    num61 = (num61 * (-1.0f32));
+                    vector.x = (vector.x - 12.0f32);
+                } else {
+                    vector.x = (vector.x + 12.0f32);
+                }
+                let mut num63: f32 = num61;
+                let mut num64: f32 = num62;
+                let mut num65: f32 = (math::sqrt((((num63 * num63) + (num64 * num64)) as f64)) as f32);
+                num65 = (num60 / num65);
+                num63 = (num63 * num65);
+                num64 = (num64 * num65);
+                projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                    g,
+                    wiring::get_projectile_source(g, num53, num54),
+                    vector.x,
+                    vector.y,
+                    num63,
+                    num64,
+                    type2,
+                    damage2,
+                    knock_back2,
+                    g.main.my_player.get(),
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    Default::default(),
+                );
+            }
+            return;
+        }
+        _ => {}
+    }
+    if unsafe { g.tile_id_sets.campfires.r() }.at((type_) as usize).get() {
+        wiring::toggle_camp_fire(g, i, j, tile, forced_state_where_true_is_on, do_skip_wires);
+        return;
+    }
+    if (type_ == 130i32) {
+        if ((!g.grid.at(i, (j - 1i32)).is_null()
+            && (!tile::active(g, g.grid.at(i, (j - 1i32)))
+                || !unsafe { g.tile_id_sets.prevents_actuation_under.r() }.at((g.grid.at(i, (j - 1i32)).type_.get() as i32) as usize).get()))
+            && world_gen::can_kill_tile_i32_i32(g, i, j))
+        {
+            tile.type_.set(131u16);
+            world_gen::square_tile_frame(g, i, j, true);
+            net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+        }
+        return;
+    }
+    if (type_ == 131i32) {
+        tile.type_.set(130u16);
+        world_gen::square_tile_frame(g, i, j, true);
+        net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+        return;
+    }
+    if ((type_ == 387i32) || (type_ == 386i32)) {
+        let mut value: bool = (type_ == 387i32);
+        let mut num66: i32 = utils::to_int(g, world_gen::shift_trapdoor(g, i, j, true, (-1i32)));
+        if (num66 == 0i32) {
+            num66 = (-utils::to_int(g, world_gen::shift_trapdoor(g, i, j, false, (-1i32))));
+        }
+        if (num66 != 0i32) {
+            crate::sync::send_data(
+                g,
+                19i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                (3i32 - utils::to_int(g, value)),
+                (i as f32),
+                (j as f32),
+                (num66 as f32),
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
+        return;
+    }
+    if ((type_ == 389i32) || (type_ == 388i32)) {
+        let mut flag4: bool = (type_ == 389i32);
+        world_gen::shift_tall_gate(g, i, j, flag4, false);
+        crate::sync::send_data(
+            g,
+            19i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            (4i32 + utils::to_int(g, flag4)),
+            (i as f32),
+            (j as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+        return;
+    }
+    if (type_ == 11i32) {
+        if world_gen::close_door(g, i, j, true) {
+            crate::sync::send_data(g, 19i32, (-1i32), (-1i32), Default::default(), 1i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+        return;
+    }
+    if (type_ == 10i32) {
+        let mut num67: i32 = 1i32;
+        if (g.rand().next_i32(2i32) == 0i32) {
+            num67 = (-1i32);
+        }
+        if !world_gen::open_door(g, i, j, num67) {
+            if world_gen::open_door(g, i, j, (-num67)) {
+                crate::sync::send_data(g, 19i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), ((-num67) as f32), 0i32, 0i32, 0i32);
+            }
+        } else {
+            crate::sync::send_data(g, 19i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), (num67 as f32), 0i32, 0i32, 0i32);
+        }
+        return;
+    }
+    if (type_ == 216i32) {
+        world_gen::launch_rocket(g, i, j, true);
+        wiring::skip_wire_i32_i32(g, i, j);
+        return;
+    }
+    if (((type_ == 497i32) || ((type_ == 15i32) && (((tile.frame_y.get() as i32) / 40i32) == 1i32)))
+        || ((type_ == 15i32) && (((tile.frame_y.get() as i32) / 40i32) == 20i32)))
+    {
+        let mut num68: i32 = (j - (((tile.frame_y.get() as i32) % 40i32) / 18i32));
+        wiring::skip_wire_i32_i32(g, i, num68);
+        wiring::skip_wire_i32_i32(g, i, (num68 + 1i32));
+        if wiring::check_mech(g, i, num68, 60i32) {
+            projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                g,
+                wiring::get_projectile_source(g, i, num68),
+                (((i * 16i32) + 8i32) as f32),
+                (((num68 * 16i32) + 12i32) as f32),
+                0.0f32,
+                0.0f32,
+                733i32,
+                0i32,
+                0.0f32,
+                g.main.my_player.get(),
+                0.0f32,
+                0.0f32,
+                0.0f32,
+                Default::default(),
+            );
+        }
+        return;
+    }
+    match type_ {
+        335i32 => {
+            let mut num72: i32 = (j - ((tile.frame_y.get() as i32) / 18i32));
+            let mut num73: i32 = (i - ((tile.frame_x.get() as i32) / 18i32));
+            wiring::skip_wire_i32_i32(g, num73, num72);
+            wiring::skip_wire_i32_i32(g, num73, (num72 + 1i32));
+            wiring::skip_wire_i32_i32(g, (num73 + 1i32), num72);
+            wiring::skip_wire_i32_i32(g, (num73 + 1i32), (num72 + 1i32));
+            if wiring::check_mech(g, num73, num72, 30i32) {
+                world_gen::launch_rocket_small(g, num73, num72, true);
+            }
+            return;
+        }
+        338i32 => {
+            let mut num69: i32 = (j - ((tile.frame_y.get() as i32) / 18i32));
+            let mut num70: i32 = (i - ((tile.frame_x.get() as i32) / 18i32));
+            wiring::skip_wire_i32_i32(g, num70, num69);
+            wiring::skip_wire_i32_i32(g, num70, (num69 + 1i32));
+            if !wiring::check_mech(g, num70, num69, 30i32) {
+                return;
+            }
+            let mut flag5: bool = false;
+            {
+                let mut num71: i32 = 0i32;
+                'l30: while (num71 < 1000i32) {
+                    if (((unsafe { g.main.projectile.r() }.at((num71) as usize).get().active.get()
+                        && (unsafe { g.main.projectile.r() }.at((num71) as usize).get().ai_style.get() == 73i32))
+                        && (unsafe { unsafe { g.main.projectile.r() }.at((num71) as usize).get().ai.r() }.at((0i32) as usize).get() == (num70 as f32)))
+                        && (unsafe { unsafe { g.main.projectile.r() }.at((num71) as usize).get().ai.r() }.at((1i32) as usize).get() == (num69 as f32)))
+                    {
+                        flag5 = true;
+                        break 'l30;
+                    }
+                    num71 += 1;
+                }
+            }
+            if !flag5 {
+                let mut type3: i32 = (419i32 + g.rand().next_i32(4i32));
+                projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                    g,
+                    wiring::get_projectile_source(g, num70, num69),
+                    (((num70 * 16i32) + 8i32) as f32),
+                    (((num69 * 16i32) + 2i32) as f32),
+                    0.0f32,
+                    0.0f32,
+                    type3,
+                    0i32,
+                    0.0f32,
+                    g.main.my_player.get(),
+                    (num70 as f32),
+                    (num69 as f32),
+                    0.0f32,
+                    Default::default(),
+                );
+            }
+            return;
+        }
+        235i32 => {
+            let mut num74: i32 = (i - ((tile.frame_x.get() as i32) / 18i32));
+            if ((((tile.wall.get() as i32) == 87i32) && ((j as f64) > g.main.world_surface.get())) && !g.npc.downed_plant_boss.get()) {
+                return;
+            }
+            if (unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().x == (-1.0f32)) {
+                {
+                    let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+                    let w_ = (num74 as f32);
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+                    let w_ = (j as f32);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+                if tile::half_brick(g, tile) {
+                    {
+                        let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+                        let n_ = (v_.get().y + 0.5f32);
+                        let mut t_ = v_.get();
+                        t_.y = n_;
+                        v_.set(t_);
+                    }
+                }
+            } else if ((unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().x != (num74 as f32))
+                || (unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().y != (j as f32)))
+            {
+                {
+                    let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+                    let w_ = (num74 as f32);
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+                    let w_ = (j as f32);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+                if tile::half_brick(g, tile) {
+                    {
+                        let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+                        let n_ = (v_.get().y + 0.5f32);
+                        let mut t_ = v_.get();
+                        t_.y = n_;
+                        v_.set(t_);
+                    }
+                }
+            }
+            return;
+        }
+        _ => {}
+    }
+    if unsafe { g.tile_id_sets.torches.r() }.at((type_) as usize).get() {
+        wiring::toggle_torch(g, i, j, tile, forced_state_where_true_is_on);
+        return;
+    }
+    's31: {
+        match type_ {
+            429i32 => {
+                let mut num156: i32 = ((g.grid.at(i, j).frame_x.get() as i32) / 18i32);
+                let mut flag8: bool = ((num156 % 2i32) >= 1i32);
+                let mut flag9: bool = ((num156 % 4i32) >= 2i32);
+                let mut flag10: bool = ((num156 % 8i32) >= 4i32);
+                let mut flag11: bool = ((num156 % 16i32) >= 8i32);
+                let mut flag12: bool = false;
+                let mut num157: i16 = 0i16;
+                match g.wiring.current_wire_color.get() {
+                    1i32 => {
+                        num157 = 18i16;
+                        flag12 = !flag8;
+                    }
+                    2i32 => {
+                        num157 = 72i16;
+                        flag12 = !flag10;
+                    }
+                    3i32 => {
+                        num157 = 36i16;
+                        flag12 = !flag9;
+                    }
+                    4i32 => {
+                        num157 = 144i16;
+                        flag12 = !flag11;
+                    }
+                    _ => {}
+                }
+                if flag12 {
+                    tile.frame_x.set((((tile.frame_x.get() as i32) + (num157 as i32)) as i16));
+                } else {
+                    tile.frame_x.set((((tile.frame_x.get() as i32) - (num157 as i32)) as i16));
+                }
+                net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+            }
+            149i32 => {
+                wiring::toggle_holiday_light(g, i, j, tile, forced_state_where_true_is_on);
+            }
+            244i32 => {
+                let mut num81: i32 = Default::default();
+                {
+                    num81 = ((tile.frame_x.get() as i32) / 18i32);
+                    while (num81 >= 3i32) {
+                        num81 = (num81 - 3i32);
+                    }
+                }
+                let mut num82: i32 = Default::default();
+                {
+                    num82 = ((tile.frame_y.get() as i32) / 18i32);
+                    while (num82 >= 3i32) {
+                        num82 = (num82 - 3i32);
+                    }
+                }
+                let mut num83: i32 = (i - num81);
+                let mut num84: i32 = (j - num82);
+                let mut num85: i32 = 54i32;
+                if ((g.grid.at(num83, num84).frame_x.get() as i32) >= 54i32) {
+                    num85 = (-54i32);
+                }
+                {
+                    let mut num86: i32 = num83;
+                    while (num86 < (num83 + 3i32)) {
+                        {
+                            let mut num87: i32 = num84;
+                            while (num87 < (num84 + 2i32)) {
+                                wiring::skip_wire_i32_i32(g, num86, num87);
+                                g.grid.at(num86, num87).frame_x.set((((g.grid.at(num86, num87).frame_x.get() as i32) + num85) as i16));
+                                num87 += 1;
+                            }
+                        }
+                        num86 += 1;
+                    }
+                }
+                net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num83, num84, 3i32, 2i32, 0u8);
+            }
+            565i32 => {
+                let mut num125: i32 = Default::default();
+                {
+                    num125 = ((tile.frame_x.get() as i32) / 18i32);
+                    while (num125 >= 2i32) {
+                        num125 = (num125 - 2i32);
+                    }
+                }
+                let mut num126: i32 = Default::default();
+                {
+                    num126 = ((tile.frame_y.get() as i32) / 18i32);
+                    while (num126 >= 2i32) {
+                        num126 = (num126 - 2i32);
+                    }
+                }
+                let mut num127: i32 = (i - num125);
+                let mut num128: i32 = (j - num126);
+                let mut num129: i32 = 36i32;
+                if ((g.grid.at(num127, num128).frame_x.get() as i32) >= 36i32) {
+                    num129 = (-36i32);
+                }
+                {
+                    let mut num130: i32 = num127;
+                    while (num130 < (num127 + 2i32)) {
+                        {
+                            let mut num131: i32 = num128;
+                            while (num131 < (num128 + 2i32)) {
+                                wiring::skip_wire_i32_i32(g, num130, num131);
+                                g.grid.at(num130, num131).frame_x.set((((g.grid.at(num130, num131).frame_x.get() as i32) + num129) as i16));
+                                num131 += 1;
+                            }
+                        }
+                        num130 += 1;
+                    }
+                }
+                net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num127, num128, 2i32, 2i32, 0u8);
+            }
+            42i32 => {
+                wiring::toggle_hanging_lantern(g, i, j, tile, forced_state_where_true_is_on, do_skip_wires);
+            }
+            93i32 => {
+                wiring::toggle_lamp(g, i, j, tile, forced_state_where_true_is_on, do_skip_wires);
+            }
+            95i32 | 100i32 | 126i32 | 173i32 | 564i32 => {
+                wiring::toggle2x2_light(g, i, j, tile, forced_state_where_true_is_on, do_skip_wires);
+            }
+            593i32 => {
+                wiring::skip_wire_i32_i32(g, i, j);
+                let mut num93: i16 = ((if ((g.grid.at(i, j).frame_x.get() as i32) != 0i32) { (-18i32) } else { 18i32 }) as i16);
+                g.grid.at(i, j).frame_x.set((((g.grid.at(i, j).frame_x.get() as i32) + (num93 as i32)) as i16));
+                {
+                    net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 1i32, 1i32, 0u8);
+                }
+                let mut num94: i32 = (if ((num93 as i32) > 0i32) { 4i32 } else { 3i32 });
+                animation::new_temporary_animation(g, num94, 593u16, i, j);
+                net_message::send_temporary_animation(g, (-1i32), num94, 593i32, i, j);
+            }
+            594i32 => {
+                let mut num132: i32 = Default::default();
+                {
+                    num132 = ((tile.frame_y.get() as i32) / 18i32);
+                    while (num132 >= 2i32) {
+                        num132 = (num132 - 2i32);
+                    }
+                }
+                num132 = (j - num132);
+                let mut num133: i32 = ((tile.frame_x.get() as i32) / 18i32);
+                if (num133 > 1i32) {
+                    num133 = (num133 - 2i32);
+                }
+                num133 = (i - num133);
+                wiring::skip_wire_i32_i32(g, num133, num132);
+                wiring::skip_wire_i32_i32(g, num133, (num132 + 1i32));
+                wiring::skip_wire_i32_i32(g, (num133 + 1i32), num132);
+                wiring::skip_wire_i32_i32(g, (num133 + 1i32), (num132 + 1i32));
+                let mut num134: i16 = ((if ((g.grid.at(num133, num132).frame_x.get() as i32) != 0i32) { (-36i32) } else { 36i32 }) as i16);
+                {
+                    let mut num135: i32 = 0i32;
+                    while (num135 < 2i32) {
+                        {
+                            let mut num136: i32 = 0i32;
+                            while (num136 < 2i32) {
+                                g.grid
+                                    .at((num133 + num135), (num132 + num136))
+                                    .frame_x
+                                    .set((((g.grid.at((num133 + num135), (num132 + num136)).frame_x.get() as i32) + (num134 as i32)) as i16));
+                                num136 += 1;
+                            }
+                        }
+                        num135 += 1;
+                    }
+                }
+                {
+                    net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num133, num132, 2i32, 2i32, 0u8);
+                }
+                let mut num137: i32 = (if ((num134 as i32) > 0i32) { 4i32 } else { 3i32 });
+                animation::new_temporary_animation(g, num137, 594u16, num133, num132);
+                net_message::send_temporary_animation(g, (-1i32), num137, 594i32, num133, num132);
+            }
+            34i32 => {
+                wiring::toggle_chandelier(g, i, j, tile, forced_state_where_true_is_on, do_skip_wires);
+            }
+            314i32 => {
+                if wiring::check_mech(g, i, j, 5i32) {
+                    minecart::flip_switch_track(g, i, j);
+                }
+            }
+            33i32 | 49i32 | 174i32 | 372i32 | 646i32 => {
+                wiring::toggle_candle(g, i, j, tile, forced_state_where_true_is_on);
+            }
+            92i32 => {
+                wiring::toggle_lamp_post(g, i, j, tile, forced_state_where_true_is_on, do_skip_wires);
+            }
+            137i32 => {
+                let mut num95: i32 = ((tile.frame_y.get() as i32) / 18i32);
+                let mut vector3: Vector2 = Vector2::zero();
+                let mut speed_x: f32 = 0.0f32;
+                let mut speed_y: f32 = 0.0f32;
+                let mut num96: i32 = 0i32;
+                let mut damage4: i32 = 0i32;
+                's46: {
+                    match num95 {
+                        0i32 | 1i32 | 2i32 | 5i32 => {
+                            if wiring::check_mech(g, i, j, 200i32) {
+                                let mut num104: i32 = (if ((tile.frame_x.get() as i32) == 0i32) {
+                                    (-1i32)
+                                } else {
+                                    (if ((tile.frame_x.get() as i32) == 18i32) { 1i32 } else { 0i32 })
+                                });
+                                let mut num105: i32 = (if ((tile.frame_x.get() as i32) >= 36i32) {
+                                    (if ((tile.frame_x.get() as i32) >= 72i32) { 1i32 } else { (-1i32) })
+                                } else {
+                                    0i32
+                                });
+                                vector3 = Vector2::new_f32_f32(
+                                    ((((i * 16i32) + 8i32) + (10i32 * num104)) as f32),
+                                    ((((j * 16i32) + 8i32) + (10i32 * num105)) as f32),
+                                );
+                                let mut num106: f32 = 3.0f32;
+                                if (num95 == 0i32) {
+                                    num96 = 98i32;
+                                    damage4 = 20i32;
+                                    num106 = 12.0f32;
+                                }
+                                if (num95 == 1i32) {
+                                    num96 = 184i32;
+                                    damage4 = 40i32;
+                                    num106 = 12.0f32;
+                                }
+                                if (num95 == 2i32) {
+                                    num96 = 187i32;
+                                    damage4 = 40i32;
+                                    num106 = 5.0f32;
+                                }
+                                if (num95 == 5i32) {
+                                    num96 = 980i32;
+                                    damage4 = 30i32;
+                                    num106 = 12.0f32;
+                                }
+                                speed_x = ((num104 as f32) * num106);
+                                speed_y = ((num105 as f32) * num106);
+                            }
+                        }
+                        3i32 => {
+                            if !wiring::check_mech(g, i, j, 300i32) {
+                                break 's46;
+                            }
+                            let mut num99: i32 = 200i32;
+                            {
+                                let mut num100: i32 = 0i32;
+                                while (num100 < 1000i32) {
+                                    if (unsafe { g.main.projectile.r() }.at((num100) as usize).get().active.get()
+                                        && (unsafe { g.main.projectile.r() }.at((num100) as usize).get().type_.get() == num96))
+                                    {
+                                        let mut num101: f32 = Vector2::op_subtraction(
+                                            Vector2::new_f32_f32((((i * 16i32) + 8i32) as f32), (((j * 18i32) + 8i32) as f32)),
+                                            projectile::entity_get_center(g, &unsafe { g.main.projectile.r() }.at((num100) as usize).get()),
+                                        )
+                                        .length();
+                                        if (num101 < 50.0f32) {
+                                            num99 = (num99 - 50i32);
+                                        } else if (num101 < 100.0f32) {
+                                            num99 = (num99 - 15i32);
+                                        } else if (num101 < 200.0f32) {
+                                            num99 = (num99 - 10i32);
+                                        } else if (num101 < 300.0f32) {
+                                            num99 = (num99 - 8i32);
+                                        } else if (num101 < 400.0f32) {
+                                            num99 = (num99 - 6i32);
+                                        } else if (num101 < 500.0f32) {
+                                            num99 = (num99 - 5i32);
+                                        } else if (num101 < 700.0f32) {
+                                            num99 = (num99 - 4i32);
+                                        } else if (num101 < 900.0f32) {
+                                            num99 = (num99 - 3i32);
+                                        } else {
+                                            num99 = (if !(num101 < 1200.0f32) { (num99 - 1i32) } else { (num99 - 2i32) });
+                                        }
+                                    }
+                                    num100 += 1;
+                                }
+                            }
+                            if (num99 > 0i32) {
+                                num96 = 185i32;
+                                damage4 = 40i32;
+                                let mut num102: i32 = 0i32;
+                                let mut num103: i32 = 0i32;
+                                match ((tile.frame_x.get() as i32) / 18i32) {
+                                    0i32 | 1i32 => {
+                                        num102 = 0i32;
+                                        num103 = 1i32;
+                                    }
+                                    2i32 => {
+                                        num102 = 0i32;
+                                        num103 = (-1i32);
+                                    }
+                                    3i32 => {
+                                        num102 = (-1i32);
+                                        num103 = 0i32;
+                                    }
+                                    4i32 => {
+                                        num102 = 1i32;
+                                        num103 = 0i32;
+                                    }
+                                    _ => {}
+                                }
+                                speed_x = (((4i32 * num102) as f32)
+                                    + ((g.rand().next_i32_i32(
+                                        ((-20i32) + (if (num102 == 1i32) { 20i32 } else { 0i32 })),
+                                        (21i32 - (if (num102 == (-1i32)) { 20i32 } else { 0i32 })),
+                                    ) as f32)
+                                        * 0.05f32));
+                                speed_y = (((4i32 * num103) as f32)
+                                    + ((g.rand().next_i32_i32(
+                                        ((-20i32) + (if (num103 == 1i32) { 20i32 } else { 0i32 })),
+                                        (21i32 - (if (num103 == (-1i32)) { 20i32 } else { 0i32 })),
+                                    ) as f32)
+                                        * 0.05f32));
+                                vector3 = Vector2::new_f32_f32(
+                                    ((((i * 16i32) + 8i32) + (14i32 * num102)) as f32),
+                                    ((((j * 16i32) + 8i32) + (14i32 * num103)) as f32),
+                                );
+                            }
+                        }
+                        4i32 => {
+                            if wiring::check_mech(g, i, j, 90i32) {
+                                let mut num97: i32 = 0i32;
+                                let mut num98: i32 = 0i32;
+                                match ((tile.frame_x.get() as i32) / 18i32) {
+                                    0i32 | 1i32 => {
+                                        num97 = 0i32;
+                                        num98 = 1i32;
+                                    }
+                                    2i32 => {
+                                        num97 = 0i32;
+                                        num98 = (-1i32);
+                                    }
+                                    3i32 => {
+                                        num97 = (-1i32);
+                                        num98 = 0i32;
+                                    }
+                                    4i32 => {
+                                        num97 = 1i32;
+                                        num98 = 0i32;
+                                    }
+                                    _ => {}
+                                }
+                                speed_x = ((8i32 * num97) as f32);
+                                speed_y = ((8i32 * num98) as f32);
+                                damage4 = 60i32;
+                                num96 = 186i32;
+                                vector3 =
+                                    Vector2::new_f32_f32(((((i * 16i32) + 8i32) + (18i32 * num97)) as f32), ((((j * 16i32) + 8i32) + (18i32 * num98)) as f32));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                's53: {
+                    match num95 {
+                        (-10i32) => {
+                            if wiring::check_mech(g, i, j, 200i32) {
+                                let mut num111: i32 = (-1i32);
+                                if ((tile.frame_x.get() as i32) != 0i32) {
+                                    num111 = 1i32;
+                                }
+                                speed_x = ((12i32 * num111) as f32);
+                                damage4 = 20i32;
+                                num96 = 98i32;
+                                vector3 = Vector2::new_f32_f32((((i * 16i32) + 8i32) as f32), (((j * 16i32) + 7i32) as f32));
+                                vector3.x = (vector3.x + ((10i32 * num111) as f32));
+                                vector3.y = (vector3.y + 2.0f32);
+                            }
+                        }
+                        (-9i32) => {
+                            if wiring::check_mech(g, i, j, 200i32) {
+                                let mut num107: i32 = (-1i32);
+                                if ((tile.frame_x.get() as i32) != 0i32) {
+                                    num107 = 1i32;
+                                }
+                                speed_x = ((12i32 * num107) as f32);
+                                damage4 = 40i32;
+                                num96 = 184i32;
+                                vector3 = Vector2::new_f32_f32((((i * 16i32) + 8i32) as f32), (((j * 16i32) + 7i32) as f32));
+                                vector3.x = (vector3.x + ((10i32 * num107) as f32));
+                                vector3.y = (vector3.y + 2.0f32);
+                            }
+                        }
+                        (-8i32) => {
+                            if wiring::check_mech(g, i, j, 200i32) {
+                                let mut num112: i32 = (-1i32);
+                                if ((tile.frame_x.get() as i32) != 0i32) {
+                                    num112 = 1i32;
+                                }
+                                speed_x = ((5i32 * num112) as f32);
+                                damage4 = 40i32;
+                                num96 = 187i32;
+                                vector3 = Vector2::new_f32_f32((((i * 16i32) + 8i32) as f32), (((j * 16i32) + 7i32) as f32));
+                                vector3.x = (vector3.x + ((10i32 * num112) as f32));
+                                vector3.y = (vector3.y + 2.0f32);
+                            }
+                        }
+                        (-7i32) => {
+                            if !wiring::check_mech(g, i, j, 300i32) {
+                                break 's53;
+                            }
+                            num96 = 185i32;
+                            let mut num108: i32 = 200i32;
+                            {
+                                let mut num109: i32 = 0i32;
+                                while (num109 < 1000i32) {
+                                    if (unsafe { g.main.projectile.r() }.at((num109) as usize).get().active.get()
+                                        && (unsafe { g.main.projectile.r() }.at((num109) as usize).get().type_.get() == num96))
+                                    {
+                                        let mut num110: f32 = Vector2::op_subtraction(
+                                            Vector2::new_f32_f32((((i * 16i32) + 8i32) as f32), (((j * 18i32) + 8i32) as f32)),
+                                            projectile::entity_get_center(g, &unsafe { g.main.projectile.r() }.at((num109) as usize).get()),
+                                        )
+                                        .length();
+                                        if (num110 < 50.0f32) {
+                                            num108 = (num108 - 50i32);
+                                        } else if (num110 < 100.0f32) {
+                                            num108 = (num108 - 15i32);
+                                        } else if (num110 < 200.0f32) {
+                                            num108 = (num108 - 10i32);
+                                        } else if (num110 < 300.0f32) {
+                                            num108 = (num108 - 8i32);
+                                        } else if (num110 < 400.0f32) {
+                                            num108 = (num108 - 6i32);
+                                        } else if (num110 < 500.0f32) {
+                                            num108 = (num108 - 5i32);
+                                        } else if (num110 < 700.0f32) {
+                                            num108 = (num108 - 4i32);
+                                        } else if (num110 < 900.0f32) {
+                                            num108 = (num108 - 3i32);
+                                        } else {
+                                            num108 = (if !(num110 < 1200.0f32) { (num108 - 1i32) } else { (num108 - 2i32) });
+                                        }
+                                    }
+                                    num109 += 1;
+                                }
+                            }
+                            if (num108 > 0i32) {
+                                speed_x = ((g.rand().next_i32_i32((-20i32), 21i32) as f32) * 0.05f32);
+                                speed_y = (4.0f32 + ((g.rand().next_i32_i32(0i32, 21i32) as f32) * 0.05f32));
+                                damage4 = 40i32;
+                                vector3 = Vector2::new_f32_f32((((i * 16i32) + 8i32) as f32), (((j * 16i32) + 16i32) as f32));
+                                vector3.y = (vector3.y + 6.0f32);
+                                projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                                    g,
+                                    wiring::get_projectile_source(g, i, j),
+                                    (i32_f64((vector3.x as f64)) as f32),
+                                    (i32_f64((vector3.y as f64)) as f32),
+                                    speed_x,
+                                    speed_y,
+                                    num96,
+                                    damage4,
+                                    2.0f32,
+                                    g.main.my_player.get(),
+                                    0.0f32,
+                                    0.0f32,
+                                    0.0f32,
+                                    Default::default(),
+                                );
+                            }
+                        }
+                        (-6i32) => {
+                            if wiring::check_mech(g, i, j, 90i32) {
+                                speed_x = 0.0f32;
+                                speed_y = 8.0f32;
+                                damage4 = 60i32;
+                                num96 = 186i32;
+                                vector3 = Vector2::new_f32_f32((((i * 16i32) + 8i32) as f32), (((j * 16i32) + 16i32) as f32));
+                                vector3.y = (vector3.y + 10.0f32);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if (num96 != 0i32) {
+                    projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                        g,
+                        wiring::get_projectile_source(g, i, j),
+                        (i32_f64((vector3.x as f64)) as f32),
+                        (i32_f64((vector3.y as f64)) as f32),
+                        speed_x,
+                        speed_y,
+                        num96,
+                        damage4,
+                        2.0f32,
+                        g.main.my_player.get(),
+                        0.0f32,
+                        0.0f32,
+                        0.0f32,
+                        Default::default(),
+                    );
+                }
+            }
+            443i32 => {
+                wiring::geyser_trap(g, i, j);
+            }
+            21i32 | 467i32 => {
+                wiring::hopper(g, i, j);
+            }
+            219i32 | 642i32 => {
+                wiring::extractinator(g, i, j);
+            }
+            531i32 => {
+                let mut num88: i32 = ((tile.frame_x.get() as i32) / 36i32);
+                let mut num89: i32 = ((tile.frame_y.get() as i32) / 54i32);
+                let mut num90: i32 = (i - (((tile.frame_x.get() as i32) - (num88 * 36i32)) / 18i32));
+                let mut num91: i32 = (j - (((tile.frame_y.get() as i32) - (num89 * 54i32)) / 18i32));
+                if wiring::check_mech(g, num90, num91, 900i32) {
+                    let mut vector2: Vector2 = Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32(((num90 + 1i32) as f32), (num91 as f32)), 16.0f32);
+                    vector2.y = (vector2.y + 28.0f32);
+                    let mut num92: i32 = 99i32;
+                    let mut damage3: i32 = 70i32;
+                    let mut knock_back3: f32 = 10.0f32;
+                    if (num92 != 0i32) {
+                        projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                            g,
+                            wiring::get_projectile_source(g, num90, num91),
+                            (i32_f64((vector2.x as f64)) as f32),
+                            (i32_f64((vector2.y as f64)) as f32),
+                            0.0f32,
+                            0.0f32,
+                            num92,
+                            damage3,
+                            knock_back3,
+                            g.main.my_player.get(),
+                            0.0f32,
+                            0.0f32,
+                            0.0f32,
+                            Default::default(),
+                        );
+                    }
+                }
+            }
+            35i32 | 139i32 => {
+                world_gen::switch_mb(g, i, j);
+            }
+            207i32 => {
+                world_gen::switch_fountain(g, i, j);
+            }
+            410i32 | 480i32 | 509i32 | 657i32 | 658i32 | 720i32 | 721i32 | 725i32 | 733i32 => {
+                world_gen::switch_monolith(g, i, j);
+            }
+            455i32 => {
+                birthday_party::toggle_manual_party(g);
+            }
+            141i32 => {
+                world_gen::kill_tile(g, i, j, false, false, true);
+                net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+                projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                    g,
+                    wiring::get_projectile_source(g, i, j),
+                    (((i * 16i32) + 8i32) as f32),
+                    (((j * 16i32) + 8i32) as f32),
+                    0.0f32,
+                    0.0f32,
+                    108i32,
+                    500i32,
+                    10.0f32,
+                    g.main.my_player.get(),
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    Default::default(),
+                );
+            }
+            210i32 => {
+                wiring::explode_mine(g, i, j);
+            }
+            142i32 | 143i32 => {
+                let mut num119: i32 = (j - ((tile.frame_y.get() as i32) / 18i32));
+                let mut num120: i32 = ((tile.frame_x.get() as i32) / 18i32);
+                if (num120 > 1i32) {
+                    num120 = (num120 - 2i32);
+                }
+                num120 = (i - num120);
+                wiring::skip_wire_i32_i32(g, num120, num119);
+                wiring::skip_wire_i32_i32(g, num120, (num119 + 1i32));
+                wiring::skip_wire_i32_i32(g, (num120 + 1i32), num119);
+                wiring::skip_wire_i32_i32(g, (num120 + 1i32), (num119 + 1i32));
+                if (type_ == 142i32) {
+                    {
+                        let mut num121: i32 = 0i32;
+                        'l56: while (num121 < 4i32) {
+                            if (g.wiring.num_in_pump.get() >= 19i32) {
+                                break 'l56;
+                            }
+                            let mut num122: i32 = Default::default();
+                            let mut num123: i32 = Default::default();
+                            match num121 {
+                                0i32 => {
+                                    num122 = num120;
+                                    num123 = (num119 + 1i32);
+                                }
+                                1i32 => {
+                                    num122 = (num120 + 1i32);
+                                    num123 = (num119 + 1i32);
+                                }
+                                2i32 => {
+                                    num122 = num120;
+                                    num123 = num119;
+                                }
+                                _ => {
+                                    num122 = (num120 + 1i32);
+                                    num123 = num119;
+                                }
+                            }
+                            unsafe { g.wiring.in_pump_x.r() }.at((g.wiring.num_in_pump.get()) as usize).set(num122);
+                            unsafe { g.wiring.in_pump_y.r() }.at((g.wiring.num_in_pump.get()) as usize).set(num123);
+                            g.wiring.num_in_pump.set(g.wiring.num_in_pump.get() + 1);
+                            num121 += 1;
+                        }
+                    }
+                    break 's31;
+                }
+                {
+                    let mut num124: i32 = 0i32;
+                    'l59: while (num124 < 4i32) {
+                        if (g.wiring.num_out_pump.get() >= 19i32) {
+                            break 'l59;
+                        }
+                        let mut num122: i32 = Default::default();
+                        let mut num123: i32 = Default::default();
+                        match num124 {
+                            0i32 => {
+                                num122 = num120;
+                                num123 = (num119 + 1i32);
+                            }
+                            1i32 => {
+                                num122 = (num120 + 1i32);
+                                num123 = (num119 + 1i32);
+                            }
+                            2i32 => {
+                                num122 = num120;
+                                num123 = num119;
+                            }
+                            _ => {
+                                num122 = (num120 + 1i32);
+                                num123 = num119;
+                            }
+                        }
+                        unsafe { g.wiring.out_pump_x.r() }.at((g.wiring.num_out_pump.get()) as usize).set(num122);
+                        unsafe { g.wiring.out_pump_y.r() }.at((g.wiring.num_out_pump.get()) as usize).set(num123);
+                        g.wiring.num_out_pump.set(g.wiring.num_out_pump.get() + 1);
+                        num124 += 1;
+                    }
+                }
+            }
+            105i32 => {
+                let mut num138: i32 = (j - ((tile.frame_y.get() as i32) / 18i32));
+                let mut num139: i32 = ((tile.frame_x.get() as i32) / 18i32);
+                let mut num140: i32 = 0i32;
+                while (num139 >= 2i32) {
+                    num139 = (num139 - 2i32);
+                    num140 += 1;
+                }
+                num139 = (i - num139);
+                num139 = (i - (((tile.frame_x.get() as i32) % 36i32) / 18i32));
+                num138 = (j - (((tile.frame_y.get() as i32) % 54i32) / 18i32));
+                let mut num141: i32 = ((tile.frame_y.get() as i32) / 54i32);
+                num141 = (num141 % 3i32);
+                num140 = (((tile.frame_x.get() as i32) / 36i32) + (num141 * 55i32));
+                wiring::skip_wire_i32_i32(g, num139, num138);
+                wiring::skip_wire_i32_i32(g, num139, (num138 + 1i32));
+                wiring::skip_wire_i32_i32(g, num139, (num138 + 2i32));
+                wiring::skip_wire_i32_i32(g, (num139 + 1i32), num138);
+                wiring::skip_wire_i32_i32(g, (num139 + 1i32), (num138 + 1i32));
+                wiring::skip_wire_i32_i32(g, (num139 + 1i32), (num138 + 2i32));
+                let mut num142: i32 = ((num139 * 16i32) + 16i32);
+                let mut num143: i32 = ((num138 + 3i32) * 16i32);
+                let mut num144: i32 = (-1i32);
+                let mut num145: i32 = (-1i32);
+                let mut flag6: bool = true;
+                let mut flag7: bool = false;
+                match num140 {
+                    5i32 => {
+                        num145 = 73i32;
+                    }
+                    13i32 => {
+                        num145 = 24i32;
+                    }
+                    30i32 => {
+                        num145 = 6i32;
+                    }
+                    35i32 => {
+                        num145 = 2i32;
+                    }
+                    51i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![299i16, 538i16])) as i32);
+                    }
+                    52i32 => {
+                        num145 = 356i32;
+                    }
+                    53i32 => {
+                        num145 = 357i32;
+                    }
+                    54i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![355i16, 358i16])) as i32);
+                    }
+                    55i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![367i16, 366i16])) as i32);
+                    }
+                    56i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![359i16, 359i16, 359i16, 359i16, 360i16])) as i32);
+                    }
+                    57i32 => {
+                        num145 = 377i32;
+                    }
+                    58i32 => {
+                        num145 = 300i32;
+                    }
+                    59i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![364i16, 362i16])) as i32);
+                    }
+                    60i32 => {
+                        num145 = 148i32;
+                    }
+                    61i32 => {
+                        num145 = 361i32;
+                    }
+                    62i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![487i16, 486i16, 485i16])) as i32);
+                    }
+                    63i32 => {
+                        num145 = 164i32;
+                        flag6 = (flag6 & npc::mech_spawn(g, (num142 as f32), (num143 as f32), 165i32));
+                    }
+                    64i32 => {
+                        num145 = 86i32;
+                        flag7 = true;
+                    }
+                    65i32 => {
+                        num145 = 490i32;
+                    }
+                    66i32 => {
+                        num145 = 82i32;
+                    }
+                    67i32 => {
+                        num145 = 449i32;
+                    }
+                    68i32 => {
+                        num145 = 167i32;
+                    }
+                    69i32 => {
+                        num145 = 480i32;
+                    }
+                    70i32 => {
+                        num145 = 48i32;
+                    }
+                    71i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![170i16, 180i16, 171i16])) as i32);
+                        flag7 = true;
+                    }
+                    72i32 => {
+                        num145 = 481i32;
+                    }
+                    73i32 => {
+                        num145 = 482i32;
+                    }
+                    74i32 => {
+                        num145 = 430i32;
+                    }
+                    75i32 => {
+                        num145 = 489i32;
+                    }
+                    76i32 => {
+                        num145 = 611i32;
+                    }
+                    77i32 => {
+                        num145 = 602i32;
+                    }
+                    78i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![595i16, 596i16, 599i16, 597i16, 600i16, 598i16])) as i32);
+                    }
+                    79i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![616i16, 617i16])) as i32);
+                    }
+                    80i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![671i16, 672i16])) as i32);
+                    }
+                    81i32 => {
+                        num145 = 673i32;
+                    }
+                    82i32 => {
+                        num145 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![674i16, 675i16])) as i32);
+                    }
+                    _ => {}
+                }
+                if ((((num145 != (-1i32)) && wiring::check_mech(g, num139, num138, 30i32)) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), num145))
+                    & flag6)
+                {
+                    if (!flag7 || !collision::solid_tiles_i32_i32_i32_i32(g, (num139 - 2i32), (num139 + 3i32), num138, (num138 + 2i32))) {
+                        num144 =
+                            npc::new_npc(g, wiring::get_npc_source(g, num139, num138), num142, num143, num145, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                    } else {
+                        let mut position: Vector2 =
+                            Vector2::op_subtraction(Vector2::new_f32_f32(((num142 - 4i32) as f32), ((num143 - 22i32) as f32)), Vector2::new_f32(10.0f32));
+                        utils::poof_of_smoke(g, position);
+                        crate::sync::send_data(
+                            g,
+                            106i32,
+                            (-1i32),
+                            (-1i32),
+                            Default::default(),
+                            i32_f64((position.x as f64)),
+                            position.y,
+                            0.0f32,
+                            0.0f32,
+                            0i32,
+                            0i32,
+                            0i32,
+                        );
+                    }
+                }
+                if (num144 <= (-1i32)) {
+                    's65: {
+                        match num140 {
+                            4i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 1i32)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        num142,
+                                        (num143 - 12i32),
+                                        1i32,
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            7i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 49i32)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        (num142 - 4i32),
+                                        (num143 - 6i32),
+                                        49i32,
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            8i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 55i32)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        num142,
+                                        (num143 - 12i32),
+                                        55i32,
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            9i32 => {
+                                let mut type4: i32 = 46i32;
+                                if birthday_party::get_party_is_up(g) {
+                                    type4 = 540i32;
+                                }
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), type4)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        num142,
+                                        (num143 - 12i32),
+                                        type4,
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            10i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 21i32)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        num142,
+                                        num143,
+                                        21i32,
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            16i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 42i32)) {
+                                    if !collision::solid_tiles_i32_i32_i32_i32(g, (num139 - 1i32), (num139 + 1i32), num138, (num138 + 1i32)) {
+                                        num144 = npc::new_npc(
+                                            g,
+                                            wiring::get_npc_source(g, num139, num138),
+                                            num142,
+                                            (num143 - 12i32),
+                                            42i32,
+                                            0i32,
+                                            0.0f32,
+                                            0.0f32,
+                                            0.0f32,
+                                            0.0f32,
+                                            255i32,
+                                        );
+                                        break 's65;
+                                    }
+                                    let mut position3: Vector2 = Vector2::op_subtraction(
+                                        Vector2::new_f32_f32(((num142 - 4i32) as f32), ((num143 - 22i32) as f32)),
+                                        Vector2::new_f32(10.0f32),
+                                    );
+                                    utils::poof_of_smoke(g, position3);
+                                    crate::sync::send_data(
+                                        g,
+                                        106i32,
+                                        (-1i32),
+                                        (-1i32),
+                                        Default::default(),
+                                        i32_f64((position3.x as f64)),
+                                        position3.y,
+                                        0.0f32,
+                                        0.0f32,
+                                        0i32,
+                                        0i32,
+                                        0i32,
+                                    );
+                                }
+                            }
+                            18i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 67i32)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        num142,
+                                        (num143 - 12i32),
+                                        67i32,
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            23i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 63i32)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        num142,
+                                        (num143 - 12i32),
+                                        63i32,
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            27i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 85i32)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        (num142 - 9i32),
+                                        num143,
+                                        85i32,
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            28i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 74i32)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        num142,
+                                        (num143 - 12i32),
+                                        (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![74i16, 297i16, 298i16])) as i32),
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            34i32 => {
+                                {
+                                    let mut num154: i32 = 0i32;
+                                    while (num154 < 2i32) {
+                                        {
+                                            let mut num155: i32 = 0i32;
+                                            while (num155 < 3i32) {
+                                                let mut tile2: TileRef<'a> = g.grid.at((num139 + num154), (num138 + num155));
+                                                tile2.type_.set(349u16);
+                                                tile2.frame_x.set((((num154 * 18i32) + 216i32) as i16));
+                                                tile2.frame_y.set(((num155 * 18i32) as i16));
+                                                num155 += 1;
+                                            }
+                                        }
+                                        num154 += 1;
+                                    }
+                                }
+                                animation::new_temporary_animation(g, 0i32, 349u16, num139, num138);
+                                {
+                                    net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num139, num138, 2i32, 3i32, 0u8);
+                                }
+                            }
+                            42i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 58i32)) {
+                                    num144 = npc::new_npc(
+                                        g,
+                                        wiring::get_npc_source(g, num139, num138),
+                                        num142,
+                                        (num143 - 12i32),
+                                        58i32,
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                }
+                            }
+                            37i32 => {
+                                if (((wiring::check_mech(g, num139, num138, 600i32) && item::mech_spawn(g, (num142 as f32), (num143 as f32), 58i32))
+                                    && item::mech_spawn(g, (num142 as f32), (num143 as f32), 1734i32))
+                                    && item::mech_spawn(g, (num142 as f32), (num143 as f32), 1867i32))
+                                {
+                                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                                        g,
+                                        wiring::get_item_source(g, num142, num143),
+                                        num142,
+                                        (num143 - 16i32),
+                                        0i32,
+                                        0i32,
+                                        58i32,
+                                        1i32,
+                                        false,
+                                        0i32,
+                                        0i32,
+                                        Default::default(),
+                                        Default::default(),
+                                    );
+                                }
+                            }
+                            50i32 => {
+                                if (wiring::check_mech(g, num139, num138, 30i32) && npc::mech_spawn(g, (num142 as f32), (num143 as f32), 65i32)) {
+                                    if !collision::solid_tiles_i32_i32_i32_i32(g, (num139 - 2i32), (num139 + 3i32), num138, (num138 + 2i32)) {
+                                        num144 = npc::new_npc(
+                                            g,
+                                            wiring::get_npc_source(g, num139, num138),
+                                            num142,
+                                            (num143 - 12i32),
+                                            65i32,
+                                            0i32,
+                                            0.0f32,
+                                            0.0f32,
+                                            0.0f32,
+                                            0.0f32,
+                                            255i32,
+                                        );
+                                        break 's65;
+                                    }
+                                    let mut position2: Vector2 = Vector2::op_subtraction(
+                                        Vector2::new_f32_f32(((num142 - 4i32) as f32), ((num143 - 22i32) as f32)),
+                                        Vector2::new_f32(10.0f32),
+                                    );
+                                    utils::poof_of_smoke(g, position2);
+                                    crate::sync::send_data(
+                                        g,
+                                        106i32,
+                                        (-1i32),
+                                        (-1i32),
+                                        Default::default(),
+                                        i32_f64((position2.x as f64)),
+                                        position2.y,
+                                        0.0f32,
+                                        0.0f32,
+                                        0i32,
+                                        0i32,
+                                        0i32,
+                                    );
+                                }
+                            }
+                            2i32 => {
+                                if (((wiring::check_mech(g, num139, num138, 600i32) && item::mech_spawn(g, (num142 as f32), (num143 as f32), 184i32))
+                                    && item::mech_spawn(g, (num142 as f32), (num143 as f32), 1735i32))
+                                    && item::mech_spawn(g, (num142 as f32), (num143 as f32), 1868i32))
+                                {
+                                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                                        g,
+                                        wiring::get_item_source(g, num142, num143),
+                                        num142,
+                                        (num143 - 16i32),
+                                        0i32,
+                                        0i32,
+                                        184i32,
+                                        1i32,
+                                        false,
+                                        0i32,
+                                        0i32,
+                                        Default::default(),
+                                        Default::default(),
+                                    );
+                                }
+                            }
+                            17i32 => {
+                                if (wiring::check_mech(g, num139, num138, 600i32) && item::mech_spawn(g, (num142 as f32), (num143 as f32), 166i32)) {
+                                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                                        g,
+                                        wiring::get_item_source(g, num142, num143),
+                                        num142,
+                                        (num143 - 20i32),
+                                        0i32,
+                                        0i32,
+                                        166i32,
+                                        1i32,
+                                        false,
+                                        0i32,
+                                        0i32,
+                                        Default::default(),
+                                        Default::default(),
+                                    );
+                                }
+                            }
+                            40i32 => {
+                                if !wiring::check_mech(g, num139, num138, 300i32) {
+                                    break 's65;
+                                }
+                                let mut num150: i32 = 50i32;
+                                let mut array2: Arr<i32> = Arr::<i32>::new(num150);
+                                let mut num151: i32 = 0i32;
+                                {
+                                    let mut num152: i32 = 0i32;
+                                    'l69: while (num152 < g.main.max_np_cs.get()) {
+                                        if (unsafe { g.main.npc.r() }.at((num152) as usize).get().active.get()
+                                            && (((((((((((((((((((unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 17i32)
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 19i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 22i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 38i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 54i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 107i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 108i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 142i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 160i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 207i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 209i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 227i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 228i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 229i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 368i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 369i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 550i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 441i32))
+                                                || (unsafe { g.main.npc.r() }.at((num152) as usize).get().type_.get() == 588i32)))
+                                        {
+                                            array2.at((num151) as usize).set(num152);
+                                            num151 += 1;
+                                            if (num151 >= num150) {
+                                                break 'l69;
+                                            }
+                                        }
+                                        num152 += 1;
+                                    }
+                                }
+                                if (num151 > 0i32) {
+                                    let mut num153: i32 = array2.at((g.rand().next_i32(num151)) as usize).get();
+                                    npc::teleport(
+                                        g,
+                                        &unsafe { g.main.npc.r() }.at((num153) as usize).get(),
+                                        Vector2::new_f32_f32(
+                                            ((num142 - (unsafe { g.main.npc.r() }.at((num153) as usize).get().width.get() / 2i32)) as f32),
+                                            (((num143 - unsafe { g.main.npc.r() }.at((num153) as usize).get().height.get()) - 1i32) as f32),
+                                        ),
+                                        14i32,
+                                        0i32,
+                                    );
+                                }
+                            }
+                            41i32 => {
+                                if !wiring::check_mech(g, num139, num138, 300i32) {
+                                    break 's65;
+                                }
+                                let mut num146: i32 = 50i32;
+                                let mut array: Arr<i32> = Arr::<i32>::new(num146);
+                                let mut num147: i32 = 0i32;
+                                {
+                                    let mut num148: i32 = 0i32;
+                                    'l70: while (num148 < g.main.max_np_cs.get()) {
+                                        if (unsafe { g.main.npc.r() }.at((num148) as usize).get().active.get()
+                                            && ((((((((unsafe { g.main.npc.r() }.at((num148) as usize).get().type_.get() == 18i32)
+                                                || (unsafe { g.main.npc.r() }.at((num148) as usize).get().type_.get() == 20i32))
+                                                || (unsafe { g.main.npc.r() }.at((num148) as usize).get().type_.get() == 124i32))
+                                                || (unsafe { g.main.npc.r() }.at((num148) as usize).get().type_.get() == 178i32))
+                                                || (unsafe { g.main.npc.r() }.at((num148) as usize).get().type_.get() == 208i32))
+                                                || (unsafe { g.main.npc.r() }.at((num148) as usize).get().type_.get() == 353i32))
+                                                || (unsafe { g.main.npc.r() }.at((num148) as usize).get().type_.get() == 633i32))
+                                                || (unsafe { g.main.npc.r() }.at((num148) as usize).get().type_.get() == 663i32)))
+                                        {
+                                            array.at((num147) as usize).set(num148);
+                                            num147 += 1;
+                                            if (num147 >= num146) {
+                                                break 'l70;
+                                            }
+                                        }
+                                        num148 += 1;
+                                    }
+                                }
+                                if (num147 > 0i32) {
+                                    let mut num149: i32 = array.at((g.rand().next_i32(num147)) as usize).get();
+                                    npc::teleport(
+                                        g,
+                                        &unsafe { g.main.npc.r() }.at((num149) as usize).get(),
+                                        Vector2::new_f32_f32(
+                                            ((num142 - (unsafe { g.main.npc.r() }.at((num149) as usize).get().width.get() / 2i32)) as f32),
+                                            (((num143 - unsafe { g.main.npc.r() }.at((num149) as usize).get().height.get()) - 1i32) as f32),
+                                        ),
+                                        14i32,
+                                        0i32,
+                                    );
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                if (num144 >= 0i32) {
+                    unsafe { g.main.npc.r() }.at((num144) as usize).get().value.set(0.0f32);
+                    unsafe { g.main.npc.r() }.at((num144) as usize).get().npc_slots.set(0.0f32);
+                    unsafe { g.main.npc.r() }.at((num144) as usize).get().spawned_from_statue.set(true);
+                    unsafe { g.main.npc.r() }.at((num144) as usize).get().can_be_replaced_by_other_np_cs.set(true);
+                }
+            }
+            349i32 => {
+                let mut num113: i32 = ((tile.frame_y.get() as i32) / 18i32);
+                num113 = (num113 % 3i32);
+                let mut num114: i32 = (j - num113);
+                let mut num115: i32 = Default::default();
+                {
+                    num115 = ((tile.frame_x.get() as i32) / 18i32);
+                    while (num115 >= 2i32) {
+                        num115 = (num115 - 2i32);
+                    }
+                }
+                num115 = (i - num115);
+                wiring::skip_wire_i32_i32(g, num115, num114);
+                wiring::skip_wire_i32_i32(g, num115, (num114 + 1i32));
+                wiring::skip_wire_i32_i32(g, num115, (num114 + 2i32));
+                wiring::skip_wire_i32_i32(g, (num115 + 1i32), num114);
+                wiring::skip_wire_i32_i32(g, (num115 + 1i32), (num114 + 1i32));
+                wiring::skip_wire_i32_i32(g, (num115 + 1i32), (num114 + 2i32));
+                let mut num116: i16 = ((if ((g.grid.at(num115, num114).frame_x.get() as i32) != 0i32) { (-216i32) } else { 216i32 }) as i16);
+                {
+                    let mut num117: i32 = 0i32;
+                    while (num117 < 2i32) {
+                        {
+                            let mut num118: i32 = 0i32;
+                            while (num118 < 3i32) {
+                                g.grid
+                                    .at((num115 + num117), (num114 + num118))
+                                    .frame_x
+                                    .set((((g.grid.at((num115 + num117), (num114 + num118)).frame_x.get() as i32) + (num116 as i32)) as i16));
+                                num118 += 1;
+                            }
+                        }
+                        num117 += 1;
+                    }
+                }
+                {
+                    net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num115, num114, 2i32, 3i32, 0u8);
+                }
+                animation::new_temporary_animation(g, (if ((num116 as i32) <= 0i32) { 1i32 } else { 0i32 }), 349u16, num115, num114);
+            }
+            506i32 => {
+                let mut num75: i32 = ((tile.frame_y.get() as i32) / 18i32);
+                num75 = (num75 % 3i32);
+                let mut num76: i32 = (j - num75);
+                let mut num77: i32 = Default::default();
+                {
+                    num77 = ((tile.frame_x.get() as i32) / 18i32);
+                    while (num77 >= 2i32) {
+                        num77 = (num77 - 2i32);
+                    }
+                }
+                num77 = (i - num77);
+                if !world_gen::validate_tile_square_is_active_and_of_type(g, num77, num76, 2i32, 3i32, type_) {
+                    break 's31;
+                }
+                wiring::skip_wire_i32_i32(g, num77, num76);
+                wiring::skip_wire_i32_i32(g, num77, (num76 + 1i32));
+                wiring::skip_wire_i32_i32(g, num77, (num76 + 2i32));
+                wiring::skip_wire_i32_i32(g, (num77 + 1i32), num76);
+                wiring::skip_wire_i32_i32(g, (num77 + 1i32), (num76 + 1i32));
+                wiring::skip_wire_i32_i32(g, (num77 + 1i32), (num76 + 2i32));
+                let mut num78: i16 = ((if ((g.grid.at(num77, num76).frame_x.get() as i32) >= 72i32) { (-72i32) } else { 72i32 }) as i16);
+                {
+                    let mut num79: i32 = 0i32;
+                    while (num79 < 2i32) {
+                        {
+                            let mut num80: i32 = 0i32;
+                            while (num80 < 3i32) {
+                                g.grid
+                                    .at((num77 + num79), (num76 + num80))
+                                    .frame_x
+                                    .set((((g.grid.at((num77 + num79), (num76 + num80)).frame_x.get() as i32) + (num78 as i32)) as i16));
+                                num80 += 1;
+                            }
+                        }
+                        num79 += 1;
+                    }
+                }
+                {
+                    net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num77, num76, 2i32, 3i32, 0u8);
+                }
+            }
+            546i32 => {
+                tile.type_.set(557u16);
+                world_gen::square_tile_frame(g, i, j, true);
+                net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+            }
+            557i32 => {
+                tile.type_.set(546u16);
+                world_gen::square_tile_frame(g, i, j, true);
+                net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `Wiring.Hopper` (Wiring.cs:2718).
+pub fn hopper<'a>(g: &'a Gen, mut source_x: i32, mut source_y: i32) {
+    let mut tile: TileRef<'a> = g.grid.at(source_x, source_y);
+    let mut num: i32 = source_x;
+    let mut num2: i32 = source_y;
+    if (((tile.frame_x.get() as i32) % 36i32) != 0i32) {
+        num -= 1;
+    }
+    if (((tile.frame_y.get() as i32) % 36i32) != 0i32) {
+        num2 -= 1;
+    }
+    let mut time: i32 = 60i32;
+    if (!wiring::check_mech(g, num, num2, time) || chest::is_locked_i32_i32(g, num, num2)) {
+        return;
+    }
+    let mut num3: i32 = chest::find_chest(g, num, num2);
+    if ((num3 == (-1i32)) || (chest::using_chest(g, num3) != (-1i32))) {
+        return;
+    }
+    let mut value: Rectangle = utils::centered_rectangle_vector2_vector2(
+        g,
+        Vector2::new_f32_f32((((num * 16i32) + 16i32) as f32), (((num2 * 16i32) + 16i32) as f32)),
+        g.wiring.hopper_grab_hitbox_size.get(),
+    );
+    let mut chest: Ref<chest::Object> = unsafe { g.main.chest.r() }.at((num3) as usize).get();
+    let mut flag: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        while (i < 400i32) {
+            let mut world_item: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((i) as usize).get();
+            let mut type_: i32 = world_item::get_type(g, &world_item);
+            if ((((world_item::get_active(g, &world_item) && (world_item.player_index_the_item_is_reserved_for.get() == g.main.my_player.get()))
+                && !g.item_id_sets.items_that_should_not_be_in_inventory.get().at((world_item::get_type(g, &world_item)) as usize).get())
+                && world_item::entity_get_hitbox(g, &world_item).intersects_rectangle(value))
+                && wiring::try_to_put_item_in_chest(g, world_item.clone(), chest.clone()))
+            {
+                flag = true;
+                world_item::sync_item(g, &world_item);
+                chest::visualize_chest_transfer(
+                    g,
+                    world_item::entity_get_center(g, &world_item),
+                    utils::to_vector2_point(g, value.center()),
+                    type_,
+                    g.chest_item_transfer_visualization_settings.hopper.get(),
+                );
+            }
+            i += 1;
+        }
+    }
+    if flag {
+        {
+            let n2_: bool = false;
+            let n3_: bool = false;
+            crate::given::note(g, "UI.ItemSorting.SortInventory", &[n2_ as u8 as f64, n3_ as u8 as f64]);
+        };
+    }
+}
+
+/// `Wiring.Initialize` (Wiring.cs:90).
+#[inline]
+pub fn initialize<'a>(g: &'a Gen) {
+    g.wiring.wire_skip.set(Map::<point16::Struct, bool>::new());
+    g.wiring.wire_list.set(DoubleStack::new());
+    g.wiring.wire_direction_list.set(DoubleStack::new());
+    g.wiring.to_process.set(Map::<point16::Struct, u8>::new());
+    g.wiring.gates_current.set(Queue::<point16::Struct>::new());
+    g.wiring.gates_next.set(Queue::<point16::Struct>::new());
+    g.wiring.gates_done.set(Map::<point16::Struct, bool>::new());
+    g.wiring.lamps_to_check.set(Queue::<point16::Struct>::new());
+    g.wiring.pixel_box_triggers.set(Map::<point16::Struct, u8>::new());
+    g.wiring.in_pump_x.set(Arr::<i32>::new(20i32));
+    g.wiring.in_pump_y.set(Arr::<i32>::new(20i32));
+    g.wiring.out_pump_x.set(Arr::<i32>::new(20i32));
+    g.wiring.out_pump_y.set(Arr::<i32>::new(20i32));
+    g.wiring.teleport.set(Arr::<Vector2>::from_vec(vec![
+        Vector2::op_multiply_vector2_f32(Vector2::one(), (-1.0f32)),
+        Vector2::op_multiply_vector2_f32(Vector2::one(), (-1.0f32)),
+    ]));
+    g.wiring.mech_x.set(Arr::<i32>::new(1000i32));
+    g.wiring.mech_y.set(Arr::<i32>::new(1000i32));
+    g.wiring.mech_time.set(Arr::<i32>::new(1000i32));
+}
+
+/// `Wiring.IsHopperInRangeOf` (Wiring.cs:2690).
+pub fn is_hopper_in_range_of<'a>(g: &'a Gen, mut item: Ref<world_item::Object>) -> bool {
+    if g.item_id_sets.items_that_should_not_be_in_inventory.get().at((world_item::get_type(g, &item)) as usize).get() {
+        return false;
+    }
+    let mut hitbox: Rectangle = world_item::entity_get_hitbox(g, &item);
+    hitbox
+        .inflate(i32_f64(((g.wiring.hopper_grab_hitbox_size.get().x / 2.0f32) as f64)), i32_f64(((g.wiring.hopper_grab_hitbox_size.get().y / 2.0f32) as f64)));
+    let mut point: Point = utils::clamped_in_world(g, utils::to_tile_coordinates_vector2(g, utils::top_left(g, hitbox)), 0i32);
+    let mut point2: Point = utils::clamped_in_world(g, utils::to_tile_coordinates_vector2(g, utils::bottom_right(g, hitbox)), 0i32);
+    {
+        let mut i: i32 = point.x;
+        while (i <= point2.x) {
+            {
+                let mut j: i32 = point.y;
+                while (j <= point2.y) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if (!tile.is_null() && tile::active(g, tile)) {
+                        let mut type_: i32 = (tile.type_.get() as i32);
+                        if (((type_ == 21i32) || (type_ == 467i32)) && tile::any_wire(g, tile)) {
+                            return true;
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `Wiring.LogicGatePass` (Wiring.cs:682).
+pub fn logic_gate_pass<'a>(g: &'a Gen) {
+    if (unsafe { g.wiring.gates_current.r() }.count() != 0i32) {
+        return;
+    }
+    g.wiring.gates_done.get().clear();
+    while (unsafe { g.wiring.lamps_to_check.r() }.count() > 0i32) {
+        while (unsafe { g.wiring.lamps_to_check.r() }.count() > 0i32) {
+            let mut point: point16::Struct = g.wiring.lamps_to_check.get().dequeue();
+            wiring::check_logic_gate(g, (point.x as i32), (point.y as i32));
+        }
+        while (unsafe { g.wiring.gates_next.r() }.count() > 0i32) {
+            {
+                let s_ = g.wiring.gates_current.get();
+                let w_ = g.wiring.gates_next.get();
+                g.wiring.gates_current.set(w_);
+                g.wiring.gates_next.set(s_);
+            };
+            'l4: while (unsafe { g.wiring.gates_current.r() }.count() > 0i32) {
+                let mut key: point16::Struct = g.wiring.gates_current.get().peek();
+                let mut value: bool = Default::default();
+                if (g.wiring.gates_done.get().try_get_value(&key, &mut value) && value) {
+                    g.wiring.gates_current.get().dequeue();
+                    continue 'l4;
+                }
+                g.wiring.gates_done.get().add(key, true);
+                wiring::trip_wire(g, (key.x as i32), (key.y as i32), 1i32, 1i32);
+                g.wiring.gates_current.get().dequeue();
+            }
+        }
+    }
+    g.wiring.gates_done.get().clear();
+    if g.wiring.block_player_teleportation_for_one_iteration.get() {
+        g.wiring.block_player_teleportation_for_one_iteration.set(false);
+    }
+}
+
+/// `Wiring.MassWireOperation` (Wiring.cs:419).
+pub fn mass_wire_operation<'a>(g: &'a Gen, mut ps: Point, mut pe: Point, mut master: Ref<player::Object>) {
+    let mut wire_count: i32 = 0i32;
+    let mut actuator_count: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < 58i32) {
+            if (unsafe { master.inventory.r() }.at((i) as usize).get().type_.get() == 530i32) {
+                wire_count = (wire_count + unsafe { master.inventory.r() }.at((i) as usize).get().stack.get());
+            }
+            if (unsafe { master.inventory.r() }.at((i) as usize).get().type_.get() == 849i32) {
+                actuator_count = (actuator_count + unsafe { master.inventory.r() }.at((i) as usize).get().stack.get());
+            }
+            i += 1;
+        }
+    }
+    let mut num: i32 = wire_count;
+    let mut num2: i32 = actuator_count;
+    wiring::mass_wire_operation_inner(
+        g,
+        master.clone(),
+        ps,
+        pe,
+        player::entity_get_center(g, &master),
+        (master.direction.get() == 1i32),
+        &mut wire_count,
+        &mut actuator_count,
+    );
+    let mut num3: i32 = (num - wire_count);
+    let mut num4: i32 = (num2 - actuator_count);
+    {
+        crate::sync::send_data(
+            g,
+            110i32,
+            master.who_am_i.get(),
+            (-1i32),
+            Default::default(),
+            530i32,
+            (num3 as f32),
+            (master.who_am_i.get() as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+        crate::sync::send_data(
+            g,
+            110i32,
+            master.who_am_i.get(),
+            (-1i32),
+            Default::default(),
+            849i32,
+            (num4 as f32),
+            (master.who_am_i.get() as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+        return;
+    }
+}
+
+/// `Wiring.MassWireOperationInner` (Wiring.cs:3318).
+pub fn mass_wire_operation_inner<'a>(
+    g: &'a Gen,
+    mut user: Ref<player::Object>,
+    mut ps: Point,
+    mut pe: Point,
+    mut drop_point: Vector2,
+    mut dir: bool,
+    wire_count: &mut i32,
+    actuator_count: &mut i32,
+) {
+    math::abs_i32((ps.x - pe.x));
+    math::abs_i32((ps.y - pe.y));
+    let mut num: i32 = math::sign_i32((pe.x - ps.x));
+    let mut num2: i32 = math::sign_i32((pe.y - ps.y));
+    let mut tool_mode: i32 = g.wires_ui_settings.tool_mode.get();
+    let mut pt: Point = Default::default();
+    let mut flag: bool = false;
+    item::start_caching_type(g, 530i32);
+    item::start_caching_type(g, 849i32);
+    let mut flag2: bool = dir;
+    let mut num3: i32 = Default::default();
+    let mut num4: i32 = Default::default();
+    let mut num5: i32 = Default::default();
+    if flag2 {
+        pt.x = ps.x;
+        num3 = ps.y;
+        num4 = pe.y;
+        num5 = num2;
+    } else {
+        pt.y = ps.y;
+        num3 = ps.x;
+        num4 = pe.x;
+        num5 = num;
+    }
+    {
+        let mut i: i32 = num3;
+        'l1: while (i != num4) {
+            if flag {
+                break 'l1;
+            }
+            if flag2 {
+                pt.y = i;
+            } else {
+                pt.x = i;
+            }
+            let mut flag3: Option<bool> = wiring::mass_wire_operation_step(g, user.clone(), pt, tool_mode, &mut (*wire_count), &mut (*actuator_count));
+            if (flag3.is_some() && !flag3.expect("InvalidOperationException")) {
+                flag = true;
+                break 'l1;
+            }
+            i = (i + num5);
+        }
+    }
+    if flag2 {
+        pt.y = pe.y;
+        num3 = ps.x;
+        num4 = pe.x;
+        num5 = num;
+    } else {
+        pt.x = pe.x;
+        num3 = ps.y;
+        num4 = pe.y;
+        num5 = num2;
+    }
+    {
+        let mut j: i32 = num3;
+        'l2: while (j != num4) {
+            if flag {
+                break 'l2;
+            }
+            if !flag2 {
+                pt.y = j;
+            } else {
+                pt.x = j;
+            }
+            let mut flag4: Option<bool> = wiring::mass_wire_operation_step(g, user.clone(), pt, tool_mode, &mut (*wire_count), &mut (*actuator_count));
+            if (flag4.is_some() && !flag4.expect("InvalidOperationException")) {
+                flag = true;
+                break 'l2;
+            }
+            j = (j + num5);
+        }
+    }
+    if !flag {
+        wiring::mass_wire_operation_step(g, user.clone(), pe, tool_mode, &mut (*wire_count), &mut (*actuator_count));
+    }
+    let mut reason: Source = Source("EntitySource_ByItemSourceId");
+    item::drop_cache(g, reason.clone(), drop_point, Vector2::zero(), 530i32, true);
+    item::drop_cache(g, reason.clone(), drop_point, Vector2::zero(), 849i32, true);
+}
+
+/// `Wiring.MassWireOperationStep` (Wiring.cs:3412).
+pub fn mass_wire_operation_step<'a>(
+    g: &'a Gen,
+    mut user: Ref<player::Object>,
+    mut pt: Point,
+    mut mode: i32,
+    wires_left_to_consume: &mut i32,
+    actuators_left_to_consume: &mut i32,
+) -> Option<bool> {
+    if !world_gen::in_world_i32_i32_i32(g, pt.x, pt.y, 1i32) {
+        return Default::default();
+    }
+    let mut tile: TileRef<'a> = g.grid.at(pt.x, pt.y);
+    if tile.is_null() {
+        return Default::default();
+    }
+    if (!user.is_null() && !player::can_do_wire_stuff_here(g, &user, pt.x, pt.y)) {
+        return Default::default();
+    }
+    if ((mode & 32i32) == 0i32) {
+        if (((mode & 1i32) != 0i32) && !tile::wire(g, tile)) {
+            if ((*wires_left_to_consume) <= 0i32) {
+                return Some(false);
+            }
+            (*wires_left_to_consume) -= 1;
+            world_gen::place_wire(g, pt.x, pt.y);
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 5i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+        if (((mode & 2i32) != 0i32) && !tile::wire3(g, tile)) {
+            if ((*wires_left_to_consume) <= 0i32) {
+                return Some(false);
+            }
+            (*wires_left_to_consume) -= 1;
+            world_gen::place_wire3(g, pt.x, pt.y);
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 12i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+        if (((mode & 4i32) != 0i32) && !tile::wire2(g, tile)) {
+            if ((*wires_left_to_consume) <= 0i32) {
+                return Some(false);
+            }
+            (*wires_left_to_consume) -= 1;
+            world_gen::place_wire2(g, pt.x, pt.y);
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 10i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+        if (((mode & 8i32) != 0i32) && !tile::wire4(g, tile)) {
+            if ((*wires_left_to_consume) <= 0i32) {
+                return Some(false);
+            }
+            (*wires_left_to_consume) -= 1;
+            world_gen::place_wire4(g, pt.x, pt.y);
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 16i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+        if (((mode & 16i32) != 0i32) && !tile::actuator(g, tile)) {
+            if ((*actuators_left_to_consume) <= 0i32) {
+                return Some(false);
+            }
+            (*actuators_left_to_consume) -= 1;
+            world_gen::place_actuator(g, pt.x, pt.y);
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 8i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+    if ((mode & 32i32) != 0i32) {
+        if ((((mode & 1i32) != 0i32) && tile::wire(g, tile)) && world_gen::kill_wire(g, pt.x, pt.y)) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 6i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+        if ((((mode & 2i32) != 0i32) && tile::wire3(g, tile)) && world_gen::kill_wire3(g, pt.x, pt.y)) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 13i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+        if ((((mode & 4i32) != 0i32) && tile::wire2(g, tile)) && world_gen::kill_wire2(g, pt.x, pt.y)) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 11i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+        if ((((mode & 8i32) != 0i32) && tile::wire4(g, tile)) && world_gen::kill_wire4(g, pt.x, pt.y)) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 17i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+        if ((((mode & 16i32) != 0i32) && tile::actuator(g, tile)) && world_gen::kill_actuator(g, pt.x, pt.y)) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 9i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+    return Some(true);
+}
+
+/// `Wiring.PixelBoxPass` (Wiring.cs:668).
+#[inline]
+pub fn pixel_box_pass<'a>(g: &'a Gen) {
+    {
+        let s1_ = g.wiring.pixel_box_triggers.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut pixel_box_trigger: KeyValue<point16::Struct, u8> = s1_.get(i1_);
+            if ((pixel_box_trigger.value.clone() as i32) == 3i32) {
+                let mut tile: TileRef<'a> = g.grid.at((pixel_box_trigger.key.clone().x as i32), (pixel_box_trigger.key.clone().y as i32));
+                tile.frame_x.set(((if ((tile.frame_x.get() as i32) != 18i32) { 18i32 } else { 0i32 }) as i16));
+                net_message::send_tile_square_i32_i32_i32_tile_change_type(
+                    g,
+                    (-1i32),
+                    (pixel_box_trigger.key.clone().x as i32),
+                    (pixel_box_trigger.key.clone().y as i32),
+                    0u8,
+                );
+            }
+        }
+    }
+    g.wiring.pixel_box_triggers.get().clear();
+}
+
+/// `Wiring.PokeLogicGate` (Wiring.cs:380).
+#[inline]
+pub fn poke_logic_gate<'a>(g: &'a Gen, mut lamp_x: i32, mut lamp_y: i32) {
+    {
+        g.wiring.lamps_to_check.get().enqueue(point16::new_i32_i32(g, lamp_x, lamp_y));
+        wiring::logic_gate_pass(g);
+    }
+}
+
+/// `Wiring.ReActive` (Wiring.cs:3308).
+#[inline]
+pub fn re_active<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    tile::in_active_bool(g, g.grid.at(i, j), false);
+    world_gen::square_tile_frame(g, i, j, false);
+    {
+        net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+    }
+}
+
+/// `Wiring.SetCurrentUser` (Wiring.cs:77).
+#[inline]
+pub fn set_current_user<'a>(g: &'a Gen, mut plr: i32) {
+    if ((plr < 0i32) || (plr > 255i32)) {
+        plr = 255i32;
+    }
+    g.wiring.current_user.set(plr);
+}
+
+/// `Wiring.SkipWire` (Wiring.cs:115).
+#[inline]
+pub fn skip_wire_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    g.wiring.wire_skip.get().set(point16::new_i32_i32(g, x, y), true);
+}
+
+/// `Wiring.SkipWire` (Wiring.cs:120).
+#[inline]
+pub fn skip_wire_point16<'a>(g: &'a Gen, mut point: point16::Struct) {
+    g.wiring.wire_skip.get().set(point, true);
+}
+
+/// `Wiring.Teleport` (Wiring.cs:3203).
+pub fn teleport<'a>(g: &'a Gen) {
+    if ((((unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().x < (unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get().x + 3.0f32))
+        && (unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().x > (unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get().x - 3.0f32)))
+        && (unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().y > (unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get().y - 3.0f32)))
+        && (unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().y < unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get().y))
+    {
+        return;
+    }
+    let mut array: Arr<Rectangle> = Arr::<Rectangle>::new(2i32);
+    {
+        let v_ = &array.at((0i32) as usize);
+        let w_ = i32_f64(((unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().x * 16.0f32) as f64));
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &array.at((0i32) as usize);
+        let w_ = 48i32;
+        let mut t_ = v_.get();
+        t_.width = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &array.at((0i32) as usize);
+        let w_ = 48i32;
+        let mut t_ = v_.get();
+        t_.height = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &array.at((0i32) as usize);
+        let w_ = i32_f64((((unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().y * 16.0f32) - (array.at((0i32) as usize).get().height as f32)) as f64));
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let w_ = i32_f64(((unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get().x * 16.0f32) as f64));
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let w_ = 48i32;
+        let mut t_ = v_.get();
+        t_.width = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let w_ = 48i32;
+        let mut t_ = v_.get();
+        t_.height = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let w_ = i32_f64((((unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get().y * 16.0f32) - (array.at((1i32) as usize).get().height as f32)) as f64));
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < 2i32) {
+            let mut vector: Vector2 = Vector2::new_f32_f32(
+                ((array.at((1i32) as usize).get().x - array.at((0i32) as usize).get().x) as f32),
+                ((array.at((1i32) as usize).get().y - array.at((0i32) as usize).get().y) as f32),
+            );
+            if (i == 1i32) {
+                vector = Vector2::new_f32_f32(
+                    ((array.at((0i32) as usize).get().x - array.at((1i32) as usize).get().x) as f32),
+                    ((array.at((0i32) as usize).get().y - array.at((1i32) as usize).get().y) as f32),
+                );
+            }
+            if !g.wiring.block_player_teleportation_for_one_iteration.get() {
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < 255i32) {
+                        if (((unsafe { g.main.player.r() }.at((j) as usize).get().active.get()
+                            && !unsafe { g.main.player.r() }.at((j) as usize).get().dead.get())
+                            && !unsafe { g.main.player.r() }.at((j) as usize).get().teleporting.get())
+                            && wiring::teleporter_hitbox_intersects(
+                                g,
+                                array.at((i) as usize).get(),
+                                player::entity_get_hitbox(g, &unsafe { g.main.player.r() }.at((j) as usize).get()),
+                            ))
+                        {
+                            let mut vector2: Vector2 = Vector2::op_addition(unsafe { g.main.player.r() }.at((j) as usize).get().position.get(), vector);
+                            unsafe { g.main.player.r() }.at((j) as usize).get().teleporting.set(true);
+                            {
+                                {
+                                    let n3_: i32 = j;
+                                    let n4_: Vector2 = vector2;
+                                    let n5_: i32 = 1i32;
+                                    crate::given::note(g, "RemoteClient.CheckSection", &[n3_ as f64, n4_.x as f64, n4_.y as f64, n5_ as f64]);
+                                };
+                            }
+                            player::teleport(g, &unsafe { g.main.player.r() }.at((j) as usize).get(), vector2, 0i32, 0i32);
+                            {
+                                crate::sync::send_data(
+                                    g,
+                                    65i32,
+                                    (-1i32),
+                                    (-1i32),
+                                    Default::default(),
+                                    0i32,
+                                    (j as f32),
+                                    vector2.x,
+                                    vector2.y,
+                                    0i32,
+                                    0i32,
+                                    0i32,
+                                );
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            {
+                let mut k: i32 = 0i32;
+                while (k < g.main.max_np_cs.get()) {
+                    if ((((unsafe { g.main.npc.r() }.at((k) as usize).get().active.get()
+                        && !unsafe { g.main.npc.r() }.at((k) as usize).get().teleporting.get())
+                        && (unsafe { g.main.npc.r() }.at((k) as usize).get().life_max.get() > 5i32))
+                        && !unsafe { g.main.npc.r() }.at((k) as usize).get().boss.get())
+                        && !unsafe { g.main.npc.r() }.at((k) as usize).get().no_tile_collide.get())
+                    {
+                        let mut type_: i32 = unsafe { g.main.npc.r() }.at((k) as usize).get().type_.get();
+                        if (!unsafe { g.npcid_sets.teleportation_immune.r() }.at((type_) as usize).get()
+                            && wiring::teleporter_hitbox_intersects(
+                                g,
+                                array.at((i) as usize).get(),
+                                npc::entity_get_hitbox(g, &unsafe { g.main.npc.r() }.at((k) as usize).get()),
+                            ))
+                        {
+                            unsafe { g.main.npc.r() }.at((k) as usize).get().teleporting.set(true);
+                            npc::teleport(
+                                g,
+                                &unsafe { g.main.npc.r() }.at((k) as usize).get(),
+                                Vector2::op_addition(unsafe { g.main.npc.r() }.at((k) as usize).get().position.get(), vector),
+                                0i32,
+                                0i32,
+                            );
+                        }
+                    }
+                    k += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut l: i32 = 0i32;
+        while (l < 255i32) {
+            unsafe { g.main.player.r() }.at((l) as usize).get().teleporting.set(false);
+            l += 1;
+        }
+    }
+    {
+        let mut m: i32 = 0i32;
+        while (m < g.main.max_np_cs.get()) {
+            unsafe { g.main.npc.r() }.at((m) as usize).get().teleporting.set(false);
+            m += 1;
+        }
+    }
+}
+
+/// `Wiring.TeleporterHitboxIntersects` (Wiring.cs:3268).
+#[inline]
+pub fn teleporter_hitbox_intersects<'a>(g: &'a Gen, mut teleporter: Rectangle, mut entity: Rectangle) -> bool {
+    let mut rectangle: Rectangle = Rectangle::union_rectangle_rectangle(teleporter, entity);
+    if (rectangle.width <= (teleporter.width + entity.width)) {
+        return (rectangle.height <= (teleporter.height + entity.height));
+    }
+    return false;
+}
+
+/// `Wiring.Toggle2x2Light` (Wiring.cs:2926).
+pub fn toggle2x2_light<'a>(
+    g: &'a Gen,
+    mut i: i32,
+    mut j: i32,
+    mut tile_cache: TileRef<'a>,
+    mut forced_state_where_true_is_on: Option<bool>,
+    mut do_skip_wires: bool,
+) {
+    let mut num: i32 = Default::default();
+    {
+        num = ((tile_cache.frame_y.get() as i32) / 18i32);
+        while (num >= 2i32) {
+            num = (num - 2i32);
+        }
+    }
+    num = (j - num);
+    let mut num2: i32 = ((tile_cache.frame_x.get() as i32) / 18i32);
+    if (num2 > 1i32) {
+        num2 = (num2 - 2i32);
+    }
+    num2 = (i - num2);
+    let mut num3: i16 = 36i16;
+    if ((g.grid.at(num2, num).frame_x.get() as i32) > 0i32) {
+        num3 = (-36i16);
+    }
+    let mut flag: bool = ((g.grid.at(num2, num).frame_x.get() as i32) > 0i32);
+    if (!forced_state_where_true_is_on.is_some() || (!forced_state_where_true_is_on.expect("InvalidOperationException") != flag)) {
+        g.grid.at(num2, num).frame_x.set((((g.grid.at(num2, num).frame_x.get() as i32) + (num3 as i32)) as i16));
+        g.grid.at(num2, (num + 1i32)).frame_x.set((((g.grid.at(num2, (num + 1i32)).frame_x.get() as i32) + (num3 as i32)) as i16));
+        g.grid.at((num2 + 1i32), num).frame_x.set((((g.grid.at((num2 + 1i32), num).frame_x.get() as i32) + (num3 as i32)) as i16));
+        g.grid.at((num2 + 1i32), (num + 1i32)).frame_x.set((((g.grid.at((num2 + 1i32), (num + 1i32)).frame_x.get() as i32) + (num3 as i32)) as i16));
+        if do_skip_wires {
+            wiring::skip_wire_i32_i32(g, num2, num);
+            wiring::skip_wire_i32_i32(g, (num2 + 1i32), num);
+            wiring::skip_wire_i32_i32(g, num2, (num + 1i32));
+            wiring::skip_wire_i32_i32(g, (num2 + 1i32), (num + 1i32));
+        }
+        net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num2, num, 2i32, 2i32, 0u8);
+    }
+}
+
+/// `Wiring.ToggleCampFire` (Wiring.cs:3083).
+pub fn toggle_camp_fire<'a>(
+    g: &'a Gen,
+    mut i: i32,
+    mut j: i32,
+    mut tile_cache: TileRef<'a>,
+    mut forced_state_where_true_is_on: Option<bool>,
+    mut do_skip_wires: bool,
+) {
+    if !unsafe { g.tile_id_sets.campfires.r() }.at((tile_cache.type_.get() as i32) as usize).get() {
+        return;
+    }
+    let mut num: i32 = 3i32;
+    let mut num2: i32 = 2i32;
+    let mut num3: i32 = (((tile_cache.frame_x.get() as i32) % (num * 18i32)) / 18i32);
+    let mut num4: i32 = (((tile_cache.frame_y.get() as i32) % (num2 * 18i32)) / 18i32);
+    let mut num5: i32 = (i - num3);
+    let mut num6: i32 = (j - num4);
+    if !world_gen::validate_tile_square_is_active_and_of_type(g, num5, num6, num, num2, (tile_cache.type_.get() as i32)) {
+        return;
+    }
+    let mut flag: bool = ((g.grid.at(num5, num6).frame_y.get() as i32) >= 36i32);
+    if (forced_state_where_true_is_on.is_some() && (!forced_state_where_true_is_on.expect("InvalidOperationException") == flag)) {
+        return;
+    }
+    let mut num7: i16 = 36i16;
+    if ((g.grid.at(num5, num6).frame_y.get() as i32) >= 36i32) {
+        num7 = (-36i16);
+    }
+    {
+        let mut k: i32 = num5;
+        while (k < (num5 + num)) {
+            {
+                let mut l: i32 = num6;
+                while (l < (num6 + num2)) {
+                    if do_skip_wires {
+                        wiring::skip_wire_i32_i32(g, k, l);
+                    }
+                    let mut tile: TileRef<'a> = g.grid.at(k, l);
+                    if (tile::active(g, tile) && ((tile.type_.get() as i32) == (tile_cache.type_.get() as i32))) {
+                        tile.frame_y.set((((tile.frame_y.get() as i32) + (num7 as i32)) as i16));
+                    }
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num5, num6, num, num2, 0u8);
+}
+
+/// `Wiring.ToggleCandle` (Wiring.cs:3003).
+#[inline]
+pub fn toggle_candle<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>, mut forced_state_where_true_is_on: Option<bool>) {
+    let mut num: i16 = 18i16;
+    if ((tile_cache.frame_x.get() as i32) > 0i32) {
+        num = (-18i16);
+    }
+    let mut flag: bool = ((tile_cache.frame_x.get() as i32) > 0i32);
+    if (!forced_state_where_true_is_on.is_some() || (!forced_state_where_true_is_on.expect("InvalidOperationException") != flag)) {
+        tile_cache.frame_x.set((((tile_cache.frame_x.get() as i32) + (num as i32)) as i16));
+        net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 3i32, 0u8);
+    }
+}
+
+/// `Wiring.ToggleChandelier` (Wiring.cs:3046).
+pub fn toggle_chandelier<'a>(
+    g: &'a Gen,
+    mut i: i32,
+    mut j: i32,
+    mut tile_cache: TileRef<'a>,
+    mut forced_state_where_true_is_on: Option<bool>,
+    mut do_skip_wires: bool,
+) {
+    let mut num: i32 = Default::default();
+    {
+        num = ((tile_cache.frame_y.get() as i32) / 18i32);
+        while (num >= 3i32) {
+            num = (num - 3i32);
+        }
+    }
+    let mut num2: i32 = (j - num);
+    let mut num3: i32 = (((tile_cache.frame_x.get() as i32) % 108i32) / 18i32);
+    if (num3 > 2i32) {
+        num3 = (num3 - 3i32);
+    }
+    num3 = (i - num3);
+    let mut num4: i16 = 54i16;
+    if (((g.grid.at(num3, num2).frame_x.get() as i32) % 108i32) > 0i32) {
+        num4 = (-54i16);
+    }
+    let mut flag: bool = (((g.grid.at(num3, num2).frame_x.get() as i32) % 108i32) > 0i32);
+    if (forced_state_where_true_is_on.is_some() && (!forced_state_where_true_is_on.expect("InvalidOperationException") == flag)) {
+        return;
+    }
+    {
+        let mut k: i32 = num3;
+        while (k < (num3 + 3i32)) {
+            {
+                let mut l: i32 = num2;
+                while (l < (num2 + 3i32)) {
+                    g.grid.at(k, l).frame_x.set((((g.grid.at(k, l).frame_x.get() as i32) + (num4 as i32)) as i16));
+                    if do_skip_wires {
+                        wiring::skip_wire_i32_i32(g, k, l);
+                    }
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), (num3 + 1i32), (num2 + 1i32), 3i32, 0u8);
+}
+
+/// `Wiring.ToggleFirePlace` (Wiring.cs:3127).
+pub fn toggle_fire_place<'a>(
+    g: &'a Gen,
+    mut i: i32,
+    mut j: i32,
+    mut the_block: TileRef<'a>,
+    mut forced_state_where_true_is_on: Option<bool>,
+    mut do_skip_wires: bool,
+) {
+    let mut num: i32 = (((the_block.frame_x.get() as i32) % 54i32) / 18i32);
+    let mut num2: i32 = (((the_block.frame_y.get() as i32) % 36i32) / 18i32);
+    let mut num3: i32 = (i - num);
+    let mut num4: i32 = (j - num2);
+    let mut flag: bool = ((g.grid.at(num3, num4).frame_x.get() as i32) >= 54i32);
+    if (forced_state_where_true_is_on.is_some() && (!forced_state_where_true_is_on.expect("InvalidOperationException") == flag)) {
+        return;
+    }
+    let mut num5: i32 = 54i32;
+    if ((g.grid.at(num3, num4).frame_x.get() as i32) >= 54i32) {
+        num5 = (-54i32);
+    }
+    {
+        let mut k: i32 = num3;
+        while (k < (num3 + 3i32)) {
+            {
+                let mut l: i32 = num4;
+                while (l < (num4 + 2i32)) {
+                    if do_skip_wires {
+                        wiring::skip_wire_i32_i32(g, k, l);
+                    }
+                    g.grid.at(k, l).frame_x.set((((g.grid.at(k, l).frame_x.get() as i32) + num5) as i16));
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num3, num4, 3i32, 2i32, 0u8);
+}
+
+/// `Wiring.ToggleHangingLantern` (Wiring.cs:2900).
+#[inline]
+pub fn toggle_hanging_lantern<'a>(
+    g: &'a Gen,
+    mut i: i32,
+    mut j: i32,
+    mut tile_cache: TileRef<'a>,
+    mut forced_state_where_true_is_on: Option<bool>,
+    mut do_skip_wires: bool,
+) {
+    let mut num: i32 = Default::default();
+    {
+        num = ((tile_cache.frame_y.get() as i32) / 18i32);
+        while (num >= 2i32) {
+            num = (num - 2i32);
+        }
+    }
+    let mut num2: i32 = (j - num);
+    let mut num3: i16 = 18i16;
+    if ((tile_cache.frame_x.get() as i32) > 0i32) {
+        num3 = (-18i16);
+    }
+    let mut flag: bool = ((tile_cache.frame_x.get() as i32) > 0i32);
+    if (!forced_state_where_true_is_on.is_some() || (!forced_state_where_true_is_on.expect("InvalidOperationException") != flag)) {
+        g.grid.at(i, num2).frame_x.set((((g.grid.at(i, num2).frame_x.get() as i32) + (num3 as i32)) as i16));
+        g.grid.at(i, (num2 + 1i32)).frame_x.set((((g.grid.at(i, (num2 + 1i32)).frame_x.get() as i32) + (num3 as i32)) as i16));
+        if do_skip_wires {
+            wiring::skip_wire_i32_i32(g, i, num2);
+            wiring::skip_wire_i32_i32(g, i, (num2 + 1i32));
+        }
+        net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, num2, 1i32, 2i32, 0u8);
+    }
+}
+
+/// `Wiring.ToggleHolidayLight` (Wiring.cs:2883).
+#[inline]
+pub fn toggle_holiday_light<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>, mut forced_state_where_true_is_on: Option<bool>) {
+    let mut flag: bool = ((tile_cache.frame_x.get() as i32) >= 54i32);
+    if (!forced_state_where_true_is_on.is_some() || (!forced_state_where_true_is_on.expect("InvalidOperationException") != flag)) {
+        if ((tile_cache.frame_x.get() as i32) < 54i32) {
+            tile_cache.frame_x.set((((tile_cache.frame_x.get() as i32) + 54i32) as i16));
+        } else {
+            tile_cache.frame_x.set((((tile_cache.frame_x.get() as i32) - 54i32) as i16));
+        }
+        net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+    }
+}
+
+/// `Wiring.ToggleLamp` (Wiring.cs:3018).
+pub fn toggle_lamp<'a>(
+    g: &'a Gen,
+    mut i: i32,
+    mut j: i32,
+    mut tile_cache: TileRef<'a>,
+    mut forced_state_where_true_is_on: Option<bool>,
+    mut do_skip_wires: bool,
+) {
+    let mut num: i32 = Default::default();
+    {
+        num = ((tile_cache.frame_y.get() as i32) / 18i32);
+        while (num >= 3i32) {
+            num = (num - 3i32);
+        }
+    }
+    num = (j - num);
+    let mut num2: i16 = 18i16;
+    if ((tile_cache.frame_x.get() as i32) > 0i32) {
+        num2 = (-18i16);
+    }
+    let mut flag: bool = ((tile_cache.frame_x.get() as i32) > 0i32);
+    if (!forced_state_where_true_is_on.is_some() || (!forced_state_where_true_is_on.expect("InvalidOperationException") != flag)) {
+        g.grid.at(i, num).frame_x.set((((g.grid.at(i, num).frame_x.get() as i32) + (num2 as i32)) as i16));
+        g.grid.at(i, (num + 1i32)).frame_x.set((((g.grid.at(i, (num + 1i32)).frame_x.get() as i32) + (num2 as i32)) as i16));
+        g.grid.at(i, (num + 2i32)).frame_x.set((((g.grid.at(i, (num + 2i32)).frame_x.get() as i32) + (num2 as i32)) as i16));
+        if do_skip_wires {
+            wiring::skip_wire_i32_i32(g, i, num);
+            wiring::skip_wire_i32_i32(g, i, (num + 1i32));
+            wiring::skip_wire_i32_i32(g, i, (num + 2i32));
+        }
+        net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, num, 1i32, 3i32, 0u8);
+    }
+}
+
+/// `Wiring.ToggleLampPost` (Wiring.cs:2962).
+#[inline]
+pub fn toggle_lamp_post<'a>(
+    g: &'a Gen,
+    mut i: i32,
+    mut j: i32,
+    mut tile_cache: TileRef<'a>,
+    mut forced_state_where_true_is_on: Option<bool>,
+    mut do_skip_wires: bool,
+) {
+    let mut num: i32 = (j - ((tile_cache.frame_y.get() as i32) / 18i32));
+    let mut num2: i16 = 18i16;
+    if ((tile_cache.frame_x.get() as i32) > 0i32) {
+        num2 = (-18i16);
+    }
+    let mut flag: bool = ((tile_cache.frame_x.get() as i32) > 0i32);
+    if (forced_state_where_true_is_on.is_some() && (!forced_state_where_true_is_on.expect("InvalidOperationException") == flag)) {
+        return;
+    }
+    {
+        let mut k: i32 = num;
+        while (k < (num + 6i32)) {
+            g.grid.at(i, k).frame_x.set((((g.grid.at(i, k).frame_x.get() as i32) + (num2 as i32)) as i16));
+            if do_skip_wires {
+                wiring::skip_wire_i32_i32(g, i, k);
+            }
+            k += 1;
+        }
+    }
+    net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, num, 1i32, 6i32, 0u8);
+}
+
+/// `Wiring.ToggleTorch` (Wiring.cs:2986).
+#[inline]
+pub fn toggle_torch<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>, mut forced_state_where_true_is_on: Option<bool>) {
+    let mut flag: bool = ((tile_cache.frame_x.get() as i32) >= 66i32);
+    if (!forced_state_where_true_is_on.is_some() || (!forced_state_where_true_is_on.expect("InvalidOperationException") != flag)) {
+        if ((tile_cache.frame_x.get() as i32) < 66i32) {
+            tile_cache.frame_x.set((((tile_cache.frame_x.get() as i32) + 66i32) as i16));
+        } else {
+            tile_cache.frame_x.set((((tile_cache.frame_x.get() as i32) - 66i32) as i16));
+        }
+        net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+    }
+}
+
+/// `Wiring.TripWire` (Wiring.cs:525).
+pub fn trip_wire<'a>(g: &'a Gen, mut left: i32, mut top: i32, mut width: i32, mut height: i32) {
+    g.wiring.running.set(true);
+    if (unsafe { g.wiring.wire_list.r() }.count() != 0i32) {
+        g.wiring.wire_list.get().clear(true);
+    }
+    if (unsafe { g.wiring.wire_direction_list.r() }.count() != 0i32) {
+        g.wiring.wire_direction_list.get().clear(true);
+    }
+    let mut array: Arr<Vector2> = Arr::<Vector2>::new(8i32);
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = left;
+        while (i < (left + width)) {
+            {
+                let mut j: i32 = top;
+                while (j < (top + height)) {
+                    let mut back: point16::Struct = point16::new_i32_i32(g, i, j);
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if (!tile.is_null() && tile::wire(g, tile)) {
+                        g.wiring.wire_list.get().push_back(back);
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    if (unsafe { g.wiring.wire_list.r() }.count() > 0i32) {
+        g.wiring.num_in_pump.set(0i32);
+        g.wiring.num_out_pump.set(0i32);
+        wiring::hit_wire(g, g.wiring.wire_list.get(), 1i32);
+        if ((g.wiring.num_in_pump.get() > 0i32) && (g.wiring.num_out_pump.get() > 0i32)) {
+            wiring::xfer_water(g);
+        }
+    }
+    array
+        .at(({
+            let o_ = num;
+            num = o_ + 1;
+            o_
+        }) as usize)
+        .set(unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get());
+    array
+        .at(({
+            let o_ = num;
+            num = o_ + 1;
+            o_
+        }) as usize)
+        .set(unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get());
+    {
+        let mut k: i32 = left;
+        while (k < (left + width)) {
+            {
+                let mut l: i32 = top;
+                while (l < (top + height)) {
+                    let mut back: point16::Struct = point16::new_i32_i32(g, k, l);
+                    let mut tile2: TileRef<'a> = g.grid.at(k, l);
+                    if (!tile2.is_null() && tile::wire2(g, tile2)) {
+                        g.wiring.wire_list.get().push_back(back);
+                    }
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    if (unsafe { g.wiring.wire_list.r() }.count() > 0i32) {
+        g.wiring.num_in_pump.set(0i32);
+        g.wiring.num_out_pump.set(0i32);
+        wiring::hit_wire(g, g.wiring.wire_list.get(), 2i32);
+        if ((g.wiring.num_in_pump.get() > 0i32) && (g.wiring.num_out_pump.get() > 0i32)) {
+            wiring::xfer_water(g);
+        }
+    }
+    array
+        .at(({
+            let o_ = num;
+            num = o_ + 1;
+            o_
+        }) as usize)
+        .set(unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get());
+    array
+        .at(({
+            let o_ = num;
+            num = o_ + 1;
+            o_
+        }) as usize)
+        .set(unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get());
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let mut m: i32 = left;
+        while (m < (left + width)) {
+            {
+                let mut n: i32 = top;
+                while (n < (top + height)) {
+                    let mut back: point16::Struct = point16::new_i32_i32(g, m, n);
+                    let mut tile3: TileRef<'a> = g.grid.at(m, n);
+                    if (!tile3.is_null() && tile::wire3(g, tile3)) {
+                        g.wiring.wire_list.get().push_back(back);
+                    }
+                    n += 1;
+                }
+            }
+            m += 1;
+        }
+    }
+    if (unsafe { g.wiring.wire_list.r() }.count() > 0i32) {
+        g.wiring.num_in_pump.set(0i32);
+        g.wiring.num_out_pump.set(0i32);
+        wiring::hit_wire(g, g.wiring.wire_list.get(), 3i32);
+        if ((g.wiring.num_in_pump.get() > 0i32) && (g.wiring.num_out_pump.get() > 0i32)) {
+            wiring::xfer_water(g);
+        }
+    }
+    array
+        .at(({
+            let o_ = num;
+            num = o_ + 1;
+            o_
+        }) as usize)
+        .set(unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get());
+    array
+        .at(({
+            let o_ = num;
+            num = o_ + 1;
+            o_
+        }) as usize)
+        .set(unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get());
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((0i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.wiring.teleport.r() }.at((1i32) as usize);
+        let w_ = (-1.0f32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let mut num2: i32 = left;
+        while (num2 < (left + width)) {
+            {
+                let mut num3: i32 = top;
+                while (num3 < (top + height)) {
+                    let mut back: point16::Struct = point16::new_i32_i32(g, num2, num3);
+                    let mut tile4: TileRef<'a> = g.grid.at(num2, num3);
+                    if (!tile4.is_null() && tile::wire4(g, tile4)) {
+                        g.wiring.wire_list.get().push_back(back);
+                    }
+                    num3 += 1;
+                }
+            }
+            num2 += 1;
+        }
+    }
+    if (unsafe { g.wiring.wire_list.r() }.count() > 0i32) {
+        g.wiring.num_in_pump.set(0i32);
+        g.wiring.num_out_pump.set(0i32);
+        wiring::hit_wire(g, g.wiring.wire_list.get(), 4i32);
+        if ((g.wiring.num_in_pump.get() > 0i32) && (g.wiring.num_out_pump.get() > 0i32)) {
+            wiring::xfer_water(g);
+        }
+    }
+    array
+        .at(({
+            let o_ = num;
+            num = o_ + 1;
+            o_
+        }) as usize)
+        .set(unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get());
+    array
+        .at(({
+            let o_ = num;
+            num = o_ + 1;
+            o_
+        }) as usize)
+        .set(unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get());
+    g.wiring.running.set(false);
+    {
+        let mut num4: i32 = 0i32;
+        while (num4 < 8i32) {
+            unsafe { g.wiring.teleport.r() }.at((0i32) as usize).set(array.at((num4) as usize).get());
+            unsafe { g.wiring.teleport.r() }.at((1i32) as usize).set(array.at((num4 + 1i32) as usize).get());
+            if ((unsafe { g.wiring.teleport.r() }.at((0i32) as usize).get().x >= 0.0f32)
+                && (unsafe { g.wiring.teleport.r() }.at((1i32) as usize).get().x >= 0.0f32))
+            {
+                wiring::teleport(g);
+            }
+            num4 = (num4 + 2i32);
+        }
+    }
+    wiring::pixel_box_pass(g);
+    wiring::logic_gate_pass(g);
+}
+
+/// `Wiring.TryAddingToEmptySlot` (Wiring.cs:2842).
+#[inline]
+pub fn try_adding_to_empty_slot<'a>(g: &'a Gen, mut world_item: Ref<world_item::Object>, chest_item: &mut Ref<item::Object>) -> bool {
+    if ((*chest_item).stack.get() != 0i32) {
+        return false;
+    }
+    {
+        let n1_: i32 = 7i32;
+        let n2_: i32 = (-1i32);
+        let n3_: i32 = (-1i32);
+        let n4_: i32 = 1i32;
+        let n5_: f32 = 1.0f32;
+        let n6_: f32 = 0.0f32;
+        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
+        Cut
+    };
+    (*chest_item) = world_item.inner.get().copy();
+    (*chest_item).new_and_shiny.set(false);
+    world_item::turn_to_air(g, &world_item);
+    return true;
+}
+
+/// `Wiring.TryAddingToStack` (Wiring.cs:2855).
+#[inline]
+pub fn try_adding_to_stack<'a>(g: &'a Gen, mut world_item: Ref<world_item::Object>, chest_item: &mut Ref<item::Object>) -> bool {
+    if (((*chest_item).stack.get() >= (*chest_item).max_stack.get()) || !item::can_stack(g, world_item.inner.get(), (*chest_item).clone())) {
+        return false;
+    }
+    let mut num: i32 = world_item::get_stack(g, &world_item);
+    if ((world_item::get_stack(g, &world_item) + (*chest_item).stack.get()) > (*chest_item).max_stack.get()) {
+        num = ((*chest_item).max_stack.get() - (*chest_item).stack.get());
+    }
+    world_item::set_stack(g, &world_item, (world_item::get_stack(g, &world_item) - num));
+    (*chest_item).stack.set(((*chest_item).stack.get() + num));
+    if (world_item::get_stack(g, &world_item) <= 0i32) {
+        world_item::turn_to_air(g, &world_item);
+        return true;
+    }
+    if ((*chest_item).type_.get() == 0i32) {
+        (*chest_item) = world_item.inner.get().copy();
+        (*chest_item).new_and_shiny.set(false);
+        world_item::turn_to_air(g, &world_item);
+        return true;
+    }
+    return (num > 0i32);
+}
+
+/// `Wiring.TryFindChestForExtractinator` (Wiring.cs:2666).
+pub fn try_find_chest_for_extractinator<'a>(g: &'a Gen, mut lookup_x: i32, mut lookup_y: i32, chest_index: &mut i32) -> bool {
+    (*chest_index) = 0i32;
+    let mut num: i32 = 3i32;
+    let mut num2: i32 = 3i32;
+    let mut num3: i32 = 2i32;
+    {
+        let mut i: i32 = (lookup_x - num3);
+        while (i <= ((lookup_x + num) + num3)) {
+            {
+                let mut j: i32 = (lookup_y - num3);
+                while (j <= ((lookup_y + num2) + num3)) {
+                    if !chest::is_locked_i32_i32(g, i, j) {
+                        let mut num4: i32 = chest::find_chest(g, i, j);
+                        if (num4 != (-1i32)) {
+                            (*chest_index) = num4;
+                            return true;
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `Wiring.TryMoveCoinsInChest` (Wiring.cs:2784).
+pub fn try_move_coins_in_chest<'a>(g: &'a Gen, mut world_item: Ref<world_item::Object>, mut chest: Ref<chest::Object>) -> bool {
+    if !world_item::get_is_a_coin(g, &world_item) {
+        return false;
+    }
+    let mut max_items: i32 = chest.max_items.get();
+    let mut item: Arr<Ref<item::Object>> = chest.item.get();
+    let mut num: i64 = utils::coins_count(g, &mut Default::default(), item.clone(), Arr::<i32>::from_vec(vec![]));
+    let mut num2: i32 = (world_item::get_value(g, &world_item) / 5i32);
+    let mut array: Arr<i32> = utils::coins_split(g, (num + ((num2 * world_item::get_stack(g, &world_item)) as i64)));
+    let mut array2: Arr<i32> = Arr::<i32>::new(array.len());
+    let mut num3: i32 = 0i32;
+    {
+        let mut num4: i32 = (array.len() - 1i32);
+        while (num4 >= 0i32) {
+            if (array.at((num4) as usize).get() != 0i32) {
+                'l2: loop {
+                    if (num3 >= max_items) {
+                        return false;
+                    }
+                    if (item::get_is_air(g, &item.at((num3) as usize).get()) || item::get_is_a_coin(g, &item.at((num3) as usize).get())) {
+                        break 'l2;
+                    }
+                    num3 += 1;
+                }
+                array2.at((num4) as usize).set({
+                    let o_ = num3;
+                    num3 = o_ + 1;
+                    o_
+                });
+            }
+            num4 -= 1;
+        }
+    }
+    let mut array3: Arr<Ref<item::Object>> = item.clone();
+    {
+        let s3_ = array3.clone();
+        for i3_ in 0..s3_.len() {
+            let mut item2: Ref<item::Object> = s3_.at(i3_ as usize).get();
+            if item::get_is_a_coin(g, &item2) {
+                item::turn_to_air(g, &item2);
+            }
+        }
+    }
+    {
+        let mut num5: i32 = (array.len() - 1i32);
+        while (num5 >= 0i32) {
+            if (array.at((num5) as usize).get() != 0i32) {
+                let mut num6: i32 = (71i32 + num5);
+                let mut num7: i32 = math::min_i32(g.content_samples.items_by_type.get().get(&num6).max_stack.get(), array.at((num5) as usize).get());
+                let mut obj: Ref<item::Object> = item.at((array2.at((num5) as usize).get()) as usize).get();
+                crate::given::item_set_defaults(g, &obj, num6, Default::default());
+                obj.stack.set(num7);
+                {
+                    let v_ = &array.at((num5) as usize);
+                    let n_ = (v_.get() - num7);
+                    v_.set(n_);
+                }
+                let _ = array.at((num5) as usize).get();
+                let _ = 0i32;
+            }
+            num5 -= 1;
+        }
+    }
+    world_item::turn_to_air(g, &world_item);
+    return true;
+}
+
+/// `Wiring.TryToPutItemInChest` (Wiring.cs:2761).
+pub fn try_to_put_item_in_chest<'a>(g: &'a Gen, mut world_item: Ref<world_item::Object>, mut chest: Ref<chest::Object>) -> bool {
+    if world_item::get_is_a_coin(g, &world_item) {
+        return wiring::try_move_coins_in_chest(g, world_item.clone(), chest.clone());
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < chest.max_items.get()) {
+            if {
+                let f2_ = &unsafe { chest.item.r() }.at((i) as usize);
+                let mut m2_ = f2_.get();
+                let r_ = wiring::try_adding_to_stack(g, world_item.clone(), &mut m2_);
+                f2_.set(m2_);
+                r_
+            } {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < chest.max_items.get()) {
+            if {
+                let f4_ = &unsafe { chest.item.r() }.at((j) as usize);
+                let mut m4_ = f4_.get();
+                let r_ = wiring::try_adding_to_empty_slot(g, world_item.clone(), &mut m4_);
+                f4_.set(m4_);
+                r_
+            } {
+                return true;
+            }
+            j += 1;
+        }
+    }
+    return false;
+}
+
+/// `Wiring.UpdateMech` (Wiring.cs:145).
+pub fn update_mech<'a>(g: &'a Gen) {
+    if (g.wiring.cannon_cool_down.get() > 0i32) {
+        g.wiring.cannon_cool_down.set(g.wiring.cannon_cool_down.get() - 1);
+    }
+    if (g.wiring.bunny_cannon_cool_down.get() > 0i32) {
+        g.wiring.bunny_cannon_cool_down.set(g.wiring.bunny_cannon_cool_down.get() - 1);
+    }
+    if (g.wiring.snowball_cannon_cool_down.get() > 0i32) {
+        g.wiring.snowball_cannon_cool_down.set(g.wiring.snowball_cannon_cool_down.get() - 1);
+    }
+    wiring::set_current_user(g, (-1i32));
+    {
+        let mut num: i32 = (g.wiring.num_mechs.get() - 1i32);
+        while (num >= 0i32) {
+            {
+                let v_ = &unsafe { g.wiring.mech_time.r() }.at((num) as usize);
+                let mut t_ = v_.get();
+                t_ -= 1;
+                v_.set(t_);
+            }
+            let mut num2: i32 = unsafe { g.wiring.mech_x.r() }.at((num) as usize).get();
+            let mut num3: i32 = unsafe { g.wiring.mech_y.r() }.at((num) as usize).get();
+            if !world_gen::in_world_i32_i32_i32(g, num2, num3, 1i32) {
+                g.wiring.num_mechs.set(g.wiring.num_mechs.get() - 1);
+            } else {
+                let mut tile: TileRef<'a> = g.grid.at(num2, num3);
+                if tile.is_null() {
+                    g.wiring.num_mechs.set(g.wiring.num_mechs.get() - 1);
+                } else {
+                    if (tile::active(g, tile) && ((tile.type_.get() as i32) == 144i32)) {
+                        if ((tile.frame_y.get() as i32) == 0i32) {
+                            unsafe { g.wiring.mech_time.r() }.at((num) as usize).set(0i32);
+                        } else {
+                            let mut num4: i32 = ((tile.frame_x.get() as i32) / 18i32);
+                            match num4 {
+                                0i32 => {
+                                    num4 = 60i32;
+                                }
+                                1i32 => {
+                                    num4 = 180i32;
+                                }
+                                2i32 => {
+                                    num4 = 300i32;
+                                }
+                                3i32 => {
+                                    num4 = 30i32;
+                                }
+                                4i32 => {
+                                    num4 = 15i32;
+                                }
+                                _ => {}
+                            }
+                            if (math::ieee_remainder((unsafe { g.wiring.mech_time.r() }.at((num) as usize).get() as f64), (num4 as f64)) == 0.0f64) {
+                                unsafe { g.wiring.mech_time.r() }.at((num) as usize).set(18000i32);
+                                wiring::trip_wire(
+                                    g,
+                                    unsafe { g.wiring.mech_x.r() }.at((num) as usize).get(),
+                                    unsafe { g.wiring.mech_y.r() }.at((num) as usize).get(),
+                                    1i32,
+                                    1i32,
+                                );
+                            }
+                        }
+                    }
+                    if (unsafe { g.wiring.mech_time.r() }.at((num) as usize).get() <= 0i32) {
+                        if (tile::active(g, tile) && ((tile.type_.get() as i32) == 144i32)) {
+                            tile.frame_y.set(0i16);
+                            net_message::send_tile_square_i32_i32_i32_tile_change_type(
+                                g,
+                                (-1i32),
+                                unsafe { g.wiring.mech_x.r() }.at((num) as usize).get(),
+                                unsafe { g.wiring.mech_y.r() }.at((num) as usize).get(),
+                                0u8,
+                            );
+                        }
+                        if (tile::active(g, tile) && ((tile.type_.get() as i32) == 411i32)) {
+                            let mut num5: i32 = (((tile.frame_x.get() as i32) % 36i32) / 18i32);
+                            let mut num6: i32 = (((tile.frame_y.get() as i32) % 36i32) / 18i32);
+                            let mut num7: i32 = (unsafe { g.wiring.mech_x.r() }.at((num) as usize).get() - num5);
+                            let mut num8: i32 = (unsafe { g.wiring.mech_y.r() }.at((num) as usize).get() - num6);
+                            let mut num9: i32 = 36i32;
+                            if ((g.grid.at(num7, num8).frame_x.get() as i32) >= 36i32) {
+                                num9 = (-36i32);
+                            }
+                            {
+                                let mut i: i32 = num7;
+                                while (i < (num7 + 2i32)) {
+                                    {
+                                        let mut j: i32 = num8;
+                                        while (j < (num8 + 2i32)) {
+                                            if world_gen::in_world_i32_i32_i32(g, i, j, 1i32) {
+                                                let mut tile2: TileRef<'a> = g.grid.at(i, j);
+                                                if !tile2.is_null() {
+                                                    tile2.frame_x.set((((tile2.frame_x.get() as i32) + num9) as i16));
+                                                }
+                                            }
+                                            j += 1;
+                                        }
+                                    }
+                                    i += 1;
+                                }
+                            }
+                            net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num7, num8, 2i32, 2i32, 0u8);
+                        }
+                        {
+                            let mut k: i32 = num;
+                            while (k < g.wiring.num_mechs.get()) {
+                                unsafe { g.wiring.mech_x.r() }.at((k) as usize).set(unsafe { g.wiring.mech_x.r() }.at((k + 1i32) as usize).get());
+                                unsafe { g.wiring.mech_y.r() }.at((k) as usize).set(unsafe { g.wiring.mech_y.r() }.at((k + 1i32) as usize).get());
+                                unsafe { g.wiring.mech_time.r() }.at((k) as usize).set(unsafe { g.wiring.mech_time.r() }.at((k + 1i32) as usize).get());
+                                k += 1;
+                            }
+                        }
+                        g.wiring.num_mechs.set(g.wiring.num_mechs.get() - 1);
+                    }
+                }
+            }
+            num -= 1;
+        }
+    }
+}
+
+/// `Wiring.XferWater` (Wiring.cs:475).
+pub fn xfer_water<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.wiring.num_in_pump.get()) {
+            'c1: {
+                let mut num: i32 = unsafe { g.wiring.in_pump_x.r() }.at((i) as usize).get();
+                let mut num2: i32 = unsafe { g.wiring.in_pump_y.r() }.at((i) as usize).get();
+                let mut liquid: i32 = (g.grid.at(num, num2).liquid.get() as i32);
+                if (liquid <= 0i32) {
+                    break 'c1;
+                }
+                let mut b: u8 = tile::liquid_type(g, g.grid.at(num, num2));
+                {
+                    let mut j: i32 = 0i32;
+                    'l2: while (j < g.wiring.num_out_pump.get()) {
+                        'c2: {
+                            let mut num3: i32 = unsafe { g.wiring.out_pump_x.r() }.at((j) as usize).get();
+                            let mut num4: i32 = unsafe { g.wiring.out_pump_y.r() }.at((j) as usize).get();
+                            let mut liquid2: i32 = (g.grid.at(num3, num4).liquid.get() as i32);
+                            if (liquid2 >= 255i32) {
+                                break 'c2;
+                            }
+                            let mut b2: u8 = tile::liquid_type(g, g.grid.at(num3, num4));
+                            if (liquid2 == 0i32) {
+                                b2 = b;
+                            }
+                            if ((b2 as i32) == (b as i32)) {
+                                let mut num5: i32 = liquid;
+                                if ((num5 + liquid2) > 255i32) {
+                                    num5 = (255i32 - liquid2);
+                                }
+                                g.grid.at(num3, num4).liquid.set((((g.grid.at(num3, num4).liquid.get() as i32) + ((num5 as u8) as i32)) as u8));
+                                g.grid.at(num, num2).liquid.set((((g.grid.at(num, num2).liquid.get() as i32) - ((num5 as u8) as i32)) as u8));
+                                liquid = (g.grid.at(num, num2).liquid.get() as i32);
+                                tile::liquid_type_i32(g, g.grid.at(num3, num4), (b as i32));
+                                world_gen::square_tile_frame(g, num3, num4, true);
+                                if ((g.grid.at(num, num2).liquid.get() as i32) == 0i32) {
+                                    tile::liquid_type_i32(g, g.grid.at(num, num2), 0i32);
+                                    world_gen::square_tile_frame(g, num, num2, true);
+                                    break 'l2;
+                                }
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                world_gen::square_tile_frame(g, num, num2, true);
+            }
+            i += 1;
+        }
     }
 }

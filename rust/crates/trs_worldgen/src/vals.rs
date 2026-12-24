@@ -177,6 +177,41 @@ impl Vector2 {
     pub fn op_multiply_vector2_f32(a: Self, k: f32) -> Self {
         Vector2 { x: a.x * k, y: a.y * k }
     }
+    /// On the game's Mono this equals the true division (measured: plan 72, 10b-10a2).
+    #[inline(always)]
+    pub fn op_division_vector2_f32(a: Self, d: f32) -> Self {
+        Vector2 { x: a.x / d, y: a.y / d }
+    }
+    #[inline(always)]
+    pub fn op_multiply_f32_vector2(k: f32, a: Self) -> Self {
+        Self::op_multiply_vector2_f32(a, k)
+    }
+    pub fn one() -> Self {
+        Vector2 { x: 1.0, y: 1.0 }
+    }
+    pub fn new_f32(k: f32) -> Self {
+        Vector2 { x: k, y: k }
+    }
+    /// `v.Normalize()` changes `v`.
+    pub fn normalize(&mut self) {
+        *self = Self::normalize_vector2(*self);
+    }
+    pub fn length_squared(self) -> f32 {
+        self.x * self.x + self.y * self.y
+    }
+    pub fn distance_squared_vector2_vector2(a: Self, b: Self) -> f32 {
+        Self::op_subtraction(a, b).length_squared()
+    }
+    pub fn dot_vector2_vector2(a: Self, b: Self) -> f32 {
+        a.x * b.x + a.y * b.y
+    }
+    pub fn reflect_vector2_vector2(v: Self, normal: Self) -> Self {
+        let k = 2.0 * Self::dot_vector2_vector2(v, normal);
+        Vector2 { x: v.x - k * normal.x, y: v.y - k * normal.y }
+    }
+    pub fn smooth_step_vector2_vector2_f32(a: Self, b: Self, k: f32) -> Self {
+        Vector2 { x: math_helper::smooth_step(a.x, b.x, k), y: math_helper::smooth_step(a.y, b.y, k) }
+    }
     #[inline(always)]
     pub fn op_multiply_vector2_vector2(a: Self, b: Self) -> Self {
         Vector2 { x: a.x * b.x, y: a.y * b.y }
@@ -248,6 +283,14 @@ impl Rectangle {
         self.width += x * 2;
         self.height += y * 2;
     }
+    /// `r.Offset(x, y)` changes `r`.
+    pub fn offset_i32_i32(&mut self, x: i32, y: i32) {
+        self.x = self.x.wrapping_add(x);
+        self.y = self.y.wrapping_add(y);
+    }
+    pub fn offset_point(&mut self, p: Point) {
+        self.offset_i32_i32(p.x, p.y);
+    }
     pub fn intersects_rectangle(self, o: Rectangle) -> bool {
         o.x < self.x.wrapping_add(self.width) && self.x < o.x.wrapping_add(o.width) && o.y < self.y.wrapping_add(self.height) && self.y < o.y.wrapping_add(o.height)
     }
@@ -295,6 +338,16 @@ pub mod math {
     #[inline(always)]
     pub fn min_f32(a: f32, b: f32) -> f32 {
         if a < b || a.is_nan() { a } else { b }
+    }
+    #[inline(always)]
+    pub fn sign_f32(x: f32) -> i32 {
+        sign_f64(x as f64)
+    }
+    pub fn floor(x: f64) -> f64 {
+        x.floor()
+    }
+    pub fn ieee_remainder(x: f64, y: f64) -> f64 {
+        x - y * (x / y).round_ties_even()
     }
     #[inline(always)]
     pub fn sign_f64(x: f64) -> i32 {
@@ -368,6 +421,26 @@ pub mod math {
 
 /// XNA's `MathHelper`.
 pub mod math_helper {
+    /// As the native modules have it (npc/ai_078.rs).
+    pub fn wrap_angle(angle: f32) -> f32 {
+        let a = angle % std::f32::consts::TAU;
+        if a <= -std::f32::consts::PI {
+            a + std::f32::consts::TAU
+        } else if a > std::f32::consts::PI {
+            a - std::f32::consts::TAU
+        } else {
+            a
+        }
+    }
+    /// As the native modules have it (npc/ai_078.rs).
+    pub fn smooth_step(v1: f32, v2: f32, amount: f32) -> f32 {
+        let amount = clamp(amount, 0.0, 1.0);
+        if amount == 0.0 || amount == 1.0 {
+            return if amount == 0.0 { v1 } else { v2 };
+        }
+        let (a, b, s) = (v1 as f64, v2 as f64, amount as f64);
+        ((2.0 * a - 2.0 * b) * (s * s * s) + (3.0 * b - 3.0 * a) * (s * s) + a) as f32
+    }
     #[inline(always)]
     pub fn lerp(a: f32, b: f32, k: f32) -> f32 {
         a + (b - a) * k
@@ -414,6 +487,78 @@ pub struct Color {
     pub packed: u32,
 }
 struct_val!(Color { packed = "packedValue" });
+
+impl Color {
+    pub fn new_i32_i32_i32_i32(r: i32, g: i32, b: i32, a: i32) -> Self {
+        let c = |v: i32| v.clamp(0, 255) as u8;
+        Color { packed: u32::from_le_bytes([c(r), c(g), c(b), c(a)]) }
+    }
+    pub fn new_i32_i32_i32(r: i32, g: i32, b: i32) -> Self {
+        Self::new_i32_i32_i32_i32(r, g, b, 255)
+    }
+    fn part(self, k: usize) -> u8 {
+        self.packed.to_le_bytes()[k]
+    }
+    fn set_part(&mut self, k: usize, v: u8) {
+        let mut p = self.packed.to_le_bytes();
+        p[k] = v;
+        self.packed = u32::from_le_bytes(p);
+    }
+    pub fn r(self) -> u8 {
+        self.part(0)
+    }
+    pub fn g(self) -> u8 {
+        self.part(1)
+    }
+    pub fn b(self) -> u8 {
+        self.part(2)
+    }
+    pub fn a(self) -> u8 {
+        self.part(3)
+    }
+    pub fn set_r(&mut self, v: u8) {
+        self.set_part(0, v)
+    }
+    pub fn set_g(&mut self, v: u8) {
+        self.set_part(1, v)
+    }
+    pub fn set_b(&mut self, v: u8) {
+        self.set_part(2, v)
+    }
+    pub fn set_a(&mut self, v: u8) {
+        self.set_part(3, v)
+    }
+    /// Parts from 0 to 1.
+    pub fn new_f32_f32_f32_f32(r: f32, g: f32, b: f32, a: f32) -> Self {
+        let c = |v: f32| math_helper::clamp(v * 255.0, 0.0, 255.0) as i32;
+        Self::new_i32_i32_i32_i32(c(r), c(g), c(b), c(a))
+    }
+    pub fn new_f32_f32_f32(r: f32, g: f32, b: f32) -> Self {
+        Self::new_f32_f32_f32_f32(r, g, b, 1.0)
+    }
+    pub fn op_multiply(c: Self, k: f32) -> Self {
+        let m = |v: u8| math_helper::clamp(v as f32 * k, 0.0, 255.0) as i32;
+        Self::new_i32_i32_i32_i32(m(c.r()), m(c.g()), m(c.b()), m(c.a()))
+    }
+    pub fn g_(self) -> u8 {
+        self.g()
+    }
+    pub fn yellow() -> Self {
+        Self::new_i32_i32_i32(255, 255, 0)
+    }
+    pub fn pink() -> Self {
+        Self::new_i32_i32_i32(255, 192, 203)
+    }
+    pub fn green() -> Self {
+        Self::new_i32_i32_i32(0, 128, 0)
+    }
+    pub fn white() -> Self {
+        Self::new_i32_i32_i32(255, 255, 255)
+    }
+    pub fn transparent() -> Self {
+        Self::default()
+    }
+}
 
 /// In ticks of 100 ns.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]

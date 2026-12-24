@@ -11,3 +11,109 @@ impl Statics {
         f("Terraria.GameContent.Tile_Entities.TEHatRack.hatTargetSlot", &self.hat_target_slot);
     }
 }
+
+/// `GameContent.Tile_Entities.TEHatRack.ContainsItems` (TEHatRack.cs:429).
+#[inline]
+pub fn contains_items<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> bool {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 2i32) {
+            if (!item::get_is_air(g, &unsafe { this.te_hat_rack_items.r() }.at((i) as usize).get())
+                || !item::get_is_air(g, &unsafe { this.te_hat_rack_dyes.r() }.at((i) as usize).get()))
+            {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `GameContent.Tile_Entities.TEHatRack.Framing_CheckTile` (TEHatRack.cs:118).
+pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
+    if g.world_gen.destroy_object.get() {
+        return;
+    }
+    let mut num: i32 = call_x;
+    let mut num2: i32 = call_y;
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, call_x, call_y);
+    num = (num - (((tile_safely.frame_x.get() as i32) / 18i32) % 3i32));
+    num2 = (num2 - (((tile_safely.frame_y.get() as i32) / 18i32) % 4i32));
+    let mut flag: bool = false;
+    {
+        let mut i: i32 = num;
+        while (i < (num + 3i32)) {
+            {
+                let mut j: i32 = num2;
+                while (j < (num2 + 4i32)) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if (!tile::active(g, tile) || ((tile.type_.get() as i32) != 475i32)) {
+                        flag = true;
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if ((!world_gen::solid_tile_allow_bottom_slope(g, num, (num2 + 4i32)) || !world_gen::solid_tile_allow_bottom_slope(g, (num + 1i32), (num2 + 4i32)))
+        || !world_gen::solid_tile_allow_bottom_slope(g, (num + 2i32), (num2 + 4i32)))
+    {
+        flag = true;
+    }
+    if !flag {
+        return;
+    }
+    tile_entity::kill(g, num, num2, crate::given::entity_id::TE_HAT_RACK);
+    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+        g,
+        Source("EntitySource_TileBreak"),
+        (num * 16i32),
+        (num2 * 16i32),
+        48i32,
+        64i32,
+        3977i32,
+        1i32,
+        false,
+        0i32,
+        0i32,
+        Default::default(),
+        Default::default(),
+    );
+    g.world_gen.destroy_object.set(true);
+    {
+        let mut k: i32 = num;
+        while (k < (num + 3i32)) {
+            {
+                let mut l: i32 = num2;
+                while (l < (num2 + 4i32)) {
+                    if (tile::active(g, g.grid.at(k, l)) && ((g.grid.at(k, l).type_.get() as i32) == 475i32)) {
+                        world_gen::kill_tile(g, k, l, false, false, false);
+                    }
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    g.world_gen.destroy_object.set(false);
+}
+
+/// Whether the object is a `GameContent.Tile_Entities.TEHatRack`.
+pub fn is(o: &Ref<tile_entity::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_HAT_RACK)
+}
+
+/// `GameContent.Tile_Entities.TEHatRack.IsBreakable` (TEHatRack.cs:416).
+#[inline]
+pub fn is_breakable<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bool {
+    let mut num: i32 = click_x;
+    let mut num2: i32 = click_y;
+    num = (num - (((g.grid.at(num, num2).frame_x.get() as i32) % 54i32) / 18i32));
+    num2 = (num2 - ((g.grid.at(num, num2).frame_y.get() as i32) / 18i32));
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if crate::given::tile_entity_at(g, num, num2, &mut result, te_hat_rack::is) {
+        return !te_hat_rack::contains_items(g, &result);
+    }
+    return true;
+}

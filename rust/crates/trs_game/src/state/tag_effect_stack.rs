@@ -26,3 +26,30 @@ impl Statics {
         f("Terraria.GameContent.Items.TagEffectStack.MaxEffects", &self.max_effects);
     }
 }
+
+/// `GameContent.Items.TagEffectStack..ctor` (TagEffectStack.cs:16).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut owner: Ref<player::Object>) -> Ref<tag_effect_stack::Object> {
+    let this_ = {
+        let o_ = Ref::new(tag_effect_stack::Object::default());
+        o_.effect_states.set(Arr::<Ref<tag_effect_state::Object>>::new(g.tag_effect_stack.max_effects.get()));
+        o_
+    };
+    let this = &this_;
+
+    this.owner.set(owner.clone());
+
+    this_.clone()
+}
+
+/// `GameContent.Items.TagEffectStack.ResetNPCSlotData` (TagEffectStack.cs:123).
+#[inline]
+pub fn reset_npc_slot_data<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>, mut npc_index: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.active_effect_count.get()) {
+            tag_effect_state::reset_npc_slot_data(g, &unsafe { this.effect_states.r() }.at((i) as usize).get(), npc_index);
+            i += 1;
+        }
+    }
+}

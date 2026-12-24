@@ -11,3 +11,23 @@ pub struct Struct {
     pub overridden: i32,
 }
 trs_worldgen::struct_val!(Struct { player = "player", selected = "selected", hotbar = "hotbar", buffered = "buffered", overridden = "overridden" });
+
+/// `Player+SelectedItemState.get_Selected` (Player.cs:423).
+#[inline]
+pub fn get_selected2<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> i32 {
+    return this.selected;
+}
+
+/// `Player+SelectedItemState..ctor` (Player.cs:399).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> player_selected_item_state::Struct {
+    let mut this = Struct::default();
+
+    this.player = player.clone();
+    this.selected = 0i32;
+    this.hotbar = 0i32;
+    this.buffered = (-1i32);
+    this.overridden = (-1i32);
+
+    this
+}

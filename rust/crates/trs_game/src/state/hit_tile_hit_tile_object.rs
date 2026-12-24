@@ -14,3 +14,23 @@ pub struct Struct {
     pub animation_direction: Vector2,
 }
 trs_worldgen::struct_val!(Struct { x = "X", y = "Y", damage = "damage", type_ = "type", time_to_live = "timeToLive", crack_style = "crackStyle", animation_time_elapsed = "animationTimeElapsed", animation_direction = "animationDirection" });
+
+/// `HitTile+HitTileObject.Clear` (HitTile.cs:29).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &mut hit_tile_hit_tile_object::Struct) {
+    this.x = 0i32;
+    this.y = 0i32;
+    this.damage = 0i32;
+    this.type_ = 0i32;
+    this.time_to_live = 0i32;
+    if g.hit_tile.rand.get().is_null() {
+        g.hit_tile.rand.set(Ref::new(Rand::new((crate::given::clock_ticks() as i32))));
+    }
+    {
+        this.crack_style = g.hit_tile.rand.get().next_i32(4i32);
+        while (this.crack_style == g.hit_tile.last_crack.get()) {
+            this.crack_style = g.hit_tile.rand.get().next_i32(4i32);
+        }
+    }
+    g.hit_tile.last_crack.set(this.crack_style);
+}

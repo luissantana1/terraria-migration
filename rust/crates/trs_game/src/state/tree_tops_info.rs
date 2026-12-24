@@ -11,3 +11,9 @@ impl trs_worldgen::check::Fields for Object {
         f("_variations", &self.variations);
     }
 }
+
+/// `GameContent.TreeTopsInfo.GetTreeStyle` (TreeTopsInfo.cs:86).
+#[inline]
+pub fn get_tree_style<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut area_id: i32) -> i32 {
+    return unsafe { this.variations.r() }.at((area_id) as usize).get();
+}

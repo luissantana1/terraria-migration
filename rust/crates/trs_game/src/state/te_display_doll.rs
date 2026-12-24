@@ -13,3 +13,145 @@ impl Statics {
         f("Terraria.GameContent.Tile_Entities.TEDisplayDoll.SupportedUseStylePoses", &self.supported_use_style_poses);
     }
 }
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.ContainsItems` (TEDisplayDoll.cs:937).
+pub fn contains_items<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> bool {
+    let mut equip: Arr<Ref<item::Object>> = this.te_display_doll_equip.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < equip.len()) {
+            if !item::get_is_air(g, &equip.at((i) as usize).get()) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    equip = this.te_display_doll_dyes.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < equip.len()) {
+            if !item::get_is_air(g, &equip.at((i) as usize).get()) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    equip = this.te_display_doll_misc.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < equip.len()) {
+            if !item::get_is_air(g, &equip.at((i) as usize).get()) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.Framing_CheckTile` (TEDisplayDoll.cs:285).
+pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
+    if g.world_gen.destroy_object.get() {
+        return;
+    }
+    let mut num: i32 = call_x;
+    let mut num2: i32 = call_y;
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, call_x, call_y);
+    num = (num - (((tile_safely.frame_x.get() as i32) / 18i32) % 2i32));
+    num2 = (num2 - (((tile_safely.frame_y.get() as i32) / 18i32) % 3i32));
+    let mut flag: bool = false;
+    {
+        let mut i: i32 = num;
+        while (i < (num + 2i32)) {
+            {
+                let mut j: i32 = num2;
+                while (j < (num2 + 3i32)) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if (!tile::active(g, tile) || ((tile.type_.get() as i32) != 470i32)) {
+                        flag = true;
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (!world_gen::solid_tile_allow_bottom_slope(g, num, (num2 + 3i32)) || !world_gen::solid_tile_allow_bottom_slope(g, (num + 1i32), (num2 + 3i32))) {
+        flag = true;
+    }
+    if !flag {
+        return;
+    }
+    tile_entity::kill(g, num, num2, crate::given::entity_id::TE_DISPLAY_DOLL);
+    if (((g.grid.at(call_x, call_y).frame_x.get() as i32) / 72i32) != 1i32) {
+        item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+            g,
+            Source("EntitySource_TileBreak"),
+            (num * 16i32),
+            (num2 * 16i32),
+            32i32,
+            48i32,
+            498i32,
+            1i32,
+            false,
+            0i32,
+            0i32,
+            Default::default(),
+            Default::default(),
+        );
+    } else {
+        item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+            g,
+            Source("EntitySource_TileBreak"),
+            (num * 16i32),
+            (num2 * 16i32),
+            32i32,
+            48i32,
+            1989i32,
+            1i32,
+            false,
+            0i32,
+            0i32,
+            Default::default(),
+            Default::default(),
+        );
+    }
+    g.world_gen.destroy_object.set(true);
+    {
+        let mut k: i32 = num;
+        while (k < (num + 2i32)) {
+            {
+                let mut l: i32 = num2;
+                while (l < (num2 + 3i32)) {
+                    if (tile::active(g, g.grid.at(k, l)) && ((g.grid.at(k, l).type_.get() as i32) == 470i32)) {
+                        world_gen::kill_tile(g, k, l, false, false, false);
+                    }
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    g.world_gen.destroy_object.set(false);
+}
+
+/// Whether the object is a `GameContent.Tile_Entities.TEDisplayDoll`.
+pub fn is(o: &Ref<tile_entity::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_DISPLAY_DOLL)
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.IsBreakable` (TEDisplayDoll.cs:891).
+#[inline]
+pub fn is_breakable<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bool {
+    let mut num: i32 = click_x;
+    let mut num2: i32 = click_y;
+    if (((g.grid.at(num, num2).frame_x.get() as i32) % 36i32) != 0i32) {
+        num -= 1;
+    }
+    num2 = (num2 - ((g.grid.at(num, num2).frame_y.get() as i32) / 18i32));
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if crate::given::tile_entity_at(g, num, num2, &mut result, te_display_doll::is) {
+        return !te_display_doll::contains_items(g, &result);
+    }
+    return true;
+}

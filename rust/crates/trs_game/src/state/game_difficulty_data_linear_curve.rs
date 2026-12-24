@@ -7,3 +7,27 @@ pub struct Struct {
     pub keys: Arr<game_difficulty_data_linear_curve_key::Struct>,
 }
 trs_worldgen::struct_val!(Struct { keys = "keys" });
+
+/// `DataStructures.GameDifficultyData+LinearCurve.Sample` (GameDifficultyData.cs:35).
+#[inline]
+pub fn sample<'a>(g: &'a Gen, this: &mut game_difficulty_data_linear_curve::Struct, mut value: f32) -> f32 {
+    let mut key: game_difficulty_data_linear_curve_key::Struct = this.keys.at((0i32) as usize).get();
+    let mut key2: game_difficulty_data_linear_curve_key::Struct = key;
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < this.keys.len()) {
+            key2 = this.keys.at((i) as usize).get();
+            if (value <= key2.input) {
+                break 'l1;
+            }
+            key = key2;
+            i += 1;
+        }
+    }
+    let mut num: f32 = (key2.input - key.input);
+    let mut num2: f32 = (key2.output - key.output);
+    if (num == 0.0f32) {
+        return key.output;
+    }
+    return ((((value - key.input) * num2) / num) + key.output);
+}

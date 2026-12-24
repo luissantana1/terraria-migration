@@ -8,8 +8,6 @@ pub struct Statics {
     pub achievement: achievement::Statics,
     pub achievements_helper: achievements_helper::Statics,
     pub active_sections: active_sections::Statics,
-    pub all_death_command: all_death_command::Statics,
-    pub all_pvp_death_command: all_pvp_death_command::Statics,
     pub ambient_sky_draw_cache: ambient_sky_draw_cache::Statics,
     pub ammo_id: ammo_id::Statics,
     pub ammo_id_sets: ammo_id_sets::Statics,
@@ -56,13 +54,9 @@ pub struct Statics {
     pub bird_leashed_critter: bird_leashed_critter::Statics,
     pub birthday_party: birthday_party::Statics,
     pub bits_byte: bits_byte::Statics,
-    pub boss_damage_command: boss_damage_command::Statics,
     pub buff_id: buff_id::Statics,
     pub buff_id_sets: buff_id_sets::Statics,
-    pub buffer_pool: buffer_pool::Statics,
     pub chain_id: chain_id::Statics,
-    pub chat_colors: chat_colors::Statics,
-    pub chat_helper: chat_helper::Statics,
     pub chest: chest::Statics,
     pub chest_item_transfer_visualization_settings: chest_item_transfer_visualization_settings::Statics,
     pub child_safety: child_safety::Statics,
@@ -91,7 +85,6 @@ pub struct Statics {
     pub cultist_ritual: cultist_ritual::Statics,
     pub custom_currency_id: custom_currency_id::Statics,
     pub dd2_event: dd2_event::Statics,
-    pub death_command: death_command::Statics,
     pub delegate_methods: delegate_methods::Statics,
     pub delegate_methods_minecart: delegate_methods_minecart::Statics,
     pub dont_starve_darkness_damage_dealer: dont_starve_darkness_damage_dealer::Statics,
@@ -101,7 +94,6 @@ pub struct Statics {
     pub dust_id: dust_id::Statics,
     pub emergency_stacking: emergency_stacking::Statics,
     pub emergency_stacking_group: emergency_stacking_group::Statics,
-    pub emote_command: emote_command::Statics,
     pub empress_butterfly_leashed_critter: empress_butterfly_leashed_critter::Statics,
     pub extra_spawn_point_manager: extra_spawn_point_manager::Statics,
     pub extras_id: extras_id::Statics,
@@ -122,7 +114,6 @@ pub struct Statics {
     pub gore_id: gore_id::Statics,
     pub gore_id_sets: gore_id_sets::Statics,
     pub hell_butterfly_leashed_critter: hell_butterfly_leashed_critter::Statics,
-    pub help_command: help_command::Statics,
     pub hit_tile: hit_tile::Statics,
     pub immunity_cooldown_id: immunity_cooldown_id::Statics,
     pub immunity_cooldown_id_sets: immunity_cooldown_id_sets::Statics,
@@ -151,7 +142,6 @@ pub struct Statics {
     pub liquid_buffer: liquid_buffer::Statics,
     pub liquid_id: liquid_id::Statics,
     pub liquid_renderer: liquid_renderer::Statics,
-    pub list_players_command: list_players_command::Statics,
     pub lucy_axe_message: lucy_axe_message::Statics,
     pub main: main::Statics,
     pub main_current_frame_flags: main_current_frame_flags::Statics,
@@ -177,7 +167,6 @@ pub struct Statics {
     pub npc_spawner: npc_spawner::Statics,
     pub npcid: npcid::Statics,
     pub npcid_sets: npcid_sets::Statics,
-    pub party_chat_command: party_chat_command::Statics,
     pub player: player::Statics,
     pub player_builder_acc_toggle_i_ds: player_builder_acc_toggle_i_ds::Statics,
     pub player_draw_helper: player_draw_helper::Statics,
@@ -203,13 +192,11 @@ pub struct Statics {
     pub projectile_id: projectile_id::Statics,
     pub projectile_id_sets: projectile_id_sets::Statics,
     pub projectile_source_id: projectile_source_id::Statics,
-    pub pvp_death_command: pvp_death_command::Statics,
     pub quick_stacking: quick_stacking::Statics,
     pub recipe: recipe::Statics,
     pub recipe_group: recipe_group::Statics,
     pub recipe_groups: recipe_groups::Statics,
     pub rich_room_check_feedback: rich_room_check_feedback::Statics,
-    pub roll_command: roll_command::Statics,
     pub runner_leashed_critter: runner_leashed_critter::Statics,
     pub sandstorm: sandstorm::Statics,
     pub scene_metrics: scene_metrics::Statics,
@@ -267,6 +254,7 @@ pub struct Statics {
     pub waterfowl_leashed_critter: waterfowl_leashed_critter::Statics,
     pub whip_tag_effect_firecracker: whip_tag_effect_firecracker::Statics,
     pub wing_stats: wing_stats::Statics,
+    pub wires_ui_settings: wires_ui_settings::Statics,
     pub wiring: wiring::Statics,
     pub world_file: world_file::Statics,
     pub world_file_data: world_file_data::Statics,
@@ -285,8 +273,6 @@ impl Statics {
         self.achievement.visit(f);
         self.achievements_helper.visit(f);
         self.active_sections.visit(f);
-        self.all_death_command.visit(f);
-        self.all_pvp_death_command.visit(f);
         self.ambient_sky_draw_cache.visit(f);
         self.ammo_id.visit(f);
         self.ammo_id_sets.visit(f);
@@ -332,13 +318,9 @@ impl Statics {
         self.bird_leashed_critter.visit(f);
         self.birthday_party.visit(f);
         self.bits_byte.visit(f);
-        self.boss_damage_command.visit(f);
         self.buff_id.visit(f);
         self.buff_id_sets.visit(f);
-        self.buffer_pool.visit(f);
         self.chain_id.visit(f);
-        self.chat_colors.visit(f);
-        self.chat_helper.visit(f);
         self.chest.visit(f);
         self.chest_item_transfer_visualization_settings.visit(f);
         self.child_safety.visit(f);
@@ -367,7 +349,6 @@ impl Statics {
         self.cultist_ritual.visit(f);
         self.custom_currency_id.visit(f);
         self.dd2_event.visit(f);
-        self.death_command.visit(f);
         self.delegate_methods.visit(f);
         self.delegate_methods_minecart.visit(f);
         self.dont_starve_darkness_damage_dealer.visit(f);
@@ -377,7 +358,6 @@ impl Statics {
         self.dust_id.visit(f);
         self.emergency_stacking.visit(f);
         self.emergency_stacking_group.visit(f);
-        self.emote_command.visit(f);
         self.empress_butterfly_leashed_critter.visit(f);
         self.extra_spawn_point_manager.visit(f);
         self.extras_id.visit(f);
@@ -398,7 +378,6 @@ impl Statics {
         self.gore_id.visit(f);
         self.gore_id_sets.visit(f);
         self.hell_butterfly_leashed_critter.visit(f);
-        self.help_command.visit(f);
         self.hit_tile.visit(f);
         self.immunity_cooldown_id.visit(f);
         self.immunity_cooldown_id_sets.visit(f);
@@ -427,7 +406,6 @@ impl Statics {
         self.liquid_buffer.visit(f);
         self.liquid_id.visit(f);
         self.liquid_renderer.visit(f);
-        self.list_players_command.visit(f);
         self.lucy_axe_message.visit(f);
         self.main.visit(f);
         self.main_current_frame_flags.visit(f);
@@ -453,7 +431,6 @@ impl Statics {
         self.npc_spawner.visit(f);
         self.npcid.visit(f);
         self.npcid_sets.visit(f);
-        self.party_chat_command.visit(f);
         self.player.visit(f);
         self.player_builder_acc_toggle_i_ds.visit(f);
         self.player_draw_helper.visit(f);
@@ -479,13 +456,11 @@ impl Statics {
         self.projectile_id.visit(f);
         self.projectile_id_sets.visit(f);
         self.projectile_source_id.visit(f);
-        self.pvp_death_command.visit(f);
         self.quick_stacking.visit(f);
         self.recipe.visit(f);
         self.recipe_group.visit(f);
         self.recipe_groups.visit(f);
         self.rich_room_check_feedback.visit(f);
-        self.roll_command.visit(f);
         self.runner_leashed_critter.visit(f);
         self.sandstorm.visit(f);
         self.scene_metrics.visit(f);
@@ -543,6 +518,7 @@ impl Statics {
         self.waterfowl_leashed_critter.visit(f);
         self.whip_tag_effect_firecracker.visit(f);
         self.wing_stats.visit(f);
+        self.wires_ui_settings.visit(f);
         self.wiring.visit(f);
         self.world_file.visit(f);
         self.world_file_data.visit(f);

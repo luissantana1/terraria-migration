@@ -8,3 +8,9 @@ pub struct Struct {
     pub projectile_type: i32,
 }
 trs_worldgen::struct_val!(Struct { key = "Key", projectile_type = "ProjectileType" });
+
+/// `DataStructures.TrackedProjectileReference.Clear` (TrackedProjectileReference.cs:17).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &mut tracked_projectile_reference::Struct) {
+    *this = Default::default();
+}

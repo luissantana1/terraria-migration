@@ -8,3 +8,11 @@ pub struct Struct {
     pub projectile_index_expected: i32,
 }
 trs_worldgen::struct_val!(Struct { projectile_type_expected = "ProjectileTypeExpected", projectile_index_expected = "ProjectileIndexExpected" });
+
+/// `Player+ChannelCancelKey.TryTracking` (Player.cs:129).
+#[inline]
+pub fn try_tracking<'a>(g: &'a Gen, this: &mut player_channel_cancel_key::Struct, mut projectile: Ref<projectile::Object>) {
+    if (this.projectile_type_expected == projectile.type_.get()) {
+        this.projectile_index_expected = projectile.who_am_i.get();
+    }
+}

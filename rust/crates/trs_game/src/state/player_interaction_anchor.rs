@@ -9,3 +9,11 @@ pub struct Struct {
     pub y: i32,
 }
 trs_worldgen::struct_val!(Struct { interact_entity_id = "interactEntityID", x = "X", y = "Y" });
+
+/// `DataStructures.PlayerInteractionAnchor.Clear` (PlayerInteractionAnchor.cs:13).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &mut player_interaction_anchor::Struct) {
+    this.interact_entity_id = (-1i32);
+    this.x = (-1i32);
+    this.y = (-1i32);
+}

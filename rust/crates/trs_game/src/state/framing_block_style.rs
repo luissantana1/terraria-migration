@@ -10,3 +10,21 @@ pub struct Struct {
     pub right: bool,
 }
 trs_worldgen::struct_val!(Struct { top = "top", bottom = "bottom", left = "left", right = "right" });
+
+/// `Framing+BlockStyle.Clear` (Framing.cs:19).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &mut framing_block_style::Struct) {
+    this.top = {
+        let x_ = {
+            let x_ = {
+                let x_ = false;
+                this.right = x_;
+                x_
+            };
+            this.left = x_;
+            x_
+        };
+        this.bottom = x_;
+        x_
+    };
+}

@@ -69,6 +69,19 @@ pub fn cut<T>(what: &'static str) -> T {
     std::panic::resume_unwind(Box::new(NotPorted(what)))
 }
 
+/// An `IEntitySource`: what made an item, an NPC or a projectile, by the name of its class; empty: null.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Source(pub &'static str);
+
+impl Source {
+    pub fn is(&self, classes: &[&str]) -> bool {
+        classes.contains(&self.0)
+    }
+    pub fn is_null(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 /// A variable of a type of the running game. It has no contents.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]
 pub struct Cut;
@@ -428,6 +441,14 @@ impl<T: Clone> List<T> {
     pub fn filter(&self, mut f: impl FnMut(T) -> bool) -> Self {
         self.made(|v| v.into_iter().filter(|x| f(x.clone())).collect())
     }
+    /// How many are gone.
+    pub fn remove_all(&self, mut f: impl FnMut(T) -> bool) -> i32 {
+        let old = self.to_vec();
+        let kept: Vec<T> = old.iter().filter(|x| !f((*x).clone())).cloned().collect();
+        let gone = old.len() - kept.len();
+        self.with(|v| *v = kept);
+        gone as i32
+    }
     pub fn find_index(&self, mut f: impl FnMut(T) -> bool) -> i32 {
         self.to_vec().into_iter().position(|x| f(x)).map_or(-1, |i| i as i32)
     }
@@ -578,6 +599,59 @@ impl<T: Clone + Default> Arr<T> {
     }
 }
 
+/// `Terraria.DataStructures.DoubleStack<T>`: a list that grows at both ends. Its `PopBack` and `PeekBack` give the empty place behind the last entry;
+/// nothing uses them.
+pub struct DoubleStack<T>(Queue<T>);
+
+impl<T> Clone for DoubleStack<T> {
+    fn clone(&self) -> Self {
+        DoubleStack(self.0.clone())
+    }
+}
+impl<T> Default for DoubleStack<T> {
+    fn default() -> Self {
+        DoubleStack(Queue(None))
+    }
+}
+impl<T: Clone> DoubleStack<T> {
+    pub fn new() -> Self {
+        DoubleStack(Queue::new())
+    }
+    pub fn is_null(&self) -> bool {
+        self.0 .0.is_none()
+    }
+    pub fn push_front(&self, x: T) {
+        self.0.with(|v| v.push_front(x));
+    }
+    pub fn push_back(&self, x: T) {
+        self.0.enqueue(x);
+    }
+    pub fn pop_front(&self) -> T {
+        self.0.dequeue()
+    }
+    pub fn peek_front(&self) -> T {
+        self.0.with(|v| v.front().cloned()).unwrap_or_else(|| throw("InvalidOperationException: an empty queue"))
+    }
+    pub fn count(&self) -> i32 {
+        self.0.count()
+    }
+    /// The argument says whether the old entries stay in memory.
+    pub fn clear(&self, _quick: bool) {
+        self.0.with(|v| v.clear());
+    }
+}
+
+impl<T: Clone + Default> Arr<T> {
+    /// `Array.Resize`: a new array with the old entries, unless the length is right already.
+    pub fn resized(&self, n: i32) -> Arr<T> {
+        let old = if self.is_null() { 0 } else { self.len() };
+        if !self.is_null() && old == n {
+            return self.clone();
+        }
+        Arr::from_vec((0..n).map(|i| if i < old { self.at(i as usize).get() } else { T::default() }).collect())
+    }
+}
+
 /// `Queue<T>`.
 pub struct Queue<T>(Option<Rc<UnsafeCell<std::collections::VecDeque<T>>>>);
 
@@ -604,6 +678,9 @@ impl<T: Clone> Queue<T> {
     }
     pub fn enqueue(&self, x: T) {
         self.with(|v| v.push_back(x));
+    }
+    pub fn peek(&self) -> T {
+        self.with(|v| v.front().cloned()).unwrap_or_else(|| throw("InvalidOperationException: an empty queue"))
     }
     pub fn dequeue(&self) -> T {
         self.with(|v| v.pop_front()).unwrap_or_else(|| throw("InvalidOperationException: an empty queue"))
@@ -893,7 +970,7 @@ impl Rand {
         Rand(UnsafeCell::new(terraria_rs::unified_random::UnifiedRandom::new(seed)))
     }
     #[inline(always)]
-    pub(crate) fn with<R>(&self, f: impl FnOnce(&mut terraria_rs::unified_random::UnifiedRandom) -> R) -> R {
+    pub fn with<R>(&self, f: impl FnOnce(&mut terraria_rs::unified_random::UnifiedRandom) -> R) -> R {
         // SAFETY: not `Sync`; the generator's methods call nothing back.
         f(unsafe { &mut *self.0.get() })
     }
@@ -934,6 +1011,12 @@ impl Str {
     }
     pub fn is_null(&self) -> bool {
         self.0.is_none()
+    }
+    pub fn is_null_or_empty(&self) -> bool {
+        self.0.as_ref().is_none_or(|s| s.is_empty())
+    }
+    pub fn is_null_or_white_space(&self) -> bool {
+        self.0.as_ref().is_none_or(|s| s.chars().all(char::is_whitespace))
     }
 }
 

@@ -1871,3 +1871,792 @@ impl Statics {
         f("Terraria.Main.zenithWorld", &self.zenith_world);
     }
 }
+
+/// `Main.BlackFadeCameraTeleport` (Main.cs:63921).
+#[inline]
+pub fn black_fade_camera_teleport<'a>(g: &'a Gen) {
+    g.main.render_now.set(true);
+    npc::reset_net_offsets(g);
+    player::reset_net_offsets(g);
+    g.main.black_fade_in.set(255i32);
+    if (g.main.map_time.get() < 5i32) {
+        g.main.map_time.set(5i32);
+    }
+    g.main.max_q.set(true);
+    lighting::clear(g);
+    g.main.instant_bg_transition_counter.set(10i32);
+    main::update_scene_metrics(g);
+    g.main.scene_state.get().skip_transitions.set(true);
+    g.main.bg_delay.set(0i32);
+    g.main.bg_style.set(main::get_preferred_bg_style_for_player(g));
+    g.cloud.last_camera_center.set(Default::default());
+}
+
+/// `Main.get_Achievements` (Main.cs:2815).
+#[inline]
+pub fn get_achievements2<'a>(g: &'a Gen) -> Ref<achievement_manager::Object> {
+    return cut("not translated: Main.cs:2815 `instance._achievements`: the class Terraria.Main has the base class Microsoft.Xna.Framework.Game");
+}
+
+/// `Main.GetAreaToLight` (Main.cs:65308).
+#[inline]
+pub fn get_area_to_light<'a>(g: &'a Gen) -> Rectangle {
+    let mut vector: Vector2 = cut::<Vector2>("Graphics.Camera.ScaledPosition");
+    let mut vector2: Vector2 = cut::<Vector2>("Graphics.Camera.ScaledSize");
+    if !lighting::get_using_new_lighting(g) {
+        vector = cut::<Vector2>("Graphics.Camera.UnscaledPosition");
+        vector2 = cut::<Vector2>("Graphics.Camera.UnscaledSize");
+    }
+    let mut num: i32 = (i32_f64(math::floor(((vector.x / 16.0f32) as f64))) - 1i32);
+    let mut num2: i32 = (i32_f64(math::floor((((vector.x + vector2.x) / 16.0f32) as f64))) + 2i32);
+    let mut num3: i32 = (i32_f64(math::floor(((vector.y / 16.0f32) as f64))) - 1i32);
+    let mut num4: i32 = (i32_f64(math::floor((((vector.y + vector2.y) / 16.0f32) as f64))) + 2i32);
+    return Rectangle::new(num, num3, (num2 - num), (num4 - num3));
+}
+
+/// `Main.get_BlackFadeDist` (Main.cs:3127).
+#[inline]
+pub fn get_black_fade_dist<'a>(g: &'a Gen) -> f32 {
+    return ((cut::<f32>("Microsoft.Xna.Framework.Vector2.Length") / 2.0f32) + 100.0f32);
+}
+
+/// `Main.get_Difficulty` (Main.cs:2789).
+#[inline]
+pub fn get_difficulty<'a>(g: &'a Gen) -> f32 {
+    let mut num: f32 = g.game_difficulty_level.classic.get();
+    {
+        if g.main.game_mode_difficulty_override.get().is_some() {
+            num = g.main.game_mode_difficulty_override.get().expect("InvalidOperationException");
+        } else if (main::get_game_mode(g) == 1i32) {
+            num = g.game_difficulty_level.expert.get();
+        } else if (main::get_game_mode(g) == 2i32) {
+            num = g.game_difficulty_level.master.get();
+        }
+        if g.main.get_good_world.get() {
+            num += 1.0;
+        }
+    }
+    return num;
+}
+
+/// `Main.get_expertMode` (Main.cs:2785).
+#[inline]
+pub fn get_expert_mode<'a>(g: &'a Gen) -> bool {
+    return (main::get_difficulty(g) >= g.game_difficulty_level.expert.get());
+}
+
+/// `Main.get_GameMode` (Main.cs:2702).
+#[inline]
+pub fn get_game_mode<'a>(g: &'a Gen) -> i32 {
+    return g.main.active_world_file_data.get().world_file_data_game_mode.get();
+}
+
+/// `Main.get_GameUpdateCount` (Main.cs:2868).
+#[inline]
+pub fn get_game_update_count2<'a>(g: &'a Gen) -> u32 {
+    return g.main.game_update_count.get();
+}
+
+/// `Main.get_IsCameraTrackingObject` (Main.cs:3131).
+#[inline]
+pub fn get_is_camera_tracking_object<'a>(g: &'a Gen) -> bool {
+    let mut tracked_position: Vector2 = Default::default();
+    let mut pan_rate: f32 = Default::default();
+    let mut double_rate_dist: f32 = Default::default();
+    return main::get_object_tracking_camera_pan(g, &mut tracked_position, &mut pan_rate, &mut double_rate_dist);
+}
+
+/// `Main.get_IsJourneyMode` (Main.cs:2719).
+#[inline]
+pub fn get_is_journey_mode<'a>(g: &'a Gen) -> bool {
+    return (main::get_game_mode(g) == 3i32);
+}
+
+/// `Main.get_isThereAWorldSurface` (Main.cs:2884).
+#[inline]
+pub fn get_is_there_a_world_surface<'a>(g: &'a Gen) -> bool {
+    return (g.main.world_surface.get() > 50.0f64);
+}
+
+/// `Main.get_LocalPlayer` (Main.cs:2923).
+#[inline]
+pub fn get_local_player<'a>(g: &'a Gen) -> Ref<player::Object> {
+    return unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get();
+}
+
+/// `Main.get_masterMode` (Main.cs:2783).
+#[inline]
+pub fn get_master_mode<'a>(g: &'a Gen) -> bool {
+    return (main::get_difficulty(g) >= g.game_difficulty_level.master.get());
+}
+
+/// `Main.GetObjectTrackingCameraPan` (Main.cs:64097).
+#[inline]
+pub fn get_object_tracking_camera_pan<'a>(g: &'a Gen, tracked_position: &mut Vector2, pan_rate: &mut f32, double_rate_dist: &mut f32) -> bool {
+    (*tracked_position) = Default::default();
+    (*double_rate_dist) = 3.4028235e38f32;
+    (*pan_rate) = 0.13f32;
+    if (main::get_local_player(g).spectating.get() >= 0i32) {
+        (*tracked_position) = player::get_spectating_camera_position(g, &main::get_local_player(g));
+        (*double_rate_dist) = 500.0f32;
+        return true;
+    }
+    if main::get_local_player(g).dead.get() {
+        return false;
+    }
+    if drone_camera_tracker::try_tracking(g, &g.main.drone_camera_tracker.get(), &mut (*tracked_position)) {
+        return true;
+    }
+    if golf_state::try_get_camera_tracking_position(g, &g.main.local_golf_state.get(), &mut (*tracked_position)) {
+        return true;
+    }
+    return false;
+}
+
+/// `Main.get_PlayerSceneMetrics` (Main.cs:2905).
+#[inline]
+pub fn get_player_scene_metrics2<'a>(g: &'a Gen) -> Ref<scene_metrics::Object> {
+    return g.main.player_scene_metrics.get();
+}
+
+/// `Main.GetPreferredBGStyleForPlayer` (Main.cs:65603).
+pub fn get_preferred_bg_style_for_player<'a>(g: &'a Gen) -> i32 {
+    let mut num: i32 = g.main.bg_style.get();
+    let mut num2: i32 = i32_f64((((g.main.screen_position.get().x + ((g.main.screen_width.get() / 2i32) as f32)) / 16.0f32) as f64));
+    if main::get_scene_metrics(g).zone_beach.get() {
+        if main::get_scene_metrics(g).zone_hallow.get() {
+            num = 6i32;
+        } else if main::get_scene_metrics(g).zone_corrupt.get() {
+            num = (if (main::get_scene_metrics(g).blood_tile_count.get() <= main::get_scene_metrics(g).evil_tile_count.get()) { 1i32 } else { 8i32 });
+        } else if main::get_scene_metrics(g).zone_crimson.get() {
+            num = 8i32;
+        } else {
+            num = (if (main::get_scene_metrics(g).honey_block_count.get() <= 400i32) { 4i32 } else { 3i32 });
+        }
+    } else if main::get_scene_metrics(g).zone_glowshroom.get() {
+        num = 9i32;
+    } else if main::get_scene_metrics(g).zone_desert.get() {
+        if ((main::get_scene_metrics(g).zone_corrupt.get()
+            && (main::get_scene_metrics(g).evil_tile_count.get() > main::get_scene_metrics(g).blood_tile_count.get()))
+            && (main::get_scene_metrics(g).evil_tile_count.get() > main::get_scene_metrics(g).holy_tile_count.get()))
+        {
+            num = 5i32;
+        } else if (main::get_scene_metrics(g).zone_crimson.get()
+            && (main::get_scene_metrics(g).blood_tile_count.get() > main::get_scene_metrics(g).holy_tile_count.get()))
+        {
+            num = 14i32;
+        } else {
+            num = (if !main::get_scene_metrics(g).zone_hallow.get() { 2i32 } else { 13i32 });
+        }
+    } else if main::get_scene_metrics(g).zone_hallow.get() {
+        num = 6i32;
+    } else if main::get_scene_metrics(g).zone_corrupt.get() {
+        num = (if (main::get_scene_metrics(g).blood_tile_count.get() <= main::get_scene_metrics(g).evil_tile_count.get()) { 1i32 } else { 8i32 });
+    } else if main::get_scene_metrics(g).zone_crimson.get() {
+        num = 8i32;
+    } else if main::get_scene_metrics(g).zone_jungle.get() {
+        num = 3i32;
+    } else if main::get_scene_metrics(g).zone_snow.get() {
+        num = 7i32;
+    } else {
+        num = 0i32;
+        if (num2 >= unsafe { g.main.tree_x.r() }.at((0i32) as usize).get()) {
+            if (num2 < unsafe { g.main.tree_x.r() }.at((1i32) as usize).get()) {
+                num = 10i32;
+            } else {
+                num = (if (num2 >= unsafe { g.main.tree_x.r() }.at((2i32) as usize).get()) { 12i32 } else { 11i32 });
+            }
+        }
+    }
+    return num;
+}
+
+/// `Main.get_SceneMetrics` (Main.cs:2909).
+#[inline]
+pub fn get_scene_metrics<'a>(g: &'a Gen) -> Ref<scene_metrics::Object> {
+    if !g.main.using_separate_camera_scene_metrics.get() {
+        return g.main.player_scene_metrics.get();
+    }
+    return g.main.camera_scene_metrics.get();
+}
+
+/// `Main.get_specialSeedWorld` (Main.cs:2737).
+#[inline]
+pub fn get_special_seed_world<'a>(g: &'a Gen) -> bool {
+    if (((((((!g.main.drunk_world.get() && !g.main.get_good_world.get()) && !g.main.tenth_anniversary_world.get()) && !g.main.not_the_bees_world.get())
+        && !g.main.dont_starve_world.get())
+        && !g.main.remix_world.get())
+        && !g.main.no_traps_world.get())
+        && !g.main.zenith_world.get())
+    {
+        return g.main.skyblock_world.get();
+    }
+    return true;
+}
+
+/// `Main.get_UnderworldLayer` (Main.cs:2886).
+#[inline]
+pub fn get_underworld_layer<'a>(g: &'a Gen) -> i32 {
+    return (g.main.max_tiles_y.get() - 200i32);
+}
+
+/// `Main.hslToRgb` (Main.cs:48995).
+#[inline]
+pub fn hsl_to_rgb_f32_f32_f32_u8<'a>(g: &'a Gen, mut hue: f32, mut saturation: f32, mut luminosity: f32, mut a: u8) -> Color {
+    let mut r: u8 = Default::default();
+    let mut g_: u8 = Default::default();
+    let mut b: u8 = Default::default();
+    if (saturation == 0.0f32) {
+        r = (i32_f64(math::round(((luminosity as f64) * 255.0f64))) as u8);
+        g_ = (i32_f64(math::round(((luminosity as f64) * 255.0f64))) as u8);
+        b = (i32_f64(math::round(((luminosity as f64) * 255.0f64))) as u8);
+    } else {
+        let mut num: f64 = (hue as f64);
+        let mut num2: f64 = (if !((luminosity as f64) < 0.5f64) {
+            (((luminosity + saturation) - (luminosity * saturation)) as f64)
+        } else {
+            ((luminosity as f64) * (1.0f64 + (saturation as f64)))
+        });
+        let mut t: f64 = ((2.0f64 * (luminosity as f64)) - num2);
+        let mut c: f64 = (num + 0.3333333333333333f64);
+        let mut c2: f64 = num;
+        let mut c3: f64 = (num - 0.3333333333333333f64);
+        c = main::hue2rgb(g, c, t, num2);
+        c2 = main::hue2rgb(g, c2, t, num2);
+        let mut num3: f64 = main::hue2rgb(g, c3, t, num2);
+        r = (i32_f64(math::round((c * 255.0f64))) as u8);
+        g_ = (i32_f64(math::round((c2 * 255.0f64))) as u8);
+        b = (i32_f64(math::round((num3 * 255.0f64))) as u8);
+    }
+    return Color::new_i32_i32_i32_i32((r as i32), (g_ as i32), (b as i32), (a as i32));
+}
+
+/// `Main.hue2rgb` (Main.cs:49024).
+#[inline]
+pub fn hue2rgb<'a>(g: &'a Gen, mut c: f64, mut t1: f64, mut t2: f64) -> f64 {
+    if (c < 0.0f64) {
+        c += 1.0;
+    }
+    if (c > 1.0f64) {
+        c -= 1.0;
+    }
+    if ((6.0f64 * c) < 1.0f64) {
+        return (t1 + (((t2 - t1) * 6.0f64) * c));
+    }
+    if ((2.0f64 * c) < 1.0f64) {
+        return t2;
+    }
+    if ((3.0f64 * c) < 2.0f64) {
+        return (t1 + (((t2 - t1) * (0.6666666666666666f64 - c)) * 6.0f64));
+    }
+    return t1;
+}
+
+/// `Main.Moondialing` (Main.cs:6326).
+#[inline]
+pub fn moondialing<'a>(g: &'a Gen) {
+    if (g.main.moondial_cooldown.get() == 0i32) {
+        g.main.fast_forward_time_to_dusk.set(true);
+        g.main.moondial_cooldown.set(8i32);
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `Main.PlayerFocusedScreenPosition` (Main.cs:63941).
+#[inline]
+pub fn player_focused_screen_position<'a>(g: &'a Gen) -> Vector2 {
+    return Vector2::op_subtraction(
+        Vector2::op_addition(
+            Vector2::op_addition(
+                Vector2::op_addition(
+                    player::entity_get_bottom(g, &main::get_local_player(g)),
+                    Vector2::new_f32_f32(0.0f32, (main::get_local_player(g).gfx_off_y.get() - 21.0f32)),
+                ),
+                Vector2::new_f32_f32(g.main.camera_x.get(), g.main.camera_y.get()),
+            ),
+            g.main.current_pan.get(),
+        ),
+        Vector2::op_multiply_vector2_f32(cut::<Vector2>("Graphics.Camera.UnscaledSize"), 0.5f32),
+    );
+}
+
+/// `Main.SetCameraLerp` (Main.cs:3235).
+#[inline]
+pub fn set_camera_lerp<'a>(g: &'a Gen, mut lerp: f32, mut time: i32) {
+    g.main.camera_lerp.set(lerp);
+    g.main.camera_lerp_timer.set(0i32);
+    g.main.camera_lerp_time_toggle.set(time);
+}
+
+/// `Main.ShouldShowInvisibleBlocksAndWalls` (Main.cs:59313).
+#[inline]
+pub fn should_show_invisible_blocks_and_walls<'a>(g: &'a Gen) -> bool {
+    if !main::get_scene_metrics(g).echo_monolith.get() {
+        return main::get_scene_metrics(g).perspective_player.get().can_see_invisible_blocks.get();
+    }
+    return true;
+}
+
+/// `Main.StartCameraTransitionForPlayerTeleport` (Main.cs:63946).
+#[inline]
+pub fn start_camera_transition_for_player_teleport<'a>(g: &'a Gen, mut old_position: Vector2, mut lerp: f32, mut lerp_speedup_delay: i32) {
+    if main::get_is_camera_tracking_object(g) {
+        g.main.current_pan.set(Vector2::op_addition(g.main.current_pan.get(), Vector2::op_subtraction(old_position, main::get_local_player(g).position.get())));
+        return;
+    }
+    old_position = Vector2::op_addition(old_position, g.main.current_pan.get());
+    g.main.current_pan.set(Vector2::zero());
+    if (Vector2::distance_vector2_vector2(old_position, main::get_local_player(g).position.get()) < main::get_black_fade_dist(g)) {
+        main::set_camera_lerp(g, lerp, lerp_speedup_delay);
+        return;
+    }
+    main::black_fade_camera_teleport(g);
+    g.main.screen_position.set(main::player_focused_screen_position(g));
+}
+
+/// `Main.Sundialing` (Main.cs:6311).
+#[inline]
+pub fn sundialing<'a>(g: &'a Gen) {
+    if (g.main.sundial_cooldown.get() == 0i32) {
+        g.main.fast_forward_time_to_dawn.set(true);
+        g.main.sundial_cooldown.set(8i32);
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `Main.TeleportEffect` (Main.cs:13412).
+pub fn teleport_effect<'a>(
+    g: &'a Gen,
+    mut effect_rect: Rectangle,
+    mut style: i32,
+    mut extra_info: i32,
+    mut dust_count_mult: f32,
+    mut side: i32,
+    mut other_position: Vector2,
+) {
+    match style {
+        0i32 => {
+            {
+                let n3_: i32 = (effect_rect.x + (effect_rect.width / 2i32));
+                let n4_: i32 = (effect_rect.y + (effect_rect.height / 2i32));
+                let n5_: f32 = 0.0f32;
+                let n6_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
+                Cut
+            };
+            let mut num2: i32 = ((effect_rect.width * effect_rect.height) / 5i32);
+            num2 = i32_f64((((num2 as f32) * dust_count_mult) as f64));
+            {
+                let mut j: i32 = 0i32;
+                while (j < num2) {
+                    let mut num3: i32 = {
+                        let n8_: Vector2 = Vector2::new_f32_f32((effect_rect.x as f32), (effect_rect.y as f32));
+                        let n9_: i32 = effect_rect.width;
+                        let n10_: i32 = effect_rect.height;
+                        let n11_: i32 = 159i32;
+                        let n12_: f32 = 0.0f32;
+                        let n13_: f32 = 0.0f32;
+                        let n14_: i32 = 0i32;
+                        let n15_: f32 = 1.0f32;
+                        crate::given::note(
+                            g,
+                            "Dust.NewDust",
+                            &[n8_.x as f64, n8_.y as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64],
+                        );
+                        6000i32
+                    };
+                    let _ = ((g.rand().next_i32_i32(20i32, 70i32) as f32) * 0.01f32);
+                    if (j < 10i32) {}
+                    if (j < 5i32) {}
+                    j += 1;
+                }
+            }
+        }
+        1i32 => {
+            {
+                let n16_: i32 = (effect_rect.x + (effect_rect.width / 2i32));
+                let n17_: i32 = (effect_rect.y + (effect_rect.height / 2i32));
+                let n18_: f32 = 0.0f32;
+                let n19_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n16_ as f64, n17_ as f64, n18_ as f64, n19_ as f64]);
+                Cut
+            };
+            let mut num10: i32 = ((effect_rect.width * effect_rect.height) / 5i32);
+            num10 = i32_f64((((num10 as f32) * dust_count_mult) as f64));
+            {
+                let mut num11: i32 = 0i32;
+                while (num11 < num10) {
+                    let mut num12: i32 = {
+                        let n21_: Vector2 = Vector2::new_f32_f32((effect_rect.x as f32), (effect_rect.y as f32));
+                        let n22_: i32 = effect_rect.width;
+                        let n23_: i32 = effect_rect.height;
+                        let n24_: i32 = 164i32;
+                        let n25_: f32 = 0.0f32;
+                        let n26_: f32 = 0.0f32;
+                        let n27_: i32 = 0i32;
+                        let n28_: f32 = 1.0f32;
+                        crate::given::note(
+                            g,
+                            "Dust.NewDust",
+                            &[n21_.x as f64, n21_.y as f64, n22_ as f64, n23_ as f64, n24_ as f64, n25_ as f64, n26_ as f64, n27_ as f64, n28_ as f64],
+                        );
+                        6000i32
+                    };
+                    let _ = ((g.rand().next_i32_i32(20i32, 70i32) as f32) * 0.01f32);
+                    if (num11 < 10i32) {}
+                    if (num11 < 5i32) {}
+                    num11 += 1;
+                }
+            }
+        }
+        2i32 => {
+            let mut num15: i32 = i32_f64(((50.0f32 * dust_count_mult) as f64));
+            {
+                let mut num16: i32 = 0i32;
+                while (num16 < num15) {
+                    let _ = {
+                        let n30_: Vector2 = Vector2::new_f32_f32((effect_rect.x as f32), (effect_rect.y as f32));
+                        let n31_: i32 = effect_rect.width;
+                        let n32_: i32 = effect_rect.height;
+                        let n33_: i32 = 58i32;
+                        let n34_: f32 = 0.0f32;
+                        let n35_: f32 = 0.0f32;
+                        let n36_: i32 = 150i32;
+                        let n37_: f32 = 1.2f32;
+                        crate::given::note(
+                            g,
+                            "Dust.NewDust",
+                            &[n30_.x as f64, n30_.y as f64, n31_ as f64, n32_ as f64, n33_ as f64, n34_ as f64, n35_ as f64, n36_ as f64, n37_ as f64],
+                        );
+                        6000i32
+                    };
+                    num16 += 1;
+                }
+            }
+        }
+        3i32 => {
+            {
+                let n38_: i32 = (effect_rect.x + (effect_rect.width / 2i32));
+                let n39_: i32 = (effect_rect.y + (effect_rect.height / 2i32));
+                let n40_: f32 = 0.0f32;
+                let n41_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n38_ as f64, n39_ as f64, n40_ as f64, n41_ as f64]);
+                Cut
+            };
+            let mut num5: i32 = i32_f64(((50.0f32 * dust_count_mult) as f64));
+            {
+                let mut l: i32 = 0i32;
+                while (l < num5) {
+                    let mut num6: i32 = {
+                        let n43_: Vector2 = Vector2::new_f32_f32((effect_rect.x as f32), (effect_rect.y as f32));
+                        let n44_: i32 = effect_rect.width;
+                        let n45_: i32 = effect_rect.height;
+                        let n46_: i32 = 180i32;
+                        let n47_: f32 = 0.0f32;
+                        let n48_: f32 = 0.0f32;
+                        let n49_: i32 = 0i32;
+                        let n50_: f32 = 1.0f32;
+                        crate::given::note(
+                            g,
+                            "Dust.NewDust",
+                            &[n43_.x as f64, n43_.y as f64, n44_ as f64, n45_ as f64, n46_ as f64, n47_ as f64, n48_ as f64, n49_ as f64, n50_ as f64],
+                        );
+                        6000i32
+                    };
+                    {
+                        let mut m: i32 = 0i32;
+                        while (m < 5i32) {
+                            if (g.rand().next_i32(3i32) == 0i32) {}
+                            m += 1;
+                        }
+                    }
+                    if (g.rand().next_i32(3i32) == 0i32) {}
+                    if (g.rand().next_i32(3i32) == 0i32) {}
+                    if (g.rand().next_i32(2i32) == 0i32) {
+                        let _ = ((g.rand().next_i32_i32(75i32, 100i32) as f32) * 0.01f32);
+                        let _ = ((g.rand().next_i32_i32(25i32, 75i32) as f32) * 0.01f32);
+                    }
+                    l += 1;
+                }
+            }
+        }
+        4i32 => {
+            {
+                let n52_: i32 = (effect_rect.x + (effect_rect.width / 2i32));
+                let n53_: i32 = (effect_rect.y + (effect_rect.height / 2i32));
+                let n54_: f32 = 0.0f32;
+                let n55_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n52_ as f64, n53_ as f64, n54_ as f64, n55_ as f64]);
+                Cut
+            };
+            let mut num17: i32 = ((effect_rect.width * effect_rect.height) / 5i32);
+            num17 = i32_f64((((num17 as f32) * dust_count_mult) as f64));
+            {
+                let mut num18: i32 = 0i32;
+                while (num18 < num17) {
+                    let mut obj: Cut = {
+                        let _ = {
+                            let n57_: Vector2 = utils::top_left(g, effect_rect);
+                            let n58_: i32 = effect_rect.width;
+                            let n59_: i32 = effect_rect.height;
+                            let n60_: i32 = 263i32;
+                            let n61_: f32 = 0.0f32;
+                            let n62_: f32 = 0.0f32;
+                            let n63_: i32 = 0i32;
+                            let n64_: f32 = 1.0f32;
+                            crate::given::note(
+                                g,
+                                "Dust.NewDust",
+                                &[n57_.x as f64, n57_.y as f64, n58_ as f64, n59_ as f64, n60_ as f64, n61_ as f64, n62_ as f64, n63_ as f64, n64_ as f64],
+                            );
+                            6000i32
+                        };
+                        Cut
+                    };
+                    let _ = portal_helper::get_portal_color_i32(g, extra_info);
+                    num18 += 1;
+                }
+            }
+        }
+        5i32 => {
+            let mut position: Vector2 = utils::top_left(g, effect_rect);
+            let mut num8: i32 = i32_f64(((100.0f32 * dust_count_mult) as f64));
+            {
+                let mut num9: i32 = 0i32;
+                while (num9 < num8) {
+                    let mut dust4: Cut = {
+                        let n66_: Vector2 = position;
+                        let n67_: i32 = effect_rect.width;
+                        let n68_: i32 = (effect_rect.height + 24i32);
+                        let n69_: i32 = cut::<i32>("Dust.dustWater");
+                        let n70_: f32 = 0.0f32;
+                        let n71_: f32 = 0.0f32;
+                        let n72_: i32 = 0i32;
+                        let n73_: f32 = 1.0f32;
+                        crate::given::note(
+                            g,
+                            "Dust.NewDustDirect",
+                            &[n66_.x as f64, n66_.y as f64, n67_ as f64, n68_ as f64, n69_ as f64, n70_ as f64, n71_ as f64, n72_ as f64, n73_ as f64],
+                        );
+                        Cut
+                    };
+                    num9 += 1;
+                }
+            }
+            {
+                let n74_: i32 = 19i32;
+                let n75_: Vector2 = utils::to_vector2_point(g, effect_rect.center());
+                let n76_: i32 = 0i32;
+                let n77_: f32 = 0.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n74_ as f64, n75_.x as f64, n75_.y as f64, n76_ as f64, n77_ as f64]);
+            };
+        }
+        7i32 => {
+            let mut position2: Vector2 = utils::top_left(g, effect_rect);
+            let mut num19: i32 = i32_f64(((50.0f32 * dust_count_mult) as f64));
+            {
+                let mut num20: i32 = 0i32;
+                while (num20 < num19) {
+                    let mut dust5: Cut = {
+                        let n79_: Vector2 = position2;
+                        let n80_: i32 = effect_rect.width;
+                        let n81_: i32 = (effect_rect.height + 24i32);
+                        let n82_: i32 = 35i32;
+                        let n83_: f32 = 0.0f32;
+                        let n84_: f32 = 0.0f32;
+                        let n85_: i32 = 0i32;
+                        let n86_: f32 = 1.0f32;
+                        crate::given::note(
+                            g,
+                            "Dust.NewDustDirect",
+                            &[n79_.x as f64, n79_.y as f64, n80_ as f64, n81_ as f64, n82_ as f64, n83_ as f64, n84_ as f64, n85_ as f64, n86_ as f64],
+                        );
+                        Cut
+                    };
+                    num20 += 1;
+                }
+            }
+            {
+                let n87_: Vector2 = utils::to_vector2_point(g, effect_rect.center());
+                let n88_: f32 = 0.0f32;
+                let n89_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n87_.x as f64, n87_.y as f64, n88_ as f64, n89_ as f64]);
+                Cut
+            };
+        }
+        9i32 => {
+            effect_rect.inflate(15i32, 15i32);
+            let mut num13: i32 = i32_f64(((100.0f32 * dust_count_mult) as f64));
+            {
+                let mut num14: i32 = 0i32;
+                while (num14 < num13) {
+                    teleport_pylons_system::spawn_in_world_dust(g, extra_info, effect_rect);
+                    num14 += 1;
+                }
+            }
+            {
+                let n91_: i32 = effect_rect.center().x;
+                let n92_: i32 = effect_rect.center().y;
+                let n93_: f32 = 0.0f32;
+                let n94_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n91_ as f64, n92_ as f64, n93_ as f64, n94_ as f64]);
+                Cut
+            };
+        }
+        10i32 => {
+            effect_rect.inflate(15i32, 15i32);
+            let mut num7: i32 = i32_f64(((60.0f32 * dust_count_mult) as f64));
+            let mut vector: Vector2 = Vector2::op_subtraction(other_position, utils::top_left(g, effect_rect));
+            {
+                let mut n: i32 = 0i32;
+                while (n < num7) {
+                    let mut fade_in: f32 = (0.4f32 + utils::next_float_unified_random(g, g.rand().clone()));
+                    let mut scale: f32 = (0.4f32 + utils::next_float_unified_random(g, g.rand().clone()));
+                    let mut new_color: Color = main::hsl_to_rgb_f32_f32_f32_u8(
+                        g,
+                        (0.66f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.24f32)),
+                        1.0f32,
+                        0.5f32,
+                        255u8,
+                    );
+                    let mut dust2: Cut = {
+                        let n96_: Vector2 = utils::top_left(g, effect_rect);
+                        let n97_: i32 = effect_rect.width;
+                        let n98_: i32 = effect_rect.height;
+                        let n99_: i32 = 267i32;
+                        let n100_: f32 = 0.0f32;
+                        let n101_: f32 = 0.0f32;
+                        let n102_: i32 = 127i32;
+                        let n103_: f32 = 1.0f32;
+                        crate::given::note(
+                            g,
+                            "Dust.NewDustDirect",
+                            &[n96_.x as f64, n96_.y as f64, n97_ as f64, n98_ as f64, n99_ as f64, n100_ as f64, n101_ as f64, n102_ as f64, n103_ as f64],
+                        );
+                        Cut
+                    };
+                    let _ = ((g.rand().next_i32_i32(20i32, 70i32) as f32) * 0.01f32);
+                    if (n < 10i32) {}
+                    if (n < 5i32) {}
+                    if ((n as f32) < ((num7 as f32) * 0.8f32)) {
+                        let _ = Vector2::op_multiply_vector2_f32(
+                            Vector2::op_multiply_vector2_f32(vector, 0.1f32),
+                            utils::next_float_unified_random(g, g.rand().clone()),
+                        );
+                    }
+                    if (cut::<i32>("Dust.dustIndex") != 6000i32) {
+                        let mut dust3: Cut = {
+                            crate::given::note(g, "Dust.CloneDust", &[]);
+                            Cut
+                        };
+                        let _ = Color::new_i32_i32_i32_i32(255i32, 255i32, 255i32, 255i32);
+                    }
+                    n += 1;
+                }
+            }
+            {
+                let n104_: i32 = effect_rect.center().x;
+                let n105_: i32 = effect_rect.center().y;
+                let n106_: f32 = 0.0f32;
+                let n107_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n104_ as f64, n105_ as f64, n106_ as f64, n107_ as f64]);
+                Cut
+            };
+        }
+        11i32 => {
+            let mut k: i32 = 0i32;
+            while (k < 50i32) {
+                let mut num4: i32 = g.rand().next_i32(4i32);
+                let mut color: Color = Color::green();
+                match num4 {
+                    0i32 | 1i32 => {
+                        color = Color::new_i32_i32_i32(100i32, 255i32, 100i32);
+                    }
+                    2i32 => {
+                        color = Color::yellow();
+                    }
+                    3i32 => {
+                        color = Color::white();
+                    }
+                    _ => {}
+                }
+                let mut dust: Cut = {
+                    let n111_: Vector2 = utils::next_vector2_from_rectangle(g, g.rand().clone(), effect_rect);
+                    let n112_: i32 = 267i32;
+                    let n113_: i32 = 0i32;
+                    let n114_: f32 = 1.0f32;
+                    crate::given::note(g, "Dust.NewDustPerfect", &[n111_.x as f64, n111_.y as f64, n112_ as f64, n113_ as f64, n114_ as f64]);
+                    Cut
+                };
+                let _ = (0.8f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32));
+                k += 1;
+            }
+        }
+        13i32 => {
+            {
+                let n115_: Vector2 = utils::to_vector2_point(g, effect_rect.center());
+                let n116_: f32 = 0.0f32;
+                let n117_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n115_.x as f64, n115_.y as f64, n116_ as f64, n117_ as f64]);
+                Cut
+            };
+            {
+                let mut i: i32 = 0i32;
+                while (i < 21i32) {
+                    let mut num: i32 = {
+                        let n119_: Vector2 = utils::next_vector2_from_rectangle(g, g.rand().clone(), effect_rect);
+                        let n120_: i32 = 2i32;
+                        let n121_: i32 = 2i32;
+                        let n122_: i32 = 27i32;
+                        let n123_: f32 = 0.0f32;
+                        let n124_: f32 = 0.0f32;
+                        let n125_: i32 = 100i32;
+                        let n126_: f32 = (g.rand().next_i32_i32(1i32, 3i32) as f32);
+                        crate::given::note(
+                            g,
+                            "Dust.NewDust",
+                            &[n119_.x as f64, n119_.y as f64, n120_ as f64, n121_ as f64, n122_ as f64, n123_ as f64, n124_ as f64, n125_ as f64, n126_ as f64],
+                        );
+                        6000i32
+                    };
+                    if ((i % 3i32) == 0i32) {}
+                    i += 1;
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `Main.UpdateSceneMetrics` (Main.cs:63890).
+pub fn update_scene_metrics<'a>(g: &'a Gen) {
+    if cut::<bool>("Graphics.Capture.CaptureManager.IsCapturing") {
+        return;
+    }
+    let mut perspective_player: Ref<player::Object> = main::get_local_player(g);
+    let mut tracked_position: Vector2 = Default::default();
+    g.main.using_separate_camera_scene_metrics.set(main::get_object_tracking_camera_pan(
+        g,
+        &mut tracked_position,
+        &mut Default::default(),
+        &mut Default::default(),
+    ));
+    if g.main.using_separate_camera_scene_metrics.get() {
+        player::update_scene_metrics(g, &main::get_local_player(g));
+        if (main::get_local_player(g).spectating.get() >= 0i32) {
+            perspective_player = g.main.player.get().at((main::get_local_player(g).spectating.get()) as usize).get();
+        }
+    } else {
+        tracked_position = player::entity_get_center(g, &main::get_local_player(g));
+    }
+    let mut area_to_light: Rectangle = main::get_area_to_light(g);
+    area_to_light.inflate(28i32, 28i32);
+    scene_metrics::scan(g, &main::get_scene_metrics(g), {
+        let mut o_ = scene_metrics_scan_settings::Struct::default();
+        o_.visual_scan_area = Some(area_to_light);
+        o_.biome_scan_center_position_in_world = tracked_position;
+        o_.scan_npc_positions = true;
+        o_.perspective_player = perspective_player.clone();
+        o_
+    });
+}

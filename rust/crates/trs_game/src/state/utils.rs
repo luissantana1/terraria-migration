@@ -15,3 +15,278 @@ impl Statics {
         f("Terraria.Utils.MaxFloatInt", &self.max_float_int);
     }
 }
+
+/// `Utils.BottomRight` (Utils.cs:1517).
+#[inline]
+pub fn bottom_right<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
+    return Vector2::new_f32_f32(((r.x + r.width) as f32), ((r.y + r.height) as f32));
+}
+
+/// `Utils.CenteredRectangle` (Utils.cs:966).
+#[inline]
+pub fn centered_rectangle_point_point<'a>(g: &'a Gen, mut center: Point, mut size: Point) -> Rectangle {
+    return Rectangle::new((center.x - (size.x / 2i32)), (center.y - (size.y / 2i32)), size.x, size.y);
+}
+
+/// `Utils.CenteredRectangle` (Utils.cs:961).
+#[inline]
+pub fn centered_rectangle_vector2_vector2<'a>(g: &'a Gen, mut center: Vector2, mut size: Vector2) -> Rectangle {
+    return Rectangle::new(
+        i32_f64(((center.x - (size.x / 2.0f32)) as f64)),
+        i32_f64(((center.y - (size.y / 2.0f32)) as f64)),
+        i32_f64((size.x as f64)),
+        i32_f64((size.y as f64)),
+    );
+}
+
+/// `Utils.ClampedInWorld` (Utils.cs:1959).
+#[inline]
+pub fn clamped_in_world<'a>(g: &'a Gen, mut p: Point, mut fluff: i32) -> Point {
+    return Point::new(
+        math::clamp(p.x, fluff, ((g.main.max_tiles_x.get() - fluff) - 1i32)),
+        math::clamp(p.y, fluff, ((g.main.max_tiles_x.get() - fluff) - 1i32)),
+    );
+}
+
+/// `Utils.CoinsCount` (Utils.cs:1054).
+pub fn coins_count<'a>(g: &'a Gen, over_flowing: &mut bool, mut inv: Arr<Ref<item::Object>>, mut ignore_slots: Arr<i32>) -> i64 {
+    let mut list: List<i32> = ignore_slots.to_list().copy();
+    let mut num: i64 = 0i64;
+    {
+        let mut i: i32 = 0i32;
+        while (i < inv.len()) {
+            if !list.contains(&i) {
+                match inv.at((i) as usize).get().type_.get() {
+                    71i32 => {
+                        num = (num + (inv.at((i) as usize).get().stack.get() as i64));
+                    }
+                    72i32 => {
+                        num = (num + ((inv.at((i) as usize).get().stack.get() as i64) * 100i64));
+                    }
+                    73i32 => {
+                        num = (num + ((inv.at((i) as usize).get().stack.get() as i64) * 10000i64));
+                    }
+                    74i32 => {
+                        num = (num + ((inv.at((i) as usize).get().stack.get() as i64) * 1000000i64));
+                    }
+                    _ => {}
+                }
+            }
+            i += 1;
+        }
+    }
+    (*over_flowing) = false;
+    return num;
+}
+
+/// `Utils.CoinsSplit` (Utils.cs:1083).
+#[inline]
+pub fn coins_split<'a>(g: &'a Gen, mut count: i64) -> Arr<i32> {
+    let mut array: Arr<i32> = Arr::<i32>::new(4i32);
+    let mut num: i64 = 0i64;
+    let mut num2: i64 = 1000000i64;
+    {
+        let mut num3: i32 = 3i32;
+        while (num3 >= 0i32) {
+            array.at((num3) as usize).set((((count - num) / num2) as i32));
+            num = (num + ((array.at((num3) as usize).get() as i64) * num2));
+            num2 = (num2 / 100i64);
+            num3 -= 1;
+        }
+    }
+    return array.clone();
+}
+
+/// `Utils.GetLerpValue` (Utils.cs:315).
+#[inline]
+pub fn get_lerp_value_f32_f32_f32_bool<'a>(g: &'a Gen, mut from: f32, mut to: f32, mut t: f32, mut clamped: bool) -> f32 {
+    if clamped {
+        if (from < to) {
+            if (t < from) {
+                return 0.0f32;
+            }
+            if (t > to) {
+                return 1.0f32;
+            }
+        } else {
+            if (t < to) {
+                return 1.0f32;
+            }
+            if (t > from) {
+                return 0.0f32;
+            }
+        }
+    }
+    return ((t - from) / (to - from));
+}
+
+/// `Utils.Lerp` (Utils.cs:107).
+#[inline]
+pub fn lerp<'a>(g: &'a Gen, mut value1: f64, mut value2: f64, mut amount: f64) -> f64 {
+    return (value1 + ((value2 - value1) * amount));
+}
+
+/// `Utils.NextFloat` (Utils.cs:1233).
+#[inline]
+pub fn next_float_unified_random<'a>(g: &'a Gen, mut r: Ref<Rand>) -> f32 {
+    return (r.next_double() as f32);
+}
+
+/// `Utils.NextVector2CircularEdge` (Utils.cs:1306).
+#[inline]
+pub fn next_vector2_circular_edge<'a>(g: &'a Gen, mut r: Ref<Rand>, mut circle_half_width: f32, mut circle_half_height: f32) -> Vector2 {
+    return Vector2::op_multiply_vector2_vector2(
+        utils::next_vector2_unit(g, r.clone(), 0.0f32, 6.2831855f32),
+        Vector2::new_f32_f32(circle_half_width, circle_half_height),
+    );
+}
+
+/// `Utils.NextVector2FromRectangle` (Utils.cs:1291).
+#[inline]
+pub fn next_vector2_from_rectangle<'a>(g: &'a Gen, mut r: Ref<Rand>, mut rect: Rectangle) -> Vector2 {
+    return Vector2::new_f32_f32(
+        ((rect.x as f32) + (utils::next_float_unified_random(g, r.clone()) * (rect.width as f32))),
+        ((rect.y as f32) + (utils::next_float_unified_random(g, r.clone()) * (rect.height as f32))),
+    );
+}
+
+/// `Utils.NextVector2Unit` (Utils.cs:1296).
+#[inline]
+pub fn next_vector2_unit<'a>(g: &'a Gen, mut r: Ref<Rand>, mut start_rotation: f32, mut rotation_range: f32) -> Vector2 {
+    return utils::to_rotation_vector2(g, (start_rotation + (rotation_range * utils::next_float_unified_random(g, r.clone()))));
+}
+
+/// `Utils.PoofOfSmoke` (Utils.cs:1113).
+pub fn poof_of_smoke<'a>(g: &'a Gen, mut position: Vector2) {
+    let mut num: i32 = g.rand().next_i32_i32(3i32, 7i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut num2: i32 = {
+                let n2_: Vector2 = position;
+                let n3_: Vector2 = Vector2::op_multiply_vector2_f32(
+                    Vector2::op_multiply_vector2_vector2(
+                        utils::to_rotation_vector2(g, (utils::next_float_unified_random(g, g.rand().clone()) * 6.2831855f32)),
+                        Vector2::new_f32_f32(2.0f32, 0.7f32),
+                    ),
+                    0.7f32,
+                );
+                let n4_: i32 = g.rand().next_i32_i32(11i32, 14i32);
+                let n5_: f32 = 1.0f32;
+                crate::given::note(g, "Gore.NewGore", &[n2_.x as f64, n2_.y as f64, n3_.x as f64, n3_.y as f64, n4_ as f64, n5_ as f64]);
+                600i32
+            };
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < 10i32) {
+            let mut obj: Cut = {
+                let _ = {
+                    let n7_: Vector2 = position;
+                    let n8_: i32 = 14i32;
+                    let n9_: i32 = 14i32;
+                    let n10_: i32 = 16i32;
+                    let n11_: f32 = 0.0f32;
+                    let n12_: f32 = 0.0f32;
+                    let n13_: i32 = 100i32;
+                    let n14_: f32 = 1.5f32;
+                    crate::given::note(
+                        g,
+                        "Dust.NewDust",
+                        &[n7_.x as f64, n7_.y as f64, n8_ as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64],
+                    );
+                    6000i32
+                };
+                Cut
+            };
+            let _ = Vector2::new_f32(5.0f32);
+            let _ = Vector2::op_multiply_vector2_f32(
+                Vector2::op_multiply_vector2_f32(
+                    Vector2::op_multiply_vector2_vector2(
+                        utils::to_rotation_vector2(g, (utils::next_float_unified_random(g, g.rand().clone()) * 6.2831855f32)),
+                        Vector2::new_f32_f32(2.0f32, 0.7f32),
+                    ),
+                    0.7f32,
+                ),
+                (0.5f32 + (0.5f32 * utils::next_float_unified_random(g, g.rand().clone()))),
+            );
+            j += 1;
+        }
+    }
+}
+
+/// `Utils.Remap` (Utils.cs:345).
+#[inline]
+pub fn remap_f32_f32_f32_f32_f32_bool<'a>(
+    g: &'a Gen,
+    mut from_value: f32,
+    mut from_min: f32,
+    mut from_max: f32,
+    mut to_min: f32,
+    mut to_max: f32,
+    mut clamped: bool,
+) -> f32 {
+    return math_helper::lerp(to_min, to_max, utils::get_lerp_value_f32_f32_f32_bool(g, from_min, from_max, from_value, clamped));
+}
+
+/// `Utils.ToDirectionInt` (Utils.cs:2131).
+#[inline]
+pub fn to_direction_int<'a>(g: &'a Gen, mut value: bool) -> i32 {
+    if !value {
+        return (-1i32);
+    }
+    return 1i32;
+}
+
+/// `Utils.ToInt` (Utils.cs:2140).
+#[inline]
+pub fn to_int<'a>(g: &'a Gen, mut value: bool) -> i32 {
+    if !value {
+        return 0i32;
+    }
+    return 1i32;
+}
+
+/// `Utils.ToPoint` (Utils.cs:1911).
+#[inline]
+pub fn to_point_vector2<'a>(g: &'a Gen, mut v: Vector2) -> Point {
+    return Point::new(i32_f64((v.x as f64)), i32_f64((v.y as f64)));
+}
+
+/// `Utils.ToRotationVector2` (Utils.cs:1741).
+#[inline]
+pub fn to_rotation_vector2<'a>(g: &'a Gen, mut f: f32) -> Vector2 {
+    return Vector2::new_f32_f32((math::cos((f as f64)) as f32), (math::sin((f as f64)) as f32));
+}
+
+/// `Utils.ToRotation` (Utils.cs:1729).
+#[inline]
+pub fn to_rotation_vector2_<'a>(g: &'a Gen, mut v: Vector2) -> f32 {
+    return (math::atan2((v.y as f64), (v.x as f64)) as f32);
+}
+
+/// `Utils.ToTileCoordinates` (Utils.cs:1899).
+#[inline]
+pub fn to_tile_coordinates_vector2<'a>(g: &'a Gen, mut vec: Vector2) -> Point {
+    return Point::new(i32_f64((vec.x as f64)).wrapping_shr(4i32 as u32), i32_f64((vec.y as f64)).wrapping_shr(4i32 as u32));
+}
+
+/// `Utils.ToVector2` (Utils.cs:1825).
+#[inline]
+pub fn to_vector2_point<'a>(g: &'a Gen, mut p: Point) -> Vector2 {
+    return Vector2::new_f32_f32((p.x as f32), (p.y as f32));
+}
+
+/// `Utils.ToWorldCoordinates` (Utils.cs:1852).
+#[inline]
+pub fn to_world_coordinates_point_f32_f32<'a>(g: &'a Gen, mut p: Point, mut auto_add_x: f32, mut auto_add_y: f32) -> Vector2 {
+    return Vector2::op_addition(Vector2::op_multiply_vector2_f32(utils::to_vector2_point(g, p), 16.0f32), Vector2::new_f32_f32(auto_add_x, auto_add_y));
+}
+
+/// `Utils.TopLeft` (Utils.cs:1502).
+#[inline]
+pub fn top_left<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
+    return Vector2::new_f32_f32((r.x as f32), (r.y as f32));
+}

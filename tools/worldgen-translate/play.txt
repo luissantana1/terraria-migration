@@ -1,0 +1,24 @@
+# Plan 75, from 15b-1: which methods of the running game are translated, with everything they reach (`Play` in Translate.cs).
+# root CLASS.METHOD (METHOD may contain *)      later NAME  a method or a class that belongs to a later step: calls to it end the run with its name
+
+# 15b-1: wiring and logic sensors.
+root Terraria.Wiring.*
+root Terraria.GameContent.Tile_Entities.TELogicSensor.*
+root Terraria.DataStructures.TileEntity.UpdateStart
+root Terraria.DataStructures.TileEntity.UpdateEnd
+# The player slots nobody plays in (Game::load).
+root Terraria.Player.new
+# What given.rs calls.
+root Terraria.NPC.getNewNPCName
+root Terraria.NPC.get_isLikeATownNPC
+root Terraria.NPC.set_GivenName
+root Terraria.ObjectData.TileObjectData.get_SubTiles
+
+# Native modules of terraria_rs that work on plain records; 15b-8 connects them.
+later Terraria.Projectile.Kill
+later Terraria.Projectile.Damage*
+later Terraria.Player.Hurt
+later Terraria.Player.KillMe*
+later Terraria.NPC.StrikeNPC*
+# 15b-7
+later Terraria.GameContent.Creative.CreativePowerManager

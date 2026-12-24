@@ -8,3 +8,50 @@ pub struct Struct {
     pub float_bits: f32,
 }
 trs_worldgen::struct_val!(Struct { bits = "bits", float_bits = "floatBits" });
+
+/// `DataStructures.ProjectileKey.get_Index` (ProjectileKey.cs:18).
+#[inline]
+pub fn get_index<'a>(g: &'a Gen, this: &mut projectile_key::Struct) -> i32 {
+    return ((this.bits.wrapping_shr(8i32 as u32) & 1023u32) as i32);
+}
+
+/// `DataStructures.ProjectileKey.get_Spawner` (ProjectileKey.cs:16).
+#[inline]
+pub fn get_spawner<'a>(g: &'a Gen, this: &mut projectile_key::Struct) -> i32 {
+    return ((this.bits & 255u32) as i32);
+}
+
+/// `DataStructures.ProjectileKey..ctor` (ProjectileKey.cs:46).
+#[inline]
+pub fn new_i32_i32_i32<'a>(g: &'a Gen, mut spawner: i32, mut index: i32, mut generation: i32) -> projectile_key::Struct {
+    let mut this = Struct::default();
+    this = projectile_key::new_u32(g, projectile_key::pack(g, spawner, index, generation));
+
+    this
+}
+
+/// `DataStructures.ProjectileKey..ctor` (ProjectileKey.cs:34).
+#[inline]
+pub fn new_u32<'a>(g: &'a Gen, mut bits: u32) -> projectile_key::Struct {
+    let mut this = Struct::default();
+
+    this = Default::default();
+    this.bits = bits;
+    this.float_bits = f32::from_bits(this.bits as u32);
+
+    this
+}
+
+/// `DataStructures.ProjectileKey.op_Implicit` (ProjectileKey.cs:56).
+#[inline]
+pub fn op_implicit_projectile_key<'a>(g: &'a Gen, mut p: projectile_key::Struct) -> i32 {
+    return (p.bits as i32);
+}
+
+/// `DataStructures.ProjectileKey.Pack` (ProjectileKey.cs:27).
+#[inline]
+pub fn pack<'a>(g: &'a Gen, mut spawner: i32, mut index: i32, mut generation: i32) -> u32 {
+    ();
+    ();
+    return ((((spawner & 255i32) | (index & 1023i32).wrapping_shl(8i32 as u32)) | (generation & 16383i32).wrapping_shl(18i32 as u32)) as u32);
+}

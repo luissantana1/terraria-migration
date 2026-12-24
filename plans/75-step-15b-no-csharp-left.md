@@ -39,7 +39,7 @@ Rust (3,000-5,000 lines). Vanilla's network code is not ported at all.
 | Step | What | C# lines | By hand | Time | Wave |
 |---|---|---:|---:|---|---|
 | **15b-0** | **The state and the empty host.** Who owns what: players, NPCs, projectiles, items, chests, signs, tile entities, world values, sets, the sync event list. **DONE 2026-12-24, status below.** New crate for it; decide the one tile store and the one copy of frames, collision and liquid; the state writer in the C# host and the compare tool; list of the calls with the owner of each answer | | 2,000-3,000 | 1.5-2 h | alone |
-| **15b-1** | **The translator for gameplay,** proven on wiring and logic sensors: classes with Rust records behind them, `Main.*` values, events, sync entries | 3,500 | 1,000-1,500 | 1.5-2.5 h | alone |
+| **15b-1** | **The translator for gameplay,** proven on wiring and logic sensors: classes with Rust records behind them, `Main.*` values, events, sync entries. **DONE 2026-12-24, status below** | 3,500 | 1,000-1,500 | 1.5-2.5 h | alone |
 | **15b-2** | **Data tables:** NPC defaults and scaling, tile and NPC sets, `TileObjectData`, mounts, minecart, bestiary, banners, drop database, dyes, achievements, shop preferences, `ContentSamples` | 27,000 | 500-1,000 | 1.5-2.5 h | A |
 | **15b-3** | **Files:** world load and save, character load and save, favourites, settings and server config. Creating a character writes its file (gap since 10a) | 5,500 | 500-800 | 1-1.5 h | A |
 | **15b-4** | **The living world:** grass, trees, herbs, corruption, hard mode, falling blocks, pots, orbs, tile item drops, tile framing in play, weather growth. Reuses `trs_worldgen` | 18,000 (+24,800 there) | 500-1,000 | 1.5-2.5 h | A |
@@ -103,3 +103,26 @@ new world (`NATIVE_SIM=0`), three ticks each. An empty Rust host runs the 28 pha
 the static fields of generic classes (`TileEntityType<T>.EntityTypeID`); player slots nobody plays in are written closed. Writing a state takes the C# host about 8 s, too slow for a long twin run: 15b-9 needs a faster way (only what can change).
 
 **75a is a first pass.** Its answer column was made by scripts from the called methods and only spot-checked: `native` mostly means that a Rust function of that name or a hook exists. About 190 rows count as effects but draw from `Main.rand` in C#: the draws have to stay even where the effect is only recorded.
+
+## 15b-1 status (2026-12-24): done
+
+**Result:** all of `Wiring` and the logic sensors run in Rust, translated from vanilla's C#, and equal vanilla: a scene of about 1,530 calls (three different random scenes) gives the same random stream and the same tiles after every call, and
+the same whole state after each of five groups of calls. A wire taken out on purpose is noticed.
+
+- **The test:** `tools/game-calls.sh [SEED]` (about 45 s). `csharp/common/PortDiag/StateScene.cs` (`STATE_SCENE=wires`, inert without it) builds the scene on the C# host with vanilla's managed code (`NATIVE_SIM=0`), plays it and writes the state in between;
+  `game_calls_check` repeats the calls. In the scene: one of nearly everything that can be placed, statues, traps, doors, trapdoors, tall gates, candles, eight fields of four-colour wires with gates, faulty lamps, junction and pixel boxes and
+  actuators, pumps with four liquids, teleporters, timers, levers, all seven sensors by day and night, the Grand Design, and `NPC.NewNPC` for 19 kinds.
+- **The translator:** mode `play` (`tools/worldgen-translate/play.txt` lists the methods asked for; everything they call follows). It writes the methods next to the state's definitions: 885 methods, about 66,600 Rust lines. World generation is
+  unchanged (same files; ten worlds equal).
+- **What it cannot translate is a stop, not a guess:** `cut("not translated: ...")` ends the call with its name. `src/state/stops.txt` lists all 50. None is reached by wiring in the scene.
+- **Outside the state:** `src/given.rs` (item defaults and prefixes from the native modules, town NPC data, tile styles, the clock), `src/sync.rs` (what vanilla sends, in order), `given::note` (sounds, dust, gore, the map: name and numbers, for 15b-10).
+
+**Limits:**
+- `Projectile.Kill`, `Damage`, `Player.Hurt`, `KillMe` and `NPC.StrikeNPC` are marked `later` (native modules, joined in 15b-8). Traps that shoot are compared up to the projectile's birth.
+- Names of town NPCs are kept as category and number (`GuideNames:3`), and the text of sent messages is dropped, until the texts are in (15b-7). Journey powers, achievement trackers, the pylon list and the tree ground tests in tile framing are stops (15b-4, 15b-7).
+- An entity source carries only its class name. Not in the scene, because the scene could not place them: trees, plants and some pieces with special needs; its log lists the tile numbers.
+- The methods beyond wiring (tile framing, killing and placing tiles, item drops, NPC and projectile birth) are translated and used by the scene, but only the paths it takes are compared.
+- A player slot nobody plays in is written closed; `Game::load` fills it with vanilla's own new player. The comparison skips closed slots.
+
+**For the later steps:** wiring alone reached 885 methods with 50 stops, so much of the tile code of 15b-4 and parts of 15b-5 and 15b-6 are translated already; what is left there is mostly scenes to compare and stops to close. Where a method exists both
+translated and as a native module (defaults, kills, hits), each step decides which one stays: one copy (rule 2).

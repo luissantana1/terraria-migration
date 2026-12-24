@@ -152,3 +152,153 @@ impl Statics {
         f("Terraria.DataStructures.TileEntity.UpdateEntities", &self.update_entities);
     }
 }
+
+/// `DataStructures.TileEntity.Add` (TileEntity.cs:78).
+#[inline]
+pub fn add<'a>(g: &'a Gen, mut ent: Ref<tile_entity::Object>) {
+    {
+        g.tile_entity.by_id.get().set(ent.id.get(), ent.clone());
+        g.tile_entity.by_position.get().set(ent.position.get(), ent.clone());
+        if ent.requires_updates.get() {
+            g.tile_entity.update_entities.get().add(ent.clone());
+        }
+    }
+}
+
+/// `DataStructures.TileEntity.AssignNewID` (TileEntity.cs:39).
+#[inline]
+pub fn assign_new_id<'a>(g: &'a Gen) -> i32 {
+    return {
+        let v_ = &g.tile_entity.tile_entities_next_id;
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_
+    };
+}
+
+/// `DataStructures.TileEntity.GenerateInstance` (TileEntity.cs:328).
+#[inline]
+pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
+    return Default::default();
+}
+
+/// `DataStructures.TileEntity.Kill` (TileEntity.cs:110).
+#[inline]
+pub fn kill<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) {
+    let mut value: Ref<tile_entity::Object> = Default::default();
+    if (g.tile_entity.by_position.get().try_get_value(&point16::new_i32_i32(g, x, y), &mut value) && ((value.type_.get() as i32) == type_)) {
+        tile_entity::remove(g, value.clone(), false);
+    }
+}
+
+/// `DataStructures.TileEntity.OnPlaced` (TileEntity.cs:91).
+#[inline]
+pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
+
+/// `DataStructures.TileEntity.OnRemoved` (TileEntity.cs:95).
+#[inline]
+pub fn on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
+
+/// `DataStructures.TileEntity.Place` (TileEntity.cs:99).
+#[inline]
+pub fn place<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
+    let mut tile_entity: Ref<tile_entity::Object> = tile_entities_manager::generate_instance(g, &g.tile_entity.manager.get(), type_);
+    tile_entity.position.set(point16::new_i32_i32(g, x, y));
+    tile_entity.id.set(tile_entity::assign_new_id(g));
+    tile_entity.type_.set((type_ as u8));
+    tile_entity::add(g, tile_entity.clone());
+    tile_entity::v_on_placed(g, &tile_entity);
+    return tile_entity.id.get();
+}
+
+/// `DataStructures.TileEntity.Remove` (TileEntity.cs:118).
+#[inline]
+pub fn remove<'a>(g: &'a Gen, mut entity: Ref<tile_entity::Object>, mut ignore_position: bool) {
+    {
+        if entity.requires_updates.get() {
+            g.tile_entity.update_entities.get().remove(&entity.clone());
+        }
+        g.tile_entity.by_id.get().remove(&entity.id.get());
+        if !ignore_position {
+            g.tile_entity.by_position.get().remove(&entity.position.get());
+        }
+    }
+    tile_entity::v_on_removed(g, &entity);
+}
+
+/// `DataStructures.TileEntity.UpdateEnd` (TileEntity.cs:70).
+#[inline]
+pub fn update_end<'a>(g: &'a Gen) {
+    {
+        {
+            te_logic_sensor::update_end_internal(g);
+        };
+    }
+}
+
+/// `DataStructures.TileEntity.UpdateStart` (TileEntity.cs:62).
+#[inline]
+pub fn update_start<'a>(g: &'a Gen) {
+    {
+        {
+            te_training_dummy::clear_boxes(g);
+            te_logic_sensor::update_start_internal(g);
+        };
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.GenerateInstance`.
+pub fn v_generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_TRAINING_DUMMY => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_KITE_ANCHOR => te_kite_anchor::generate_instance(g, this),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_critter_anchor::generate_instance(g, this),
+        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_DISPLAY_DOLL => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_HAT_RACK => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_LOGIC_SENSOR => tile_entity::generate_instance(g, this),
+        _ => cut("TileEntity.GenerateInstance of a class the generator does not make"),
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.OnPlaced`.
+pub fn v_on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::on_placed(g, this),
+        tile_entity::KIND_TE_TRAINING_DUMMY => tile_entity::on_placed(g, this),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::on_placed(g, this),
+        tile_entity::KIND_TE_KITE_ANCHOR => tile_entity::on_placed(g, this),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => tile_entity::on_placed(g, this),
+        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::on_placed(g, this),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => te_teleportation_pylon::on_placed(g, this),
+        tile_entity::KIND_TE_DISPLAY_DOLL => tile_entity::on_placed(g, this),
+        tile_entity::KIND_TE_HAT_RACK => tile_entity::on_placed(g, this),
+        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::on_placed(g, this),
+        tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::on_placed(g, this),
+        _ => cut("TileEntity.OnPlaced of a class the generator does not make"),
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.OnRemoved`.
+pub fn v_on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::on_removed(g, this),
+        tile_entity::KIND_TE_TRAINING_DUMMY => tile_entity::on_removed(g, this),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::on_removed(g, this),
+        tile_entity::KIND_TE_KITE_ANCHOR => te_leashed_entity_anchor::on_removed(g, this),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_leashed_entity_anchor::on_removed(g, this),
+        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::on_removed(g, this),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => te_teleportation_pylon::on_removed(g, this),
+        tile_entity::KIND_TE_DISPLAY_DOLL => tile_entity::on_removed(g, this),
+        tile_entity::KIND_TE_HAT_RACK => tile_entity::on_removed(g, this),
+        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::on_removed(g, this),
+        tile_entity::KIND_TE_LOGIC_SENSOR => tile_entity::on_removed(g, this),
+        _ => cut("TileEntity.OnRemoved of a class the generator does not make"),
+    }
+}

@@ -656,3 +656,9428 @@ impl Statics {
         f("Terraria.NPC.WoFKilledToday", &self.wo_f_killed_today);
     }
 }
+
+/// `NPC.AnyNPCs` (NPC.cs:91143).
+#[inline]
+pub fn any_np_cs<'a>(g: &'a Gen, mut type_: i32) -> bool {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() && (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == type_)) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `NPC.ClearTarget` (NPC.cs:43406).
+#[inline]
+pub fn clear_target<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    this.target.set(255i32);
+}
+
+/// `NPC.CountNPCS` (NPC.cs:91106).
+#[inline]
+pub fn count_npcs<'a>(g: &'a Gen, mut type_: i32) -> i32 {
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() && (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == type_)) {
+                num += 1;
+            }
+            i += 1;
+        }
+    }
+    return num;
+}
+
+/// `Entity.get_Center` (Entity.cs:52).
+#[inline]
+pub fn entity_get_center<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Vector2 {
+    return Vector2::new_f32_f32(
+        (this.position.get().x + ((this.width.get() as f32) / 2.0f32)),
+        (this.position.get().y + ((this.height.get() as f32) / 2.0f32)),
+    );
+}
+
+/// `Entity.get_Hitbox` (Entity.cs:173).
+#[inline]
+pub fn entity_get_hitbox<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Rectangle {
+    return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
+}
+
+/// `Entity.set_Bottom` (Entity.cs:128).
+#[inline]
+pub fn entity_set_bottom<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut value: Vector2) {
+    this.position.set(Vector2::new_f32_f32((value.x - ((this.width.get() as f32) / 2.0f32)), (value.y - (this.height.get() as f32))));
+}
+
+/// `NPC.GetActivePlayerCount` (NPC.cs:18535).
+#[inline]
+pub fn get_active_player_count<'a>(g: &'a Gen) -> i32 {
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if ((!unsafe { g.main.player.r() }.at((i) as usize).get().is_null() && unsafe { g.main.player.r() }.at((i) as usize).get().active.get())
+                && !unsafe { g.main.player.r() }.at((i) as usize).get().ghost.get())
+            {
+                num += 1;
+            }
+            i += 1;
+        }
+    }
+    return num;
+}
+
+/// `NPC.GetAttackDamage_ScaledByDifficulty` (NPC.cs:7070).
+#[inline]
+pub fn get_attack_damage_scaled_by_difficulty<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut normal_damage: f32) -> i32 {
+    return i32_f64(
+        ((normal_damage * game_difficulty_data_linear_curve::sample(g, &mut { g.game_difficulty_data.enemy_damage_multiplier.get() }, this.difficulty.get()))
+            as f64),
+    );
+}
+
+/// `NPC.GetAvailableAmountOfNPCsToSpawnUpToSlot` (NPC.cs:81624).
+#[inline]
+pub fn get_available_amount_of_np_cs_to_spawn_up_to_slot<'a>(g: &'a Gen, mut amount_we_want: i32, mut highest_npc_slot_index_we_will_pick: i32) -> i32 {
+    if (amount_we_want <= 0i32) {
+        return 0i32;
+    }
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < highest_npc_slot_index_we_will_pick) {
+            if !unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() {
+                num += 1;
+                if (num >= amount_we_want) {
+                    return amount_we_want;
+                }
+            }
+            i += 1;
+        }
+    }
+    return num;
+}
+
+/// `NPC.GetAvailableNPCSlot` (NPC.cs:81786).
+pub fn get_available_npc_slot<'a>(g: &'a Gen, mut type_: i32, mut start_index: i32) -> i32 {
+    type_ = npcid::from_net_id(g, type_);
+    let mut b: bool = unsafe { g.npcid_sets.search_spawn_slots_in_reverse.r() }.at((type_) as usize).get();
+    if ((start_index == 0i32) && unsafe { g.npcid_sets.cannot_spawn_in_slot0.r() }.at((type_) as usize).get()) {
+        start_index = 1i32;
+    }
+    let mut t: i32 = g.main.max_np_cs.get();
+    let mut num: i32 = 1i32;
+    if b {
+        t -= 1;
+        {
+            let s_ = start_index;
+            let w_ = t;
+            start_index = w_;
+            t = s_;
+        };
+        num = (-1i32);
+    }
+    {
+        let mut i: i32 = start_index;
+        while (i != t) {
+            if !npc::is_spawn_slot_in_use(g, i) {
+                return i;
+            }
+            i = (i + num);
+        }
+    }
+    {
+        let mut j: i32 = start_index;
+        while (j != t) {
+            if unsafe { g.main.npc.r() }.at((j) as usize).get().can_be_replaced_by_other_np_cs.get() {
+                return j;
+            }
+            j = (j + num);
+        }
+    }
+    return (-1i32);
+}
+
+/// `NPC.GetBossSpawnSource` (NPC.cs:81645).
+#[inline]
+pub fn get_boss_spawn_source<'a>(g: &'a Gen, mut target_player_index: i32) -> Source {
+    return Source("EntitySource_BossSpawn");
+}
+
+/// `NPC.getGoodAdjustments` (NPC.cs:17978).
+pub fn get_good_adjustments<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    let mut num: f32 = this.scale.get();
+    if (this.type_.get() == 13i32) {
+        this.scale.set((this.scale.get() * 1.35f32));
+        this.defense.set((this.defense.get() + 2i32));
+    } else if (this.type_.get() == 14i32) {
+        this.scale.set((this.scale.get() * 1.4f32));
+        this.defense.set((this.defense.get() + 2i32));
+    } else if (this.type_.get() == 15i32) {
+        this.scale.set((this.scale.get() * 1.4f32));
+        this.defense.set((this.defense.get() + 2i32));
+    } else if (((this.type_.get() == 40i32) || (this.type_.get() == 39i32)) || (this.type_.get() == 41i32)) {
+        this.life_max.set((this.life_max.get() + 100i32));
+        this.defense.set((this.defense.get() + 2i32));
+        this.damage.set((this.damage.get() + 4i32));
+        this.scale.set(1.1f32);
+        if g.main.remix_world.get() {
+            this.life_max.set((this.life_max.get() + 50i32));
+            this.scale.set((this.scale.get() * 1.2f32));
+            this.defense.set((this.defense.get() + 4i32));
+        }
+    } else if (this.type_.get() == 35i32) {
+        this.scale.set((this.scale.get() * 1.25f32));
+    } else if (this.type_.get() == 36i32) {
+        this.scale.set((this.scale.get() * 1.15f32));
+    } else if (this.type_.get() == 113i32) {
+        this.scale.set((this.scale.get() * 0.65f32));
+        this.life_max.set(i32_f64(((this.life_max.get() as f64) * 1.5f64)));
+        this.defense.set((this.defense.get() + 3i32));
+    } else if (this.type_.get() == 114i32) {
+        this.scale.set((this.scale.get() * 0.65f32));
+        this.life_max.set(i32_f64(((this.life_max.get() as f64) * 1.5f64)));
+        this.defense.set((this.defense.get() + 3i32));
+    } else if (this.type_.get() == 115i32) {
+        this.scale.set((this.scale.get() * 1.4f32));
+    } else if (this.type_.get() == 116i32) {
+        this.scale.set((this.scale.get() * 1.4f32));
+    } else if (this.type_.get() == 118i32) {
+        this.damage.set((this.damage.get() + 10i32));
+        this.defense.set((this.defense.get() + 14i32));
+        this.life_max.set((this.life_max.get() * 3i32));
+    } else if (this.type_.get() == 222i32) {
+        this.scale.set((this.scale.get() * 1.2f32));
+    } else if (this.type_.get() == 245i32) {
+        this.can_display_buffs.set(false);
+        this.scale.set((this.scale.get() * 0.5f32));
+    } else if (this.type_.get() == 246i32) {
+        this.can_display_buffs.set(false);
+        this.scale.set((this.scale.get() * 0.5f32));
+    } else if ((this.type_.get() == 247i32) || (this.type_.get() == 248i32)) {
+        this.can_display_buffs.set(false);
+        this.scale.set((this.scale.get() * 0.5f32));
+    } else if (this.type_.get() == 249i32) {
+        this.scale.set((this.scale.get() * 0.5f32));
+    } else if (this.type_.get() == 262i32) {
+        this.scale.set((this.scale.get() * 1.3f32));
+    } else if (this.type_.get() == 266i32) {
+        this.defense.set(i32_f64(((this.defense.get() as f64) * 1.5f64)));
+        this.damage.set(i32_f64(((this.damage.get() as f64) * 1.2f64)));
+        this.scale.set((this.scale.get() * 1.1f32));
+    } else if (this.type_.get() == 125i32) {
+        this.scale.set((this.scale.get() * 0.8f32));
+    } else if (this.type_.get() == 126i32) {
+        this.scale.set((this.scale.get() * 0.8f32));
+    } else if (this.type_.get() == 127i32) {
+        this.scale.set((this.scale.get() * 1.1f32));
+    } else if (this.type_.get() == 128i32) {
+        this.scale.set((this.scale.get() * 1.1f32));
+    } else if (this.type_.get() == 129i32) {
+        this.scale.set((this.scale.get() * 1.1f32));
+    } else if (this.type_.get() == 130i32) {
+        this.scale.set((this.scale.get() * 1.1f32));
+    } else if (this.type_.get() == 131i32) {
+        this.scale.set((this.scale.get() * 1.1f32));
+    } else if (this.type_.get() == 134i32) {
+        this.scale.set((this.scale.get() * 1.3f32));
+    } else if (this.type_.get() == 135i32) {
+        this.scale.set((this.scale.get() * 1.3f32));
+    } else if (this.type_.get() == 136i32) {
+        this.scale.set((this.scale.get() * 1.3f32));
+    } else {
+        if (this.type_.get() != 139i32) {
+            return;
+        }
+        this.scale.set((this.scale.get() * 1.6f32));
+    }
+    if this.is_a_bestiary_icon_dummy.get() {
+        this.scale.set(num);
+        return;
+    }
+    this.width.set(i32_f64((((this.width.get() as f32) * this.scale.get()) as f64)));
+    this.height.set(i32_f64((((this.height.get() as f32) * this.scale.get()) as f64)));
+}
+
+/// `NPC.GetImmuneTime` (NPC.cs:93831).
+#[inline]
+pub fn get_immune_time<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut from_who: i32, mut time: i32) {
+    if (from_who == (-1i32)) {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.immune.r() }.len()) {
+                unsafe { this.immune.r() }.at((i) as usize).set(time);
+                i += 1;
+            }
+        }
+    } else if ((from_who >= 0i32) && (from_who < unsafe { this.immune.r() }.len())) {
+        unsafe { this.immune.r() }.at((from_who) as usize).set(time);
+    }
+}
+
+/// `NPC.get_isLikeATownNPC` (NPC.cs:6889).
+#[inline]
+pub fn get_is_like_a_town_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
+    if (this.type_.get() == 453i32) {
+        return true;
+    }
+    return this.town_npc.get();
+}
+
+/// `NPC.GetKnockbackMultiplier_ScaledByDifficulty` (NPC.cs:7065).
+#[inline]
+pub fn get_knockback_multiplier_scaled_by_difficulty<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut normal_knockback_mult: f32) -> f32 {
+    return (normal_knockback_mult
+        * game_difficulty_data_linear_curve::sample(g, &mut { g.game_difficulty_data.knockback_to_enemies_multiplier.get() }, this.difficulty.get()));
+}
+
+/// `NPC.getNewNPCName` (NPC.cs:7310).
+#[inline]
+pub fn get_new_npc_name<'a>(g: &'a Gen, mut npc_type: i32) -> Str {
+    return npc::get_new_npc_name_inner(g, npc_type);
+}
+
+/// `NPC.getNewNPCNameInner` (NPC.cs:7315).
+pub fn get_new_npc_name_inner<'a>(g: &'a Gen, mut npc_type: i32) -> Str {
+    return (match npc_type {
+        17i32 => crate::given::random_text(g, &Str::new("MerchantNames")),
+        18i32 => crate::given::random_text(g, &Str::new("NurseNames")),
+        19i32 => crate::given::random_text(g, &Str::new("ArmsDealerNames")),
+        20i32 => crate::given::random_text(g, &Str::new("DryadNames")),
+        22i32 => crate::given::random_text(g, &Str::new("GuideNames")),
+        38i32 => crate::given::random_text(g, &Str::new("DemolitionistNames")),
+        54i32 => crate::given::random_text(g, &Str::new("ClothierNames")),
+        107i32 => crate::given::random_text(g, &Str::new("GoblinTinkererNames")),
+        108i32 => crate::given::random_text(g, &Str::new("WizardNames")),
+        124i32 => crate::given::random_text(g, &Str::new("MechanicNames")),
+        160i32 => crate::given::random_text(g, &Str::new("TruffleNames")),
+        178i32 => crate::given::random_text(g, &Str::new("SteampunkerNames")),
+        207i32 => crate::given::random_text(g, &Str::new("DyeTraderNames")),
+        208i32 => crate::given::random_text(g, &Str::new("PartyGirlNames")),
+        209i32 => crate::given::random_text(g, &Str::new("CyborgNames")),
+        227i32 => crate::given::random_text(g, &Str::new("PainterNames")),
+        228i32 => crate::given::random_text(g, &Str::new("WitchDoctorNames")),
+        229i32 => crate::given::random_text(g, &Str::new("PirateNames")),
+        353i32 => crate::given::random_text(g, &Str::new("StylistNames")),
+        368i32 => crate::given::random_text(g, &Str::new("TravelingMerchantNames")),
+        369i32 => crate::given::random_text(g, &Str::new("AnglerNames")),
+        453i32 => crate::given::random_text(g, &Str::new("SkeletonMerchantNames")),
+        441i32 => crate::given::random_text(g, &Str::new("TaxCollectorNames")),
+        550i32 => crate::given::random_text(g, &Str::new("BartenderNames")),
+        588i32 => crate::given::random_text(g, &Str::new("GolferNames")),
+        633i32 => crate::given::random_text(g, &Str::new("BestiaryGirlNames")),
+        663i32 => crate::given::random_text(g, &Str::new("PrincessNames")),
+        637i32 => crate::given::random_text(g, &Str::new("CatNames_Siamese")),
+        638i32 => crate::given::random_text(g, &Str::new("DogNames_Labrador")),
+        656i32 => crate::given::random_text(g, &Str::new("BunnyNames_White")),
+        670i32 => crate::given::random_text(g, &Str::new("SlimeNames_Blue")),
+        678i32 => crate::given::random_text(g, &Str::new("SlimeNames_Green")),
+        679i32 => crate::given::random_text(g, &Str::new("SlimeNames_Old")),
+        680i32 => crate::given::random_text(g, &Str::new("SlimeNames_Purple")),
+        681i32 => crate::given::random_text(g, &Str::new("SlimeNames_Rainbow")),
+        682i32 => crate::given::random_text(g, &Str::new("SlimeNames_Red")),
+        683i32 => crate::given::random_text(g, &Str::new("SlimeNames_Yellow")),
+        684i32 => crate::given::random_text(g, &Str::new("SlimeNames_Copper")),
+        _ => Str::new(""),
+    });
+}
+
+/// `NPC.GetNPCInvasionGroup` (NPC.cs:79261).
+pub fn get_npc_invasion_group<'a>(g: &'a Gen, mut npc_id: i32) -> i32 {
+    let mut result: i32 = 0i32;
+    match npc_id {
+        26i32 | 27i32 | 28i32 | 29i32 | 111i32 | 471i32 | 472i32 => {
+            result = 1i32;
+        }
+        143i32 | 144i32 | 145i32 => {
+            result = 2i32;
+        }
+        212i32 | 213i32 | 214i32 | 215i32 | 216i32 | 252i32 | 491i32 | 492i32 | 662i32 => {
+            result = 3i32;
+        }
+        381i32 | 382i32 | 383i32 | 385i32 | 386i32 | 387i32 | 388i32 | 389i32 | 390i32 | 391i32 | 394i32 | 395i32 | 520i32 => {
+            result = 4i32;
+        }
+        338i32 | 339i32 | 340i32 | 341i32 | 342i32 | 343i32 | 344i32 | 345i32 | 346i32 | 347i32 | 348i32 | 349i32 | 350i32 | 351i32 | 352i32 => {
+            result = (-1i32);
+        }
+        305i32 | 306i32 | 307i32 | 308i32 | 309i32 | 310i32 | 311i32 | 312i32 | 313i32 | 314i32 | 315i32 | 325i32 | 326i32 | 327i32 | 329i32 | 330i32 => {
+            result = (-2i32);
+        }
+        547i32 | 548i32 | 549i32 | 551i32 | 552i32 | 553i32 | 554i32 | 555i32 | 556i32 | 557i32 | 558i32 | 559i32 | 560i32 | 561i32 | 562i32 | 563i32
+        | 564i32 | 565i32 | 566i32 | 567i32 | 568i32 | 569i32 | 570i32 | 571i32 | 572i32 | 573i32 | 574i32 | 575i32 | 576i32 | 577i32 | 578i32 => {
+            result = (-3i32);
+        }
+        _ => {}
+    }
+    return result;
+}
+
+/// `NPC.getRect` (NPC.cs:91299).
+#[inline]
+pub fn get_rect<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Rectangle {
+    return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
+}
+
+/// `NPC.get_sHeight` (NPC.cs:6800).
+#[inline]
+pub fn get_s_height<'a>(g: &'a Gen) -> i32 {
+    return 1200i32;
+}
+
+/// `NPC.get_sWidth` (NPC.cs:6798).
+#[inline]
+pub fn get_s_width<'a>(g: &'a Gen) -> i32 {
+    return 1920i32;
+}
+
+/// `NPC.GetStatScalingFactors` (NPC.cs:18764).
+#[inline]
+pub fn get_stat_scaling_factors<'a>(g: &'a Gen, mut num_players: i32, balance: &mut f32, boost: &mut f32) {
+    (*balance) = 1.0f32;
+    (*boost) = 0.35f32;
+    {
+        let mut i: i32 = 1i32;
+        while (i < num_players) {
+            (*balance) = ((*balance) + (*boost));
+            (*boost) = ((*boost) + ((1.0f32 - (*boost)) / 3.0f32));
+            i += 1;
+        }
+    }
+    if ((*balance) > 8.0f32) {
+        (*balance) = ((((*balance) * 2.0f32) + 8.0f32) / 3.0f32);
+    }
+    if ((*balance) > 1000.0f32) {
+        (*balance) = 1000.0f32;
+    }
+}
+
+/// `NPC.getTenthAnniversaryAdjustments` (NPC.cs:17899).
+pub fn get_tenth_anniversary_adjustments<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    let mut num: f32 = this.scale.get();
+    let mut num2: f32 = 0.5f32;
+    match this.type_.get() {
+        4i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        13i32 | 14i32 | 15i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        266i32 | 267i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        35i32 | 36i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        222i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        113i32 | 114i32 | 115i32 | 116i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        134i32 | 135i32 | 136i32 | 139i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        125i32 | 126i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        127i32 | 128i32 | 129i32 | 130i32 | 131i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        370i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        636i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        422i32 | 493i32 | 507i32 | 517i32 => {
+            this.scale.set((this.scale.get() * num2));
+        }
+        _ => {}
+    }
+    if this.is_a_bestiary_icon_dummy.get() {
+        this.scale.set(num);
+        return;
+    }
+    this.width.set(i32_f64((((this.width.get() as f32) * this.scale.get()) as f64)));
+    this.height.set(i32_f64((((this.height.get() as f32) * this.scale.get()) as f64)));
+}
+
+/// `NPC.get_TooWindyForButterflies` (NPC.cs:6916).
+#[inline]
+pub fn get_too_windy_for_butterflies<'a>(g: &'a Gen) -> bool {
+    return (math::abs_f32(g.main.wind_speed_target.get()) >= 0.4f32);
+}
+
+/// `NPC.get_TypeName` (NPC.cs:6758).
+#[inline]
+pub fn get_type_name<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
+    return lang::get_npc_name_value(g, this.net_id.get());
+}
+
+/// `NPC.getZenithSeedAdjustmentsBeforeEverything` (NPC.cs:17969).
+#[inline]
+pub fn get_zenith_seed_adjustments_before_everything<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    let mut num: i32 = this.type_.get();
+    if ((((num - 125i32) as u32) <= 6u32) || (num == 139i32)) {
+        this.life_max.set(i32_f64((((this.life_max.get() as f32) * 0.8f32) as f64)));
+    }
+}
+
+/// `NPC.IsSpawnSlotInUse` (NPC.cs:81819).
+#[inline]
+pub fn is_spawn_slot_in_use<'a>(g: &'a Gen, mut slot: i32) -> bool {
+    if !unsafe { g.main.npc.r() }.at((slot) as usize).get().active.get() {
+        return (unsafe { g.npc.spawn_slot_protected.r() }.at((slot) as usize).get() > 0i32);
+    }
+    return true;
+}
+
+/// `NPC.LazySetLiquidMovementDD2` (NPC.cs:18133).
+#[inline]
+pub fn lazy_set_liquid_movement_dd2<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    this.water_movement_speed.set(1.0f32);
+    this.lava_movement_speed.set(1.0f32);
+    this.honey_movement_speed.set(1.0f32);
+    this.shimmer_movement_speed.set(1.0f32);
+}
+
+/// `NPC.MechSpawn` (NPC.cs:7454).
+pub fn mech_spawn<'a>(g: &'a Gen, mut x: f32, mut y: f32, mut type_: i32) -> bool {
+    let mut num: i32 = 0i32;
+    let mut num2: i32 = 0i32;
+    let mut num3: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            'c1: {
+                if !unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() {
+                    break 'c1;
+                }
+                let mut flag: bool = false;
+                if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == type_) {
+                    flag = true;
+                } else if (((type_ == 74i32) || (type_ == 297i32)) || (type_ == 298i32)) {
+                    if (((unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 74i32)
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 297i32))
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 298i32))
+                    {
+                        flag = true;
+                    }
+                } else if ((((type_ == 46i32) || (type_ == 540i32)) || (type_ == 303i32)) || (type_ == 337i32)) {
+                    if ((((unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 46i32)
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 540i32))
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 303i32))
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 337i32))
+                    {
+                        flag = true;
+                    }
+                } else if ((type_ == 362i32) || (type_ == 364i32)) {
+                    if ((((unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 362i32)
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 363i32))
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 364i32))
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 365i32))
+                    {
+                        flag = true;
+                    }
+                } else if (type_ == 602i32) {
+                    if ((unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 602i32)
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 603i32))
+                    {
+                        flag = true;
+                    }
+                } else if (type_ == 608i32) {
+                    if ((unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 608i32)
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 609i32))
+                    {
+                        flag = true;
+                    }
+                } else if ((type_ == 616i32) || (type_ == 617i32)) {
+                    if ((unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 616i32)
+                        || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 617i32))
+                    {
+                        flag = true;
+                    }
+                } else if ((type_ == 55i32) && (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 230i32)) {
+                    flag = true;
+                } else if (unsafe { g.npcid_sets.is_dragonfly.r() }.at((type_) as usize).get()
+                    && unsafe { g.npcid_sets.is_dragonfly.r() }.at((unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get()) as usize).get())
+                {
+                    flag = true;
+                }
+                if flag {
+                    num += 1;
+                    let mut vector: Vector2 = Vector2::new_f32_f32(x, y);
+                    let mut num4: f32 = (unsafe { g.main.npc.r() }.at((i) as usize).get().position.get().x - vector.x);
+                    let mut num5: f32 = (unsafe { g.main.npc.r() }.at((i) as usize).get().position.get().y - vector.y);
+                    let mut num6: f32 = (math::sqrt((((num4 * num4) + (num5 * num5)) as f64)) as f32);
+                    if (num6 < 200.0f32) {
+                        num2 += 1;
+                    }
+                    if (num6 < 600.0f32) {
+                        num3 += 1;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    if (((num2 >= 3i32) || (num3 >= 6i32)) || (num >= 10i32)) {
+        return false;
+    }
+    return true;
+}
+
+/// `NPC..ctor` (NPC.cs:8387).
+pub fn new<'a>(g: &'a Gen) -> Ref<npc::Object> {
+    let this_ = {
+        let o_ = Ref::new(npc::Object::default());
+        o_.water_movement_speed.set(0.5f32);
+        o_.lava_movement_speed.set(0.5f32);
+        o_.honey_movement_speed.set(0.25f32);
+        o_.shimmer_movement_speed.set(0.375f32);
+        o_.release_owner.set(255i16);
+        o_.player_interaction.set(Arr::<bool>::new(256i32));
+        o_.last_interaction.set(255i32);
+        o_.taken_damage_multiplier.set(1.0f32);
+        o_.old_pos.set(Arr::<Vector2>::new(10i32));
+        o_.old_rot.set(Arr::<f32>::new(10i32));
+        o_.net_spam_packet_limit.set(3i32);
+        o_.net_spam_ticks_per_packet.set(30i32);
+        o_.net_spam_ticks_per_packet_for_bosses.set(5i32);
+        o_.player_net_sync_state.set(Arr::<npc_player_net_sync_state::Struct>::new(255i32));
+        o_.needs_unique_info_update.set(true);
+        o_.net_offset.set(Vector2::zero());
+        o_.real_life.set((-1i32));
+        o_.given_name.set(Str::new(""));
+        o_.npc_slots.set(1.0f32);
+        o_.buff_type.set(Arr::<i32>::new(g.npc.max_buffs.get()));
+        o_.buff_time.set(Arr::<i32>::new(g.npc.max_buffs.get()));
+        o_.buff_immune.set(Arr::<bool>::new(g.buff_id.count.get()));
+        o_.can_display_buffs.set(true);
+        o_.chaseable.set(true);
+        o_.can_ghost_heal.set(true);
+        o_.immune.set(Arr::<i32>::new(256i32));
+        o_.direction_y.set(1i32);
+        o_.ai.set(Arr::<f32>::new(g.npc.max_ai.get()));
+        o_.local_ai.set(Arr::<f32>::new(g.npc.max_ai.get()));
+        o_.target.set((-1i32));
+        o_.scale.set(1.0f32);
+        o_.knock_back_resist.set(1.0f32);
+        o_.sprite_direction.set((-1i32));
+        o_.difficulty.set(1.0f32);
+        o_.home_tile_x.set((-1i32));
+        o_.home_tile_y.set((-1i32));
+        o_.old_home_tile_x.set((-1i32));
+        o_.old_home_tile_y.set((-1i32));
+        o_.direction.set(1i32);
+        o_
+    };
+    let this = &this_;
+
+    this.direction.set(0i32);
+    this.old_direction.set(0i32);
+
+    this_.clone()
+}
+
+/// `NPC.NewNPC` (NPC.cs:81739).
+pub fn new_npc<'a>(
+    g: &'a Gen,
+    mut source: Source,
+    mut x: i32,
+    mut y: i32,
+    mut type_: i32,
+    mut start: i32,
+    mut ai0: f32,
+    mut ai1: f32,
+    mut ai2: f32,
+    mut ai3: f32,
+    mut target: i32,
+) -> i32 {
+    if (g.main.get_good_world.get() && (g.rand().next_i32(3i32) != 0i32)) {
+        if (type_ == 46i32) {
+            type_ = 614i32;
+        }
+        if (type_ == 62i32) {
+            type_ = 66i32;
+        }
+    }
+    let mut available_npc_slot: i32 = npc::get_available_npc_slot(g, type_, start);
+    if (available_npc_slot >= 0i32) {
+        unsafe { g.npc.spawn_slot_protected.r() }.at((available_npc_slot) as usize).set(2i32);
+        let mut n_pc: Ref<npc::Object> = npc::new_npc_instance_in_slot(g, available_npc_slot, 0u8);
+        npc::set_defaults(g, &n_pc, type_, Default::default());
+        crate::given::town_npc_data(g, type_, available_npc_slot);
+        npc::entity_set_bottom(g, &n_pc, Vector2::new_f32_f32((x as f32), (y as f32)));
+        n_pc.active.set(true);
+        n_pc.time_left.set(i32_f64(((g.npc.active_time.get() as f64) * 1.25f64)));
+        if !n_pc.no_tile_collide.get() {
+            n_pc.wet.set(collision::wet_collision(g, n_pc.position.get(), n_pc.width.get(), n_pc.height.get()));
+        }
+        unsafe { n_pc.ai.r() }.at((0i32) as usize).set(ai0);
+        unsafe { n_pc.ai.r() }.at((1i32) as usize).set(ai1);
+        unsafe { n_pc.ai.r() }.at((2i32) as usize).set(ai2);
+        unsafe { n_pc.ai.r() }.at((3i32) as usize).set(ai3);
+        n_pc.target.set(target);
+        n_pc.target_set_frame.set(g.main.ever_lasting_ticker.get());
+        {
+            n_pc.spawn_needs_syncing.set(true);
+        }
+        if (type_ == 50i32) {
+            {
+                let n1_: i32 = (-1i32);
+                crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n1_ as f64]);
+            };
+        }
+        npc::on_spawn(g, &n_pc, source.clone());
+        return available_npc_slot;
+    }
+    return g.main.max_np_cs.get();
+}
+
+/// `NPC.NewNPCInstanceInSlot` (NPC.cs:81713).
+#[inline]
+pub fn new_npc_instance_in_slot<'a>(g: &'a Gen, mut slot: i32, mut generation: u8) -> Ref<npc::Object> {
+    if unsafe { g.main.npc.r() }.at((slot) as usize).get().spawn_needs_syncing.get() {
+        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), slot, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    {
+        generation = (((unsafe { g.main.npc.r() }.at((slot) as usize).get().generation.get() as i32) + 1i32) as u8);
+        if ((generation as i32) == 0i32) {
+            generation += 1;
+        }
+    }
+    let mut n_pc: Ref<npc::Object> = npc::new(g);
+    unsafe { g.main.npc.r() }.at((slot) as usize).set(n_pc.clone());
+    n_pc.who_am_i.set(slot);
+    n_pc.generation.set(generation);
+    npc::reset_npc_slot_data(g, slot);
+    return n_pc.clone();
+}
+
+/// `NPC.OnSpawn` (NPC.cs:8437).
+#[inline]
+pub fn on_spawn<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut source: Source) {
+    if (this.type_.get() == 113i32) {
+        g.main.wof_npc_index.set(this.who_am_i.get());
+    }
+    if (this.type_.get() == 245i32) {
+        g.npc.golem_boss.set(this.who_am_i.get());
+    }
+    if (this.type_.get() == 668i32) {
+        g.npc.deerclops_boss.set(this.who_am_i.get());
+    }
+    if (this.type_.get() == 262i32) {
+        g.npc.plant_boss.set(this.who_am_i.get());
+    }
+    if (this.type_.get() == 266i32) {
+        g.npc.crimson_boss.set(this.who_am_i.get());
+    }
+}
+
+/// `NPC.ResetNetOffsets` (NPC.cs:91539).
+#[inline]
+pub fn reset_net_offsets<'a>(g: &'a Gen) {
+    g.npc.off_set_delay_time.set(180i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            unsafe { g.main.npc.r() }
+                .at((i) as usize)
+                .get()
+                .net_offset
+                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.npc.r() }.at((i) as usize).get().net_offset.get(), 0.0f32));
+            i += 1;
+        }
+    }
+}
+
+/// `NPC.ResetNPCSlotData` (NPC.cs:8407).
+#[inline]
+pub fn reset_npc_slot_data<'a>(g: &'a Gen, mut npc_index: i32) {
+    if (npc_index < g.main.max_np_cs.get()) {
+        portal_helper::reset_npc_slot_data(g, npc_index);
+        projectile::reset_npc_slot_data(g, npc_index);
+        player::reset_npc_slot_data(g, npc_index);
+        if (g.main.wof_npc_index.get() == npc_index) {
+            g.main.wof_npc_index.set((-1i32));
+        }
+        if (g.npc.golem_boss.get() == npc_index) {
+            g.npc.golem_boss.set((-1i32));
+        }
+        if (g.npc.deerclops_boss.get() == npc_index) {
+            g.npc.deerclops_boss.set((-1i32));
+        }
+        if (g.npc.plant_boss.get() == npc_index) {
+            g.npc.plant_boss.set((-1i32));
+        }
+        if (g.npc.crimson_boss.get() == npc_index) {
+            g.npc.crimson_boss.set((-1i32));
+        }
+    }
+}
+
+/// `NPC.ScaleStats` (NPC.cs:18185).
+#[inline]
+pub fn scale_stats<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut active_players_count: Option<i32>, mut strength_override: Option<f32>) {
+    if (unsafe { g.npcid_sets.needs_expert_scaling.r() }.at((this.type_.get()) as usize).get()
+        || ((((this.life_max.get() > 5i32) && (this.damage.get() != 0i32)) && !this.friendly.get()) && !this.town_npc.get()))
+    {
+        this.difficulty.set((if strength_override.is_some() { strength_override.expect("InvalidOperationException") } else { main::get_difficulty(g) }));
+        if ((this.difficulty.get() >= g.game_difficulty_level.expert.get()) && g.main.hard_mode.get()) {
+            npc::scale_stats_for_expert_hardmode(g, this);
+        }
+        npc::scale_stats_by_difficulty(g, this);
+        if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+            npc::scale_stats_by_player_count(
+                g,
+                this,
+                (if active_players_count.is_some() { active_players_count.expect("InvalidOperationException") } else { npc::get_active_player_count(g) }),
+            );
+        }
+        if (((this.type_.get() < 0i32) || !unsafe { g.npcid_sets.projectile_npc.r() }.at((this.type_.get()) as usize).get()) && (this.life_max.get() < 6i32)) {
+            this.life_max.set(6i32);
+        }
+        this.life.set(this.life_max.get());
+        this.def_damage.set(this.damage.get());
+        this.def_defense.set(this.defense.get());
+        this.def_life_max.set(this.life_max.get());
+    }
+}
+
+/// `NPC.ScaleStats_ByDifficulty` (NPC.cs:18210).
+#[inline]
+pub fn scale_stats_by_difficulty<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    if ((this.type_.get() < 0i32) || !unsafe { g.npcid_sets.projectile_npc.r() }.at((this.type_.get()) as usize).get()) {
+        this.life_max.set(i32_f64(
+            (((this.life_max.get() as f32)
+                * game_difficulty_data_linear_curve::sample(g, &mut { g.game_difficulty_data.enemy_max_life_multiplier.get() }, this.difficulty.get()))
+                as f64),
+        ));
+        this.value.set(
+            (i32_f64(
+                ((this.value.get()
+                    * game_difficulty_data_linear_curve::sample(g, &mut { g.game_difficulty_data.enemy_money_drop_multiplier.get() }, this.difficulty.get()))
+                    as f64),
+            ) as f32),
+        );
+    }
+    this.damage.set(npc::get_attack_damage_scaled_by_difficulty(g, this, (this.damage.get() as f32)));
+    this.knock_back_resist.set(npc::get_knockback_multiplier_scaled_by_difficulty(g, this, this.knock_back_resist.get()));
+    npc::scale_stats_by_difficulty_tweaks(g, this);
+}
+
+/// `NPC.ScaleStats_ByDifficulty_Tweaks` (NPC.cs:18222).
+pub fn scale_stats_by_difficulty_tweaks<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    let mut num: f64 = 1.0f64;
+    let mut num2: f64 = 1.0f64;
+    let mut num3: f64 = 1.0f64;
+    if g.main.get_good_world.get() {
+        if ((this.type_.get() == 6i32) && npc::any_np_cs(g, 13i32)) {
+            num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+            num2 = (num2 * 1.5f64);
+            if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+                this.defense.set((this.defense.get() + 2i32));
+            }
+        }
+        if ((this.type_.get() == 32i32) && npc::any_np_cs(g, 35i32)) {
+            num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+            num2 = (num2 * 1.5f64);
+            if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+                this.defense.set((this.defense.get() + 6i32));
+            }
+        }
+        if ((this.type_.get() == 24i32) && npc::any_np_cs(g, 113i32)) {
+            num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+            num2 = (num2 * 1.5f64);
+            if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+                this.defense.set((this.defense.get() + 10i32));
+            }
+        }
+    }
+    if ((this.type_.get() == 210i32) || (this.type_.get() == 211i32)) {
+        num2 = 0.6000000000000001f64;
+        num = 0.6f64;
+        this.defense.set(i32_f64(
+            (((this.defense.get() as f32)
+                * utils::remap_f32_f32_f32_f32_f32_bool(
+                    g,
+                    this.difficulty.get(),
+                    g.game_difficulty_level.classic.get(),
+                    g.game_difficulty_level.expert.get(),
+                    1.0f32,
+                    0.8f32,
+                    true,
+                )) as f64),
+        ));
+    } else if (this.type_.get() == 5i32) {
+        num2 = 0.75f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+    } else if (this.type_.get() == 4i32) {
+        num2 = 0.65f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+    } else if ((this.type_.get() >= 13i32) && (this.type_.get() <= 15i32)) {
+        num2 = 0.7f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        if (this.type_.get() == 13i32) {
+            num = (num * 1.1f64);
+        }
+        if (this.type_.get() == 14i32) {
+            num = (num * 0.8f64);
+        }
+        if (this.type_.get() == 15i32) {
+            num = (num * 0.8f64);
+        }
+        if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+            this.scale.set((this.scale.get() * 1.2f32));
+            this.defense.set((this.defense.get() + 2i32));
+        }
+    } else if ((this.type_.get() == 266i32) || (this.type_.get() == 267i32)) {
+        num2 = 0.85f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = (num * 0.9f64);
+        if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+            this.scale.set((this.scale.get() * 1.05f32));
+        }
+    } else if (this.type_.get() == 50i32) {
+        num2 = 0.7f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = (num * 0.8f64);
+    } else if (this.type_.get() == 471i32) {
+        num2 = 0.85f64;
+    } else if (this.type_.get() == 472i32) {
+        num2 = 0.85f64;
+        num = 0.8f64;
+    } else if (this.type_.get() == 492i32) {
+        num2 = 0.85f64;
+    } else if (((this.type_.get() == 393i32) || (this.type_.get() == 394i32)) || (this.type_.get() == 395i32)) {
+        num2 = 0.85f64;
+    } else if (this.type_.get() == 222i32) {
+        num2 = 0.7f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 0.9f64;
+    } else if (this.type_.get() == 35i32) {
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 1.1f64;
+    } else if (this.type_.get() == 36i32) {
+        num2 = 1.3f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 1.1f64;
+    } else if (this.type_.get() == 668i32) {
+        num2 = 0.85f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+    } else if ((this.type_.get() == 113i32) || (this.type_.get() == 114i32)) {
+        num2 = 0.7f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 1.5f64;
+        if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+            this.defense.set((this.defense.get() + 6i32));
+        }
+    } else if (this.type_.get() == 115i32) {
+        num2 = 0.7f64;
+        if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+            this.defense.set((this.defense.get() + 6i32));
+        }
+    } else if (this.type_.get() == 116i32) {
+        num2 = 0.7f64;
+    } else if (((this.type_.get() == 117i32) || (this.type_.get() == 118i32)) || (this.type_.get() == 119i32)) {
+        num2 = 0.8f64;
+    } else if (this.type_.get() == 657i32) {
+        num2 = 0.8f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+    } else if ((this.type_.get() >= 658i32) && (this.type_.get() <= 660i32)) {
+        num2 = 0.75f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+    } else if ((this.type_.get() >= 134i32) && (this.type_.get() <= 136i32)) {
+        num2 = 0.75f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        if (this.type_.get() == 134i32) {
+            num = (num * 2.0f64);
+        }
+        if (this.type_.get() == 135i32) {
+            num = (num * 0.85f64);
+        }
+        if (this.type_.get() == 136i32) {
+            num = (num * 0.85f64);
+        }
+        if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+            this.scale.set((this.scale.get() * 1.05f32));
+        }
+    } else if (this.type_.get() == 139i32) {
+        num2 = 0.75f64;
+        num = 0.8f64;
+        if (this.difficulty.get() >= g.game_difficulty_level.expert.get()) {
+            this.scale.set((this.scale.get() * 1.05f32));
+        }
+    } else if ((this.type_.get() >= 127i32) && (this.type_.get() <= 131i32)) {
+        num2 = 0.75f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 0.85f64;
+    } else if ((this.type_.get() >= 125i32) && (this.type_.get() <= 126i32)) {
+        num2 = 0.75f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 0.85f64;
+    } else if (this.type_.get() == 262i32) {
+        num2 = 0.7f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 1.15f64;
+    } else if (this.type_.get() == 264i32) {
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 1.15f64;
+    } else if (this.type_.get() == 636i32) {
+        num2 = 0.7f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+    } else if ((this.type_.get() >= 245i32) && (this.type_.get() <= 249i32)) {
+        num2 = 0.75f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 0.8f64;
+    } else if (this.type_.get() == 370i32) {
+        num2 = 0.65f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 0.7f64;
+    } else if (((this.type_.get() == 371i32) || (this.type_.get() == 372i32)) || (this.type_.get() == 373i32)) {
+        if (this.type_.get() != 371i32) {
+            num2 = 0.75f64;
+        }
+        num = 0.75f64;
+    } else if (((((this.type_.get() == 439i32) || (this.type_.get() == 440i32)) || ((this.type_.get() >= 454i32) && (this.type_.get() <= 459i32)))
+        || (this.type_.get() == 522i32))
+        || (this.type_.get() == 523i32))
+    {
+        if (this.type_.get() != 522i32) {
+            num2 = 0.75f64;
+            num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        }
+        num = 0.75f64;
+    } else if (((this.type_.get() == 397i32) || (this.type_.get() == 396i32)) || (this.type_.get() == 398i32)) {
+        num2 = 0.75f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 0.75f64;
+    } else if (this.type_.get() == 551i32) {
+        num2 = 0.75f64;
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+        num = 0.65f64;
+    } else if unsafe { g.npcid_sets.belongs_to_invasion_old_ones_army.r() }.at((this.type_.get()) as usize).get() {
+        num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+    }
+    let mut n_pc_invasion_group: i32 = npc::get_npc_invasion_group(g, this.type_.get());
+    if ((n_pc_invasion_group == (-2i32)) || (n_pc_invasion_group == (-1i32))) {
+        match this.type_.get() {
+            315i32 | 325i32 | 327i32 | 344i32 | 345i32 | 346i32 => {
+                num2 = 0.65f64;
+                num3 = (num3 * g.npc.common_master_boss_life_reduction.get());
+                num = 0.75f64;
+            }
+            _ => {
+                num2 = 0.75f64;
+                num = 0.75f64;
+            }
+        }
+    }
+    let mut num4: f32 = 1.0f32;
+    num4 = (num4
+        * utils::remap_f32_f32_f32_f32_f32_bool(
+            g,
+            this.difficulty.get(),
+            g.game_difficulty_level.classic.get(),
+            g.game_difficulty_level.expert.get(),
+            1.0f32,
+            (num2 as f32),
+            true,
+        ));
+    num4 = (num4
+        * utils::remap_f32_f32_f32_f32_f32_bool(
+            g,
+            this.difficulty.get(),
+            g.game_difficulty_level.expert.get(),
+            g.game_difficulty_level.master.get(),
+            1.0f32,
+            (num3 as f32),
+            true,
+        ));
+    this.life_max.set(i32_f64(math::round((((this.life_max.get() as f32) * num4) as f64))));
+    let mut num5: f32 = 1.0f32;
+    num5 = (num5
+        * utils::remap_f32_f32_f32_f32_f32_bool(
+            g,
+            this.difficulty.get(),
+            g.game_difficulty_level.classic.get(),
+            g.game_difficulty_level.expert.get(),
+            1.0f32,
+            (num as f32),
+            true,
+        ));
+    this.damage.set(i32_f64(math::round((((this.damage.get() as f32) * num5) as f64))));
+}
+
+/// `NPC.ScaleStats_ByPlayerCount` (NPC.cs:18602).
+pub fn scale_stats_by_player_count<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut num_players: i32) {
+    this.stats_are_scaled_for_this_many_players.set(num_players);
+    let mut balance: f32 = Default::default();
+    let mut boost: f32 = Default::default();
+    npc::get_stat_scaling_factors(g, num_players, &mut balance, &mut boost);
+    let mut num: f64 = 1.0f64;
+    if (this.type_.get() == 4i32) {
+        num = (num * (balance as f64));
+    }
+    if ((this.type_.get() >= 13i32) && (this.type_.get() <= 15i32)) {
+        num = (num * (balance as f64));
+    }
+    if ((this.type_.get() == 266i32) || (this.type_.get() == 267i32)) {
+        num = (num * (balance as f64));
+        {
+            let mut num2: f32 = 1.0f32;
+            'l1: while (num2 < balance) {
+                if ((this.knock_back_resist.get() as f64) < 0.1f64) {
+                    this.knock_back_resist.set(0.0f32);
+                    break 'l1;
+                }
+                this.knock_back_resist.set((this.knock_back_resist.get() * 0.8f32));
+                num2 = (num2 + 0.34f32);
+            }
+        }
+    }
+    if (this.type_.get() == 50i32) {
+        num = (num * (balance as f64));
+    }
+    if (this.type_.get() == 471i32) {
+        num = (num * utils::lerp(g, 1.0f64, (balance as f64), 0.6666666666666666f64));
+    }
+    if (this.type_.get() == 472i32) {
+        num = (num * utils::lerp(g, 1.0f64, (balance as f64), 0.5f64));
+    }
+    if (this.type_.get() == 222i32) {
+        num = (num * (balance as f64));
+    }
+    if (this.type_.get() == 35i32) {
+        num = (num * (balance as f64));
+    } else if (this.type_.get() == 36i32) {
+        num = (num * (balance as f64));
+    }
+    if (this.type_.get() == 668i32) {
+        num = (num * (balance as f64));
+    }
+    if ((this.type_.get() == 113i32) || (this.type_.get() == 114i32)) {
+        num = (num * (balance as f64));
+    } else if (this.type_.get() == 115i32) {
+        num = (num * (balance as f64));
+        if (num_players > 4i32) {
+            this.knock_back_resist.set(0.0f32);
+        } else if (num_players > 1i32) {
+            this.knock_back_resist.set((this.knock_back_resist.get() * (1.0f32 - boost)));
+        }
+    } else if (this.type_.get() == 116i32) {
+        num = (num * (balance as f64));
+        if (num_players > 4i32) {
+            this.knock_back_resist.set(0.0f32);
+        } else if (num_players > 1i32) {
+            this.knock_back_resist.set((this.knock_back_resist.get() * (1.0f32 - boost)));
+        }
+    }
+    if (this.type_.get() == 657i32) {
+        num = (num * (balance as f64));
+    }
+    if ((this.type_.get() >= 658i32) && (this.type_.get() <= 660i32)) {
+        num = (num * (balance as f64));
+    }
+    if ((this.type_.get() >= 134i32) && (this.type_.get() <= 136i32)) {
+        num = (num * (balance as f64));
+    } else if (this.type_.get() == 139i32) {
+        num = (num * utils::lerp(g, 1.0f64, (balance as f64), 0.6666666666666666f64));
+    }
+    if ((this.type_.get() >= 127i32) && (this.type_.get() <= 131i32)) {
+        num = (num * (balance as f64));
+    }
+    if ((this.type_.get() >= 125i32) && (this.type_.get() <= 126i32)) {
+        num = (num * (balance as f64));
+    }
+    if (this.type_.get() == 262i32) {
+        num = (num * (balance as f64));
+    } else if (this.type_.get() == 264i32) {
+        num = (num * (balance as f64));
+    }
+    if (this.type_.get() == 636i32) {
+        num = (num * (balance as f64));
+    }
+    if ((this.type_.get() >= 245i32) && (this.type_.get() <= 249i32)) {
+        num = (num * (balance as f64));
+    }
+    if (this.type_.get() == 370i32) {
+        num = (num * (balance as f64));
+    }
+    if ((((this.type_.get() == 439i32) || (this.type_.get() == 440i32)) || ((this.type_.get() >= 454i32) && (this.type_.get() <= 459i32)))
+        || (this.type_.get() == 523i32))
+    {
+        num = (num * (balance as f64));
+    }
+    if (((this.type_.get() == 397i32) || (this.type_.get() == 396i32)) || (this.type_.get() == 398i32)) {
+        num = (num * (balance as f64));
+    }
+    if (this.type_.get() == 551i32) {
+        num = (num * (balance as f64));
+    } else if unsafe { g.npcid_sets.belongs_to_invasion_old_ones_army.r() }.at((this.type_.get()) as usize).get() {
+        num = (num * utils::lerp(g, 1.0f64, (balance as f64), 0.8571428656578064f64));
+    }
+    let mut n_pc_invasion_group: i32 = npc::get_npc_invasion_group(g, this.type_.get());
+    if ((n_pc_invasion_group == (-2i32)) || (n_pc_invasion_group == (-1i32))) {
+        match this.type_.get() {
+            315i32 | 325i32 | 327i32 | 344i32 | 345i32 | 346i32 => {}
+            _ => {
+                num = (num * (1.0f64 + (((num_players - 1i32) as f64) * 0.2f64)));
+            }
+        }
+    }
+    this.life_max.set(i32_f64(math::round(((this.life_max.get() as f64) * num))));
+}
+
+/// `NPC.ScaleStats_ForExpertHardmode` (NPC.cs:18552).
+pub fn scale_stats_for_expert_hardmode<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    let mut flag: bool = ((this.type_.get() >= 0i32) && unsafe { g.npcid_sets.projectile_npc.r() }.at((this.type_.get()) as usize).get());
+    let mut flag2: bool = !unsafe { g.npcid_sets.dont_do_hardmode_scaling.r() }.at((this.type_.get()) as usize).get();
+    if g.main.get_good_world.get() {
+        if (((this.type_.get() == 24i32) || (this.type_.get() == 25i32)) && npc::any_np_cs(g, 113i32)) {
+            flag2 = false;
+        }
+        if (((this.type_.get() == 32i32) || (this.type_.get() == 33i32)) && npc::any_np_cs(g, 35i32)) {
+            flag2 = false;
+        }
+        if ((this.type_.get() == 6i32) && npc::any_np_cs(g, 13i32)) {
+            flag2 = false;
+        }
+    }
+    if (this.boss.get() || (this.life_max.get() >= 1000i32)) {
+        flag2 = false;
+    }
+    if !flag2 {
+        return;
+    }
+    let mut num: i32 = ((this.damage.get() + this.defense.get()) + (this.life_max.get() / 4i32));
+    if (num == 0i32) {
+        num = 1i32;
+    }
+    let mut num2: i32 = 80i32;
+    if g.npc.downed_plant_boss.get() {
+        num2 = (num2 + 20i32);
+    }
+    if (num < num2) {
+        let mut num3: f32 = ((num2 / num) as f32);
+        this.damage.set(i32_f64(((((this.damage.get() as f32) * num3) * 0.9f32) as f64)));
+        if !flag {
+            this.defense.set(i32_f64((((this.defense.get() as f32) * num3) as f64)));
+            this.life_max.set(i32_f64(((((this.life_max.get() as f32) * num3) as f64) * 1.1f64)));
+            this.value.set((i32_f64((((this.value.get() * num3) as f64) * 0.8f64)) as f32));
+        }
+    }
+}
+
+/// `NPC.SetDefaults` (NPC.cs:8461).
+pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut spawnparams: npc_spawn_params::Struct) {
+    if ((g.main.get_good_world.get() && !this.is_a_bestiary_icon_dummy.get()) && spawnparams.size_scale_override.is_some()) {
+        spawnparams.size_scale_override = (match (
+            (match (
+                spawnparams.size_scale_override,
+                (match (spawnparams.size_scale_override, spawnparams.size_scale_override) {
+                    (Some(l_), Some(r_)) => Some((l_ * r_)),
+                    _ => None,
+                }),
+            ) {
+                (Some(l_), Some(r_)) => Some((l_ + r_)),
+                _ => None,
+            }),
+            Some(2.0f32),
+        ) {
+            (Some(l_), Some(r_)) => Some((l_ / r_)),
+            _ => None,
+        });
+    }
+    if (type_ < 0i32) {
+        npc::set_defaults_from_net_id(g, this, type_, spawnparams);
+        return;
+    }
+    this.water_movement_speed.set({
+        let x_ = 0.5f32;
+        this.lava_movement_speed.set(x_);
+        x_
+    });
+    this.honey_movement_speed.set(0.25f32);
+    this.alt_texture.set(0i32);
+    this.town_npc_variation_index.set(0i32);
+    this.name_over.set(0.0f32);
+    this.taken_damage_multiplier.set(1.0f32);
+    this.rarity.set(0i32);
+    this.dont_count_me.set(false);
+    this.release_owner.set(255i16);
+    this.catch_item.set(0i16);
+    this.needs_unique_info_update.set(true);
+    this.net_id.set(0i32);
+    this.net_always.set(false);
+    this.can_be_replaced_by_other_np_cs.set(false);
+    this.stats_are_scaled_for_this_many_players.set(0i32);
+    this.difficulty.set(1.0f32);
+    let mut num: i32 = 10i32;
+    if (type_ >= 0i32) {
+        num = unsafe { g.npcid_sets.trail_cache_length.r() }.at((type_) as usize).get();
+    }
+    if (num != unsafe { this.old_pos.r() }.len()) {
+        {
+            let z_ = this.old_pos.get().resized(num);
+            this.old_pos.set(z_);
+        };
+        {
+            let z_ = this.old_rot.get().resized(num);
+            this.old_rot.set(z_);
+        };
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.old_pos.r() }.len()) {
+            unsafe { this.old_rot.r() }.at((i) as usize).set(0.0f32);
+            {
+                let v_ = &unsafe { this.old_pos.r() }.at((i) as usize);
+                let w_ = 0.0f32;
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &unsafe { this.old_pos.r() }.at((i) as usize);
+                let w_ = 0.0f32;
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < g.buff_id.count.get()) {
+            unsafe { this.buff_immune.r() }.at((j) as usize).set(false);
+            j += 1;
+        }
+    }
+    this.set_frame_size.set(false);
+    this.real_life.set((-1i32));
+    this.life_regen.set(0i32);
+    this.life_regen_count.set(0i32);
+    this.marked_by_scythe_whip.set(false);
+    this.marked_by_eel_whip.set(false);
+    this.blue_lightning.set(false);
+    this.red_lightning.set(false);
+    this.poisoned.set(false);
+    this.accelerate_poisons.set(false);
+    this.bleeding.set(false);
+    this.tipsy.set(false);
+    this.hemorrhage.set(false);
+    this.soul_drain.set(false);
+    this.venom.set(false);
+    this.chlorophyte_spore.set(false);
+    this.potent_acid.set(false);
+    this.shadow_flame.set(false);
+    this.can_display_buffs.set(true);
+    this.on_fire.set(false);
+    this.midas.set(false);
+    this.ichor.set(false);
+    this.broken_armor.set(false);
+    this.on_frost_burn.set(false);
+    this.on_frost_burn2.set(false);
+    this.shimmering.set(false);
+    this.confused.set(false);
+    this.love_struck.set(false);
+    this.dont_take_damage_from_hostiles.set(false);
+    this.stinky.set(false);
+    this.dryad_ward.set(false);
+    this.on_fire2.set(false);
+    this.on_fire3.set(false);
+    this.just_hit.set(false);
+    this.dont_take_damage.set(false);
+    this.catchable_npc_temp_immunity_counter.set(0i32);
+    this.electric_eel_counter.set(0i32);
+    this.npc_slots.set(1.0f32);
+    this.lava_immune.set(false);
+    this.wet_count.set(0u8);
+    this.town_npc.set(false);
+    this.homeless.set(false);
+    this.homeless_despawn.set(false);
+    this.home_tile_x.set((-1i32));
+    this.home_tile_y.set((-1i32));
+    this.housing_category.set(0i32);
+    this.friendly.set(false);
+    this.behind_tiles.set(false);
+    this.boss.set(false);
+    this.no_tile_collide.set(false);
+    this.rotation.set(0.0f32);
+    this.active.set((type_ != 0i32));
+    this.alpha.set(0i32);
+    this.color.set(Default::default());
+    this.collide_x.set(false);
+    this.collide_y.set(false);
+    this.frame_counter.set(0.0f64);
+    this.net_update.set(true);
+    this.net_update_pending_spam_cooldown.set(false);
+    this.net_update_pending_full_spam_cooldown.set(false);
+    this.knock_back_resist.set(1.0f32);
+    npc::set_given_name2(g, this, Str::new(""));
+    this.no_gravity.set(false);
+    this.scale.set(1.0f32);
+    npc::clear_target(g, this);
+    this.old_target.set(this.target.get());
+    this.target_rect.set(Default::default());
+    this.time_left.set(g.npc.active_time.get());
+    this.type_.set(type_);
+    this.value.set(0.0f32);
+    this.cold_damage.set(false);
+    this.trap_immune.set(false);
+    this.hide.set(false);
+    this.immortal.set(false);
+    this.chaseable.set(true);
+    this.breath.set(200i32);
+    this.breath_counter.set(0i32);
+    this.reflects_projectiles.set(false);
+    this.can_ghost_heal.set(true);
+    this.javelined.set(false);
+    this.tentacle_spiked.set(false);
+    this.blood_butchered.set(false);
+    this.daybreak.set(false);
+    this.celled.set(false);
+    this.dryad_bane.set(false);
+    this.betsys_curse.set(false);
+    this.oiled.set(false);
+    this.despawn_encouraged.set(false);
+    this.damage.set(0i32);
+    {
+        let mut k: i32 = 0i32;
+        while (k < g.npc.max_ai.get()) {
+            unsafe { this.ai.r() }.at((k) as usize).set(0.0f32);
+            k += 1;
+        }
+    }
+    {
+        let mut l: i32 = 0i32;
+        while (l < g.npc.max_ai.get()) {
+            unsafe { this.local_ai.r() }.at((l) as usize).set(0.0f32);
+            l += 1;
+        }
+    }
+    if (this.type_.get() == 1i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(7i32);
+        this.defense.set(2i32);
+        this.life_max.set(25i32);
+        this.alpha.set(175i32);
+        this.color.set(Color::new_i32_i32_i32_i32(0i32, 80i32, 255i32, 100i32));
+        this.value.set(25.0f32);
+    } else if (this.type_.get() == 2i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(18i32);
+        this.defense.set(2i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(75.0f32);
+    } else if (this.type_.get() == 3i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(14i32);
+        this.defense.set(6i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(60.0f32);
+    } else if (this.type_.get() == 430i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(14i32);
+        this.defense.set(6i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(60.0f32);
+    } else if (this.type_.get() == 431i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(16i32);
+        this.defense.set(8i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(80.0f32);
+    } else if (this.type_.get() == 432i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(16i32);
+        this.defense.set(8i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(65.0f32);
+    } else if (this.type_.get() == 433i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(13i32);
+        this.defense.set(6i32);
+        this.life_max.set(40i32);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(55.0f32);
+    } else if (this.type_.get() == 434i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(13i32);
+        this.defense.set(8i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(80.0f32);
+    } else if (this.type_.get() == 435i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(16i32);
+        this.defense.set(4i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(70.0f32);
+    } else if (this.type_.get() == 436i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(12i32);
+        this.defense.set(4i32);
+        this.life_max.set(38i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(65.0f32);
+    } else if (this.type_.get() == 4i32) {
+        this.width.set(100i32);
+        this.height.set(110i32);
+        this.ai_style.set(4i32);
+        this.damage.set(15i32);
+        this.defense.set(12i32);
+        this.life_max.set(2800i32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.boss.set(true);
+        this.value.set(30000.0f32);
+        this.npc_slots.set(5.0f32);
+    } else if (this.type_.get() == 5i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(5i32);
+        this.damage.set(12i32);
+        this.defense.set(0i32);
+        this.life_max.set(8i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+    } else if (this.type_.get() == 6i32) {
+        this.npc_slots.set(1.0f32);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(5i32);
+        this.damage.set(22i32);
+        this.defense.set(8i32);
+        this.life_max.set(40i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(90.0f32);
+        if g.main.remix_world.get() {
+            if !this.is_a_bestiary_icon_dummy.get() {
+                this.scale.set((this.scale.get() * 1.3f32));
+            }
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.life_max.set(i32_f64((((this.life_max.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+        } else if (g.main.get_good_world.get() && !this.is_a_bestiary_icon_dummy.get()) {
+            this.scale.set((this.scale.get() * 1.3f32));
+        }
+    } else if (this.type_.get() == 7i32) {
+        this.npc_slots.set(3.5f32);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.damage.set(31i32);
+        this.defense.set(2i32);
+        this.life_max.set(100i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(140.0f32);
+        this.net_always.set(true);
+        if g.main.remix_world.get() {
+            if !this.is_a_bestiary_icon_dummy.get() {
+                this.scale.set((this.scale.get() * 1.3f32));
+            }
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.life_max.set(i32_f64((((this.life_max.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+        }
+    } else if (this.type_.get() == 8i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(16i32);
+        this.defense.set(6i32);
+        this.life_max.set(100i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(140.0f32);
+        this.dont_count_me.set(true);
+        if g.main.remix_world.get() {
+            if !this.is_a_bestiary_icon_dummy.get() {
+                this.scale.set((this.scale.get() * 1.3f32));
+            }
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.life_max.set(i32_f64((((this.life_max.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+        }
+    } else if (this.type_.get() == 9i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(13i32);
+        this.defense.set(10i32);
+        this.life_max.set(100i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(140.0f32);
+        this.dont_count_me.set(true);
+        if g.main.remix_world.get() {
+            if !this.is_a_bestiary_icon_dummy.get() {
+                this.scale.set((this.scale.get() * 1.3f32));
+            }
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.life_max.set(i32_f64((((this.life_max.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+        }
+    } else if (this.type_.get() == 10i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(8i32);
+        this.defense.set(0i32);
+        this.life_max.set(30i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(40.0f32);
+    } else if (this.type_.get() == 11i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(4i32);
+        this.defense.set(4i32);
+        this.life_max.set(30i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(40.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 12i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(4i32);
+        this.defense.set(6i32);
+        this.life_max.set(30i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(40.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 13i32) {
+        this.npc_slots.set(5.0f32);
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(22i32);
+        this.defense.set(2i32);
+        this.life_max.set(150i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(800.0f32);
+        this.scale.set(1.0f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 14i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(13i32);
+        this.defense.set(4i32);
+        this.life_max.set(150i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(800.0f32);
+        this.scale.set(1.0f32);
+        this.dont_count_me.set(true);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 15i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(11i32);
+        this.defense.set(8i32);
+        this.life_max.set(150i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(800.0f32);
+        this.scale.set(1.0f32);
+        this.dont_count_me.set(true);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 16i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(36i32);
+        this.height.set(24i32);
+        this.ai_style.set(1i32);
+        this.damage.set(20i32);
+        this.defense.set(7i32);
+        this.life_max.set(90i32);
+        this.alpha.set(120i32);
+        this.color.set(Color::new_i32_i32_i32_i32(0i32, 0i32, 0i32, 50i32));
+        this.value.set(75.0f32);
+        this.scale.set(1.25f32);
+        this.knock_back_resist.set(0.6f32);
+    } else if (this.type_.get() == 17i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 18i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 19i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 20i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 21i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(100.0f32);
+    } else if (this.type_.get() == 22i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(30i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 23i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(5i32);
+        this.damage.set(40i32);
+        this.defense.set(6i32);
+        this.life_max.set(26i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.value.set(80.0f32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 24i32) {
+        this.npc_slots.set(3.0f32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(30i32);
+        this.defense.set(16i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(0.5f32);
+        this.lava_immune.set(true);
+        this.value.set(350.0f32);
+    } else if (this.type_.get() == 25i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(9i32);
+        this.damage.set(30i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.alpha.set(100i32);
+    } else if (this.type_.get() == 31i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(26i32);
+        this.defense.set(8i32);
+        this.life_max.set(80i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 32i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(20i32);
+        this.defense.set(2i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(140.0f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 33i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(9i32);
+        this.damage.set(20i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.alpha.set(255i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 34i32) {
+        this.width.set(26i32);
+        this.height.set(28i32);
+        this.ai_style.set(10i32);
+        this.damage.set(35i32);
+        this.defense.set(6i32);
+        this.life_max.set(40i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.value.set(150.0f32);
+        this.knock_back_resist.set(0.2f32);
+        this.npc_slots.set(0.75f32);
+    } else if (this.type_.get() == 35i32) {
+        this.width.set(80i32);
+        this.height.set(102i32);
+        this.ai_style.set(11i32);
+        this.damage.set(32i32);
+        this.defense.set(10i32);
+        this.life_max.set(4400i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.value.set(50000.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.boss.set(true);
+        this.npc_slots.set(6.0f32);
+    } else if (this.type_.get() == 36i32) {
+        this.width.set(52i32);
+        this.height.set(52i32);
+        this.ai_style.set(12i32);
+        this.damage.set(20i32);
+        this.defense.set(14i32);
+        this.life_max.set(600i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 37i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 38i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 39i32) {
+        this.npc_slots.set(6.0f32);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(36i32);
+        this.defense.set(12i32);
+        this.life_max.set(300i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(1200.0f32);
+    } else if (this.type_.get() == 40i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(20i32);
+        this.defense.set(18i32);
+        this.life_max.set(300i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(1200.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 41i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(16i32);
+        this.defense.set(18i32);
+        this.life_max.set(300i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(1200.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 42i32) {
+        this.width.set(34i32);
+        this.height.set(32i32);
+        this.ai_style.set(5i32);
+        this.damage.set(26i32);
+        this.defense.set(12i32);
+        this.life_max.set(48i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(200.0f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 43i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(13i32);
+        this.damage.set(34i32);
+        this.defense.set(10i32);
+        this.life_max.set(110i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(350.0f32);
+    } else if (this.type_.get() == 44i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(22i32);
+        this.defense.set(9i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(250.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 45i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(20i32);
+        this.defense.set(4i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(5000.0f32);
+        this.rarity.set(4i32);
+    } else if ((((this.type_.get() == 46i32) || (this.type_.get() == 303i32)) || (this.type_.get() == 337i32)) || (this.type_.get() == 540i32)) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2019i16);
+    } else if (this.type_.get() == 47i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(4i32);
+        this.life_max.set(70i32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 48i32) {
+        this.width.set(24i32);
+        this.height.set(34i32);
+        this.ai_style.set(14i32);
+        this.damage.set(25i32);
+        this.defense.set(8i32);
+        this.life_max.set(100i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(300.0f32);
+    } else if (this.type_.get() == 49i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(22i32);
+        this.height.set(18i32);
+        this.ai_style.set(14i32);
+        this.damage.set(13i32);
+        this.defense.set(2i32);
+        this.life_max.set(16i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(90.0f32);
+    } else if (this.type_.get() == 50i32) {
+        this.boss.set(true);
+        this.width.set(98i32);
+        this.height.set(92i32);
+        this.ai_style.set(15i32);
+        this.damage.set(40i32);
+        this.defense.set(10i32);
+        this.life_max.set(2000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.alpha.set(30i32);
+        this.value.set(10000.0f32);
+        this.scale.set(1.25f32);
+        this.npc_slots.set(5.0f32);
+    } else if (this.type_.get() == 51i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(22i32);
+        this.height.set(18i32);
+        this.ai_style.set(14i32);
+        this.damage.set(20i32);
+        this.defense.set(4i32);
+        this.life_max.set(34i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(80.0f32);
+    } else if (this.type_.get() == 52i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(10i32);
+        this.life_max.set(500i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(1000.0f32);
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 53i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(14i32);
+        this.defense.set(8i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(1000.0f32);
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 54i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 55i32) {
+        this.no_gravity.set(true);
+        this.width.set(20i32);
+        this.height.set(18i32);
+        this.ai_style.set(16i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.5f32);
+        this.catch_item.set(261i16);
+    } else if (this.type_.get() == 56i32) {
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(13i32);
+        this.damage.set(25i32);
+        this.defense.set(10i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(90.0f32);
+    } else if (this.type_.get() == 57i32) {
+        this.no_gravity.set(true);
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(16i32);
+        this.damage.set(30i32);
+        this.defense.set(6i32);
+        this.life_max.set(100i32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 58i32) {
+        this.npc_slots.set(0.5f32);
+        this.no_gravity.set(true);
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(16i32);
+        this.damage.set(25i32);
+        this.defense.set(2i32);
+        this.life_max.set(30i32);
+        this.value.set(50.0f32);
+    } else if (this.type_.get() == 59i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(15i32);
+        this.defense.set(10i32);
+        this.life_max.set(50i32);
+        this.scale.set(1.1f32);
+        this.alpha.set(50i32);
+        this.lava_immune.set(true);
+        this.value.set(120.0f32);
+        if g.main.remix_world.get() {
+            this.damage.set(7i32);
+            this.defense.set(2i32);
+            this.life_max.set(25i32);
+            this.value.set(25.0f32);
+        }
+    } else if (this.type_.get() == 60i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(22i32);
+        this.height.set(18i32);
+        this.ai_style.set(14i32);
+        this.damage.set(35i32);
+        this.defense.set(8i32);
+        this.life_max.set(46i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(120.0f32);
+        this.scale.set(1.1f32);
+        this.lava_immune.set(true);
+    } else if (this.type_.get() == 61i32) {
+        this.width.set(36i32);
+        this.height.set(36i32);
+        this.ai_style.set(17i32);
+        this.damage.set(15i32);
+        this.defense.set(4i32);
+        this.life_max.set(40i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(60.0f32);
+    } else if (this.type_.get() == 62i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(28i32);
+        this.height.set(48i32);
+        this.ai_style.set(14i32);
+        this.damage.set(32i32);
+        this.defense.set(8i32);
+        this.life_max.set(120i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(300.0f32);
+        this.lava_immune.set(true);
+    } else if (this.type_.get() == 63i32) {
+        this.no_gravity.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(18i32);
+        this.damage.set(25i32);
+        this.defense.set(4i32);
+        this.life_max.set(34i32);
+        this.value.set(100.0f32);
+        this.alpha.set(20i32);
+    } else if (this.type_.get() == 64i32) {
+        this.no_gravity.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(18i32);
+        this.damage.set(30i32);
+        this.defense.set(6i32);
+        this.life_max.set(70i32);
+        this.value.set(100.0f32);
+        this.alpha.set(20i32);
+    } else if (this.type_.get() == 65i32) {
+        this.no_gravity.set(true);
+        this.width.set(100i32);
+        this.height.set(24i32);
+        this.ai_style.set(16i32);
+        this.damage.set(40i32);
+        this.defense.set(2i32);
+        this.life_max.set(300i32);
+        this.value.set(400.0f32);
+        this.knock_back_resist.set(0.7f32);
+    } else if (this.type_.get() == 66i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(28i32);
+        this.height.set(48i32);
+        this.ai_style.set(14i32);
+        this.damage.set(32i32);
+        this.defense.set(8i32);
+        this.life_max.set(140i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(1000.0f32);
+        this.lava_immune.set(true);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 67i32) {
+        this.width.set(28i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(10i32);
+        this.life_max.set(40i32);
+        this.value.set(60.0f32);
+    } else if (this.type_.get() == 68i32) {
+        this.width.set(80i32);
+        this.height.set(102i32);
+        this.ai_style.set(11i32);
+        this.damage.set(9999i32);
+        this.defense.set(9999i32);
+        this.life_max.set(9999i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 69i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(19i32);
+        this.damage.set(10i32);
+        this.defense.set(6i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(60.0f32);
+        this.behind_tiles.set(true);
+    } else if (this.type_.get() == 70i32) {
+        this.npc_slots.set(0.3f32);
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(20i32);
+        this.damage.set(32i32);
+        this.defense.set(100i32);
+        this.life_max.set(100i32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.dont_take_damage.set(true);
+        this.scale.set(1.5f32);
+    } else if (this.type_.get() == 71i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(36i32);
+        this.height.set(24i32);
+        this.ai_style.set(1i32);
+        this.damage.set(30i32);
+        this.defense.set(7i32);
+        this.life_max.set(150i32);
+        this.alpha.set(60i32);
+        this.value.set(150.0f32);
+        this.scale.set(1.25f32);
+        this.knock_back_resist.set(0.6f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 72i32) {
+        this.npc_slots.set(0.3f32);
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(21i32);
+        this.damage.set(24i32);
+        this.defense.set(100i32);
+        this.life_max.set(100i32);
+        this.alpha.set(100i32);
+        this.behind_tiles.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.dont_take_damage.set(true);
+        this.scale.set(1.2f32);
+    } else if (this.type_.get() == 73i32) {
+        this.scale.set(0.95f32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(6i32);
+        this.life_max.set(80i32);
+        this.knock_back_resist.set(0.7f32);
+        this.value.set(200.0f32);
+        this.rarity.set(1i32);
+    } else if (((this.type_.get() == 74i32) || (this.type_.get() == 297i32)) || (this.type_.get() == 298i32)) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(24i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.8f32);
+        if (this.type_.get() == 74i32) {
+            this.catch_item.set(2015i16);
+        }
+        if (this.type_.get() == 297i32) {
+            this.catch_item.set(2016i16);
+        }
+        if (this.type_.get() == 298i32) {
+            this.catch_item.set(2017i16);
+        }
+        this.npc_slots.set(0.4f32);
+    } else if (this.type_.get() == 75i32) {
+        this.no_gravity.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(22i32);
+        this.damage.set(55i32);
+        this.defense.set(20i32);
+        this.life_max.set(150i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(350.0f32);
+    } else if (this.type_.get() == 77i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(40i32);
+        this.defense.set(28i32);
+        this.life_max.set(260i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(400.0f32);
+    } else if (this.type_.get() == 78i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(50i32);
+        this.defense.set(16i32);
+        this.life_max.set(130i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(600.0f32);
+    } else if (this.type_.get() == 79i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(18i32);
+        this.life_max.set(180i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(700.0f32);
+    } else if (this.type_.get() == 80i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(55i32);
+        this.defense.set(18i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(700.0f32);
+    } else if (this.type_.get() == 81i32) {
+        this.width.set(40i32);
+        this.height.set(30i32);
+        this.ai_style.set(1i32);
+        this.damage.set(55i32);
+        this.defense.set(20i32);
+        this.life_max.set(170i32);
+        this.alpha.set(55i32);
+        this.value.set(400.0f32);
+        this.scale.set(1.1f32);
+    } else if (this.type_.get() == 82i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.width.set(24i32);
+        this.height.set(44i32);
+        this.ai_style.set(22i32);
+        this.damage.set(65i32);
+        this.defense.set(16i32);
+        this.life_max.set(160i32);
+        this.alpha.set(100i32);
+        this.value.set(500.0f32);
+        this.knock_back_resist.set(0.7f32);
+        if g.main.remix_world.get() {
+            if !this.is_a_bestiary_icon_dummy.get() {
+                this.scale.set((this.scale.get() * 1.2f32));
+            }
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.life_max.set(i32_f64((((this.life_max.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+        }
+    } else if (this.type_.get() == 83i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(23i32);
+        this.damage.set(80i32);
+        this.defense.set(18i32);
+        this.life_max.set(200i32);
+        this.value.set(1000.0f32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 84i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(23i32);
+        this.damage.set(80i32);
+        this.defense.set(18i32);
+        this.life_max.set(200i32);
+        this.value.set(1000.0f32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 85i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(25i32);
+        this.damage.set(80i32);
+        this.defense.set(30i32);
+        this.life_max.set(500i32);
+        this.value.set(100000.0f32);
+        this.knock_back_resist.set(0.3f32);
+        this.rarity.set(4i32);
+        if !g.main.hard_mode.get() {
+            this.damage.set(30i32);
+            this.defense.set(12i32);
+            this.life_max.set(300i32);
+            this.value.set((item::buy_price(g, 0i32, 2i32, 0i32, 0i32) as f32));
+        }
+    } else if (this.type_.get() == 86i32) {
+        this.width.set(46i32);
+        this.height.set(42i32);
+        this.ai_style.set(26i32);
+        this.damage.set(65i32);
+        this.defense.set(30i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 87i32) {
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(5.0f32);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(80i32);
+        this.defense.set(10i32);
+        this.life_max.set(4000i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(10000.0f32);
+        this.scale.set(1.0f32);
+    } else if (this.type_.get() == 88i32) {
+        this.no_tile_collide.set(true);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(40i32);
+        this.defense.set(20i32);
+        this.life_max.set(4000i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(10000.0f32);
+        this.scale.set(1.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 89i32) {
+        this.no_tile_collide.set(true);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(40i32);
+        this.defense.set(20i32);
+        this.life_max.set(4000i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(2000.0f32);
+        this.scale.set(1.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 90i32) {
+        this.no_tile_collide.set(true);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(40i32);
+        this.defense.set(20i32);
+        this.life_max.set(4000i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(10000.0f32);
+        this.scale.set(1.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 91i32) {
+        this.no_tile_collide.set(true);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(40i32);
+        this.defense.set(20i32);
+        this.life_max.set(4000i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(10000.0f32);
+        this.scale.set(1.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 92i32) {
+        this.no_tile_collide.set(true);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(40i32);
+        this.defense.set(20i32);
+        this.life_max.set(4000i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(10000.0f32);
+        this.scale.set(1.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 93i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(26i32);
+        this.height.set(20i32);
+        this.ai_style.set(14i32);
+        this.damage.set(45i32);
+        this.defense.set(16i32);
+        this.life_max.set(100i32);
+        this.knock_back_resist.set(0.75f32);
+        this.value.set(400.0f32);
+    } else if (this.type_.get() == 94i32) {
+        this.npc_slots.set(1.0f32);
+        this.width.set(44i32);
+        this.height.set(44i32);
+        this.ai_style.set(5i32);
+        this.damage.set(60i32);
+        this.defense.set(32i32);
+        this.life_max.set(230i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 95i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(45i32);
+        this.defense.set(10i32);
+        this.life_max.set(200i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.scale.set(0.9f32);
+        this.value.set(300.0f32);
+    } else if (this.type_.get() == 96i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(28i32);
+        this.defense.set(20i32);
+        this.life_max.set(200i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.scale.set(0.9f32);
+        this.value.set(300.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 97i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(26i32);
+        this.defense.set(30i32);
+        this.life_max.set(200i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.scale.set(0.9f32);
+        this.value.set(300.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 98i32) {
+        this.npc_slots.set(3.5f32);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(70i32);
+        this.defense.set(36i32);
+        this.life_max.set(500i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(700.0f32);
+    } else if (this.type_.get() == 99i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(55i32);
+        this.defense.set(40i32);
+        this.life_max.set(500i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(700.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 100i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(40i32);
+        this.defense.set(44i32);
+        this.life_max.set(500i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(700.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 101i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.behind_tiles.set(true);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(13i32);
+        this.damage.set(70i32);
+        this.defense.set(30i32);
+        this.life_max.set(320i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(600.0f32);
+    } else if (this.type_.get() == 102i32) {
+        this.npc_slots.set(0.5f32);
+        this.no_gravity.set(true);
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(16i32);
+        this.damage.set(80i32);
+        this.defense.set(22i32);
+        this.life_max.set(90i32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 103i32) {
+        this.no_gravity.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(18i32);
+        this.damage.set(80i32);
+        this.defense.set(30i32);
+        this.life_max.set(120i32);
+        this.value.set(800.0f32);
+        this.alpha.set(20i32);
+    } else if (this.type_.get() == 104i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(38i32);
+        this.life_max.set(350i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 105i32) {
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(34i32);
+        this.ai_style.set(0i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 106i32) {
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(0i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 107i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 108i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 109i32) {
+        this.width.set(34i32);
+        this.height.set(78i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(25i32);
+        this.life_max.set(800i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(10000.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 110i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(45i32);
+        this.defense.set(14i32);
+        this.life_max.set(210i32);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(400.0f32);
+    } else if (this.type_.get() == 112i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(9i32);
+        this.damage.set(65i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.scale.set(0.9f32);
+        this.alpha.set(80i32);
+    } else if (this.type_.get() == 113i32) {
+        this.npc_slots.set(10.0f32);
+        this.width.set(100i32);
+        this.height.set(100i32);
+        this.ai_style.set(27i32);
+        this.damage.set(50i32);
+        this.defense.set(12i32);
+        this.life_max.set(8000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.behind_tiles.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.scale.set(1.2f32);
+        this.boss.set(true);
+        this.value.set(80000.0f32);
+    } else if (this.type_.get() == 114i32) {
+        this.width.set(100i32);
+        this.height.set(100i32);
+        this.ai_style.set(28i32);
+        this.damage.set(50i32);
+        this.defense.set(0i32);
+        this.life_max.set(8000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.behind_tiles.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.scale.set(1.2f32);
+        this.value.set(80000.0f32);
+    } else if (this.type_.get() == 115i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(29i32);
+        this.damage.set(30i32);
+        this.defense.set(10i32);
+        this.life_max.set(240i32);
+        this.no_gravity.set(true);
+        this.behind_tiles.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(1.1f32);
+    } else if (this.type_.get() == 116i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(30i32);
+        this.defense.set(6i32);
+        this.life_max.set(80i32);
+        this.knock_back_resist.set(0.8f32);
+    } else if (this.type_.get() == 117i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(26i32);
+        this.defense.set(2i32);
+        this.life_max.set(60i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+    } else if (this.type_.get() == 118i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(22i32);
+        this.defense.set(6i32);
+        this.life_max.set(60i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+    } else if (this.type_.get() == 119i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(18i32);
+        this.defense.set(10i32);
+        this.life_max.set(60i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+    } else if (this.type_.get() == 120i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(40i32);
+        this.defense.set(30i32);
+        this.life_max.set(370i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(600.0f32);
+    } else if (this.type_.get() == 121i32) {
+        this.width.set(40i32);
+        this.height.set(30i32);
+        this.ai_style.set(14i32);
+        this.damage.set(45i32);
+        this.defense.set(20i32);
+        this.life_max.set(60i32);
+        this.alpha.set(55i32);
+        this.knock_back_resist.set(0.8f32);
+        this.scale.set(1.1f32);
+    } else if (this.type_.get() == 122i32) {
+        this.no_gravity.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(22i32);
+        this.damage.set(60i32);
+        this.defense.set(22i32);
+        this.life_max.set(220i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(600.0f32);
+    } else if (this.type_.get() == 123i32) {
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(34i32);
+        this.ai_style.set(0i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.scale.set(0.9f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 124i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 125i32) {
+        this.width.set(100i32);
+        this.height.set(110i32);
+        this.ai_style.set(30i32);
+        this.defense.set(10i32);
+        this.damage.set(45i32);
+        this.life_max.set(20000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.boss.set(true);
+        this.value.set(120000.0f32);
+        this.npc_slots.set(5.0f32);
+    } else if (this.type_.get() == 126i32) {
+        this.width.set(100i32);
+        this.height.set(110i32);
+        this.ai_style.set(31i32);
+        this.defense.set(10i32);
+        this.damage.set(50i32);
+        this.life_max.set(23000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.boss.set(true);
+        this.value.set(120000.0f32);
+        this.npc_slots.set(5.0f32);
+    } else if (this.type_.get() == 127i32) {
+        this.width.set(80i32);
+        this.height.set(102i32);
+        this.ai_style.set(32i32);
+        this.damage.set(47i32);
+        this.defense.set(24i32);
+        this.life_max.set(28000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.value.set(120000.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.boss.set(true);
+        this.npc_slots.set(6.0f32);
+    } else if (this.type_.get() == 128i32) {
+        this.width.set(52i32);
+        this.height.set(52i32);
+        this.ai_style.set(35i32);
+        this.damage.set(30i32);
+        this.defense.set(23i32);
+        this.life_max.set(7000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 129i32) {
+        this.width.set(52i32);
+        this.height.set(52i32);
+        this.ai_style.set(33i32);
+        this.damage.set(56i32);
+        this.defense.set(38i32);
+        this.life_max.set(9000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 130i32) {
+        this.width.set(52i32);
+        this.height.set(52i32);
+        this.ai_style.set(34i32);
+        this.damage.set(52i32);
+        this.defense.set(34i32);
+        this.life_max.set(9000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 131i32) {
+        this.width.set(52i32);
+        this.height.set(52i32);
+        this.ai_style.set(36i32);
+        this.damage.set(29i32);
+        this.defense.set(20i32);
+        this.life_max.set(6000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 132i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(15i32);
+        this.defense.set(5i32);
+        this.life_max.set(40i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(65.0f32);
+    } else if (this.type_.get() == 133i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(40i32);
+        this.defense.set(20i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 134i32) {
+        this.npc_slots.set(5.0f32);
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(37i32);
+        this.defense.set(0i32);
+        this.damage.set(70i32);
+        this.life_max.set(80000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(120000.0f32);
+        this.scale.set(1.25f32);
+        this.boss.set(true);
+        this.net_always.set(true);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 135i32) {
+        this.npc_slots.set(5.0f32);
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(37i32);
+        this.damage.set(55i32);
+        this.defense.set(30i32);
+        this.life_max.set(80000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.net_always.set(true);
+        this.scale.set(1.25f32);
+        this.dont_count_me.set(true);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 136i32) {
+        this.npc_slots.set(5.0f32);
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(37i32);
+        this.damage.set(40i32);
+        this.defense.set(35i32);
+        this.life_max.set(80000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.scale.set(1.25f32);
+        this.net_always.set(true);
+        this.dont_count_me.set(true);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 139i32) {
+        this.npc_slots.set(1.0f32);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(5i32);
+        this.damage.set(50i32);
+        this.defense.set(20i32);
+        this.life_max.set(200i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.8f32);
+        this.no_tile_collide.set(true);
+    } else if (this.type_.get() == 137i32) {
+        this.width.set(26i32);
+        this.height.set(20i32);
+        this.ai_style.set(14i32);
+        this.damage.set(75i32);
+        this.defense.set(30i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.75f32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 138i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(70i32);
+        this.defense.set(30i32);
+        this.life_max.set(180i32);
+        this.alpha.set(100i32);
+        this.value.set(400.0f32);
+        this.knock_back_resist.set(0.85f32);
+        this.scale.set(1.05f32);
+    } else if (this.type_.get() == 140i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(55i32);
+        this.defense.set(28i32);
+        this.life_max.set(260i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(400.0f32);
+    } else if (this.type_.get() == 141i32) {
+        this.width.set(34i32);
+        this.height.set(28i32);
+        this.ai_style.set(1i32);
+        this.damage.set(50i32);
+        this.defense.set(18i32);
+        this.life_max.set(150i32);
+        this.alpha.set(55i32);
+        this.value.set(400.0f32);
+        this.scale.set(1.1f32);
+        this.knock_back_resist.set(0.8f32);
+    } else if (this.type_.get() == 142i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 143i32) {
+        this.width.set(26i32);
+        this.height.set(40i32);
+        this.ai_style.set(38i32);
+        this.damage.set(50i32);
+        this.defense.set(20i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(400.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 144i32) {
+        this.width.set(26i32);
+        this.height.set(40i32);
+        this.ai_style.set(38i32);
+        this.damage.set(65i32);
+        this.defense.set(26i32);
+        this.life_max.set(240i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(400.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 145i32) {
+        this.width.set(26i32);
+        this.height.set(40i32);
+        this.ai_style.set(38i32);
+        this.damage.set(55i32);
+        this.defense.set(22i32);
+        this.life_max.set(220i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(400.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 147i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(8i32);
+        this.defense.set(4i32);
+        this.life_max.set(30i32);
+        this.alpha.set(50i32);
+        this.value.set(50.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 148i32) {
+        this.width.set(16i32);
+        this.height.set(34i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2205i16);
+    } else if (this.type_.get() == 149i32) {
+        this.width.set(16i32);
+        this.height.set(34i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2205i16);
+    } else if (this.type_.get() == 150i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(14i32);
+        this.damage.set(18i32);
+        this.defense.set(6i32);
+        this.life_max.set(30i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(250.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 151i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(14i32);
+        this.damage.set(50i32);
+        this.defense.set(16i32);
+        this.life_max.set(160i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(400.0f32);
+        this.scale.set(1.15f32);
+        this.lava_immune.set(true);
+    } else if (this.type_.get() == 152i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(38i32);
+        this.height.set(34i32);
+        this.ai_style.set(14i32);
+        this.damage.set(80i32);
+        this.defense.set(24i32);
+        this.life_max.set(220i32);
+        this.knock_back_resist.set(0.65f32);
+        this.value.set(400.0f32);
+    } else if (this.type_.get() == 153i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(46i32);
+        this.height.set(32i32);
+        this.ai_style.set(39i32);
+        this.damage.set(80i32);
+        this.defense.set(30i32);
+        this.life_max.set(470i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(500.0f32);
+        this.no_gravity.set(false);
+    } else if (this.type_.get() == 154i32) {
+        this.npc_slots.set(1.5f32);
+        this.width.set(46i32);
+        this.height.set(32i32);
+        this.ai_style.set(39i32);
+        this.damage.set(55i32);
+        this.defense.set(28i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(450.0f32);
+        this.no_gravity.set(false);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 155i32) {
+        this.width.set(46i32);
+        this.height.set(30i32);
+        this.ai_style.set(26i32);
+        this.damage.set(65i32);
+        this.defense.set(30i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 156i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(28i32);
+        this.height.set(48i32);
+        this.ai_style.set(14i32);
+        this.damage.set(50i32);
+        this.defense.set(40i32);
+        this.life_max.set(600i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(1200.0f32);
+        this.lava_immune.set(true);
+    } else if (this.type_.get() == 157i32) {
+        this.npc_slots.set(0.5f32);
+        this.no_gravity.set(true);
+        this.width.set(74i32);
+        this.height.set(20i32);
+        this.ai_style.set(16i32);
+        this.damage.set(75i32);
+        this.defense.set(30i32);
+        this.life_max.set(200i32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 160i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 161i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(16i32);
+        this.defense.set(8i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(80.0f32);
+    } else if (this.type_.get() == 163i32) {
+        this.width.set(50i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(90i32);
+        this.defense.set(40i32);
+        this.life_max.set(350i32);
+        this.knock_back_resist.set(0.25f32);
+        this.value.set(500.0f32);
+        this.npc_slots.set(0.5f32);
+    } else if (this.type_.get() == 238i32) {
+        this.no_gravity.set(true);
+        this.width.set(36i32);
+        this.height.set(36i32);
+        this.ai_style.set(40i32);
+        this.damage.set(100i32);
+        this.defense.set(40i32);
+        this.life_max.set(350i32);
+        this.knock_back_resist.set(0.25f32);
+        this.value.set(500.0f32);
+        this.npc_slots.set(0.5f32);
+    } else if (this.type_.get() == 164i32) {
+        this.width.set(50i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(30i32);
+        this.defense.set(10i32);
+        this.life_max.set(80i32);
+        this.knock_back_resist.set(0.25f32);
+        this.value.set(100.0f32);
+        this.npc_slots.set(0.5f32);
+    } else if (this.type_.get() == 165i32) {
+        this.no_gravity.set(true);
+        this.width.set(36i32);
+        this.height.set(36i32);
+        this.ai_style.set(40i32);
+        this.damage.set(30i32);
+        this.defense.set(10i32);
+        this.life_max.set(80i32);
+        this.knock_back_resist.set(0.25f32);
+        this.value.set(100.0f32);
+        this.npc_slots.set(0.5f32);
+    } else if (this.type_.get() == 167i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(24i32);
+        this.defense.set(10i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(200.0f32);
+    } else if (this.type_.get() == 168i32) {
+        this.width.set(16i32);
+        this.height.set(34i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(4i32);
+        this.life_max.set(70i32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 169i32) {
+        this.no_gravity.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(22i32);
+        this.damage.set(55i32);
+        this.defense.set(20i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(1500.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 170i32) {
+        this.width.set(44i32);
+        this.height.set(36i32);
+        this.ai_style.set(2i32);
+        this.damage.set(70i32);
+        this.defense.set(16i32);
+        this.life_max.set(210i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(2000.0f32);
+    } else if (this.type_.get() == 171i32) {
+        this.width.set(44i32);
+        this.height.set(36i32);
+        this.ai_style.set(2i32);
+        this.damage.set(70i32);
+        this.defense.set(16i32);
+        this.life_max.set(210i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(2000.0f32);
+    } else if (this.type_.get() == 172i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(200i32);
+        this.defense.set(30i32);
+        this.life_max.set(600i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(5000.0f32);
+        this.rarity.set(4i32);
+    } else if (this.type_.get() == 173i32) {
+        this.npc_slots.set(1.0f32);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(5i32);
+        this.damage.set(22i32);
+        this.defense.set(8i32);
+        this.life_max.set(40i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(90.0f32);
+        if g.main.remix_world.get() {
+            if !this.is_a_bestiary_icon_dummy.get() {
+                this.scale.set((this.scale.get() * 1.3f32));
+            }
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.life_max.set(i32_f64((((this.life_max.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+        }
+    } else if (this.type_.get() == 174i32) {
+        this.npc_slots.set(1.0f32);
+        this.width.set(52i32);
+        this.height.set(26i32);
+        this.ai_style.set(41i32);
+        this.damage.set(65i32);
+        this.defense.set(26i32);
+        this.life_max.set(220i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(450.0f32);
+    } else if (this.type_.get() == 175i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(13i32);
+        this.damage.set(100i32);
+        this.defense.set(30i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.25f32);
+        this.value.set(650.0f32);
+    } else if (this.type_.get() == 176i32) {
+        this.width.set(34i32);
+        this.height.set(32i32);
+        this.ai_style.set(5i32);
+        this.damage.set(70i32);
+        this.defense.set(22i32);
+        this.life_max.set(220i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(600.0f32);
+        this.no_gravity.set(true);
+        this.npc_slots.set(1.5f32);
+    } else if (this.type_.get() == 177i32) {
+        this.npc_slots.set(1.0f32);
+        this.width.set(58i32);
+        this.height.set(44i32);
+        this.ai_style.set(41i32);
+        this.damage.set(80i32);
+        this.defense.set(26i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 178i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 179i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(23i32);
+        this.damage.set(80i32);
+        this.defense.set(18i32);
+        this.life_max.set(200i32);
+        this.value.set(1000.0f32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 180i32) {
+        this.width.set(44i32);
+        this.height.set(36i32);
+        this.ai_style.set(2i32);
+        this.damage.set(70i32);
+        this.defense.set(16i32);
+        this.life_max.set(210i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(2000.0f32);
+    } else if (this.type_.get() == 181i32) {
+        this.width.set(18i32);
+        this.height.set(44i32);
+        this.ai_style.set(3i32);
+        this.damage.set(25i32);
+        this.defense.set(10i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(200.0f32);
+        if g.main.remix_world.get() {
+            if !this.is_a_bestiary_icon_dummy.get() {
+                this.scale.set((this.scale.get() * 1.1f32));
+            }
+            this.damage.set(i32_f64(((((this.damage.get() as f32) * this.scale.get()) as f64) * 1.2f64)));
+            this.defense.set(i32_f64(((((this.defense.get() as f32) * this.scale.get()) as f64) * 1.2f64)));
+            this.life_max.set(i32_f64(((((this.life_max.get() as f32) * this.scale.get()) as f64) * 1.2f64)));
+            this.value.set((i32_f64((((this.value.get() * this.scale.get()) as f64) * 1.2f64)) as f32));
+        }
+    } else if (this.type_.get() == 182i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.width.set(24i32);
+        this.height.set(62i32);
+        this.ai_style.set(22i32);
+        this.damage.set(65i32);
+        this.defense.set(18i32);
+        this.life_max.set(240i32);
+        this.alpha.set(100i32);
+        this.value.set(500.0f32);
+        this.knock_back_resist.set(0.7f32);
+    } else if (this.type_.get() == 183i32) {
+        this.width.set(40i32);
+        this.height.set(30i32);
+        this.ai_style.set(1i32);
+        this.damage.set(60i32);
+        this.defense.set(26i32);
+        this.life_max.set(200i32);
+        this.alpha.set(55i32);
+        this.value.set(400.0f32);
+        this.scale.set(1.1f32);
+    } else if (this.type_.get() == 184i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(12i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.scale.set(1.1f32);
+        this.alpha.set(50i32);
+        this.value.set(200.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 185i32) {
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(3i32);
+        this.damage.set(26i32);
+        this.defense.set(12i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(1.1f32);
+        this.value.set(200.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 186i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(16i32);
+        this.defense.set(8i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(65.0f32);
+    } else if (this.type_.get() == 187i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(13i32);
+        this.defense.set(6i32);
+        this.life_max.set(40i32);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(55.0f32);
+    } else if (this.type_.get() == 188i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(13i32);
+        this.defense.set(8i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(80.0f32);
+    } else if (this.type_.get() == 189i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(16i32);
+        this.defense.set(4i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(70.0f32);
+    } else if (this.type_.get() == 190i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(18i32);
+        this.defense.set(4i32);
+        this.life_max.set(65i32);
+        this.knock_back_resist.set(0.7f32);
+        this.value.set(75.0f32);
+    } else if (this.type_.get() == 191i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(16i32);
+        this.defense.set(2i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.85f32);
+        this.value.set(75.0f32);
+    } else if (this.type_.get() == 192i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(18i32);
+        this.defense.set(2i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(75.0f32);
+    } else if (this.type_.get() == 193i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(20i32);
+        this.defense.set(0i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(75.0f32);
+    } else if (this.type_.get() == 194i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(14i32);
+        this.defense.set(4i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(75.0f32);
+    } else if (this.type_.get() == 195i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(42i32);
+        this.damage.set(10i32);
+        this.defense.set(30i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.rarity.set(2i32);
+        this.value.set((item::buy_price(g, 0i32, 2i32, 0i32, 0i32) as f32));
+    } else if (this.type_.get() == 196i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(35i32);
+        this.defense.set(16i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set((item::buy_price(g, 0i32, 2i32, 0i32, 0i32) as f32));
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 197i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(50i32);
+        this.defense.set(28i32);
+        this.life_max.set(280i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 198i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(38i32);
+        this.defense.set(20i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(650.0f32);
+    } else if (this.type_.get() == 199i32) {
+        this.width.set(42i32);
+        this.height.set(30i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(30i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(650.0f32);
+    } else if (this.type_.get() == 200i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(12i32);
+        this.defense.set(4i32);
+        this.life_max.set(38i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(65.0f32);
+    } else if (this.type_.get() == 201i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(12i32);
+        this.life_max.set(55i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 202i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(18i32);
+        this.defense.set(8i32);
+        this.life_max.set(65i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(120.0f32);
+    } else if (this.type_.get() == 203i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(22i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(110.0f32);
+    } else if (this.type_.get() == 204i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(28i32);
+        this.defense.set(8i32);
+        this.life_max.set(65i32);
+        this.scale.set(1.15f32);
+        this.alpha.set(50i32);
+        this.value.set(300.0f32);
+    } else if (this.type_.get() == 205i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(5i32);
+        this.damage.set(70i32);
+        this.defense.set(28i32);
+        this.life_max.set(1000i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(600.0f32);
+        this.no_gravity.set(true);
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 206i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(30i32);
+        this.life_max.set(280i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(500.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 207i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 208i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 209i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.life_max.set(500i32);
+        this.defense.set(30i32);
+        this.knock_back_resist.set(0.25f32);
+    } else if (this.type_.get() == 210i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(5i32);
+        this.damage.set(20i32);
+        this.defense.set(5i32);
+        this.life_max.set(20i32);
+        this.knock_back_resist.set(0.5f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 211i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(5i32);
+        this.damage.set(15i32);
+        this.defense.set(2i32);
+        this.life_max.set(10i32);
+        this.knock_back_resist.set(0.5f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 212i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(35i32);
+        this.defense.set(17i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(700.0f32);
+    } else if (this.type_.get() == 213i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(50i32);
+        this.defense.set(22i32);
+        this.life_max.set(450i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 214i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(30i32);
+        this.defense.set(14i32);
+        this.life_max.set(225i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 215i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(35i32);
+        this.defense.set(20i32);
+        this.life_max.set(350i32);
+        this.knock_back_resist.set(0.35f32);
+        this.value.set(1500.0f32);
+    } else if (this.type_.get() == 216i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(30i32);
+        this.life_max.set(3000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(50000.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 217i32) {
+        this.width.set(28i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(10i32);
+        this.life_max.set(40i32);
+        this.value.set(60.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 218i32) {
+        this.width.set(28i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(10i32);
+        this.life_max.set(40i32);
+        this.value.set(60.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 219i32) {
+        this.width.set(28i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(10i32);
+        this.life_max.set(40i32);
+        this.value.set(60.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 220i32) {
+        this.width.set(28i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(10i32);
+        this.life_max.set(40i32);
+        this.value.set(60.0f32);
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 221i32) {
+        this.no_gravity.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(18i32);
+        this.damage.set(20i32);
+        this.defense.set(2i32);
+        this.life_max.set(30i32);
+        this.value.set(100.0f32);
+        this.alpha.set(20i32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 222i32) {
+        this.width.set(66i32);
+        this.height.set(66i32);
+        this.ai_style.set(43i32);
+        this.damage.set(30i32);
+        this.defense.set(8i32);
+        this.life_max.set(3400i32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.boss.set(true);
+        this.value.set(50000.0f32);
+        this.npc_slots.set(7.0f32);
+    } else if (this.type_.get() == 223i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(16i32);
+        this.defense.set(8i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(70.0f32);
+    } else if (this.type_.get() == 224i32) {
+        this.width.set(32i32);
+        this.height.set(18i32);
+        this.ai_style.set(44i32);
+        this.damage.set(9i32);
+        this.defense.set(4i32);
+        this.life_max.set(20i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(300.0f32);
+    }
+    if (this.type_.get() == 225i32) {
+        this.width.set(38i32);
+        this.height.set(26i32);
+        this.ai_style.set(1i32);
+        this.damage.set(10i32);
+        this.defense.set(5i32);
+        this.life_max.set(35i32);
+        this.knock_back_resist.set(0.75f32);
+        this.value.set(200.0f32);
+    } else if (this.type_.get() == 226i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(34i32);
+        this.height.set(50i32);
+        this.ai_style.set(14i32);
+        this.damage.set(85i32);
+        this.defense.set(28i32);
+        this.life_max.set(260i32);
+        this.knock_back_resist.set(0.65f32);
+        this.value.set(400.0f32);
+    } else if (this.type_.get() == 227i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 228i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 229i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 230i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(261i16);
+    } else if (this.type_.get() == 231i32) {
+        this.width.set(34i32);
+        this.height.set(32i32);
+        this.ai_style.set(5i32);
+        this.damage.set(22i32);
+        this.defense.set(16i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(200.0f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 232i32) {
+        this.width.set(34i32);
+        this.height.set(32i32);
+        this.ai_style.set(5i32);
+        this.damage.set(28i32);
+        this.defense.set(12i32);
+        this.life_max.set(42i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(200.0f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 233i32) {
+        this.width.set(34i32);
+        this.height.set(32i32);
+        this.ai_style.set(5i32);
+        this.damage.set(30i32);
+        this.defense.set(14i32);
+        this.life_max.set(38i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(200.0f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 234i32) {
+        this.width.set(34i32);
+        this.height.set(32i32);
+        this.ai_style.set(5i32);
+        this.damage.set(32i32);
+        this.defense.set(6i32);
+        this.life_max.set(42i32);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(200.0f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 235i32) {
+        this.width.set(34i32);
+        this.height.set(32i32);
+        this.ai_style.set(5i32);
+        this.damage.set(34i32);
+        this.defense.set(4i32);
+        this.life_max.set(38i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(200.0f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 236i32) {
+        this.width.set(50i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(100i32);
+        this.defense.set(28i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.25f32);
+        this.value.set(1000.0f32);
+        this.npc_slots.set(0.75f32);
+    } else if (this.type_.get() == 237i32) {
+        this.no_gravity.set(true);
+        this.width.set(36i32);
+        this.height.set(36i32);
+        this.ai_style.set(40i32);
+        this.damage.set(100i32);
+        this.defense.set(28i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.25f32);
+        this.value.set(1000.0f32);
+        this.npc_slots.set(0.75f32);
+    } else if (this.type_.get() == 239i32) {
+        this.width.set(50i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(30i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 240i32) {
+        this.no_gravity.set(true);
+        this.width.set(36i32);
+        this.height.set(36i32);
+        this.ai_style.set(40i32);
+        this.damage.set(30i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 241i32) {
+        this.npc_slots.set(0.5f32);
+        this.no_gravity.set(true);
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(16i32);
+        this.damage.set(50i32);
+        this.defense.set(20i32);
+        this.life_max.set(150i32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 242i32) {
+        this.no_gravity.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(18i32);
+        this.damage.set(75i32);
+        this.defense.set(20i32);
+        this.life_max.set(150i32);
+        this.value.set(800.0f32);
+        this.alpha.set(20i32);
+    } else if (this.type_.get() == 243i32) {
+        this.width.set(30i32);
+        this.height.set(114i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(32i32);
+        this.life_max.set(4000i32);
+        this.knock_back_resist.set(0.05f32);
+        this.value.set((item::buy_price(g, 0i32, 1i32, 50i32, 0i32) as f32));
+        this.cold_damage.set(true);
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 244i32) {
+        this.width.set(60i32);
+        this.height.set(42i32);
+        this.ai_style.set(1i32);
+        this.damage.set(85i32);
+        this.defense.set(26i32);
+        this.life_max.set(400i32);
+        this.alpha.set(175i32);
+        this.value.set((item::buy_price(g, 0i32, 0i32, 20i32, 0i32) as f32));
+        this.knock_back_resist.set(0.3f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 245i32) {
+        this.width.set(140i32);
+        this.height.set(140i32);
+        this.ai_style.set(45i32);
+        this.damage.set(72i32);
+        this.defense.set(26i32);
+        this.life_max.set(15000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set((item::buy_price(g, 0i32, 15i32, 0i32, 0i32) as f32));
+        this.alpha.set(255i32);
+        this.boss.set(true);
+        this.npc_slots.set(5.0f32);
+    } else if (this.type_.get() == 246i32) {
+        this.no_gravity.set(true);
+        this.width.set(70i32);
+        this.height.set(70i32);
+        this.ai_style.set(46i32);
+        this.damage.set(64i32);
+        this.defense.set(20i32);
+        this.life_max.set(25000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.alpha.set(255i32);
+    } else if ((this.type_.get() == 247i32) || (this.type_.get() == 248i32)) {
+        this.no_gravity.set(true);
+        this.width.set(40i32);
+        this.height.set(30i32);
+        this.ai_style.set(47i32);
+        this.damage.set(59i32);
+        this.defense.set(28i32);
+        this.life_max.set(10000i32);
+        this.alpha.set(255i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 249i32) {
+        this.no_gravity.set(true);
+        this.width.set(70i32);
+        this.height.set(70i32);
+        this.ai_style.set(48i32);
+        this.damage.set(80i32);
+        this.defense.set(32i32);
+        this.life_max.set(16000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.dont_take_damage.set(true);
+    } else if (this.type_.get() == 250i32) {
+        this.width.set(34i32);
+        this.height.set(26i32);
+        this.ai_style.set(49i32);
+        this.damage.set(50i32);
+        this.defense.set(24i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(300.0f32);
+    } else if (this.type_.get() == 251i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(50i32);
+        this.defense.set(30i32);
+        this.life_max.set(1000i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set((item::buy_price(g, 0i32, 0i32, 50i32, 0i32) as f32));
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 252i32) {
+        this.no_gravity.set(true);
+        this.npc_slots.set(0.5f32);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(5i32);
+        this.damage.set(80i32);
+        this.defense.set(12i32);
+        this.life_max.set(100i32);
+        this.knock_back_resist.set(0.7f32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 254i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(40i32);
+        this.defense.set(10i32);
+        this.life_max.set(180i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 255i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(38i32);
+        this.defense.set(16i32);
+        this.life_max.set(220i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(1200.0f32);
+    } else if (this.type_.get() == 256i32) {
+        this.no_gravity.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(18i32);
+        this.damage.set(90i32);
+        this.defense.set(20i32);
+        this.life_max.set(140i32);
+        this.value.set(1200.0f32);
+        this.alpha.set(20i32);
+        this.npc_slots.set(0.3f32);
+    } else if (this.type_.get() == 257i32) {
+        this.width.set(44i32);
+        this.height.set(34i32);
+        this.ai_style.set(3i32);
+        this.damage.set(38i32);
+        this.defense.set(24i32);
+        this.life_max.set(230i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(1300.0f32);
+        this.npc_slots.set(0.3f32);
+    } else if (this.type_.get() == 258i32) {
+        this.width.set(30i32);
+        this.height.set(24i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(16i32);
+        this.life_max.set(220i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(1500.0f32);
+        this.npc_slots.set(0.3f32);
+    } else if (this.type_.get() == 259i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(13i32);
+        this.damage.set(24i32);
+        this.defense.set(4i32);
+        this.life_max.set(90i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(350.0f32);
+        this.npc_slots.set(0.3f32);
+    } else if (this.type_.get() == 260i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.width.set(36i32);
+        this.height.set(36i32);
+        this.ai_style.set(13i32);
+        this.damage.set(70i32);
+        this.defense.set(20i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(1250.0f32);
+        this.npc_slots.set(0.3f32);
+    } else if (this.type_.get() == 261i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(50i32);
+        this.damage.set(80i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 262i32) {
+        this.no_tile_collide.set(true);
+        this.width.set(86i32);
+        this.height.set(86i32);
+        this.ai_style.set(51i32);
+        this.damage.set(50i32);
+        this.defense.set(14i32);
+        this.life_max.set(30000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set((item::buy_price(g, 0i32, 15i32, 0i32, 0i32) as f32));
+        this.no_gravity.set(true);
+        this.boss.set(true);
+        this.npc_slots.set(16.0f32);
+    } else if (this.type_.get() == 263i32) {
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(52i32);
+        this.damage.set(60i32);
+        this.defense.set(24i32);
+        this.life_max.set(4000i32);
+        this.dont_take_damage.set(true);
+    } else if (this.type_.get() == 264i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(53i32);
+        this.damage.set(60i32);
+        this.defense.set(20i32);
+        this.life_max.set(1000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+    } else if (this.type_.get() == 265i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(50i32);
+        this.damage.set(70i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 266i32) {
+        this.dont_take_damage.set(true);
+        this.width.set(160i32);
+        this.height.set(110i32);
+        this.ai_style.set(54i32);
+        this.damage.set(30i32);
+        this.defense.set(14i32);
+        this.life_max.set(1250i32);
+        this.knock_back_resist.set(0.45f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.boss.set(true);
+        this.value.set(50000.0f32);
+        this.npc_slots.set(6.0f32);
+    } else if (this.type_.get() == 267i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(55i32);
+        this.damage.set(20i32);
+        this.defense.set(10i32);
+        this.life_max.set(100i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.8f32);
+    } else if (this.type_.get() == 268i32) {
+        this.no_gravity.set(true);
+        this.width.set(28i32);
+        this.height.set(56i32);
+        this.ai_style.set(22i32);
+        this.damage.set(55i32);
+        this.defense.set(20i32);
+        this.life_max.set(340i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(450.0f32);
+    } else if (this.type_.get() == 269i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(34i32);
+        this.life_max.set(550i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 270i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(55i32);
+        this.defense.set(50i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 271i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(40i32);
+        this.life_max.set(450i32);
+        this.knock_back_resist.set(0.25f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 272i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(75i32);
+        this.defense.set(28i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.35f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 273i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(45i32);
+        this.defense.set(50i32);
+        this.life_max.set(500i32);
+        this.knock_back_resist.set(0.15f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 274i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(65i32);
+        this.defense.set(34i32);
+        this.life_max.set(350i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 275i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(45i32);
+        this.defense.set(50i32);
+        this.life_max.set(550i32);
+        this.knock_back_resist.set(0.15f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 276i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(85i32);
+        this.defense.set(54i32);
+        this.life_max.set(500i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 277i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(32i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 278i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(65i32);
+        this.defense.set(48i32);
+        this.life_max.set(450i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 279i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(40i32);
+        this.defense.set(54i32);
+        this.life_max.set(500i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 280i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(75i32);
+        this.defense.set(34i32);
+        this.life_max.set(500i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 281i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(40i32);
+        this.defense.set(20i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(1500.0f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 282i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(35i32);
+        this.defense.set(28i32);
+        this.life_max.set(450i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(1500.0f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 283i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(50i32);
+        this.defense.set(18i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(1500.0f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 284i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(35i32);
+        this.defense.set(24i32);
+        this.life_max.set(450i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(1500.0f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 285i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(50i32);
+        this.defense.set(12i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.7f32);
+        this.value.set(1500.0f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 286i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(60i32);
+        this.defense.set(10i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.65f32);
+        this.value.set(1500.0f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 287i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(90i32);
+        this.defense.set(42i32);
+        this.life_max.set(1000i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(2000.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 288i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(56i32);
+        this.damage.set(70i32);
+        this.defense.set(30i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(500.0f32);
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 289i32) {
+        this.width.set(44i32);
+        this.height.set(44i32);
+        this.ai_style.set(10i32);
+        this.damage.set(60i32);
+        this.defense.set(20i32);
+        this.life_max.set(400i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.value.set(150.0f32);
+        this.knock_back_resist.set(0.2f32);
+        this.npc_slots.set(0.75f32);
+    } else if (this.type_.get() == 290i32) {
+        this.width.set(34i32);
+        this.height.set(62i32);
+        this.ai_style.set(3i32);
+        this.damage.set(100i32);
+        this.defense.set(50i32);
+        this.life_max.set(5000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(50000.0f32);
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 291i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(28i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 292i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(28i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 293i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(28i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 294i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(34i32);
+        this.defense.set(6i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(0.9f32);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 295i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(28i32);
+        this.defense.set(12i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(0.7f32);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 296i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(24i32);
+        this.defense.set(14i32);
+        this.life_max.set(120i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 299i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2018i16);
+    } else if (this.type_.get() == 300i32) {
+        this.width.set(14i32);
+        this.height.set(12i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.catch_item.set(2003i16);
+    } else if (this.type_.get() == 301i32) {
+        this.width.set(36i32);
+        this.height.set(26i32);
+        this.ai_style.set(17i32);
+        this.damage.set(12i32);
+        this.defense.set(2i32);
+        this.life_max.set(35i32);
+        this.knock_back_resist.set(0.85f32);
+        this.value.set(50.0f32);
+    }
+    if (this.type_.get() == 302i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(7i32);
+        this.defense.set(2i32);
+        this.life_max.set(25i32);
+        this.value.set(25.0f32);
+    } else if (this.type_.get() == 304i32) {
+        this.width.set(34i32);
+        this.height.set(28i32);
+        this.ai_style.set(1i32);
+        this.damage.set(80i32);
+        this.defense.set(20i32);
+        this.life_max.set(175i32);
+        this.value.set(500.0f32);
+        this.scale.set(1.1f32);
+        this.knock_back_resist.set(0.5f32);
+        this.npc_slots.set(0.3f32);
+    } else if ((this.type_.get() >= 305i32) && (this.type_.get() <= 314i32)) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.value.set(1200.0f32);
+        this.npc_slots.set(0.5f32);
+        if ((this.type_.get() == 305i32) || (this.type_.get() == 310i32)) {
+            this.damage.set(60i32);
+            this.defense.set(18i32);
+            this.life_max.set(500i32);
+            this.knock_back_resist.set(0.4f32);
+        } else if ((this.type_.get() == 306i32) || (this.type_.get() == 311i32)) {
+            this.damage.set(52i32);
+            this.defense.set(14i32);
+            this.life_max.set(400i32);
+            this.knock_back_resist.set(0.2f32);
+            this.scale.set(1.05f32);
+        } else if ((this.type_.get() == 307i32) || (this.type_.get() == 312i32)) {
+            this.damage.set(78i32);
+            this.defense.set(16i32);
+            this.life_max.set(600i32);
+            this.knock_back_resist.set(0.25f32);
+            this.scale.set(0.9f32);
+        } else if ((this.type_.get() == 308i32) || (this.type_.get() == 313i32)) {
+            this.damage.set(66i32);
+            this.defense.set(14i32);
+            this.life_max.set(650i32);
+            this.knock_back_resist.set(0.35f32);
+            this.scale.set(0.95f32);
+        } else if ((this.type_.get() == 309i32) || (this.type_.get() == 314i32)) {
+            this.damage.set(52i32);
+            this.defense.set(26i32);
+            this.life_max.set(450i32);
+            this.knock_back_resist.set(0.5f32);
+            this.scale.set(1.1f32);
+        }
+    } else if (this.type_.get() == 315i32) {
+        this.width.set(74i32);
+        this.height.set(70i32);
+        this.ai_style.set(26i32);
+        this.damage.set(130i32);
+        this.defense.set(40i32);
+        this.life_max.set(5000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(10000.0f32);
+    } else if (this.type_.get() == 316i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.width.set(24i32);
+        this.height.set(44i32);
+        this.ai_style.set(22i32);
+        this.damage.set(15i32);
+        this.defense.set(4i32);
+        this.life_max.set(50i32);
+        this.alpha.set(100i32);
+        this.value.set(90.0f32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 317i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(16i32);
+        this.defense.set(6i32);
+        this.life_max.set(75i32);
+        this.knock_back_resist.set(0.7f32);
+        this.value.set(100.0f32);
+    } else if (this.type_.get() == 318i32) {
+        this.width.set(30i32);
+        this.height.set(32i32);
+        this.ai_style.set(2i32);
+        this.damage.set(20i32);
+        this.defense.set(4i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.65f32);
+        this.value.set(100.0f32);
+    } else if (this.type_.get() == 319i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(6i32);
+        this.life_max.set(40i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(85.0f32);
+        this.scale.set(0.9f32);
+    } else if (this.type_.get() == 320i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(15i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(105.0f32);
+        this.scale.set(1.05f32);
+    } else if (this.type_.get() == 321i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(14i32);
+        this.life_max.set(34i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(120.0f32);
+        this.scale.set(1.1f32);
+    } else if (this.type_.get() == 322i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(23i32);
+        this.defense.set(0i32);
+        this.life_max.set(115i32);
+        this.knock_back_resist.set(0.65f32);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 323i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(18i32);
+        this.defense.set(10i32);
+        this.life_max.set(65i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(120.0f32);
+    } else if (this.type_.get() == 324i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(22i32);
+        this.defense.set(10i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(130.0f32);
+        this.scale.set(1.05f32);
+    } else if (this.type_.get() == 325i32) {
+        this.width.set(164i32);
+        this.height.set(154i32);
+        this.ai_style.set(57i32);
+        this.damage.set(120i32);
+        this.defense.set(34i32);
+        this.life_max.set(14000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(10000.0f32);
+        this.npc_slots.set(3.0f32);
+    } else if (this.type_.get() == 326i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(100i32);
+        this.defense.set(32i32);
+        this.life_max.set(1200i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(2000.0f32);
+    } else if (this.type_.get() == 327i32) {
+        this.width.set(100i32);
+        this.height.set(100i32);
+        this.ai_style.set(58i32);
+        this.damage.set(50i32);
+        this.defense.set(40i32);
+        this.life_max.set(26000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.value.set(50000.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.npc_slots.set(5.0f32);
+    } else if (this.type_.get() == 328i32) {
+        this.width.set(80i32);
+        this.height.set(80i32);
+        this.ai_style.set(59i32);
+        this.damage.set(65i32);
+        this.defense.set(14i32);
+        this.life_max.set(5000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.dont_take_damage.set(true);
+        this.npc_slots.set(0.0f32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 329i32) {
+        this.width.set(46i32);
+        this.height.set(30i32);
+        this.ai_style.set(26i32);
+        this.damage.set(80i32);
+        this.defense.set(38i32);
+        this.life_max.set(1800i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(3000.0f32);
+    } else if (this.type_.get() == 330i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.width.set(24i32);
+        this.height.set(44i32);
+        this.ai_style.set(22i32);
+        this.damage.set(90i32);
+        this.defense.set(44i32);
+        this.life_max.set(1250i32);
+        this.alpha.set(100i32);
+        this.value.set(4500.0f32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 331i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(14i32);
+        this.defense.set(6i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(60.0f32);
+    } else if (this.type_.get() == 332i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(14i32);
+        this.defense.set(6i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(60.0f32);
+    }
+    if (this.type_.get() == 333i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(7i32);
+        this.defense.set(2i32);
+        this.life_max.set(25i32);
+        this.value.set(25.0f32);
+    }
+    if (this.type_.get() == 334i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(6i32);
+        this.defense.set(2i32);
+        this.life_max.set(23i32);
+        this.scale.set(0.9f32);
+        this.value.set(25.0f32);
+    }
+    if (this.type_.get() == 335i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(8i32);
+        this.defense.set(3i32);
+        this.life_max.set(29i32);
+        this.scale.set(1.05f32);
+        this.value.set(25.0f32);
+    }
+    if (this.type_.get() == 336i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(5i32);
+        this.defense.set(1i32);
+        this.life_max.set(22i32);
+        this.scale.set(0.85f32);
+        this.value.set(25.0f32);
+    } else if ((this.type_.get() >= 338i32) && (this.type_.get() <= 340i32)) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.value.set(1200.0f32);
+        this.npc_slots.set(0.5f32);
+        if (this.type_.get() == 338i32) {
+            this.damage.set(65i32);
+            this.defense.set(18i32);
+            this.life_max.set(600i32);
+            this.knock_back_resist.set(0.4f32);
+        } else if (this.type_.get() == 339i32) {
+            this.damage.set(52i32);
+            this.defense.set(24i32);
+            this.life_max.set(700i32);
+            this.knock_back_resist.set(0.2f32);
+            this.scale.set(1.05f32);
+        } else if (this.type_.get() == 340i32) {
+            this.damage.set(78i32);
+            this.defense.set(14i32);
+            this.life_max.set(500i32);
+            this.knock_back_resist.set(0.25f32);
+            this.scale.set(0.9f32);
+        }
+    } else if (this.type_.get() == 341i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(25i32);
+        this.damage.set(100i32);
+        this.defense.set(32i32);
+        this.life_max.set(900i32);
+        this.value.set((item::buy_price(g, 0i32, 0i32, 20i32, 0i32) as f32));
+        this.knock_back_resist.set(0.25f32);
+    } else if (this.type_.get() == 342i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(90i32);
+        this.defense.set(26i32);
+        this.life_max.set(750i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(1800.0f32);
+    } else if (this.type_.get() == 343i32) {
+        this.width.set(38i32);
+        this.height.set(78i32);
+        this.ai_style.set(3i32);
+        this.damage.set(140i32);
+        this.defense.set(50i32);
+        this.life_max.set(3500i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(3000.0f32);
+        this.npc_slots.set(2.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 344i32) {
+        this.width.set(172i32);
+        this.height.set(130i32);
+        this.ai_style.set(57i32);
+        this.damage.set(110i32);
+        this.defense.set(38i32);
+        this.life_max.set(13000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(10000.0f32);
+        this.npc_slots.set(3.0f32);
+    } else if (this.type_.get() == 345i32) {
+        this.width.set(130i32);
+        this.height.set(140i32);
+        this.ai_style.set(60i32);
+        this.damage.set(120i32);
+        this.defense.set(38i32);
+        this.life_max.set(34000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(50000.0f32);
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+        this.npc_slots.set(5.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 346i32) {
+        this.width.set(112i32);
+        this.height.set(140i32);
+        this.ai_style.set(61i32);
+        this.damage.set(120i32);
+        this.defense.set(56i32);
+        this.life_max.set(18000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(10000.0f32);
+        this.npc_slots.set(4.0f32);
+    } else if (this.type_.get() == 347i32) {
+        this.width.set(50i32);
+        this.height.set(50i32);
+        this.ai_style.set(62i32);
+        this.damage.set(60i32);
+        this.defense.set(28i32);
+        this.life_max.set(1200i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+        this.npc_slots.set(1.5f32);
+    } else if (this.type_.get() == 348i32) {
+        this.width.set(28i32);
+        this.height.set(76i32);
+        this.ai_style.set(3i32);
+        this.damage.set(80i32);
+        this.defense.set(26i32);
+        this.life_max.set(1800i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1500.0f32);
+        this.npc_slots.set(1.5f32);
+    } else if (this.type_.get() == 349i32) {
+        this.width.set(28i32);
+        this.height.set(76i32);
+        this.ai_style.set(3i32);
+        this.damage.set(100i32);
+        this.defense.set(42i32);
+        this.life_max.set(1800i32);
+        this.knock_back_resist.set(0.1f32);
+        this.value.set(1500.0f32);
+        this.npc_slots.set(1.5f32);
+    } else if (this.type_.get() == 350i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(30i32);
+        this.life_max.set(900i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(900.0f32);
+    } else if (this.type_.get() == 351i32) {
+        this.width.set(18i32);
+        this.height.set(90i32);
+        this.ai_style.set(3i32);
+        this.damage.set(100i32);
+        this.defense.set(40i32);
+        this.life_max.set(2500i32);
+        this.knock_back_resist.set(0.1f32);
+        this.value.set(3000.0f32);
+        this.npc_slots.set(1.75f32);
+    } else if (this.type_.get() == 352i32) {
+        this.width.set(54i32);
+        this.height.set(54i32);
+        this.ai_style.set(63i32);
+        this.damage.set(75i32);
+        this.defense.set(8i32);
+        this.life_max.set(450i32);
+        this.value.set(500.0f32);
+        this.knock_back_resist.set(0.4f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(2.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 353i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 354i32) {
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(34i32);
+        this.ai_style.set(0i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.scale.set(0.9f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 355i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(64i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.2f32);
+        this.no_gravity.set(true);
+        this.catch_item.set(1992i16);
+    } else if (this.type_.get() == 356i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(65i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.no_gravity.set(true);
+        this.catch_item.set(1994i16);
+    } else if (this.type_.get() == 357i32) {
+        this.width.set(10i32);
+        this.height.set(4i32);
+        this.ai_style.set(66i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.1f32);
+        this.catch_item.set(2002i16);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 358i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(64i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.2f32);
+        this.no_gravity.set(true);
+        this.catch_item.set(2004i16);
+    } else if (this.type_.get() == 359i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(67i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.5f32);
+        this.no_gravity.set(true);
+        this.catch_item.set(2006i16);
+    } else if (this.type_.get() == 360i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(67i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.5f32);
+        this.no_gravity.set(true);
+        this.catch_item.set(2007i16);
+    } else if (this.type_.get() == 361i32) {
+        this.width.set(12i32);
+        this.height.set(10i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2121i16);
+    } else if (this.type_.get() == 362i32) {
+        this.width.set(22i32);
+        this.height.set(26i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2122i16);
+    } else if (this.type_.get() == 363i32) {
+        this.width.set(28i32);
+        this.height.set(22i32);
+        this.ai_style.set(68i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2122i16);
+    } else if (this.type_.get() == 364i32) {
+        this.width.set(22i32);
+        this.height.set(26i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2123i16);
+    } else if (this.type_.get() == 365i32) {
+        this.width.set(28i32);
+        this.height.set(22i32);
+        this.ai_style.set(68i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2123i16);
+    } else if ((this.type_.get() == 366i32) || (this.type_.get() == 367i32)) {
+        this.width.set(26i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set((((2156i32 + this.type_.get()) - 366i32) as i16));
+    } else if (this.type_.get() == 368i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 369i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 370i32) {
+        this.width.set(150i32);
+        this.height.set(100i32);
+        this.ai_style.set(69i32);
+        this.damage.set(100i32);
+        this.defense.set(50i32);
+        this.life_max.set(60000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+        this.npc_slots.set(10.0f32);
+        this.value.set(250000.0f32);
+        this.boss.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 371i32) {
+        this.width.set(36i32);
+        this.height.set(36i32);
+        this.ai_style.set(70i32);
+        this.damage.set(100i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 372i32) {
+        this.no_gravity.set(true);
+        this.width.set(120i32);
+        this.height.set(24i32);
+        this.ai_style.set(71i32);
+        this.damage.set(100i32);
+        this.defense.set(100i32);
+        this.life_max.set(100i32);
+        this.knock_back_resist.set(0.0f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 373i32) {
+        this.no_gravity.set(true);
+        this.width.set(100i32);
+        this.height.set(24i32);
+        this.ai_style.set(71i32);
+        this.damage.set(120i32);
+        this.defense.set(100i32);
+        this.life_max.set(100i32);
+        this.knock_back_resist.set(0.0f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 374i32) {
+        this.width.set(20i32);
+        this.height.set(10i32);
+        this.ai_style.set(66i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.15f32);
+        this.catch_item.set(2673i16);
+        this.rarity.set(4i32);
+        this.dont_take_damage_from_hostiles.set(true);
+    } else if (this.type_.get() == 375i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(6i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.npc_slots.set(0.15f32);
+        this.catch_item.set(2673i16);
+        this.rarity.set(4i32);
+        this.dont_take_damage_from_hostiles.set(true);
+    } else if (this.type_.get() == 376i32) {
+        this.friendly.set(true);
+        this.width.set(34i32);
+        this.height.set(8i32);
+        this.ai_style.set(0i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.scale.set(0.9f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 377i32) {
+        this.width.set(14i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.friendly.set(true);
+        this.catch_item.set(2740i16);
+        this.npc_slots.set(0.1f32);
+    } else if (this.type_.get() == 378i32) {
+        this.npc_slots.set(1.0f32);
+        this.width.set(20i32);
+        this.height.set(26i32);
+        this.ai_style.set(41i32);
+        this.damage.set(120i32);
+        this.defense.set(30i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(450.0f32);
+    } else if ((this.type_.get() >= 379i32) && (this.type_.get() <= 380i32)) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(45i32);
+        this.defense.set(14i32);
+        this.life_max.set(210i32);
+        this.knock_back_resist.set(0.55f32);
+        this.value.set(1000.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        this.net_always.set(true);
+        this.chaseable.set(false);
+    } else if ((this.type_.get() >= 381i32) && (this.type_.get() <= 382i32)) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(50i32);
+        this.defense.set(25i32);
+        this.life_max.set(350i32);
+        this.knock_back_resist.set(0.35f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 383i32) {
+        this.life_max.set(300i32);
+        this.defense.set(50i32);
+        this.damage.set(75i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.value.set(1200.0f32);
+        this.knock_back_resist.set(0.25f32);
+    } else if (this.type_.get() == 384i32) {
+        this.life_max.set(1000i32);
+        this.width.set(18i32);
+        this.defense.set(20i32);
+        this.height.set(40i32);
+        this.ai_style.set(72i32);
+        this.npc_slots.set(0.0f32);
+        this.no_tile_collide.set(true);
+        this.can_ghost_heal.set(false);
+    } else if (this.type_.get() == 385i32) {
+        this.life_max.set(750i32);
+        this.defense.set(30i32);
+        this.damage.set(80i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.value.set(600.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.npc_slots.set(0.75f32);
+    } else if (this.type_.get() == 386i32) {
+        this.life_max.set(400i32);
+        this.defense.set(34i32);
+        this.damage.set(40i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.value.set(1200.0f32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 387i32) {
+        this.width.set(20i32);
+        this.height.set(50i32);
+        this.ai_style.set(73i32);
+        this.damage.set(10i32);
+        this.defense.set(40i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.0f32);
+        this.can_ghost_heal.set(false);
+    } else if (this.type_.get() == 388i32) {
+        this.width.set(40i32);
+        this.height.set(30i32);
+        this.ai_style.set(74i32);
+        this.damage.set(60i32);
+        this.defense.set(16i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(1000.0f32);
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+        this.npc_slots.set(1.5f32);
+        this.can_ghost_heal.set(false);
+    } else if (this.type_.get() == 389i32) {
+        this.life_max.set(600i32);
+        this.defense.set(38i32);
+        this.damage.set(75i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.value.set(1200.0f32);
+        this.npc_slots.set(0.5f32);
+        this.knock_back_resist.set(0.3f32);
+    } else if (this.type_.get() == 390i32) {
+        this.damage.set(65i32);
+        this.defense.set(30i32);
+        this.life_max.set(350i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(75i32);
+        this.value.set(1200.0f32);
+        this.npc_slots.set(0.5f32);
+    } else if (this.type_.get() == 391i32) {
+        this.life_max.set(600i32);
+        this.defense.set(30i32);
+        this.damage.set(85i32);
+        this.width.set(60i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.value.set(1200.0f32);
+        this.npc_slots.set(0.5f32);
+        this.knock_back_resist.set(0.1f32);
+    } else if (this.type_.get() == 392i32) {
+        this.life_max.set(100i32);
+        this.defense.set(100i32);
+        this.damage.set(50i32);
+        this.width.set(150i32);
+        this.height.set(80i32);
+        this.ai_style.set(75i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.dont_take_damage.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 393i32) {
+        this.life_max.set(5000i32);
+        this.defense.set(20i32);
+        this.damage.set(60i32);
+        this.width.set(40i32);
+        this.height.set(16i32);
+        this.ai_style.set(75i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(1.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 394i32) {
+        this.life_max.set(3500i32);
+        this.defense.set(20i32);
+        this.damage.set(60i32);
+        this.width.set(46i32);
+        this.height.set(36i32);
+        this.ai_style.set(75i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(1.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 395i32) {
+        this.life_max.set(10000i32);
+        this.defense.set(0i32);
+        this.damage.set(80i32);
+        this.width.set(120i32);
+        this.height.set(90i32);
+        this.ai_style.set(76i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(6.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.dont_take_damage.set(true);
+        this.boss.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 399i32) {
+        this.defense.set(5i32);
+        this.damage.set(5i32);
+        this.life_max.set(500i32);
+        this.ai_style.set(80i32);
+        this.width.set(42i32);
+        this.height.set(72i32);
+        this.value.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.no_gravity.set(true);
+        this.chaseable.set(false);
+        this.net_always.set(true);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 396i32) {
+        this.life_max.set(45000i32);
+        this.defense.set(50i32);
+        this.damage.set(0i32);
+        this.width.set(38i32);
+        this.height.set(56i32);
+        this.ai_style.set(79i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(6.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.boss.set(true);
+        this.hide.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 397i32) {
+        this.life_max.set(25000i32);
+        this.defense.set(40i32);
+        this.damage.set(0i32);
+        this.width.set(46i32);
+        this.height.set(66i32);
+        this.ai_style.set(78i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(6.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.boss.set(true);
+        this.hide.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 398i32) {
+        this.life_max.set(50000i32);
+        this.defense.set(70i32);
+        this.damage.set(0i32);
+        this.width.set(46i32);
+        this.height.set(66i32);
+        this.ai_style.set(77i32);
+        this.value.set(1000000.0f32);
+        this.npc_slots.set(6.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.dont_take_damage.set(true);
+        this.boss.set(true);
+        this.behind_tiles.set(true);
+        this.hide.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 400i32) {
+        this.defense.set(0i32);
+        this.damage.set(60i32);
+        this.life_max.set(100i32);
+        this.ai_style.set(81i32);
+        this.width.set(60i32);
+        this.height.set(60i32);
+        this.value.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.no_gravity.set(true);
+        this.dont_take_damage.set(true);
+        this.no_tile_collide.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 401i32) {
+        this.life_max.set(400i32);
+        this.defense.set(0i32);
+        this.damage.set(0i32);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(82i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.hide.set(true);
+    } else if (this.type_.get() == 437i32) {
+        this.life_max.set(400i32);
+        this.defense.set(0i32);
+        this.damage.set(0i32);
+        this.width.set(54i32);
+        this.height.set(54i32);
+        this.ai_style.set(83i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.dont_take_damage.set(true);
+        this.net_always.set(true);
+        this.chaseable.set(false);
+    } else if (this.type_.get() == 438i32) {
+        this.life_max.set(400i32);
+        this.defense.set(0i32);
+        this.damage.set(0i32);
+        this.width.set(22i32);
+        this.height.set(40i32);
+        this.ai_style.set(83i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.lava_immune.set(true);
+        this.net_always.set(true);
+        this.chaseable.set(false);
+    } else if (this.type_.get() == 439i32) {
+        this.width.set(24i32);
+        this.height.set(50i32);
+        this.ai_style.set(84i32);
+        this.damage.set(50i32);
+        this.defense.set(42i32);
+        this.life_max.set(32000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+        this.npc_slots.set(10.0f32);
+        this.value.set(100000.0f32);
+        this.boss.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 440i32) {
+        this.width.set(24i32);
+        this.height.set(50i32);
+        this.ai_style.set(84i32);
+        this.damage.set(0i32);
+        this.defense.set(35i32);
+        this.life_max.set(10000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+        this.npc_slots.set(0.0f32);
+        this.net_always.set(true);
+        this.chaseable.set(false);
+    } else if (this.type_.get() == 442i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(24i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.8f32);
+        this.catch_item.set(2889i16);
+        this.npc_slots.set(0.4f32);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 443i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2890i16);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 444i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(65i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.no_gravity.set(true);
+        this.catch_item.set(2891i16);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 445i32) {
+        this.width.set(12i32);
+        this.height.set(10i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(2892i16);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 446i32) {
+        this.width.set(14i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.friendly.set(true);
+        this.catch_item.set(2893i16);
+        this.npc_slots.set(0.1f32);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 447i32) {
+        this.width.set(14i32);
+        this.height.set(12i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.catch_item.set(2894i16);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 448i32) {
+        this.width.set(10i32);
+        this.height.set(4i32);
+        this.ai_style.set(66i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.1f32);
+        this.catch_item.set(2895i16);
+        this.friendly.set(true);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 449i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(100.0f32);
+    } else if (this.type_.get() == 450i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(12i32);
+        this.life_max.set(55i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 451i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(18i32);
+        this.defense.set(8i32);
+        this.life_max.set(65i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(120.0f32);
+    } else if (this.type_.get() == 452i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(22i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(110.0f32);
+    } else if (this.type_.get() == 453i32) {
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(30i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.npc_slots.set(7.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 454i32) {
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(5.0f32);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(100i32);
+        this.defense.set(15i32);
+        this.life_max.set(10000i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.scale.set(1.0f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 459i32) {
+        this.no_tile_collide.set(true);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(50i32);
+        this.defense.set(30i32);
+        this.life_max.set(10000i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.scale.set(1.0f32);
+        this.alpha.set(255i32);
+        this.dont_count_me.set(true);
+    } else if ((((this.type_.get() == 455i32) || (this.type_.get() == 456i32)) || (this.type_.get() == 457i32)) || (this.type_.get() == 458i32)) {
+        this.no_tile_collide.set(true);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(50i32);
+        this.defense.set(30i32);
+        this.life_max.set(10000i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.scale.set(1.0f32);
+        this.alpha.set(255i32);
+        this.dont_count_me.set(true);
+    } else if (this.type_.get() == 464i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(21i32);
+        this.defense.set(5i32);
+        this.life_max.set(75i32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 465i32) {
+        this.no_gravity.set(true);
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(16i32);
+        this.damage.set(31i32);
+        this.defense.set(7i32);
+        this.life_max.set(110i32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 470i32) {
+        this.width.set(16i32);
+        this.height.set(34i32);
+        this.ai_style.set(3i32);
+        this.damage.set(21i32);
+        this.defense.set(5i32);
+        this.life_max.set(75i32);
+        this.value.set(500.0f32);
+    } else if ((((this.type_.get() == 473i32) || (this.type_.get() == 474i32)) || (this.type_.get() == 475i32)) || (this.type_.get() == 476i32)) {
+        this.width.set(28i32);
+        this.height.set(44i32);
+        this.ai_style.set(87i32);
+        this.damage.set(90i32);
+        this.defense.set(34i32);
+        this.life_max.set(3500i32);
+        this.value.set(30000.0f32);
+        this.knock_back_resist.set(0.1f32);
+        this.rarity.set(5i32);
+    } else if (this.type_.get() == 480i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(30i32);
+        this.defense.set(20i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.15f32);
+        this.value.set(1000.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 481i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(22i32);
+        this.defense.set(10i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(300.0f32);
+    } else if (this.type_.get() == 482i32) {
+        this.width.set(28i32);
+        this.height.set(48i32);
+        this.ai_style.set(3i32);
+        this.damage.set(30i32);
+        this.defense.set(18i32);
+        this.life_max.set(110i32);
+        this.knock_back_resist.set(0.35f32);
+        this.value.set(500.0f32);
+    } else if (this.type_.get() == 483i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(20i32);
+        this.height.set(30i32);
+        this.ai_style.set(91i32);
+        this.damage.set(24i32);
+        this.defense.set(8i32);
+        this.life_max.set(40i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(1000.0f32);
+    } else if ((this.type_.get() >= 484i32) && (this.type_.get() <= 487i32)) {
+        this.width.set(10i32);
+        this.height.set(4i32);
+        this.ai_style.set(66i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.1f32);
+        this.catch_item.set((((3191i32 + this.type_.get()) - 484i32) as i16));
+        this.friendly.set(true);
+    } else if (this.type_.get() == 488i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(92i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(1000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.immortal.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 489i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(8i32);
+        this.life_max.set(75i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(150.0f32);
+    } else if (this.type_.get() == 490i32) {
+        this.no_gravity.set(true);
+        this.width.set(28i32);
+        this.height.set(30i32);
+        this.ai_style.set(22i32);
+        this.damage.set(28i32);
+        this.defense.set(14i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(150.0f32);
+    } else if (this.type_.get() == 491i32) {
+        this.no_gravity.set(true);
+        this.width.set(350i32);
+        this.height.set(120i32);
+        this.ai_style.set(93i32);
+        this.damage.set(0i32);
+        this.defense.set(100i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.dont_take_damage.set(true);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 492i32) {
+        this.life_max.set(2000i32);
+        this.defense.set(20i32);
+        this.damage.set(30i32);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(75i32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(1.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.hide.set(true);
+        this.net_always.set(true);
+    } else if ((this.type_.get() >= 494i32) && (this.type_.get() <= 495i32)) {
+        this.width.set(28i32);
+        this.height.set(22i32);
+        this.ai_style.set(3i32);
+        this.damage.set(28i32);
+        this.defense.set(6i32);
+        this.life_max.set(50i32);
+        this.value.set(120.0f32);
+    } else if ((this.type_.get() >= 496i32) && (this.type_.get() <= 497i32)) {
+        this.width.set(28i32);
+        this.height.set(22i32);
+        this.ai_style.set(39i32);
+        this.damage.set(16i32);
+        this.defense.set(12i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.75f32);
+        this.value.set(120.0f32);
+    } else if ((this.type_.get() >= 498i32) && (this.type_.get() <= 506i32)) {
+        this.width.set(24i32);
+        this.height.set(44i32);
+        this.ai_style.set(3i32);
+        this.damage.set(18i32);
+        this.defense.set(10i32);
+        this.life_max.set(65i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(120.0f32);
+    } else if (this.type_.get() == 441i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 513i32) {
+        this.npc_slots.set(4.0f32);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.damage.set(18i32);
+        this.defense.set(0i32);
+        this.life_max.set(60i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(130.0f32);
+    } else if (this.type_.get() == 514i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(7i32);
+        this.defense.set(12i32);
+        this.life_max.set(60i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(130.0f32);
+        this.dont_count_me.set(true);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 515i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(7i32);
+        this.defense.set(14i32);
+        this.life_max.set(60i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(130.0f32);
+        this.dont_count_me.set(true);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 510i32) {
+        this.npc_slots.set(5.0f32);
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(6i32);
+        this.damage.set(58i32);
+        this.defense.set(18i32);
+        this.life_max.set(500i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(700.0f32);
+    } else if (this.type_.get() == 511i32) {
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(54i32);
+        this.defense.set(28i32);
+        this.life_max.set(500i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(700.0f32);
+        this.dont_count_me.set(true);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 512i32) {
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(50i32);
+        this.defense.set(34i32);
+        this.life_max.set(500i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set(700.0f32);
+        this.dont_count_me.set(true);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 508i32) {
+        this.width.set(50i32);
+        this.height.set(31i32);
+        this.ai_style.set(3i32);
+        this.damage.set(38i32);
+        this.defense.set(16i32);
+        this.life_max.set(110i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(175.0f32);
+    } else if (this.type_.get() == 509i32) {
+        this.width.set(40i32);
+        this.height.set(31i32);
+        this.ai_style.set(44i32);
+        this.damage.set(34i32);
+        this.defense.set(12i32);
+        this.life_max.set(90i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(195.0f32);
+    } else if (this.type_.get() == 580i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(3i32);
+        this.damage.set(25i32);
+        this.defense.set(10i32);
+        this.life_max.set(80i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(80.0f32);
+        this.npc_slots.set(0.8f32);
+    } else if (this.type_.get() == 581i32) {
+        this.width.set(30i32);
+        this.height.set(22i32);
+        this.ai_style.set(44i32);
+        this.damage.set(29i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(90.0f32);
+        this.npc_slots.set(0.8f32);
+    } else if ((this.type_.get() >= 524i32) && (this.type_.get() <= 527i32)) {
+        this.width.set(24i32);
+        this.height.set(44i32);
+        this.ai_style.set(3i32);
+        this.damage.set(50i32);
+        this.defense.set(26i32);
+        this.life_max.set(180i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(500.0f32);
+        this.npc_slots.set(0.5f32);
+        match this.type_.get() {
+            525i32 => {
+                this.life_max.set((this.life_max.get() + 70i32));
+                this.defense.set((this.defense.get() + 4i32));
+                this.damage.set((this.damage.get() + 10i32));
+                this.knock_back_resist.set((this.knock_back_resist.get() - 0.1f32));
+                this.value.set((this.value.get() + 150.0f32));
+            }
+            526i32 => {
+                this.life_max.set((this.life_max.get() + 40i32));
+                this.defense.set((this.defense.get() + 6i32));
+                this.damage.set((this.damage.get() + 14i32));
+                this.knock_back_resist.set((this.knock_back_resist.get() - 0.1f32));
+                this.value.set((this.value.get() + 150.0f32));
+            }
+            527i32 => {
+                this.life_max.set((this.life_max.get() + 120i32));
+                this.defense.set((this.defense.get() + 6i32));
+                this.damage.set((this.damage.get() + 4i32));
+                this.knock_back_resist.set((this.knock_back_resist.get() - 0.2f32));
+                this.value.set((this.value.get() + 250.0f32));
+            }
+            _ => {}
+        }
+    } else if ((this.type_.get() >= 528i32) && (this.type_.get() <= 529i32)) {
+        this.width.set(24i32);
+        this.height.set(44i32);
+        this.ai_style.set(3i32);
+        this.damage.set(52i32);
+        this.defense.set(28i32);
+        this.life_max.set(350i32);
+        this.knock_back_resist.set(0.35f32);
+        this.value.set(600.0f32);
+    } else if (this.type_.get() == 530i32) {
+        this.width.set(50i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.damage.set(66i32);
+        this.defense.set(24i32);
+        this.life_max.set(320i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(600.0f32);
+    } else if (this.type_.get() == 531i32) {
+        this.no_gravity.set(true);
+        this.width.set(36i32);
+        this.height.set(36i32);
+        this.ai_style.set(40i32);
+        this.damage.set(66i32);
+        this.defense.set(24i32);
+        this.life_max.set(320i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(600.0f32);
+    } else if (this.type_.get() == 532i32) {
+        this.width.set(32i32);
+        this.height.set(31i32);
+        this.ai_style.set(3i32);
+        this.damage.set(65i32);
+        this.defense.set(34i32);
+        this.life_max.set(270i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(800.0f32);
+        this.npc_slots.set(0.75f32);
+    } else if (this.type_.get() == 533i32) {
+        this.width.set(28i32);
+        this.height.set(62i32);
+        this.ai_style.set(8i32);
+        this.damage.set(40i32);
+        this.defense.set(20i32);
+        this.life_max.set(220i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(1200.0f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 493i32) {
+        this.life_max.set(20000i32);
+        this.defense.set(20i32);
+        this.damage.set(0i32);
+        this.width.set(130i32);
+        this.height.set(270i32);
+        this.ai_style.set(94i32);
+        this.value.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 402i32) {
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(1.0f32);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(80i32);
+        this.defense.set(10i32);
+        this.life_max.set(1200i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.scale.set(1.0f32);
+    } else if (this.type_.get() == 405i32) {
+        this.width.set(44i32);
+        this.height.set(44i32);
+        this.ai_style.set(85i32);
+        this.damage.set(120i32);
+        this.defense.set(50i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.3f32);
+        this.no_gravity.set(true);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 406i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(95i32);
+        this.damage.set(70i32);
+        this.defense.set(0i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.4f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 411i32) {
+        this.width.set(22i32);
+        this.height.set(56i32);
+        this.ai_style.set(3i32);
+        this.damage.set(80i32);
+        this.defense.set(34i32);
+        this.life_max.set(700i32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 409i32) {
+        this.width.set(34i32);
+        this.height.set(42i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(40i32);
+        this.life_max.set(800i32);
+        this.knock_back_resist.set(0.4f32);
+        this.npc_slots.set(3.0f32);
+    } else if (this.type_.get() == 410i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(26i32);
+        this.damage.set(80i32);
+        this.defense.set(10i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.3f32);
+        this.npc_slots.set(0.5f32);
+    } else if (this.type_.get() == 407i32) {
+        this.width.set(40i32);
+        this.height.set(60i32);
+        this.ai_style.set(96i32);
+        this.damage.set(70i32);
+        this.defense.set(38i32);
+        this.life_max.set(1500i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.03f32);
+        this.npc_slots.set(3.0f32);
+    } else if (this.type_.get() == 507i32) {
+        this.life_max.set(20000i32);
+        this.defense.set(20i32);
+        this.damage.set(0i32);
+        this.width.set(130i32);
+        this.height.set(270i32);
+        this.ai_style.set(94i32);
+        this.value.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 423i32) {
+        this.width.set(50i32);
+        this.height.set(44i32);
+        this.ai_style.set(26i32);
+        this.damage.set(90i32);
+        this.defense.set(46i32);
+        this.life_max.set(850i32);
+        this.knock_back_resist.set(0.2f32);
+        this.npc_slots.set(1.0f32);
+    } else if (this.type_.get() == 421i32) {
+        this.width.set(44i32);
+        this.height.set(44i32);
+        this.ai_style.set(85i32);
+        this.damage.set(70i32);
+        this.defense.set(34i32);
+        this.life_max.set(330i32);
+        this.knock_back_resist.set(0.5f32);
+        this.no_gravity.set(true);
+        this.npc_slots.set(1.0f32);
+    } else if (this.type_.get() == 424i32) {
+        this.width.set(22i32);
+        this.height.set(56i32);
+        this.ai_style.set(3i32);
+        this.damage.set(80i32);
+        this.defense.set(30i32);
+        this.life_max.set(700i32);
+        this.knock_back_resist.set(0.6f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 420i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(97i32);
+        this.damage.set(75i32);
+        this.defense.set(20i32);
+        this.life_max.set(1300i32);
+        this.knock_back_resist.set(0.5f32);
+        this.no_tile_collide.set(true);
+        this.no_gravity.set(true);
+        this.npc_slots.set(3.0f32);
+    } else if (this.type_.get() == 422i32) {
+        this.life_max.set(20000i32);
+        this.defense.set(20i32);
+        this.damage.set(0i32);
+        this.width.set(130i32);
+        this.height.set(270i32);
+        this.ai_style.set(94i32);
+        this.value.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 425i32) {
+        this.width.set(30i32);
+        this.height.set(56i32);
+        this.ai_style.set(3i32);
+        this.damage.set(100i32);
+        this.defense.set(40i32);
+        this.life_max.set(800i32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 429i32) {
+        this.width.set(22i32);
+        this.height.set(56i32);
+        this.ai_style.set(3i32);
+        this.damage.set(90i32);
+        this.defense.set(34i32);
+        this.life_max.set(700i32);
+        this.knock_back_resist.set(0.6f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 428i32) {
+        this.width.set(24i32);
+        this.height.set(26i32);
+        this.ai_style.set(3i32);
+        this.damage.set(50i32);
+        this.defense.set(6i32);
+        this.life_max.set(200i32);
+    } else if (this.type_.get() == 427i32) {
+        this.width.set(40i32);
+        this.height.set(28i32);
+        this.ai_style.set(3i32);
+        this.damage.set(75i32);
+        this.defense.set(20i32);
+        this.life_max.set(500i32);
+        this.knock_back_resist.set(0.5f32);
+        this.npc_slots.set(0.5f32);
+    } else if (this.type_.get() == 426i32) {
+        this.width.set(50i32);
+        this.height.set(62i32);
+        this.ai_style.set(3i32);
+        this.damage.set(100i32);
+        this.defense.set(44i32);
+        this.life_max.set(1000i32);
+        this.knock_back_resist.set(0.3f32);
+    } else if (this.type_.get() == 517i32) {
+        this.life_max.set(20000i32);
+        this.defense.set(20i32);
+        this.damage.set(0i32);
+        this.width.set(130i32);
+        this.height.set(270i32);
+        this.ai_style.set(94i32);
+        this.value.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 412i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(120i32);
+        this.defense.set(1000i32);
+        this.life_max.set(10000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.dont_take_damage.set(true);
+        this.dont_take_damage_still_show_life.set(true);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 413i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(80i32);
+        this.defense.set(1000i32);
+        this.life_max.set(10000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.dont_count_me.set(true);
+        this.dont_take_damage.set(true);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 414i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(50i32);
+        this.defense.set(0i32);
+        this.life_max.set(10000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.dont_count_me.set(true);
+        this.taken_damage_multiplier.set(10.0f32);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 415i32) {
+        this.life_max.set(800i32);
+        this.defense.set(32i32);
+        this.damage.set(55i32);
+        this.width.set(60i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.knock_back_resist.set(0.2f32);
+    } else if (this.type_.get() == 416i32) {
+        this.damage.set(80i32);
+        this.defense.set(28i32);
+        this.life_max.set(800i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(75i32);
+        this.knock_back_resist.set(0.2f32);
+    } else if (this.type_.get() == 518i32) {
+        this.life_max.set(1000i32);
+        this.defense.set(28i32);
+        this.damage.set(80i32);
+        this.width.set(22i32);
+        this.height.set(56i32);
+        this.ai_style.set(3i32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 417i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(46i32);
+        this.height.set(52i32);
+        this.ai_style.set(39i32);
+        this.damage.set(80i32);
+        this.defense.set(34i32);
+        this.life_max.set(700i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 418i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(74i32);
+        this.damage.set(70i32);
+        this.defense.set(26i32);
+        this.life_max.set(600i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.2f32);
+    } else if (this.type_.get() == 419i32) {
+        this.life_max.set(800i32);
+        this.defense.set(30i32);
+        this.damage.set(90i32);
+        this.width.set(22i32);
+        this.height.set(56i32);
+        this.ai_style.set(3i32);
+        this.knock_back_resist.set(0.4f32);
+    } else if (this.type_.get() == 516i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(9i32);
+        this.damage.set(100i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(false);
+        this.alpha.set(0i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 519i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(99i32);
+        this.damage.set(120i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(false);
+        this.alpha.set(0i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 162i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(65i32);
+        this.defense.set(18i32);
+        this.life_max.set(350i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(600.0f32);
+    } else if (this.type_.get() == 166i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(26i32);
+        this.life_max.set(450i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 253i32) {
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.width.set(24i32);
+        this.height.set(44i32);
+        this.ai_style.set(22i32);
+        this.damage.set(80i32);
+        this.defense.set(22i32);
+        this.life_max.set(700i32);
+        this.alpha.set(100i32);
+        this.value.set(1500.0f32);
+        this.knock_back_resist.set(0.6f32);
+    } else if (this.type_.get() == 158i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(14i32);
+        this.damage.set(60i32);
+        this.defense.set(32i32);
+        this.life_max.set(750i32);
+        this.knock_back_resist.set(0.75f32);
+        this.value.set(5000.0f32);
+    } else if (this.type_.get() == 159i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(80i32);
+        this.defense.set(24i32);
+        this.life_max.set(750i32);
+        this.knock_back_resist.set(0.4f32);
+        this.value.set(5000.0f32);
+    } else if (this.type_.get() == 460i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(30i32);
+        this.life_max.set(700i32);
+        this.knock_back_resist.set(0.25f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 461i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(22i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(1000.0f32);
+    } else if (this.type_.get() == 462i32) {
+        this.width.set(20i32);
+        this.height.set(24i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(14i32);
+        this.life_max.set(270i32);
+        this.knock_back_resist.set(0.7f32);
+        this.value.set(600.0f32);
+        this.npc_slots.set(0.5f32);
+    } else if (this.type_.get() == 463i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(100i32);
+        this.defense.set(34i32);
+        this.life_max.set(4000i32);
+        this.knock_back_resist.set(0.1f32);
+        this.value.set(3000.0f32);
+    } else if (this.type_.get() == 466i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(70i32);
+        this.defense.set(40i32);
+        this.life_max.set(550i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(1500.0f32);
+    } else if (this.type_.get() == 467i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(85i32);
+        this.damage.set(100i32);
+        this.defense.set(80i32);
+        this.life_max.set(350i32);
+        this.value.set(900.0f32);
+        this.knock_back_resist.set(0.7f32);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 469i32) {
+        this.width.set(38i32);
+        this.height.set(26i32);
+        this.ai_style.set(3i32);
+        this.damage.set(68i32);
+        this.defense.set(28i32);
+        this.life_max.set(600i32);
+        this.knock_back_resist.set(0.35f32);
+        this.value.set(1300.0f32);
+    } else if (this.type_.get() == 468i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(65i32);
+        this.defense.set(24i32);
+        this.life_max.set(500i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(1300.0f32);
+    } else if (this.type_.get() == 477i32) {
+        this.no_gravity.set(true);
+        this.net_always.set(true);
+        this.width.set(80i32);
+        this.height.set(50i32);
+        this.ai_style.set(88i32);
+        this.damage.set(80i32);
+        this.defense.set(30i32);
+        this.life_max.set(6000i32);
+        this.value.set(50000.0f32);
+        this.knock_back_resist.set(0.2f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 478i32) {
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(89i32);
+        this.damage.set(0i32);
+        this.defense.set(30i32);
+        this.life_max.set(200i32);
+        this.value.set(0.0f32);
+        this.knock_back_resist.set(0.7f32);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 479i32) {
+        this.width.set(46i32);
+        this.height.set(30i32);
+        this.ai_style.set(90i32);
+        this.damage.set(50i32);
+        this.defense.set(14i32);
+        this.life_max.set(700i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.1f32);
+    } else if (this.type_.get() == 26i32) {
+        this.scale.set(0.9f32);
+        this.width.set(18i32);
+        this.height.set(38i32);
+        this.ai_style.set(3i32);
+        this.damage.set(12i32);
+        this.defense.set(4i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(100.0f32);
+    } else if (this.type_.get() == 27i32) {
+        this.scale.set(0.95f32);
+        this.width.set(18i32);
+        this.height.set(38i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(6i32);
+        this.life_max.set(80i32);
+        this.knock_back_resist.set(0.7f32);
+        this.value.set(200.0f32);
+    } else if (this.type_.get() == 28i32) {
+        this.scale.set(1.1f32);
+        this.width.set(18i32);
+        this.height.set(38i32);
+        this.ai_style.set(3i32);
+        this.damage.set(25i32);
+        this.defense.set(8i32);
+        this.life_max.set(110i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(150.0f32);
+    } else if (this.type_.get() == 29i32) {
+        this.width.set(18i32);
+        this.height.set(38i32);
+        this.ai_style.set(8i32);
+        this.damage.set(20i32);
+        this.defense.set(2i32);
+        this.life_max.set(40i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(200.0f32);
+    } else if (this.type_.get() == 30i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(9i32);
+        this.damage.set(20i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.alpha.set(100i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 111i32) {
+        this.scale.set(0.95f32);
+        this.width.set(18i32);
+        this.height.set(38i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(6i32);
+        this.life_max.set(80i32);
+        this.knock_back_resist.set(0.7f32);
+        this.value.set(200.0f32);
+    } else if (this.type_.get() == 471i32) {
+        this.width.set(18i32);
+        this.height.set(38i32);
+        this.ai_style.set(3i32);
+        this.damage.set(80i32);
+        this.defense.set(26i32);
+        this.life_max.set(2000i32);
+        this.knock_back_resist.set(0.15f32);
+        this.value.set(5000.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 472i32) {
+        this.width.set(40i32);
+        this.height.set(24i32);
+        this.ai_style.set(86i32);
+        this.damage.set(50i32);
+        this.defense.set(18i32);
+        this.life_max.set(180i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.1f32);
+    } else if (this.type_.get() == 520i32) {
+        this.width.set(34i32);
+        this.height.set(110i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(40i32);
+        this.life_max.set(2000i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 521i32) {
+        this.width.set(60i32);
+        this.height.set(60i32);
+        this.ai_style.set(86i32);
+        this.damage.set(90i32);
+        this.defense.set(30i32);
+        this.life_max.set(2000i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 522i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(100i32);
+        this.damage.set(120i32);
+        this.defense.set(0i32);
+        this.life_max.set(400i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.alpha.set(0i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 523i32) {
+        this.width.set(42i32);
+        this.height.set(42i32);
+        this.ai_style.set(101i32);
+        this.damage.set(30i32);
+        this.defense.set(0i32);
+        this.life_max.set(500i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.alpha.set(0i32);
+        this.knock_back_resist.set(0.0f32);
+        this.chaseable.set(false);
+        this.alpha.set(255i32);
+        this.can_ghost_heal.set(false);
+    } else if (this.type_.get() == 534i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(14i32);
+        this.defense.set(20i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(0.0f32);
+        this.lava_immune.set(true);
+        this.net_always.set(true);
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 535i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(14i32);
+        this.defense.set(5i32);
+        this.life_max.set(50i32);
+        this.scale.set(1.1f32);
+        this.alpha.set(0i32);
+        this.value.set(40.0f32);
+    } else if (this.type_.get() == 536i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(14i32);
+        this.defense.set(8i32);
+        this.life_max.set(200i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(1000.0f32);
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 537i32) {
+        this.npc_slots.set(2.0f32);
+        this.width.set(30i32);
+        this.height.set(24i32);
+        this.ai_style.set(1i32);
+        this.damage.set(15i32);
+        this.defense.set(5i32);
+        this.life_max.set(50i32);
+        this.alpha.set(50i32);
+        this.color.set(Color::op_multiply(Color::new_i32_i32_i32_i32(255i32, 250i32, 0i32, 0i32), 0.2f32));
+        this.value.set(75.0f32);
+        this.knock_back_resist.set(0.7f32);
+    } else if (this.type_.get() == 538i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(3563i16);
+    } else if (this.type_.get() == 539i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(3564i16);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 541i32) {
+        this.width.set(30i32);
+        this.height.set(76i32);
+        this.ai_style.set(102i32);
+        this.damage.set(40i32);
+        this.defense.set(30i32);
+        this.life_max.set(5000i32);
+        this.knock_back_resist.set(0.05f32);
+        this.value.set((item::buy_price(g, 0i32, 1i32, 50i32, 0i32) as f32));
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 542i32) {
+        this.no_gravity.set(true);
+        this.width.set(100i32);
+        this.height.set(24i32);
+        this.ai_style.set(103i32);
+        this.damage.set(50i32);
+        this.defense.set(20i32);
+        this.life_max.set(360i32);
+        this.value.set(400.0f32);
+        this.knock_back_resist.set(0.9f32);
+        this.behind_tiles.set(true);
+    } else if (this.type_.get() == 543i32) {
+        this.no_gravity.set(true);
+        this.width.set(100i32);
+        this.height.set(24i32);
+        this.ai_style.set(103i32);
+        this.damage.set(60i32);
+        this.defense.set(24i32);
+        this.life_max.set(380i32);
+        this.value.set(400.0f32);
+        this.knock_back_resist.set(0.8f32);
+        this.behind_tiles.set(true);
+    } else if (this.type_.get() == 544i32) {
+        this.no_gravity.set(true);
+        this.width.set(100i32);
+        this.height.set(24i32);
+        this.ai_style.set(103i32);
+        this.damage.set(64i32);
+        this.defense.set(22i32);
+        this.life_max.set(400i32);
+        this.value.set(400.0f32);
+        this.knock_back_resist.set(0.8f32);
+        this.behind_tiles.set(true);
+    } else if (this.type_.get() == 545i32) {
+        this.no_gravity.set(true);
+        this.width.set(100i32);
+        this.height.set(24i32);
+        this.ai_style.set(103i32);
+        this.damage.set(54i32);
+        this.defense.set(26i32);
+        this.life_max.set(450i32);
+        this.value.set(400.0f32);
+        this.knock_back_resist.set(0.7f32);
+        this.behind_tiles.set(true);
+    } else if (this.type_.get() == 546i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(26i32);
+        this.damage.set(30i32);
+        this.defense.set(6i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(100.0f32);
+    } else if (this.type_.get() == 547i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(104i32);
+        this.defense.set(10i32);
+        this.life_max.set(10i32);
+        this.knock_back_resist.set(1.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+    } else if (this.type_.get() == 548i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(105i32);
+        this.defense.set(14i32);
+        this.life_max.set(1000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.friendly.set(true);
+        this.npc_slots.set(0.0f32);
+        this.hide.set(true);
+        if (g.main.hard_mode.get() && g.npc.downed_mech_boss_any.get()) {
+            this.defense.set(18i32);
+            this.life_max.set(3000i32);
+        }
+        if (g.npc.downed_golem_boss.get() && g.main.hard_mode.get()) {
+            this.defense.set(20i32);
+            this.life_max.set(5000i32);
+        }
+        if main::get_master_mode(g) {
+            this.life_max.set((this.life_max.get() * 3i32));
+        } else if main::get_expert_mode(g) {
+            this.life_max.set((this.life_max.get() * 2i32));
+        }
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 549i32) {
+        this.life_max.set(5i32);
+        this.defense.set(20i32);
+        this.damage.set(0i32);
+        this.width.set(78i32);
+        this.height.set(130i32);
+        this.ai_style.set(106i32);
+        this.value.set(0.0f32);
+        this.knock_back_resist.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.dont_take_damage.set(true);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 552i32) {
+        this.life_max.set(30i32);
+        this.defense.set(14i32);
+        this.damage.set(18i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 553i32) {
+        this.life_max.set(170i32);
+        this.defense.set(20i32);
+        this.damage.set(46i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 554i32) {
+        this.life_max.set(560i32);
+        this.defense.set(28i32);
+        this.damage.set(70i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.15f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 561i32) {
+        this.life_max.set(60i32);
+        this.defense.set(18i32);
+        this.damage.set(30i32);
+        this.width.set(26i32);
+        this.height.set(52i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.1f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 562i32) {
+        this.life_max.set(300i32);
+        this.defense.set(28i32);
+        this.damage.set(60i32);
+        this.width.set(26i32);
+        this.height.set(52i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.1f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 563i32) {
+        this.life_max.set(1000i32);
+        this.defense.set(38i32);
+        this.damage.set(80i32);
+        this.width.set(26i32);
+        this.height.set(52i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.05f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 555i32) {
+        this.life_max.set(50i32);
+        this.defense.set(16i32);
+        this.damage.set(26i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 556i32) {
+        this.life_max.set(200i32);
+        this.defense.set(26i32);
+        this.damage.set(55i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 557i32) {
+        this.life_max.set(700i32);
+        this.defense.set(34i32);
+        this.damage.set(75i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.15f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 558i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(108i32);
+        this.damage.set(30i32);
+        this.defense.set(4i32);
+        this.life_max.set(60i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.2f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 559i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(108i32);
+        this.damage.set(75i32);
+        this.defense.set(16i32);
+        this.life_max.set(180i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.2f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 560i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(108i32);
+        this.damage.set(100i32);
+        this.defense.set(30i32);
+        this.life_max.set(600i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.05f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 550i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 576i32) {
+        this.life_max.set(5000i32);
+        this.defense.set(34i32);
+        this.damage.set(70i32);
+        this.width.set(96i32);
+        this.height.set(124i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 577i32) {
+        this.life_max.set(13000i32);
+        this.defense.set(40i32);
+        this.damage.set(90i32);
+        this.width.set(96i32);
+        this.height.set(124i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 568i32) {
+        this.life_max.set(500i32);
+        this.defense.set(30i32);
+        this.damage.set(50i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.15f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 569i32) {
+        this.life_max.set(1400i32);
+        this.defense.set(40i32);
+        this.damage.set(80i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.05f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 566i32) {
+        this.life_max.set(25i32);
+        this.defense.set(12i32);
+        this.damage.set(18i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.3f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 567i32) {
+        this.life_max.set(480i32);
+        this.defense.set(22i32);
+        this.damage.set(70i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 572i32) {
+        this.life_max.set(260i32);
+        this.defense.set(26i32);
+        this.damage.set(60i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 573i32) {
+        this.life_max.set(800i32);
+        this.defense.set(32i32);
+        this.damage.set(80i32);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.1f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 570i32) {
+        this.life_max.set(900i32);
+        this.defense.set(30i32);
+        this.damage.set(60i32);
+        this.width.set(42i32);
+        this.height.set(58i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 571i32) {
+        this.life_max.set(3000i32);
+        this.defense.set(40i32);
+        this.damage.set(90i32);
+        this.width.set(42i32);
+        this.height.set(58i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 564i32) {
+        this.life_max.set(800i32);
+        this.defense.set(18i32);
+        this.damage.set(40i32);
+        this.width.set(34i32);
+        this.height.set(62i32);
+        this.ai_style.set(109i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.no_gravity.set(true);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 565i32) {
+        this.life_max.set(4000i32);
+        this.defense.set(38i32);
+        this.damage.set(90i32);
+        this.width.set(34i32);
+        this.height.set(62i32);
+        this.ai_style.set(109i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+        this.no_gravity.set(true);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 574i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(108i32);
+        this.damage.set(50i32);
+        this.defense.set(16i32);
+        this.life_max.set(170i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.4f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 575i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(108i32);
+        this.damage.set(80i32);
+        this.defense.set(32i32);
+        this.life_max.set(580i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.25f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 551i32) {
+        this.damage.set(80i32);
+        this.defense.set(38i32);
+        this.life_max.set(50000i32);
+        this.width.set(190i32);
+        this.height.set(90i32);
+        this.ai_style.set(110i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(0.0f32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 578i32) {
+        this.width.set(30i32);
+        this.height.set(24i32);
+        this.ai_style.set(111i32);
+        this.damage.set(80i32);
+        this.defense.set(36i32);
+        this.life_max.set(500i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.8f32);
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+    } else if (this.type_.get() == 579i32) {
+        this.friendly.set(true);
+        this.width.set(34i32);
+        this.height.set(8i32);
+        this.ai_style.set(0i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.scale.set(1.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 582i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(3i32);
+        this.damage.set(10i32);
+        this.defense.set(2i32);
+        this.life_max.set(30i32);
+        this.knock_back_resist.set(0.75f32);
+        this.value.set(40.0f32);
+        this.npc_slots.set(0.4f32);
+    } else if (((this.type_.get() == 583i32) || (this.type_.get() == 584i32)) || (this.type_.get() == 585i32)) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(112i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        match this.type_.get() {
+            583i32 => {
+                this.catch_item.set(4068i16);
+            }
+            584i32 => {
+                this.catch_item.set(4069i16);
+            }
+            585i32 => {
+                this.catch_item.set(4070i16);
+            }
+            _ => {}
+        }
+        this.no_gravity.set(true);
+        this.rarity.set(2i32);
+    } else if (this.type_.get() == 586i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(40i32);
+        this.defense.set(20i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(1000.0f32);
+        this.alpha.set(255i32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 587i32) {
+        this.width.set(32i32);
+        this.height.set(18i32);
+        this.ai_style.set(44i32);
+        this.damage.set(35i32);
+        this.defense.set(18i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(1000.0f32);
+        this.alpha.set(255i32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 588i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 589i32) {
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(34i32);
+        this.ai_style.set(0i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.rarity.set(1i32);
+    } else if ((this.type_.get() == 590i32) || (this.type_.get() == 591i32)) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(14i32);
+        this.defense.set(6i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(60.0f32);
+    } else if (this.type_.get() == 592i32) {
+        this.no_gravity.set(true);
+        this.width.set(20i32);
+        this.height.set(18i32);
+        this.ai_style.set(16i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.5f32);
+        this.catch_item.set(4274i16);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 593i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(4274i16);
+        this.rarity.set(3i32);
+    } else if (this.type_.get() == 594i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(113i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.knock_back_resist.set(0.3f32);
+        this.life_max.set(1i32);
+        this.value.set(0.0f32);
+        this.no_gravity.set(true);
+    } else if ((this.type_.get() >= 595i32) && (this.type_.get() <= 601i32)) {
+        this.time_left.set((this.time_left.get() * 3i32));
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(114i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.no_gravity.set(true);
+        let mut num2: i32 = this.type_.get();
+        if (num2 == 601i32) {
+            this.rarity.set(3i32);
+        }
+        this.catch_item.set((((this.type_.get() - 595i32) + 4334i32) as i16));
+    } else if (this.type_.get() == 602i32) {
+        this.width.set(22i32);
+        this.height.set(26i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(4359i16);
+    } else if (this.type_.get() == 603i32) {
+        this.width.set(28i32);
+        this.height.set(22i32);
+        this.ai_style.set(68i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(4359i16);
+    } else if ((this.type_.get() == 604i32) || (this.type_.get() == 605i32)) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(115i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.no_gravity.set(true);
+        let mut num2: i32 = this.type_.get();
+        if (num2 == 605i32) {
+            this.rarity.set(3i32);
+        }
+        this.catch_item.set((((this.type_.get() - 604i32) + 4361i32) as i16));
+    } else if (this.type_.get() == 606i32) {
+        this.width.set(10i32);
+        this.height.set(4i32);
+        this.ai_style.set(66i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.1f32);
+        this.catch_item.set(4363i16);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 607i32) {
+        this.no_gravity.set(true);
+        this.width.set(20i32);
+        this.height.set(18i32);
+        this.ai_style.set(16i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.5f32);
+        this.catch_item.set(4373i16);
+    } else if (this.type_.get() == 608i32) {
+        this.width.set(22i32);
+        this.height.set(26i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(4374i16);
+    } else if (this.type_.get() == 609i32) {
+        this.width.set(28i32);
+        this.height.set(22i32);
+        this.ai_style.set(68i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(4374i16);
+    } else if (this.type_.get() == 610i32) {
+        this.width.set(14i32);
+        this.height.set(12i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.catch_item.set(4375i16);
+    } else if (this.type_.get() == 611i32) {
+        this.width.set(18i32);
+        this.height.set(34i32);
+        this.ai_style.set(24i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.8f32);
+        this.catch_item.set(4395i16);
+        this.npc_slots.set(0.4f32);
+    } else if ((this.type_.get() == 612i32) || (this.type_.get() == 613i32)) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(116i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        let mut num2: i32 = this.type_.get();
+        if (num2 == 613i32) {
+            this.rarity.set(3i32);
+        }
+        this.catch_item.set((((this.type_.get() - 612i32) + 4418i32) as i16));
+        this.water_movement_speed.set(1.0f32);
+        this.lava_movement_speed.set(1.0f32);
+        this.honey_movement_speed.set(1.0f32);
+    } else if (this.type_.get() == 614i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(1338i16);
+    } else if (this.type_.get() == 615i32) {
+        this.no_gravity.set(true);
+        this.width.set(20i32);
+        this.height.set(18i32);
+        this.ai_style.set(16i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if ((this.type_.get() == 616i32) || (this.type_.get() == 617i32)) {
+        this.width.set(22i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.5f32);
+        this.catch_item.set((((this.type_.get() - 616i32) + 4464i32) as i16));
+    } else if (this.type_.get() == 618i32) {
+        this.no_gravity.set(true);
+        this.width.set(100i32);
+        this.height.set(100i32);
+        this.ai_style.set(117i32);
+        this.damage.set(55i32);
+        this.defense.set(24i32);
+        this.life_max.set(7000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set((item::buy_price(g, 0i32, 2i32, 0i32, 0i32) as f32));
+        this.no_tile_collide.set(true);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 619i32) {
+        this.npc_slots.set(1.0f32);
+        this.width.set(44i32);
+        this.height.set(44i32);
+        this.ai_style.set(5i32);
+        this.damage.set(60i32);
+        this.defense.set(16i32);
+        this.life_max.set(750i32);
+        this.no_gravity.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(500.0f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 620i32) {
+        this.life_max.set(5000i32);
+        this.defense.set(30i32);
+        this.damage.set(70i32);
+        this.width.set(34i32);
+        this.height.set(58i32);
+        this.ai_style.set(107i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set((item::buy_price(g, 0i32, 0i32, 75i32, 0i32) as f32));
+        this.npc_slots.set(0.0f32);
+        this.lava_immune.set(true);
+        npc::lazy_set_liquid_movement_dd2(g, this);
+        this.net_always.set(true);
+        this.alpha.set(255i32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 621i32) {
+        this.npc_slots.set(5.0f32);
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(6i32);
+        this.damage.set(90i32);
+        this.defense.set(0i32);
+        this.life_max.set(6000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.value.set((item::buy_price(g, 0i32, 0i32, 75i32, 0i32) as f32));
+        this.alpha.set(255i32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 622i32) {
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(60i32);
+        this.defense.set(30i32);
+        this.life_max.set(6000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.dont_count_me.set(true);
+        this.npc_slots.set(0.0f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 623i32) {
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(6i32);
+        this.net_always.set(true);
+        this.damage.set(50i32);
+        this.defense.set(40i32);
+        this.life_max.set(6000i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.behind_tiles.set(true);
+        this.dont_count_me.set(true);
+        this.npc_slots.set(0.0f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 624i32) {
+        this.width.set(14i32);
+        this.height.set(30i32);
+        this.ai_style.set(3i32);
+        this.damage.set(10i32);
+        this.defense.set(0i32);
+        this.life_max.set(25i32);
+        this.knock_back_resist.set(1.0f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 625i32) {
+        this.width.set(22i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if ((this.type_.get() == 626i32) || (this.type_.get() == 627i32)) {
+        this.width.set(16i32);
+        this.height.set(20i32);
+        this.ai_style.set(118i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(1.0f32);
+        let mut num2: i32 = this.type_.get();
+        if (num2 == 627i32) {
+            this.rarity.set(3i32);
+        }
+        this.catch_item.set(4480i16);
+        if (this.type_.get() == 627i32) {
+            this.catch_item.set(4482i16);
+        }
+    } else if (this.type_.get() == 628i32) {
+        this.width.set(22i32);
+        this.height.set(40i32);
+        this.ai_style.set(119i32);
+        this.damage.set(15i32);
+        this.defense.set(0i32);
+        this.life_max.set(50i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(50.0f32);
+    } else if (this.type_.get() == 629i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(25i32);
+        this.damage.set(80i32);
+        this.defense.set(30i32);
+        this.life_max.set(500i32);
+        this.value.set(100000.0f32);
+        this.knock_back_resist.set(0.3f32);
+        this.rarity.set(4i32);
+        this.cold_damage.set(true);
+        if !g.main.hard_mode.get() {
+            this.damage.set(30i32);
+            this.defense.set(12i32);
+            this.life_max.set(300i32);
+            this.value.set((item::buy_price(g, 0i32, 2i32, 0i32, 0i32) as f32));
+        }
+    } else if (this.type_.get() == 630i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(60i32);
+        this.defense.set(18i32);
+        this.life_max.set(180i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(700.0f32);
+    } else if (this.type_.get() == 631i32) {
+        this.width.set(36i32);
+        this.height.set(48i32);
+        this.scale.set(1.1f32);
+        this.ai_style.set(3i32);
+        this.damage.set(85i32);
+        this.defense.set(35i32);
+        this.life_max.set(1000i32);
+        this.knock_back_resist.set(0.1f32);
+        this.value.set(25000.0f32);
+    } else if (this.type_.get() == 632i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(14i32);
+        this.defense.set(6i32);
+        this.life_max.set(45i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(60.0f32);
+    } else if (this.type_.get() == 633i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 634i32) {
+        this.npc_slots.set(0.5f32);
+        this.width.set(22i32);
+        this.height.set(18i32);
+        this.ai_style.set(14i32);
+        this.damage.set(13i32);
+        this.defense.set(2i32);
+        this.life_max.set(16i32);
+        this.knock_back_resist.set(0.8f32);
+        this.value.set(90.0f32);
+    } else if (this.type_.get() == 635i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(20i32);
+        this.defense.set(8i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.5f32);
+        this.value.set(100.0f32);
+    } else if (this.type_.get() == 636i32) {
+        this.no_gravity.set(true);
+        this.width.set(100i32);
+        this.height.set(100i32);
+        this.ai_style.set(120i32);
+        this.damage.set(80i32);
+        this.defense.set(50i32);
+        this.life_max.set(70000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(250000.0f32);
+        this.no_tile_collide.set(true);
+        this.boss.set(true);
+        npc::set_opacity(g, this, 0.0f32);
+        this.dont_take_damage.set(true);
+        this.npc_slots.set(16.0f32);
+    } else if ((this.type_.get() == 637i32) || (this.type_.get() == 638i32)) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(28i32);
+        if (this.type_.get() == 637i32) {
+            this.height.set(20i32);
+        }
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.housing_category.set(1i32);
+    } else if ((this.type_.get() >= 639i32) && (this.type_.get() <= 645i32)) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(((4831i32 + (this.type_.get() - 639i32)) as i16));
+    } else if ((this.type_.get() >= 646i32) && (this.type_.get() <= 652i32)) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.catch_item.set(((4838i32 + (this.type_.get() - 646i32)) as i16));
+    } else if (this.type_.get() == 653i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(65i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.no_gravity.set(true);
+        this.lava_immune.set(true);
+        this.catch_item.set(4845i16);
+    } else if (this.type_.get() == 654i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(64i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.2f32);
+        this.no_gravity.set(true);
+        this.lava_immune.set(true);
+        this.catch_item.set(4847i16);
+    } else if (this.type_.get() == 655i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(67i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.5f32);
+        this.no_gravity.set(true);
+        this.lava_immune.set(true);
+        this.catch_item.set(4849i16);
+    } else if (this.type_.get() == 656i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.housing_category.set(1i32);
+    } else if (this.type_.get() == 657i32) {
+        this.width.set(114i32);
+        this.height.set(100i32);
+        this.ai_style.set(121i32);
+        this.damage.set(60i32);
+        this.defense.set(26i32);
+        this.life_max.set(18000i32);
+        this.lava_immune.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.value.set(60000.0f32);
+        this.boss.set(true);
+        this.npc_slots.set(5.0f32);
+    } else if ((this.type_.get() == 658i32) || (this.type_.get() == 659i32)) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(40i32);
+        this.defense.set(35i32);
+        this.life_max.set(150i32);
+        this.scale.set(1.0f32);
+    } else if (this.type_.get() == 660i32) {
+        this.width.set(40i32);
+        this.height.set(30i32);
+        this.ai_style.set(14i32);
+        this.damage.set(50i32);
+        this.defense.set(30i32);
+        this.life_max.set(120i32);
+        this.knock_back_resist.set(0.8f32);
+        this.scale.set(1.0f32);
+    } else if (this.type_.get() == 661i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(65i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.no_gravity.set(true);
+        this.lava_immune.set(true);
+        this.catch_item.set(4961i16);
+        this.rarity.set(4i32);
+    } else if (this.type_.get() == 662i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(122i32);
+        this.damage.set(75i32);
+        this.defense.set(22i32);
+        this.life_max.set(500i32);
+        this.knock_back_resist.set(0.2f32);
+        this.value.set(0.0f32);
+        this.no_tile_collide.set(true);
+        this.lava_immune.set(true);
+        this.trap_immune.set(true);
+        this.no_gravity.set(true);
+    } else if (this.type_.get() == 663i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+    } else if (this.type_.get() == 664i32) {
+        this.life_max.set(20i32);
+        this.boss.set(true);
+    } else if (this.type_.get() == 665i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(9i32);
+        this.damage.set(20i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.alpha.set(100i32);
+        this.knock_back_resist.set(0.0f32);
+    } else if (this.type_.get() == 666i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(9i32);
+        this.damage.set(65i32);
+        this.defense.set(0i32);
+        this.life_max.set(1i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.knock_back_resist.set(0.0f32);
+        this.scale.set(0.9f32);
+        this.alpha.set(80i32);
+    } else if (this.type_.get() == 667i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(5i32);
+        this.defense.set(5i32);
+        this.life_max.set(300i32);
+        this.knock_back_resist.set((this.knock_back_resist.get() * 1.4f32));
+        this.rarity.set(2i32);
+        this.scale.set(1.0f32);
+        this.value.set((item::buy_price(g, 0i32, 15i32, 0i32, 0i32) as f32));
+    } else if (this.type_.get() == 668i32) {
+        this.width.set(60i32);
+        this.height.set(154i32);
+        this.ai_style.set(123i32);
+        this.damage.set(20i32);
+        this.defense.set(10i32);
+        this.life_max.set(7000i32);
+        this.knock_back_resist.set(0.0f32);
+        this.boss.set(true);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.value.set((item::buy_price(g, 0i32, 5i32, 0i32, 0i32) as f32));
+        this.npc_slots.set(10.0f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 669i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(115i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.25f32);
+        this.no_gravity.set(true);
+        this.catch_item.set(5132i16);
+    } else if (this.type_.get() == 670i32) {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.housing_category.set(1i32);
+    } else if (this.type_.get() == 671i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(24i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.8f32);
+        this.catch_item.set(5212i16);
+        this.npc_slots.set(1.0f32);
+    } else if (this.type_.get() == 672i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(24i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.8f32);
+        this.catch_item.set(5300i16);
+        this.npc_slots.set(1.0f32);
+    } else if (this.type_.get() == 673i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(24i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.8f32);
+        this.catch_item.set(5311i16);
+        this.npc_slots.set(1.0f32);
+    } else if (this.type_.get() == 674i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(24i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.8f32);
+        this.catch_item.set(5312i16);
+        this.npc_slots.set(1.0f32);
+    } else if (this.type_.get() == 675i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(24i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.8f32);
+        this.catch_item.set(5313i16);
+        this.npc_slots.set(1.0f32);
+    } else if (this.type_.get() == 676i32) {
+        this.width.set(24i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.damage.set(20i32);
+        this.defense.set(5i32);
+        this.life_max.set(80i32);
+        this.scale.set(1.0f32);
+        this.value.set((item::buy_price(g, 0i32, 0i32, 1i32, 50i32) as f32));
+    } else if (this.type_.get() == 677i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(64i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.npc_slots.set(0.2f32);
+        this.no_gravity.set(true);
+        this.catch_item.set(5350i16);
+        this.no_tile_collide.set(true);
+    } else if (((((((this.type_.get() == 678i32) || (this.type_.get() == 679i32)) || (this.type_.get() == 680i32)) || (this.type_.get() == 681i32))
+        || (this.type_.get() == 682i32))
+        || (this.type_.get() == 683i32))
+        || (this.type_.get() == 684i32))
+    {
+        this.town_npc.set(true);
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(10i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.housing_category.set(1i32);
+    } else if (this.type_.get() == 685i32) {
+        this.width.set(30i32);
+        this.height.set(28i32);
+        this.ai_style.set(1i32);
+        this.damage.set(0i32);
+        this.defense.set(10i32);
+        this.knock_back_resist.set(0.3f32);
+        this.life_max.set(250i32);
+        this.value.set(0.0f32);
+        this.rarity.set(2i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 686i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(125i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.knock_back_resist.set(0.3f32);
+        this.life_max.set(1i32);
+        this.value.set(0.0f32);
+        this.rarity.set(2i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.dont_take_damage_from_hostiles.set(true);
+    } else if (this.type_.get() == 687i32) {
+        this.width.set(18i32);
+        this.height.set(20i32);
+        this.ai_style.set(7i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.rarity.set(2i32);
+        this.catch_item.set(2121i16);
+    } else if (this.type_.get() == 688i32) {
+        this.no_gravity.set(true);
+        this.width.set(32i32);
+        this.height.set(16i32);
+        this.ai_style.set(16i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.5f32);
+        this.catch_item.set(5511i16);
+    } else if (this.type_.get() == 689i32) {
+        this.width.set(18i32);
+        this.height.set(34i32);
+        this.ai_style.set(24i32);
+        this.damage.set(0i32);
+        this.defense.set(0i32);
+        this.life_max.set(5i32);
+        this.knock_back_resist.set(0.8f32);
+        this.npc_slots.set(0.4f32);
+    } else if (this.type_.get() == 690i32) {
+        this.lava_immune.set(true);
+        this.immortal.set(true);
+        this.dont_take_damage.set(true);
+        this.width.set(28i32);
+        this.height.set(38i32);
+        this.ai_style.set(126i32);
+        this.damage.set(40i32);
+        this.defense.set(10i32);
+        this.life_max.set(400i32);
+        this.knock_back_resist.set(0.0f32);
+        this.npc_slots.set(0.0f32);
+    } else if (this.type_.get() == 691i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(3i32);
+        this.damage.set(18i32);
+        this.defense.set(10i32);
+        this.life_max.set(60i32);
+        this.knock_back_resist.set(0.45f32);
+        this.value.set(80.0f32);
+    } else if (this.type_.get() == 692i32) {
+        this.no_gravity.set(true);
+        this.width.set(120i32);
+        this.height.set(34i32);
+        this.ai_style.set(16i32);
+        this.damage.set(50i32);
+        this.defense.set(20i32);
+        this.life_max.set(400i32);
+        this.value.set(10000.0f32);
+        this.knock_back_resist.set(0.7f32);
+    } else if (this.type_.get() == 693i32) {
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(8i32);
+        this.damage.set(18i32);
+        this.defense.set(2i32);
+        this.life_max.set(70i32);
+        this.knock_back_resist.set(0.6f32);
+        this.value.set(160.0f32);
+        this.npc_slots.set(2.0f32);
+    } else if (this.type_.get() == 694i32) {
+        this.width.set(44i32);
+        this.height.set(44i32);
+        this.ai_style.set(10i32);
+        this.damage.set(20i32);
+        this.defense.set(4i32);
+        this.life_max.set(60i32);
+        this.no_gravity.set(true);
+        this.no_tile_collide.set(true);
+        this.value.set(150.0f32);
+        this.knock_back_resist.set(0.2f32);
+    } else if (this.type_.get() == 695i32) {
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(127i32);
+        this.damage.set(0i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.rarity.set(1i32);
+    } else if (this.type_.get() == 696i32) {
+        this.friendly.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(127i32);
+        this.damage.set(0i32);
+        this.defense.set(15i32);
+        this.life_max.set(250i32);
+        this.knock_back_resist.set(0.5f32);
+        this.rarity.set(1i32);
+    }
+    {
+        this.frame.set(Default::default());
+    }
+    if spawnparams.size_scale_override.is_some() {
+        let mut num3: i32 = i32_f64((((this.width.get() as f32) * this.scale.get()) as f64));
+        let mut num4: i32 = i32_f64((((this.height.get() as f32) * this.scale.get()) as f64));
+        {
+            let v_ = &this.position;
+            let n_ = (v_.get().x + ((num3 / 2i32) as f32));
+            let mut t_ = v_.get();
+            t_.x = n_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.position;
+            let n_ = (v_.get().y + (num4 as f32));
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        this.scale.set(spawnparams.size_scale_override.expect("InvalidOperationException"));
+        this.width.set(i32_f64((((this.width.get() as f32) * this.scale.get()) as f64)));
+        this.height.set(i32_f64((((this.height.get() as f32) * this.scale.get()) as f64)));
+        if ((this.height.get() == 16i32) || (this.height.get() == 32i32)) {
+            this.height.set(this.height.get() + 1);
+        }
+        {
+            let v_ = &this.position;
+            let n_ = (v_.get().x - ((this.width.get() / 2i32) as f32));
+            let mut t_ = v_.get();
+            t_.x = n_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.position;
+            let n_ = (v_.get().y - (this.height.get() as f32));
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+    } else {
+        this.width.set(i32_f64((((this.width.get() as f32) * this.scale.get()) as f64)));
+        this.height.set(i32_f64((((this.height.get() as f32) * this.scale.get()) as f64)));
+    }
+    this.life.set(this.life_max.get());
+    this.def_damage.set(this.damage.get());
+    this.def_defense.set(this.defense.get());
+    this.def_life_max.set(this.life_max.get());
+    this.net_id.set(this.type_.get());
+    let mut n_pc_debuff_immunity_data: Ref<npc_debuff_immunity_data::Object> = Default::default();
+    if (g.npcid_sets.debuff_immunity_sets.get().try_get_value(&this.type_.get(), &mut n_pc_debuff_immunity_data) && !n_pc_debuff_immunity_data.is_null()) {
+        npc_debuff_immunity_data::apply_to_npc(g, &n_pc_debuff_immunity_data, this.clone());
+    } else {
+        {
+            let mut m: i32 = 0i32;
+            while (m < unsafe { this.buff_immune.r() }.len()) {
+                unsafe { this.buff_immune.r() }.at((m) as usize).set(false);
+                m += 1;
+            }
+        }
+    }
+    if unsafe { this.buff_immune.r() }.at((20i32) as usize).get() {
+        unsafe { this.buff_immune.r() }.at((30i32) as usize).set(true);
+        unsafe { this.buff_immune.r() }.at((375i32) as usize).set(unsafe { this.buff_immune.r() }.at((30i32) as usize).get());
+    }
+    if unsafe { this.buff_immune.r() }.at((69i32) as usize).get() {
+        unsafe { this.buff_immune.r() }.at((36i32) as usize).set(true);
+    }
+    unsafe { this.buff_immune.r() }.at((353i32) as usize).set(unsafe { g.npcid_sets.shimmer_immunity.r() }.at((this.type_.get()) as usize).get());
+    if g.main.zenith_world.get() {
+        npc::get_zenith_seed_adjustments_before_everything(g, this);
+    }
+    if g.main.get_good_world.get() {
+        npc::get_good_adjustments(g, this);
+    } else if g.main.tenth_anniversary_world.get() {
+        npc::get_tenth_anniversary_adjustments(g, this);
+    }
+    if (((this.type_.get() >= 0i32) && (this.type_.get() < (g.npcid.count.get() as i32)))
+        && unsafe { g.main.npc_catchable.r() }.at((this.type_.get()) as usize).get())
+    {
+        this.catchable_npc_temp_immunity_counter.set(90i32);
+        this.friendly.set(true);
+    }
+    npc::scale_stats(g, this, spawnparams.player_count_for_multiplayer_difficulty_override, spawnparams.difficulty_override);
+    this.life.set(this.life_max.get());
+}
+
+/// `NPC.SetDefaults_ForNetId` (NPC.cs:8382).
+#[inline]
+pub fn set_defaults_for_net_id<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut spawnparams: npc_spawn_params::Struct, mut scale_override: f32) {
+    npc::set_defaults(g, this, type_, npc_spawn_params::with_scale(g, &mut spawnparams, scale_override));
+}
+
+/// `NPC.SetDefaultsFromNetId` (NPC.cs:7688).
+pub fn set_defaults_from_net_id<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut id: i32, mut spawnparams: npc_spawn_params::Struct) {
+    let mut flag: bool = false;
+    let mut num: i32 = npcid::from_net_id(g, id);
+    npc::set_defaults(g, this, 0i32, Default::default());
+    match id {
+        (-1i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.6f32);
+            flag = true;
+            this.damage.set(45i32);
+            this.defense.set(10i32);
+            this.life.set(90i32);
+            this.knock_back_resist.set((this.knock_back_resist.get() * 1.2f32));
+            this.value.set(100.0f32);
+        }
+        (-2i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.9f32);
+            flag = true;
+            this.damage.set(45i32);
+            this.defense.set(20i32);
+            this.life.set(90i32);
+            this.knock_back_resist.set((this.knock_back_resist.get() * 1.2f32));
+            this.value.set(100.0f32);
+        }
+        (-3i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.9f32);
+            flag = true;
+            this.damage.set(6i32);
+            this.defense.set(0i32);
+            this.life.set(14i32);
+            this.knock_back_resist.set((this.knock_back_resist.get() * 1.2f32));
+            this.color.set(Color::new_i32_i32_i32_i32(0i32, 220i32, 40i32, 100i32));
+            this.value.set(3.0f32);
+        }
+        (-4i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.6f32);
+            flag = true;
+            this.damage.set(5i32);
+            this.defense.set(5i32);
+            this.life.set(150i32);
+            this.knock_back_resist.set((this.knock_back_resist.get() * 1.4f32));
+            this.color.set(Color::new_i32_i32_i32_i32(250i32, 30i32, 90i32, 90i32));
+            this.value.set(10000.0f32);
+            this.rarity.set(2i32);
+        }
+        (-5i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.9f32);
+            flag = true;
+            this.damage.set(13i32);
+            this.defense.set(4i32);
+            this.life.set(30i32);
+            this.knock_back_resist.set((this.knock_back_resist.get() * 0.95f32));
+            this.alpha.set(120i32);
+            this.color.set(Color::new_i32_i32_i32_i32(0i32, 0i32, 0i32, 50i32));
+            this.value.set(10.0f32);
+        }
+        (-6i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.05f32);
+            flag = true;
+            this.damage.set(15i32);
+            this.defense.set(4i32);
+            this.life.set(45i32);
+            this.color.set(Color::new_i32_i32_i32_i32(0i32, 0i32, 0i32, 50i32));
+            this.value.set(20.0f32);
+        }
+        (-7i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.2f32);
+            flag = true;
+            this.damage.set(12i32);
+            this.defense.set(6i32);
+            this.life.set(40i32);
+            this.knock_back_resist.set((this.knock_back_resist.get() * 0.9f32));
+            this.color.set(Color::new_i32_i32_i32_i32(200i32, 0i32, 255i32, 150i32));
+            this.value.set(10.0f32);
+        }
+        (-8i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.025f32);
+            flag = true;
+            this.damage.set(12i32);
+            this.defense.set(4i32);
+            this.life.set(35i32);
+            this.color.set(Color::new_i32_i32_i32_i32(255i32, 30i32, 0i32, 100i32));
+            this.value.set(8.0f32);
+        }
+        (-9i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.2f32);
+            flag = true;
+            this.damage.set(15i32);
+            this.defense.set(7i32);
+            this.life.set(45i32);
+            this.color.set(Color::new_i32_i32_i32_i32(255i32, 255i32, 0i32, 100i32));
+            this.value.set(10.0f32);
+        }
+        (-10i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.1f32);
+            flag = true;
+            this.damage.set(18i32);
+            this.defense.set(6i32);
+            this.life.set(60i32);
+            this.color.set(Color::new_i32_i32_i32_i32(143i32, 215i32, 93i32, 100i32));
+            this.value.set(500.0f32);
+        }
+        (-11i32) => {
+            let mut num5: f32 = 0.85f32;
+            if (g.main.remix_world.get() && !this.is_a_bestiary_icon_dummy.get()) {
+                num5 = (num5 * 1.3f32);
+            }
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, num5);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-12i32) => {
+            let mut num4: f32 = 1.15f32;
+            if ((g.main.remix_world.get() || g.main.get_good_world.get()) && !this.is_a_bestiary_icon_dummy.get()) {
+                num4 = (num4 * 1.3f32);
+            }
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, num4);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-13i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.9f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+        }
+        (-14i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.15f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64(((((this.damage.get() as f32) * this.scale.get()) as f64) * 1.1f64)));
+            this.life.set(i32_f64(((((this.life.get() as f32) * this.scale.get()) as f64) * 1.1f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set(2.0f32);
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-15i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.15f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64(((((this.damage.get() as f32) * this.scale.get()) as f64) * 1.1f64)));
+            this.life.set(400i32);
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set(2.0f32);
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+            this.height.set(44i32);
+        }
+        (-16i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.85f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-17i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.2f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-18i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.8f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-19i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.9f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-20i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.1f32);
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-21i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.2f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-22i32) => {
+            let mut num3: f32 = 0.85f32;
+            if (g.main.remix_world.get() && !this.is_a_bestiary_icon_dummy.get()) {
+                num3 = (num3 * 1.3f32);
+            }
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, num3);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-23i32) => {
+            let mut num2: f32 = 1.15f32;
+            if (g.main.remix_world.get() && !this.is_a_bestiary_icon_dummy.get()) {
+                num2 = (num2 * 1.3f32);
+            }
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, num2);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-24i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.85f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-25i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.15f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-26i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.9f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-27i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.1f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-28i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.85f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-29i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.15f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-30i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.93f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-31i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.13f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-32i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.89f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-33i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.11f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-34i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.87f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-35i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.13f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-36i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.92f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-37i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.08f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-38i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.15f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-39i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.1f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-40i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.9f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-41i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.85f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-42i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.1f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-43i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.15f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-44i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.87f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-45i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.05f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-46i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.9f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-47i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.1f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-48i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.93f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-49i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.07f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-50i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.87f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-51i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.13f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-52i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.85f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-53i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.15f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-54i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.9f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-55i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.1f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-56i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.85f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-57i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.25f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-58i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.8f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-59i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.15f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-60i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.92f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-61i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.1f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-62i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.78f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-63i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.16f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-64i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 0.87f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        (-65i32) => {
+            npc::set_defaults_for_net_id(g, this, num, spawnparams, 1.21f32);
+            flag = false;
+            this.defense.set(i32_f64((((this.defense.get() as f32) * this.scale.get()) as f64)));
+            this.damage.set(i32_f64((((this.damage.get() as f32) * this.scale.get()) as f64)));
+            this.life.set(i32_f64((((this.life.get() as f32) * this.scale.get()) as f64)));
+            this.value.set((i32_f64(((this.value.get() * this.scale.get()) as f64)) as f32));
+            this.npc_slots.set((this.npc_slots.get() * this.scale.get()));
+            this.knock_back_resist.set((this.knock_back_resist.get() * (2.0f32 - this.scale.get())));
+        }
+        _ => {
+            return;
+        }
+    }
+    this.net_id.set(id);
+    this.life_max.set(this.life.get());
+    this.def_damage.set(this.damage.get());
+    this.def_defense.set(this.defense.get());
+    this.def_life_max.set(this.life_max.get());
+    if flag {
+        npc::scale_stats(g, this, spawnparams.player_count_for_multiplayer_difficulty_override, spawnparams.difficulty_override);
+        this.life.set(this.life_max.get());
+    }
+}
+
+/// `NPC.set_GivenName` (NPC.cs:6792).
+#[inline]
+pub fn set_given_name2<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut value: Str) {
+    this.given_name.set({
+        let c_ = value.clone();
+        if c_.is_null() {
+            Str::new("")
+        } else {
+            c_
+        }
+    });
+}
+
+/// `NPC.set_Opacity` (NPC.cs:6857).
+#[inline]
+pub fn set_opacity<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut value: f32) {
+    this.alpha.set(i32_f64((math_helper::clamp(((1.0f32 - value) * 255.0f32), 0.0f32, 255.0f32) as f64)));
+}
+
+/// `NPC.SetTargetTrackingValues` (NPC.cs:78666).
+pub fn set_target_tracking_values<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut face_target: bool, mut real_dist: f32, mut tank_target: i32) {
+    if (tank_target >= 0i32) {
+        this.target_rect.set(Rectangle::new(
+            i32_f64((unsafe { g.main.projectile.r() }.at((tank_target) as usize).get().position.get().x as f64)),
+            i32_f64((unsafe { g.main.projectile.r() }.at((tank_target) as usize).get().position.get().y as f64)),
+            unsafe { g.main.projectile.r() }.at((tank_target) as usize).get().width.get(),
+            unsafe { g.main.projectile.r() }.at((tank_target) as usize).get().height.get(),
+        ));
+        this.direction.set(1i32);
+        if (((this.target_rect.get().x + (this.target_rect.get().width / 2i32)) as f32) < (this.position.get().x + ((this.width.get() / 2i32) as f32))) {
+            this.direction.set((-1i32));
+        }
+        this.direction_y.set(1i32);
+        if (((this.target_rect.get().y + (this.target_rect.get().height / 2i32)) as f32) < (this.position.get().y + ((this.height.get() / 2i32) as f32))) {
+            this.direction_y.set((-1i32));
+        }
+    } else {
+        if ((this.target.get() < 0i32) || (this.target.get() >= 255i32)) {
+            this.target.set(0i32);
+        }
+        this.target_rect.set(Rectangle::new(
+            i32_f64((unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().position.get().x as f64)),
+            i32_f64((unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().position.get().y as f64)),
+            unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().width.get(),
+            unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().height.get(),
+        ));
+        if unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().dead.get() {
+            face_target = false;
+        }
+        if (unsafe { unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().npc_type_no_aggro.r() }.at((this.type_.get()) as usize).get()
+            && (this.direction.get() != 0i32))
+        {
+            face_target = false;
+        }
+        if face_target {
+            let _ = unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().aggro.get();
+            let _ = ((((unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().height.get()
+                + unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().width.get())
+                + this.height.get())
+                + this.width.get())
+                / 4i32);
+            let mut flag: bool = ((this.old_target.get() >= 0i32) && (this.old_target.get() <= 254i32));
+            let mut num: bool = ((unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().item_animation.get() == 0i32)
+                && (unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().aggro.get() < 0i32));
+            let mut flag2: bool = !this.boss.get();
+            if !((num & flag) & flag2) {
+                this.direction.set(1i32);
+                if (((this.target_rect.get().x + (this.target_rect.get().width / 2i32)) as f32) < (this.position.get().x + ((this.width.get() / 2i32) as f32)))
+                {
+                    this.direction.set((-1i32));
+                }
+                this.direction_y.set(1i32);
+                if (((this.target_rect.get().y + (this.target_rect.get().height / 2i32)) as f32)
+                    < (this.position.get().y + ((this.height.get() / 2i32) as f32)))
+                {
+                    this.direction_y.set((-1i32));
+                }
+                if (this.ai_style.get() == 3i32) {
+                    this.direction_y.set(1i32);
+                    if (((this.target_rect.get().y + this.target_rect.get().height) as f32) <= (this.position.get().y + (this.height.get() as f32))) {
+                        this.direction_y.set((-1i32));
+                    }
+                }
+            }
+        }
+    }
+    if this.confused.get() {
+        this.direction.set((this.direction.get() * (-1i32)));
+    }
+    if (((((this.direction.get() != this.old_direction.get()) || (this.direction_y.get() != this.old_direction_y.get()))
+        || (this.target.get() != this.old_target.get()))
+        && !this.collide_x.get())
+        && !this.collide_y.get())
+    {
+        this.net_update.set(true);
+    }
+    this.target_set_frame.set(g.main.ever_lasting_ticker.get());
+}
+
+/// `NPC.SpawnBoss` (NPC.cs:81650).
+pub fn spawn_boss<'a>(
+    g: &'a Gen,
+    mut spawn_position_x: i32,
+    mut spawn_position_y: i32,
+    mut type_: i32,
+    mut target_player_index: i32,
+    mut ai0: f32,
+    mut ai1: f32,
+    mut ai2: f32,
+    mut ai3: f32,
+) {
+    let mut max_np_cs: i32 = g.main.max_np_cs.get();
+    let mut flag: bool = ((((type_ == 134i32) || (type_ == 127i32)) || (type_ == 126i32)) || (type_ == 125i32));
+    if flag {
+        achievements_helper::mecha_mayhem_clear(g);
+    }
+    if ((type_ == 127i32) && (g.npc.mech_queen.get() != (-1i32))) {
+        max_np_cs = {
+            let x_ = npc::new_npc(
+                g,
+                npc::get_boss_spawn_source(g, target_player_index),
+                spawn_position_x,
+                spawn_position_y,
+                type_,
+                100i32,
+                ai0,
+                ai1,
+                ai2,
+                ai3,
+                target_player_index,
+            );
+            g.npc.mech_queen.set(x_);
+            x_
+        };
+        unsafe { unsafe { g.main.npc.r() }.at((g.npc.mech_queen.get()) as usize).get().ai.r() }.at((3i32) as usize).set((g.npc.mech_queen.get() as f32));
+    } else {
+        max_np_cs = npc::new_npc(
+            g,
+            npc::get_boss_spawn_source(g, target_player_index),
+            spawn_position_x,
+            spawn_position_y,
+            type_,
+            1i32,
+            ai0,
+            ai1,
+            ai2,
+            ai3,
+            target_player_index,
+        );
+    }
+    if (max_np_cs == g.main.max_np_cs.get()) {
+        return;
+    }
+    if flag {
+        achievements_helper::mecha_mayhem_start(g);
+    }
+    unsafe { g.main.npc.r() }.at((max_np_cs) as usize).get().time_left.set((unsafe { g.main.npc.r() }.at((max_np_cs) as usize).get().time_left.get() * 20i32));
+    let _ = npc::get_type_name(g, &unsafe { g.main.npc.r() }.at((max_np_cs) as usize).get());
+    if (max_np_cs < g.main.max_np_cs.get()) {
+        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), max_np_cs, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if ((type_ == 127i32) && (g.npc.mech_queen.get() == max_np_cs)) {
+        {
+            let n1_: i32 = (-1i32);
+            crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n1_ as f64]);
+        };
+        return;
+    }
+    match type_ {
+        125i32 => {
+            {
+                let n4_: i32 = (-1i32);
+                crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n4_ as f64]);
+            };
+        }
+        50i32 | 82i32 | 126i32 | 316i32 | 398i32 | 551i32 | 662i32 => {}
+        _ => {
+            {
+                let n5_: i32 = (-1i32);
+                crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n5_ as f64]);
+            };
+        }
+    }
+}
+
+/// `NPC.SpawnOnPlayer` (NPC.cs:81461).
+pub fn spawn_on_player<'a>(g: &'a Gen, mut plr: i32, mut npc_type: i32, mut ai0: f32, mut ai1: f32, mut ai2: f32, mut ai3: f32) {
+    if ((npc_type == 262i32) && npc::any_np_cs(g, 262i32)) {
+        return;
+    }
+    match npc_type {
+        245i32 => {
+            if npc::any_np_cs(g, 245i32) {
+                return;
+            }
+            match attempt(|| -> Flow<()> {
+                let mut num2: i32 = (i32_f64((player::entity_get_center(g, &unsafe { g.main.player.r() }.at((plr) as usize).get()).x as f64)) / 16i32);
+                let mut num3: i32 = (i32_f64((player::entity_get_center(g, &unsafe { g.main.player.r() }.at((plr) as usize).get()).y as f64)) / 16i32);
+                let mut num4: i32 = 0i32;
+                let mut num5: i32 = 0i32;
+                {
+                    let mut j: i32 = (num2 - 20i32);
+                    while (j < (num2 + 20i32)) {
+                        {
+                            let mut k: i32 = (num3 - 20i32);
+                            while (k < (num3 + 20i32)) {
+                                if (((tile::active(g, g.grid.at(j, k)) && ((g.grid.at(j, k).type_.get() as i32) == 237i32))
+                                    && ((g.grid.at(j, k).frame_x.get() as i32) == 18i32))
+                                    && ((g.grid.at(j, k).frame_y.get() as i32) == 0i32))
+                                {
+                                    num4 = j;
+                                    num5 = k;
+                                }
+                                k += 1;
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                if ((num4 <= 0i32) || (num5 <= 0i32)) {
+                    return Flow::Return(());
+                }
+                let mut num6: i32 = (num5 - 15i32);
+                let mut num7: i32 = (num5 - 15i32);
+                {
+                    let mut num8: i32 = num5;
+                    'l6: while (num8 > (num5 - 50i32)) {
+                        if world_gen::solid_tile_i32_i32_bool(g, num4, num8, false) {
+                            num6 = num8;
+                            break 'l6;
+                        }
+                        num8 -= 1;
+                    }
+                }
+                {
+                    let mut l: i32 = num5;
+                    'l7: while (l < (num5 + 50i32)) {
+                        if world_gen::solid_tile_i32_i32_bool(g, num4, l, false) {
+                            num7 = l;
+                            break 'l7;
+                        }
+                        l += 1;
+                    }
+                }
+                num5 = (((num6 + num6) + num7) / 3i32);
+                let mut num9: i32 = npc::new_npc(
+                    g,
+                    npc::get_boss_spawn_source(g, plr),
+                    ((num4 * 16i32) + 8i32),
+                    (num5 * 16i32),
+                    npc_type,
+                    0i32,
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    255i32,
+                );
+                unsafe { g.main.npc.r() }.at((num9) as usize).get().target.set(plr);
+                unsafe { g.main.npc.r() }.at((num9) as usize).get().target_set_frame.set(g.main.ever_lasting_ticker.get());
+                {
+                    let n8_: i32 = (-1i32);
+                    crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n8_ as f64]);
+                };
+                return Flow::Return(());
+                Flow::Next
+            }) {
+                Some(Flow::Return(v_)) => {
+                    return;
+                }
+                Some(_) => unreachable!(),
+                None => {
+                    return;
+                }
+            }
+        }
+        370i32 => {
+            let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((plr) as usize).get();
+            if (!player.active.get() || player.dead.get()) {
+                return;
+            }
+            {
+                let mut i: i32 = 0i32;
+                'l9: while (i < 1000i32) {
+                    let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((i) as usize).get();
+                    if ((projectile.active.get() && projectile.bobber.get()) && (projectile.owner.get() == plr)) {
+                        let mut num: i32 = npc::new_npc(
+                            g,
+                            npc::get_boss_spawn_source(g, plr),
+                            i32_f64((projectile::entity_get_center(g, &projectile).x as f64)),
+                            (i32_f64((projectile::entity_get_center(g, &projectile).y as f64)) + 100i32),
+                            370i32,
+                            0i32,
+                            0.0f32,
+                            0.0f32,
+                            0.0f32,
+                            0.0f32,
+                            255i32,
+                        );
+                        {
+                            let n10_: i32 = (-1i32);
+                            crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n10_ as f64]);
+                        };
+                        break 'l9;
+                    }
+                    i += 1;
+                }
+            }
+            return;
+        }
+        398i32 => {
+            if !npc::any_np_cs(g, npc_type) {
+                let mut player2: Ref<player::Object> = unsafe { g.main.player.r() }.at((plr) as usize).get();
+                npc::new_npc(
+                    g,
+                    npc::get_boss_spawn_source(g, plr),
+                    i32_f64((player::entity_get_center(g, &player2).x as f64)),
+                    (i32_f64((player::entity_get_center(g, &player2).y as f64)) - 150i32),
+                    npc_type,
+                    0i32,
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    255i32,
+                );
+                {
+                    let n11_: i32 = (-1i32);
+                    crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n11_ as f64]);
+                };
+            }
+            return;
+        }
+        _ => {}
+    }
+    let mut flag: bool = false;
+    let mut num10: i32 = 0i32;
+    let mut num11: i32 = 0i32;
+    let mut num12: i32 = 500i32;
+    let mut num13: i32 = 50i32;
+    if ((npc_type == 316i32) || (npc_type == 82i32)) {
+        num12 = 200i32;
+        num13 = 30i32;
+    }
+    let mut num14: i32 = (num12 / 2i32);
+    let mut spawn_area: Rectangle = Default::default();
+    let mut safe_area: Rectangle = Default::default();
+    npc_spawner::get_spawn_area(g, unsafe { g.main.player.r() }.at((plr) as usize).get(), &mut spawn_area, &mut safe_area);
+    {
+        let mut m: i32 = 0i32;
+        'l12: while (m < num12) {
+            let mut flag2: bool = (m == (num12 - 1i32));
+            let mut flag3: bool = false;
+            if ((((m >= num14) && g.world_gen_skyblock.low_tiles.get()) && (npc_type >= 0i32))
+                && unsafe { g.npcid_sets.spawn_on_player_can_spawn_in_midair_on_skyblock.r() }.at((npc_type) as usize).get())
+            {
+                flag3 = true;
+            }
+            {
+                let mut n: i32 = 0i32;
+                'l13: while (n < num13) {
+                    'c13: {
+                        let mut num15: i32 = g.rand().next_i32_i32(spawn_area.left(), spawn_area.right());
+                        let mut num16: i32 = g.rand().next_i32_i32(spawn_area.top(), spawn_area.bottom());
+                        if (((tile::nactive(g, g.grid.at(num15, num16))
+                            && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num15, num16).type_.get() as i32) as usize).get())
+                            || (unsafe { g.main.wall_house.r() }.at((g.grid.at(num15, num16).wall.get() as i32) as usize).get() && (m < (num12 - 1i32))))
+                            || (((npc_type == 50i32) && (m < num14)) && ((g.grid.at(num16, num16).wall.get() as i32) > 0i32)))
+                        {
+                            break 'c13;
+                        }
+                        {
+                            let mut num17: i32 = num16;
+                            'l14: while (num17 < spawn_area.bottom()) {
+                                if ((flag3
+                                    || (tile::nactive(g, g.grid.at(num15, num17))
+                                        && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num15, num17).type_.get() as i32) as usize).get()))
+                                    && (flag2 || !safe_area.contains_i32_i32(num15, num16)))
+                                {
+                                    let _ = g.grid.at(num15, num17).type_.get();
+                                    num10 = num15;
+                                    num11 = num17;
+                                    flag = true;
+                                    break 'l14;
+                                }
+                                num17 += 1;
+                            }
+                        }
+                        if ((flag && (npc_type == 50i32)) && (m < (num12 - 100i32))) {
+                            let mut num18: i32 = 20i32;
+                            if (!collision::can_hit_vector2_i32_i32_vector2_i32_i32(
+                                g,
+                                Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((num10 as f32), ((num11 - 1i32) as f32)), 16.0f32),
+                                16i32,
+                                16i32,
+                                Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((num10 as f32), (((num11 - 1i32) - num18) as f32)), 16.0f32),
+                                16i32,
+                                16i32,
+                            ) || !collision::can_hit_vector2_i32_i32_vector2_i32_i32(
+                                g,
+                                Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((num10 as f32), (((num11 - 1i32) - num18) as f32)), 16.0f32),
+                                16i32,
+                                16i32,
+                                player::entity_get_center(g, &unsafe { g.main.player.r() }.at((plr) as usize).get()),
+                                0i32,
+                                0i32,
+                            )) {
+                                num10 = 0i32;
+                                num11 = 0i32;
+                                flag = false;
+                                break 'c13;
+                            }
+                        }
+                        if ((flag && !flag2) && !npc_spawner::has_tile_spawn_space(g, num10, num11)) {
+                            flag = false;
+                        }
+                        if flag {
+                            break 'l13;
+                        }
+                    }
+                    n += 1;
+                }
+            }
+            if (((!flag || flag2) || npc_spawner::check_not_spawning_on_screen(g, num10, num11)) && flag) {
+                break 'l12;
+            }
+            m += 1;
+        }
+    }
+    if flag {
+        let mut spawn_position_x: i32 = ((num10 * 16i32) + 8i32);
+        let mut spawn_position_y: i32 = (num11 * 16i32);
+        npc::spawn_boss(g, spawn_position_x, spawn_position_y, npc_type, plr, ai0, ai1, ai2, ai3);
+    }
+}
+
+/// `NPC.TargetClosest` (NPC.cs:78604).
+#[inline]
+pub fn target_closest<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut face_target: bool) {
+    let mut distance: f32 = 0.0f32;
+    let mut real_dist: f32 = 0.0f32;
+    let mut t: bool = false;
+    let mut tank_target: i32 = (-1i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if ((unsafe { g.main.player.r() }.at((i) as usize).get().active.get() && !unsafe { g.main.player.r() }.at((i) as usize).get().dead.get())
+                && !unsafe { g.main.player.r() }.at((i) as usize).get().ghost.get())
+            {
+                npc::try_tracking_target(g, this, &mut distance, &mut real_dist, &mut t, &mut tank_target, i);
+            }
+            i += 1;
+        }
+    }
+    npc::set_target_tracking_values(g, this, face_target, real_dist, tank_target);
+}
+
+/// `NPC.Teleport` (NPC.cs:82025).
+#[inline]
+pub fn teleport<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut new_pos: Vector2, mut style: i32, mut extra_info: i32) {
+    let mut extra_info2: i32 = 0i32;
+    if (style == 4i32) {
+        extra_info2 = this.last_portal_color_index.get();
+    }
+    let mut dust_count_mult: f32 = (if (this.teleport_time.get() > 0.0f32) { 0.3f32 } else { 1.0f32 });
+    let mut other_position: Vector2 = this.position.get();
+    main::teleport_effect(g, npc::get_rect(g, this), style, extra_info2, dust_count_mult, 0i32, new_pos);
+    this.position.set(new_pos);
+    if (style == 4i32) {
+        this.last_portal_color_index.set(extra_info);
+        extra_info2 = this.last_portal_color_index.get();
+    }
+    main::teleport_effect(g, npc::get_rect(g, this), style, extra_info2, dust_count_mult, 1i32, other_position);
+    this.teleport_time.set(1.0f32);
+    this.teleport_style.set(style);
+    if (style != 4i32) {
+        crate::sync::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 1i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, style, 0i32, 0i32);
+    }
+}
+
+/// `NPC.TryTrackingTarget` (NPC.cs:78636).
+#[inline]
+pub fn try_tracking_target<'a>(g: &'a Gen, this: &Ref<npc::Object>, distance: &mut f32, real_dist: &mut f32, t: &mut bool, tank_target: &mut i32, mut j: i32) {
+    let mut center: Vector2 = player::entity_get_center(g, &unsafe { g.main.player.r() }.at((j) as usize).get());
+    let mut num: f32 = (math::abs_f32((center.x - npc::entity_get_center(g, this).x)) + math::abs_f32((center.y - npc::entity_get_center(g, this).y)));
+    let mut num2: f32 = (num - (unsafe { g.main.player.r() }.at((j) as usize).get().aggro.get() as f32));
+    if (unsafe { unsafe { g.main.player.r() }.at((j) as usize).get().npc_type_no_aggro.r() }.at((this.type_.get()) as usize).get()
+        && (this.direction.get() != 0i32))
+    {
+        num2 = (num2 + 1000.0f32);
+    }
+    if (!(*t) || (num2 < (*distance))) {
+        (*t) = true;
+        (*tank_target) = (-1i32);
+        (*real_dist) = num;
+        (*distance) = num2;
+        this.target.set(j);
+    }
+    if ((unsafe { g.main.player.r() }.at((j) as usize).get().tank_pet.get() >= 0i32)
+        && !unsafe { unsafe { g.main.player.r() }.at((j) as usize).get().npc_type_no_aggro.r() }.at((this.type_.get()) as usize).get())
+    {
+        let mut tank_pet: i32 = unsafe { g.main.player.r() }.at((j) as usize).get().tank_pet.get();
+        let mut center2: Vector2 = projectile::entity_get_center(g, &unsafe { g.main.projectile.r() }.at((tank_pet) as usize).get());
+        let mut num3: f32 = (math::abs_f32((center2.x - npc::entity_get_center(g, this).x)) + math::abs_f32((center2.y - npc::entity_get_center(g, this).y)));
+        num3 = (num3 - 200.0f32);
+        if (((num3 < (*distance)) && (num3 < 200.0f32))
+            && collision::can_hit_vector2_i32_i32_vector2_i32_i32(
+                g,
+                npc::entity_get_center(g, this),
+                1i32,
+                1i32,
+                projectile::entity_get_center(g, &unsafe { g.main.projectile.r() }.at((tank_pet) as usize).get()),
+                1i32,
+                1i32,
+            ))
+        {
+            (*tank_target) = tank_pet;
+        }
+    }
+}

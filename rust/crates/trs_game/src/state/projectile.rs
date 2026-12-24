@@ -266,3 +266,8869 @@ impl Statics {
         f("Terraria.Projectile._snappingStoneSkipTargets", &self.snapping_stone_skip_targets);
     }
 }
+
+/// `Projectile.ApplyGemStaffStats` (Projectile.cs:10686).
+#[inline]
+pub fn apply_gem_staff_stats<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.friendly.set(true);
+    this.uses_local_npc_immunity.set(true);
+    this.local_npc_hit_cooldown.set(60i32);
+    this.time_left.set(300i32);
+}
+
+/// `Projectile.ApplyStatsFromSource` (Projectile.cs:11122).
+#[inline]
+pub fn apply_stats_from_source<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut spawn_source: Source) {
+    let mut entity_source_item_use: Source = Default::default();
+    let mut item: Ref<item::Object> = Default::default();
+    if (spawn_source.clone().is(&["EntitySource_ItemUse", "EntitySource_ItemUse_WithAmmo"]) && cut::<bool>("later: what an EntitySource_ItemUse says")) {
+        if !unsafe { g.item_id_sets.unique_tag_effects.r() }.at((item.type_.get()) as usize).get().is_null() {
+            this.tag_effect_type.set(item.type_.get());
+        }
+        this.bonus_tag_damage.set((this.bonus_tag_damage.get() + item.bonus_tag_damage.get()));
+        this.armor_penetration.set((this.armor_penetration.get() + item.armor_penetration.get()));
+        if ((item.type_.get() == 2269i32)
+            && cut::<bool>("not translated: Projectile.cs:11132 `entitySource_ItemUse.Entity is Player`: the expression (IsType)"))
+        {
+            let mut player: Ref<player::Object> = cut("not translated: Projectile.cs:11134 `(Player)entitySource_ItemUse.Entity`: a conversion from Terraria.IEntitySourceTarget to Terraria.Player (Conversion)");
+            this.bonus_crit_chance.set((this.bonus_crit_chance.get() + player.revolver_crit_chance_bonus.get()));
+        }
+    }
+    let mut entity: Ref<projectile::Object> = Default::default();
+    if (spawn_source.clone().is(&["EntitySource_Parent"]) && cut::<bool>("later: what an EntitySource_Parent says")) {
+        this.tag_effect_type.set(entity.tag_effect_type.get());
+        this.bonus_tag_damage.set((this.bonus_tag_damage.get() + entity.bonus_tag_damage.get()));
+        this.armor_penetration.set((this.armor_penetration.get() + entity.armor_penetration.get()));
+        this.bonus_crit_chance.set((this.bonus_crit_chance.get() + entity.bonus_crit_chance.get()));
+    }
+}
+
+/// `Projectile.DefaultToDrillOrChainsaw` (Projectile.cs:10735).
+#[inline]
+pub fn default_to_drill_or_chainsaw<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.ai_style.set(20i32);
+    this.friendly.set(true);
+    this.penetrate.set((-1i32));
+    this.tile_collide.set(false);
+    this.draw_layer.set(7i32);
+    this.uses_owner_light.set(true);
+    this.owner_hit_check.set(true);
+    this.melee.set(true);
+}
+
+/// `Projectile.DefaultToFlail` (Projectile.cs:10756).
+#[inline]
+pub fn default_to_flail<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.ai_style.set(15i32);
+    this.draw_layer.set(7i32);
+    this.friendly.set(true);
+    this.penetrate.set((-1i32));
+    this.melee.set(true);
+    this.uses_local_npc_immunity.set(true);
+    this.local_npc_hit_cooldown.set(10i32);
+}
+
+/// `Projectile.DefaultToKite` (Projectile.cs:10747).
+#[inline]
+pub fn default_to_kite<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.width.set(4i32);
+    this.height.set(4i32);
+    this.ai_style.set(160i32);
+    this.penetrate.set((-1i32));
+    this.extra_updates.set(60i32);
+}
+
+/// `Projectile.DefaultToShortsword` (Projectile.cs:10776).
+#[inline]
+pub fn default_to_shortsword<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.width.set(18i32);
+    this.height.set(18i32);
+    this.ai_style.set(161i32);
+    this.friendly.set(true);
+    this.penetrate.set((-1i32));
+    this.tile_collide.set(false);
+    this.scale.set(1.0f32);
+    this.owner_hit_check.set(true);
+    this.melee.set(true);
+    this.extra_updates.set(1i32);
+    this.draw_layer.set(7i32);
+    this.uses_owner_light.set(true);
+}
+
+/// `Projectile.DefaultToSpear` (Projectile.cs:10723).
+#[inline]
+pub fn default_to_spear<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.ai_style.set(19i32);
+    this.friendly.set(true);
+    this.penetrate.set((-1i32));
+    this.tile_collide.set(false);
+    this.draw_layer.set(7i32);
+    this.uses_owner_light.set(true);
+    this.owner_hit_check.set(true);
+    this.melee.set(true);
+}
+
+/// `Projectile.DefaultToSpray` (Projectile.cs:10694).
+#[inline]
+pub fn default_to_spray<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.width.set(6i32);
+    this.height.set(6i32);
+    this.ai_style.set(31i32);
+    this.friendly.set(true);
+    this.alpha.set(255i32);
+    this.penetrate.set((-1i32));
+    this.extra_updates.set(2i32);
+    this.tile_collide.set(false);
+    this.ignore_water.set(true);
+}
+
+/// `Projectile.DefaultToWhip` (Projectile.cs:10707).
+#[inline]
+pub fn default_to_whip<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.width.set(18i32);
+    this.height.set(18i32);
+    this.ai_style.set(165i32);
+    this.draw_layer.set(7i32);
+    this.friendly.set(true);
+    this.penetrate.set((-1i32));
+    this.tile_collide.set(false);
+    this.scale.set(1.0f32);
+    this.owner_hit_check.set(true);
+    this.extra_updates.set(1i32);
+    this.uses_local_npc_immunity.set(true);
+    this.local_npc_hit_cooldown.set((-1i32));
+}
+
+/// `Projectile.DefaultToYoyo` (Projectile.cs:10767).
+#[inline]
+pub fn default_to_yoyo<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.ai_style.set(99i32);
+    this.draw_layer.set(7i32);
+    this.friendly.set(true);
+    this.penetrate.set((-1i32));
+    this.melee.set(true);
+}
+
+/// `Entity.Distance` (Entity.cs:195).
+#[inline]
+pub fn entity_distance<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut other: Vector2) -> f32 {
+    return Vector2::distance_vector2_vector2(projectile::entity_get_center(g, this), other);
+}
+
+/// `Entity.get_Center` (Entity.cs:52).
+#[inline]
+pub fn entity_get_center<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> Vector2 {
+    return Vector2::new_f32_f32(
+        (this.position.get().x + ((this.width.get() as f32) / 2.0f32)),
+        (this.position.get().y + ((this.height.get() as f32) / 2.0f32)),
+    );
+}
+
+/// `Projectile.FinalizeProjectile` (Projectile.cs:22240).
+#[inline]
+pub fn finalize_projectile<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    if (this.ai_style.get() == 93i32) {
+        this.rotation.set(((math::atan2((this.velocity.get().y as f64), (this.velocity.get().x as f64)) as f32) + 1.57f32));
+    } else if (this.ai_style.get() == 113i32) {
+        this.rotation.set((utils::to_rotation_vector2_(g, this.velocity.get()) + 1.5707964f32));
+        if (this.type_.get() == 1024i32) {
+            this.rotation.set((this.rotation.get() - 1.5707964f32));
+        }
+    } else if (((((((this.type_.get() == 121i32) || (this.type_.get() == 122i32)) || (this.type_.get() == 123i32)) || (this.type_.get() == 124i32))
+        || (this.type_.get() == 597i32))
+        || (this.type_.get() == 125i32))
+        || (this.type_.get() == 126i32))
+    {
+        projectile::finalize_projectile_gem_staves(g, this);
+    }
+}
+
+/// `Projectile.FinalizeProjectile_GemStaves` (Projectile.cs:22260).
+pub fn finalize_projectile_gem_staves<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    let mut gem_staff_features: projectile_gem_staff_features::Struct = projectile_gem_staff_features::new(g, unsafe { this.ai.r() }.at((0i32) as usize).get());
+    let mut num: i32 = 0i32;
+    let mut num2: i32 = 0i32;
+    let mut num3: i32 = 1i32;
+    if projectile_gem_staff_features::get_fast_then_slow(g, &mut gem_staff_features) {
+        let mut num4: f32 = 1.0f32;
+        num = math::max_i32(num, i32_f64((num4 as f64)));
+        num3 = (num3 * 2i32);
+    }
+    if projectile_gem_staff_features::get_can_bounce(g, &mut gem_staff_features) {
+        let mut num5: f32 = 2.0f32;
+        num = math::max_i32(num, i32_f64((num5 as f64)));
+    }
+    if projectile_gem_staff_features::get_bigger_hitbox(g, &mut gem_staff_features) {
+        let mut num6: f32 = 1.0f32;
+        num = math::max_i32(num, i32_f64((num6 as f64)));
+    }
+    if projectile_gem_staff_features::get_ar_pen_spread(g, &mut gem_staff_features) {
+        let mut num7: i32 = 4i32;
+        num2 = (num2 + num7);
+    }
+    if (projectile_gem_staff_features::get_all_gems(g, &mut gem_staff_features) || projectile_gem_staff_features::get_all_gems2(g, &mut gem_staff_features)) {
+        num = 2i32;
+        num2 = 4i32;
+        this.time_left.set(90i32);
+    } else {
+        this.time_left.set((this.time_left.get() * num3));
+    }
+    this.max_penetrate.set((this.max_penetrate.get() + num));
+    this.penetrate.set((this.penetrate.get() + num));
+    this.armor_penetration.set((this.armor_penetration.get() + num2));
+}
+
+/// `Projectile.FindBannerToAssociateTo` (Projectile.cs:11107).
+#[inline]
+pub fn find_banner_to_associate_to<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut spawn_source: Source) {
+    let mut entity_source_parent: Source = Default::default();
+    if (spawn_source.clone().is(&["EntitySource_Parent"]) && cut::<bool>("later: what an EntitySource_Parent says")) {
+        cut::<()>("not translated: Projectile.cs:11111 `entitySource_Parent.Entity`: the type Terraria.IEntitySourceTarget");
+    }
+}
+
+/// `Projectile.FindOldestProjectile` (Projectile.cs:10811).
+#[inline]
+pub fn find_oldest_projectile<'a>(g: &'a Gen) -> i32 {
+    let mut result: i32 = 1000i32;
+    let mut num: i32 = 9999999i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < 1000i32) {
+            if (!unsafe { g.main.projectile.r() }.at((i) as usize).get().net_important.get()
+                && (unsafe { g.main.projectile.r() }.at((i) as usize).get().time_left.get() < num))
+            {
+                result = i;
+                num = unsafe { g.main.projectile.r() }.at((i) as usize).get().time_left.get();
+            }
+            i += 1;
+        }
+    }
+    return result;
+}
+
+/// `Projectile.get_MaxUpdates` (Projectile.cs:559).
+#[inline]
+pub fn get_max_updates<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> i32 {
+    return (this.extra_updates.get() + 1i32);
+}
+
+/// Not translated yet: `Terraria.Projectile.Kill`.
+pub fn kill<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    cut("later: Terraria.Projectile.Kill")
+}
+
+/// `Projectile.NewProjectile` (Projectile.cs:10865).
+pub fn new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier<'a>(
+    g: &'a Gen,
+    mut spawn_source: Source,
+    mut x: f32,
+    mut y: f32,
+    mut speed_x: f32,
+    mut speed_y: f32,
+    mut type_: i32,
+    mut damage: i32,
+    mut knock_back: f32,
+    mut owner: i32,
+    mut ai0: f32,
+    mut ai1: f32,
+    mut ai2: f32,
+    mut modifer: Fun<dyn for<'x> Fn(&'x Gen, Ref<projectile::Object>)>,
+) -> i32 {
+    if (owner == (-1i32)) {
+        owner = 255i32;
+    }
+    let mut num: bool = (owner == g.main.my_player.get());
+    ();
+    if !num {
+        return 1000i32;
+    }
+    let mut projectile: Ref<projectile::Object> = projectile::new_projectile_setup(g, Default::default());
+    projectile::set_defaults(g, &projectile, type_);
+    {
+        let v_ = &projectile.position;
+        let w_ = (x - ((projectile.width.get() as f32) * 0.5f32));
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &projectile.position;
+        let w_ = (y - ((projectile.height.get() as f32) * 0.5f32));
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    projectile.owner.set(owner);
+    {
+        let v_ = &projectile.velocity;
+        let w_ = speed_x;
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &projectile.velocity;
+        let w_ = speed_y;
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    projectile.damage.set(damage);
+    projectile.knock_back.set(knock_back);
+    projectile.gfx_off_y.set(0.0f32);
+    projectile.step_speed.set(1.0f32);
+    projectile.wet.set(collision::wet_collision(g, projectile.position.get(), projectile.width.get(), projectile.height.get()));
+    if projectile.ignore_water.get() {
+        projectile.wet.set(false);
+    }
+    projectile.honey_wet.set(g.collision.honey.get());
+    projectile.shimmer_wet.set(g.collision.shimmer.get());
+    projectile::apply_stats_from_source(g, &projectile, spawn_source.clone());
+    projectile::find_banner_to_associate_to(g, &projectile, spawn_source.clone());
+    projectile::track_minion_spawn_source(g, &projectile, spawn_source.clone());
+    if (projectile.ai_style.get() == 1i32) {
+        while ((((projectile.velocity.get().x >= 16.0f32) || (projectile.velocity.get().x <= (-16.0f32))) || (projectile.velocity.get().y >= 16.0f32))
+            || (projectile.velocity.get().y < (-16.0f32)))
+        {
+            {
+                let v_ = &projectile.velocity;
+                let n_ = (v_.get().x * 0.97f32);
+                let mut t_ = v_.get();
+                t_.x = n_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &projectile.velocity;
+                let n_ = (v_.get().y * 0.97f32);
+                let mut t_ = v_.get();
+                t_.y = n_;
+                v_.set(t_);
+            }
+        }
+    }
+    if (owner == g.main.my_player.get()) {
+        match type_ {
+            206i32 => {
+                projectile.ai.get().at((0i32) as usize).set(((g.rand().next_i32_i32((-100i32), 101i32) as f32) * 0.0005f32));
+                projectile.ai.get().at((1i32) as usize).set(((g.rand().next_i32_i32((-100i32), 101i32) as f32) * 0.0005f32));
+            }
+            335i32 => {
+                projectile.ai.get().at((1i32) as usize).set((g.rand().next_i32(4i32) as f32));
+            }
+            358i32 => {
+                projectile.ai.get().at((1i32) as usize).set(((g.rand().next_i32_i32(10i32, 31i32) as f32) * 0.1f32));
+            }
+            406i32 => {
+                projectile.ai.get().at((1i32) as usize).set(((g.rand().next_i32_i32(10i32, 21i32) as f32) * 0.1f32));
+            }
+            _ => {
+                unsafe { projectile.ai.r() }.at((0i32) as usize).set(ai0);
+                unsafe { projectile.ai.r() }.at((1i32) as usize).set(ai1);
+                unsafe { projectile.ai.r() }.at((2i32) as usize).set(ai2);
+            }
+        }
+    }
+    if (type_ == 434i32) {
+        unsafe { projectile.ai.r() }.at((0i32) as usize).set(projectile.position.get().x);
+        unsafe { projectile.ai.r() }.at((1i32) as usize).set(projectile.position.get().y);
+    }
+    if (owner == g.main.my_player.get()) {
+        if (unsafe { g.projectile_id_sets.is_a_golf_ball.r() }.at((type_) as usize).get() && (damage <= 0i32)) {
+            let mut num2: i32 = 0i32;
+            let mut num3: i32 = 0i32;
+            let mut num4: i32 = 99999999i32;
+            {
+                let mut i: i32 = 0i32;
+                while (i < 1000i32) {
+                    if (((unsafe { g.main.projectile.r() }.at((i) as usize).get().active.get()
+                        && unsafe { g.projectile_id_sets.is_a_golf_ball.r() }
+                            .at((unsafe { g.main.projectile.r() }.at((i) as usize).get().type_.get()) as usize)
+                            .get())
+                        && (unsafe { g.main.projectile.r() }.at((i) as usize).get().owner.get() == owner))
+                        && (unsafe { g.main.projectile.r() }.at((i) as usize).get().damage.get() <= 0i32))
+                    {
+                        num2 += 1;
+                        if (num4 > unsafe { g.main.projectile.r() }.at((i) as usize).get().time_left.get()) {
+                            num3 = i;
+                            num4 = unsafe { g.main.projectile.r() }.at((i) as usize).get().time_left.get();
+                        }
+                    }
+                    i += 1;
+                }
+            }
+            if (num2 > 10i32) {
+                projectile::kill(g, &unsafe { g.main.projectile.r() }.at((num3) as usize).get());
+            }
+        }
+        if unsafe { g.projectile_id_sets.copies_owner_attack_cd_to_local_immunity_on_spawn.r() }.at((type_) as usize).get() {
+            let mut melee_npc_hit_cooldown: Arr<i32> = unsafe { g.main.player.r() }.at((owner) as usize).get().melee_npc_hit_cooldown.get();
+            let mut array: Arr<i32> = projectile.local_npc_immunity.get();
+            {
+                let mut j: i32 = 0i32;
+                while (j < g.main.max_np_cs.get()) {
+                    let mut num5: i32 = melee_npc_hit_cooldown.at((j) as usize).get();
+                    if (num5 > 0i32) {
+                        array.at((j) as usize).set(num5);
+                    }
+                    j += 1;
+                }
+            }
+        }
+        if (type_ == 28i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 1077i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 516i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 519i32) {
+            projectile.time_left.set(180i32);
+        }
+        if ((type_ == 1086i32) || (type_ == 1087i32)) {
+            projectile.time_left.set(300i32);
+        }
+        if (((type_ == 29i32) || (type_ == 470i32)) || (type_ == 637i32)) {
+            projectile.time_left.set(300i32);
+        }
+        if (type_ == 30i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 517i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 37i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 773i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 75i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 133i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 136i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 139i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 142i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 397i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 419i32) {
+            projectile.time_left.set(600i32);
+        }
+        if (type_ == 420i32) {
+            projectile.time_left.set(600i32);
+        }
+        if (type_ == 421i32) {
+            projectile.time_left.set(600i32);
+        }
+        if (type_ == 422i32) {
+            projectile.time_left.set(600i32);
+        }
+        if (type_ == 588i32) {
+            projectile.time_left.set(180i32);
+        }
+        if (type_ == 779i32) {
+            projectile.time_left.set(60i32);
+        }
+        if (type_ == 783i32) {
+            projectile.time_left.set(60i32);
+        }
+        if ((type_ == 862i32) || (type_ == 863i32)) {
+            projectile.time_left.set(60i32);
+        }
+        if ((type_ == 443i32) || (type_ == 1110i32)) {
+            projectile.time_left.set(300i32);
+        }
+        if (type_ == 681i32) {
+            projectile.time_left.set(600i32);
+        }
+        if (type_ == 684i32) {
+            projectile.time_left.set(60i32);
+        }
+        if (type_ == 706i32) {
+            projectile.time_left.set(120i32);
+        }
+        if ((type_ == 680i32) && unsafe { g.main.player.r() }.at((projectile.owner.get()) as usize).get().set_squire_t2.get()) {
+            projectile.penetrate.set(7i32);
+        }
+        if ((((((((((((((type_ == 777i32) || (type_ == 781i32)) || (type_ == 794i32)) || (type_ == 797i32)) || (type_ == 800i32)) || (type_ == 785i32))
+            || (type_ == 788i32))
+            || (type_ == 791i32))
+            || (type_ == 903i32))
+            || (type_ == 904i32))
+            || (type_ == 905i32))
+            || (type_ == 906i32))
+            || (type_ == 910i32))
+            || (type_ == 911i32))
+        {
+            projectile.time_left.set(180i32);
+        }
+    }
+    if (type_ == 249i32) {
+        projectile.frame.set(g.rand().next_i32(5i32));
+    }
+    projectile::finalize_projectile(g, &projectile);
+    {
+        let a6_ = modifer.clone();
+        if !a6_.is_null() {
+            a6_.f()(g, projectile.clone());
+        }
+    };
+    crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), projectile.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    if (owner == g.main.my_player.get()) {
+        player::try_update_channel(g, &unsafe { g.main.player.r() }.at((owner) as usize).get(), projectile.clone());
+    }
+    return projectile.who_am_i.get();
+}
+
+/// `Projectile.NewProjectileSetup` (Projectile.cs:10826).
+pub fn new_projectile_setup<'a>(g: &'a Gen, mut key: projectile_key::Struct) -> Ref<projectile::Object> {
+    let mut num: i32 = 1000i32;
+    let mut num2: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 1000i32) {
+            if !unsafe { g.main.projectile.r() }.at((i) as usize).get().active.get() {
+                {
+                    num = i;
+                    break 'l1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (num == 1000i32) {
+        num = projectile::find_oldest_projectile(g);
+    }
+    let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((num) as usize).get();
+    if g.main.no_pooling.get() {
+        projectile = {
+            let x_ = {
+                let o_ = Ref::new(projectile::Object::default());
+                o_.owner_hit_check_distance.set(1000.0f32);
+                o_.scale.set(1.0f32);
+                o_.owner.set(255i32);
+                o_.ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.local_ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.step_speed.set(1.0f32);
+                o_.sprite_direction.set(1i32);
+                o_.penetrate.set(1i32);
+                o_.local_npc_immunity.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+                o_.max_penetrate.set(1i32);
+                o_.net_sync_skipped_for_player.set(Arr::<bool>::new(255i32));
+                o_.old_pos.set(Arr::<Vector2>::new(10i32));
+                o_.old_rot.set(Arr::<f32>::new(10i32));
+                o_.old_sprite_direction.set(Arr::<i32>::new(10i32));
+                o_.player_immune.set(Arr::<i32>::new(255i32));
+                o_.misc_text.set(Str::new(""));
+                o_.local_npc_hit_cooldown.set((-2i32));
+                o_.id_static_npc_hit_cooldown.set((-1i32));
+                o_.hostile_damage_scaling.set(g.game_difficulty_data.hostile_projectile_damage_multiplier.get());
+                o_.whip_points_for_collision.set(List::<Vector2>::new());
+                o_.direction.set(1i32);
+                o_
+            };
+            g.main.projectile.get().at((num) as usize).set(x_.clone());
+            x_
+        };
+    }
+    if (projectile_key::op_implicit_projectile_key(g, key) == projectile_key::op_implicit_projectile_key(g, Default::default())) {
+        key = projectile_key::new_i32_i32_i32(g, g.main.my_player.get(), num, {
+            let v_ = &unsafe { g.projectile.slot_generations.r() }.at((num) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        });
+    }
+    projectile.key.set(key);
+    projectile.who_am_i.set(num);
+    g.projectile.key_to_index.get().at((projectile_key::get_spawner(g, &mut key)) as i32, (projectile_key::get_index(g, &mut key)) as i32).set(num);
+    return projectile.clone();
+}
+
+/// `Projectile.ResetLocalNPCHitImmunity` (Projectile.cs:44527).
+#[inline]
+pub fn reset_local_npc_hit_immunity<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    this.local_npc_immunity.get().clear_range(0i32, unsafe { this.local_npc_immunity.r() }.len());
+}
+
+/// `Projectile.ResetNPCSlotData` (Projectile.cs:612).
+#[inline]
+pub fn reset_npc_slot_data<'a>(g: &'a Gen, mut npc_index: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < (g.projectile_id.count.get() as i32)) {
+            unsafe { g.projectile.per_id_static_npc_immunity.r() }.at((i) as i32, (npc_index) as i32).set(0u32);
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < 1000i32) {
+            unsafe { unsafe { g.main.projectile.r() }.at((j) as usize).get().local_npc_immunity.r() }.at((npc_index) as usize).set(0i32);
+            j += 1;
+        }
+    }
+}
+
+/// `Projectile.SetDefaults` (Projectile.cs:700).
+pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut type_: i32) {
+    this.owner_hit_check_distance.set(1000.0f32);
+    this.counterweight.set(false);
+    this.sentry.set(false);
+    this.arrow.set(false);
+    this.bobber.set(false);
+    this.num_hits.set(0i32);
+    this.net_important.set(false);
+    this.manual_direction_change.set(false);
+    this.correct_slope_collision.set(unsafe { g.main.proj_pet.r() }.at((type_) as usize).get());
+    this.decides_manual_fall_through.set(false);
+    this.should_fall_through.set(false);
+    this.banner_id_to_respond_to.set(0i32);
+    this.stops_dealing_damage_after_penetrate_hits.set(false);
+    this.local_npc_hit_cooldown.set((-2i32));
+    this.id_static_npc_hit_cooldown.set((-1i32));
+    this.uses_local_npc_immunity.set(false);
+    this.uses_id_static_npc_immunity.set(false);
+    this.uses_owner_melee_hit_cd.set(false);
+    this.applies_immunity_time_on_single_hits.set(false);
+    let mut num: i32 = 10i32;
+    if (type_ >= 0i32) {
+        num = unsafe { g.projectile_id_sets.trail_cache_length.r() }.at((type_) as usize).get();
+    }
+    if (num != unsafe { this.old_pos.r() }.len()) {
+        {
+            let z_ = this.old_pos.get().resized(num);
+            this.old_pos.set(z_);
+        };
+        {
+            let z_ = this.old_rot.get().resized(num);
+            this.old_rot.set(z_);
+        };
+        {
+            let z_ = this.old_sprite_direction.get().resized(num);
+            this.old_sprite_direction.set(z_);
+        };
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.old_pos.r() }.len()) {
+            {
+                let v_ = &unsafe { this.old_pos.r() }.at((i) as usize);
+                let w_ = 0.0f32;
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &unsafe { this.old_pos.r() }.at((i) as usize);
+                let w_ = 0.0f32;
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            unsafe { this.old_rot.r() }.at((i) as usize).set(0.0f32);
+            unsafe { this.old_sprite_direction.r() }.at((i) as usize).set(0i32);
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < g.projectile.max_ai.get()) {
+            unsafe { this.ai.r() }.at((j) as usize).set(0.0f32);
+            unsafe { this.local_ai.r() }.at((j) as usize).set(0.0f32);
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < 255i32) {
+            unsafe { this.player_immune.r() }.at((k) as usize).set(0i32);
+            k += 1;
+        }
+    }
+    projectile::reset_local_npc_hit_immunity(g, this);
+    this.no_drop_item.set(false);
+    this.minion.set(false);
+    this.minion_slots.set(0.0f32);
+    this.sound_delay.set(0i32);
+    this.sprite_direction.set(1i32);
+    this.melee.set(false);
+    this.ranged.set(false);
+    this.magic.set(false);
+    this.owner_hit_check.set(false);
+    this.draw_layer.set(0i32);
+    this.uses_owner_light.set(false);
+    this.hide.set(false);
+    this.lava_wet.set(false);
+    this.wet_count.set(0u8);
+    this.wet.set(false);
+    this.ignore_water.set(false);
+    this.is_a_preview_dummy.set(false);
+    this.is_a_preview_display_doll.set(false);
+    this.hostile.set(false);
+    this.reflected.set(false);
+    this.net_update.set(false);
+    this.net_update2.set(false);
+    this.net_spam.set(0i32);
+    this.net_sync_skipped_for_player.get().clear_range(0i32, unsafe { this.net_sync_skipped_for_player.r() }.len());
+    this.num_updates.set(0i32);
+    this.extra_updates.set(0i32);
+    this.restrike_delay.set(0i32);
+    this.light.set(0.0f32);
+    this.penetrate.set(1i32);
+    this.tile_collide.set(true);
+    this.position.set(Vector2::zero());
+    this.velocity.set(Vector2::zero());
+    this.ai_style.set(0i32);
+    this.alpha.set(0i32);
+    this.glow_mask.set((-1i16));
+    this.type_.set(type_);
+    this.immunity_identity.set(this.type_.get());
+    this.active.set((type_ != 0i32));
+    this.rotation.set(0.0f32);
+    this.scale.set(1.0f32);
+    this.owner.set(255i32);
+    this.time_left.set(3600i32);
+    this.friendly.set(false);
+    this.damage.set(0i32);
+    this.original_damage.set(0i32);
+    this.knock_back.set(0.0f32);
+    this.misc_text.set(Str::new(""));
+    this.cold_damage.set(false);
+    this.no_enchantments.set(false);
+    this.no_enchantment_visuals.set(false);
+    this.trap.set(false);
+    this.npc_proj.set(false);
+    this.originated_from_activable_tile.set(false);
+    this.minion_spawn_info.set(Default::default());
+    this.tag_effect_type.set(0i32);
+    this.bonus_tag_damage.set(0i32);
+    this.armor_penetration.set(0i32);
+    this.bonus_crit_chance.set(0i32);
+    this.hostile_damage_scaling.set(g.game_difficulty_data.hostile_projectile_damage_multiplier.get());
+    this.frame.set(0i32);
+    this.frame_counter.set(0i32);
+    if (this.type_.get() == 1i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 2i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.light.set(1.0f32);
+        this.ranged.set(true);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 3i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(4i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 4i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.light.set(0.35f32);
+        this.penetrate.set(5i32);
+        this.ranged.set(true);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 5i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.light.set(0.4f32);
+        this.penetrate.set((-1i32));
+        this.alpha.set(100i32);
+        this.ignore_water.set(true);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+        this.time_left.set(120i32);
+    } else if (this.type_.get() == 6i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        this.light.set(0.4f32);
+    } else if ((this.type_.get() == 7i32) || (this.type_.get() == 8i32)) {
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(4i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.magic.set(true);
+    } else if (this.type_.get() == 9i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(5i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.scale.set(0.8f32);
+        this.tile_collide.set(false);
+        this.melee.set(true);
+    } else if (this.type_.get() == 10i32) {
+        this.width.set(64i32);
+        this.height.set(64i32);
+        this.ai_style.set(6i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        if g.main.infected_seed.get() {
+            this.width.set((this.width.get() + ((this.width.get() / 3i32) * 2i32)));
+            this.height.set((this.height.get() + ((this.height.get() / 3i32) * 2i32)));
+        }
+    } else if (this.type_.get() == 11i32) {
+        this.width.set(64i32);
+        this.height.set(64i32);
+        this.ai_style.set(6i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 12i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(5i32);
+        if g.main.remix_world.get() {
+            this.hostile.set(true);
+        }
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(50i32);
+        this.light.set(1.0f32);
+        this.trap.set(true);
+    } else if (this.type_.get() == 13i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 14i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 15i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(8i32);
+        this.friendly.set(true);
+        this.light.set(0.8f32);
+        this.alpha.set(100i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 16i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(9i32);
+        this.friendly.set(true);
+        this.light.set(0.8f32);
+        this.alpha.set(100i32);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 17i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 18i32) {
+        this.net_important.set(true);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(11i32);
+        this.friendly.set(true);
+        this.light.set(0.9f32);
+        this.alpha.set(150i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.ignore_water.set(true);
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 19i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.light.set(1.0f32);
+        this.melee.set(true);
+    } else if (this.type_.get() == 20i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.light.set(0.75f32);
+        this.extra_updates.set(2i32);
+        this.scale.set(0.65f32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 21i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(2i32);
+        this.scale.set(1.2f32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 22i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(12i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set(5i32);
+        this.extra_updates.set(2i32);
+        this.ignore_water.set(true);
+        this.magic.set(true);
+        if g.main.remix_world.get() {
+            this.uses_local_npc_immunity.set(true);
+            this.local_npc_hit_cooldown.set(12i32);
+        }
+    } else if (this.type_.get() == 23i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(13i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.alpha.set(255i32);
+        this.ranged.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(12i32);
+    } else if (this.type_.get() == 24i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(14i32);
+        this.friendly.set(true);
+        this.penetrate.set(7i32);
+        this.time_left.set(4800i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 25i32) {
+        this.net_important.set(true);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.scale.set(0.9f32);
+        projectile::default_to_flail(g, this);
+    } else if (this.type_.get() == 26i32) {
+        this.net_important.set(true);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.scale.set(0.8f32);
+        projectile::default_to_flail(g, this);
+    } else if (this.type_.get() == 27i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(8i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set((this.time_left.get() / 2i32));
+        this.penetrate.set(10i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 28i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 29i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 30i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 31i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 32i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 33i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.scale.set(0.9f32);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+    } else if (this.type_.get() == 34i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(9i32);
+        this.friendly.set(true);
+        this.light.set(0.8f32);
+        this.penetrate.set(2i32);
+        this.magic.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(12i32);
+    } else if (this.type_.get() == 35i32) {
+        this.net_important.set(true);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.scale.set(0.8f32);
+        projectile::default_to_flail(g, this);
+    } else if (this.type_.get() == 36i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.light.set(0.6f32);
+        this.alpha.set(255i32);
+        this.scale.set(1.4f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(7i32);
+    } else if (this.type_.get() == 37i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 38i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(0i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(1i32);
+        this.tile_collide.set(true);
+    } else if (this.type_.get() == 39i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 40i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 41i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+        this.light.set(0.3f32);
+    } else if (this.type_.get() == 42i32) {
+        this.knock_back.set(8.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.ranged.set(true);
+        this.friendly.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 43i32) {
+        this.knock_back.set(12.0f32);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(17i32);
+        this.penetrate.set((-1i32));
+        if g.main.get_good_world.get() {
+            this.friendly.set(true);
+            this.hostile.set(true);
+        }
+    } else if (this.type_.get() == 44i32) {
+        this.width.set(48i32);
+        this.height.set(48i32);
+        this.alpha.set(100i32);
+        this.light.set(0.2f32);
+        this.ai_style.set(18i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(true);
+        this.scale.set(0.9f32);
+    } else if (this.type_.get() == 45i32) {
+        this.width.set(48i32);
+        this.height.set(48i32);
+        this.alpha.set(100i32);
+        this.light.set(0.2f32);
+        this.ai_style.set(18i32);
+        this.friendly.set(true);
+        this.penetrate.set(5i32);
+        this.tile_collide.set(true);
+        this.scale.set(0.9f32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 46i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        projectile::default_to_spear(g, this);
+        this.scale.set(1.1f32);
+    } else if (this.type_.get() == 47i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.1f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 48i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 49i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.2f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 50i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(14i32);
+        this.penetrate.set((-1i32));
+        this.alpha.set(75i32);
+        this.light.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 51i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(1i32);
+        this.ranged.set(true);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 52i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+    } else if (this.type_.get() == 53i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(14i32);
+        this.penetrate.set((-1i32));
+        this.alpha.set(75i32);
+        this.light.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 54i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 55i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(1i32);
+        this.tile_collide.set(true);
+    } else if (this.type_.get() == 56i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 57i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+    } else if (this.type_.get() == 58i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(1.08f32);
+    } else if (this.type_.get() == 59i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(0.9f32);
+    } else if (this.type_.get() == 60i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(0.9f32);
+    } else if (this.type_.get() == 61i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(1.16f32);
+    } else if (this.type_.get() == 62i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(0.9f32);
+    } else if (this.type_.get() == 63i32) {
+        this.net_important.set(true);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_flail(g, this);
+    } else if (this.type_.get() == 64i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.25f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 65i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 66i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.27f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 67i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 68i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 69i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 70i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 621i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 71i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 72i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(11i32);
+        this.friendly.set(true);
+        this.light.set(0.9f32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.ignore_water.set(true);
+        this.scale.set(0.8f32);
+    } else if ((this.type_.get() == 73i32) || (this.type_.get() == 74i32)) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+        this.light.set(0.4f32);
+    } else if (this.type_.get() == 75i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (((this.type_.get() == 76i32) || (this.type_.get() == 77i32)) || (this.type_.get() == 78i32)) {
+        if (this.type_.get() == 76i32) {
+            this.width.set(10i32);
+            this.height.set(22i32);
+        } else if (this.type_.get() == 77i32) {
+            this.width.set(18i32);
+            this.height.set(24i32);
+        } else {
+            this.width.set(22i32);
+            this.height.set(24i32);
+        }
+        this.ai_style.set(21i32);
+        this.friendly.set(true);
+        this.alpha.set(100i32);
+        this.light.set(0.3f32);
+        this.penetrate.set(5i32);
+        this.time_left.set(180i32);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+        let mut num2: i32 = 30i32;
+        match 2i32 {
+            1i32 => {
+                projectile::use_group_static_immunity(g, this, 76i32);
+                this.id_static_npc_hit_cooldown.set(num2);
+            }
+            2i32 => {
+                this.uses_local_npc_immunity.set(true);
+                this.local_npc_hit_cooldown.set(num2);
+            }
+            _ => {}
+        }
+    } else if (this.type_.get() == 79i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(9i32);
+        this.friendly.set(true);
+        this.light.set(0.8f32);
+        this.magic.set(true);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(12i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 80i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(22i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.light.set(0.5f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 81i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 82i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 83i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set(3i32);
+        this.light.set(0.75f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.7f32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 84i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set(3i32);
+        this.light.set(0.75f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 85i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(193i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set(4i32);
+        this.extra_updates.set(2i32);
+        this.ranged.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.armor_penetration.set(15i32);
+    } else if (this.type_.get() == 86i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(11i32);
+        this.friendly.set(true);
+        this.light.set(0.9f32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.ignore_water.set(true);
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 87i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(11i32);
+        this.friendly.set(true);
+        this.light.set(0.9f32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.ignore_water.set(true);
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 88i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.light.set(0.75f32);
+        this.extra_updates.set(4i32);
+        this.scale.set(0.65f32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 89i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 90i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(24i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(50i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 91i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 92i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(5i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(50i32);
+        this.scale.set(0.8f32);
+        this.tile_collide.set(false);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 93i32) {
+        this.light.set(0.15f32);
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.magic.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(20i32);
+    } else if (this.type_.get() == 94i32) {
+        this.ignore_water.set(true);
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(24i32);
+        this.friendly.set(true);
+        this.light.set(0.5f32);
+        this.alpha.set(50i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+        this.tile_collide.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 95i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(8i32);
+        this.friendly.set(true);
+        this.light.set(0.8f32);
+        this.alpha.set(100i32);
+        this.magic.set(true);
+        this.penetrate.set(2i32);
+    } else if (this.type_.get() == 96i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(8i32);
+        this.hostile.set(true);
+        this.light.set(0.8f32);
+        this.alpha.set(100i32);
+        this.magic.set(true);
+        this.penetrate.set((-1i32));
+        this.scale.set(0.9f32);
+        this.scale.set(1.3f32);
+    } else if (this.type_.get() == 97i32) {
+        this.width.set(18i32);
+        this.scale.set(1.1f32);
+        this.height.set(18i32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 98i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+    } else if ((((((((this.type_.get() == 99i32) || (this.type_.get() == 727i32)) || (this.type_.get() == 1013i32)) || (this.type_.get() == 1014i32))
+        || (this.type_.get() == 1053i32))
+        || (this.type_.get() == 1054i32))
+        || (this.type_.get() == 1055i32))
+        || (this.type_.get() == 1057i32))
+    {
+        this.width.set(31i32);
+        this.height.set(31i32);
+        this.ai_style.set(25i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+        if (this.type_.get() == 1054i32) {
+            this.time_left.set(300i32);
+        }
+        if (this.type_.get() == 1055i32) {
+            this.time_left.set(900i32);
+        }
+    } else if (this.type_.get() == 1005i32) {
+        this.width.set(15i32);
+        this.height.set(15i32);
+        this.ai_style.set(25i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+    } else if (this.type_.get() == 1021i32) {
+        this.width.set(31i32);
+        this.height.set(31i32);
+        this.ai_style.set(25i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(1i32);
+        this.time_left.set((this.time_left.get() * 3i32));
+    } else if (this.type_.get() == 100i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set(3i32);
+        this.light.set(0.75f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.8f32);
+        this.time_left.set(2700i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 101i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(23i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(3i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 102i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 103i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.light.set(1.0f32);
+        this.ranged.set(true);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 104i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(2i32);
+    } else if (this.type_.get() == 105i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.3f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 106i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        this.light.set(0.4f32);
+    } else if (this.type_.get() == 107i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(1.1f32);
+    } else if (this.type_.get() == 108i32) {
+        this.width.set(260i32);
+        this.height.set(260i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.time_left.set(2i32);
+        this.trap.set(true);
+    } else if (this.type_.get() == 109i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.hostile.set(true);
+        this.scale.set(0.9f32);
+        this.penetrate.set((-1i32));
+        this.cold_damage.set(true);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 110i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 111i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 112i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 113i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        this.light.set(0.4f32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 114i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(27i32);
+        this.magic.set(true);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.extra_updates.set(2i32);
+        this.time_left.set(180i32);
+        this.armor_penetration.set(25i32);
+    } else if (this.type_.get() == 115i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(27i32);
+        this.hostile.set(true);
+        this.magic.set(true);
+        this.penetrate.set((-1i32));
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 116i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(27i32);
+        this.melee.set(true);
+        this.penetrate.set(2i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 117i32) {
+        this.arrow.set(true);
+        this.extra_updates.set(2i32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 118i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(28i32);
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.penetrate.set(1i32);
+        this.friendly.set(true);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 119i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(28i32);
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.penetrate.set(3i32);
+        this.friendly.set(true);
+        this.cold_damage.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 120i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.cold_damage.set(true);
+        this.extra_updates.set(1i32);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 121i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        projectile::apply_gem_staff_stats(g, this);
+    } else if (this.type_.get() == 122i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        projectile::apply_gem_staff_stats(g, this);
+    } else if (this.type_.get() == 123i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        projectile::apply_gem_staff_stats(g, this);
+    } else if (this.type_.get() == 124i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        projectile::apply_gem_staff_stats(g, this);
+    } else if (this.type_.get() == 125i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        projectile::apply_gem_staff_stats(g, this);
+    } else if (this.type_.get() == 126i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        projectile::apply_gem_staff_stats(g, this);
+    } else if (this.type_.get() == 127i32) {
+        this.net_important.set(true);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 128i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(28i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 129i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(28i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 130i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.scale.set(1.2f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 131i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(30i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.tile_collide.set(false);
+        this.melee.set(true);
+        this.light.set(0.5f32);
+    } else if (this.type_.get() == 132i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(27i32);
+        this.melee.set(true);
+        this.penetrate.set(3i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 133i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 134i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 135i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 136i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 137i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 138i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 139i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 140i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 141i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 142i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 143i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 144i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 145i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(31i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 146i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(31i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 147i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(31i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 148i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(31i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 149i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(31i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (((this.type_.get() == 150i32) || (this.type_.get() == 151i32)) || (this.type_.get() == 152i32)) {
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(4i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.magic.set(true);
+        this.armor_penetration.set(10i32);
+    } else if (this.type_.get() == 153i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.1f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 154i32) {
+        this.net_important.set(true);
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.scale.set(0.8f32);
+        projectile::default_to_flail(g, this);
+    } else if (this.type_.get() == 155i32) {
+        this.net_important.set(true);
+        this.width.set(44i32);
+        this.height.set(44i32);
+        this.ai_style.set(32i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 156i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(27i32);
+        this.melee.set(true);
+        this.penetrate.set(2i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 157i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(27i32);
+        this.melee.set(true);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.scale.set(1.2f32);
+    } else if (this.type_.get() == 158i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 159i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 160i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 161i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 162i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(4i32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 163i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(33i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(36000i32);
+    } else if (this.type_.get() == 164i32) {
+        this.width.set(128i32);
+        this.height.set(128i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.time_left.set(2i32);
+    } else if (this.type_.get() == 165i32) {
+        this.net_important.set(true);
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 166i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.cold_damage.set(true);
+    } else if ((((this.type_.get() == 167i32) || (this.type_.get() == 168i32)) || (this.type_.get() == 169i32)) || (this.type_.get() == 170i32)) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(34i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(45i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(1i32);
+        this.applies_immunity_time_on_single_hits.set(true);
+    } else if (((this.type_.get() == 171i32) || (this.type_.get() == 505i32)) || (this.type_.get() == 506i32)) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(35i32);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set(400i32);
+    } else if (this.type_.get() == 172i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.light.set(1.0f32);
+        this.ranged.set(true);
+        this.cold_damage.set(true);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 173i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(27i32);
+        this.melee.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.2f32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 174i32) {
+        this.alpha.set(255i32);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 175i32) {
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 176i32) {
+        this.alpha.set(255i32);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 177i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(28i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 178i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set(2i32);
+    } else if (this.type_.get() == 179i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 180i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(180i32);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 181i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(36i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.extra_updates.set(3i32);
+        this.no_enchantment_visuals.set(true);
+        projectile::use_group_static_immunity(g, this, 181i32);
+    } else if (this.type_.get() == 182i32) {
+        this.light.set(0.15f32);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set(10i32);
+        this.melee.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 183i32) {
+        this.width.set(14i32);
+        this.height.set(22i32);
+        this.ai_style.set(14i32);
+        this.penetrate.set(1i32);
+        this.time_left.set(180i32);
+        this.ranged.set(true);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 184i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+    } else if (this.type_.get() == 185i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(14i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(900i32);
+        this.trap.set(true);
+    } else if (this.type_.get() == 186i32) {
+        this.width.set(10i32);
+        this.height.set(14i32);
+        this.ai_style.set(37i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(300i32);
+        this.trap.set(true);
+    } else if (this.type_.get() == 187i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(38i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(60i32);
+        this.trap.set(true);
+    } else if (this.type_.get() == 188i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(23i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.trap.set(true);
+    } else if (this.type_.get() == 189i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(36i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+        this.extra_updates.set(3i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+        this.armor_penetration.set(10i32);
+    } else if (this.type_.get() == 190i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(39i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.ranged.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(14i32);
+    } else if ((this.type_.get() >= 191i32) && (this.type_.get() <= 194i32)) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(26i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        if (this.type_.get() == 192i32) {
+            this.scale.set(1.025f32);
+        }
+        if (this.type_.get() == 193i32) {
+            this.scale.set(1.05f32);
+        }
+        if (this.type_.get() == 194i32) {
+            this.scale.set(1.075f32);
+        }
+    } else if (this.type_.get() == 195i32) {
+        this.tile_collide.set(false);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 196i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(14i32);
+        this.penetrate.set((-1i32));
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 197i32) {
+        this.net_important.set(true);
+        this.width.set(42i32);
+        this.height.set(42i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 198i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 199i32) {
+        this.net_important.set(true);
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 200i32) {
+        this.net_important.set(true);
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 201i32) {
+        this.knock_back.set(12.0f32);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(17i32);
+        this.penetrate.set((-1i32));
+        if g.main.get_good_world.get() {
+            this.friendly.set(true);
+            this.hostile.set(true);
+        }
+    } else if (this.type_.get() == 202i32) {
+        this.knock_back.set(12.0f32);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(17i32);
+        this.penetrate.set((-1i32));
+        if g.main.get_good_world.get() {
+            this.friendly.set(true);
+            this.hostile.set(true);
+        }
+    } else if (this.type_.get() == 203i32) {
+        this.knock_back.set(12.0f32);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(17i32);
+        this.penetrate.set((-1i32));
+        if g.main.get_good_world.get() {
+            this.friendly.set(true);
+            this.hostile.set(true);
+        }
+    } else if (this.type_.get() == 204i32) {
+        this.knock_back.set(12.0f32);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(17i32);
+        this.penetrate.set((-1i32));
+        if g.main.get_good_world.get() {
+            this.friendly.set(true);
+            this.hostile.set(true);
+        }
+    } else if (this.type_.get() == 205i32) {
+        this.knock_back.set(12.0f32);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(17i32);
+        this.penetrate.set((-1i32));
+        if g.main.get_good_world.get() {
+            this.friendly.set(true);
+            this.hostile.set(true);
+        }
+    } else if (this.type_.get() == 206i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(40i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(360i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 207i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 208i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(36i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 209i32) {
+        this.width.set(12i32);
+        this.height.set(32i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.light.set(0.5f32);
+    } else if (this.type_.get() == 210i32) {
+        this.net_important.set(true);
+        this.width.set(14i32);
+        this.height.set(30i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 211i32) {
+        this.net_important.set(true);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.light.set(1.0f32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 212i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.12f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 213i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(0.92f32);
+    } else if (this.type_.get() == 214i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+    } else if (this.type_.get() == 215i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.27f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 216i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(0.93f32);
+    } else if (this.type_.get() == 217i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(1.12f32);
+    } else if (this.type_.get() == 218i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.28f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 219i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(0.95f32);
+    } else if (this.type_.get() == 220i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(1.2f32);
+    } else if (this.type_.get() == 221i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(41i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(120i32);
+        this.penetrate.set((-1i32));
+        this.scale.set((1.0f32 + ((g.rand().next_i32(30i32) as f32) * 0.01f32)));
+        this.extra_updates.set(2i32);
+    } else if (this.type_.get() == 222i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.3f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 223i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(1.0f32);
+    } else if (this.type_.get() == 224i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(1.1f32);
+    } else if (this.type_.get() == 225i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 226i32) {
+        this.net_important.set(true);
+        this.width.set(22i32);
+        this.height.set(42i32);
+        this.ai_style.set(42i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.light.set(0.4f32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 227i32) {
+        this.net_important.set(true);
+        this.tile_collide.set(false);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(43i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.time_left.set(180i32);
+        this.extra_updates.set(180i32);
+        this.hide.set(true);
+    } else if (this.type_.get() == 228i32) {
+        this.tile_collide.set(false);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(44i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.scale.set(1.1f32);
+        this.penetrate.set((-1i32));
+        this.no_enchantment_visuals.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 229i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(44i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.light.set(0.2f32);
+        this.no_enchantment_visuals.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if ((this.type_.get() >= 230i32) && (this.type_.get() <= 235i32)) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 236i32) {
+        this.net_important.set(true);
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 237i32) {
+        this.net_important.set(true);
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(45i32);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 238i32) {
+        this.net_important.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.width.set(54i32);
+        this.height.set(28i32);
+        this.ai_style.set(45i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set(18000i32);
+    } else if (this.type_.get() == 239i32) {
+        this.ignore_water.set(true);
+        this.width.set(4i32);
+        this.height.set(40i32);
+        this.ai_style.set(45i32);
+        this.friendly.set(true);
+        this.penetrate.set(5i32);
+        this.time_left.set(300i32);
+        this.scale.set(1.1f32);
+        this.magic.set(true);
+        this.extra_updates.set(1i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 240i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(2i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 241i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 242i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(7i32);
+        this.scale.set(1.18f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 243i32) {
+        this.net_important.set(true);
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(45i32);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 244i32) {
+        this.net_important.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.width.set(54i32);
+        this.height.set(28i32);
+        this.ai_style.set(45i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set(18000i32);
+    } else if (this.type_.get() == 245i32) {
+        this.ignore_water.set(true);
+        this.width.set(4i32);
+        this.height.set(40i32);
+        this.ai_style.set(45i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.time_left.set(300i32);
+        this.scale.set(1.1f32);
+        this.magic.set(true);
+        this.extra_updates.set(1i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 246i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 247i32) {
+        this.net_important.set(true);
+        this.width.set(34i32);
+        this.height.set(34i32);
+        projectile::default_to_flail(g, this);
+    } else if (this.type_.get() == 248i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+    } else if (this.type_.get() == 249i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 250i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(46i32);
+        this.penetrate.set((-1i32));
+        this.magic.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.scale.set(1.25f32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 251i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(46i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.magic.set(true);
+        this.alpha.set(255i32);
+        this.light.set(0.3f32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.scale.set(1.25f32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 252i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(1.1f32);
+    } else if (this.type_.get() == 253i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(8i32);
+        this.friendly.set(true);
+        this.light.set(0.8f32);
+        this.alpha.set(100i32);
+        this.magic.set(true);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 254i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(47i32);
+        this.magic.set(true);
+        this.time_left.set(900i32);
+        this.light.set(0.5f32);
+    } else if (this.type_.get() == 255i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(48i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.extra_updates.set(100i32);
+        this.time_left.set(100i32);
+    } else if (this.type_.get() == 256i32) {
+        this.net_important.set(true);
+        this.tile_collide.set(false);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.scale.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 10i32));
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 257i32) {
+        this.ignore_water.set(true);
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.light.set(0.75f32);
+        this.alpha.set(255i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+        this.cold_damage.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 258i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(8i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(100i32);
+        this.time_left.set(300i32);
+    } else if (this.type_.get() == 259i32) {
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.light.set(0.3f32);
+        this.scale.set(1.1f32);
+        this.magic.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 260i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(48i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.extra_updates.set(100i32);
+        this.time_left.set(200i32);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 261i32) {
+        this.width.set(32i32);
+        this.height.set(34i32);
+        this.ai_style.set(14i32);
+        this.friendly.set(true);
+        this.penetrate.set(6i32);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 262i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(13i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 263i32) {
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.alpha.set(100i32);
+        this.light.set(0.5f32);
+        this.ai_style.set(18i32);
+        this.friendly.set(true);
+        this.penetrate.set(4i32);
+        this.tile_collide.set(true);
+        this.scale.set(1.0f32);
+        this.melee.set(true);
+        this.time_left.set(180i32);
+        this.cold_damage.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(8i32);
+    } else if (this.type_.get() == 264i32) {
+        this.ignore_water.set(true);
+        this.width.set(4i32);
+        this.height.set(40i32);
+        this.ai_style.set(45i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(120i32);
+        this.scale.set(1.1f32);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 265i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+        this.time_left.set(37i32);
+    } else if (this.type_.get() == 266i32) {
+        this.net_important.set(true);
+        this.width.set(24i32);
+        this.height.set(16i32);
+        this.ai_style.set(26i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(12i32);
+    } else if (this.type_.get() == 267i32) {
+        this.alpha.set(255i32);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 268i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(32i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 269i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 270i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.hostile.set(true);
+        this.penetrate.set(3i32);
+    } else if (this.type_.get() == 271i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(13i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.scale.set(1.2f32);
+    } else if (this.type_.get() == 272i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.scale.set(0.9f32);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+    } else if (this.type_.get() == 273i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(13i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.melee.set(true);
+    } else if (this.type_.get() == 274i32) {
+        this.width.set(42i32);
+        this.height.set(42i32);
+        this.alpha.set(100i32);
+        this.light.set(0.5f32);
+        this.ai_style.set(18i32);
+        this.friendly.set(true);
+        this.penetrate.set(5i32);
+        this.tile_collide.set(false);
+        this.scale.set(1.1f32);
+        this.melee.set(true);
+        this.time_left.set(180i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 275i32) {
+        this.alpha.set(255i32);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 276i32) {
+        this.alpha.set(255i32);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 277i32) {
+        this.alpha.set(255i32);
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(14i32);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 278i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.light.set(1.0f32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 279i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.25f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 280i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(12i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set(5i32);
+        this.extra_updates.set(2i32);
+        this.ignore_water.set(true);
+        this.magic.set(true);
+    } else if (this.type_.get() == 281i32) {
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(49i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.id_static_npc_hit_cooldown.set(10i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 282i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 283i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.25f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 284i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.3f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 285i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.3f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 286i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.3f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.applies_immunity_time_on_single_hits.set(true);
+        this.id_static_npc_hit_cooldown.set(60i32);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 287i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.3f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 288i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(12i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.ignore_water.set(true);
+        this.magic.set(true);
+    } else if (this.type_.get() == 289i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set(2i32);
+    } else if (this.type_.get() == 290i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(48i32);
+        this.hostile.set(true);
+        this.magic.set(true);
+        this.extra_updates.set(100i32);
+        this.time_left.set(100i32);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 291i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(50i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 292i32) {
+        this.width.set(130i32);
+        this.height.set(130i32);
+        this.ai_style.set(50i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 293i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(51i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 294i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(48i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.extra_updates.set(100i32);
+        this.time_left.set(300i32);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 295i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(50i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.tile_collide.set(true);
+    } else if (this.type_.get() == 296i32) {
+        this.width.set(150i32);
+        this.height.set(150i32);
+        this.ai_style.set(50i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 297i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(51i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.extra_updates.set(1i32);
+        this.penetrate.set(3i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 298i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(52i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.extra_updates.set(3i32);
+    } else if (this.type_.get() == 299i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 300i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(2i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 301i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set(1000i32);
+        this.melee.set(true);
+        this.extra_updates.set(2i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 302i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.light.set(0.3f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(7i32);
+        this.scale.set(1.18f32);
+        this.time_left.set(300i32);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 303i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 304i32) {
+        this.alpha.set(255i32);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.melee.set(true);
+        this.light.set(0.2f32);
+        this.ignore_water.set(true);
+        this.extra_updates.set(0i32);
+    } else if (this.type_.get() == 305i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(52i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.extra_updates.set(10i32);
+    } else if (this.type_.get() == 306i32) {
+        this.alpha.set(255i32);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.melee.set(true);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 307i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(36i32);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.melee.set(true);
+        this.extra_updates.set(3i32);
+    } else if (this.type_.get() == 308i32) {
+        this.width.set(80i32);
+        this.height.set(74i32);
+        this.ai_style.set(53i32);
+        this.time_left.set(36000i32);
+        this.light.set(0.25f32);
+        this.ignore_water.set(true);
+        this.cold_damage.set(true);
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 309i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(28i32);
+        this.alpha.set(255i32);
+        this.penetrate.set(3i32);
+        this.friendly.set(true);
+        this.extra_updates.set(3i32);
+        this.cold_damage.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 310i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(33i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(36000i32);
+    } else if (this.type_.get() == 311i32) {
+        this.width.set(10i32);
+        this.height.set(12i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.alpha.set(255i32);
+        this.time_left.set(300i32);
+        this.ranged.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 312i32) {
+        this.alpha.set(255i32);
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(300i32);
+        this.glow_mask.set(257i16);
+    } else if (this.type_.get() == 313i32) {
+        this.net_important.set(true);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 314i32) {
+        this.net_important.set(true);
+        this.width.set(24i32);
+        this.height.set(40i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 315i32) {
+        this.net_important.set(true);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 316i32) {
+        this.alpha.set(255i32);
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(36i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 317i32) {
+        this.net_important.set(true);
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(54i32);
+        this.penetrate.set(1i32);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 318i32) {
+        this.width.set(12i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 319i32) {
+        this.net_important.set(true);
+        this.width.set(36i32);
+        this.height.set(30i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 320i32) {
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+    } else if (this.type_.get() == 321i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(55i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 322i32) {
+        this.net_important.set(true);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 323i32) {
+        this.penetrate.set(10i32);
+        this.extra_updates.set(3i32);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 324i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(38i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 325i32) {
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.tile_collide.set(false);
+        this.time_left.set(420i32);
+    } else if ((this.type_.get() >= 326i32) && (this.type_.get() <= 328i32)) {
+        if (this.type_.get() == 326i32) {
+            this.width.set(14i32);
+            this.height.set(16i32);
+        } else if (this.type_.get() == 327i32) {
+            this.width.set(12i32);
+            this.height.set(14i32);
+        } else {
+            this.width.set(6i32);
+            this.height.set(12i32);
+        }
+        this.ai_style.set(14i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(360i32);
+    } else if (this.type_.get() == 329i32) {
+        this.width.set(80i32);
+        this.height.set(80i32);
+        this.light.set(0.25f32);
+        this.ai_style.set(56i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set(420i32);
+    } else if (this.type_.get() == 330i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(6i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 331i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 332i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+        this.light.set(0.5f32);
+    } else if (this.type_.get() == 333i32) {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.scale.set(0.9f32);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+    } else if (this.type_.get() == 334i32) {
+        this.net_important.set(true);
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 335i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(30i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.melee.set(true);
+    } else if (this.type_.get() == 336i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.scale.set(0.8f32);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 337i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.cold_damage.set(true);
+        this.extra_updates.set(1i32);
+    } else if ((((this.type_.get() == 338i32) || (this.type_.get() == 339i32)) || (this.type_.get() == 340i32)) || (this.type_.get() == 341i32)) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.scale.set(0.9f32);
+    } else if (this.type_.get() == 342i32) {
+        this.width.set(22i32);
+        this.height.set(2i32);
+        this.scale.set(1.1f32);
+        projectile::default_to_spear(g, this);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 343i32) {
+        this.alpha.set(255i32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(57i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.scale.set(1.1f32);
+        this.penetrate.set(3i32);
+        this.cold_damage.set(true);
+        this.time_left.set(120i32);
+    } else if (this.type_.get() == 344i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.scale.set(0.9f32);
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.cold_damage.set(true);
+        this.tile_collide.set(false);
+        this.no_enchantment_visuals.set(true);
+        this.time_left.set(240i32);
+    } else if (this.type_.get() == 345i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 346i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(14i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(300i32);
+    } else if (this.type_.get() == 347i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(2i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 348i32) {
+        this.ai_style.set(1i32);
+        this.width.set(48i32);
+        this.height.set(48i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.cold_damage.set(true);
+        this.extra_updates.set(1i32);
+        this.time_left.set(900i32);
+    } else if (this.type_.get() == 349i32) {
+        this.ai_style.set(1i32);
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.cold_damage.set(true);
+        this.time_left.set(900i32);
+    } else if (this.type_.get() == 350i32) {
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.tile_collide.set(false);
+        this.time_left.set(300i32);
+    } else if (this.type_.get() == 351i32) {
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(58i32);
+        this.hostile.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 352i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(14i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 353i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(28i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 354i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 355i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.penetrate.set(5i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+        this.time_left.set(58i32);
+    } else if (this.type_.get() == 356i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(59i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.extra_updates.set(3i32);
+    } else if (this.type_.get() == 357i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(6i32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 358i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(60i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 359i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(28i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.penetrate.set(2i32);
+        this.friendly.set(true);
+        this.cold_damage.set(true);
+    } else if ((((((this.type_.get() >= 360i32) && (this.type_.get() <= 366i32)) || (this.type_.get() == 381i32)) || (this.type_.get() == 382i32))
+        || (this.type_.get() == 760i32))
+        || (this.type_.get() == 775i32))
+    {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(61i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.bobber.set(true);
+    } else if (this.type_.get() == 367i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.1f32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 368i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 369i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+    } else if (this.type_.get() == 370i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 371i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 372i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 373i32) {
+        this.net_important.set(true);
+        this.width.set(24i32);
+        this.height.set(26i32);
+        this.ai_style.set(62i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 374i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(0i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.ai_style.set(1i32);
+        this.tile_collide.set(true);
+        this.scale.set((this.scale.get() * 0.9f32));
+    } else if (this.type_.get() == 375i32) {
+        this.net_important.set(true);
+        this.width.set(34i32);
+        this.height.set(26i32);
+        this.ai_style.set(62i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 376i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(0i32);
+        this.friendly.set(true);
+        this.penetrate.set(5i32);
+        this.ai_style.set(1i32);
+        this.tile_collide.set(true);
+        this.time_left.set(100i32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(1i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(6i32);
+    } else if (this.type_.get() == 377i32) {
+        this.width.set(66i32);
+        this.height.set(50i32);
+        this.ai_style.set(53i32);
+        this.time_left.set(36000i32);
+        this.ignore_water.set(true);
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 378i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(14i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(60i32);
+        this.scale.set(0.9f32);
+    } else if (this.type_.get() == 379i32) {
+        this.width.set(14i32);
+        this.height.set(10i32);
+        this.ai_style.set(63i32);
+        this.friendly.set(true);
+        this.time_left.set(300i32);
+        this.penetrate.set(1i32);
+        this.decides_manual_fall_through.set(true);
+    } else if (this.type_.get() == 380i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 383i32) {
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+    } else if (this.type_.get() == 384i32) {
+        this.width.set(150i32);
+        this.height.set(42i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(64i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set(540i32);
+    } else if (this.type_.get() == 385i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(65i32);
+        this.alpha.set(255i32);
+        this.time_left.set(300i32);
+    } else if (this.type_.get() == 386i32) {
+        this.width.set(150i32);
+        this.height.set(42i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(64i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set(840i32);
+    } else if (this.type_.get() == 387i32) {
+        this.net_important.set(true);
+        this.width.set(40i32);
+        this.height.set(20i32);
+        this.ai_style.set(66i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(0.5f32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.friendly.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(16i32);
+    } else if (this.type_.get() == 388i32) {
+        this.net_important.set(true);
+        this.width.set(40i32);
+        this.height.set(20i32);
+        this.ai_style.set(66i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(0.5f32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.friendly.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(12i32);
+    } else if (this.type_.get() == 389i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.light.set(0.75f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+    } else if (((this.type_.get() == 390i32) || (this.type_.get() == 391i32)) || (this.type_.get() == 392i32)) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(26i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(15i32);
+    } else if (((this.type_.get() == 393i32) || (this.type_.get() == 394i32)) || (this.type_.get() == 395i32)) {
+        this.width.set(20i32);
+        this.height.set(30i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(18i32);
+        this.decides_manual_fall_through.set(true);
+    } else if (this.type_.get() == 396i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+        this.alpha.set(100i32);
+    } else if (this.type_.get() == 397i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 398i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(40i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 399i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(68i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.ranged.set(true);
+        this.no_enchantment_visuals.set(true);
+    } else if ((this.type_.get() >= 400i32) && (this.type_.get() <= 402i32)) {
+        if (this.type_.get() == 400i32) {
+            this.width.set(14i32);
+            this.height.set(16i32);
+        } else if (this.type_.get() == 401i32) {
+            this.width.set(12i32);
+            this.height.set(14i32);
+        } else {
+            this.width.set(6i32);
+            this.height.set(12i32);
+        }
+        this.penetrate.set(3i32);
+        this.ai_style.set(14i32);
+        this.friendly.set(true);
+        this.time_left.set(360i32);
+        this.ranged.set(true);
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 403i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 404i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(69i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.melee.set(true);
+    } else if (this.type_.get() == 405i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(70i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(120i32);
+        this.melee.set(true);
+    } else if (this.type_.get() == 406i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(60i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 407i32) {
+        this.net_important.set(true);
+        this.width.set(28i32);
+        this.height.set(40i32);
+        this.ai_style.set(62i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.friendly.set(true);
+        this.minion_slots.set(1.0f32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 408i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 409i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(71i32);
+        this.alpha.set(255i32);
+        this.time_left.set(300i32);
+        this.friendly.set(true);
+        this.tile_collide.set(true);
+        this.extra_updates.set(2i32);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 410i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(72i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(100i32);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+        if g.main.remix_world.get() {
+            this.armor_penetration.set(20i32);
+        }
+    } else if ((this.type_.get() >= 411i32) && (this.type_.get() <= 414i32)) {
+        match this.type_.get() {
+            _ => {}
+        }
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+    } else if ((((this.type_.get() == 415i32) || (this.type_.get() == 416i32)) || (this.type_.get() == 417i32)) || (this.type_.get() == 418i32)) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(34i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(45i32);
+    } else if ((this.type_.get() >= 419i32) && (this.type_.get() <= 422i32)) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(73i32);
+        this.friendly.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(3i32);
+    } else if (this.type_.get() == 423i32) {
+        this.net_important.set(true);
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(62i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.friendly.set(true);
+        this.minion_slots.set(1.0f32);
+        this.ignore_water.set(true);
+    } else if ((this.type_.get() >= 424i32) && (this.type_.get() <= 426i32)) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.extra_updates.set(2i32);
+    } else if (this.type_.get() == 427i32) {
+        this.width.set(22i32);
+        this.height.set(56i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.glow_mask.set(2i16);
+    } else if (this.type_.get() == 428i32) {
+        this.width.set(26i32);
+        this.height.set(54i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.glow_mask.set(3i16);
+    } else if (this.type_.get() == 429i32) {
+        this.width.set(18i32);
+        this.height.set(56i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.glow_mask.set(7i16);
+    } else if (this.type_.get() == 430i32) {
+        this.width.set(30i32);
+        this.height.set(54i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.glow_mask.set(8i16);
+    } else if (this.type_.get() == 431i32) {
+        this.width.set(28i32);
+        this.height.set(64i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+    } else if (this.type_.get() == 432i32) {
+        this.width.set(30i32);
+        this.height.set(54i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+    } else if (this.type_.get() == 610i32) {
+        this.width.set(28i32);
+        this.height.set(64i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.glow_mask.set(179i16);
+    } else if (this.type_.get() == 609i32) {
+        this.width.set(30i32);
+        this.height.set(54i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.glow_mask.set(180i16);
+    } else if (this.type_.get() == 433i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(48i32);
+        this.friendly.set(true);
+        this.extra_updates.set(100i32);
+        this.time_left.set(100i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 434i32) {
+        this.width.set(1i32);
+        this.height.set(1i32);
+        this.ai_style.set(74i32);
+        this.friendly.set(true);
+        this.extra_updates.set(100i32);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 435i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 436i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 437i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.extra_updates.set(2i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 438i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(3i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 439i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(75i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 440i32) {
+        this.width.set(5i32);
+        this.height.set(5i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.0f32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 441i32) {
+        this.width.set(1i32);
+        this.height.set(1i32);
+        this.ai_style.set(76i32);
+        this.hide.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 442i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.scale.set(1.0f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 443i32) {
+        this.width.set(80i32);
+        this.height.set(80i32);
+        this.ai_style.set(77i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.scale.set(1.0f32);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 444i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(78i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.scale.set(1.0f32);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 445i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(75i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.melee.set(true);
+        this.ignore_water.set(true);
+        this.owner_hit_check.set(true);
+    } else if (this.type_.get() == 446i32) {
+        this.net_important.set(true);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+        this.light.set(0.7f32);
+    } else if (this.type_.get() == 447i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(79i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(240i32);
+    } else if (this.type_.get() == 448i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(80i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 449i32) {
+        this.width.set(5i32);
+        this.height.set(5i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(1i32);
+        this.scale.set(1.0f32);
+        this.time_left.set(600i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 450i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(14i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(360i32);
+    } else if (this.type_.get() == 451i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(81i32);
+        this.melee.set(true);
+        this.penetrate.set(3i32);
+        this.light.set(0.2f32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 452i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(82i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+    } else if (this.type_.get() == 453i32) {
+        this.width.set(1i32);
+        this.height.set(1i32);
+        this.ai_style.set(76i32);
+        this.hide.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 454i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(83i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 455i32) {
+        this.width.set(36i32);
+        this.height.set(36i32);
+        this.ai_style.set(84i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 456i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(85i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 459i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.alpha.set(255i32);
+        this.scale.set(1.0f32);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 460i32) {
+        this.width.set(14i32);
+        this.height.set(18i32);
+        this.ai_style.set(75i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(8i32);
+        this.uses_owner_light.set(true);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 461i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(84i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.hide.set(true);
+    } else if (this.type_.get() == 462i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(3i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 463i32) {
+        this.width.set(64i32);
+        this.height.set(64i32);
+        this.ai_style.set(6i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 464i32) {
+        this.width.set(60i32);
+        this.height.set(60i32);
+        this.ai_style.set(86i32);
+        this.hostile.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 467i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 468i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 465i32) {
+        this.width.set(80i32);
+        this.height.set(80i32);
+        this.ai_style.set(88i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 466i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(88i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(true);
+        this.extra_updates.set(4i32);
+        this.time_left.set((120i32 * (this.extra_updates.get() + 1i32)));
+    } else if (this.type_.get() == 491i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(9i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 500i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 499i32) {
+        this.net_important.set(true);
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 469i32) {
+        this.alpha.set(255i32);
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 470i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 471i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(2i32);
+        this.scale.set(1.2f32);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 472i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(0i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(1i32);
+        this.tile_collide.set(true);
+        this.time_left.set(60i32);
+    } else if (this.type_.get() == 474i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(1200i32);
+        this.penetrate.set(2i32);
+    } else if (this.type_.get() == 473i32) {
+        this.net_important.set(true);
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(14i32);
+        this.penetrate.set((-1i32));
+        this.alpha.set(75i32);
+        this.light.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 2i32));
+    } else if (this.type_.get() == 475i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(35i32);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set(400i32);
+    } else if (this.type_.get() == 476i32) {
+        this.width.set(200i32);
+        this.height.set(200i32);
+        this.ai_style.set(185i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(3i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 477i32) {
+        this.alpha.set(255i32);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(5i32);
+        this.extra_updates.set(1i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 478i32) {
+        this.alpha.set(255i32);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.time_left.set(300i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 479i32) {
+        this.alpha.set(255i32);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 480i32) {
+        this.alpha.set(255i32);
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.penetrate.set(1i32);
+        this.ai_style.set(14i32);
+        this.friendly.set(true);
+        this.time_left.set(180i32);
+        this.ranged.set(true);
+        this.no_enchantments.set(true);
+    } else if (this.type_.get() == 481i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(13i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.extra_updates.set(0i32);
+    } else if (this.type_.get() == 482i32) {
+        this.width.set(16i32);
+        this.height.set(200i32);
+        this.ai_style.set(87i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(18000i32);
+        this.magic.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 483i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(14i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+    } else if (this.type_.get() == 484i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 485i32) {
+        this.arrow.set(true);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(1200i32);
+    } else if ((this.type_.get() >= 486i32) && (this.type_.get() <= 489i32)) {
+        if (this.type_.get() == 486i32) {
+            this.width.set(12i32);
+            this.height.set(12i32);
+        } else if (this.type_.get() == 487i32) {
+            this.width.set(22i32);
+            this.height.set(22i32);
+        } else if (this.type_.get() == 488i32) {
+            this.width.set(12i32);
+            this.height.set(12i32);
+            this.light.set(0.3f32);
+        } else if (this.type_.get() == 489i32) {
+            this.width.set(20i32);
+            this.height.set(16i32);
+        }
+        this.net_important.set(true);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 492i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(32i32);
+        this.ai_style.set(90i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 490i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(89i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.time_left.set(600i32);
+        this.net_important.set(true);
+    } else if ((this.type_.get() == 493i32) || (this.type_.get() == 494i32)) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(4i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.magic.set(true);
+        this.light.set(0.2f32);
+        this.armor_penetration.set(10i32);
+    } else if (this.type_.get() == 495i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.penetrate.set(3i32);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 496i32) {
+        this.alpha.set(255i32);
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(91i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        projectile::set_max_updates(g, this, 3i32);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 497i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.melee.set(true);
+    } else if (this.type_.get() == 498i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(180i32);
+    } else if (this.type_.get() == 501i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.scale.set(1.1f32);
+        this.hostile.set(true);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 502i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(8i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set(5i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 503i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(5i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.melee.set(true);
+        this.extra_updates.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(15i32);
+    } else if (this.type_.get() == 504i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set(2i32);
+        this.no_enchantment_visuals.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 507i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.penetrate.set(3i32);
+    } else if (this.type_.get() == 508i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 509i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        projectile::default_to_drill_or_chainsaw(g, this);
+        this.scale.set(1.2f32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 510i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 511i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(92i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.scale.set(1.1f32);
+        this.magic.set(true);
+        projectile::use_group_static_immunity(g, this, 511i32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 512i32) {
+        this.width.set(40i32);
+        this.height.set(38i32);
+        this.ai_style.set(92i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.scale.set(1.1f32);
+        this.magic.set(true);
+        projectile::use_group_static_immunity(g, this, 511i32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 513i32) {
+        this.width.set(30i32);
+        this.height.set(28i32);
+        this.ai_style.set(92i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.scale.set(1.1f32);
+        this.magic.set(true);
+        projectile::use_group_static_immunity(g, this, 511i32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 514i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(93i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.alpha.set(255i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 515i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(14i32);
+        this.penetrate.set((-1i32));
+        this.alpha.set(75i32);
+        this.light.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 516i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 517i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 518i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(94i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 519i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 520i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.ranged.set(true);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 521i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.penetrate.set(1i32);
+        this.friendly.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 522i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.penetrate.set(1i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 523i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(95i32);
+        this.alpha.set(255i32);
+        this.ranged.set(true);
+        this.penetrate.set(1i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 524i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(96i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set(5i32);
+        this.ignore_water.set(true);
+        this.melee.set(true);
+        this.extra_updates.set(5i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 525i32) {
+        this.width.set(30i32);
+        this.height.set(24i32);
+        this.ai_style.set(97i32);
+        this.tile_collide.set(false);
+        this.time_left.set(10800i32);
+        this.draw_layer.set(3i32);
+    } else if (this.type_.get() == 526i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(98i32);
+        this.tile_collide.set(false);
+        this.time_left.set(120i32);
+        this.alpha.set(255i32);
+    } else if ((this.type_.get() >= 527i32) && (this.type_.get() <= 531i32)) {
+        this.knock_back.set(12.0f32);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(17i32);
+        this.penetrate.set((-1i32));
+        if g.main.get_good_world.get() {
+            this.friendly.set(true);
+            this.hostile.set(true);
+        }
+    } else if (this.type_.get() == 532i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(1i32);
+        this.scale.set(1.0f32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.extra_updates.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(5i32);
+        this.armor_penetration.set(25i32);
+    } else if (this.type_.get() == 533i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(66i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(12i32);
+    } else if (this.type_.get() == 534i32) {
+        this.extra_updates.set(0i32);
+        this.width.set(16i32);
+        this.height.set(16i32);
+        projectile::default_to_yoyo(g, this);
+        this.scale.set(1.0f32);
+    } else if ((this.type_.get() >= 541i32) && (this.type_.get() <= 555i32)) {
+        this.extra_updates.set(0i32);
+        this.width.set(16i32);
+        this.height.set(16i32);
+        projectile::default_to_yoyo(g, this);
+        this.scale.set(1.0f32);
+        if (this.type_.get() == 547i32) {
+            this.scale.set(1.1f32);
+        }
+        if (this.type_.get() == 554i32) {
+            this.scale.set(1.2f32);
+        }
+        if (this.type_.get() == 555i32) {
+            this.scale.set(1.15f32);
+        }
+        if ((this.type_.get() == 551i32) || (this.type_.get() == 550i32)) {
+            this.scale.set(1.1f32);
+        }
+    } else if ((this.type_.get() >= 562i32) && (this.type_.get() <= 564i32)) {
+        this.extra_updates.set(0i32);
+        this.width.set(16i32);
+        this.height.set(16i32);
+        projectile::default_to_yoyo(g, this);
+        this.scale.set(1.0f32);
+        if (this.type_.get() == 563i32) {
+            this.scale.set(1.05f32);
+        }
+        if (this.type_.get() == 564i32) {
+            this.scale.set(1.075f32);
+        }
+    } else if (this.type_.get() == 603i32) {
+        this.extra_updates.set(0i32);
+        this.width.set(16i32);
+        this.height.set(16i32);
+        projectile::default_to_yoyo(g, this);
+        this.scale.set(1.15f32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 604i32) {
+        this.extra_updates.set(0i32);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(115i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        this.scale.set(1.2f32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (((this.type_.get() >= 556i32) && (this.type_.get() <= 561i32)) || (this.type_.get() == 1079i32)) {
+        this.extra_updates.set(1i32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        projectile::default_to_yoyo(g, this);
+        this.draw_layer.set(0i32);
+        this.scale.set(1.0f32);
+        this.counterweight.set(true);
+    } else if (this.type_.get() == 535i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(100i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(8i32);
+        this.uses_owner_light.set(true);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 536i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(101i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 537i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(84i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(240i32);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 538i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(14i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(120i32);
+        this.extra_updates.set(1i32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 539i32) {
+        this.width.set(18i32);
+        this.height.set(30i32);
+        this.ai_style.set(102i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(600i32);
+    } else if (this.type_.get() == 540i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(103i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(300i32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 565i32) {
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(104i32);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.alpha.set(255i32);
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 566i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(36i32);
+        this.friendly.set(true);
+        this.penetrate.set(4i32);
+        this.alpha.set(255i32);
+        this.time_left.set(660i32);
+        this.extra_updates.set(3i32);
+        this.no_enchantment_visuals.set(true);
+        projectile::use_group_static_immunity(g, this, 181i32);
+    } else if ((this.type_.get() == 567i32) || (this.type_.get() == 568i32)) {
+        if (this.type_.get() == 567i32) {
+            this.width.set(14i32);
+            this.height.set(14i32);
+        } else {
+            this.width.set(16i32);
+            this.height.set(16i32);
+        }
+        this.ai_style.set(105i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(3600i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        projectile::use_group_static_immunity(g, this, 567i32);
+    } else if ((this.type_.get() >= 569i32) && (this.type_.get() <= 571i32)) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(106i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(3600i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        projectile::use_group_static_immunity(g, this, 569i32);
+    } else if (this.type_.get() == 575i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(107i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set(420i32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 573i32) {
+        this.width.set(18i32);
+        this.height.set(30i32);
+        this.ai_style.set(102i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(600i32);
+    } else if (this.type_.get() == 574i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(102i32);
+        this.hostile.set(true);
+        this.time_left.set(600i32);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 572i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 576i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+    } else if (this.type_.get() == 577i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+    } else if (((this.type_.get() == 578i32) || (this.type_.get() == 579i32)) || (this.type_.get() == 813i32)) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(108i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.hostile.set(true);
+        this.draw_layer.set(1i32);
+    } else if (this.type_.get() == 580i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(88i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(true);
+        this.extra_updates.set(4i32);
+        this.time_left.set(600i32);
+    } else if (this.type_.get() == 581i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 582i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(109i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        projectile::set_max_updates(g, this, 2i32);
+    } else if (this.type_.get() == 583i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 589i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 584i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(110i32);
+        this.friendly.set(true);
+        this.scale.set(0.8f32);
+        this.penetrate.set(3i32);
+    } else if (this.type_.get() == 585i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+    } else if (this.type_.get() == 586i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(111i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 587i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 588i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 590i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(112i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.time_left.set(900i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 591i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(101i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 592i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(3i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 593i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(1i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 594i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+    } else if (this.type_.get() == 595i32) {
+        this.width.set(68i32);
+        this.height.set(64i32);
+        this.ai_style.set(75i32);
+        this.draw_layer.set(7i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.owner_hit_check.set(true);
+        this.armor_penetration.set(20i32);
+    } else if (this.type_.get() == 596i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(107i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(180i32);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 597i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        projectile::apply_gem_staff_stats(g, this);
+    } else if (this.type_.get() == 598i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(113i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.draw_layer.set(3i32);
+    } else if (this.type_.get() == 599i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(6i32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 600i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(75i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(8i32);
+        this.uses_owner_light.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 601i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.extra_updates.set(30i32);
+    } else if (this.type_.get() == 602i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(114i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 605i32) {
+        this.alpha.set(255i32);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 606i32) {
+        this.width.set(5i32);
+        this.height.set(5i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+        this.scale.set(1.0f32);
+        this.time_left.set(600i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 607i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(116i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 608i32) {
+        this.width.set(160i32);
+        this.height.set(160i32);
+        this.ai_style.set(117i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set(3i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.hide.set(true);
+    } else if (this.type_.get() == 611i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(75i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(6i32);
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 612i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(117i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(60i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(6i32);
+    } else if (this.type_.get() == 613i32) {
+        this.net_important.set(true);
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(62i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.friendly.set(true);
+        this.minion_slots.set(1.0f32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 614i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(113i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 615i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(75i32);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 616i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.ranged.set(true);
+        this.extra_updates.set(2i32);
+        this.time_left.set((90i32 * projectile::get_max_updates(g, this)));
+    } else if (this.type_.get() == 617i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(118i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.draw_layer.set(1i32);
+        this.magic.set(true);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(8i32);
+    } else if (this.type_.get() == 618i32) {
+        this.tile_collide.set(false);
+        this.width.set(18i32);
+        this.height.set(30i32);
+        this.ai_style.set(119i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set(420i32);
+        this.magic.set(true);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(20i32);
+    } else if (this.type_.get() == 619i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.penetrate.set(1i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 620i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.penetrate.set(1i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 622i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(2i32);
+    } else if (this.type_.get() == 623i32) {
+        this.net_important.set(true);
+        this.width.set(50i32);
+        this.height.set(80i32);
+        this.ai_style.set(120i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.friendly.set(true);
+        this.minion_slots.set(0.0f32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.net_important.set(true);
+        this.manual_direction_change.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(5i32);
+    } else if (this.type_.get() == 624i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(117i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(60i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+    } else if ((this.type_.get() >= 625i32) && (this.type_.get() <= 628i32)) {
+        if ((this.type_.get() == 625i32) || (this.type_.get() == 628i32)) {
+            this.net_important.set(true);
+        }
+        if ((this.type_.get() == 626i32) || (this.type_.get() == 627i32)) {
+            this.minion_slots.set(0.5f32);
+        }
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(121i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.draw_layer.set(3i32);
+        this.net_important.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(7i32);
+    } else if (this.type_.get() == 629i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(122i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(3600i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+    } else if ((this.type_.get() == 630i32) || (this.type_.get() == 705i32)) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(75i32);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 631i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(122i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 633i32) {
+        this.width.set(14i32);
+        this.height.set(18i32);
+        this.ai_style.set(75i32);
+        this.draw_layer.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 632i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(84i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 634i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.extra_updates.set(2i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 635i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.extra_updates.set(3i32);
+        this.magic.set(true);
+    } else if (this.type_.get() == 636i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(113i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.draw_layer.set(3i32);
+        projectile::set_max_updates(g, this, 2i32);
+    } else if (this.type_.get() == 637i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 638i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(5i32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 639i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        projectile::set_max_updates(g, this, 2i32);
+        this.time_left.set((projectile::get_max_updates(g, this) * 45i32));
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.alpha.set(255i32);
+        this.penetrate.set(4i32);
+    } else if (this.type_.get() == 640i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        projectile::set_max_updates(g, this, 3i32);
+        this.time_left.set(90i32);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.alpha.set(255i32);
+        this.penetrate.set(4i32);
+    } else if (this.type_.get() == 642i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(84i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 641i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(123i32);
+        this.time_left.set(36000i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.draw_layer.set(1i32);
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 643i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(123i32);
+        this.time_left.set(36000i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 644i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(112i32);
+        this.penetrate.set(1i32);
+        this.time_left.set(900i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.alpha.set(255i32);
+        this.uses_id_static_npc_immunity.set(true);
+    } else if (this.type_.get() == 645i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.extra_updates.set(5i32);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if ((this.type_.get() >= 646i32) && (this.type_.get() <= 649i32)) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 650i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(124i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 651i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(125i32);
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.draw_layer.set(5i32);
+    } else if (this.type_.get() == 652i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 653i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.scale.set(0.8f32);
+    } else if (this.type_.get() == 654i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(126i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(120i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+    } else if (this.type_.get() == 655i32) {
+        this.width.set(31i32);
+        this.height.set(31i32);
+        this.ai_style.set(25i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+    } else if (this.type_.get() == 656i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(127i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(8i32);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 657i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(127i32);
+        this.hostile.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 658i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(128i32);
+        this.penetrate.set(1i32);
+        this.time_left.set(900i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.alpha.set(255i32);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 659i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(129i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(240i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 660i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 661i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set(40i32);
+        this.extra_updates.set(1i32);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if ((this.type_.get() == 662i32) || (this.type_.get() == 685i32)) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (((this.type_.get() == 663i32) || (this.type_.get() == 665i32)) || (this.type_.get() == 667i32)) {
+        this.width.set(30i32);
+        this.height.set(54i32);
+        this.ai_style.set(130i32);
+        this.time_left.set(36000i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+        match this.type_.get() {
+            665i32 => {
+                this.height.set(58i32);
+                this.width.set(28i32);
+            }
+            667i32 => {
+                this.height.set(60i32);
+                this.width.set(28i32);
+            }
+            _ => {}
+        }
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (((this.type_.get() == 664i32) || (this.type_.get() == 666i32)) || (this.type_.get() == 668i32)) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(131i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 669i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(68i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.no_enchantment_visuals.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 670i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(126i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(120i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 671i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 672i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(132i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(900i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if ((this.type_.get() == 674i32) || (this.type_.get() == 673i32)) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(133i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(900i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.draw_layer.set(2i32);
+    } else if (this.type_.get() == 675i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 676i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+    } else if (((this.type_.get() == 677i32) || (this.type_.get() == 678i32)) || (this.type_.get() == 679i32)) {
+        this.width.set(26i32);
+        this.height.set(54i32);
+        this.ai_style.set(134i32);
+        this.time_left.set(36000i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 680i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(4i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 681i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 682i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.ignore_water.set(true);
+        this.time_left.set(30i32);
+        this.scale.set(1.2f32);
+    } else if (this.type_.get() == 683i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(135i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(120i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 684i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(1i32);
+        this.melee.set(true);
+        this.penetrate.set(5i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 686i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 687i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(136i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+    } else if (((this.type_.get() == 688i32) || (this.type_.get() == 689i32)) || (this.type_.get() == 690i32)) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(137i32);
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.time_left.set(36000i32);
+        this.local_npc_hit_cooldown.set(3i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (((this.type_.get() == 691i32) || (this.type_.get() == 692i32)) || (this.type_.get() == 693i32)) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(138i32);
+        this.ignore_water.set(true);
+        this.friendly.set(true);
+        this.time_left.set(36000i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.draw_layer.set(2i32);
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (((this.type_.get() == 694i32) || (this.type_.get() == 695i32)) || (this.type_.get() == 696i32)) {
+        this.ai_style.set(139i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(30i32);
+        this.alpha.set(255i32);
+        this.width.set(144i32);
+        this.height.set(144i32);
+    } else if (this.type_.get() == 697i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(140i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.scale.set(1.35f32);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(12i32);
+        this.owner_hit_check.set(true);
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 698i32) {
+        this.width.set(75i32);
+        this.height.set(200i32);
+        this.ai_style.set(141i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(5i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.melee.set(true);
+        this.owner_hit_check.set(true);
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 699i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(142i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+        this.owner_hit_check.set(true);
+    } else if (this.type_.get() == 700i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(143i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+    } else if (((this.type_.get() == 703i32) || (this.type_.get() == 701i32)) || (this.type_.get() == 702i32)) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(144i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.scale.set(1.0f32);
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 704i32) {
+        this.width.set(60i32);
+        this.height.set(210i32);
+        this.ai_style.set(145i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.time_left.set(600i32);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 706i32) {
+        this.width.set(66i32);
+        this.height.set(66i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set(300i32);
+        this.ranged.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.penetrate.set((-1i32));
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 707i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(140i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(6i32);
+        this.owner_hit_check.set(true);
+    } else if (this.type_.get() == 708i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(142i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(6i32);
+        this.owner_hit_check.set(true);
+    } else if (this.type_.get() == 709i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+        this.no_enchantment_visuals.set(true);
+        this.scale.set(0.6f32);
+    } else if (this.type_.get() == 710i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+        this.time_left.set(((this.extra_updates.get() * 60i32) * 5i32));
+        this.uses_local_npc_immunity.set(true);
+        this.alpha.set(255i32);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 711i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.extra_updates.set(1i32);
+        this.scale.set(0.7f32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 712i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 713i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(146i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(900i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 714i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(75i32);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.ranged.set(true);
+        this.ignore_water.set(true);
+    } else if ((this.type_.get() == 715i32) || (this.type_.get() == 717i32)) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(147i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.ranged.set(true);
+        this.extra_updates.set(2i32);
+        this.time_left.set((360i32 * projectile::get_max_updates(g, this)));
+    } else if ((this.type_.get() == 716i32) || (this.type_.get() == 718i32)) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(147i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.alpha.set(255i32);
+        this.ranged.set(true);
+        this.extra_updates.set(2i32);
+        this.time_left.set((360i32 * projectile::get_max_updates(g, this)));
+    } else if (this.type_.get() == 719i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(1i32);
+        this.tile_collide.set(true);
+    } else if (this.type_.get() == 720i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(148i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+    } else if (((((((((((((((this.type_.get() == 721i32) || (this.type_.get() == 739i32)) || (this.type_.get() == 740i32))
+        || (this.type_.get() == 741i32))
+        || (this.type_.get() == 742i32))
+        || (this.type_.get() == 743i32))
+        || (this.type_.get() == 744i32))
+        || (this.type_.get() == 745i32))
+        || (this.type_.get() == 746i32))
+        || (this.type_.get() == 747i32))
+        || (this.type_.get() == 748i32))
+        || (this.type_.get() == 749i32))
+        || (this.type_.get() == 750i32))
+        || (this.type_.get() == 751i32))
+        || (this.type_.get() == 752i32))
+    {
+        this.net_important.set(true);
+        this.width.set(7i32);
+        this.height.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(149i32);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 722i32) {
+        this.width.set(2i32);
+        this.height.set(2i32);
+        this.ai_style.set(150i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.penetrate.set((-1i32));
+        this.hide.set(true);
+    } else if (((((this.type_.get() == 723i32) || (this.type_.get() == 724i32)) || (this.type_.get() == 725i32)) || (this.type_.get() == 726i32))
+        || (this.type_.get() == 1133i32))
+    {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(5i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.alpha.set(50i32);
+        this.tile_collide.set(false);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+        this.armor_penetration.set(25i32);
+    } else if (this.type_.get() == 728i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(151i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(true);
+        this.ranged.set(true);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 729i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(152i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.ranged.set(true);
+        this.penetrate.set((-1i32));
+        this.scale.set((1.0f32 + ((g.rand().next_i32(30i32) as f32) * 0.01f32)));
+        this.extra_updates.set(2i32);
+        this.time_left.set((10i32 * projectile::get_max_updates(g, this)));
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 730i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        projectile::default_to_spear(g, this);
+    } else if (this.type_.get() == 731i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.friendly.set(true);
+        this.extra_updates.set(1i32);
+        this.time_left.set(90i32);
+    } else if (this.type_.get() == 732i32) {
+        this.tile_collide.set(true);
+        this.width.set(15i32);
+        this.height.set(15i32);
+        this.ai_style.set(44i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.melee.set(true);
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 733i32) {
+        this.width.set(2i32);
+        this.height.set(2i32);
+        this.ai_style.set(153i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 734i32) {
+        this.width.set(30i32);
+        this.height.set(24i32);
+        this.ai_style.set(154i32);
+        this.tile_collide.set(false);
+        this.time_left.set(10800i32);
+        this.alpha.set(255i32);
+        this.draw_layer.set(3i32);
+    } else if (this.type_.get() == 735i32) {
+        this.width.set(68i32);
+        this.height.set(64i32);
+        this.ai_style.set(75i32);
+        this.draw_layer.set(7i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.owner_hit_check.set(true);
+    } else if (((this.type_.get() == 736i32) || (this.type_.get() == 737i32)) || (this.type_.get() == 738i32)) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 753i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 754i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(155i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 755i32) {
+        this.net_important.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.penetrate.set((-1i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.ai_style.set(156i32);
+    } else if (this.type_.get() == 756i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(157i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.penetrate.set(4i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(25i32);
+    } else if (this.type_.get() == 757i32) {
+        this.net_important.set(true);
+        this.width.set(34i32);
+        this.height.set(34i32);
+        projectile::default_to_flail(g, this);
+    } else if (this.type_.get() == 758i32) {
+        this.width.set(20i32);
+        this.height.set(30i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.friendly.set(true);
+        this.decides_manual_fall_through.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 759i32) {
+        this.net_important.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.penetrate.set((-1i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(true);
+        this.friendly.set(true);
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(15i32);
+        this.ai_style.set(158i32);
+        this.draw_layer.set(4i32);
+    } else if ((this.type_.get() == 761i32) || (this.type_.get() == 762i32)) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(159i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 763i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.hostile.set(true);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ai_style.set(1i32);
+        this.tile_collide.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 764i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(144i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 765i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (((this.type_.get() >= 766i32) && (this.type_.get() <= 770i32)) || (this.type_.get() == 771i32)) {
+        projectile::default_to_kite(g, this);
+    } else if (this.type_.get() == 772i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.friendly.set(true);
+        this.ai_style.set(1i32);
+        this.tile_collide.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 773i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 774i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 802i32) {
+        projectile::default_to_shortsword(g, this);
+    } else if ((this.type_.get() == 811i32) || (this.type_.get() == 814i32)) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        if (this.type_.get() == 814i32) {
+            this.tile_collide.set(false);
+        }
+    } else if (((this.type_.get() >= 776i32) && (this.type_.get() <= 801i32)) || ((this.type_.get() >= 803i32) && (this.type_.get() <= 810i32))) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+        if ((((((((this.type_.get() == 777i32) || (this.type_.get() == 781i32)) || (this.type_.get() == 794i32)) || (this.type_.get() == 797i32))
+            || (this.type_.get() == 800i32))
+            || (this.type_.get() == 785i32))
+            || (this.type_.get() == 788i32))
+            || (this.type_.get() == 800i32))
+        {
+            this.uses_local_npc_immunity.set(true);
+            this.local_npc_hit_cooldown.set((-1i32));
+        }
+    } else if (this.type_.get() == 812i32) {
+        this.knock_back.set(6.0f32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 815i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 816i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(32i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 817i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 819i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(1i32);
+        this.hide.set(true);
+        this.friendly.set(true);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 818i32) {
+        this.width.set(132i32);
+        this.height.set(132i32);
+        this.ai_style.set(162i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 820i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.friendly.set(true);
+        this.ai_style.set(163i32);
+        this.tile_collide.set(true);
+        this.net_important.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(86400i32);
+    } else if (this.type_.get() == 821i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(36i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if ((this.type_.get() >= 822i32) && (this.type_.get() <= 824i32)) {
+        this.net_important.set(true);
+        projectile::default_to_kite(g, this);
+    } else if (this.type_.get() == 825i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(32i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if ((this.type_.get() >= 826i32) && (this.type_.get() <= 830i32)) {
+        this.net_important.set(true);
+        projectile::default_to_kite(g, this);
+    } else if (this.type_.get() == 836i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(112i32);
+        this.hostile.set(true);
+    } else if (this.type_.get() == 831i32) {
+        this.net_important.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.penetrate.set((-1i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.time_left.set(60i32);
+        this.ai_style.set(164i32);
+        this.hide.set(true);
+    } else if (this.type_.get() == 833i32) {
+        this.width.set(26i32);
+        this.height.set(20i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(0.0f32);
+        this.decides_manual_fall_through.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 834i32) {
+        this.width.set(20i32);
+        this.height.set(30i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(0.0f32);
+        this.decides_manual_fall_through.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 835i32) {
+        this.width.set(20i32);
+        this.height.set(30i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(0.0f32);
+        this.decides_manual_fall_through.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 837i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(1i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.penetrate.set(3i32);
+        this.time_left.set(480i32);
+        this.tile_collide.set(false);
+    } else if ((this.type_.get() >= 838i32) && (this.type_.get() <= 840i32)) {
+        this.net_important.set(true);
+        projectile::default_to_kite(g, this);
+    } else if (this.type_.get() == 841i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 842i32) {
+        projectile::default_to_shortsword(g, this);
+    } else if ((this.type_.get() >= 843i32) && (this.type_.get() <= 846i32)) {
+        this.net_important.set(true);
+        projectile::default_to_kite(g, this);
+    } else if (this.type_.get() == 847i32) {
+        projectile::default_to_whip(g, this);
+        this.extra_updates.set(2i32);
+    } else if (this.type_.get() == 848i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 849i32) {
+        projectile::default_to_whip(g, this);
+        this.extra_updates.set(2i32);
+    } else if (this.type_.get() == 850i32) {
+        this.net_important.set(true);
+        projectile::default_to_kite(g, this);
+    } else if (this.type_.get() == 851i32) {
+        this.net_important.set(true);
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(166i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set(300i32);
+    } else if ((this.type_.get() >= 852i32) && (this.type_.get() <= 853i32)) {
+        this.net_important.set(true);
+        projectile::default_to_kite(g, this);
+    } else if (this.type_.get() == 854i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(32i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 855i32) {
+        this.net_important.set(true);
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(166i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set(1000i32);
+    } else if (this.type_.get() == 856i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(167i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.extra_updates.set(2i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 857i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(168i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+        this.manual_direction_change.set(true);
+        this.penetrate.set((-1i32));
+        this.draw_layer.set(6i32);
+    } else if (this.type_.get() == 858i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 859i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(32i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 860i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 861i32) {
+        this.net_important.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+    } else if ((this.type_.get() == 862i32) || (this.type_.get() == 863i32)) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 864i32) {
+        this.net_important.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.time_left.set(60i32);
+        this.ai_style.set(169i32);
+        this.local_npc_hit_cooldown.set(10i32);
+        this.armor_penetration.set(25i32);
+    } else if (this.type_.get() == 865i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+    } else if (this.type_.get() == 866i32) {
+        this.light.set(0.15f32);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set(5i32);
+        this.melee.set(true);
+        this.extra_updates.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 867i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        this.light.set(0.6f32);
+    } else if ((this.type_.get() == 868i32) || (this.type_.get() == 869i32)) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 870i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(14i32);
+        this.penetrate.set((-1i32));
+        this.alpha.set(75i32);
+        this.light.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 873i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(171i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.time_left.set(200i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 874i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(0i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.time_left.set(210i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 871i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(172i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.time_left.set(240i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 875i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 872i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(173i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.time_left.set(660i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 876i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(8i32);
+        this.light.set(0.75f32);
+        this.alpha.set(255i32);
+        this.extra_updates.set(3i32);
+        this.scale.set(1.4f32);
+        this.time_left.set(3600i32);
+        this.magic.set(true);
+    } else if ((this.type_.get() >= 877i32) && (this.type_.get() <= 879i32)) {
+        this.net_important.set(true);
+        this.width.set(25i32);
+        this.height.set(25i32);
+        projectile::default_to_spear(g, this);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 880i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(183i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set(18i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.hostile.set(false);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 881i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 882i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(124i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 883i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(174i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.net_important.set(true);
+    } else if ((this.type_.get() >= 884i32) && (this.type_.get() <= 886i32)) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 887i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(174i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 888i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(124i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+    } else if ((this.type_.get() >= 889i32) && (this.type_.get() <= 892i32)) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 893i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(174i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 894i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if ((this.type_.get() >= 895i32) && (this.type_.get() <= 896i32)) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(124i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 897i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 898i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(124i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+    } else if ((this.type_.get() >= 899i32) && (this.type_.get() <= 901i32)) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 902i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        projectile::set_max_updates(g, this, 2i32);
+    } else if ((this.type_.get() >= 903i32) && (this.type_.get() <= 906i32)) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 907i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(30i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.melee.set(true);
+    } else if (this.type_.get() == 908i32) {
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(175i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.time_left.set(3600i32);
+        this.draw_layer.set(3i32);
+    } else if (this.type_.get() == 909i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 910i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 911i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+    } else if ((this.type_.get() >= 912i32) && (this.type_.get() <= 915i32)) {
+        projectile::default_to_whip(g, this);
+        if (this.type_.get() == 915i32) {
+            this.extra_updates.set(2i32);
+        }
+        if (this.type_.get() == 912i32) {
+            this.cold_damage.set(true);
+        }
+    } else if (this.type_.get() == 916i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(176i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.armor_penetration.set(50i32);
+    } else if (this.type_.get() == 918i32) {
+        this.ai_style.set(178i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.alpha.set(255i32);
+        this.width.set(96i32);
+        this.height.set(96i32);
+    } else if (this.type_.get() == 917i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(177i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.cold_damage.set(true);
+        this.local_npc_hit_cooldown.set(20i32);
+        this.armor_penetration.set(30i32);
+    } else if (this.type_.get() == 919i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(179i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.time_left.set(240i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 920i32) {
+        this.alpha.set(255i32);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 921i32) {
+        this.alpha.set(255i32);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set(3i32);
+    } else if (this.type_.get() == 922i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(135i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(120i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 923i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(180i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.friendly.set(false);
+        this.hostile.set(true);
+        this.time_left.set(180i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.draw_layer.set(2i32);
+    } else if (this.type_.get() == 926i32) {
+        this.alpha.set(255i32);
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.scale.set(1.0f32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set(2i32);
+    } else if (this.type_.get() == 927i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(75i32);
+        this.draw_layer.set(7i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.owner_hit_check.set(true);
+    } else if (this.type_.get() == 928i32) {
+        this.net_important.set(true);
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(14i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.melee.set(true);
+        this.time_left.set(250i32);
+    } else if (this.type_.get() == 929i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(183i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set(18i32);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.hostile.set(false);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 930i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.ranged.set(true);
+    } else if (this.type_.get() == 931i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(171i32);
+        this.alpha.set(255i32);
+        this.penetrate.set(3i32);
+        this.friendly.set(true);
+        this.time_left.set(240i32);
+        this.magic.set(true);
+        this.tile_collide.set(true);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(30i32);
+    } else if (this.type_.get() == 932i32) {
+        this.ranged.set(true);
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(181i32);
+        this.penetrate.set(5i32);
+        this.friendly.set(true);
+        this.time_left.set(120i32);
+        this.alpha.set(0i32);
+        this.ignore_water.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(60i32);
+    } else if (this.type_.get() == 933i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(182i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.manual_direction_change.set(true);
+        this.local_npc_hit_cooldown.set((15i32 / projectile::get_max_updates(g, this)));
+        this.penetrate.set((-1i32));
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 934i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 935i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(7i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.time_left.set((this.time_left.get() * 10i32));
+        this.extra_updates.set(3i32);
+    } else if (this.type_.get() == 936i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        projectile::set_opacity(g, this, 0.6f32);
+    } else if (this.type_.get() == 937i32) {
+        this.alpha.set(255i32);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(false);
+        this.friendly.set(true);
+        this.penetrate.set(3i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if ((this.type_.get() >= 938i32) && (this.type_.get() <= 945i32)) {
+        projectile::default_to_shortsword(g, this);
+        this.time_left.set(360i32);
+    } else if (this.type_.get() == 946i32) {
+        this.net_important.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.penetrate.set((-1i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.ai_style.set(156i32);
+        this.scale.set(0.75f32);
+        this.manual_direction_change.set(true);
+        this.draw_layer.set(3i32);
+    } else if ((this.type_.get() == 947i32) || (this.type_.get() == 948i32)) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        projectile::default_to_flail(g, this);
+    } else if (this.type_.get() == 949i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(184i32);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 950i32) {
+        this.width.set(104i32);
+        this.height.set(104i32);
+        this.ai_style.set(186i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(180i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 951i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.friendly.set(true);
+        this.decides_manual_fall_through.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 952i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 953i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(117i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(60i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(80i32);
+    } else if (this.type_.get() == 954i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set(2i32);
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 955i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(5i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(50i32);
+        this.light.set(1.0f32);
+        this.ranged.set(true);
+    } else if (this.type_.get() == 956i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(28i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 957i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(124i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 958i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 959i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 960i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.draw_layer.set(3i32);
+    } else if (this.type_.get() == 961i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(157i32);
+        this.hostile.set(true);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 962i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(220i32);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 963i32) {
+        this.net_important.set(true);
+        this.width.set(30i32);
+        this.height.set(48i32);
+        this.penetrate.set((-1i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.minion.set(true);
+        this.minion_slots.set(0.0f32);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.ai_style.set(62i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(20i32);
+    } else if (this.type_.get() == 965i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(187i32);
+        this.hostile.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(300i32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 964i32) {
+        this.width.set(40i32);
+        this.height.set(40i32);
+        this.ai_style.set(187i32);
+        this.alpha.set(255i32);
+        this.penetrate.set(3i32);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.extra_updates.set(1i32);
+        this.scale.set(0.7f32);
+        this.armor_penetration.set(20i32);
+    } else if (this.type_.get() == 966i32) {
+        this.width.set(18i32);
+        this.height.set(60i32);
+        this.ai_style.set(53i32);
+        this.time_left.set(36000i32);
+        this.ignore_water.set(true);
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 967i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(28i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 968i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 969i32) {
+        this.width.set(56i32);
+        this.height.set(64i32);
+        this.ai_style.set(177i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.tile_collide.set(true);
+        this.penetrate.set(15i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(25i32);
+        this.armor_penetration.set(10i32);
+    } else if (this.type_.get() == 970i32) {
+        this.net_important.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.penetrate.set((-1i32));
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.time_left.set(60i32);
+        this.ai_style.set(164i32);
+        this.hide.set(true);
+    } else if (this.type_.get() == 971i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(113i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.draw_layer.set(3i32);
+    } else if (this.type_.get() == 977i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(152i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.melee.set(true);
+        this.penetrate.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.armor_penetration.set(5i32);
+        this.scale.set((1.0f32 + ((g.rand().next_i32(30i32) as f32) * 0.01f32)));
+        this.extra_updates.set(2i32);
+        this.time_left.set((10i32 * projectile::get_max_updates(g, this)));
+    } else if (this.type_.get() == 979i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set(2i32);
+        this.no_enchantment_visuals.set(true);
+        this.cold_damage.set(true);
+    } else if (this.type_.get() == 974i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(188i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.melee.set(true);
+        this.penetrate.set(2i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.time_left.set(30i32);
+        this.stops_dealing_damage_after_penetrate_hits.set(true);
+        this.armor_penetration.set(5i32);
+    } else if (this.type_.get() == 978i32) {
+        this.width.set(160i32);
+        this.height.set(160i32);
+        this.ai_style.set(189i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(60i32);
+        this.tile_collide.set(false);
+        this.owner_hit_check.set(true);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.melee.set(true);
+        this.time_left.set(30i32);
+    } else if (this.type_.get() == 976i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(152i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.melee.set(true);
+        this.penetrate.set(2i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.scale.set((1.0f32 + ((g.rand().next_i32(30i32) as f32) * 0.01f32)));
+        this.extra_updates.set(0i32);
+        this.time_left.set((60i32 * projectile::get_max_updates(g, this)));
+        this.armor_penetration.set(20i32);
+    } else if (this.type_.get() == 975i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(113i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(0i32);
+        this.hide.set(true);
+    } else if (this.type_.get() == 972i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(190i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set(2i32);
+        this.uses_local_npc_immunity.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.owner_hit_check.set(true);
+        this.owner_hit_check_distance.set(300.0f32);
+        this.uses_owner_melee_hit_cd.set(true);
+        this.stops_dealing_damage_after_penetrate_hits.set(true);
+    } else if (this.type_.get() == 973i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(191i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+        this.alpha.set(255i32);
+        this.time_left.set(90i32);
+    } else if (this.type_.get() == 980i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+    } else if (this.type_.get() == 981i32) {
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.light.set(0.5f32);
+        this.alpha.set(255i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 982i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(190i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.owner_hit_check.set(true);
+        this.owner_hit_check_distance.set(300.0f32);
+        this.uses_owner_melee_hit_cd.set(true);
+        this.stops_dealing_damage_after_penetrate_hits.set(true);
+    } else if (this.type_.get() == 983i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(190i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set(6i32);
+        this.uses_local_npc_immunity.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.owner_hit_check.set(true);
+        this.owner_hit_check_distance.set(300.0f32);
+        this.uses_owner_melee_hit_cd.set(true);
+        this.stops_dealing_damage_after_penetrate_hits.set(true);
+    } else if (this.type_.get() == 984i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(190i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.owner_hit_check.set(true);
+        this.owner_hit_check_distance.set(300.0f32);
+        this.uses_owner_melee_hit_cd.set(true);
+        this.stops_dealing_damage_after_penetrate_hits.set(true);
+    } else if (this.type_.get() == 985i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(191i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.tile_collide.set(true);
+        this.ignore_water.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(90i32);
+        this.owner_hit_check.set(true);
+        this.owner_hit_check_distance.set(300.0f32);
+    } else if ((this.type_.get() >= 986i32) && (this.type_.get() <= 993i32)) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(61i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.bobber.set(true);
+        if ((this.type_.get() >= 987i32) && (this.type_.get() <= 993i32)) {
+            this.glow_mask.set(((318i32 + (this.type_.get() - 987i32)) as i16));
+            this.light.set(1.0f32);
+        }
+    } else if (this.type_.get() == 994i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 995i32) {
+        this.net_important.set(true);
+        this.width.set(240i32);
+        this.height.set(104i32);
+        this.ai_style.set(192i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 996i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+    } else if (this.type_.get() == 997i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(190i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.owner_hit_check.set(true);
+        this.owner_hit_check_distance.set(300.0f32);
+        this.uses_owner_melee_hit_cd.set(true);
+        this.stops_dealing_damage_after_penetrate_hits.set(true);
+    } else if (this.type_.get() == 999i32) {
+        this.extra_updates.set(0i32);
+        this.width.set(16i32);
+        this.height.set(16i32);
+        projectile::default_to_yoyo(g, this);
+        this.scale.set(1.0f32);
+    } else if (this.type_.get() == 1000i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        this.light.set(0.6f32);
+    } else if (this.type_.get() == 998i32) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 1001i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(194i32);
+        this.hostile.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.scale.set((1.0f32 + ((g.rand().next_i32(51i32) as f32) * 0.01f32)));
+        this.time_left.set(360i32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 1002i32) {
+        this.width.set(260i32);
+        this.height.set(260i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.alpha.set(255i32);
+        this.time_left.set(2i32);
+        this.trap.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(15i32);
+    } else if (this.type_.get() == 1003i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 1004i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 1007i32) {
+        this.width.set(50i32);
+        this.height.set(50i32);
+        this.ai_style.set(92i32);
+        this.hostile.set(true);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.scale.set(1.1f32);
+        this.trap.set(true);
+        this.hide.set(true);
+    } else if (this.type_.get() == 1006i32) {
+        this.arrow.set(true);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(1200i32);
+    } else if (this.type_.get() == 1008i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(33i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(36000i32);
+    } else if (this.type_.get() == 1009i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(33i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(36000i32);
+    } else if (this.type_.get() == 1010i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(33i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(36000i32);
+    } else if (this.type_.get() == 1011i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(33i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.time_left.set(36000i32);
+    } else if (this.type_.get() == 1012i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set(1i32);
+    } else if (((this.type_.get() == 1015i32) || (this.type_.get() == 1016i32)) || (this.type_.get() == 1017i32)) {
+        projectile::default_to_spray(g, this);
+    } else if (this.type_.get() == 1018i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 1019i32) {
+        this.width.set(64i32);
+        this.height.set(64i32);
+        this.ai_style.set(6i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 1020i32) {
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(195i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 1022i32) {
+        this.width.set(20i32);
+        this.height.set(30i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(18i32);
+        this.decides_manual_fall_through.set(true);
+    } else if (this.type_.get() == 1023i32) {
+        this.alpha.set(255i32);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.ranged.set(true);
+        this.time_left.set(180i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 1024i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(113i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.draw_layer.set(3i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 1025i32) {
+        this.width.set(42i32);
+        this.height.set(38i32);
+        this.ai_style.set(197i32);
+        this.time_left.set(36000i32);
+        this.ignore_water.set(true);
+        this.sentry.set(true);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 1026i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(28i32);
+        this.friendly.set(true);
+        this.extra_updates.set(2i32);
+    } else if (this.type_.get() == 1027i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 1028i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 1029i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 1030i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 1031i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 1032i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 1033i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 1034i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 1035i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 1036i32) {
+        this.width.set(18i32);
+        this.height.set(10i32);
+        this.ai_style.set(67i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(20i32);
+        this.armor_penetration.set(30i32);
+        this.decides_manual_fall_through.set(true);
+    } else if (this.type_.get() == 1037i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(5i32);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.scale.set(0.8f32);
+        this.extra_updates.set(1i32);
+        this.alpha.set(254i32);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 1038i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(196i32);
+        this.friendly.set(true);
+        this.time_left.set(120i32);
+        this.penetrate.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.armor_penetration.set(50i32);
+    } else if (this.type_.get() == 1039i32) {
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(171i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.time_left.set(240i32);
+        this.tile_collide.set(true);
+        this.ignore_water.set(true);
+        this.extra_updates.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 1040i32) {
+        this.width.set(2i32);
+        this.height.set(2i32);
+        this.ai_style.set(198i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.penetrate.set((-1i32));
+        this.draw_layer.set(7i32);
+        this.uses_owner_light.set(true);
+        this.alpha.set(255i32);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 1041i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(157i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.penetrate.set(4i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(25i32);
+    } else if (this.type_.get() == 1042i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(60i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.extra_updates.set(2i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 1043i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(190i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set(2i32);
+        this.uses_local_npc_immunity.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.owner_hit_check.set(true);
+        this.owner_hit_check_distance.set(300.0f32);
+        this.uses_owner_melee_hit_cd.set(true);
+        this.stops_dealing_damage_after_penetrate_hits.set(true);
+    } else if (this.type_.get() == 1044i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(117i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+        this.time_left.set(60i32);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.hide.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 1045i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(152i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.melee.set(true);
+        this.penetrate.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.scale.set((1.0f32 + ((g.rand().next_i32(30i32) as f32) * 0.01f32)));
+        this.extra_updates.set(1i32);
+        this.time_left.set((24i32 * projectile::get_max_updates(g, this)));
+        this.alpha.set(255i32);
+        this.armor_penetration.set(50i32);
+    } else if (this.type_.get() == 1046i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 1047i32) {
+        this.width.set(31i32);
+        this.height.set(31i32);
+        this.ai_style.set(25i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(3600i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 1048i32) {
+        this.width.set(31i32);
+        this.height.set(31i32);
+        this.ai_style.set(25i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+    } else if (this.type_.get() == 1049i32) {
+        this.width.set(24i32);
+        this.height.set(24i32);
+        this.ai_style.set(5i32);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.scale.set(0.8f32);
+        this.time_left.set(1200i32);
+        this.extra_updates.set(1i32);
+        this.alpha.set(254i32);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+        this.trap.set(true);
+    } else if (this.type_.get() == 1050i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(144i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.scale.set(1.0f32);
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.manual_direction_change.set(true);
+    } else if (this.type_.get() == 1051i32) {
+        this.width.set(64i32);
+        this.height.set(64i32);
+        this.ai_style.set(6i32);
+        this.friendly.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.alpha.set(255i32);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 1052i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+    } else if (this.type_.get() == 1056i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 1058i32) {
+        this.net_important.set(true);
+        this.width.set(26i32);
+        this.height.set(26i32);
+        projectile::default_to_flail(g, this);
+        this.alpha.set(255i32);
+    } else if (((((this.type_.get() >= 1059i32) && (this.type_.get() <= 1064i32)) || (this.type_.get() == 1071i32)) || (this.type_.get() == 1075i32))
+        || (this.type_.get() == 1101i32))
+    {
+        this.width.set(38i32);
+        this.height.set(38i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        this.net_important.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+        if (this.type_.get() == 1101i32) {
+            this.glow_mask.set(372i16);
+        }
+    } else if (((((this.type_.get() >= 1065i32) && (this.type_.get() <= 1070i32)) || (this.type_.get() == 1072i32)) || (this.type_.get() == 1076i32))
+        || (this.type_.get() == 1102i32))
+    {
+        this.width.set(46i32);
+        this.height.set(46i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        this.net_important.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+        if (this.type_.get() == 1102i32) {
+            this.glow_mask.set(373i16);
+        }
+    } else if (this.type_.get() == 1073i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+    } else if (this.type_.get() == 1074i32) {
+        this.width.set(46i32);
+        this.height.set(46i32);
+        this.ai_style.set(3i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.melee.set(true);
+        this.net_important.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 1077i32) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 1078i32) {
+        this.width.set(14i32);
+        this.height.set(14i32);
+        this.ai_style.set(199i32);
+        this.hostile.set(true);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.trap.set(true);
+        this.net_important.set(true);
+    } else if (this.type_.get() == 1080i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(200i32);
+        this.alpha.set(255i32);
+        this.penetrate.set((-1i32));
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 1081i32) {
+        this.penetrate.set((-1i32));
+        this.width.set(12i32);
+        this.height.set(12i32);
+        this.ai_style.set(10i32);
+        this.friendly.set(true);
+    } else if (this.type_.get() == 1082i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(201i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.melee.set(true);
+        this.uses_owner_melee_hit_cd.set(true);
+    } else if (this.type_.get() == 1083i32) {
+        this.width.set(28i32);
+        this.height.set(28i32);
+        this.ai_style.set(201i32);
+        this.friendly.set(true);
+        this.penetrate.set(2i32);
+        this.melee.set(true);
+        this.uses_owner_melee_hit_cd.set(true);
+    } else if (this.type_.get() == 1084i32) {
+        this.extra_updates.set(2i32);
+        this.time_left.set(300i32);
+        this.width.set(4i32);
+        this.height.set(4i32);
+        this.ai_style.set(202i32);
+        this.penetrate.set((-1i32));
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 1085i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(2i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+    } else if ((this.type_.get() == 1086i32) || (this.type_.get() == 1087i32)) {
+        this.width.set(22i32);
+        this.height.set(22i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        if (this.type_.get() == 1087i32) {
+            this.tile_collide.set(false);
+        }
+    } else if (this.type_.get() == 1088i32) {
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(16i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 1089i32) {
+        this.net_important.set(true);
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(14i32);
+        this.penetrate.set((-1i32));
+        this.light.set(1.0f32);
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 1090i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.scale.set(0.5f32);
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 1091i32) {
+        this.width.set({
+            let x_ = 16i32;
+            this.height.set(x_);
+            x_
+        });
+        this.net_important.set(true);
+        this.friendly.set(true);
+        this.hostile.set(true);
+        this.trap.set(true);
+        this.ignore_water.set(true);
+        this.ai_style.set(203i32);
+        this.hostile_damage_scaling.set(g.game_difficulty_data.lightning_player_damage_scaling.get());
+    } else if (this.type_.get() == 1092i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(18i32);
+        this.hostile.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set(420i32);
+    } else if (this.type_.get() == 1093i32) {
+        this.width.set(14i32);
+        this.height.set(22i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(9i32);
+        this.decides_manual_fall_through.set(true);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 1094i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(26i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.alpha.set(255i32);
+    } else if ((this.type_.get() == 1095i32) || (this.type_.get() == 1096i32)) {
+        this.net_important.set(true);
+        this.width.set(20i32);
+        this.height.set(20i32);
+        this.ai_style.set(26i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+    } else if (this.type_.get() == 1097i32) {
+        this.tile_collide.set(false);
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 1098i32) {
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(204i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.net_important.set(true);
+        this.correct_slope_collision.set(true);
+    } else if (this.type_.get() == 1099i32) {
+        this.width.set(66i32);
+        this.height.set(66i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.light.set(0.75f32);
+        this.scale.set(0.6f32);
+        this.alpha.set(255i32);
+        this.time_left.set(600i32);
+        this.tile_collide.set(false);
+        this.magic.set(true);
+    } else if (this.type_.get() == 1100i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(182i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.alpha.set(255i32);
+        this.extra_updates.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.manual_direction_change.set(true);
+        this.local_npc_hit_cooldown.set((15i32 / projectile::get_max_updates(g, this)));
+        this.penetrate.set((-1i32));
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 1103i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.scale.set(1.2f32);
+        projectile::default_to_spear(g, this);
+        this.alpha.set(90i32);
+    } else if (this.type_.get() == 1104i32) {
+        projectile::default_to_whip(g, this);
+    } else if (this.type_.get() == 1105i32) {
+        this.width.set(26i32);
+        this.height.set(26i32);
+        this.ai_style.set(205i32);
+        this.friendly.set(true);
+        this.tile_collide.set(true);
+        this.correct_slope_collision.set(true);
+    } else if (this.type_.get() == 1106i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(193i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.penetrate.set(4i32);
+        this.extra_updates.set(2i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(15i32);
+        this.draw_layer.set(4i32);
+    } else if ((this.type_.get() >= 1107i32) && (this.type_.get() <= 1109i32)) {
+        if (this.type_.get() == 1107i32) {
+            this.width.set(14i32);
+            this.height.set(16i32);
+        } else if (this.type_.get() == 1108i32) {
+            this.width.set(12i32);
+            this.height.set(14i32);
+        } else {
+            this.width.set(6i32);
+            this.height.set(12i32);
+        }
+        this.penetrate.set(3i32);
+        this.ai_style.set(14i32);
+        this.friendly.set(true);
+        this.time_left.set(360i32);
+        this.melee.set(true);
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 1110i32) {
+        this.width.set(80i32);
+        this.height.set(80i32);
+        this.ai_style.set(77i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.scale.set(1.0f32);
+        this.melee.set(true);
+        this.ignore_water.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+    } else if (this.type_.get() == 1111i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(2i32);
+        this.scale.set(1.2f32);
+        this.friendly.set(true);
+        this.melee.set(true);
+    } else if (this.type_.get() == 1112i32) {
+        this.width.set(14i32);
+        this.height.set(22i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(9i32);
+        this.decides_manual_fall_through.set(true);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 1113i32) {
+        this.net_important.set(true);
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(26i32);
+        this.penetrate.set((-1i32));
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.alpha.set(255i32);
+    } else if (this.type_.get() == 1114i32) {
+        this.width.set(8i32);
+        this.height.set(8i32);
+        this.ai_style.set(24i32);
+        this.friendly.set(true);
+        this.alpha.set(50i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.magic.set(true);
+        this.tile_collide.set(true);
+    } else if (this.type_.get() == 1115i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(208i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.ignore_water.set(true);
+        this.draw_layer.set(4i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 1116i32) {
+        this.width.set(18i32);
+        this.height.set(18i32);
+        this.ai_style.set(196i32);
+        this.friendly.set(true);
+        this.time_left.set(120i32);
+        this.penetrate.set(1i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.ignore_water.set(true);
+        this.magic.set(true);
+        this.draw_layer.set(4i32);
+    } else if (this.type_.get() == 1117i32) {
+        this.width.set({
+            let x_ = 16i32;
+            this.height.set(x_);
+            x_
+        });
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.ai_style.set(203i32);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+    } else if (this.type_.get() == 1122i32) {
+        this.width.set({
+            let x_ = 16i32;
+            this.height.set(x_);
+            x_
+        });
+        this.friendly.set(true);
+        this.ignore_water.set(true);
+        this.friendly.set(true);
+        this.magic.set(true);
+        this.tile_collide.set(false);
+        this.time_left.set(1i32);
+        this.ai_style.set(203i32);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else if (this.type_.get() == 1118i32) {
+        this.width.set(14i32);
+        this.height.set(22i32);
+        this.ai_style.set(67i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(30i32);
+        this.decides_manual_fall_through.set(true);
+    } else if (this.type_.get() == 1119i32) {
+        this.width.set(14i32);
+        this.height.set(22i32);
+        this.ai_style.set(206i32);
+        this.penetrate.set((-1i32));
+        this.net_important.set(true);
+        this.time_left.set((this.time_left.get() * 5i32));
+        this.minion.set(true);
+        this.minion_slots.set(1.0f32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(30i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+    } else if (this.type_.get() == 1120i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.ai_style.set(29i32);
+        this.alpha.set(255i32);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(60i32);
+        this.time_left.set(75i32);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 1121i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(60i32);
+        this.time_left.set(2i32);
+        this.ranged.set(true);
+        this.no_enchantments.set(true);
+        this.hide.set(true);
+    } else if (this.type_.get() == 1123i32) {
+        this.width.set(34i32);
+        this.height.set(34i32);
+        this.ai_style.set(204i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.net_important.set(true);
+        this.correct_slope_collision.set(true);
+    } else if (this.type_.get() == 1124i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(1i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.ranged.set(true);
+        this.tile_collide.set(true);
+        this.scale.set(0.95f32);
+        this.extra_updates.set(1i32);
+    } else if (this.type_.get() == 1125i32) {
+        this.width.set(32i32);
+        this.height.set(32i32);
+        this.ai_style.set(189i32);
+        this.friendly.set(true);
+        this.alpha.set(255i32);
+        this.melee.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.penetrate.set(4i32);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.hide.set(true);
+    } else if (this.type_.get() == 1126i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(190i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.owner_hit_check.set(true);
+        this.owner_hit_check_distance.set(300.0f32);
+        this.uses_owner_melee_hit_cd.set(true);
+    } else if (this.type_.get() == 1127i32) {
+        projectile::default_to_shortsword(g, this);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 1128i32) {
+        this.tile_collide.set(false);
+        this.width.set(30i32);
+        this.height.set(30i32);
+        this.ai_style.set(92i32);
+        this.friendly.set(true);
+        this.melee.set(true);
+        this.scale.set(1.1f32);
+        this.penetrate.set((-1i32));
+        this.no_enchantment_visuals.set(true);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(30i32);
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 1129i32) {
+        this.width.set(16i32);
+        this.height.set(16i32);
+        this.ai_style.set(209i32);
+        this.alpha.set(255i32);
+        this.tile_collide.set(false);
+        this.ignore_water.set(true);
+        this.time_left.set(5i32);
+        this.friendly.set(true);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+        this.melee.set(true);
+        this.owner_hit_check.set(true);
+        this.no_enchantment_visuals.set(true);
+    } else if (this.type_.get() == 1130i32) {
+        this.width.set(100i32);
+        this.height.set(100i32);
+        this.ai_style.set(210i32);
+        this.friendly.set(true);
+        this.scale.set(1.0f32);
+        this.time_left.set(600i32);
+        this.melee.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set((-1i32));
+    } else if (this.type_.get() == 1131i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(60i32);
+        this.time_left.set(2i32);
+        this.melee.set(true);
+        this.no_enchantments.set(true);
+        this.hide.set(true);
+    } else if (this.type_.get() == 1132i32) {
+        this.width.set(10i32);
+        this.height.set(10i32);
+        this.tile_collide.set(false);
+        this.friendly.set(true);
+        this.uses_local_npc_immunity.set(true);
+        this.local_npc_hit_cooldown.set(60i32);
+        this.time_left.set(2i32);
+        this.no_enchantments.set(true);
+        this.hide.set(true);
+    } else if (this.type_.get() == 1134i32) {
+        this.width.set(6i32);
+        this.height.set(6i32);
+        this.ai_style.set(24i32);
+        this.friendly.set(true);
+        this.penetrate.set(1i32);
+        this.applies_immunity_time_on_single_hits.set(true);
+        this.light.set(0.5f32);
+        this.alpha.set(50i32);
+        this.scale.set(1.2f32);
+        this.time_left.set(600i32);
+        this.melee.set(true);
+        this.tile_collide.set(false);
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(20i32);
+    } else if (this.type_.get() == 1135i32) {
+        this.width.set(100i32);
+        this.height.set(100i32);
+        this.ai_style.set(210i32);
+        this.friendly.set(true);
+        this.scale.set(1.0f32);
+        this.time_left.set(600i32);
+        this.melee.set(true);
+        this.tile_collide.set(false);
+        this.penetrate.set((-1i32));
+        this.uses_id_static_npc_immunity.set(true);
+        this.id_static_npc_hit_cooldown.set(10i32);
+    } else {
+        this.active.set(false);
+    }
+    this.width.set(i32_f64((((this.width.get() as f32) * this.scale.get()) as f64)));
+    this.height.set(i32_f64((((this.height.get() as f32) * this.scale.get()) as f64)));
+    this.max_penetrate.set(this.penetrate.get());
+}
+
+/// `Projectile.set_MaxUpdates` (Projectile.cs:563).
+#[inline]
+pub fn set_max_updates<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut value: i32) {
+    this.extra_updates.set((value - 1i32));
+}
+
+/// `Projectile.set_Opacity` (Projectile.cs:549).
+#[inline]
+pub fn set_opacity<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut value: f32) {
+    this.alpha.set(i32_f64((math_helper::clamp(((1.0f32 - value) * 255.0f32), 0.0f32, 255.0f32) as f64)));
+}
+
+/// `Projectile.TrackMinionSpawnSource` (Projectile.cs:11147).
+#[inline]
+pub fn track_minion_spawn_source<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut spawn_source: Source) {
+    let mut entity_source_item_use: Source = Default::default();
+    if ((this.minion.get() && unsafe { g.projectile_id_sets.track_minion_spawn_from_item_use.r() }.at((this.type_.get()) as usize).get())
+        && (spawn_source.clone().is(&["EntitySource_ItemUse", "EntitySource_ItemUse_WithAmmo"]) && cut::<bool>("later: what an EntitySource_ItemUse says")))
+    {
+        this.minion_spawn_info.set(minion_spawn_from_inventory_item::new_item(g, cut::<Ref<item::Object>>("DataStructures.EntitySource_ItemUse.Item")));
+    }
+}
+
+/// `Projectile.UseGroupStaticImmunity` (Projectile.cs:10679).
+#[inline]
+pub fn use_group_static_immunity<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut type_: i32) {
+    this.uses_id_static_npc_immunity.set(true);
+    this.id_static_npc_hit_cooldown.set(10i32);
+    this.immunity_identity.set(type_);
+}

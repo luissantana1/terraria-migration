@@ -100,3 +100,41 @@ impl Statics {
         f("Terraria.Mount.SuperCartRunSpeed", &self.super_cart_run_speed);
     }
 }
+
+/// `Mount..ctor` (Mount.cs:674).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<mount::Object> {
+    let this_ = {
+        let o_ = Ref::new(mount::Object::default());
+        o_.default_delegates_data.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    let this = &this_;
+
+    this.debug_draw.set(List::<drill_debug_draw::Struct>::new());
+    mount::reset(g, this);
+
+    this_.clone()
+}
+
+/// `Mount.Reset` (Mount.cs:680).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<mount::Object>) {
+    this.active.set(false);
+    this.type_.set((-1i32));
+    this.flip_draw.set(false);
+    this.frame.set(0i32);
+    this.frame_counter.set(0.0f32);
+    this.frame_extra.set(0i32);
+    this.frame_extra_counter.set(0.0f32);
+    this.frame_state.set(0i32);
+    this.fly_time.set(0i32);
+    this.idle_time.set(0i32);
+    this.idle_time_next.set((-1i32));
+    this.walking_grace_time_left.set(0i32);
+    this.fatigue_max.set(0.0f32);
+    this.ability_charging.set(false);
+    this.ability_charge.set(0i32);
+    this.aiming.set(false);
+    this.should_super_cart.set(false);
+}

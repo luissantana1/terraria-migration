@@ -31,3 +31,330 @@ impl Statics {
         f("Terraria.Collision.up", &self.up);
     }
 }
+
+/// `Collision.CanHit` (Collision.cs:388).
+pub fn can_hit_point_i32_i32_point_i32_i32<'a>(
+    g: &'a Gen,
+    mut position1: Point,
+    mut width1: i32,
+    mut height1: i32,
+    mut position2: Point,
+    mut width2: i32,
+    mut height2: i32,
+) -> bool {
+    let mut num: i32 = ((position1.x + (width1 / 2i32)) / 16i32);
+    let mut num2: i32 = ((position1.y + (height1 / 2i32)) / 16i32);
+    let mut num3: i32 = ((position2.x + (width2 / 2i32)) / 16i32);
+    let mut num4: i32 = ((position2.y + (height2 / 2i32)) / 16i32);
+    if (num <= 1i32) {
+        num = 1i32;
+    }
+    if (num >= g.main.max_tiles_x.get()) {
+        num = (g.main.max_tiles_x.get() - 1i32);
+    }
+    if (num3 <= 1i32) {
+        num3 = 1i32;
+    }
+    if (num3 >= g.main.max_tiles_x.get()) {
+        num3 = (g.main.max_tiles_x.get() - 1i32);
+    }
+    if (num2 <= 1i32) {
+        num2 = 1i32;
+    }
+    if (num2 >= (g.main.max_tiles_y.get() - 40i32)) {
+        num2 = (g.main.max_tiles_y.get() - 40i32);
+    }
+    if (num4 <= 1i32) {
+        num4 = 1i32;
+    }
+    if (num4 >= (g.main.max_tiles_y.get() - 40i32)) {
+        num4 = (g.main.max_tiles_y.get() - 40i32);
+    }
+    match attempt(|| -> Flow<bool> {
+        loop {
+            let mut num5: i32 = math::abs_i32((num - num3));
+            let mut num6: i32 = math::abs_i32((num2 - num4));
+            if ((num == num3) && (num2 == num4)) {
+                return Flow::Return(true);
+            }
+            if (num5 > num6) {
+                num = (if (num >= num3) { (num - 1i32) } else { (num + 1i32) });
+                if g.grid.at(num, (num2 - 1i32)).is_null() {
+                    return Flow::Return(false);
+                }
+                if g.grid.at(num, (num2 + 1i32)).is_null() {
+                    return Flow::Return(false);
+                }
+                if (((((((((((!tile::in_active(g, g.grid.at(num, (num2 - 1i32))) && tile::active(g, g.grid.at(num, (num2 - 1i32))))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num, (num2 - 1i32)).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num, (num2 - 1i32)).type_.get() as i32) as usize).get())
+                    && ((tile::slope(g, g.grid.at(num, (num2 - 1i32))) as i32) == 0i32))
+                    && !tile::half_brick(g, g.grid.at(num, (num2 - 1i32))))
+                    && !tile::in_active(g, g.grid.at(num, (num2 + 1i32))))
+                    && tile::active(g, g.grid.at(num, (num2 + 1i32))))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num, (num2 + 1i32)).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num, (num2 + 1i32)).type_.get() as i32) as usize).get())
+                    && ((tile::slope(g, g.grid.at(num, (num2 + 1i32))) as i32) == 0i32))
+                    && !tile::half_brick(g, g.grid.at(num, (num2 + 1i32))))
+                {
+                    return Flow::Return(false);
+                }
+            } else {
+                num2 = (if (num2 >= num4) { (num2 - 1i32) } else { (num2 + 1i32) });
+                if g.grid.at((num - 1i32), num2).is_null() {
+                    return Flow::Return(false);
+                }
+                if g.grid.at((num + 1i32), num2).is_null() {
+                    return Flow::Return(false);
+                }
+                if (((((((((((!tile::in_active(g, g.grid.at((num - 1i32), num2)) && tile::active(g, g.grid.at((num - 1i32), num2)))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at((num - 1i32), num2).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((num - 1i32), num2).type_.get() as i32) as usize).get())
+                    && ((tile::slope(g, g.grid.at((num - 1i32), num2)) as i32) == 0i32))
+                    && !tile::half_brick(g, g.grid.at((num - 1i32), num2)))
+                    && !tile::in_active(g, g.grid.at((num + 1i32), num2)))
+                    && tile::active(g, g.grid.at((num + 1i32), num2)))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at((num + 1i32), num2).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((num + 1i32), num2).type_.get() as i32) as usize).get())
+                    && ((tile::slope(g, g.grid.at((num + 1i32), num2)) as i32) == 0i32))
+                    && !tile::half_brick(g, g.grid.at((num + 1i32), num2)))
+                {
+                    return Flow::Return(false);
+                }
+            }
+            if g.grid.at(num, num2).is_null() {
+                return Flow::Return(false);
+            }
+            if !(((tile::in_active(g, g.grid.at(num, num2)) || !tile::active(g, g.grid.at(num, num2)))
+                || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num, num2).type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num, num2).type_.get() as i32) as usize).get())
+            {
+                break;
+            }
+        }
+        return Flow::Return(false);
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => unreachable!(),
+        None => {
+            return false;
+        }
+    }
+}
+
+/// `Collision.CanHit` (Collision.cs:383).
+#[inline]
+pub fn can_hit_vector2_i32_i32_vector2_i32_i32<'a>(
+    g: &'a Gen,
+    mut position1: Vector2,
+    mut width1: i32,
+    mut height1: i32,
+    mut position2: Vector2,
+    mut width2: i32,
+    mut height2: i32,
+) -> bool {
+    return collision::can_hit_point_i32_i32_point_i32_i32(
+        g,
+        utils::to_point_vector2(g, position1),
+        width1,
+        height1,
+        utils::to_point_vector2(g, position2),
+        width2,
+        height2,
+    );
+}
+
+/// `Collision.EmptyTile` (Collision.cs:1361).
+#[inline]
+pub fn empty_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut ignore_tiles: bool) -> bool {
+    let mut rectangle: Rectangle = Rectangle::new((i * 16i32), (j * 16i32), 16i32, 16i32);
+    if (tile::active(g, g.grid.at(i, j)) && !ignore_tiles) {
+        return false;
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < 255i32) {
+            if (((unsafe { g.main.player.r() }.at((k) as usize).get().active.get() && !unsafe { g.main.player.r() }.at((k) as usize).get().dead.get())
+                && !unsafe { g.main.player.r() }.at((k) as usize).get().ghost.get())
+                && rectangle.intersects_rectangle(Rectangle::new(
+                    i32_f64((unsafe { g.main.player.r() }.at((k) as usize).get().position.get().x as f64)),
+                    i32_f64((unsafe { g.main.player.r() }.at((k) as usize).get().position.get().y as f64)),
+                    unsafe { g.main.player.r() }.at((k) as usize).get().width.get(),
+                    unsafe { g.main.player.r() }.at((k) as usize).get().height.get(),
+                )))
+            {
+                return false;
+            }
+            k += 1;
+        }
+    }
+    {
+        let mut l: i32 = 0i32;
+        while (l < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((l) as usize).get().active.get()
+                && rectangle.intersects_rectangle(Rectangle::new(
+                    i32_f64((unsafe { g.main.npc.r() }.at((l) as usize).get().position.get().x as f64)),
+                    i32_f64((unsafe { g.main.npc.r() }.at((l) as usize).get().position.get().y as f64)),
+                    unsafe { g.main.npc.r() }.at((l) as usize).get().width.get(),
+                    unsafe { g.main.npc.r() }.at((l) as usize).get().height.get(),
+                )))
+            {
+                return false;
+            }
+            l += 1;
+        }
+    }
+    return true;
+}
+
+/// `Collision.GetTilesIn` (Collision.cs:4381).
+#[inline]
+pub fn get_tiles_in<'a>(g: &'a Gen, mut top_left: Vector2, mut bottom_right: Vector2) -> List<Point> {
+    let mut list: List<Point> = List::<Point>::new();
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, top_left);
+    let mut point2: Point = utils::to_tile_coordinates_vector2(g, bottom_right);
+    let mut num: i32 = math::clamp(point.x, 0i32, (g.main.max_tiles_x.get() - 1i32));
+    let mut num2: i32 = math::clamp(point.y, 0i32, (g.main.max_tiles_y.get() - 40i32));
+    let mut num3: i32 = math::clamp(point2.x, 0i32, (g.main.max_tiles_x.get() - 1i32));
+    let mut num4: i32 = math::clamp(point2.y, 0i32, (g.main.max_tiles_y.get() - 40i32));
+    {
+        let mut i: i32 = num;
+        while (i <= num3) {
+            {
+                let mut j: i32 = num2;
+                while (j <= num4) {
+                    if !g.grid.at(i, j).is_null() {
+                        list.add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return list.clone();
+}
+
+/// `Collision.SolidTiles` (Collision.cs:3468).
+pub fn solid_tiles_i32_i32_i32_i32<'a>(g: &'a Gen, mut start_x: i32, mut end_x: i32, mut start_y: i32, mut end_y: i32) -> bool {
+    if (start_x < 0i32) {
+        return true;
+    }
+    if (end_x >= g.main.max_tiles_x.get()) {
+        return true;
+    }
+    if (start_y < 0i32) {
+        return true;
+    }
+    if (end_y >= (g.main.max_tiles_y.get() - 40i32)) {
+        return true;
+    }
+    {
+        let mut i: i32 = start_x;
+        while (i < (end_x + 1i32)) {
+            {
+                let mut j: i32 = start_y;
+                while (j < (end_y + 1i32)) {
+                    if g.grid.at(i, j).is_null() {
+                        return false;
+                    }
+                    if (((tile::active(g, g.grid.at(i, j)) && !tile::in_active(g, g.grid.at(i, j)))
+                        && unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
+                        && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
+                    {
+                        return true;
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `Collision.WetCollision` (Collision.cs:1575).
+pub fn wet_collision<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut height: i32) -> bool {
+    g.collision.honey.set(false);
+    g.collision.shimmer.set(false);
+    let mut vector: Vector2 = Vector2::new_f32_f32((position.x + ((width / 2i32) as f32)), (position.y + ((height / 2i32) as f32)));
+    let mut num: i32 = 10i32;
+    let mut num2: i32 = (height / 2i32);
+    if (num > width) {
+        num = width;
+    }
+    if (num2 > height) {
+        num2 = height;
+    }
+    vector = Vector2::new_f32_f32((vector.x - ((num / 2i32) as f32)), (vector.y - ((num2 / 2i32) as f32)));
+    let mut value: i32 = (i32_f64(((position.x / 16.0f32) as f64)) - 1i32);
+    let mut value2: i32 = (i32_f64((((position.x + (width as f32)) / 16.0f32) as f64)) + 2i32);
+    let mut value3: i32 = (i32_f64(((position.y / 16.0f32) as f64)) - 1i32);
+    let mut value4: i32 = (i32_f64((((position.y + (height as f32)) / 16.0f32) as f64)) + 2i32);
+    let mut num3: i32 = math::clamp(value, 0i32, (g.main.max_tiles_x.get() - 1i32));
+    value2 = math::clamp(value2, 0i32, (g.main.max_tiles_x.get() - 1i32));
+    value3 = math::clamp(value3, 0i32, (g.main.max_tiles_y.get() - 40i32));
+    value4 = math::clamp(value4, 0i32, (g.main.max_tiles_y.get() - 40i32));
+    let mut vector2: Vector2 = Default::default();
+    {
+        let mut i: i32 = num3;
+        while (i < value2) {
+            {
+                let mut j: i32 = value3;
+                while (j < value4) {
+                    'c2: {
+                        if g.grid.at(i, j).is_null() {
+                            break 'c2;
+                        }
+                        if ((g.grid.at(i, j).liquid.get() as i32) > 0i32) {
+                            vector2.x = ((i * 16i32) as f32);
+                            vector2.y = ((j * 16i32) as f32);
+                            let mut num4: i32 = 16i32;
+                            let mut num5: f32 = ((256i32 - (g.grid.at(i, j).liquid.get() as i32)) as f32);
+                            num5 = (num5 / 32.0f32);
+                            vector2.y = (vector2.y + (num5 * 2.0f32));
+                            num4 = (num4 - i32_f64(((num5 * 2.0f32) as f64)));
+                            if (((((vector.x + (num as f32)) > vector2.x) && (vector.x < (vector2.x + 16.0f32))) && ((vector.y + (num2 as f32)) > vector2.y))
+                                && (vector.y < (vector2.y + (num4 as f32))))
+                            {
+                                if tile::honey(g, g.grid.at(i, j)) {
+                                    g.collision.honey.set(true);
+                                }
+                                if tile::shimmer(g, g.grid.at(i, j)) {
+                                    g.collision.shimmer.set(true);
+                                }
+                                return true;
+                            }
+                        } else {
+                            if ((((!tile::active(g, g.grid.at(i, j)) || ((tile::slope(g, g.grid.at(i, j)) as i32) == 0i32)) || (j <= 0i32))
+                                || g.grid.at(i, (j - 1i32)).is_null())
+                                || ((g.grid.at(i, (j - 1i32)).liquid.get() as i32) <= 0i32))
+                            {
+                                break 'c2;
+                            }
+                            vector2.x = ((i * 16i32) as f32);
+                            vector2.y = ((j * 16i32) as f32);
+                            let mut num6: i32 = 16i32;
+                            if (((((vector.x + (num as f32)) > vector2.x) && (vector.x < (vector2.x + 16.0f32))) && ((vector.y + (num2 as f32)) > vector2.y))
+                                && (vector.y < (vector2.y + (num6 as f32))))
+                            {
+                                if tile::honey(g, g.grid.at(i, (j - 1i32))) {
+                                    g.collision.honey.set(true);
+                                } else if tile::shimmer(g, g.grid.at(i, (j - 1i32))) {
+                                    g.collision.shimmer.set(true);
+                                }
+                                return true;
+                            }
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
+}

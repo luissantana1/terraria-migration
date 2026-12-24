@@ -18,3 +18,56 @@ impl Statics {
         f("Terraria.BitsByte.Null", &self.null);
     }
 }
+
+/// `BitsByte.get_Item` (BitsByte.cs:15).
+#[inline]
+pub fn get_item<'a>(g: &'a Gen, this: &mut bits_byte::Struct, mut key: i32) -> bool {
+    return (((this.value as i32) & 1i32.wrapping_shl(key as u32)) != 0i32);
+}
+
+/// `BitsByte..ctor` (BitsByte.cs:32).
+#[inline]
+pub fn new<'a>(
+    g: &'a Gen,
+    mut b1: bool,
+    mut b2: bool,
+    mut b3: bool,
+    mut b4: bool,
+    mut b5: bool,
+    mut b6: bool,
+    mut b7: bool,
+    mut b8: bool,
+) -> bits_byte::Struct {
+    let mut this = Struct::default();
+
+    bits_byte::set_item(g, &mut this, 0i32, b1);
+    bits_byte::set_item(g, &mut this, 1i32, b2);
+    bits_byte::set_item(g, &mut this, 2i32, b3);
+    bits_byte::set_item(g, &mut this, 3i32, b4);
+    bits_byte::set_item(g, &mut this, 4i32, b5);
+    bits_byte::set_item(g, &mut this, 5i32, b6);
+    bits_byte::set_item(g, &mut this, 6i32, b7);
+    bits_byte::set_item(g, &mut this, 7i32, b8);
+
+    this
+}
+
+/// `BitsByte.op_Implicit` (BitsByte.cs:106).
+#[inline]
+pub fn op_implicit_u8<'a>(g: &'a Gen, mut b: u8) -> bits_byte::Struct {
+    return {
+        let mut o_ = bits_byte::Struct::default();
+        o_.value = b;
+        o_
+    };
+}
+
+/// `BitsByte.set_Item` (BitsByte.cs:19).
+#[inline]
+pub fn set_item<'a>(g: &'a Gen, this: &mut bits_byte::Struct, mut key: i32, mut value: bool) {
+    if value {
+        this.value = (((this.value as i32) | ((1i32.wrapping_shl(key as u32) as u8) as i32)) as u8);
+    } else {
+        this.value = (((this.value as i32) & ((!1i32.wrapping_shl(key as u32) as u8) as i32)) as u8);
+    }
+}

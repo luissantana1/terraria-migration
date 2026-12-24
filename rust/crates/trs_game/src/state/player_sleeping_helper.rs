@@ -10,3 +10,33 @@ pub struct Struct {
     pub visual_offset_of_bed_base: Vector2,
 }
 trs_worldgen::struct_val!(Struct { is_sleeping = "isSleeping", sleeping_index = "sleepingIndex", time_sleeping = "timeSleeping", visual_offset_of_bed_base = "visualOffsetOfBedBase" });
+
+/// `GameContent.PlayerSleepingHelper.SetIsSleepingAndAdjustPlayerRotation` (PlayerSleepingHelper.cs:66).
+#[inline]
+pub fn set_is_sleeping_and_adjust_player_rotation<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, mut player: Ref<player::Object>, mut state: bool) {
+    if (this.is_sleeping != state) {
+        this.is_sleeping = state;
+        if state {
+            player.full_rotation.set((1.5707964f32 * ((-player.direction.get()) as f32)));
+            player.full_rotation_origin.set(Vector2::op_division_vector2_f32(player::entity_get_size(g, &player), 2.0f32));
+        } else {
+            player.full_rotation.set(0.0f32);
+            player.full_rotation_origin.set(Vector2::zero());
+            this.visual_offset_of_bed_base = Default::default();
+        }
+    }
+}
+
+/// `GameContent.PlayerSleepingHelper.StopSleeping` (PlayerSleepingHelper.cs:140).
+#[inline]
+pub fn stop_sleeping<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, mut player: Ref<player::Object>, mut multiplayer_broadcast: bool) {
+    if this.is_sleeping {
+        player_sleeping_helper::set_is_sleeping_and_adjust_player_rotation(g, this, player.clone(), false);
+        this.time_sleeping = 0i32;
+        this.sleeping_index = (-1i32);
+        this.visual_offset_of_bed_base = Default::default();
+        if (multiplayer_broadcast && (g.main.my_player.get() == player.who_am_i.get())) {
+            crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+}

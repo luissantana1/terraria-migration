@@ -51,7 +51,7 @@ internal static class StateDump
 		}
 		if (!_ticks.Contains(++_tick)) return;
 		int code = 0;
-		try { Write(); }
+		try { if (StateScene.Name == "wires") StateScene.Play(Dir, Write); else Write(); }
 		catch (Exception e) { Console.Error.WriteLine("[STATE] FAILED: " + e); code = 3; }
 		if (code == 0 && _tick < _ticks.Max()) return;
 		Console.Out.Flush();

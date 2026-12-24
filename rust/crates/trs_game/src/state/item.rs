@@ -367,6 +367,225 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+impl Object {
+    pub fn record(&self) -> terraria_rs::item_record::ItemRecord {
+        let mut r = terraria_rs::item_record::ItemRecord::default();
+        r.accessory = self.accessory.get() as u8;
+        r.alpha = self.alpha.get();
+        r.ammo = self.ammo.get();
+        r.armor_penetration = self.armor_penetration.get();
+        r.auto_reuse = self.auto_reuse.get() as u8;
+        r.axe = self.axe.get();
+        r.back_slot = self.back_slot.get();
+        r.bait = self.bait.get();
+        r.balloon_slot = self.balloon_slot.get();
+        r.beard_slot = self.beard_slot.get();
+        r.body_slot = self.body_slot.get();
+        r.bonus_tag_damage = self.bonus_tag_damage.get();
+        r.buff_time = self.buff_time.get();
+        r.buff_type = self.buff_type.get();
+        r.buy = self.buy.get() as u8;
+        r.buy_once = self.buy_once.get() as u8;
+        r.cart_track = self.cart_track.get() as u8;
+        r.channel = self.channel.get() as u8;
+        r.chlorophyte_extractinator_consumable = self.chlorophyte_extractinator_consumable.get() as u8;
+        r.consumable = self.consumable.get() as u8;
+        r.create_tile = self.create_tile.get();
+        r.create_wall = self.create_wall.get();
+        r.crit = self.crit.get();
+        r.damage = self.damage.get();
+        r.dd2_summon = self.dd2_summon.get() as u8;
+        r.defense = self.defense.get();
+        r.dye = self.dye.get();
+        r.expert = self.expert.get() as u8;
+        r.expert_only = self.expert_only.get() as u8;
+        r.face_slot = self.face_slot.get();
+        r.favorited = self.favorited.get() as u8;
+        r.fishing_pole = self.fishing_pole.get();
+        r.flame = self.flame.get() as u8;
+        r.front_slot = self.front_slot.get();
+        r.glow_mask = self.glow_mask.get();
+        r.hair_dye = self.hair_dye.get();
+        r.hammer = self.hammer.get();
+        r.hand_off_slot = self.hand_off_slot.get();
+        r.hand_on_slot = self.hand_on_slot.get();
+        r.has_vanity_effects = self.has_vanity_effects.get() as u8;
+        r.head_slot = self.head_slot.get();
+        r.heal_life = self.heal_life.get();
+        r.heal_mana = self.heal_mana.get();
+        r.height = self.height.get();
+        r.hold_style = self.hold_style.get();
+        r.is_a_shop_item = self.is_a_shop_item.get() as u8;
+        r.knock_back = self.knock_back.get();
+        r.leg_slot = self.leg_slot.get();
+        r.life_regen = self.life_regen.get();
+        r.magic = self.magic.get() as u8;
+        r.make_npc = self.make_npc.get();
+        r.mana = self.mana.get();
+        r.mana_increase = self.mana_increase.get();
+        r.material = self.material.get() as u8;
+        r.max_stack = self.max_stack.get();
+        r.mech = self.mech.get() as u8;
+        r.melee = self.melee.get() as u8;
+        r.mount_type = self.mount_type.get();
+        r.neck_slot = self.neck_slot.get();
+        r.new_and_shiny = self.new_and_shiny.get() as u8;
+        r.no_melee = self.no_melee.get() as u8;
+        r.no_use_graphic = self.no_use_graphic.get() as u8;
+        r.no_wet = self.no_wet.get() as u8;
+        r.not_ammo = self.not_ammo.get() as u8;
+        r.paint = self.paint.get();
+        r.paint_coating = self.paint_coating.get();
+        r.pick = self.pick.get();
+        r.place_style = self.place_style.get();
+        r.potion = self.potion.get() as u8;
+        r.prefix = self.prefix.get();
+        r.quest_item = self.quest_item.get() as u8;
+        r.ranged = self.ranged.get() as u8;
+        r.rare = self.rare.get();
+        r.reuse_delay = self.reuse_delay.get();
+        r.scale = self.scale.get();
+        r.sentry = self.sentry.get() as u8;
+        r.shield_slot = self.shield_slot.get();
+        r.shoe_slot = self.shoe_slot.get();
+        r.shoot = self.shoot.get();
+        r.shoot_speed = self.shoot_speed.get();
+        r.shoots_every_use = self.shoots_every_use.get() as u8;
+        r.shop_special_currency = self.shop_special_currency.get();
+        r.social = self.social.get() as u8;
+        r.stack = self.stack.get();
+        r.string_color = self.string_color.get();
+        r.summon = self.summon.get() as u8;
+        r.tile_boost = self.tile_boost.get();
+        r.tile_wand = self.tile_wand.get();
+        r.tooltip_context = self.tooltip_context.get();
+        r.tooltip_slot = self.tooltip_slot.get();
+        r.type_ = self.type_.get();
+        r.unique_stack = self.unique_stack.get() as u8;
+        r.use_ammo = self.use_ammo.get();
+        r.use_animation = self.use_animation.get();
+        r.use_sound_pitch = self.use_sound_pitch.get();
+        r.use_style = self.use_style.get();
+        r.use_time = self.use_time.get();
+        r.use_turn = self.use_turn.get() as u8;
+        r.value = self.value.get();
+        r.vanity = self.vanity.get() as u8;
+        r.voice_slot = self.voice_slot.get();
+        r.waist_slot = self.waist_slot.get();
+        r.width = self.width.get();
+        r.wing_slot = self.wing_slot.get();
+        r.worn_armor = self.worn_armor.get() as u8;
+        r
+    }
+    pub fn set_record(&self, r: &terraria_rs::item_record::ItemRecord) {
+        self.accessory.set(r.accessory != 0);
+        self.alpha.set(r.alpha);
+        self.ammo.set(r.ammo);
+        self.armor_penetration.set(r.armor_penetration);
+        self.auto_reuse.set(r.auto_reuse != 0);
+        self.axe.set(r.axe);
+        self.back_slot.set(r.back_slot);
+        self.bait.set(r.bait);
+        self.balloon_slot.set(r.balloon_slot);
+        self.beard_slot.set(r.beard_slot);
+        self.body_slot.set(r.body_slot);
+        self.bonus_tag_damage.set(r.bonus_tag_damage);
+        self.buff_time.set(r.buff_time);
+        self.buff_type.set(r.buff_type);
+        self.buy.set(r.buy != 0);
+        self.buy_once.set(r.buy_once != 0);
+        self.cart_track.set(r.cart_track != 0);
+        self.channel.set(r.channel != 0);
+        self.chlorophyte_extractinator_consumable.set(r.chlorophyte_extractinator_consumable != 0);
+        self.consumable.set(r.consumable != 0);
+        self.create_tile.set(r.create_tile);
+        self.create_wall.set(r.create_wall);
+        self.crit.set(r.crit);
+        self.damage.set(r.damage);
+        self.dd2_summon.set(r.dd2_summon != 0);
+        self.defense.set(r.defense);
+        self.dye.set(r.dye);
+        self.expert.set(r.expert != 0);
+        self.expert_only.set(r.expert_only != 0);
+        self.face_slot.set(r.face_slot);
+        self.favorited.set(r.favorited != 0);
+        self.fishing_pole.set(r.fishing_pole);
+        self.flame.set(r.flame != 0);
+        self.front_slot.set(r.front_slot);
+        self.glow_mask.set(r.glow_mask);
+        self.hair_dye.set(r.hair_dye);
+        self.hammer.set(r.hammer);
+        self.hand_off_slot.set(r.hand_off_slot);
+        self.hand_on_slot.set(r.hand_on_slot);
+        self.has_vanity_effects.set(r.has_vanity_effects != 0);
+        self.head_slot.set(r.head_slot);
+        self.heal_life.set(r.heal_life);
+        self.heal_mana.set(r.heal_mana);
+        self.height.set(r.height);
+        self.hold_style.set(r.hold_style);
+        self.is_a_shop_item.set(r.is_a_shop_item != 0);
+        self.knock_back.set(r.knock_back);
+        self.leg_slot.set(r.leg_slot);
+        self.life_regen.set(r.life_regen);
+        self.magic.set(r.magic != 0);
+        self.make_npc.set(r.make_npc);
+        self.mana.set(r.mana);
+        self.mana_increase.set(r.mana_increase);
+        self.material.set(r.material != 0);
+        self.max_stack.set(r.max_stack);
+        self.mech.set(r.mech != 0);
+        self.melee.set(r.melee != 0);
+        self.mount_type.set(r.mount_type);
+        self.neck_slot.set(r.neck_slot);
+        self.new_and_shiny.set(r.new_and_shiny != 0);
+        self.no_melee.set(r.no_melee != 0);
+        self.no_use_graphic.set(r.no_use_graphic != 0);
+        self.no_wet.set(r.no_wet != 0);
+        self.not_ammo.set(r.not_ammo != 0);
+        self.paint.set(r.paint);
+        self.paint_coating.set(r.paint_coating);
+        self.pick.set(r.pick);
+        self.place_style.set(r.place_style);
+        self.potion.set(r.potion != 0);
+        self.prefix.set(r.prefix);
+        self.quest_item.set(r.quest_item != 0);
+        self.ranged.set(r.ranged != 0);
+        self.rare.set(r.rare);
+        self.reuse_delay.set(r.reuse_delay);
+        self.scale.set(r.scale);
+        self.sentry.set(r.sentry != 0);
+        self.shield_slot.set(r.shield_slot);
+        self.shoe_slot.set(r.shoe_slot);
+        self.shoot.set(r.shoot);
+        self.shoot_speed.set(r.shoot_speed);
+        self.shoots_every_use.set(r.shoots_every_use != 0);
+        self.shop_special_currency.set(r.shop_special_currency);
+        self.social.set(r.social != 0);
+        self.stack.set(r.stack);
+        self.string_color.set(r.string_color);
+        self.summon.set(r.summon != 0);
+        self.tile_boost.set(r.tile_boost);
+        self.tile_wand.set(r.tile_wand);
+        self.tooltip_context.set(r.tooltip_context);
+        self.tooltip_slot.set(r.tooltip_slot);
+        self.type_.set(r.type_);
+        self.unique_stack.set(r.unique_stack != 0);
+        self.use_ammo.set(r.use_ammo);
+        self.use_animation.set(r.use_animation);
+        self.use_sound_pitch.set(r.use_sound_pitch);
+        self.use_style.set(r.use_style);
+        self.use_time.set(r.use_time);
+        self.use_turn.set(r.use_turn != 0);
+        self.value.set(r.value);
+        self.vanity.set(r.vanity != 0);
+        self.voice_slot.set(r.voice_slot);
+        self.waist_slot.set(r.waist_slot);
+        self.width.set(r.width);
+        self.wing_slot.set(r.wing_slot);
+        self.worn_armor.set(r.worn_armor != 0);
+    }
+}
+
 /// The static fields of `Terraria.Item` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
@@ -411,5 +630,493 @@ impl Statics {
         f("Terraria.Item.SlotsRemainingBeforeEmergencyStackingInMultiplayer", &self.slots_remaining_before_emergency_stacking_in_multiplayer);
         f("Terraria.Item.staff", &self.staff);
         f("Terraria.Item.treasureGrabRange", &self.treasure_grab_range);
+    }
+}
+
+/// `Item.buyPrice` (Item.cs:49428).
+#[inline]
+pub fn buy_price<'a>(g: &'a Gen, mut platinum: i32, mut gold: i32, mut silver: i32, mut copper: i32) -> i32 {
+    return (((copper + (silver * 100i32)) + ((gold * 100i32) * 100i32)) + (((platinum * 100i32) * 100i32) * 100i32));
+}
+
+/// `Item.CanBeEquipped` (Item.cs:1160).
+#[inline]
+pub fn can_be_equipped<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    if ((((((this.head_slot.get() < 0i32) && (this.body_slot.get() < 0i32)) && (this.leg_slot.get() < 0i32)) && !this.accessory.get())
+        && ((this.shoot.get() <= 0i32) || !unsafe { g.main.proj_hook.r() }.at((this.shoot.get()) as usize).get()))
+        && (this.mount_type.get() < 0i32))
+    {
+        if (this.buff_type.get() > 0i32) {
+            if !unsafe { g.main.vanity_pet.r() }.at((this.buff_type.get()) as usize).get() {
+                return unsafe { g.main.light_pet.r() }.at((this.buff_type.get()) as usize).get();
+            }
+            return true;
+        }
+        return false;
+    }
+    return true;
+}
+
+/// `Item.CanFillEmptyAmmoSlot` (Item.cs:1379).
+#[inline]
+pub fn can_fill_empty_ammo_slot<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    if ((((((((((this.bait.get() <= 0i32) && !item::get_paint_or_coating(g, this)) && (this.type_.get() != 353i32)) && (this.type_.get() != 849i32))
+        && (this.type_.get() != 169i32))
+        && (this.type_.get() != 75i32))
+        && (this.type_.get() != 23i32))
+        && (this.type_.get() != 408i32))
+        && (this.type_.get() != 370i32))
+        && (this.type_.get() != 1246i32))
+    {
+        return !this.not_ammo.get();
+    }
+    return false;
+}
+
+/// `Item.CanStack` (Item.cs:49877).
+#[inline]
+pub fn can_stack<'a>(g: &'a Gen, mut item1: Ref<item::Object>, mut item2: Ref<item::Object>) -> bool {
+    if (item1.type_.get() == item2.type_.get()) {
+        return ((item1.prefix.get() as i32) == (item2.prefix.get() as i32));
+    }
+    return false;
+}
+
+/// `Item.DropCache` (Item.cs:457).
+#[inline]
+pub fn drop_cache<'a>(g: &'a Gen, mut reason: Source, mut pos: Vector2, mut spread: Vector2, mut t: i32, mut stop_caching: bool) {
+    if (unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).get() == (-1i32)) {
+        return;
+    }
+    let mut num: i32 = unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).get();
+    unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).set((if stop_caching { (-1i32) } else { 0i32 }));
+    let mut item: Ref<item::Object> = item::new(g);
+    crate::given::item_set_defaults(g, &item, t, Default::default());
+    while (num > 0i32) {
+        let mut num2: i32 = item.max_stack.get();
+        if (num < num2) {
+            num2 = num;
+        }
+        item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+            g,
+            reason.clone(),
+            i32_f64((pos.x as f64)),
+            i32_f64((pos.y as f64)),
+            i32_f64((spread.x as f64)),
+            i32_f64((spread.y as f64)),
+            t,
+            num2,
+            false,
+            0i32,
+            0i32,
+            Default::default(),
+            Default::default(),
+        );
+        num = (num - num2);
+    }
+}
+
+/// `Item.get_IsACoin` (Item.cs:375).
+#[inline]
+pub fn get_is_a_coin<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    let mut num: i32 = this.type_.get();
+    if (((num - 71i32) as u32) <= 3u32) {
+        return true;
+    }
+    return false;
+}
+
+/// `Item.get_IsAir` (Item.cs:388).
+#[inline]
+pub fn get_is_air<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    if (this.type_.get() > 0i32) {
+        return (this.stack.get() <= 0i32);
+    }
+    return true;
+}
+
+/// `Item.get_PaintOrCoating` (Item.cs:355).
+#[inline]
+pub fn get_paint_or_coating<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    if ((this.paint.get() as i32) <= 0i32) {
+        return ((this.paint_coating.get() as i32) > 0i32);
+    }
+    return true;
+}
+
+/// `Item.MechSpawn` (Item.cs:49396).
+pub fn mech_spawn<'a>(g: &'a Gen, mut x: f32, mut y: f32, mut type_: i32) -> bool {
+    let mut num: i32 = 0i32;
+    let mut num2: i32 = 0i32;
+    let mut num3: i32 = 0i32;
+    let mut vector: Vector2 = Vector2::new_f32_f32(x, y);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 400i32) {
+            let mut world_item: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((i) as usize).get();
+            if (world_item::get_active(g, &world_item) && (world_item::get_type(g, &world_item) == type_)) {
+                num += 1;
+                let mut num4: f32 = (world_item.position.get().x - vector.x);
+                let mut num5: f32 = (world_item.position.get().y - vector.y);
+                let mut num6: f32 = (math::sqrt((((num4 * num4) + (num5 * num5)) as f64)) as f32);
+                if (num6 < 300.0f32) {
+                    num2 += 1;
+                }
+                if (num6 < 800.0f32) {
+                    num3 += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (((num2 >= 3i32) || (num3 >= 6i32)) || (num >= 10i32)) {
+        return false;
+    }
+    return true;
+}
+
+/// `Item..ctor` (Item.cs:48664).
+pub fn new<'a>(g: &'a Gen) -> Ref<item::Object> {
+    let this_ = {
+        let o_ = Ref::new(item::Object::default());
+        o_.shadow_orb_price.set(item::sell_price(g, 0i32, 1i32, 50i32, 0i32));
+        o_.dungeon_price.set(item::sell_price(g, 0i32, 1i32, 75i32, 0i32));
+        o_.queen_bee_price.set(item::sell_price(g, 0i32, 2i32, 0i32, 0i32));
+        o_.hell_price.set(item::sell_price(g, 0i32, 2i32, 50i32, 0i32));
+        o_.eclipse_price.set(item::sell_price(g, 0i32, 7i32, 50i32, 0i32));
+        o_.eclipse_post_plantera_price.set(item::sell_price(g, 0i32, 10i32, 0i32, 0i32));
+        o_.eclipse_mothron_price.set(item::sell_price(g, 0i32, 12i32, 50i32, 0i32));
+        o_.tile_wand.set((-1i32));
+        o_.tooltip_context.set((-1i32));
+        o_.tooltip_slot.set((-1i32));
+        o_.hair_dye.set((-1i16));
+        o_.create_tile.set((-1i32));
+        o_.create_wall.set((-1i32));
+        o_.scale.set(1.0f32);
+        o_.head_slot.set((-1i32));
+        o_.body_slot.set((-1i32));
+        o_.leg_slot.set((-1i32));
+        o_.hand_on_slot.set((-1i8));
+        o_.hand_off_slot.set((-1i8));
+        o_.back_slot.set((-1i8));
+        o_.front_slot.set((-1i8));
+        o_.shoe_slot.set((-1i8));
+        o_.waist_slot.set((-1i8));
+        o_.wing_slot.set((-1i8));
+        o_.shield_slot.set((-1i8));
+        o_.neck_slot.set((-1i8));
+        o_.face_slot.set((-1i8));
+        o_.balloon_slot.set((-1i8));
+        o_.beard_slot.set((-1i8));
+        o_.ammo.set(g.ammo_id.none.get());
+        o_.use_ammo.set(g.ammo_id.none.get());
+        o_.mount_type.set((-1i32));
+        o_.shop_special_currency.set((-1i32));
+        o_
+    };
+    let this = &this_;
+
+    this_.clone()
+}
+
+/// `Item.NewItem` (Item.cs:49660).
+#[inline]
+pub fn new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier<'a>(
+    g: &'a Gen,
+    mut source: Source,
+    mut x: i32,
+    mut y: i32,
+    mut width: i32,
+    mut height: i32,
+    mut type_: i32,
+    mut stack: i32,
+    mut no_broadcast: bool,
+    mut prefix: i32,
+    mut ownership: i32,
+    mut velocity: Option<Vector2>,
+    mut modifier: Fun<dyn for<'x> Fn(&'x Gen, Ref<world_item::Object>)>,
+) -> i32 {
+    return item::new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_vector2_new_item_modifier_bool(
+        g,
+        source.clone(),
+        Vector2::new_f32_f32(((x + (width / 2i32)) as f32), ((y + (height / 2i32)) as f32)),
+        type_,
+        stack,
+        prefix,
+        ownership,
+        velocity,
+        modifier.clone(),
+        no_broadcast,
+    );
+}
+
+/// `Item.NewItem` (Item.cs:49666).
+pub fn new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_vector2_new_item_modifier_bool<'a>(
+    g: &'a Gen,
+    mut source: Source,
+    mut center: Vector2,
+    mut type_: i32,
+    mut stack: i32,
+    mut prefix: i32,
+    mut ownership: i32,
+    mut velocity: Option<Vector2>,
+    mut modifier: Fun<dyn for<'x> Fn(&'x Gen, Ref<world_item::Object>)>,
+    mut no_broadcast: bool,
+) -> i32 {
+    if (stack <= 0i32) {
+        return 400i32;
+    }
+    if g.main.tenth_anniversary_world.get() {
+        if (type_ == 58i32) {
+            type_ = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![1734i16, 1867i16, 58i16])) as i32);
+        }
+        if (type_ == 184i32) {
+            type_ = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![1735i16, 1868i16, 184i16])) as i32);
+        }
+    } else if (g.main.halloween.get() && g.main.x_mas.get()) {
+        if (type_ == 58i32) {
+            type_ = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![1734i16, 1867i16])) as i32);
+        }
+        if (type_ == 184i32) {
+            type_ = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![1735i16, 1868i16])) as i32);
+        }
+    } else {
+        if g.main.halloween.get() {
+            if (type_ == 58i32) {
+                type_ = 1734i32;
+            }
+            if (type_ == 184i32) {
+                type_ = 1735i32;
+            }
+        }
+        if g.main.x_mas.get() {
+            if (type_ == 58i32) {
+                type_ = 1867i32;
+            }
+            if (type_ == 184i32) {
+                type_ = 1868i32;
+            }
+        }
+    }
+    if ((type_ > 0i32) && (unsafe { g.item.cached_item_spawns_by_type.r() }.at((type_) as usize).get() != (-1i32))) {
+        {
+            let v_ = &unsafe { g.item.cached_item_spawns_by_type.r() }.at((type_) as usize);
+            let n_ = (v_.get() + stack);
+            v_.set(n_);
+        }
+        return 400i32;
+    }
+    let mut num: i32 = item::pick_an_item_slot_to_spawn_item_on(g);
+    if (world_item::get_active(g, &unsafe { g.main.item.r() }.at((num) as usize).get()) && (num != 400i32)) {
+        crate::sync::send_data(g, 151i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((num) as usize).set(0i32);
+    emergency_stacking::clear_pending_transfers_involving(g, unsafe { g.main.item.r() }.at((num) as usize).get());
+    let mut item: Ref<item::Object> = item::new(g);
+    crate::given::item_set_defaults(g, &item, type_, Default::default());
+    item.stack.set(stack);
+    crate::given::item_prefix_i32(g, &item, prefix);
+    let mut world_item: Ref<world_item::Object> = {
+        let mut o_ = world_item::new_item(g, item.clone());
+        o_.who_am_i.set(num);
+        o_
+    };
+    unsafe { g.main.item.r() }.at((num) as usize).set(world_item.clone());
+    world_item::entity_set_center(g, &world_item, center);
+    world_item.wet.set(collision::wet_collision(g, world_item.position.get(), world_item.width.get(), world_item.height.get()));
+    if velocity.is_some() {
+        world_item.velocity.set(velocity.expect("InvalidOperationException"));
+    } else if g.item_id_sets.item_no_gravity.get().at((world_item::get_type(g, &world_item)) as usize).get() {
+        {
+            let v_ = &world_item.velocity;
+            let w_ = ((g.rand().next_i32_i32((-30i32), 31i32) as f32) * 0.1f32);
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &world_item.velocity;
+            let w_ = ((g.rand().next_i32_i32((-30i32), 31i32) as f32) * 0.1f32);
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    } else {
+        {
+            let v_ = &world_item.velocity;
+            let w_ = ((g.rand().next_i32_i32((-30i32), 31i32) as f32) * 0.1f32);
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &world_item.velocity;
+            let w_ = ((g.rand().next_i32_i32((-40i32), (-15i32)) as f32) * 0.1f32);
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    }
+    world_item.time_since_item_spawned.set(g.item_id_sets.overflow_protection_time_offset.get().at((world_item::get_type(g, &world_item)) as usize).get());
+    if (g.item.default_assign_items_to_new_player.get().is_some() && (ownership == 0i32)) {
+        ownership = 1i32;
+    }
+    if ((ownership == 1i32) || (ownership == 2i32)) {
+        world_item.enemy_grab_delay_time.set(g.world_item.default_grab_delay.get());
+    }
+    {
+        let a1_ = modifier.clone();
+        if !a1_.is_null() {
+            a1_.f()(g, world_item.clone());
+        }
+    };
+    if !no_broadcast {
+        crate::sync::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), num, (ownership as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        world_item::apply_spawn_ownership(
+            g,
+            &world_item,
+            ownership,
+            (match g.item.default_assign_items_to_new_player.get() {
+                Some(c_) => c_,
+                None => g.main.my_player.get(),
+            }),
+        );
+    }
+    return num;
+}
+
+/// `Item.OnlyNeedOneInInventory` (Item.cs:1177).
+#[inline]
+pub fn only_need_one_in_inventory<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    let mut flag: Option<bool> = unsafe { g.item_id_sets.only_need_one_in_inventory_override.r() }.at((this.type_.get()) as usize).get();
+    if flag.is_some() {
+        return flag.expect("InvalidOperationException");
+    }
+    if !this.consumable.get() {
+        if (this.use_style.get() == 0i32) {
+            return item::can_be_equipped(g, this);
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `Item.PickAnItemSlotToSpawnItemOn` (Item.cs:49786).
+pub fn pick_an_item_slot_to_spawn_item_on<'a>(g: &'a Gen) -> i32 {
+    let mut num: i32 = 400i32;
+    let mut num2: i32 = (-1i32);
+    let mut num3: i32 = g.item.pickup_replacement_time.get();
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 400i32) {
+            let mut world_item: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((i) as usize).get();
+            if (!world_item::get_active(g, &world_item) && (unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((i) as usize).get() == 0i32)) {
+                num = i;
+                break 'l1;
+            }
+            if ((world_item::get_active(g, &world_item) && g.item_id_sets.is_a_pickup.get().at((world_item::get_type(g, &world_item)) as usize).get())
+                && (world_item.time_since_item_spawned.get() > num3))
+            {
+                num3 = world_item.time_since_item_spawned.get();
+                num2 = i;
+            }
+            i += 1;
+        }
+    }
+    let mut num4: i32 = 400i32;
+    {
+        num4 = (num4 - g.item.slots_remaining_before_emergency_stacking_in_multiplayer.get());
+    }
+    if (num >= num4) {
+        if (num2 >= 0i32) {
+            return num2;
+        }
+        let mut free_slot: i32 = Default::default();
+        if emergency_stacking::emergency_stack_items_to_make_space(g, &mut free_slot) {
+            return free_slot;
+        }
+    }
+    if (num != 400i32) {
+        return num;
+    }
+    let mut num5: i32 = 0i32;
+    {
+        let mut j: i32 = 0i32;
+        while (j < 400i32) {
+            if ((unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((j) as usize).get() == 0i32)
+                && (unsafe { g.main.item.r() }.at((j) as usize).get().time_since_item_spawned.get() > num5))
+            {
+                num5 = unsafe { g.main.item.r() }.at((j) as usize).get().time_since_item_spawned.get();
+                num = j;
+            }
+            j += 1;
+        }
+    }
+    if (num != 400i32) {
+        return num;
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < 400i32) {
+            if ((unsafe { g.main.item.r() }.at((k) as usize).get().time_since_item_spawned.get()
+                - unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((k) as usize).get())
+                > num5)
+            {
+                num5 = (unsafe { g.main.item.r() }.at((k) as usize).get().time_since_item_spawned.get()
+                    - unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((k) as usize).get());
+                num = k;
+            }
+            k += 1;
+        }
+    }
+    return num;
+}
+
+/// `Item.RequestNewItem` (Item.cs:49651).
+#[inline]
+pub fn request_new_item<'a>(
+    g: &'a Gen,
+    mut source: Source,
+    mut center: Vector2,
+    mut type_: i32,
+    mut stack: i32,
+    mut prefix: i32,
+    mut ownership: i32,
+    mut velocity: Option<Vector2>,
+    mut modifier: Fun<dyn for<'x> Fn(&'x Gen, Ref<world_item::Object>)>,
+) {
+    let mut number: i32 = item::new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_vector2_new_item_modifier_bool(
+        g,
+        source.clone(),
+        center,
+        type_,
+        stack,
+        prefix,
+        ownership,
+        velocity,
+        modifier.clone(),
+        false,
+    );
+}
+
+/// `Item.sellPrice` (Item.cs:49433).
+#[inline]
+pub fn sell_price<'a>(g: &'a Gen, mut platinum: i32, mut gold: i32, mut silver: i32, mut copper: i32) -> i32 {
+    return ((((copper + (silver * 100i32)) + ((gold * 100i32) * 100i32)) + (((platinum * 100i32) * 100i32) * 100i32)) * 5i32);
+}
+
+/// `Item.StartCachingType` (Item.cs:449).
+#[inline]
+pub fn start_caching_type<'a>(g: &'a Gen, mut t: i32) {
+    if (unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).get() == (-1i32)) {
+        unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).set(0i32);
+    }
+}
+
+/// `Item.TurnToAir` (Item.cs:49896).
+#[inline]
+pub fn turn_to_air<'a>(g: &'a Gen, this: &Ref<item::Object>) {
+    if ((this.type_.get() != 0i32) || (this.stack.get() != 0i32)) {
+        crate::given::item_set_defaults(g, this, 0i32, Default::default());
     }
 }

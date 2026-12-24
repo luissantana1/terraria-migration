@@ -19,3 +19,384 @@ impl Statics {
         f("Terraria.GameContent.Tile_Entities.TELogicSensor.tripPoints", &self.trip_points);
     }
 }
+
+/// `GameContent.Tile_Entities.TELogicSensor.ChangeState` (TELogicSensor.cs:135).
+#[inline]
+pub fn change_state<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut on_state: bool, mut trip_wire: bool) {
+    if ((on_state == this.te_logic_sensor_on.get()) || te_logic_sensor::sanity_check(g, (this.position.get().x as i32), (this.position.get().y as i32))) {
+        g.grid.at((this.position.get().x as i32), (this.position.get().y as i32)).frame_x.set(((if on_state { 18i32 } else { 0i32 }) as i16));
+        this.te_logic_sensor_on.set(on_state);
+        {
+            net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), (this.position.get().x as i32), (this.position.get().y as i32), 0u8);
+        }
+        if trip_wire {
+            g.te_logic_sensor
+                .trip_points
+                .get()
+                .add(Ref::new(Pair { item1: Var::new(this.position.get()), item2: Var::new((this.te_logic_sensor_logic_check.get() == 3i32)) }));
+        }
+    }
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.FigureCheckState` (TELogicSensor.cs:277).
+#[inline]
+pub fn figure_check_state<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    this.te_logic_sensor_logic_check.set({
+        let f1_ = &this.te_logic_sensor_on;
+        let mut m1_ = f1_.get();
+        let r_ = te_logic_sensor::figure_check_type(g, (this.position.get().x as i32), (this.position.get().y as i32), &mut m1_);
+        f1_.set(m1_);
+        r_
+    });
+    te_logic_sensor::get_frame(
+        g,
+        (this.position.get().x as i32),
+        (this.position.get().y as i32),
+        this.te_logic_sensor_logic_check.get(),
+        this.te_logic_sensor_on.get(),
+    );
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.FigureCheckType` (TELogicSensor.cs:168).
+pub fn figure_check_type<'a>(g: &'a Gen, mut x: i32, mut y: i32, on: &mut bool) -> i32 {
+    (*on) = false;
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 0i32) {
+        return 0i32;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if tile.is_null() {
+        return 0i32;
+    }
+    let mut result: i32 = 0i32;
+    match ((tile.frame_y.get() as i32) / 18i32) {
+        0i32 => {
+            result = 1i32;
+        }
+        1i32 => {
+            result = 2i32;
+        }
+        2i32 => {
+            result = 3i32;
+        }
+        3i32 => {
+            result = 4i32;
+        }
+        4i32 => {
+            result = 5i32;
+        }
+        5i32 => {
+            result = 6i32;
+        }
+        6i32 => {
+            result = 7i32;
+        }
+        _ => {}
+    }
+    (*on) = te_logic_sensor::get_state(g, x, y, result, Default::default());
+    return result;
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.FillPlayerHitboxes` (TELogicSensor.cs:65).
+#[inline]
+pub fn fill_player_hitboxes<'a>(g: &'a Gen) {
+    if g.te_logic_sensor.player_box_filled.get() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((i) as usize).get();
+            if ((player.active.get() && !player.dead.get()) && !player.ghost.get()) {
+                g.te_logic_sensor.player_box.get().set(i, player::get_rect(g, &player));
+            }
+            i += 1;
+        }
+    }
+    g.te_logic_sensor.player_box_filled.set(true);
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.GetFrame` (TELogicSensor.cs:283).
+pub fn get_frame<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut on: bool) {
+    g.grid.at(x, y).frame_x.set(((if on { 18i32 } else { 0i32 }) as i16));
+    match type_ {
+        1i32 => {
+            g.grid.at(x, y).frame_y.set(0i16);
+        }
+        2i32 => {
+            g.grid.at(x, y).frame_y.set(18i16);
+        }
+        3i32 => {
+            g.grid.at(x, y).frame_y.set(36i16);
+        }
+        4i32 => {
+            g.grid.at(x, y).frame_y.set(54i16);
+        }
+        5i32 => {
+            g.grid.at(x, y).frame_y.set(72i16);
+        }
+        6i32 => {
+            g.grid.at(x, y).frame_y.set(90i16);
+        }
+        7i32 => {
+            g.grid.at(x, y).frame_y.set(108i16);
+        }
+        _ => {
+            g.grid.at(x, y).frame_y.set(0i16);
+        }
+    }
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.GetState` (TELogicSensor.cs:209).
+pub fn get_state<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut instance: Ref<tile_entity::Object>) -> bool {
+    match type_ {
+        1i32 => {
+            return g.main.day_time.get();
+        }
+        2i32 => {
+            return !g.main.day_time.get();
+        }
+        3i32 => {
+            let mut result: bool = false;
+            let mut value: Rectangle = Rectangle::new((((x * 16i32) - 32i32) - 1i32), (((y * 16i32) - 160i32) - 1i32), 82i32, 162i32);
+            {
+                let s3_ = g.te_logic_sensor.player_box.get().to_list();
+                'l3: for i3_ in 0..s3_.count() {
+                    let mut item: KeyValue<i32, Rectangle> = s3_.get(i3_);
+                    if item.value.clone().intersects_rectangle(value) {
+                        result = true;
+                        break 'l3;
+                    }
+                }
+            }
+            return result;
+        }
+        4i32 | 5i32 | 6i32 | 7i32 => {
+            if instance.is_null() {
+                return false;
+            }
+            let mut tile: TileRef<'a> = g.grid.at(x, y);
+            let mut flag: bool = true;
+            if (tile.is_null() || ((tile.liquid.get() as i32) == 0i32)) {
+                flag = false;
+            }
+            if (!tile::lava(g, tile) && (type_ == 5i32)) {
+                flag = false;
+            }
+            if (!tile::honey(g, tile) && (type_ == 6i32)) {
+                flag = false;
+            }
+            if (((tile::honey(g, tile) || tile::lava(g, tile)) || tile::shimmer(g, tile)) && (type_ == 4i32)) {
+                flag = false;
+            }
+            if (!flag && instance.te_logic_sensor_on.get()) {
+                if (instance.te_logic_sensor_counted_data.get() == 0i32) {
+                    instance.te_logic_sensor_counted_data.set(15i32);
+                } else if (instance.te_logic_sensor_counted_data.get() > 0i32) {
+                    instance.te_logic_sensor_counted_data.set(instance.te_logic_sensor_counted_data.get() - 1);
+                }
+                flag = (instance.te_logic_sensor_counted_data.get() > 0i32);
+            }
+            return flag;
+        }
+        _ => {
+            return false;
+        }
+    }
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.Hook_AfterPlacement` (TELogicSensor.cs:325).
+#[inline]
+pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    let mut on: bool = Default::default();
+    let mut logic_check_type: i32 = te_logic_sensor::figure_check_type(g, x, y, &mut on);
+    te_logic_sensor::get_frame(g, x, y, logic_check_type, on);
+    return tile_entity::place(g, x, y, crate::given::entity_id::TE_LOGIC_SENSOR);
+}
+
+/// Whether the object is a `GameContent.Tile_Entities.TELogicSensor`.
+pub fn is(o: &Ref<tile_entity::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_LOGIC_SENSOR)
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.IsTileValidForEntity` (TELogicSensor.cs:51).
+#[inline]
+pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
+    return te_logic_sensor::valid_tile(g, x, y);
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.Kill` (TELogicSensor.cs:338).
+pub fn kill<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if crate::given::tile_entity_at(g, x, y, &mut result, te_logic_sensor::is) {
+        g.wiring.block_player_teleportation_for_one_iteration.set((result.te_logic_sensor_logic_check.get() == 3i32));
+        let mut flag: bool = false;
+        if ((result.te_logic_sensor_logic_check.get() == 3i32) && result.te_logic_sensor_on.get()) {
+            flag = true;
+        } else if ((result.te_logic_sensor_logic_check.get() == 4i32) && result.te_logic_sensor_on.get()) {
+            flag = true;
+        } else if ((result.te_logic_sensor_logic_check.get() == 5i32) && result.te_logic_sensor_on.get()) {
+            flag = true;
+        } else if ((result.te_logic_sensor_logic_check.get() == 6i32) && result.te_logic_sensor_on.get()) {
+            flag = true;
+        } else if ((result.te_logic_sensor_logic_check.get() == 7i32) && result.te_logic_sensor_on.get()) {
+            flag = true;
+        }
+        if flag {
+            wiring::hit_switch(g, (result.position.get().x as i32), (result.position.get().y as i32));
+            crate::sync::send_data(
+                g,
+                59i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                (result.position.get().x as i32),
+                (result.position.get().y as f32),
+                0.0f32,
+                0.0f32,
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
+        g.wiring.block_player_teleportation_for_one_iteration.set(false);
+        if g.te_logic_sensor.in_update_loop.get() {
+            g.te_logic_sensor.marked_i_ds_for_removal.get().add(result.id.get());
+        } else {
+            tile_entity::remove(g, result.clone(), false);
+        }
+    }
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.OnPlaced` (TELogicSensor.cs:46).
+#[inline]
+pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    te_logic_sensor::figure_check_state(g, this);
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.ReadExtraData` (TELogicSensor.cs:390).
+#[inline]
+pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Cut, mut game_version: i32, mut network_send: bool) {
+    if !network_send {
+        this.te_logic_sensor_logic_check.set((cut::<u8>("System.IO.BinaryReader.ReadByte") as i32));
+        this.te_logic_sensor_on.set(cut::<bool>("System.IO.BinaryReader.ReadBoolean"));
+    }
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.RegisterTileEntityID` (TELogicSensor.cs:39).
+#[inline]
+pub fn register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut assigned_id: i32) {
+    cut::<()>("not translated: TELogicSensor.cs:41 `base.RegisterTileEntityID(assignedID)`: the generic method Terraria.DataStructures.TileEntityType<T>.RegisterTileEntityID(int)");
+    cut::<()>("not translated: TELogicSensor.cs:42 `TileEntity._UpdateStart += UpdateStartInternal`: the expression (EventAssignment)");
+    cut::<()>("not translated: TELogicSensor.cs:43 `TileEntity._UpdateEnd += UpdateEndInternal`: the expression (EventAssignment)");
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.SanityCheck` (TELogicSensor.cs:315).
+#[inline]
+pub fn sanity_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 423i32)) {
+        te_logic_sensor::kill(g, x, y);
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.ToString` (TELogicSensor.cs:399).
+#[inline]
+pub fn to_string<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Str {
+    return cut("not translated: TELogicSensor.cs:401 `Position.X`: the construct (Conversion)");
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.Update` (TELogicSensor.cs:106).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    let mut state: bool =
+        te_logic_sensor::get_state(g, (this.position.get().x as i32), (this.position.get().y as i32), this.te_logic_sensor_logic_check.get(), this.clone());
+    match this.te_logic_sensor_logic_check.get() {
+        1i32 | 2i32 => {
+            if (!this.te_logic_sensor_on.get() & state) {
+                te_logic_sensor::change_state(g, this, true, true);
+            }
+            if (this.te_logic_sensor_on.get() && !state) {
+                te_logic_sensor::change_state(g, this, false, false);
+            }
+        }
+        3i32 | 4i32 | 5i32 | 6i32 | 7i32 => {
+            if (this.te_logic_sensor_on.get() != state) {
+                te_logic_sensor::change_state(g, this, state, true);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.UpdateEndInternal` (TELogicSensor.cs:82).
+pub fn update_end_internal<'a>(g: &'a Gen) {
+    g.te_logic_sensor.in_update_loop.set(false);
+    {
+        let s1_ = g.te_logic_sensor.trip_points.get();
+        for i1_ in 0..s1_.count() {
+            let mut trip_point: Ref<Pair<point16::Struct, bool>> = s1_.get(i1_);
+            g.wiring.block_player_teleportation_for_one_iteration.set(trip_point.item2.get());
+            wiring::hit_switch(g, (trip_point.item1.get().x as i32), (trip_point.item1.get().y as i32));
+            {
+                crate::sync::send_data(
+                    g,
+                    59i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    (trip_point.item1.get().x as i32),
+                    (trip_point.item1.get().y as f32),
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+        }
+    }
+    g.wiring.block_player_teleportation_for_one_iteration.set(false);
+    g.te_logic_sensor.trip_points.get().clear();
+    {
+        let s2_ = g.te_logic_sensor.marked_i_ds_for_removal.get();
+        for i2_ in 0..s2_.count() {
+            let mut item: i32 = s2_.get(i2_);
+            let mut result: Ref<tile_entity::Object> = Default::default();
+            if crate::given::tile_entity_by_id(g, item, &mut result, te_logic_sensor::is) {
+                tile_entity::remove(g, result.clone(), false);
+            }
+        }
+    }
+    g.te_logic_sensor.marked_i_ds_for_removal.get().clear();
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.UpdateStartInternal` (TELogicSensor.cs:56).
+#[inline]
+pub fn update_start_internal<'a>(g: &'a Gen) {
+    g.te_logic_sensor.in_update_loop.set(true);
+    g.te_logic_sensor.marked_i_ds_for_removal.get().clear();
+    g.te_logic_sensor.player_box.get().clear();
+    g.te_logic_sensor.player_box_filled.set(false);
+    te_logic_sensor::fill_player_hitboxes(g);
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.ValidTile` (TELogicSensor.cs:152).
+#[inline]
+pub fn valid_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 423i32)) || (((g.grid.at(x, y).frame_y.get() as i32) % 18i32) != 0i32))
+        || (((g.grid.at(x, y).frame_x.get() as i32) % 18i32) != 0i32))
+    {
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor.WriteExtraData` (TELogicSensor.cs:381).
+#[inline]
+pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Cut, mut network_send: bool) {
+    if !network_send {
+        cut::<()>("System.IO.BinaryWriter.Write");
+        cut::<()>("System.IO.BinaryWriter.Write");
+    }
+}

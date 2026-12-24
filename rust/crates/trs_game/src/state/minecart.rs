@@ -29,3 +29,304 @@ impl Statics {
         f("Terraria.Minecart._trackType", &self.track_type);
     }
 }
+
+/// `Minecart.BackTrack` (Minecart.cs:1660).
+#[inline]
+pub fn back_track_tile<'a>(g: &'a Gen, mut tile_track: TileRef<'a>) -> i16 {
+    return tile_track.frame_y.get();
+}
+
+/// `Minecart.BackTrack` (Minecart.cs:1665).
+#[inline]
+pub fn back_track_tile_i16<'a>(g: &'a Gen, mut tile_track: TileRef<'a>, mut track_id: i16) {
+    tile_track.frame_y.set(track_id);
+}
+
+/// `Minecart.FlipSwitchTrack` (Minecart.cs:1313).
+#[inline]
+pub fn flip_switch_track<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    let mut tile_track: TileRef<'a> = g.grid.at(i, j);
+    let mut num: i16 = minecart::front_track_tile(g, tile_track);
+    if ((num as i32) == (-1i32)) {
+        return;
+    }
+    match unsafe { g.minecart.track_type.r() }.at((num as i32) as usize).get() {
+        0i32 => {
+            if ((minecart::back_track_tile(g, tile_track) as i32) != (-1i32)) {
+                minecart::front_track_tile_i16(g, tile_track, minecart::back_track_tile(g, tile_track));
+                minecart::back_track_tile_i16(g, tile_track, num);
+                net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+            }
+        }
+        2i32 => {
+            minecart::frame_track(g, i, j, true, true);
+            net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
+        }
+        _ => {}
+    }
+}
+
+/// `Minecart.FrameTrack` (Minecart.cs:958).
+pub fn frame_track<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut pound: bool, mut mute: bool) -> bool {
+    if g.minecart.track_type.get().is_null() {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(i, j);
+    if tile.is_null() {
+        tile = g.loose.add();
+        g.grid.at(i, j).set_data(tile.data());
+    }
+    if (mute && ((tile.type_.get() as i32) != 314i32)) {
+        return false;
+    }
+    let mut nearby_tiles_set_lookup_index: i32 = minecart::get_nearby_tiles_set_lookup_index(g, i, j);
+    let mut num: i32 = (minecart::front_track_tile(g, tile) as i32);
+    let mut num2: i32 = (minecart::back_track_tile(g, tile) as i32);
+    let mut num3: i32 = (if ((num >= 0i32) && (num < unsafe { g.minecart.track_type.r() }.len())) {
+        unsafe { g.minecart.track_type.r() }.at((num) as usize).get()
+    } else {
+        0i32
+    });
+    let mut num4: i32 = (-1i32);
+    let mut num5: i32 = (-1i32);
+    let mut array: Arr<i32> = unsafe { g.minecart.track_switch_options.r() }.at((nearby_tiles_set_lookup_index) as usize).get();
+    if array.is_null() {
+        if pound {
+            return false;
+        }
+        minecart::front_track_tile_i16(g, tile, 0i16);
+        minecart::back_track_tile_i16(g, tile, (-1i16));
+        return false;
+    }
+    if !pound {
+        let mut num6: i32 = (-1i32);
+        let mut num7: i32 = (-1i32);
+        let mut flag: bool = false;
+        {
+            let mut k: i32 = 0i32;
+            while (k < array.len()) {
+                'c1: {
+                    let mut num8: i32 = array.at((k) as usize).get();
+                    if (num2 == array.at((k) as usize).get()) {
+                        num5 = k;
+                    }
+                    if (unsafe { g.minecart.track_type.r() }.at((num8) as usize).get() != num3) {
+                        break 'c1;
+                    }
+                    if ((unsafe { g.minecart.left_side_connection.r() }.at((num8) as usize).get() == (-1i32))
+                        || (unsafe { g.minecart.right_side_connection.r() }.at((num8) as usize).get() == (-1i32)))
+                    {
+                        if (num == array.at((k) as usize).get()) {
+                            num4 = k;
+                            flag = true;
+                        }
+                        if (num6 == (-1i32)) {
+                            num6 = k;
+                        }
+                    } else {
+                        if (num == array.at((k) as usize).get()) {
+                            num4 = k;
+                            flag = false;
+                        }
+                        if (num7 == (-1i32)) {
+                            num7 = k;
+                        }
+                    }
+                }
+                k += 1;
+            }
+        }
+        if (num7 != (-1i32)) {
+            if ((num4 == (-1i32)) | flag) {
+                num4 = num7;
+            }
+        } else {
+            if (num4 == (-1i32)) {
+                match num3 {
+                    2i32 => {
+                        return false;
+                    }
+                    1i32 => {
+                        return false;
+                    }
+                    _ => {}
+                }
+                num4 = num6;
+            }
+            num5 = (-1i32);
+        }
+    } else {
+        {
+            let mut l: i32 = 0i32;
+            while (l < array.len()) {
+                if (num == array.at((l) as usize).get()) {
+                    num4 = l;
+                }
+                if (num2 == array.at((l) as usize).get()) {
+                    num5 = l;
+                }
+                l += 1;
+            }
+        }
+        let mut num9: i32 = 0i32;
+        let mut num10: i32 = 0i32;
+        {
+            let mut m: i32 = 0i32;
+            while (m < array.len()) {
+                if (unsafe { g.minecart.track_type.r() }.at((array.at((m) as usize).get()) as usize).get() == num3) {
+                    if ((unsafe { g.minecart.left_side_connection.r() }.at((array.at((m) as usize).get()) as usize).get() == (-1i32))
+                        || (unsafe { g.minecart.right_side_connection.r() }.at((array.at((m) as usize).get()) as usize).get() == (-1i32)))
+                    {
+                        num10 += 1;
+                    } else {
+                        num9 += 1;
+                    }
+                }
+                m += 1;
+            }
+        }
+        if ((num9 < 2i32) && (num10 < 2i32)) {
+            return false;
+        }
+        let mut flag2: bool = (num9 == 0i32);
+        let mut flag3: bool = false;
+        if !flag2 {
+            'l6: while !flag3 {
+                num5 += 1;
+                if (num5 >= array.len()) {
+                    num5 = (-1i32);
+                    break 'l6;
+                }
+                if (((((unsafe { g.minecart.left_side_connection.r() }.at((array.at((num5) as usize).get()) as usize).get()
+                    != unsafe { g.minecart.left_side_connection.r() }.at((array.at((num4) as usize).get()) as usize).get())
+                    || (unsafe { g.minecart.right_side_connection.r() }.at((array.at((num5) as usize).get()) as usize).get()
+                        != unsafe { g.minecart.right_side_connection.r() }.at((array.at((num4) as usize).get()) as usize).get()))
+                    && (unsafe { g.minecart.track_type.r() }.at((array.at((num5) as usize).get()) as usize).get() == num3))
+                    && (unsafe { g.minecart.left_side_connection.r() }.at((array.at((num5) as usize).get()) as usize).get() != (-1i32)))
+                    && (unsafe { g.minecart.right_side_connection.r() }.at((array.at((num5) as usize).get()) as usize).get() != (-1i32)))
+                {
+                    flag3 = true;
+                }
+            }
+        }
+        if !flag3 {
+            'l7: loop {
+                num4 += 1;
+                if (num4 >= array.len()) {
+                    num4 = (-1i32);
+                    loop {
+                        num4 += 1;
+                        if !((unsafe { g.minecart.track_type.r() }.at((array.at((num4) as usize).get()) as usize).get() != num3)
+                            || (((unsafe { g.minecart.left_side_connection.r() }.at((array.at((num4) as usize).get()) as usize).get() == (-1i32))
+                                || (unsafe { g.minecart.right_side_connection.r() }.at((array.at((num4) as usize).get()) as usize).get() == (-1i32)))
+                                != flag2))
+                        {
+                            break;
+                        }
+                    }
+                    break 'l7;
+                }
+                if !((unsafe { g.minecart.track_type.r() }.at((array.at((num4) as usize).get()) as usize).get() != num3)
+                    || (((unsafe { g.minecart.left_side_connection.r() }.at((array.at((num4) as usize).get()) as usize).get() == (-1i32))
+                        || (unsafe { g.minecart.right_side_connection.r() }.at((array.at((num4) as usize).get()) as usize).get() == (-1i32)))
+                        != flag2))
+                {
+                    break;
+                }
+            }
+        }
+    }
+    let mut flag4: bool = false;
+    match num4 {
+        (-2i32) => {
+            if ((minecart::front_track_tile(g, tile) as i32) != (g.minecart.first_pressure_frame.get() as i32)) {
+                flag4 = true;
+            }
+        }
+        (-1i32) => {
+            if ((minecart::front_track_tile(g, tile) as i32) != 0i32) {
+                flag4 = true;
+            }
+        }
+        _ => {
+            if ((minecart::front_track_tile(g, tile) as i32) != array.at((num4) as usize).get()) {
+                flag4 = true;
+            }
+        }
+    }
+    if (num5 == (-1i32)) {
+        if ((minecart::back_track_tile(g, tile) as i32) != (-1i32)) {
+            flag4 = true;
+        }
+    } else if ((minecart::back_track_tile(g, tile) as i32) != array.at((num5) as usize).get()) {
+        flag4 = true;
+    }
+    match num4 {
+        (-2i32) => {
+            minecart::front_track_tile_i16(g, tile, g.minecart.first_pressure_frame.get());
+        }
+        (-1i32) => {
+            minecart::front_track_tile_i16(g, tile, 0i16);
+        }
+        _ => {
+            minecart::front_track_tile_i16(g, tile, (array.at((num4) as usize).get() as i16));
+        }
+    }
+    if (num5 == (-1i32)) {
+        minecart::back_track_tile_i16(g, tile, (-1i16));
+    } else {
+        minecart::back_track_tile_i16(g, tile, (array.at((num5) as usize).get() as i16));
+    }
+    if ((pound & flag4) && !mute) {
+        world_gen::kill_tile(g, i, j, true, false, false);
+    }
+    return true;
+}
+
+/// `Minecart.FrontTrack` (Minecart.cs:1650).
+#[inline]
+pub fn front_track_tile<'a>(g: &'a Gen, mut tile_track: TileRef<'a>) -> i16 {
+    return tile_track.frame_x.get();
+}
+
+/// `Minecart.FrontTrack` (Minecart.cs:1655).
+#[inline]
+pub fn front_track_tile_i16<'a>(g: &'a Gen, mut tile_track: TileRef<'a>, mut track_id: i16) {
+    tile_track.frame_x.set(track_id);
+}
+
+/// `Minecart.GetNearbyTilesSetLookupIndex` (Minecart.cs:1185).
+#[inline]
+pub fn get_nearby_tiles_set_lookup_index<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> i32 {
+    let mut num: i32 = 0i32;
+    if (!g.grid.at((i - 1i32), (j - 1i32)).is_null() && ((g.grid.at((i - 1i32), (j - 1i32)).type_.get() as i32) == 314i32)) {
+        num += 1;
+    }
+    if (!g.grid.at((i - 1i32), j).is_null() && ((g.grid.at((i - 1i32), j).type_.get() as i32) == 314i32)) {
+        num = (num + 2i32);
+    }
+    if (!g.grid.at((i - 1i32), (j + 1i32)).is_null() && ((g.grid.at((i - 1i32), (j + 1i32)).type_.get() as i32) == 314i32)) {
+        num = (num + 4i32);
+    }
+    if (!g.grid.at((i + 1i32), (j - 1i32)).is_null() && ((g.grid.at((i + 1i32), (j - 1i32)).type_.get() as i32) == 314i32)) {
+        num = (num + 8i32);
+    }
+    if (!g.grid.at((i + 1i32), j).is_null() && ((g.grid.at((i + 1i32), j).type_.get() as i32) == 314i32)) {
+        num = (num + 16i32);
+    }
+    if (!g.grid.at((i + 1i32), (j + 1i32)).is_null() && ((g.grid.at((i + 1i32), (j + 1i32)).type_.get() as i32) == 314i32)) {
+        num = (num + 32i32);
+    }
+    return num;
+}
+
+/// `Minecart.GetTrackItem` (Minecart.cs:1525).
+#[inline]
+pub fn get_track_item<'a>(g: &'a Gen, mut track_cache: TileRef<'a>) -> i32 {
+    return (match unsafe { g.minecart.track_type.r() }.at((track_cache.frame_x.get() as i32) as usize).get() {
+        0i32 => 2340i32,
+        1i32 => 2492i32,
+        2i32 => 2739i32,
+        _ => 0i32,
+    });
+}

@@ -23,3 +23,31 @@ impl Statics {
         f("Terraria.GameContent.PortalHelper.SLOPE_OFFSETS", &self.slope_offsets);
     }
 }
+
+/// `GameContent.PortalHelper.GetPortalColor` (PortalHelper.cs:375).
+#[inline]
+pub fn get_portal_color_i32<'a>(g: &'a Gen, mut color_index: i32) -> Color {
+    return portal_helper::get_portal_color_i32_i32(g, (color_index / 2i32), (color_index % 2i32));
+}
+
+/// `GameContent.PortalHelper.GetPortalColor` (PortalHelper.cs:380).
+#[inline]
+pub fn get_portal_color_i32_i32<'a>(g: &'a Gen, mut player: i32, mut portal: i32) -> Color {
+    let mut white: Color = Color::white();
+    {
+        let mut num: f32 = 0.08f32;
+        white = main::hsl_to_rgb_f32_f32_f32_u8(g, (((0.5f32 + ((player as f32) * (num * 2.0f32))) + ((portal as f32) * num)) % 1.0f32), 1.0f32, 0.5f32, 255u8);
+    }
+    {
+        let mut t_ = white;
+        t_.set_a(66u8);
+        white = t_;
+    }
+    return white;
+}
+
+/// `GameContent.PortalHelper.ResetNPCSlotData` (PortalHelper.cs:100).
+#[inline]
+pub fn reset_npc_slot_data<'a>(g: &'a Gen, mut npc_index: i32) {
+    unsafe { g.portal_helper.portal_cooldown_for_np_cs.r() }.at((npc_index) as usize).set(0i32);
+}

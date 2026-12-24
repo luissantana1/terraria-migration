@@ -19,3 +19,35 @@ impl Statics {
         f("Terraria.GameContent.Events.BirthdayParty._wasCelebrating", &self.was_celebrating);
     }
 }
+
+/// `GameContent.Events.BirthdayParty.CheckForAchievement` (BirthdayParty.cs:166).
+#[inline]
+pub fn check_for_achievement<'a>(g: &'a Gen) {
+    if birthday_party::get_party_is_up(g) {
+        achievements_helper::notify_progression_event(g, 25i32);
+    }
+}
+
+/// `GameContent.Events.BirthdayParty.get_PartyIsUp` (BirthdayParty.cs:25).
+#[inline]
+pub fn get_party_is_up<'a>(g: &'a Gen) -> bool {
+    if !g.birthday_party.genuine_party.get() {
+        return g.birthday_party.manual_party.get();
+    }
+    return true;
+}
+
+/// `GameContent.Events.BirthdayParty.ToggleManualParty` (BirthdayParty.cs:145).
+#[inline]
+pub fn toggle_manual_party<'a>(g: &'a Gen) {
+    let mut party_is_up: bool = birthday_party::get_party_is_up(g);
+    {
+        g.birthday_party.manual_party.set(!g.birthday_party.manual_party.get());
+    }
+    if (party_is_up != birthday_party::get_party_is_up(g)) {
+        {
+            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+        birthday_party::check_for_achievement(g);
+    }
+}

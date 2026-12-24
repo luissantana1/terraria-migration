@@ -74,3 +74,248 @@ impl Statics {
         f("Terraria.WorldItem.DefaultGrabDelay", &self.default_grab_delay);
     }
 }
+
+/// `WorldItem.ApplySpawnOwnership` (WorldItem.cs:292).
+pub fn apply_spawn_ownership<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut owner: i32, mut local_player_index: i32) {
+    match owner {
+        1i32 => {
+            if (local_player_index == 255i32) {
+                ();
+            } else {
+                {
+                    world_item::reserve_for(g, this, local_player_index, g.world_item.default_grab_delay.get());
+                    return;
+                }
+            }
+        }
+        2i32 => {
+            this.grab_delay_time.set(g.world_item.default_grab_delay.get());
+            this.grab_delay_player.set(local_player_index);
+        }
+        3i32 => {
+            this.grab_delay_time.set(g.world_item.default_grab_delay.get());
+            this.grab_delay_player.set(255i32);
+        }
+        _ => {}
+    }
+    {
+        world_item::find_owner(g, this, false);
+    }
+}
+
+/// `Entity.get_Center` (Entity.cs:52).
+#[inline]
+pub fn entity_get_center<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
+    return Vector2::new_f32_f32(
+        (this.position.get().x + ((this.width.get() as f32) / 2.0f32)),
+        (this.position.get().y + ((this.height.get() as f32) / 2.0f32)),
+    );
+}
+
+/// `Entity.get_Hitbox` (Entity.cs:173).
+#[inline]
+pub fn entity_get_hitbox<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Rectangle {
+    return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
+}
+
+/// `Entity.set_Center` (Entity.cs:56).
+#[inline]
+pub fn entity_set_center<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: Vector2) {
+    this.position.set(Vector2::new_f32_f32((value.x - ((this.width.get() as f32) / 2.0f32)), (value.y - ((this.height.get() as f32) / 2.0f32))));
+}
+
+/// `WorldItem.FindOwner` (WorldItem.cs:188).
+pub fn find_owner<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut force_assign_to_server: bool) {
+    ();
+    if force_assign_to_server {
+        this.time_to_keep_reservation.set(0i32);
+    }
+    if (this.instanced.get() || (this.time_to_keep_reservation.get() > 0i32)) {
+        return;
+    }
+    let mut num: i32 = this.player_index_the_item_is_reserved_for.get();
+    let mut num2: i32 = 255i32;
+    if (((force_assign_to_server || (this.shimmer_time.get() > 0.0f32)) || ((this.grab_delay_time.get() > 0i32) && (this.grab_delay_player.get() == 255i32)))
+        || emergency_stacking::has_pending_transfer_involving(g, this.clone()))
+    {
+        num2 = 255i32;
+    } else {
+        let mut num3: f32 = (npc::get_s_width(g) as f32);
+        {
+            let mut i: i32 = 0i32;
+            while (i < 255i32) {
+                'c1: {
+                    if ((this.grab_delay_time.get() > 0i32) && (this.grab_delay_player.get() == i)) {
+                        break 'c1;
+                    }
+                    let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((i) as usize).get();
+                    if (!player.active.get() || player.dead.get()) {
+                        break 'c1;
+                    }
+                    let mut status: player_item_space_status::Struct = player::item_space_world_item(g, &player, this.clone());
+                    if player::can_pull_item(g, &player, this.clone(), status) {
+                        let mut num4: f32 = (math::abs_f32(
+                            (((player.position.get().x + ((player.width.get() / 2i32) as f32)) - this.position.get().x) - ((this.width.get() / 2i32) as f32)),
+                        ) + math::abs_f32(
+                            (((player.position.get().y + ((player.height.get() / 2i32) as f32)) - this.position.get().y) - (this.height.get() as f32)),
+                        ));
+                        if (player.mana_magnet.get()
+                            && (((world_item::get_type(g, this) == 184i32) || (world_item::get_type(g, this) == 1735i32))
+                                || (world_item::get_type(g, this) == 1868i32)))
+                        {
+                            num4 = (num4 - (g.item.mana_grab_range.get() as f32));
+                        }
+                        if (player.life_magnet.get()
+                            && (((world_item::get_type(g, this) == 58i32) || (world_item::get_type(g, this) == 1734i32))
+                                || (world_item::get_type(g, this) == 1867i32)))
+                        {
+                            num4 = (num4 - (g.item.life_grab_range.get() as f32));
+                        }
+                        if (world_item::get_type(g, this) == 4143i32) {
+                            num4 = (num4 - (g.item.mana_grab_range.get() as f32));
+                        }
+                        if (num3 > num4) {
+                            num3 = num4;
+                            num2 = i;
+                        }
+                    }
+                }
+                i += 1;
+            }
+        }
+        if (num2 != 255i32) {
+            let mut obj: Ref<player::Object> = unsafe { g.main.player.r() }.at((num2) as usize).get();
+            let mut item_grab_range: i32 = player::get_item_grab_range_world_item(g, &obj, this.clone());
+            let mut hitbox: Rectangle = player::entity_get_hitbox(g, &obj);
+            hitbox.inflate(item_grab_range, item_grab_range);
+            if (!hitbox.intersects_rectangle(world_item::entity_get_hitbox(g, this)) && wiring::is_hopper_in_range_of(g, this.clone())) {
+                num2 = 255i32;
+            }
+        }
+    }
+    if (num2 == num) {
+        return;
+    }
+    if ((num != g.main.my_player.get()) && unsafe { g.main.player.r() }.at((num) as usize).get().active.get()) {
+        this.player_index_the_item_is_reserved_for.set(num);
+        if (this.time_since_the_item_has_been_reserved_for_someone.get() >= 0i32) {
+            this.time_since_the_item_has_been_reserved_for_someone.set((-1i32));
+            crate::sync::send_data(g, 39i32, num, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    } else {
+        world_item::reserve_for(g, this, num2, 15i32);
+    }
+}
+
+/// `WorldItem.get_active` (WorldItem.cs:46).
+#[inline]
+pub fn get_active<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> bool {
+    return (world_item::get_type(g, this) != 0i32);
+}
+
+/// `WorldItem.get_IsACoin` (WorldItem.cs:104).
+#[inline]
+pub fn get_is_a_coin<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> bool {
+    return item::get_is_a_coin(g, &this.inner.get());
+}
+
+/// `WorldItem.get_IsAir` (WorldItem.cs:106).
+#[inline]
+pub fn get_is_air<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> bool {
+    return item::get_is_air(g, &this.inner.get());
+}
+
+/// `WorldItem.get_maxStack` (WorldItem.cs:98).
+#[inline]
+pub fn get_max_stack<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> i32 {
+    return this.inner.get().max_stack.get();
+}
+
+/// `WorldItem.get_stack` (WorldItem.cs:62).
+#[inline]
+pub fn get_stack<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> i32 {
+    return this.inner.get().stack.get();
+}
+
+/// `WorldItem.get_type` (WorldItem.cs:50).
+#[inline]
+pub fn get_type<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> i32 {
+    return this.inner.get().type_.get();
+}
+
+/// `WorldItem.get_value` (WorldItem.cs:96).
+#[inline]
+pub fn get_value<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> i32 {
+    return this.inner.get().value.get();
+}
+
+/// `WorldItem..ctor` (WorldItem.cs:134).
+pub fn init_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut item: Ref<item::Object>) {
+    this.inner.set(item.clone());
+    this.inner.get().new_and_shiny.set(true);
+    this.width.set({
+        let x_ = 16i32;
+        this.height.set(x_);
+        x_
+    });
+    this.player_index_the_item_is_reserved_for.set(255i32);
+}
+
+/// `WorldItem..ctor` (WorldItem.cs:134).
+#[inline]
+pub fn new_item<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> Ref<world_item::Object> {
+    let o_ = {
+        let o_ = Ref::new(world_item::Object::default());
+        o_.direction.set(1i32);
+        o_
+    };
+    init_item(g, &o_, item);
+    o_
+}
+
+/// `WorldItem.ReserveFor` (WorldItem.cs:278).
+#[inline]
+pub fn reserve_for<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut player: i32, mut time_to_keep_reservation: i32) {
+    ();
+    ();
+    if ((this.player_index_the_item_is_reserved_for.get() != 255i32)
+        && unsafe { g.main.player.r() }.at((this.player_index_the_item_is_reserved_for.get()) as usize).get().active.get())
+    {
+        ();
+        return;
+    }
+    this.player_index_the_item_is_reserved_for.set(player);
+    this.time_since_the_item_has_been_reserved_for_someone.set(0i32);
+    crate::sync::send_data(
+        g,
+        22i32,
+        (-1i32),
+        (-1i32),
+        Default::default(),
+        this.who_am_i.get(),
+        (time_to_keep_reservation as f32),
+        0.0f32,
+        0.0f32,
+        0i32,
+        0i32,
+        0i32,
+    );
+}
+
+/// `WorldItem.set_stack` (WorldItem.cs:66).
+#[inline]
+pub fn set_stack<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: i32) {
+    this.inner.get().stack.set(value);
+}
+
+/// `WorldItem.SyncItem` (WorldItem.cs:618).
+#[inline]
+pub fn sync_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    crate::sync::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+}
+
+/// `WorldItem.TurnToAir` (WorldItem.cs:142).
+#[inline]
+pub fn turn_to_air<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    item::turn_to_air(g, &this.inner.get());
+}

@@ -2426,3 +2426,1553 @@ impl Statics {
         f("Terraria.Player._visualCloneDummyData", &self.visual_clone_dummy_data);
     }
 }
+
+/// `Player.CanAcceptItemIntoInventory` (Player.cs:35239).
+#[inline]
+pub fn can_accept_item_into_inventory_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
+    if this.prevent_all_item_pickups.get() {
+        return unsafe { g.item_id_sets.ignores_encumbering_stone.r() }.at((item.type_.get()) as usize).get();
+    }
+    return true;
+}
+
+/// `Player.CanAcceptItemIntoInventory` (Player.cs:35234).
+#[inline]
+pub fn can_accept_item_into_inventory_world_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<world_item::Object>) -> bool {
+    return player::can_accept_item_into_inventory_item(g, this, item.inner.get());
+}
+
+/// `Player.CanDoWireStuffHere` (Player.cs:47413).
+#[inline]
+pub fn can_do_wire_stuff_here<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) -> bool {
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 0i32) {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if ((tile.wall.get() as i32) == 350i32) {
+        return false;
+    }
+    if !g.npc.downed_golem_boss.get() {
+        if ((g.main.dual_dungeons_seed.get() && ((y as f64) > g.main.world_surface.get()))
+            && cut::<bool>("GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle"))
+        {
+            return false;
+        }
+        if ((tile.wall.get() as i32) == 87i32) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// `Player.CanGoIntoAmmoOnPickup` (Player.cs:39633).
+#[inline]
+pub fn can_go_into_ammo_on_pickup<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut the_slot: Ref<item::Object>,
+    mut the_item_to_accept: Ref<item::Object>,
+) -> bool {
+    if (!item::can_fill_empty_ammo_slot(g, &the_item_to_accept) && (the_slot.type_.get() == 0i32)) {
+        return false;
+    }
+    return player::can_item_slot_accept_pickup(g, this, the_slot.clone(), the_item_to_accept.clone());
+}
+
+/// `Player.CanItemSlotAcceptPickup` (Player.cs:39616).
+#[inline]
+pub fn can_item_slot_accept_pickup<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut the_slot: Ref<item::Object>,
+    mut the_item_to_accept: Ref<item::Object>,
+) -> bool {
+    if (the_slot.type_.get() == 0i32) {
+        return true;
+    }
+    if (the_slot.favorited.get() && item::only_need_one_in_inventory(g, &the_slot)) {
+        return false;
+    }
+    if ((the_slot.stack.get() < the_slot.max_stack.get()) && item::can_stack(g, the_item_to_accept.clone(), the_slot.clone())) {
+        return true;
+    }
+    return false;
+}
+
+/// `Player.CanPullItem` (Player.cs:39535).
+#[inline]
+pub fn can_pull_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<world_item::Object>, mut status: player_item_space_status::Struct) -> bool {
+    if status.can_take_item {
+        return player::can_accept_item_into_inventory_world_item(g, this, item.clone());
+    }
+    return false;
+}
+
+/// `Player.CanSpectate` (Player.cs:17245).
+#[inline]
+pub fn can_spectate<'a>(g: &'a Gen, this: &Ref<player::Object>, mut who: i32) -> bool {
+    if ((who < 0i32) || (who == this.who_am_i.get())) {
+        return true;
+    }
+    let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((who) as usize).get();
+    if player.active.get() {
+        if player.dead.get() {
+            if (player.who_am_i.get() == this.spectating.get()) {
+                return (player.dead_time.get() < g.player.spectating_linger_after_death.get());
+            }
+            return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `Player.CanVoidVaultAccept` (Player.cs:39821).
+#[inline]
+pub fn can_void_vault_accept<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
+    if item.quest_item.get() {
+        return false;
+    }
+    let mut type_: i32 = item.type_.get();
+    if (type_ == 3822i32) {
+        return false;
+    }
+    return true;
+}
+
+/// `Player.ClearBuff` (Player.cs:5464).
+#[inline]
+pub fn clear_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.player.max_buffs.get()) {
+            if (unsafe { this.buff_type.r() }.at((i) as usize).get() == type_) {
+                player::del_buff(g, this, i);
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Player.ClearGrapplingBlacklist` (Player.cs:6195).
+#[inline]
+pub fn clear_grappling_blacklist<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    this.black_listed_tile_coords_for_grappling.get().clear();
+}
+
+/// `Player.ClosestSpectatablePlayerTo` (Player.cs:17288).
+#[inline]
+pub fn closest_spectatable_player_to<'a>(g: &'a Gen, this: &Ref<player::Object>, mut pos: Vector2) -> i32 {
+    let mut result: i32 = (-1i32);
+    let mut num: f32 = 3.4028235e38f32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if ((i != this.who_am_i.get()) && player::can_spectate(g, this, i)) {
+                let mut num2: f32 = player::entity_distance_sq(g, &unsafe { g.main.player.r() }.at((i) as usize).get(), pos);
+                if (num2 < num) {
+                    result = i;
+                    num = num2;
+                }
+            }
+            i += 1;
+        }
+    }
+    return result;
+}
+
+/// `Player.DelBuff` (Player.cs:5443).
+#[inline]
+pub fn del_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut b: i32) {
+    unsafe { this.buff_time.r() }.at((b) as usize).set(0i32);
+    unsafe { this.buff_type.r() }.at((b) as usize).set(0i32);
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < (g.player.max_buffs.get() - 1i32)) {
+            if ((unsafe { this.buff_time.r() }.at((i) as usize).get() != 0i32) && (unsafe { this.buff_type.r() }.at((i) as usize).get() != 0i32)) {
+                if (num < i) {
+                    unsafe { this.buff_time.r() }.at((num) as usize).set(unsafe { this.buff_time.r() }.at((i) as usize).get());
+                    unsafe { this.buff_type.r() }.at((num) as usize).set(unsafe { this.buff_type.r() }.at((i) as usize).get());
+                    unsafe { this.buff_time.r() }.at((i) as usize).set(0i32);
+                    unsafe { this.buff_type.r() }.at((i) as usize).set(0i32);
+                }
+                num += 1;
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Player.DoUnbreakableWallScan` (Player.cs:28848).
+#[inline]
+pub fn do_unbreakable_wall_scan<'a>(g: &'a Gen, this: &Ref<player::Object>, mut force: bool) {
+    if !g.main.dual_dungeons_seed.get() {
+        return;
+    }
+    let mut center: Vector2 = player::entity_get_center(g, this);
+    if ((force
+        || ({
+            let v_ = &this.unbreakable_wall_scan_cooldown;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ - 1;
+            v_.set(t_);
+            o_ - 1
+        } <= 0i32))
+        || !(Vector2::distance_vector2_vector2(center, this.unbreakable_wall_scan_last_position.get())
+            < (g.player.unbreakable_wall_rescan_distance.get() as f32)))
+    {
+        let mut flag: bool = this.inside_unbreakable_walls.get();
+        this.inside_unbreakable_walls.set(unbreakable_wall_scan::inside_unbreakable_walls(g, utils::to_tile_coordinates_vector2(g, center)));
+        this.unbreakable_wall_scan_cooldown.set(g.player.unbreakable_wall_rescan_period.get());
+        this.unbreakable_wall_scan_last_position.set(center);
+        if (this.inside_unbreakable_walls.get() != flag) {
+            unbreakable_wall_scan_net_module::broadcast_change(g, this.clone());
+        }
+    }
+}
+
+/// `Entity.Distance` (Entity.cs:195).
+#[inline]
+pub fn entity_distance<'a>(g: &'a Gen, this: &Ref<player::Object>, mut other: Vector2) -> f32 {
+    return Vector2::distance_vector2_vector2(player::entity_get_center(g, this), other);
+}
+
+/// `Entity.DistanceSQ` (Entity.cs:200).
+#[inline]
+pub fn entity_distance_sq<'a>(g: &'a Gen, this: &Ref<player::Object>, mut other: Vector2) -> f32 {
+    return Vector2::distance_squared_vector2_vector2(player::entity_get_center(g, this), other);
+}
+
+/// `Entity.get_Bottom` (Entity.cs:124).
+#[inline]
+pub fn entity_get_bottom<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position.get().x + ((this.width.get() as f32) / 2.0f32)), (this.position.get().y + (this.height.get() as f32)));
+}
+
+/// `Entity.get_BottomRight` (Entity.cs:148).
+#[inline]
+pub fn entity_get_bottom_right<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position.get().x + (this.width.get() as f32)), (this.position.get().y + (this.height.get() as f32)));
+}
+
+/// `Entity.get_Center` (Entity.cs:52).
+#[inline]
+pub fn entity_get_center<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
+    return Vector2::new_f32_f32(
+        (this.position.get().x + ((this.width.get() as f32) / 2.0f32)),
+        (this.position.get().y + ((this.height.get() as f32) / 2.0f32)),
+    );
+}
+
+/// `Entity.get_Hitbox` (Entity.cs:173).
+#[inline]
+pub fn entity_get_hitbox<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Rectangle {
+    return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
+}
+
+/// `Entity.get_Size` (Entity.cs:160).
+#[inline]
+pub fn entity_get_size<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.width.get() as f32), (this.height.get() as f32));
+}
+
+/// `Entity.get_TopLeft` (Entity.cs:100).
+#[inline]
+pub fn entity_get_top_left<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
+    return this.position.get();
+}
+
+/// `Player.FindClosest` (Player.cs:4934).
+pub fn find_closest<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut height: i32) -> u8 {
+    let mut result: u8 = 0u8;
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 255i32) {
+            if unsafe { g.main.player.r() }.at((i) as usize).get().active.get() {
+                result = (i as u8);
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    let mut num: f32 = (-1.0f32);
+    {
+        let mut j: i32 = 0i32;
+        while (j < 255i32) {
+            if (unsafe { g.main.player.r() }.at((j) as usize).get().active.get() && !unsafe { g.main.player.r() }.at((j) as usize).get().dead.get()) {
+                let mut num2: f32 = (math::abs_f32(
+                    ((unsafe { g.main.player.r() }.at((j) as usize).get().position.get().x
+                        + ((unsafe { g.main.player.r() }.at((j) as usize).get().width.get() / 2i32) as f32))
+                        - (position.x + ((width / 2i32) as f32))),
+                ) + math::abs_f32(
+                    ((unsafe { g.main.player.r() }.at((j) as usize).get().position.get().y
+                        + ((unsafe { g.main.player.r() }.at((j) as usize).get().height.get() / 2i32) as f32))
+                        - (position.y + ((height / 2i32) as f32))),
+                ));
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    result = (j as u8);
+                }
+            }
+            j += 1;
+        }
+    }
+    return result;
+}
+
+/// `Player.get_BlehOldPositionFixer` (Player.cs:3219).
+#[inline]
+pub fn get_bleh_old_position_fixer<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
+    return Vector2::op_unary_negation(Vector2::unit_y());
+}
+
+/// `Player.GetClosestRollLuck` (Player.cs:18350).
+#[inline]
+pub fn get_closest_roll_luck_i32_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut range: i32) -> f32 {
+    return (player::roll_luck(
+        g,
+        &g.main.player.get().at((player::find_closest(g, Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32)), 1i32, 1i32) as i32) as usize).get(),
+        range,
+    ) as f32);
+}
+
+/// `Player.get_IsVoidVaultEnabled` (Player.cs:3886).
+#[inline]
+pub fn get_is_void_vault_enabled<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.void_vault_info.get() }, 0i32);
+}
+
+/// `Player.GetItemGrabRange` (Player.cs:35478).
+pub fn get_item_grab_range_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> i32 {
+    let mut num: i32 = g.player.default_item_grab_range.get();
+    if (this.gold_ring.get() && item::get_is_a_coin(g, &item)) {
+        num = (num + g.item.coin_grab_range.get());
+    }
+    if (this.mana_magnet.get() && (((item.type_.get() == 184i32) || (item.type_.get() == 1735i32)) || (item.type_.get() == 1868i32))) {
+        num = (num + g.item.mana_grab_range.get());
+    }
+    if (item.type_.get() == 4143i32) {
+        num = (num + g.item.mana_grab_range.get());
+    }
+    if (this.life_magnet.get() && (((item.type_.get() == 58i32) || (item.type_.get() == 1734i32)) || (item.type_.get() == 1867i32))) {
+        num = (num + g.item.life_grab_range.get());
+    }
+    if this.treasure_magnet.get() {
+        num = (num + g.item.treasure_grab_range.get());
+    }
+    if (item.type_.get() == 3822i32) {
+        num = (num + 50i32);
+    }
+    if unsafe { g.item_id_sets.nebula_pickup.r() }.at((item.type_.get()) as usize).get() {
+        num = (num + 100i32);
+    }
+    if (((this.difficulty.get() as i32) == 3i32) && cut::<bool>("not translated: Player.cs:35509 `CreativePowerManager.Instance.GetPower<CreativePowers.FarPlacementRangePower>()`: the generic method Terraria.GameContent.Creative.CreativePowerManager.GetPower<T>()")) {
+num = (num + 240i32);
+}
+    return num;
+}
+
+/// `Player.GetItemGrabRange` (Player.cs:35473).
+#[inline]
+pub fn get_item_grab_range_world_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<world_item::Object>) -> i32 {
+    return player::get_item_grab_range_item(g, this, item.inner.get());
+}
+
+/// `Player.getRect` (Player.cs:42525).
+#[inline]
+pub fn get_rect<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Rectangle {
+    return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
+}
+
+/// `Player.get_SceneMetrics` (Player.cs:4064).
+#[inline]
+pub fn get_scene_metrics<'a>(g: &'a Gen) -> Ref<scene_metrics::Object> {
+    return main::get_player_scene_metrics2(g);
+}
+
+/// `Player.get_selectedItem` (Player.cs:3835).
+#[inline]
+pub fn get_selected_item<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
+    return player_selected_item_state::get_selected2(g, &mut { this.selected_item_state.get() });
+}
+
+/// `Player.get_SpectatingCameraPosition` (Player.cs:4068).
+#[inline]
+pub fn get_spectating_camera_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
+    if (this.spectating.get() < 0i32) {
+        return this.position.get();
+    }
+    let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((this.spectating.get()) as usize).get();
+    return Vector2::op_addition(
+        Vector2::op_addition(player::entity_get_bottom(g, &player), Vector2::new_f32_f32(0.0f32, (player.gfx_off_y.get() - 21.0f32))),
+        player.net_offset.get(),
+    );
+}
+
+/// `Player.get_ZoneCorrupt` (Player.cs:3425).
+#[inline]
+pub fn get_zone_corrupt<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone1.get() }, 1i32);
+}
+
+/// `Player.get_ZoneCrimson` (Player.cs:3485).
+#[inline]
+pub fn get_zone_crimson<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone1.get() }, 6i32);
+}
+
+/// `Player.get_ZoneGlowshroom` (Player.cs:3581).
+#[inline]
+pub fn get_zone_glowshroom<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone2.get() }, 6i32);
+}
+
+/// `Player.get_ZoneGraveyard` (Player.cs:3773).
+#[inline]
+pub fn get_zone_graveyard<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone4.get() }, 6i32);
+}
+
+/// `Player.get_ZoneHallow` (Player.cs:3437).
+#[inline]
+pub fn get_zone_hallow<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone1.get() }, 2i32);
+}
+
+/// `Player.get_ZoneJungle` (Player.cs:3461).
+#[inline]
+pub fn get_zone_jungle<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone1.get() }, 4i32);
+}
+
+/// `Player.get_ZoneOverworldHeight` (Player.cs:3617).
+#[inline]
+pub fn get_zone_overworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone3.get() }, 1i32);
+}
+
+/// `Player.get_ZoneSkyHeight` (Player.cs:3605).
+#[inline]
+pub fn get_zone_sky_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone3.get() }, 0i32);
+}
+
+/// `Player.HasItem` (Player.cs:56685).
+#[inline]
+pub fn has_item_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) -> bool {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 58i32) {
+            if ((type_ == unsafe { this.inventory.r() }.at((i) as usize).get().type_.get())
+                && (unsafe { this.inventory.r() }.at((i) as usize).get().stack.get() > 0i32))
+            {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `Player.ItemSpaceForCofveve` (Player.cs:39595).
+#[inline]
+pub fn item_space_for_cofveve<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<item::Object>) -> bool {
+    if !player::get_is_void_vault_enabled(g, this) {
+        return false;
+    }
+    if !player::can_void_vault_accept(g, this, new_item.clone()) {
+        return false;
+    }
+    let mut item: Arr<Ref<item::Object>> = this.bank4.get().item.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < item.len()) {
+            if player::can_item_slot_accept_pickup(g, this, item.at((i) as usize).get(), new_item.clone()) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `Player.ItemSpace` (Player.cs:39549).
+pub fn item_space_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<item::Object>) -> player_item_space_status::Struct {
+    if unsafe { g.item_id_sets.is_a_pickup.r() }.at((new_item.type_.get()) as usize).get() {
+        return player_item_space_status::new(g, true, false);
+    }
+    if (new_item.unique_stack.get() && player::has_item_i32(g, this, new_item.type_.get())) {
+        return player_item_space_status::new(g, false, false);
+    }
+    let mut num: i32 = 50i32;
+    if item::get_is_a_coin(g, &new_item) {
+        num = 54i32;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            if player::can_item_slot_accept_pickup(g, this, unsafe { this.inventory.r() }.at((i) as usize).get(), new_item.clone()) {
+                return player_item_space_status::new(g, true, false);
+            }
+            i += 1;
+        }
+    }
+    if ((new_item.ammo.get() > 0i32) && !new_item.not_ammo.get()) {
+        {
+            let mut j: i32 = 54i32;
+            while (j < 58i32) {
+                if player::can_go_into_ammo_on_pickup(g, this, unsafe { this.inventory.r() }.at((j) as usize).get(), new_item.clone()) {
+                    return player_item_space_status::new(g, true, false);
+                }
+                j += 1;
+            }
+        }
+    }
+    {
+        let mut k: i32 = 54i32;
+        while (k < 58i32) {
+            if (((unsafe { this.inventory.r() }.at((k) as usize).get().type_.get() > 0i32)
+                && (unsafe { this.inventory.r() }.at((k) as usize).get().stack.get() < unsafe { this.inventory.r() }.at((k) as usize).get().max_stack.get()))
+                && item::can_stack(g, new_item.clone(), unsafe { this.inventory.r() }.at((k) as usize).get()))
+            {
+                return player_item_space_status::new(g, true, false);
+            }
+            k += 1;
+        }
+    }
+    if player::item_space_for_cofveve(g, this, new_item.clone()) {
+        return player_item_space_status::new(g, true, true);
+    }
+    return player_item_space_status::new(g, false, false);
+}
+
+/// `Player.ItemSpace` (Player.cs:39544).
+#[inline]
+pub fn item_space_world_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<world_item::Object>) -> player_item_space_status::Struct {
+    return player::item_space_item(g, this, new_item.inner.get());
+}
+
+/// `Player..ctor` (Player.cs:56827).
+pub fn new<'a>(g: &'a Gen) -> Ref<player::Object> {
+    let this_ = {
+        let o_ = Ref::new(player::Object::default());
+        o_.dpad_radial.set(player_selection_radial::new(g, 0i32));
+        o_.circular_radial.set(player_selection_radial::new(g, 1i32));
+        o_.quicks_radial.set(player_selection_radial::new(g, 2i32));
+        o_.hide_info.set(Arr::<bool>::new(13i32));
+        o_.builder_acc_status.set(Arr::<i32>::new(g.player_builder_acc_toggle_i_ds.count.get()));
+        o_.lost_coin_string.set(Str::new(""));
+        o_.name.set(Str::new(""));
+        o_.extra_accessory_slots.set(2i32);
+        o_.tank_pet.set((-1i32));
+        o_.solar_shield_pos.set(Arr::<Vector2>::new(3i32));
+        o_.solar_shield_vel.set(Arr::<Vector2>::new(3i32));
+        o_.flame_ring_scale.set(1.0f32);
+        o_.beetle_pos.set(Arr::<Vector2>::new(3i32));
+        o_.beetle_vel.set(Arr::<Vector2>::new(3i32));
+        o_.item_flame_pos.set(Arr::<Vector2>::new(7i32));
+        o_.life_steal.set(99999.0f32);
+        o_.eoc_hit.set((-1i32));
+        o_.gem.set((-1i32));
+        o_.carpet_frame.set((-1i32));
+        o_.repeat_whip_swings.set((-1i32));
+        o_.yoyo_hit_counter.set((-1i32));
+        o_.max_minions.set(1i32);
+        o_.zone1.set(bits_byte::op_implicit_u8(g, 0u8));
+        o_.zone2.set(bits_byte::op_implicit_u8(g, 0u8));
+        o_.zone3.set(bits_byte::op_implicit_u8(g, 0u8));
+        o_.zone4.set(bits_byte::op_implicit_u8(g, 0u8));
+        o_.zone5.set(bits_byte::op_implicit_u8(g, 0u8));
+        o_.double_tap_cardinal_timer.set(Arr::<i32>::new(4i32));
+        o_.hold_down_cardinal_timer.set(Arr::<i32>::new(4i32));
+        o_.speed_slice.set(Arr::<f32>::new(60i32));
+        o_.sign.set((-1i32));
+        o_.change_item.set((-1i32));
+        o_.armor.set(Arr::<Ref<item::Object>>::new(20i32));
+        o_.dye.set(Arr::<Ref<item::Object>>::new(10i32));
+        o_.misc_equips.set(Arr::<Ref<item::Object>>::new(5i32));
+        o_.misc_dyes.set(Arr::<Ref<item::Object>>::new(5i32));
+        o_.trash_item.set(item::new(g));
+        o_.ghost_dir.set(1.0f32);
+        o_.buff_type.set(Arr::<i32>::new(g.player.max_buffs.get()));
+        o_.buff_time.set(Arr::<i32>::new(g.player.max_buffs.get()));
+        o_.buff_immune.set(Arr::<bool>::new(g.buff_id.count.get()));
+        o_.held_proj.set((-1i32));
+        o_.breath_max.set(200i32);
+        o_.breath.set(200i32);
+        o_.lava_opacity.set(1.0f32);
+        o_.stealth.set(1.0f32);
+        o_.inventory.set(Arr::<Ref<item::Object>>::new(59i32));
+        o_.inventory_chest_stack.set(Arr::<bool>::new(59i32));
+        o_.bank.set(chest::create_bank(g, (-2i32)));
+        o_.bank2.set(chest::create_bank(g, (-3i32)));
+        o_.bank3.set(chest::create_bank(g, (-4i32)));
+        o_.bank4.set(chest::create_bank(g, (-5i32)));
+        o_.full_rotation_origin.set(Vector2::zero());
+        o_.step_speed.set(1.0f32);
+        o_.spectating.set((-1i32));
+        o_.head.set((-1i32));
+        o_.body.set((-1i32));
+        o_.legs.set((-1i32));
+        o_.coat.set((-1i32));
+        o_.handon.set((-1i8));
+        o_.handoff.set((-1i8));
+        o_.back.set((-1i8));
+        o_.front.set((-1i8));
+        o_.shoe.set((-1i8));
+        o_.waist.set((-1i8));
+        o_.shield.set((-1i8));
+        o_.neck.set((-1i8));
+        o_.face.set((-1i8));
+        o_.balloon.set((-1i8));
+        o_.backpack.set((-1i8));
+        o_.tail.set((-1i8));
+        o_.face_head.set((-1i8));
+        o_.face_flower.set((-1i8));
+        o_.face_mask.set((-1i8));
+        o_.balloon_front.set((-1i8));
+        o_.beard.set((-1i8));
+        o_.hide_visible_accessory.set(Arr::<bool>::new(10i32));
+        o_.hide_misc.set(bits_byte::op_implicit_u8(g, 0u8));
+        o_.cursor_item_icon_text.set(Str::new(""));
+        o_.opacity_for_animation.set(1.0f32);
+        o_.shadow_pos.set(Arr::<Vector2>::new(3i32));
+        o_.shadow_rotation.set(Arr::<f32>::new(3i32));
+        o_.shadow_origin.set(Arr::<Vector2>::new(3i32));
+        o_.shadow_direction.set(Arr::<i32>::new(3i32));
+        o_.mana_cost.set(1.0f32);
+        o_.step.set((-1i32));
+        o_.damage_tracker.set({
+            let o_ = Ref::new(player_damage_tracker::Object::default());
+            o_.list.set(List::<Ref<player_damage_tracker_credit_entry::Object>>::new());
+            o_
+        });
+        o_.advanced_shadows.set(Arr::<entity_shadow_info::Struct>::new(60i32));
+        o_.stat_life_max.set(100i32);
+        o_.stat_life_max2.set(100i32);
+        o_.stat_life.set(100i32);
+        o_.grav_dir.set(1.0f32);
+        o_.override_fishing_bobber.set((-1i32));
+        o_.enabled_super_cart.set(true);
+        o_.last_boost.set(Vector2::zero());
+        o_.is_allowed_to_hold_items.set(true);
+        o_.melee_crit.set(4i32);
+        o_.magic_crit.set(4i32);
+        o_.ranged_crit.set(4i32);
+        o_.melee_damage.set(1.0f32);
+        o_.magic_damage.set(1.0f32);
+        o_.ranged_damage.set(1.0f32);
+        o_.ranged_mult_damage.set(1.0f32);
+        o_.arrow_damage.set(1.0f32);
+        o_.bullet_damage.set(1.0f32);
+        o_.rocket_damage.set(1.0f32);
+        o_.minion_damage.set(1.0f32);
+        o_.melee_speed.set(1.0f32);
+        o_.strongest_move_speed_debuff.set(1.0f32);
+        o_.move_speed.set(1.0f32);
+        o_.pick_speed.set(1.0f32);
+        o_.wall_speed.set(1.0f32);
+        o_.tile_speed.set(1.0f32);
+        o_.spawn_x.set((-1i32));
+        o_.spawn_y.set((-1i32));
+        o_.sp_x.set(Arr::<i32>::new(200i32));
+        o_.sp_y.set(Arr::<i32>::new(200i32));
+        o_.sp_n.set(Arr::<Str>::new(200i32));
+        o_.sp_i.set(Arr::<i32>::new(200i32));
+        o_.gravity.set(g.player.default_gravity.get());
+        o_.max_fall_speed.set(10.0f32);
+        o_.max_run_speed.set(g.player.original_run_speed.get());
+        o_.run_acceleration.set(0.08f32);
+        o_.run_slowdown.set(0.2f32);
+        o_.adj_tile.set(Arr::<bool>::new((g.tile_id.count.get() as i32)));
+        o_.hair_dye_color.set(Color::transparent());
+        o_.hair_color.set(Color::new_i32_i32_i32(215i32, 90i32, 55i32));
+        o_.skin_color.set(Color::new_i32_i32_i32(255i32, 125i32, 90i32));
+        o_.eye_color.set(Color::new_i32_i32_i32(105i32, 90i32, 75i32));
+        o_.shirt_color.set(Color::new_i32_i32_i32(175i32, 165i32, 140i32));
+        o_.under_shirt_color.set(Color::new_i32_i32_i32(160i32, 180i32, 215i32));
+        o_.pants_color.set(Color::new_i32_i32_i32(255i32, 230i32, 175i32));
+        o_.shoe_color.set(Color::new_i32_i32_i32(160i32, 105i32, 60i32));
+        o_.hermes_step_sound.set(Ref::new(sound_play_set::Object::default()));
+        o_.last_creature_hit.set((-1i32));
+        o_.displayed_fishing_info.set(Str::new(""));
+        o_.grappling.set(Arr::<i32>::new(20i32));
+        o_.rocket_time_max.set(7i32);
+        o_.max_turrets.set(1i32);
+        o_.max_turrets_old.set(1i32);
+        o_.chest.set((-1i32));
+        o_.potion_delay_time.set(g.item.potion_delay.get());
+        o_.restoration_delay_time.set(g.item.restoration_delay.get());
+        o_.eggnog_delay_time.set(g.item.eggnog_delay.get());
+        o_.mushroom_delay_time.set(g.item.mushroom_delay.get());
+        o_.current_shopping_settings.set(shopping_settings::get_not_in_shop(g));
+        o_.owned_projectile_counts.set(Arr::<i32>::new((g.projectile_id.count.get() as i32)));
+        o_.npc_type_no_aggro.set(Arr::<bool>::new((g.npcid.count.get() as i32)));
+        o_.minion_rest_target_point.set(Vector2::zero());
+        o_.minion_attack_target_npc.set((-1i32));
+        o_.touched_tiles.set(List::<Point>::new());
+        o_.black_listed_tile_coords_for_grappling.set(Set::<Point>::new());
+        o_.last_smart_cursor_tool_strategy.set((-1i32));
+        o_.nearby_torch.set(Arr::<bool>::new((g.torch_id.count.get() as i32)));
+        o_.unlit_torch_x.set(Arr::<i32>::new(g.player.max_torch_attacks.get()));
+        o_.unlit_torch_y.set(Arr::<i32>::new(g.player.max_torch_attacks.get()));
+        o_.luck_minimum_cap.set((-0.7f32));
+        o_.luck_maximum_cap.set(1.0f32);
+        o_.disable_void_bag.set((-1i32));
+        o_.wing_acc_run_speed.set((-1.0f32));
+        o_.wing_run_acceleration_mult.set(1.0f32);
+        o_.bother_with_unaimed_minecart_tracks.set(true);
+        o_.projectiles_to_interact_with.set(List::<i32>::new());
+        o_.hovered_chest_index.set((-1i32));
+        o_.hurt_cooldowns.set(Arr::<i32>::new(g.immunity_cooldown_id.count.get()));
+        o_.melee_npc_hit_cooldown.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+        o_.loadouts.set(Arr::<Ref<equipment_loadout::Object>>::from_vec(vec![equipment_loadout::new(g), equipment_loadout::new(g), equipment_loadout::new(g)]));
+        o_.one_time_dialogues_seen.set(Set::<Str>::new());
+        o_.temporary_item_slots.set(Arr::<Ref<item::Object>>::new(4i32));
+        o_.pending_refunds.set(Arr::<Ref<item::Object>>::new(0i32));
+        o_.direction.set(1i32);
+        o_
+    };
+    let this = &this_;
+
+    this.width.set(20i32);
+    this.height.set(42i32);
+    this.name.set(Str::new(""));
+    {
+        let v_ = &this.body_frame;
+        let w_ = 40i32;
+        let mut t_ = v_.get();
+        t_.width = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.body_frame;
+        let w_ = 56i32;
+        let mut t_ = v_.get();
+        t_.height = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.leg_frame;
+        let w_ = 40i32;
+        let mut t_ = v_.get();
+        t_.width = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.leg_frame;
+        let w_ = 56i32;
+        let mut t_ = v_.get();
+        t_.height = w_;
+        v_.set(t_);
+    }
+    this.voice_variant.set(1i32);
+    {
+        let v_ = &this.tile_entity_anchor;
+        let mut t_ = v_.get();
+        player_interaction_anchor::clear(g, &mut t_);
+        v_.set(t_);
+    };
+    this.door_helper.set({
+        let o_ = Ref::new(door_opening_helper::Object::default());
+        o_.ongoing_open_doors.set(List::<door_opening_helper_door_open_close_toggling_info::Struct>::new());
+        o_
+    });
+    {
+        let mut i: i32 = 0i32;
+        while (i < 59i32) {
+            if (i < unsafe { this.armor.r() }.len()) {
+                this.armor.get().at((i) as usize).set(item::new(g));
+            }
+            this.inventory.get().at((i) as usize).set(item::new(g));
+            i += 1;
+        }
+    }
+    chest::fill_with_empty_instances(g, &this.bank.get());
+    chest::fill_with_empty_instances(g, &this.bank2.get());
+    chest::fill_with_empty_instances(g, &this.bank3.get());
+    chest::fill_with_empty_instances(g, &this.bank4.get());
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.dye.r() }.len()) {
+            this.dye.get().at((j) as usize).set(item::new(g));
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { this.misc_equips.r() }.len()) {
+            this.misc_equips.get().at((k) as usize).set(item::new(g));
+            k += 1;
+        }
+    }
+    {
+        let mut l: i32 = 0i32;
+        while (l < unsafe { this.misc_dyes.r() }.len()) {
+            this.misc_dyes.get().at((l) as usize).set(item::new(g));
+            l += 1;
+        }
+    }
+    this.trash_item.set(item::new(g));
+    this.last_visualized_selected_item.set(item::new(g));
+    unsafe { this.grappling.r() }.at((0i32) as usize).set((-1i32));
+    this.stat_mana_max.set(20i32);
+    this.extra_accessory.set(false);
+    this.ate_artisan_bread.set(false);
+    this.used_aegis_crystal.set(false);
+    this.used_aegis_fruit.set(false);
+    this.used_arcane_crystal.set(false);
+    this.used_galaxy_pearl.set(false);
+    this.used_gummy_worm.set(false);
+    this.used_ambrosia.set(false);
+    this.adj_tile.get().clear_range(0i32, unsafe { this.adj_tile.r() }.len());
+    this.hit_tile.set(hit_tile::new(g));
+    this.hit_replace.set(hit_tile::new(g));
+    this.mount.set(mount::new(g));
+    this.talk_npc.set((-1i32));
+    {
+        let v_ = &this.piggy_bank_proj_tracker;
+        let mut t_ = v_.get();
+        tracked_projectile_reference::clear(g, &mut t_);
+        v_.set(t_);
+    };
+    {
+        let v_ = &this.void_lens_chest;
+        let mut t_ = v_.get();
+        tracked_projectile_reference::clear(g, &mut t_);
+        v_.set(t_);
+    };
+    this.creative_tracker.set({
+        let o_ = Ref::new(creative_unlocks_tracker::Object::default());
+        o_.item_sacrifices.set(items_sacrificed_unlocks_tracker::new(g));
+        o_
+    });
+    unsafe { this.builder_acc_status.r() }.at((0i32) as usize).set(1i32);
+    this.tag_effect_stack.set(tag_effect_stack::new(g, this.clone()));
+    this.selected_item_state.set(player_selected_item_state::new(g, this.clone()));
+    this.intention_guesser.set({
+        let o_ = Ref::new(player_intention_guesser::Object::default());
+        o_.usage_proxy.set(Ref::new(smart_cursor_helper_smart_cursor_usage_info::Object::default()));
+        o_
+    });
+
+    this_.clone()
+}
+
+/// `Player.RemoveAllGrapplingHooks` (Player.cs:33893).
+#[inline]
+pub fn remove_all_grappling_hooks<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    player::clear_grappling_blacklist(g, this);
+    unsafe { this.grappling.r() }.at((0i32) as usize).set((-1i32));
+    this.grap_count.set(0i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 1000i32) {
+            if ((unsafe { g.main.projectile.r() }.at((i) as usize).get().active.get()
+                && (unsafe { g.main.projectile.r() }.at((i) as usize).get().owner.get() == this.who_am_i.get()))
+                && (unsafe { g.main.projectile.r() }.at((i) as usize).get().ai_style.get() == 7i32))
+            {
+                projectile::kill(g, &unsafe { g.main.projectile.r() }.at((i) as usize).get());
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Player.ResetAdvancedShadows` (Player.cs:4327).
+#[inline]
+pub fn reset_advanced_shadows<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    this.available_advanced_shadows_count.set(0i32);
+}
+
+/// `Player.ResetNetOffsets` (Player.cs:28997).
+#[inline]
+pub fn reset_net_offsets<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            unsafe { g.main.player.r() }.at((i) as usize).get().net_offset.set(Vector2::zero());
+            i += 1;
+        }
+    }
+}
+
+/// `Player.ResetNPCSlotData` (Player.cs:44640).
+#[inline]
+pub fn reset_npc_slot_data<'a>(g: &'a Gen, mut npc_index: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            let mut obj: Ref<player::Object> = unsafe { g.main.player.r() }.at((i) as usize).get();
+            unsafe { obj.melee_npc_hit_cooldown.r() }.at((npc_index) as usize).set(0i32);
+            tag_effect_stack::reset_npc_slot_data(g, &obj.tag_effect_stack.get(), npc_index);
+            i += 1;
+        }
+    }
+}
+
+/// `Player.RollLuck` (Player.cs:18302).
+#[inline]
+pub fn roll_luck<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: i32) -> i32 {
+    return luck::roll_luck(g, this.luck.get(), range);
+}
+
+/// `Player.SetOrRequestSpectating` (Player.cs:17344).
+#[inline]
+pub fn set_or_request_spectating<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target: i32) {
+    if (target == this.who_am_i.get()) {
+        target = (-1i32);
+    }
+    if (target == this.spectating.get()) {
+        return;
+    }
+    {
+        this.spectating.set(target);
+        if !player::can_spectate(g, this, target) {
+            player::spectate_next_closest_player(g, this);
+            return;
+        }
+        if (this.spectating.get() >= 0i32) {
+            {
+                let n1_: i32 = this.who_am_i.get();
+                let n2_: Vector2 = unsafe { g.main.player.r() }.at((this.spectating.get()) as usize).get().position.get();
+                let n3_: i32 = 1i32;
+                crate::given::note(g, "RemoteClient.CheckSection", &[n1_ as f64, n2_.x as f64, n2_.y as f64, n3_ as f64]);
+            };
+        }
+        crate::sync::send_data(g, 150i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (target as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `Player.set_ZoneBeach` (Player.cs:3669).
+#[inline]
+pub fn set_zone_beach<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone3;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 5i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneCorrupt` (Player.cs:3429).
+#[inline]
+pub fn set_zone_corrupt<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone1;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 1i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneCrimson` (Player.cs:3489).
+#[inline]
+pub fn set_zone_crimson<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone1;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 6i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneDesert` (Player.cs:3573).
+#[inline]
+pub fn set_zone_desert<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone2;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 5i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneDirtLayerHeight` (Player.cs:3633).
+#[inline]
+pub fn set_zone_dirt_layer_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone3;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 2i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneDungeon` (Player.cs:3417).
+#[inline]
+pub fn set_zone_dungeon<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone1;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 0i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneGemCave` (Player.cs:3753).
+#[inline]
+pub fn set_zone_gem_cave<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone4;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 4i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneGlowshroom` (Player.cs:3585).
+#[inline]
+pub fn set_zone_glowshroom<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone2;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 6i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneGranite` (Player.cs:3717).
+#[inline]
+pub fn set_zone_granite<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone4;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 1i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneGraveyard` (Player.cs:3777).
+#[inline]
+pub fn set_zone_graveyard<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone4;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 6i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneHallow` (Player.cs:3441).
+#[inline]
+pub fn set_zone_hallow<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone1;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 2i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneHive` (Player.cs:3741).
+#[inline]
+pub fn set_zone_hive<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone4;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 3i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneJungle` (Player.cs:3465).
+#[inline]
+pub fn set_zone_jungle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone1;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 4i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneLihzhardTemple` (Player.cs:3765).
+#[inline]
+pub fn set_zone_lihzhard_temple<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone4;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 5i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneMarble` (Player.cs:3729).
+#[inline]
+pub fn set_zone_marble<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone4;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 2i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneMeteor` (Player.cs:3453).
+#[inline]
+pub fn set_zone_meteor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone1;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 3i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneOldOneArmy` (Player.cs:3705).
+#[inline]
+pub fn set_zone_old_one_army<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone4;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 0i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneOverworldHeight` (Player.cs:3621).
+#[inline]
+pub fn set_zone_overworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone3;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 1i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZonePeaceCandle` (Player.cs:3513).
+#[inline]
+pub fn set_zone_peace_candle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone2;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 0i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneRain` (Player.cs:3681).
+#[inline]
+pub fn set_zone_rain<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone3;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 6i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneRockLayerHeight` (Player.cs:3645).
+#[inline]
+pub fn set_zone_rock_layer_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone3;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 3i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneSandstorm` (Player.cs:3693).
+#[inline]
+pub fn set_zone_sandstorm<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone3;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 7i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneShadowCandle` (Player.cs:3789).
+#[inline]
+pub fn set_zone_shadow_candle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone4;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 7i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneShimmer` (Player.cs:3801).
+#[inline]
+pub fn set_zone_shimmer<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone5;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 0i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneSkyHeight` (Player.cs:3609).
+#[inline]
+pub fn set_zone_sky_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone3;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 0i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneSnow` (Player.cs:3477).
+#[inline]
+pub fn set_zone_snow<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone1;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 5i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneTowerNebula` (Player.cs:3549).
+#[inline]
+pub fn set_zone_tower_nebula<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone2;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 3i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneTowerSolar` (Player.cs:3525).
+#[inline]
+pub fn set_zone_tower_solar<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone2;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 1i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneTowerStardust` (Player.cs:3561).
+#[inline]
+pub fn set_zone_tower_stardust<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone2;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 4i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneTowerVortex` (Player.cs:3537).
+#[inline]
+pub fn set_zone_tower_vortex<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone2;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 2i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneUndergroundDesert` (Player.cs:3597).
+#[inline]
+pub fn set_zone_underground_desert<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone2;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 7i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneUnderworldHeight` (Player.cs:3657).
+#[inline]
+pub fn set_zone_underworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone3;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 4i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.set_ZoneWaterCandle` (Player.cs:3501).
+#[inline]
+pub fn set_zone_water_candle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    {
+        let v_ = &this.zone1;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 7i32, value);
+        v_.set(t_);
+    };
+}
+
+/// `Player.SpectateNextClosestPlayer` (Player.cs:17339).
+#[inline]
+pub fn spectate_next_closest_player<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    player::set_or_request_spectating(g, this, player::closest_spectatable_player_to(g, this, player::get_spectating_camera_position(g, this)));
+}
+
+/// `Player.StopPettingAnimal` (Player.cs:33796).
+#[inline]
+pub fn stop_petting_animal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    {
+        let v_ = &this.petting;
+        let w_ = false;
+        let mut t_ = v_.get();
+        t_.is_petting = w_;
+        v_.set(t_);
+    }
+}
+
+/// `Player.StopVanityActions` (Player.cs:33789).
+#[inline]
+pub fn stop_vanity_actions<'a>(g: &'a Gen, this: &Ref<player::Object>, mut multiplayer_broadcast: bool) {
+    player::stop_petting_animal(g, this);
+    {
+        let v_ = &this.sitting;
+        let mut t_ = v_.get();
+        player_sitting_helper::sit_up(g, &mut t_, this.clone(), multiplayer_broadcast);
+        v_.set(t_);
+    };
+    {
+        let v_ = &this.sleeping;
+        let mut t_ = v_.get();
+        player_sleeping_helper::stop_sleeping(g, &mut t_, this.clone(), multiplayer_broadcast);
+        v_.set(t_);
+    };
+}
+
+/// `Player.Teleport` (Player.cs:37772).
+pub fn teleport<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_pos: Vector2, mut style: i32, mut extra_info: i32) {
+    match attempt(|| -> Flow<()> {
+        this.funkytown_achievement_check_cooldown.set(100i32);
+        this.environment_buff_immunity_timer.set(4i32);
+        if (style != 10i32) {
+            player::remove_all_grappling_hooks(g, this);
+        }
+        player::stop_vanity_actions(g, this, true);
+        if (this.shimmering.get() || this.shimmer_wet.get()) {
+            this.shimmering.set(false);
+            this.shimmer_wet.set(false);
+            this.wet.set(false);
+            player::clear_buff(g, this, 353i32);
+        }
+        let mut extra_info2: i32 = 0i32;
+        if (style == 4i32) {
+            extra_info2 = this.last_portal_color_index.get();
+        }
+        if (style == 9i32) {
+            this.last_teleport_pylon_style_used.set(extra_info);
+            extra_info2 = this.last_teleport_pylon_style_used.get();
+        }
+        let mut num: f32 = math_helper::clamp((1.0f32 - (this.teleport_time.get() * 0.99f32)), 0.01f32, 1.0f32);
+        let mut vector: Vector2 = this.position.get();
+        main::teleport_effect(g, player::get_rect(g, this), style, extra_info2, num, 0i32, new_pos);
+        pressure_plate_helper::update_player_position(g, this.clone());
+        this.position.set(new_pos);
+        this.net_offset.set(Vector2::zero());
+        player::set_or_request_spectating(g, this, (-1i32));
+        player::do_unbreakable_wall_scan(g, this, false);
+        if (style == 8i32) {
+            {
+                let n2_: Vector2 = vector;
+                let n3_: f32 = 0.0f32;
+                let n4_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n2_.x as f64, n2_.y as f64, n3_ as f64, n4_ as f64]);
+                Cut
+            };
+            {
+                let n5_: Vector2 = new_pos;
+                let n6_: f32 = 0.0f32;
+                let n7_: f32 = 1.0f32;
+                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n5_.x as f64, n5_.y as f64, n6_ as f64, n7_ as f64]);
+                Cut
+            };
+        }
+        this.fall_start.set(i32_f64(((this.position.get().y / 16.0f32) as f64)));
+        if (this.who_am_i.get() == g.main.my_player.get()) {
+            let mut lerp_speedup_delay: i32 = 0i32;
+            if (style == 1i32) {
+                lerp_speedup_delay = 10i32;
+            }
+            main::start_camera_transition_for_player_teleport(g, vector, 0.1f32, lerp_speedup_delay);
+            player::update_biomes_if_moved_enough_for_black_fade(g, this, vector);
+            if ((num > 0.1f32) || (style != 0i32)) {
+                if (g.main.map_time.get() < 5i32) {
+                    g.main.map_time.set(5i32);
+                }
+                g.main.max_q.set(true);
+                g.main.render_now.set(true);
+            }
+        }
+        if (style == 4i32) {
+            this.last_portal_color_index.set(extra_info);
+            extra_info2 = this.last_portal_color_index.get();
+            this.portal_physics_flag.set(true);
+            this.gravity.set(0.0f32);
+        }
+        pressure_plate_helper::update_player_position(g, this.clone());
+        player::reset_advanced_shadows(g, this);
+        {
+            let mut i: i32 = 0i32;
+            while (i < 3i32) {
+                player::update_social_shadow(g, this);
+                i += 1;
+            }
+        }
+        this.old_position.set(Vector2::op_addition(this.position.get(), player::get_bleh_old_position_fixer(g, this)));
+        main::teleport_effect(g, player::get_rect(g, this), style, extra_info2, num, 1i32, vector);
+        this.teleport_time.set(1.0f32);
+        this.teleport_style.set(style);
+        Flow::Next
+    }) {
+        Some(_) => {}
+        None => {}
+    }
+}
+
+/// `Player.TryUpdateChannel` (Player.cs:53699).
+#[inline]
+pub fn try_update_channel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut projectile: Ref<projectile::Object>) {
+    {
+        let v_ = &this.channel_shot_cache;
+        let mut t_ = v_.get();
+        player_channel_cancel_key::try_tracking(g, &mut t_, projectile.clone());
+        v_.set(t_);
+    };
+}
+
+/// `Player.UpdateBiomes` (Player.cs:16804).
+pub fn update_biomes<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    this.town_np_cs.set(player::get_scene_metrics(g).town_npc_count.get());
+    player::set_zone_dungeon(g, this, player::get_scene_metrics(g).zone_dungeon.get());
+    player::set_zone_lihzhard_temple(g, this, player::get_scene_metrics(g).zone_lihzhard_temple.get());
+    player::set_zone_granite(g, this, player::get_scene_metrics(g).zone_granite.get());
+    player::set_zone_marble(g, this, player::get_scene_metrics(g).zone_marble.get());
+    player::set_zone_hive(g, this, player::get_scene_metrics(g).zone_hive.get());
+    player::set_zone_gem_cave(g, this, player::get_scene_metrics(g).zone_gem_cave.get());
+    player::set_zone_underground_desert(g, this, player::get_scene_metrics(g).zone_underground_desert.get());
+    player::set_zone_shimmer(g, this, player::get_scene_metrics(g).zone_shimmer.get());
+    player::set_zone_corrupt(g, this, player::get_scene_metrics(g).zone_corrupt.get());
+    player::set_zone_crimson(g, this, player::get_scene_metrics(g).zone_crimson.get());
+    player::set_zone_hallow(g, this, player::get_scene_metrics(g).zone_hallow.get());
+    player::set_zone_jungle(g, this, player::get_scene_metrics(g).zone_jungle.get());
+    player::set_zone_snow(g, this, player::get_scene_metrics(g).zone_snow.get());
+    player::set_zone_desert(g, this, player::get_scene_metrics(g).zone_desert.get());
+    player::set_zone_glowshroom(g, this, player::get_scene_metrics(g).zone_glowshroom.get());
+    player::set_zone_meteor(g, this, player::get_scene_metrics(g).zone_meteor.get());
+    player::set_zone_graveyard(g, this, player::get_scene_metrics(g).zone_graveyard.get());
+    player::set_zone_water_candle(g, this, player::get_scene_metrics(g).zone_water_candle.get());
+    player::set_zone_peace_candle(g, this, player::get_scene_metrics(g).zone_peace_candle.get());
+    player::set_zone_shadow_candle(g, this, player::get_scene_metrics(g).zone_shadow_candle.get());
+    player::set_zone_beach(g, this, player::get_scene_metrics(g).zone_beach.get());
+    player::set_zone_rain(g, this, player::get_scene_metrics(g).zone_rain.get());
+    player::set_zone_sandstorm(g, this, player::get_scene_metrics(g).zone_sandstorm.get());
+    player::set_zone_tower_solar(g, this, scene_metrics::get_close_enough_to_solar_tower(g, &player::get_scene_metrics(g)));
+    player::set_zone_tower_vortex(g, this, scene_metrics::get_close_enough_to_vortex_tower(g, &player::get_scene_metrics(g)));
+    player::set_zone_tower_nebula(g, this, scene_metrics::get_close_enough_to_nebula_tower(g, &player::get_scene_metrics(g)));
+    player::set_zone_tower_stardust(g, this, scene_metrics::get_close_enough_to_stardust_tower(g, &player::get_scene_metrics(g)));
+    player::set_zone_old_one_army(g, this, scene_metrics::get_close_enough_to_dd2_lane_portal(g, &player::get_scene_metrics(g)));
+    player::set_zone_underworld_height(g, this, player::get_scene_metrics(g).zone_underworld_height.get());
+    player::set_zone_rock_layer_height(g, this, player::get_scene_metrics(g).zone_rock_layer_height.get());
+    player::set_zone_dirt_layer_height(g, this, player::get_scene_metrics(g).zone_dirt_layer_height.get());
+    player::set_zone_overworld_height(g, this, player::get_scene_metrics(g).zone_overworld_height.get());
+    player::set_zone_sky_height(g, this, player::get_scene_metrics(g).zone_sky_height.get());
+    if (this.has_garden_gnome_nearby.get() != player::get_scene_metrics(g).has_garden_gnome.get()) {
+        this.luck_needs_sync.set(true);
+        this.has_garden_gnome_nearby.set(player::get_scene_metrics(g).has_garden_gnome.get());
+    }
+    this.behind_back_wall.set(((framing::get_tile_safely_vector2(g, player::entity_get_center(g, this)).wall.get() as i32) > 0i32));
+    if !this.dead.get() {
+        let mut point: Point = utils::to_tile_coordinates_vector2(g, player::entity_get_center(g, this));
+        if world_gen::in_world_i32_i32_i32(g, point.x, point.y, 1i32) {
+            let mut num: i32 = 0i32;
+            if !g.grid.at(point.x, point.y).is_null() {
+                num = (g.grid.at(point.x, point.y).wall.get() as i32);
+            }
+            match num {
+                86i32 => {
+                    achievements_helper::handle_special_event(g, this.clone(), 12i32);
+                }
+                62i32 => {
+                    achievements_helper::handle_special_event(g, this.clone(), 13i32);
+                }
+                _ => {}
+            }
+        }
+        if (this.funkytown_achievement_check_cooldown.get() > 0i32) {
+            this.funkytown_achievement_check_cooldown.set(this.funkytown_achievement_check_cooldown.get() - 1);
+        }
+        if main::get_special_seed_world(g) {
+            achievements_helper::handle_special_event(g, this.clone(), 26i32);
+        }
+        if ((this.position.get().y / 16.0f32) > (main::get_underworld_layer(g) as f32)) {
+            achievements_helper::handle_special_event(g, this.clone(), 14i32);
+        } else if (((this.funkytown_achievement_check_cooldown.get() == 0i32) && (((this.position.get().y / 16.0f32) as f64) < g.main.world_surface.get()))
+            && player::get_zone_glowshroom(g, this))
+        {
+            achievements_helper::handle_special_event(g, this.clone(), 15i32);
+        } else if ((this.funkytown_achievement_check_cooldown.get() == 0i32) && player::get_zone_graveyard(g, this)) {
+            achievements_helper::handle_special_event(g, this.clone(), 18i32);
+        }
+    } else {
+        this.funkytown_achievement_check_cooldown.set(100i32);
+    }
+}
+
+/// `Player.UpdateBiomesIfMovedEnoughForBlackFade` (Player.cs:16786).
+#[inline]
+pub fn update_biomes_if_moved_enough_for_black_fade<'a>(g: &'a Gen, this: &Ref<player::Object>, mut old_pos: Vector2) {
+    if (Vector2::distance_vector2_vector2(old_pos, this.position.get()) > main::get_black_fade_dist(g)) {
+        player::update_scene_metrics(g, this);
+        player::update_biomes(g, this);
+    }
+}
+
+/// `Player.UpdateSceneMetrics` (Player.cs:16795).
+#[inline]
+pub fn update_scene_metrics<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    scene_metrics::scan(g, &player::get_scene_metrics(g), {
+        let mut o_ = scene_metrics_scan_settings::Struct::default();
+        o_.biome_scan_center_position_in_world = player::entity_get_center(g, this);
+        o_.scan_npc_positions = true;
+        o_
+    });
+}
+
+/// `Player.UpdateSocialShadow` (Player.cs:16697).
+pub fn update_social_shadow<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    {
+        let mut num: i32 = 2i32;
+        while (num > 0i32) {
+            unsafe { this.shadow_direction.r() }.at((num) as usize).set(unsafe { this.shadow_direction.r() }.at((num - 1i32) as usize).get());
+            num -= 1;
+        }
+    }
+    unsafe { this.shadow_direction.r() }.at((0i32) as usize).set(this.direction.get());
+    this.shadow_count.set(this.shadow_count.get() + 1);
+    if (this.shadow_count.get() == 1i32) {
+        unsafe { this.shadow_pos.r() }.at((2i32) as usize).set(unsafe { this.shadow_pos.r() }.at((1i32) as usize).get());
+        unsafe { this.shadow_rotation.r() }.at((2i32) as usize).set(unsafe { this.shadow_rotation.r() }.at((1i32) as usize).get());
+        unsafe { this.shadow_origin.r() }.at((2i32) as usize).set(unsafe { this.shadow_origin.r() }.at((1i32) as usize).get());
+    } else if (this.shadow_count.get() == 2i32) {
+        unsafe { this.shadow_pos.r() }.at((1i32) as usize).set(unsafe { this.shadow_pos.r() }.at((0i32) as usize).get());
+        unsafe { this.shadow_rotation.r() }.at((1i32) as usize).set(unsafe { this.shadow_rotation.r() }.at((0i32) as usize).get());
+        unsafe { this.shadow_origin.r() }.at((1i32) as usize).set(unsafe { this.shadow_origin.r() }.at((0i32) as usize).get());
+    } else if (this.shadow_count.get() >= 3i32) {
+        this.shadow_count.set(0i32);
+        unsafe { this.shadow_pos.r() }.at((0i32) as usize).set(this.position.get());
+        {
+            let v_ = &unsafe { this.shadow_pos.r() }.at((0i32) as usize);
+            let n_ = (v_.get().y + this.gfx_off_y.get());
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        unsafe { this.shadow_rotation.r() }.at((0i32) as usize).set(this.full_rotation.get());
+        unsafe { this.shadow_origin.r() }.at((0i32) as usize).set(this.full_rotation_origin.get());
+    }
+}

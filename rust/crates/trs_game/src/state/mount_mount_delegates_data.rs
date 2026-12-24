@@ -7,3 +7,12 @@ pub struct Object {}
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
 }
+
+/// `Mount+MountDelegatesData..ctor` (Mount.cs:120).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<mount_mount_delegates_data::Object> {
+    let this_ = Ref::new(mount_mount_delegates_data::Object::default());
+    let this = &this_;
+
+    this_.clone()
+}
