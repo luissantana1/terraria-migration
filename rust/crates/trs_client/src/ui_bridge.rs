@@ -216,7 +216,10 @@ impl UiBridge {
         }
         let glyph = self.assets.find(GLYPH_KEY).unwrap_or(Tex { id: MISSING_TEXTURE, size: [0, 0] });
         // The English culture: the text does not break between most glyphs (`Language.ActiveCulture`, the 8b5 rule).
-        self.fonts = Some(TextFonts::new(entries, glyph, false));
+        let fonts = TextFonts::new(entries, glyph, false);
+        // The screens of the title menu build their texts from the set itself.
+        self.assets.set_fonts(fonts.clone());
+        self.fonts = Some(fonts);
     }
 
     /// Asks for each dynamic name the last frame missed, and admits the ones that have arrived with their real size.

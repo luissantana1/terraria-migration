@@ -1,10 +1,10 @@
 # Plan 74: step 15, world generation in Rust
 
 **Decision (user, 2026-12-23): port everything to Rust first, threads after.** Order: 15 (this plan), 13 (netcode), 15b (no C# left), 12 (scheduler and threads), 14 (mod loader).
-Each sub-step waits for the user's go. **15-0 to 15-8 are done (2026-12-24, status at the end); 15-9 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
+Each sub-step waits for the user's go. **15-0 to 15-9 are done (2026-12-24, status at the end): step 15 is closed.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
 
 **Goal** (`PLATFORM_ARCHITECTURE.md` §11): a faithful port. The same seed gives the same world, tile for tile. The pass list stays a list, so a mod can add, remove or move a pass.
-Saving the `.wld` stays in C# until 15b: the native generator fills the native tile grid and the host saves it.
+A new world's `.wld` is written by the native generator itself (15-9). Loading a world, and saving one that is being played, stay in C# until 15b.
 
 ## What there is to port
 
@@ -250,3 +250,23 @@ the numbers of dyes, the words on tombstones (kept as `Epitaph:N`; 15-9 turns th
 **Not covered by a comparison:** no small or large world of the matrix ever drew for a small animal (the medium ones were not counted), so that code is only read against the C# and unit-tested. Eight tombstone ghosts were rolled; vanilla has
 none in those finished worlds. About 40 calls still stop as "not ported": what needs a player or an open game (`Player.GetClosestRollLuck`, `Player.HasItem`, boots and staff bonuses), items in display furniture (`Item.stack`, `TEHatRack`,
 `TEDisplayDoll`), the placement hook of pylons. No world of the matrix reached one; the random calls of the gate's two probe worlds reach the first and the last.
+
+## 15-9 status (2026-12-24): done, step 15 closed
+
+**15-9a, the server.** `create.rs` makes a world from the choices of the menu (`run::Choices`), with the native pass list (`data/passes.txt` and its conditions), progress and a stop between passes; `wld.rs`
+writes the file (names and tombstone words in the server's language). Mods' passes go into the list by name (`List`; `worldgen_check --with-a-mod`: a pass that draws random numbers leaves the rest of the world as it was).
+The C# server starts the program `trs_worldgen` beside it (`csharp/common/PortDiag/WorldGenBridge.cs`, rewriter mode `worldgen-native`, 3 edits). `NATIVE_WORLDGEN=0` uses the old generator, `TRS_WORLDGEN=<path>`
+names another program; a missing or failing program falls back to the old generator. `tools/build-server.sh` copies the program into `runtime/`.
+
+**15-9b, the client.** `trs_client/src/new_world.rs`: Create makes the world on a thread in the client itself, with vanilla's progress screen and tips; Escape stops it and leaves no file; the world list then shows it as new.
+The seed box takes copied, special and secret seeds; the advanced screen's options follow vanilla's rules (zenith and its parts). Play of a world the host does not have open saves the character, ends the host and starts it with the picked
+world ("Loading world data:"); if that fails the list comes back. No link message, input or snapshot change. The title menu needs `TRS_MENU=1`, as before.
+Found and fixed on the way: the title menu's screens had no fonts (a click on Single Player ended the client), pictures and texts missing on the creation and list screens, the tips' shadow, and a host crash when a world
+says something at its first tick (`LinkedLocal.End`).
+
+**Checked.** World files byte for byte: all 67 seed worlds (`tools/worldgen-seeds.sh`); the real server, native against its own generator, with a plain, a copied and a text seed (`tools/worldgen-host-check.sh`). Gate `tools/worldgen-check.sh`: 12 worlds,
+0 differences. The client by scripted clicks (`tools/new-world-check.sh`): create, play, walk; its file equals vanilla's apart from ids, dates and the time each pass took (`tools/world-file-compare.py`). By hand scripts: Escape, a secret seed,
+a special seed through the advanced screen, the world that is already open, a damaged world. A small world takes about 7 seconds in the client. Workspace tests: 5,963 passed, 0 failed.
+
+**Open.** The linked host does not save the world when the game ends (since 10a), so what is built in a new world is lost; the creation of a character writes no file yet (10a). Visual gaps: the tips on "Loading world data:", its percentage,
+the sparkles of a newly entered secret seed. Not checked: medium and large worlds through the client's menu, languages other than English in the client.

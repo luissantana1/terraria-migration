@@ -526,6 +526,9 @@ internal static class LinkedLocal
 	internal static void End()
 	{
 		if (!Active) return;
+		// Main.DoUpdate updates the chat right after this: a width that changed since a line came in would unprepare the line (see AddChatLine).
+		// (A new world says something at its first tick, before the client's window size is known.)
+		if (Main.chatMonitor is Terraria.GameContent.UI.Chat.RemadeChatMonitor chat) _cmLastWidth?.SetValue(chat, Main.ChatLineWidthLimit);
 		Main.myPlayer = _savedMyPlayer;
 		Active = false;
 	}

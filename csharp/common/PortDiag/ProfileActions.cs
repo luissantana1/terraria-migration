@@ -80,6 +80,9 @@ internal static class ProfileActions
 	private static int FindWorldIndex(string path)
 	{
 		for (int i = 0; i < Main.WorldList.Count; i++) if (Main.WorldList[i].Path == path) return i;
+		// Plan 74, 15-9b: a world the client made since the list was read.
+		Main.LoadWorlds();
+		for (int i = 0; i < Main.WorldList.Count; i++) if (Main.WorldList[i].Path == path) return i;
 		return -1;
 	}
 

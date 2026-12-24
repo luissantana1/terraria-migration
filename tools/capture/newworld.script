@@ -1,0 +1,35 @@
+# Plan 74, 15-9b (tools/new-world-check.sh, 1280x720): Single Player, the character, New, Small, the copied seed 1.1.1.8.4156 (small, classic,
+# corruption, celebration), Create, Play, a walk to the right. The world is the one of ~/.cache/trs-worldgen-seeds/celebration.
+12 move 640 248
+22 mouse left down
+24 mouse left up
+60 move 348 310
+70 mouse left down
+72 mouse left up
+102 move 808 650
+112 mouse left down
+114 mouse left up
+146 move 475 321
+150 mouse left down
+152 mouse left up
+156 move 610 274
+160 mouse left down
+162 mouse left up
+186 text 1.1.1.8.4156
+190 key enter down
+192 key enter up
+220 grab choices
+222 move 770 534
+230 mouse left down
+232 mouse left up
+400 grab making
+700 grab list
+710 move 348 310
+720 mouse left down
+722 mouse left up
+740 grab loading
+1650 grab world
+1660 key d down
+1720 key d up
+1750 grab walk
+1760 end

@@ -85,6 +85,42 @@ fn env_flag(name: &str, default: bool) -> bool {
     env(name).map_or(default, |v| v != "0")
 }
 
+/// The live world of a linked host and its view (one priming tick sizes it).
+fn open_live_view(s: &mut SimLink<trs_client::host_link::HostLink>) -> Result<(WorldView, trs_client::tile_feed::TileFeed), Box<dyn std::error::Error>> {
+    let (w, mut feed) = trs_client::tile_feed::open_live_world(s)?;
+    eprintln!("[client] live world {}x{} from the host link (tile feed)", w.width, w.height);
+    let mut v = WorldView::new(w, 1);
+    // The live world is framed chunk by chunk as the feed writes (item 5 of the visual follow-up), from the priming answer on.
+    v.frame_regions(&feed.take_frame_regions());
+    let spawn = v.world.spawn;
+    v.look_at_tile(spawn.0, spawn.1);
+    if let Some(t) = env("TRS_TIME").and_then(|t| t.split_once(':').and_then(|(h, m)| Some(h.parse::<f64>().ok()? + m.parse::<f64>().ok()? / 60.0))) {
+        v.set_clock(t);
+    }
+    if !env_flag("TRS_LIGHTING", true) {
+        v.lighting = None;
+    }
+    v.zoom_by(env("TRS_WORLD_ZOOM").and_then(|z| z.parse::<f32>().ok()).unwrap_or(1.0) - 1.0);
+    // Plan 72, 10a.11 follow-up 7d: after the priming full request, the view's chunks come as delta requests (the host answers only
+    // the chunks that changed since it last sent them). `TRS_TILE_DELTA=0` keeps the full request every frame (the comparison switch).
+    s.set_tile_delta(env("TRS_TILE_DELTA").as_deref() != Some("0"));
+    Ok((v, feed))
+}
+
+/// The host writes the character's file before it is stopped (it runs the action at its next tick, so two ticks go out).
+fn save_character(s: &mut SimLink<trs_client::host_link::HostLink>) {
+    // In lock-step again, so that the two ticks are the ones after the request.
+    if let Err(e) = s.stop_clock() {
+        eprintln!("[client] stopping the tick clock: {e}");
+    }
+    s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);
+    for _ in 0..2 {
+        if s.tick_with(None).is_err() {
+            break;
+        }
+    }
+}
+
 fn main() {
     match run() {
         Ok((stats, load)) => {
@@ -225,6 +261,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     // Plan 72, 10a.4 side block: a linked client defaults the plan 69 layer switches on (switches.rs); the file path keeps them off.
     trs_client::switches::set_linked(sim.is_some());
+    // Plan 74, 15-9b: the world the host has open; a Play of another one starts the host again with it.
+    let host_cmd = env(trs_client::host_link::ENV_HOST_CMD).filter(|_| sim.is_some()).unwrap_or_default();
+    let mut hosted = trs_client::host_link::cmd_value(&host_cmd, "-world").map(String::from);
+    let mut opening: Option<(std::thread::JoinHandle<Result<trs_client::host_link::HostLink, String>>, String)> = None;
     let mut world = match env("TRS_WORLD") {
         // Plan 72, 10a.4: with a host link the tiles come from the link (the tile feed below), not from the file.
         Some(path) if sim.is_some() => {
@@ -255,27 +295,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut tile_feed: Option<trs_client::tile_feed::TileFeed> = None;
     let mut reveal_ready_frames: u32 = 0;
     if let (None, Some(s)) = (&world, sim.as_mut()) {
-        let (w, mut feed) = trs_client::tile_feed::open_live_world(s)?;
-        eprintln!("[client] live world {}x{} from the host link (tile feed)", w.width, w.height);
-        let mut v = WorldView::new(w, 1);
-        // The live world is framed chunk by chunk as the feed writes (item 5 of the visual follow-up), from the priming answer on.
-        v.frame_regions(&feed.take_frame_regions());
-        let spawn = v.world.spawn;
-        v.look_at_tile(spawn.0, spawn.1);
-        if let Some(t) = env("TRS_TIME").and_then(|t| t.split_once(':').and_then(|(h, m)| Some(h.parse::<f64>().ok()? + m.parse::<f64>().ok()? / 60.0))) {
-            v.set_clock(t);
-        }
-        if !env_flag("TRS_LIGHTING", true) {
-            v.lighting = None;
-        }
-        v.zoom_by(env("TRS_WORLD_ZOOM").and_then(|z| z.parse::<f32>().ok()).unwrap_or(1.0) - 1.0);
+        let (v, feed) = open_live_view(s)?;
         world = Some(v);
         tile_feed = Some(feed);
-        // Plan 72, 10a.11 follow-up 7d: after the priming full request, the view's chunks come as delta requests (the host answers only
-        // the chunks that changed since it last sent them). `TRS_TILE_DELTA=0` keeps the full request every frame (the comparison switch).
-        if let Some(s) = sim.as_mut() {
-            s.set_tile_delta(env("TRS_TILE_DELTA").as_deref() != Some("0"));
-        }
     }
     let mut effects = match &world {
         Some(v) => Effects::from_env().map(|mut fx| {
@@ -411,7 +433,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut ui_batch = trs_render::ui::UiBatch::new();
     // Plan 72, 10a.8a (TRS_MENU=1): the title menu runs before the world (menu_client.rs). `TRS_MENU_SEED` seeds its stream.
     let menu_on = env_flag("TRS_MENU", false);
-    let mut menu = trs_client::menu_client::MenuClient::new(env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or(1));
+    let mut menu = trs_client::menu_client::MenuClient::new(env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or_else(|| if grab_mode { 1 } else { trs_client::new_world::Moment::now().random }));
+    menu.worlds_folder = trs_client::host_link::cmd_value(&host_cmd, "-savedirectory").map(|d| std::path::Path::new(d).join("Worlds"));
     // Plan 72, 10a.12 close-out 2d: the controls profiles come from `input profiles.json` next to the config (TRS_INPUT_PROFILES, else
     // TRS_SAVE_DIR, else the folder of TRS_CONFIG); none of them set: the presets, nothing read or written.
     if let Some(dir) = env("TRS_INPUT_PROFILES").filter(|d| !d.is_empty()).or_else(|| trs_client::input_harness::profiles_dir_from(std::env::var_os("TRS_SAVE_DIR"), std::env::var_os("TRS_CONFIG"))) {
@@ -1596,6 +1619,67 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             } else {
                 menu.host_actions.clear();
+            }
+            // Plan 74, 15-9b: Play of a world the host does not have open. The host ends (its character saved first), a new one opens the world
+            // on a thread while the menu shows the status text, and then everything that belongs to a world starts anew.
+            if let Some(path) = menu.wait_for_world(hosted.as_deref()) {
+                if let Some(mut s) = sim.take() {
+                    save_character(&mut s);
+                }
+                (world, tile_feed, effects, hosted) = (None, None, None, None);
+                let port = frame::port_from_env(env(trs_client::host_link::ENV_HOST_PORT).as_deref(), Some(&host_cmd))?.unwrap_or(frame::DEFAULT_HOST_PORT);
+                let p = path.clone();
+                eprintln!("[client] the host opens {path}");
+                opening = Some((std::thread::spawn(move || trs_client::host_link::HostLink::spawn_world(port, &p)), path));
+            }
+            if opening.as_ref().is_some_and(|(t, _)| t.is_finished()) {
+                let (thread, path) = opening.take().expect("just seen");
+                let opened = thread.join().unwrap_or_else(|_| Err("the thread ended".into())).and_then(|link| {
+                    let mut s = SimLink::paced(link, if pace_probe.is_some() { 0 } else { frame::link_fps_from_env() });
+                    s.set_smooth(smooth && tick_clock);
+                    if let Some(id) = menu.selected_character() {
+                        s.queue_profile(trs_client::profile_actions::ProfileAction::SelectCharacter(id));
+                    }
+                    open_live_view(&mut s).map(|(v, feed)| (s, v, feed)).map_err(|e| e.to_string())
+                });
+                menu.world_opened(opened.is_ok());
+                match opened {
+                    Err(e) => eprintln!("[client] {path} did not open: {e}"),
+                    Ok((s, v, feed)) => {
+                        effects = Effects::from_env().map(|mut fx| {
+                            fx.load_world(&v.world);
+                            fx
+                        });
+                        bg = Background::from_env();
+                        if let Some(b) = bg.as_mut() {
+                            b.lock_step = true;
+                            b.set_world(&v.world);
+                        }
+                        (sim, world, tile_feed, hosted) = (Some(s), Some(v), Some(feed), Some(path));
+                        (npcs, projs, players) = (Npcs::from_env(), Projs::from_env(), PlayerLayer::from_env());
+                        entity_lights = trs_client::lights::EntityLights::from_env();
+                        scene_driver = trs_client::audio_scene::SceneDriver::new();
+                        lightning_state = trs_client::lightning::Lightning::new();
+                        (reveal_ready_frames, scene_last_pos, black_fade_in, dead_at) = (0, None, 0, None);
+                        (map_client, hover_state) = (None, Default::default());
+                        bestiary = Default::default();
+                        creative = Default::default();
+                        emote = Default::default();
+                        inventory = Default::default();
+                        (mouse_hover, hover_item, hover_notes) = (None, None, None);
+                        (item_popups, combat_texts) = (Default::default(), Default::default());
+                        achievement_popups = trs_ui::in_game_popups::InGameNotifications::new();
+                        (hair_client, dresser_client) = (Default::default(), Default::default());
+                        hud = trs_client::hud::HudState::new();
+                        inv_state = trs_client::inventory_layer::InventoryState::new();
+                        inv_route = trs_client::route_live::LiveRoute::new();
+                        chat = trs_client::chat_frame::ChatFrame::new();
+                        (town_client, town_tick, interact_cache) = (Default::default(), None, Default::default());
+                        client_actions.clear();
+                        (hotbar_prev_key, hotbar_sent, last_aim, csv_prev_tick) = (None, None, Default::default(), None);
+                        autosave_last = Instant::now();
+                    }
+                }
             }
             last_frame = Some(Instant::now());
             limiter.wait();
@@ -3039,16 +3123,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     // Plan 72, 10a.12: the character is saved on exit (the host runs the action at its next tick, so two ticks go out).
     if let Some(s) = &mut sim {
-        // In lock-step again, so that the two ticks are the ones after the request.
-        if let Err(e) = s.stop_clock() {
-            eprintln!("[client] stopping the tick clock: {e}");
-        }
-        s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);
-        for _ in 0..2 {
-            if s.tick_with(None).is_err() {
-                break;
-            }
-        }
+        save_character(s);
     }
     eprintln!("[client] layers: {layer_frames} frames, {layer_visits} layer visits ({} layers, {} wired)", layers.table().layers().len(), layers.wired_count());
     if ui_bridge_on {

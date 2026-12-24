@@ -1687,6 +1687,19 @@ pub fn guard_scratch(cmd: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The value after `flag` in a host command.
+pub fn cmd_value<'a>(cmd: &'a str, flag: &str) -> Option<&'a str> {
+    cmd.split_whitespace().skip_while(|w| *w != flag).nth(1)
+}
+
+/// The host command's words with `world` as its `-world`.
+fn with_world(cmd: &str, world: &str) -> Result<Vec<String>, String> {
+    let mut words: Vec<String> = cmd.split_whitespace().map(String::from).collect();
+    let at = words.iter().position(|w| w == "-world").filter(|i| i + 1 < words.len()).ok_or(format!("{ENV_HOST_CMD} names no -world"))?;
+    words[at + 1] = world.to_string();
+    Ok(words)
+}
+
 /// A running host and its connection. Dropping it kills the host by its PID (the child handle; never by name).
 pub struct HostLink {
     child: Child,
@@ -1735,12 +1748,23 @@ impl HostLink {
         Self::spawn_with(&cmd, port)
     }
 
+    /// Plan 74, 15-9b: starts the host of `TRS_HOST_CMD` with another world.
+    pub fn spawn_world(port: u16, world: &str) -> Result<Self, String> {
+        let cmd = std::env::var(ENV_HOST_CMD).map_err(|_| format!("{ENV_HOST_CMD} is not set (the host command, on a scratch copy)"))?;
+        guard_scratch(world)?;
+        guard_scratch(&cmd)?;
+        Self::spawn_args(with_world(&cmd, world)?.into_iter(), port)
+    }
+
     /// Starts `cmd` (program and arguments, split on whitespace) on `port`, then connects.
     pub fn spawn_with(cmd: &str, port: u16) -> Result<Self, String> {
         guard_scratch(cmd)?;
-        let mut parts = cmd.split_whitespace();
+        Self::spawn_args(cmd.split_whitespace().map(String::from), port)
+    }
+
+    fn spawn_args(mut parts: impl Iterator<Item = String>, port: u16) -> Result<Self, String> {
         let program = parts.next().ok_or_else(|| format!("{ENV_HOST_CMD} is empty"))?;
-        let mut child = Command::new(program)
+        let mut child = Command::new(&program)
             .args(parts)
             .env(ENV_HOST_PORT, port.to_string())
             .env("SIM_INTERFACE", "1")
@@ -1925,6 +1949,15 @@ fn connect(port: u16, child: &mut Child) -> Result<TcpStream, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Plan 74, 15-9b: another world for the same host command.
+    #[test]
+    fn the_host_command_takes_another_world() {
+        let cmd = "/usr/bin/env A=1 host -world /s/Worlds/a.wld -savedirectory /s -port 7";
+        assert_eq!((cmd_value(cmd, "-savedirectory"), cmd_value(cmd, "-nothing")), (Some("/s"), None));
+        assert_eq!(with_world(cmd, "/s/Worlds/b c.wld").unwrap().join("|"), "/usr/bin/env|A=1|host|-world|/s/Worlds/b c.wld|-savedirectory|/s|-port|7");
+        assert!(with_world("host -port 7", "b").is_err() && with_world("host -world", "b").is_err());
+    }
 
     #[test]
     fn the_aim_frame_round_trips_and_is_20_bytes_of_kind_0x90() {

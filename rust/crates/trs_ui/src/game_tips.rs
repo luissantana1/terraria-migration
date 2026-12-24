@@ -20,7 +20,7 @@
 
 use trs_render::ui::{UiBatch, UiError};
 
-use crate::textdraw::{draw_colored_string_shadow, FontId, TextFonts};
+use crate::textdraw::{draw_with_shadow, FontId, TextFonts, TextInput};
 
 /// `GameTip.DURATION`: the life of one tip, in seconds.
 pub const DURATION: f32 = 11.5;
@@ -330,7 +330,8 @@ impl GameTipsDisplay {
 pub fn draw_tips(batch: &mut UiBatch, fonts: &TextFonts, draws: &[TipDraw]) -> Result<(), UiError> {
     for d in draws {
         let units: Vec<u16> = d.text.encode_utf16().collect();
-        draw_colored_string_shadow(batch, fonts, FontId::MouseText, &units, d.position, d.color, 0.0, [0.0, 0.0], [d.scale, d.scale], -1.0, 2.0)?;
+        // A tip with a blocked tag draws nothing, as elsewhere.
+        let _ = draw_with_shadow(batch, fonts, FontId::MouseText, &units, d.position, d.color, 0.0, [0.0, 0.0], [d.scale, d.scale], -1.0, 2.0, &TextInput::default())?;
     }
     Ok(())
 }

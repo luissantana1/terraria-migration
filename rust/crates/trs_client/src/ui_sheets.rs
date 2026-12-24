@@ -7,7 +7,51 @@
 /// Plan 72, 10a.9 decision 7 (2026-12-19): sheets the bridge settles with the static ones, but that no trs_ui literal names
 /// (so the generated `UI_SHEETS` list and its source check stay as they are). `Images/Extra_48` is the emote wheel's sheet (the
 /// emote menu's button frames are sized by it; `trs_ui::emote_menu`, `effects.rs` EMOTE_SHEET).
-pub const BRIDGE_EXTRA_SHEETS: [&str; 1] = ["Images/Extra_48"];
+/// Plan 74, 15-9b: the world creation preview, the seed icons and the world icons too; those screens take the size of a sheet when they are built.
+pub const BRIDGE_EXTRA_SHEETS: [&str; 42] = [
+    "Images/Extra_48",
+    "Images/UI/IconCorruptionAnniversary",
+    "Images/UI/IconCorruptionDontStarve",
+    "Images/UI/IconCorruptionNotTheBees",
+    "Images/UI/IconCrimsonAnniversary",
+    "Images/UI/IconCrimsonDontStarve",
+    "Images/UI/IconCrimsonFTW",
+    "Images/UI/IconCrimsonNotTheBees",
+    "Images/UI/IconCrimsonRemix",
+    "Images/UI/IconCrimsonTraps",
+    "Images/UI/IconHallowCorruptionAnniversary",
+    "Images/UI/IconHallowCorruptionDontStarve",
+    "Images/UI/IconHallowCorruptionNotTheBees",
+    "Images/UI/IconHallowCorruptionRemix",
+    "Images/UI/IconHallowCrimsonAnniversary",
+    "Images/UI/IconHallowCrimsonDontStarve",
+    "Images/UI/IconHallowCrimsonNotTheBees",
+    "Images/UI/IconHallowCrimsonTraps",
+    "Images/UI/WorldCreation/PreviewBorder",
+    "Images/UI/WorldCreation/PreviewDifficultyCreative2",
+    "Images/UI/WorldCreation/PreviewDifficultyExpert1",
+    "Images/UI/WorldCreation/PreviewDifficultyExpert2",
+    "Images/UI/WorldCreation/PreviewDifficultyMaster1",
+    "Images/UI/WorldCreation/PreviewDifficultyMaster2",
+    "Images/UI/WorldCreation/PreviewDifficultyNormal1",
+    "Images/UI/WorldCreation/PreviewDifficultyNormal2",
+    "Images/UI/WorldCreation/PreviewEvilCorruption",
+    "Images/UI/WorldCreation/PreviewEvilCrimson",
+    "Images/UI/WorldCreation/PreviewEvilRandom",
+    "Images/UI/WorldCreation/PreviewSizeLarge",
+    "Images/UI/WorldCreation/PreviewSizeMedium",
+    "Images/UI/WorldCreation/PreviewSizeSmall",
+    "Images/UI/WorldCreation/Seed_Celebration",
+    "Images/UI/WorldCreation/Seed_Drunk",
+    "Images/UI/WorldCreation/Seed_Everything",
+    "Images/UI/WorldCreation/Seed_ForTheWorthy",
+    "Images/UI/WorldCreation/Seed_NoTraps",
+    "Images/UI/WorldCreation/Seed_Normal",
+    "Images/UI/WorldCreation/Seed_NotTheBees",
+    "Images/UI/WorldCreation/Seed_Remix",
+    "Images/UI/WorldCreation/Seed_Skyblock",
+    "Images/UI/WorldCreation/Seed_TheConstant",
+];
 
 /// Every static sheet the bridge settles: [`UI_SHEETS`] then [`BRIDGE_EXTRA_SHEETS`].
 pub fn static_sheet_keys() -> impl Iterator<Item = &'static str> {
