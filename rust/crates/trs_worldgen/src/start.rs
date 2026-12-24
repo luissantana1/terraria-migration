@@ -63,7 +63,7 @@ pub fn write_base(s: &State) -> Vec<u8> {
             continue;
         }
         objects.insert(id, s.object_bytes(id));
-        match s.object(id) {
+        match &*s.object(id) {
             Object::Class(_, f) => f.iter().for_each(|(_, v)| ids(v, &mut todo)),
             Object::Array(_, l) | Object::List(l) | Object::Set(l) | Object::Queue(l) => l.iter().for_each(|v| ids(v, &mut todo)),
             Object::Map(l) => l.iter().for_each(|(k, v)| {

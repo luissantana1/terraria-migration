@@ -5,6 +5,7 @@ pub mod check;
 pub mod dump;
 pub mod generated;
 pub mod given;
+pub mod items;
 pub mod probe;
 pub mod progress;
 pub mod rt;

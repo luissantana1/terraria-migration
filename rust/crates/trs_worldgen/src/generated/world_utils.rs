@@ -13,6 +13,16 @@ pub fn clear_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: b
     }
 }
 
+/// `WorldBuilding.WorldUtils.Find` (WorldUtils.cs:45).
+#[inline]
+pub fn find<'a>(g: &'a Gen, mut origin: Point, mut search: Ref<gen_search::Object>, result: &mut Point) -> bool {
+    (*result) = gen_search::v_find(g, &search, origin);
+    if Point::op_equality((*result), g.gen_search.not_found.get()) {
+        return false;
+    }
+    return true;
+}
+
 /// `WorldBuilding.WorldUtils.Gen` (WorldUtils.cs:40).
 #[inline]
 pub fn gen_point_gen_shape_action_pair<'a>(g: &'a Gen, mut origin: Point, mut pair: gen_shape_action_pair::Struct) -> bool {

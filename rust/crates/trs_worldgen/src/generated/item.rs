@@ -4,80 +4,474 @@ use super::*;
 /// `Terraria.Item`: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
+    pub accessory: Var<bool>,
+    pub alpha: Var<i32>,
     pub ammo: Var<i32>,
+    pub armor_penetration: Var<i32>,
+    pub auto_reuse: Var<bool>,
+    pub axe: Var<i32>,
     pub back_slot: Var<i8>,
+    pub bait: Var<i32>,
     pub balloon_slot: Var<i8>,
     pub beard_slot: Var<i8>,
     pub body_slot: Var<i32>,
+    pub bonus_tag_damage: Var<i32>,
+    pub buff_time: Var<i32>,
+    pub buff_type: Var<i32>,
+    pub buy: Var<bool>,
+    pub buy_once: Var<bool>,
+    pub cart_track: Var<bool>,
+    pub channel: Var<bool>,
+    pub chlorophyte_extractinator_consumable: Var<bool>,
+    pub consumable: Var<bool>,
     pub create_tile: Var<i32>,
     pub create_wall: Var<i32>,
+    pub crit: Var<i32>,
+    pub damage: Var<i32>,
+    pub dd2_summon: Var<bool>,
+    pub defense: Var<i32>,
     pub dungeon_price: Var<i32>,
+    pub dye: Var<u8>,
     pub eclipse_mothron_price: Var<i32>,
     pub eclipse_post_plantera_price: Var<i32>,
     pub eclipse_price: Var<i32>,
+    pub expert: Var<bool>,
+    pub expert_only: Var<bool>,
     pub face_slot: Var<i8>,
+    pub favorited: Var<bool>,
+    pub fishing_pole: Var<i32>,
+    pub flame: Var<bool>,
     pub front_slot: Var<i8>,
+    pub glow_mask: Var<i16>,
     pub hair_dye: Var<i16>,
+    pub hammer: Var<i32>,
     pub hand_off_slot: Var<i8>,
     pub hand_on_slot: Var<i8>,
+    pub has_vanity_effects: Var<bool>,
     pub head_slot: Var<i32>,
+    pub heal_life: Var<i32>,
+    pub heal_mana: Var<i32>,
+    pub height: Var<i32>,
     pub hell_price: Var<i32>,
+    pub hold_style: Var<i32>,
+    pub is_a_shop_item: Var<bool>,
+    pub knock_back: Var<f32>,
     pub leg_slot: Var<i32>,
+    pub life_regen: Var<i32>,
+    pub magic: Var<bool>,
+    pub make_npc: Var<i16>,
+    pub mana: Var<i32>,
+    pub mana_increase: Var<i32>,
+    pub material: Var<bool>,
+    pub max_stack: Var<i32>,
+    pub mech: Var<bool>,
+    pub melee: Var<bool>,
     pub mount_type: Var<i32>,
     pub neck_slot: Var<i8>,
+    pub new_and_shiny: Var<bool>,
+    pub no_melee: Var<bool>,
+    pub no_use_graphic: Var<bool>,
+    pub no_wet: Var<bool>,
+    pub not_ammo: Var<bool>,
+    pub paint: Var<u8>,
+    pub paint_coating: Var<u8>,
+    pub pick: Var<i32>,
+    pub place_style: Var<i32>,
+    pub potion: Var<bool>,
+    pub prefix: Var<u8>,
     pub queen_bee_price: Var<i32>,
+    pub quest_item: Var<bool>,
+    pub ranged: Var<bool>,
+    pub rare: Var<i32>,
+    pub reuse_delay: Var<i32>,
     pub scale: Var<f32>,
+    pub sentry: Var<bool>,
     pub shadow_orb_price: Var<i32>,
     pub shield_slot: Var<i8>,
     pub shoe_slot: Var<i8>,
+    pub shoot: Var<i32>,
+    pub shoot_speed: Var<f32>,
+    pub shoots_every_use: Var<bool>,
     pub shop_special_currency: Var<i32>,
+    pub social: Var<bool>,
     pub stack: Var<i32>,
+    pub string_color: Var<i32>,
+    pub summon: Var<bool>,
+    pub tile_boost: Var<i32>,
     pub tile_wand: Var<i32>,
     pub tooltip_context: Var<i32>,
     pub tooltip_slot: Var<i32>,
     pub type_: Var<i32>,
+    pub unique_stack: Var<bool>,
     pub use_ammo: Var<i32>,
+    pub use_animation: Var<i32>,
+    pub use_sound_pitch: Var<f32>,
+    pub use_style: Var<i32>,
+    pub use_time: Var<i32>,
+    pub use_turn: Var<bool>,
+    pub value: Var<i32>,
+    pub vanity: Var<bool>,
+    pub voice_slot: Var<i8>,
     pub waist_slot: Var<i8>,
+    pub width: Var<i32>,
     pub wing_slot: Var<i8>,
+    pub worn_armor: Var<bool>,
 }
 impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("accessory", &self.accessory);
+        f("alpha", &self.alpha);
         f("ammo", &self.ammo);
+        f("armorPenetration", &self.armor_penetration);
+        f("autoReuse", &self.auto_reuse);
+        f("axe", &self.axe);
         f("backSlot", &self.back_slot);
+        f("bait", &self.bait);
         f("balloonSlot", &self.balloon_slot);
         f("beardSlot", &self.beard_slot);
         f("bodySlot", &self.body_slot);
+        f("bonusTagDamage", &self.bonus_tag_damage);
+        f("buffTime", &self.buff_time);
+        f("buffType", &self.buff_type);
+        f("buy", &self.buy);
+        f("buyOnce", &self.buy_once);
+        f("cartTrack", &self.cart_track);
+        f("channel", &self.channel);
+        f("chlorophyteExtractinatorConsumable", &self.chlorophyte_extractinator_consumable);
+        f("consumable", &self.consumable);
         f("createTile", &self.create_tile);
         f("createWall", &self.create_wall);
+        f("crit", &self.crit);
+        f("damage", &self.damage);
+        f("DD2Summon", &self.dd2_summon);
+        f("defense", &self.defense);
         f("dungeonPrice", &self.dungeon_price);
+        f("dye", &self.dye);
         f("eclipseMothronPrice", &self.eclipse_mothron_price);
         f("eclipsePostPlanteraPrice", &self.eclipse_post_plantera_price);
         f("eclipsePrice", &self.eclipse_price);
+        f("expert", &self.expert);
+        f("expertOnly", &self.expert_only);
         f("faceSlot", &self.face_slot);
+        f("favorited", &self.favorited);
+        f("fishingPole", &self.fishing_pole);
+        f("flame", &self.flame);
         f("frontSlot", &self.front_slot);
+        f("glowMask", &self.glow_mask);
         f("hairDye", &self.hair_dye);
+        f("hammer", &self.hammer);
         f("handOffSlot", &self.hand_off_slot);
         f("handOnSlot", &self.hand_on_slot);
+        f("hasVanityEffects", &self.has_vanity_effects);
         f("headSlot", &self.head_slot);
+        f("healLife", &self.heal_life);
+        f("healMana", &self.heal_mana);
+        f("height", &self.height);
         f("hellPrice", &self.hell_price);
+        f("holdStyle", &self.hold_style);
+        f("isAShopItem", &self.is_a_shop_item);
+        f("knockBack", &self.knock_back);
         f("legSlot", &self.leg_slot);
+        f("lifeRegen", &self.life_regen);
+        f("magic", &self.magic);
+        f("makeNPC", &self.make_npc);
+        f("mana", &self.mana);
+        f("manaIncrease", &self.mana_increase);
+        f("material", &self.material);
+        f("maxStack", &self.max_stack);
+        f("mech", &self.mech);
+        f("melee", &self.melee);
         f("mountType", &self.mount_type);
         f("neckSlot", &self.neck_slot);
+        f("newAndShiny", &self.new_and_shiny);
+        f("noMelee", &self.no_melee);
+        f("noUseGraphic", &self.no_use_graphic);
+        f("noWet", &self.no_wet);
+        f("notAmmo", &self.not_ammo);
+        f("paint", &self.paint);
+        f("paintCoating", &self.paint_coating);
+        f("pick", &self.pick);
+        f("placeStyle", &self.place_style);
+        f("potion", &self.potion);
+        f("prefix", &self.prefix);
         f("queenBeePrice", &self.queen_bee_price);
+        f("questItem", &self.quest_item);
+        f("ranged", &self.ranged);
+        f("rare", &self.rare);
+        f("reuseDelay", &self.reuse_delay);
         f("scale", &self.scale);
+        f("sentry", &self.sentry);
         f("shadowOrbPrice", &self.shadow_orb_price);
         f("shieldSlot", &self.shield_slot);
         f("shoeSlot", &self.shoe_slot);
+        f("shoot", &self.shoot);
+        f("shootSpeed", &self.shoot_speed);
+        f("shootsEveryUse", &self.shoots_every_use);
         f("shopSpecialCurrency", &self.shop_special_currency);
+        f("social", &self.social);
         f("stack", &self.stack);
+        f("stringColor", &self.string_color);
+        f("summon", &self.summon);
+        f("tileBoost", &self.tile_boost);
         f("tileWand", &self.tile_wand);
         f("tooltipContext", &self.tooltip_context);
         f("tooltipSlot", &self.tooltip_slot);
         f("type", &self.type_);
+        f("uniqueStack", &self.unique_stack);
         f("useAmmo", &self.use_ammo);
+        f("useAnimation", &self.use_animation);
+        f("useSoundPitch", &self.use_sound_pitch);
+        f("useStyle", &self.use_style);
+        f("useTime", &self.use_time);
+        f("useTurn", &self.use_turn);
+        f("value", &self.value);
+        f("vanity", &self.vanity);
+        f("voiceSlot", &self.voice_slot);
         f("waistSlot", &self.waist_slot);
+        f("width", &self.width);
         f("wingSlot", &self.wing_slot);
+        f("wornArmor", &self.worn_armor);
     }
+}
+
+impl Object {
+    pub fn record(&self) -> terraria_rs::item_record::ItemRecord {
+        let mut r = terraria_rs::item_record::ItemRecord::default();
+        r.accessory = self.accessory.get() as u8;
+        r.alpha = self.alpha.get();
+        r.ammo = self.ammo.get();
+        r.armor_penetration = self.armor_penetration.get();
+        r.auto_reuse = self.auto_reuse.get() as u8;
+        r.axe = self.axe.get();
+        r.back_slot = self.back_slot.get();
+        r.bait = self.bait.get();
+        r.balloon_slot = self.balloon_slot.get();
+        r.beard_slot = self.beard_slot.get();
+        r.body_slot = self.body_slot.get();
+        r.bonus_tag_damage = self.bonus_tag_damage.get();
+        r.buff_time = self.buff_time.get();
+        r.buff_type = self.buff_type.get();
+        r.buy = self.buy.get() as u8;
+        r.buy_once = self.buy_once.get() as u8;
+        r.cart_track = self.cart_track.get() as u8;
+        r.channel = self.channel.get() as u8;
+        r.chlorophyte_extractinator_consumable = self.chlorophyte_extractinator_consumable.get() as u8;
+        r.consumable = self.consumable.get() as u8;
+        r.create_tile = self.create_tile.get();
+        r.create_wall = self.create_wall.get();
+        r.crit = self.crit.get();
+        r.damage = self.damage.get();
+        r.dd2_summon = self.dd2_summon.get() as u8;
+        r.defense = self.defense.get();
+        r.dye = self.dye.get();
+        r.expert = self.expert.get() as u8;
+        r.expert_only = self.expert_only.get() as u8;
+        r.face_slot = self.face_slot.get();
+        r.favorited = self.favorited.get() as u8;
+        r.fishing_pole = self.fishing_pole.get();
+        r.flame = self.flame.get() as u8;
+        r.front_slot = self.front_slot.get();
+        r.glow_mask = self.glow_mask.get();
+        r.hair_dye = self.hair_dye.get();
+        r.hammer = self.hammer.get();
+        r.hand_off_slot = self.hand_off_slot.get();
+        r.hand_on_slot = self.hand_on_slot.get();
+        r.has_vanity_effects = self.has_vanity_effects.get() as u8;
+        r.head_slot = self.head_slot.get();
+        r.heal_life = self.heal_life.get();
+        r.heal_mana = self.heal_mana.get();
+        r.height = self.height.get();
+        r.hold_style = self.hold_style.get();
+        r.is_a_shop_item = self.is_a_shop_item.get() as u8;
+        r.knock_back = self.knock_back.get();
+        r.leg_slot = self.leg_slot.get();
+        r.life_regen = self.life_regen.get();
+        r.magic = self.magic.get() as u8;
+        r.make_npc = self.make_npc.get();
+        r.mana = self.mana.get();
+        r.mana_increase = self.mana_increase.get();
+        r.material = self.material.get() as u8;
+        r.max_stack = self.max_stack.get();
+        r.mech = self.mech.get() as u8;
+        r.melee = self.melee.get() as u8;
+        r.mount_type = self.mount_type.get();
+        r.neck_slot = self.neck_slot.get();
+        r.new_and_shiny = self.new_and_shiny.get() as u8;
+        r.no_melee = self.no_melee.get() as u8;
+        r.no_use_graphic = self.no_use_graphic.get() as u8;
+        r.no_wet = self.no_wet.get() as u8;
+        r.not_ammo = self.not_ammo.get() as u8;
+        r.paint = self.paint.get();
+        r.paint_coating = self.paint_coating.get();
+        r.pick = self.pick.get();
+        r.place_style = self.place_style.get();
+        r.potion = self.potion.get() as u8;
+        r.prefix = self.prefix.get();
+        r.quest_item = self.quest_item.get() as u8;
+        r.ranged = self.ranged.get() as u8;
+        r.rare = self.rare.get();
+        r.reuse_delay = self.reuse_delay.get();
+        r.scale = self.scale.get();
+        r.sentry = self.sentry.get() as u8;
+        r.shield_slot = self.shield_slot.get();
+        r.shoe_slot = self.shoe_slot.get();
+        r.shoot = self.shoot.get();
+        r.shoot_speed = self.shoot_speed.get();
+        r.shoots_every_use = self.shoots_every_use.get() as u8;
+        r.shop_special_currency = self.shop_special_currency.get();
+        r.social = self.social.get() as u8;
+        r.stack = self.stack.get();
+        r.string_color = self.string_color.get();
+        r.summon = self.summon.get() as u8;
+        r.tile_boost = self.tile_boost.get();
+        r.tile_wand = self.tile_wand.get();
+        r.tooltip_context = self.tooltip_context.get();
+        r.tooltip_slot = self.tooltip_slot.get();
+        r.type_ = self.type_.get();
+        r.unique_stack = self.unique_stack.get() as u8;
+        r.use_ammo = self.use_ammo.get();
+        r.use_animation = self.use_animation.get();
+        r.use_sound_pitch = self.use_sound_pitch.get();
+        r.use_style = self.use_style.get();
+        r.use_time = self.use_time.get();
+        r.use_turn = self.use_turn.get() as u8;
+        r.value = self.value.get();
+        r.vanity = self.vanity.get() as u8;
+        r.voice_slot = self.voice_slot.get();
+        r.waist_slot = self.waist_slot.get();
+        r.width = self.width.get();
+        r.wing_slot = self.wing_slot.get();
+        r.worn_armor = self.worn_armor.get() as u8;
+        r
+    }
+    pub fn set_record(&self, r: &terraria_rs::item_record::ItemRecord) {
+        self.accessory.set(r.accessory != 0);
+        self.alpha.set(r.alpha);
+        self.ammo.set(r.ammo);
+        self.armor_penetration.set(r.armor_penetration);
+        self.auto_reuse.set(r.auto_reuse != 0);
+        self.axe.set(r.axe);
+        self.back_slot.set(r.back_slot);
+        self.bait.set(r.bait);
+        self.balloon_slot.set(r.balloon_slot);
+        self.beard_slot.set(r.beard_slot);
+        self.body_slot.set(r.body_slot);
+        self.bonus_tag_damage.set(r.bonus_tag_damage);
+        self.buff_time.set(r.buff_time);
+        self.buff_type.set(r.buff_type);
+        self.buy.set(r.buy != 0);
+        self.buy_once.set(r.buy_once != 0);
+        self.cart_track.set(r.cart_track != 0);
+        self.channel.set(r.channel != 0);
+        self.chlorophyte_extractinator_consumable.set(r.chlorophyte_extractinator_consumable != 0);
+        self.consumable.set(r.consumable != 0);
+        self.create_tile.set(r.create_tile);
+        self.create_wall.set(r.create_wall);
+        self.crit.set(r.crit);
+        self.damage.set(r.damage);
+        self.dd2_summon.set(r.dd2_summon != 0);
+        self.defense.set(r.defense);
+        self.dye.set(r.dye);
+        self.expert.set(r.expert != 0);
+        self.expert_only.set(r.expert_only != 0);
+        self.face_slot.set(r.face_slot);
+        self.favorited.set(r.favorited != 0);
+        self.fishing_pole.set(r.fishing_pole);
+        self.flame.set(r.flame != 0);
+        self.front_slot.set(r.front_slot);
+        self.glow_mask.set(r.glow_mask);
+        self.hair_dye.set(r.hair_dye);
+        self.hammer.set(r.hammer);
+        self.hand_off_slot.set(r.hand_off_slot);
+        self.hand_on_slot.set(r.hand_on_slot);
+        self.has_vanity_effects.set(r.has_vanity_effects != 0);
+        self.head_slot.set(r.head_slot);
+        self.heal_life.set(r.heal_life);
+        self.heal_mana.set(r.heal_mana);
+        self.height.set(r.height);
+        self.hold_style.set(r.hold_style);
+        self.is_a_shop_item.set(r.is_a_shop_item != 0);
+        self.knock_back.set(r.knock_back);
+        self.leg_slot.set(r.leg_slot);
+        self.life_regen.set(r.life_regen);
+        self.magic.set(r.magic != 0);
+        self.make_npc.set(r.make_npc);
+        self.mana.set(r.mana);
+        self.mana_increase.set(r.mana_increase);
+        self.material.set(r.material != 0);
+        self.max_stack.set(r.max_stack);
+        self.mech.set(r.mech != 0);
+        self.melee.set(r.melee != 0);
+        self.mount_type.set(r.mount_type);
+        self.neck_slot.set(r.neck_slot);
+        self.new_and_shiny.set(r.new_and_shiny != 0);
+        self.no_melee.set(r.no_melee != 0);
+        self.no_use_graphic.set(r.no_use_graphic != 0);
+        self.no_wet.set(r.no_wet != 0);
+        self.not_ammo.set(r.not_ammo != 0);
+        self.paint.set(r.paint);
+        self.paint_coating.set(r.paint_coating);
+        self.pick.set(r.pick);
+        self.place_style.set(r.place_style);
+        self.potion.set(r.potion != 0);
+        self.prefix.set(r.prefix);
+        self.quest_item.set(r.quest_item != 0);
+        self.ranged.set(r.ranged != 0);
+        self.rare.set(r.rare);
+        self.reuse_delay.set(r.reuse_delay);
+        self.scale.set(r.scale);
+        self.sentry.set(r.sentry != 0);
+        self.shield_slot.set(r.shield_slot);
+        self.shoe_slot.set(r.shoe_slot);
+        self.shoot.set(r.shoot);
+        self.shoot_speed.set(r.shoot_speed);
+        self.shoots_every_use.set(r.shoots_every_use != 0);
+        self.shop_special_currency.set(r.shop_special_currency);
+        self.social.set(r.social != 0);
+        self.stack.set(r.stack);
+        self.string_color.set(r.string_color);
+        self.summon.set(r.summon != 0);
+        self.tile_boost.set(r.tile_boost);
+        self.tile_wand.set(r.tile_wand);
+        self.tooltip_context.set(r.tooltip_context);
+        self.tooltip_slot.set(r.tooltip_slot);
+        self.type_.set(r.type_);
+        self.unique_stack.set(r.unique_stack != 0);
+        self.use_ammo.set(r.use_ammo);
+        self.use_animation.set(r.use_animation);
+        self.use_sound_pitch.set(r.use_sound_pitch);
+        self.use_style.set(r.use_style);
+        self.use_time.set(r.use_time);
+        self.use_turn.set(r.use_turn != 0);
+        self.value.set(r.value);
+        self.vanity.set(r.vanity != 0);
+        self.voice_slot.set(r.voice_slot);
+        self.waist_slot.set(r.waist_slot);
+        self.width.set(r.width);
+        self.wing_slot.set(r.wing_slot);
+        self.worn_armor.set(r.worn_armor != 0);
+    }
+}
+
+/// `Item.GetRandomVoiceItem` (Item.cs:49438).
+#[inline]
+pub fn get_random_voice_item<'a>(g: &'a Gen) -> i32 {
+    return (match g.rand.next_i32(14i32) {
+        1i32 => 5500i32,
+        2i32 => 5501i32,
+        3i32 => 5502i32,
+        4i32 => 5503i32,
+        5i32 => 5504i32,
+        6i32 => 5505i32,
+        7i32 => 5506i32,
+        8i32 => 5507i32,
+        9i32 => 5508i32,
+        10i32 => 5509i32,
+        11i32 => 5484i32,
+        12i32 => 5485i32,
+        13i32 => 5534i32,
+        _ => 5499i32,
+    });
 }
 
 /// `Item..ctor` (Item.cs:48664).

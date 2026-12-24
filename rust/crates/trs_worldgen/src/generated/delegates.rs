@@ -2,19 +2,40 @@
 use super::*;
 
 /// The method of that C# name, if it has that type. For delegates in vanilla's data tables.
-pub fn find<T: ?Sized + 'static>(name: &str) -> Option<Rc<T>> {
+pub fn find<T: ?Sized + 'static>(name: &str) -> Option<Fun<T>> {
     let f: Box<dyn std::any::Any> = match name {
-        "Chest.FindEmptyChest" => Box::new(Rc::new(chest::find_empty_chest) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>),
-        "Chest.AfterPlacement_Hook" => Box::new(Rc::new(chest::after_placement_hook) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>),
-        "WorldGen.CanPlaceProjectilePressurePad" => {
-            Box::new(Rc::new(world_gen::can_place_projectile_pressure_pad) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>)
+        "Chest.FindEmptyChest" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method("chest::find_empty_chest", Rc::new(chest::find_empty_chest)))
         }
-        "WorldGen.PlaceXmasTree_Direct" => {
-            Box::new(Rc::new(world_gen::place_xmas_tree_direct) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>)
-        }
-        "WorldGen.PlantCheck_CanPlaceHook" => {
-            Box::new(Rc::new(world_gen::plant_check_can_place_hook) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>)
-        }
+        "Chest.AfterPlacement_Hook" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method(
+            "chest::after_placement_hook",
+            Rc::new(chest::after_placement_hook),
+        )),
+        "WorldGen.CanPlaceProjectilePressurePad" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method(
+            "world_gen::can_place_projectile_pressure_pad",
+            Rc::new(world_gen::can_place_projectile_pressure_pad),
+        )),
+        "WorldGen.PlaceXmasTree_Direct" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method(
+            "world_gen::place_xmas_tree_direct",
+            Rc::new(world_gen::place_xmas_tree_direct),
+        )),
+        "WorldGen.PlantCheck_CanPlaceHook" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method(
+            "world_gen::plant_check_can_place_hook",
+            Rc::new(world_gen::plant_check_can_place_hook),
+        )),
+        "TileObjectData.GetStyle_Detritus" => Box::new(Fun::<
+            dyn for<'x> Fn(&'x Gen, TileRef<'x>, Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object>,
+        >::Method("tile_object_data::get_style_detritus", Rc::new(tile_object_data::get_style_detritus))),
+        "TileObjectData.GetStyle_SmallPiles" => Box::new(Fun::<
+            dyn for<'x> Fn(&'x Gen, TileRef<'x>, Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object>,
+        >::Method(
+            "tile_object_data::get_style_small_piles", Rc::new(tile_object_data::get_style_small_piles)
+        )),
+        "TileObjectData.GetStyle_Stalactite" => Box::new(Fun::<
+            dyn for<'x> Fn(&'x Gen, TileRef<'x>, Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object>,
+        >::Method(
+            "tile_object_data::get_style_stalactite", Rc::new(tile_object_data::get_style_stalactite)
+        )),
         _ => return None,
     };
     f.downcast_ref().cloned()

@@ -596,7 +596,10 @@ impl<T: Clone + Eq + std::hash::Hash> Set<T> {
 /// A delegate: a method or a closure, null by default. `T` is its type, `dyn Fn(&Gen, ...)`.
 pub enum Fun<T: ?Sized> {
     Null,
+    /// A closure: equal to itself only.
     Known(Rc<T>),
+    /// A static method by its name: two delegates of one method are equal.
+    Method(&'static str, Rc<T>),
     /// A method of the running game the generator does not have.
     Cut(&'static str),
 }
@@ -605,6 +608,7 @@ impl<T: ?Sized> Clone for Fun<T> {
         match self {
             Fun::Null => Fun::Null,
             Fun::Known(f) => Fun::Known(f.clone()),
+            Fun::Method(n, f) => Fun::Method(n, f.clone()),
             Fun::Cut(n) => Fun::Cut(n),
         }
     }
@@ -619,7 +623,7 @@ impl<T: ?Sized> std::fmt::Debug for Fun<T> {
         f.write_str(match self {
             Fun::Null => "null",
             Fun::Known(_) => "a delegate",
-            Fun::Cut(n) => n,
+            Fun::Method(n, _) | Fun::Cut(n) => n,
         })
     }
 }
@@ -628,7 +632,7 @@ impl<T: ?Sized> PartialEq for Fun<T> {
         match (self, o) {
             (Fun::Null, Fun::Null) => true,
             (Fun::Known(a), Fun::Known(b)) => Rc::ptr_eq(a, b),
-            (Fun::Cut(a), Fun::Cut(b)) => a == b,
+            (Fun::Method(a, _), Fun::Method(b, _)) | (Fun::Cut(a), Fun::Cut(b)) => a == b,
             _ => false,
         }
     }
@@ -636,14 +640,23 @@ impl<T: ?Sized> PartialEq for Fun<T> {
 impl<T: ?Sized> Fun<T> {
     pub fn f(&self) -> &T {
         match self {
-            Fun::Known(f) => f,
+            Fun::Known(f) | Fun::Method(_, f) => f,
             Fun::Cut(name) => cut(name),
             Fun::Null => null(),
         }
     }
+    pub fn same(&self, o: &Self) -> bool {
+        self == o
+    }
     pub fn is_null(&self) -> bool {
         matches!(self, Fun::Null)
     }
+}
+
+/// `Terraria.Ref<T>`: an object that holds one value.
+#[derive(Default)]
+pub struct Boxed<T: Copy> {
+    pub value: Var<T>,
 }
 
 /// `UnifiedRandom` as an object: the generator's stream (`Main.rand`, `WorldGen.genRand`).
@@ -654,7 +667,7 @@ impl Rand {
         Rand(UnsafeCell::new(terraria_rs::unified_random::UnifiedRandom::new(seed)))
     }
     #[inline(always)]
-    fn with<R>(&self, f: impl FnOnce(&mut terraria_rs::unified_random::UnifiedRandom) -> R) -> R {
+    pub(crate) fn with<R>(&self, f: impl FnOnce(&mut terraria_rs::unified_random::UnifiedRandom) -> R) -> R {
         // SAFETY: not `Sync`; the generator's methods call nothing back.
         f(unsafe { &mut *self.0.get() })
     }
@@ -789,6 +802,10 @@ mod tests {
         }));
         assert_eq!((f.f()(2), f.clone().f()(3), n.get()), (3, 6, 6));
         assert!(!f.is_null() && Fun::<dyn Fn()>::default().is_null());
+        // Two delegates of one method are equal, two closures are not.
+        let m = |name| Fun::<dyn Fn()>::Method(name, std::rc::Rc::new(|| ()));
+        let c = || Fun::<dyn Fn()>::Known(std::rc::Rc::new(|| ()));
+        assert!(m("a").same(&m("a")) && !m("a").same(&m("b")) && !c().same(&c()) && f.same(&f.clone()));
     }
 
     #[test]

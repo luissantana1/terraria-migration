@@ -5,6 +5,14 @@ use super::*;
 pub const KIND_DESERT_BIOME: u16 = 1;
 /// `Terraria.GameContent.Biomes.DunesBiome`.
 pub const KIND_DUNES_BIOME: u16 = 2;
+/// `Terraria.GameContent.Biomes.GraniteBiome`.
+pub const KIND_GRANITE_BIOME: u16 = 3;
+/// `Terraria.GameContent.Biomes.HiveBiome`.
+pub const KIND_HIVE_BIOME: u16 = 4;
+/// `Terraria.GameContent.Biomes.HoneyPatchBiome`.
+pub const KIND_HONEY_PATCH_BIOME: u16 = 5;
+/// `Terraria.GameContent.Biomes.MarbleBiome`.
+pub const KIND_MARBLE_BIOME: u16 = 6;
 /// `Terraria.WorldBuilding.GenStructure` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
@@ -13,6 +21,9 @@ pub struct Object {
     pub desert_biome_chance_of_entrance: Var<f64>,
     pub dunes_biome_height_scale: Var<f64>,
     pub dunes_biome_single_dunes_width: Var<Ref<world_gen_range::Object>>,
+    pub granite_biome_source_magma_map: Var<Arr2<granite_biome_magma::Struct>>,
+    pub granite_biome_target_magma_map: Var<Arr2<granite_biome_magma::Struct>>,
+    pub marble_biome_slabs: Var<Arr2<marble_biome_slab::Struct>>,
 }
 impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
@@ -25,11 +36,24 @@ impl crate::check::Fields for Object {
         if matches!(self.kind.get(), KIND_DUNES_BIOME) {
             f("_singleDunesWidth", &self.dunes_biome_single_dunes_width);
         }
+        if matches!(self.kind.get(), KIND_GRANITE_BIOME) {
+            f("_sourceMagmaMap", &self.granite_biome_source_magma_map);
+        }
+        if matches!(self.kind.get(), KIND_GRANITE_BIOME) {
+            f("_targetMagmaMap", &self.granite_biome_target_magma_map);
+        }
+        if matches!(self.kind.get(), KIND_MARBLE_BIOME) {
+            f("_slabs", &self.marble_biome_slabs);
+        }
     }
     fn set_class(&self, name: &str) {
         self.kind.set(match name {
             "Terraria.GameContent.Biomes.DesertBiome" => KIND_DESERT_BIOME,
             "Terraria.GameContent.Biomes.DunesBiome" => KIND_DUNES_BIOME,
+            "Terraria.GameContent.Biomes.GraniteBiome" => KIND_GRANITE_BIOME,
+            "Terraria.GameContent.Biomes.HiveBiome" => KIND_HIVE_BIOME,
+            "Terraria.GameContent.Biomes.HoneyPatchBiome" => KIND_HONEY_PATCH_BIOME,
+            "Terraria.GameContent.Biomes.MarbleBiome" => KIND_MARBLE_BIOME,
             _ => 0,
         });
     }
@@ -44,6 +68,10 @@ pub fn place_point_structure_map<'a>(g: &'a Gen, this: &Ref<gen_structure::Objec
 /// The virtual `WorldBuilding.GenStructure.Place`.
 pub fn v_place_point_structure_map<'a>(g: &'a Gen, this: &Ref<gen_structure::Object>, origin: Point, structures: Ref<structure_map::Object>) -> bool {
     match this.kind.get() {
+        gen_structure::KIND_MARBLE_BIOME => gen_structure::place_point_structure_map(g, this, origin, structures),
+        gen_structure::KIND_GRANITE_BIOME => gen_structure::place_point_structure_map(g, this, origin, structures),
+        gen_structure::KIND_HIVE_BIOME => gen_structure::place_point_structure_map(g, this, origin, structures),
+        gen_structure::KIND_HONEY_PATCH_BIOME => gen_structure::place_point_structure_map(g, this, origin, structures),
         gen_structure::KIND_DUNES_BIOME => gen_structure::place_point_structure_map(g, this, origin, structures),
         gen_structure::KIND_DESERT_BIOME => gen_structure::place_point_structure_map(g, this, origin, structures),
         _ => cut("GenStructure.Place of a class the generator does not make"),
@@ -53,6 +81,10 @@ pub fn v_place_point_structure_map<'a>(g: &'a Gen, this: &Ref<gen_structure::Obj
 /// The virtual `WorldBuilding.GenStructure.Place`.
 pub fn v_place_with_progress<'a>(g: &'a Gen, this: &Ref<gen_structure::Object>, origin: Point, structures: Ref<structure_map::Object>) -> bool {
     match this.kind.get() {
+        gen_structure::KIND_MARBLE_BIOME => marble_biome::place(g, this, origin, structures),
+        gen_structure::KIND_GRANITE_BIOME => granite_biome::place(g, this, origin, structures),
+        gen_structure::KIND_HIVE_BIOME => hive_biome::place(g, this, origin, structures),
+        gen_structure::KIND_HONEY_PATCH_BIOME => honey_patch_biome::place(g, this, origin, structures),
         gen_structure::KIND_DUNES_BIOME => dunes_biome::place(g, this, origin, structures),
         gen_structure::KIND_DESERT_BIOME => desert_biome::place(g, this, origin, structures),
         _ => cut("GenStructure.Place of a class the generator does not make"),

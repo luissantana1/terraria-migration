@@ -20,6 +20,7 @@ pub struct Statics {
     pub general_placement_tiles: Var<Arr<bool>>,
     pub gets_checked_for_leaves: Var<Arr<bool>>,
     pub ices: Var<Arr<bool>>,
+    pub is_a_container: Var<Arr<bool>>,
     pub is_a_drip_tile: Var<Arr<bool>>,
     pub is_a_tree_trunk: Var<Arr<bool>>,
     pub is_beam: Var<Arr<bool>>,
@@ -60,6 +61,7 @@ impl Statics {
         f("Terraria.ID.TileID+Sets.GeneralPlacementTiles", &self.general_placement_tiles);
         f("Terraria.ID.TileID+Sets.GetsCheckedForLeaves", &self.gets_checked_for_leaves);
         f("Terraria.ID.TileID+Sets.Ices", &self.ices);
+        f("Terraria.ID.TileID+Sets.IsAContainer", &self.is_a_container);
         f("Terraria.ID.TileID+Sets.IsADripTile", &self.is_a_drip_tile);
         f("Terraria.ID.TileID+Sets.IsATreeTrunk", &self.is_a_tree_trunk);
         f("Terraria.ID.TileID+Sets.IsBeam", &self.is_beam);

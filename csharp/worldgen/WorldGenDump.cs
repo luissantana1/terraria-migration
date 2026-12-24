@@ -174,7 +174,7 @@ namespace Terraria.PortDiag
 			if (_fields.TryGetValue(t, out r)) return r;
 			var l = new List<FieldInfo>();
 			for (Type b = t; b != null && b != typeof(object) && b != typeof(ValueType); b = b.BaseType)
-				l.AddRange(b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Where(f => !typeof(Delegate).IsAssignableFrom(f.FieldType) || t == typeof(Terraria.DataStructures.PlacementHook)));
+				l.AddRange(b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly));
 			return _fields[t] = l.ToArray();
 		}
 

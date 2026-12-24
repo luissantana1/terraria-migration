@@ -310,6 +310,8 @@ sealed class Translator
 	};
 
 	public static bool IsSequence(ITypeSymbol t) => t is INamedTypeSymbol n && n.IsGenericType && Full(n.OriginalDefinition) == "System.Collections.Generic.IEnumerable<T>";
+	/// `Terraria.Ref<T>`: an object that holds one value.
+	public static bool IsBox(ITypeSymbol t) => t is INamedTypeSymbol n && n.IsGenericType && Full(n.OriginalDefinition) == "Terraria.Ref<T>";
 	public static bool IsList(ITypeSymbol t) => t is INamedTypeSymbol n && n.IsGenericType && Full(n.OriginalDefinition) == "System.Collections.Generic.List<T>";
 	static bool IsNullable(ITypeSymbol t) => t.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 	public static bool IsSource(ISymbol s) => s.DeclaringSyntaxReferences.Length > 0;
@@ -326,6 +328,7 @@ sealed class Translator
 		if (t is INamedTypeSymbol que && que.IsGenericType && Full(que.OriginalDefinition) == "System.Collections.Generic.Queue<T>") return "Queue<" + Type(que.TypeArguments[0], at) + ">";
 		if (t is INamedTypeSymbol dic && dic.IsGenericType && Full(dic.OriginalDefinition) == "System.Collections.Generic.Dictionary<TKey, TValue>") return "Map<" + Type(dic.TypeArguments[0], at) + ", " + Type(dic.TypeArguments[1], at) + ">";
 		if (t is INamedTypeSymbol del && del.TypeKind == TypeKind.Delegate) return "Fun<" + Signature(del, at) + ">";
+		if (IsBox(t)) return "Ref<Boxed<" + Type(((INamedTypeSymbol)t).TypeArguments[0], at) + ">>";
 		if (IsNullable(t)) return "Option<" + Type(((INamedTypeSymbol)t).TypeArguments[0], at) + ">";
 		if (IsList(t) || IsSequence(t)) return "List<" + Type(((INamedTypeSymbol)t).TypeArguments[0], at) + ">";
 		if (JustList(t)) return Type(ListBase(t), at);
@@ -343,6 +346,8 @@ sealed class Translator
 				{
 					_classFields[m] = new SortedDictionary<string, (string, string)>(StringComparer.Ordinal);
 					if (ListBase(top) is INamedTypeSymbol lb) _classFields[m]["base_"] = ("the list", Type(lb, at));
+					// An item is what `terraria_rs` says it is: its record has every plain field.
+					if (Full(top) == "Terraria.Item") foreach (var pf in top.GetMembers().OfType<IFieldSymbol>().Where(x => !x.IsStatic && !x.IsConst && !x.IsReadOnly && x.AssociatedSymbol == null && Prim(x.Type) != null)) _itemRecord.Add(InstanceField(pf, pf.Type, at));
 				}
 				return "Ref<" + m + "::Object>";
 			}
@@ -375,6 +380,17 @@ sealed class Translator
 
 	public static bool IsCopy(ITypeSymbol t) => Prim(t) != null || IsTile(t) || Facts.IsCut(t) || (t.IsValueType && !IsNullable(t) && IsSource(t) && t.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst).All(f => IsCopy(f.Type))) || (t.IsValueType && !IsSource(t) && !IsNullable(t)) || (IsNullable(t) && IsCopy(((INamedTypeSymbol)t).TypeArguments[0]));
 
+	readonly HashSet<string> _itemRecord = new HashSet<string>();
+	/// The static fields `crate::items` reads.
+	public void ItemTables(SyntaxNode at)
+	{
+		foreach (var (c, n) in new[] { ("Terraria.Main", "projHook"), ("Terraria.Main", "remixWorld"), ("Terraria.Main", "getGoodWorld"), ("Terraria.Main", "skyblockWorld"), ("Terraria.Main", "infectedSeed"), ("Terraria.ID.ItemID+Sets", "IsAMaterial") })
+		{
+			var f = _c.GetTypeByMetadataName(c).GetMembers(n).OfType<IFieldSymbol>().Single();
+			StaticField(f, f.Type, at);
+		}
+	}
+
 	public string StaticField(ISymbol f, ITypeSymbol type, SyntaxNode at)
 	{
 		string ty = Type(type, at);
@@ -397,6 +413,7 @@ sealed class Translator
 	public string InstanceField(ISymbol f, ITypeSymbol type, SyntaxNode at)
 	{
 		string n = MemberName(f);
+		if (IsBox(f.ContainingType)) return n;
 		if (IsTile(f.ContainingType) || f.ContainingType.IsValueType) return n;
 		string ty = Type(type, at);
 		if (ty.Contains("'a")) throw new Unsupported(at, "a class field that holds a tile");
@@ -721,6 +738,9 @@ sealed class Translator
 				b.Append("/// `" + CsName(_moduleOwner[m.Key]) + "`" + (family ? " and the classes derived from it" : "") + ": the fields the translated code uses.\n#[derive(Default)]\npub struct Object {\n" + (family ? "/// The class the object was made as.\npub kind: Var<u16>,\n" : "") + string.Concat(cf.Select(f => $"pub {f.Key}: Var<{f.Value.ty}>,\n")) + "}\n");
 				b.Append("impl crate::check::Fields for Object {\nfn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {\n" + string.Concat(cf.Where(f => f.Key != "base_").Select(visit)) + "}\n"
 					+ (made.Count == 0 ? "" : "fn set_class(&self, name: &str) {\nself.kind.set(match name {\n" + string.Concat(made.Select(t => $"\"{CsName(t)}\" => {Kind(t)},\n")) + "_ => 0,\n});\n}\n") + "}\n\n");
+				if (m.Key == "item")
+					b.Append("impl Object {\npub fn record(&self) -> terraria_rs::item_record::ItemRecord {\nlet mut r = terraria_rs::item_record::ItemRecord::default();\n" + string.Concat(cf.Where(f => _itemRecord.Contains(f.Key)).Select(f => $"r.{f.Key} = self.{f.Key}.get(){(f.Value.ty == "bool" ? " as u8" : "")};\n")) + "r\n}\n"
+						+ "pub fn set_record(&self, r: &terraria_rs::item_record::ItemRecord) {\n" + string.Concat(cf.Where(f => _itemRecord.Contains(f.Key)).Select(f => $"self.{f.Key}.set(r.{f.Key}{(f.Value.ty == "bool" ? " != 0" : "")});\n")) + "}\n}\n\n");
 			}
 			if (_statics.TryGetValue(m.Key, out var sf))
 			{
@@ -735,7 +755,7 @@ sealed class Translator
 		p.Append("/// Vanilla's passes in order: name, weight in the progress bar, and the C# condition under which `AddPasses` adds it (empty: always).\npub const ORDER: &[(&str, f64, &str)] = &[\n"
 			+ string.Concat(_order.Select(o => $"(\"{o.name}\", {o.weight}, \"{o.condition.Replace("\"", "\\\"")}\"),\n")) + "];\n");
 		r["passes.rs"] = p.ToString();
-		r["delegates.rs"] = head + uses + "/// The method of that C# name, if it has that type. For delegates in vanilla's data tables.\npub fn find<T: ?Sized + 'static>(name: &str) -> Option<Rc<T>> {\nlet f: Box<dyn std::any::Any> = match name {\n" + string.Concat(_delegates.Select(d => $"\"{d.name}\" => Box::new(Rc::new({d.path}) as Rc<{d.type}>),\n")) + "_ => return None,\n};\nf.downcast_ref().cloned()\n}\n";
+		r["delegates.rs"] = head + uses + "/// The method of that C# name, if it has that type. For delegates in vanilla's data tables.\npub fn find<T: ?Sized + 'static>(name: &str) -> Option<Fun<T>> {\nlet f: Box<dyn std::any::Any> = match name {\n" + string.Concat(_delegates.Select(d => $"\"{d.name}\" => Box::new(Fun::<{d.type.Replace("'a", "'x")}>::Method(\"{d.path}\", Rc::new({d.path}))),\n")) + "_ => return None,\n};\nf.downcast_ref().cloned()\n}\n";
 		var (table, calls) = Calls();
 		r["calls.txt"] = table;
 		r["calls.rs"] = head + uses + "/// The shared methods of passes.txt a probe can call (probe.rs): name and parameters.\npub const TABLE: &str = include_str!(\"calls.txt\");\n\n/// Calls the method of that line; the result, then the values of its `out` parameters.\npub fn call(g: &Gen, index: usize, a: &[i32], x: i32, y: i32) -> Vec<i32> {\nmatch index {\n" + calls + "_ => panic!(\"no method {index}\"),\n}\n}\n";
@@ -1147,6 +1167,8 @@ sealed class Emit
 	{
 		if (a.IsRef) throw No(a, "a ref assignment");
 		if (!value && TouchesScratch(a.Target)) return ScratchEffects(a.Target) + Effects(new[] { a.Value });
+		// The text on the loading screen is made by the caller of the generator.
+		if (!value && a.Target is IFieldReferenceOperation tx && tx.Field.ToDisplayString() == "Terraria.Main.statusText") return a.Value.DescendantsAndSelf().Any(o => o is IInvocationOperation or IAssignmentOperation or IIncrementOrDecrementOperation) ? throw No(a, "a status text with effects") : "";
 		// The record of the finished passes belongs to the runner.
 		if (!value && a.Target is IMemberReferenceOperation wm && wm.Member.ContainingType.ToDisplayString() == "Terraria.WorldBuilding.WorldManifest") return "";
 		if (!value && a.Target is IMemberReferenceOperation wt && Facts.Write.TryGetValue(wt.Member.ToDisplayString(), out string given)) return given + ".set(" + Expr(a.Value) + ");\n";
@@ -1325,6 +1347,11 @@ sealed class Emit
 		if (m.Name == "TryGetAt" && m.ContainingType.ToDisplayString() == "Terraria.DataStructures.TileEntity") { Args(i.Arguments); return "crate::given::tile_entity_at(" + string.Join(", ", i.Arguments.Take(2).Select(a => Expr(a.Value))) + ")"; }
 		if (m.Name == "Kill" && m.IsStatic && (m.ContainingType.Name == "TileEntityType" || m.ContainingType.ToDisplayString().StartsWith("Terraria.GameContent.Tile_Entities."))) { string e = Effects(i.Arguments.Select(a => a.Value)); return e == "" ? "()" : "{\n" + e + "}"; }
 		if (name == "Terraria.Collision.EmptyTile") return "crate::given::empty_tile(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
+		if (name is "Terraria.Item.SetDefaults" or "Terraria.Item.Prefix" && i.Arguments.Skip(1).All(a => a.ArgumentKind == ArgumentKind.DefaultValue))
+		{
+			if (m.Name == "SetDefaults") _t.ItemTables(i.Syntax);
+			return "crate::items::" + Translator.Snake(m.Name) + "(g, &" + Receiver(i.Instance) + ", " + Expr(i.Arguments[0].Value) + ")";
+		}
 		if (name == "Terraria.Projectile.NewProjectile")
 			return "{\n" + Effects(i.Arguments.Where(a => a.Parameter.Name != "Type").Select(a => a.Value)) + "crate::given::new_projectile(" + Expr(i.Arguments.First(a => a.Parameter.Name == "Type").Value) + ")\n}";
 		if (Facts.Silent.Contains(m.ContainingType.ToDisplayString()) || Facts.SilentMethods.Contains(name))
@@ -1394,7 +1421,7 @@ sealed class Emit
 	string Delegate(IDelegateCreationOperation d)
 	{
 		if (d.Target is IAnonymousFunctionOperation f) return Lambda(f, (INamedTypeSymbol)d.Type);
-		if (d.Target is IMethodReferenceOperation m && m.Method.IsStatic) return "Fun::Known(Rc::new(" + _t.Method(m.Method, d.Syntax) + "))";
+		if (d.Target is IMethodReferenceOperation m && m.Method.IsStatic) { string path = _t.Method(m.Method, d.Syntax); return "Fun::Method(\"" + path + "\", Rc::new(" + path + "))"; }
 		throw No(d, "a delegate that is not a static method");
 	}
 
@@ -1586,6 +1613,7 @@ sealed class Emit
 
 	string Create(IObjectCreationOperation o)
 	{
+		if (Translator.IsBox(o.Type)) return "Ref::new(Boxed { value: Var::new(" + (o.Arguments.Length == 0 ? "Default::default()" : Expr(o.Arguments[0].Value)) + ") })";
 		string make;
 		if (o.Type.ToDisplayString() == "Terraria.Tile") make = o.Arguments.Length == 0 ? "g.loose.add()" : throw No(o, "a tile copy");
 		else if (o.Type.ToDisplayString() == "Terraria.Utilities.UnifiedRandom") make = o.Arguments.Length == 1 ? "Ref::new(Rand::new(" + Expr(o.Arguments[0].Value) + "))" : throw No(o, "a random stream seeded by the clock");
@@ -1653,8 +1681,9 @@ sealed class Emit
 		if (cls == "System.Math" || cls == "Microsoft.Xna.Framework.MathHelper")
 			return (cls == "System.Math" ? "math::" : "math_helper::") + Translator.Snake(m.Name) + (m.Name is "Abs" or "Max" or "Min" or "Sign" or "Clamp" && cls == "System.Math" ? "_" + Translator_Prim(m.Parameters[0].Type) : "") + (m.Name == "Round" && m.Parameters.Length > 1 ? "_" + m.Parameters.Length : "")
 				+ "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
+		if (cls is "float" or "double" && m.Name is "IsNaN" or "IsInfinity") return "(" + Expr(i.Arguments[0].Value) + ")." + (m.Name == "IsNaN" ? "is_nan" : "is_infinite") + "()";
 		if (cls == "Terraria.Utils" && m.Name == "Clamp" && m.IsGenericMethod) return "math::clamp(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
-		if (cls == "Terraria.Utils" && m.Name == "NextFromList" && m.IsGenericMethod) return (IsGenRand(i.Arguments[0].Value) ? "g.rand" : Receiver(i.Arguments[0].Value)) + ".next_from_list(&" + Expr(i.Arguments[1].Value) + ")";
+		if (cls == "Terraria.Utils" && m.Name is "NextFromList" or "SelectRandom" && m.IsGenericMethod) return (IsGenRand(i.Arguments[0].Value) ? "g.rand" : Receiver(i.Arguments[0].Value)) + ".next_from_list(&" + Expr(i.Arguments[1].Value) + ")";
 		if (cls == "System.Array" && m.Name == "GetLength") return ListOf(i.Instance, true) + ".get_length(" + Expr(i.Arguments[0].Value) + ")";
 		if (cls == "System.Array" && m.Name == "Clear") return Receiver(Bare(i.Arguments[0].Value)) + ".clear_range(" + Expr(i.Arguments[1].Value) + ", " + Expr(i.Arguments[2].Value) + ")";
 		if (cls == "Terraria.Utils" && m.Name == "Swap" && m.IsGenericMethod)

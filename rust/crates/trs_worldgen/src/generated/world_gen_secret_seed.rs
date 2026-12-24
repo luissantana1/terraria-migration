@@ -33,6 +33,7 @@ pub struct Statics {
     pub no_spider_caves: Var<Ref<world_gen_secret_seed::Object>>,
     pub no_surface: Var<Ref<world_gen_secret_seed::Object>>,
     pub poo_everywhere: Var<Ref<world_gen_secret_seed::Object>>,
+    pub rainbow_stuff: Var<Ref<world_gen_secret_seed::Object>>,
     pub rains_for_a_year: Var<Ref<world_gen_secret_seed::Object>>,
     pub round_landmasses: Var<Ref<world_gen_secret_seed::Object>>,
     pub surface_is_desert: Var<Ref<world_gen_secret_seed::Object>>,
@@ -63,6 +64,7 @@ impl Statics {
         f("Terraria.WorldGen+SecretSeed.noSpiderCaves", &self.no_spider_caves);
         f("Terraria.WorldGen+SecretSeed.noSurface", &self.no_surface);
         f("Terraria.WorldGen+SecretSeed.pooEverywhere", &self.poo_everywhere);
+        f("Terraria.WorldGen+SecretSeed.rainbowStuff", &self.rainbow_stuff);
         f("Terraria.WorldGen+SecretSeed.rainsForAYear", &self.rains_for_a_year);
         f("Terraria.WorldGen+SecretSeed.roundLandmasses", &self.round_landmasses);
         f("Terraria.WorldGen+SecretSeed.surfaceIsDesert", &self.surface_is_desert);
@@ -106,6 +108,47 @@ pub fn do_dig_extra_holes<'a>(g: &'a Gen) {
             i += 1;
         }
     }
+}
+
+/// `WorldGen+SecretSeed.DoErrorWorldFindChestItem` (WorldGen.cs:1561).
+pub fn do_error_world_find_chest_item<'a>(g: &'a Gen) -> i32 {
+    if world_gen_secret_seed_variations::get_error_world_balanced_chests(g) {
+        return (-1i32);
+    }
+    return (match g.rand.next_i32(32i32) {
+        0i32 => 4008i32,
+        1i32 => 238i32,
+        2i32 => 2275i32,
+        3i32 => 3352i32,
+        4i32 => 3262i32,
+        5i32 => 3334i32,
+        6i32 => 4818i32,
+        7i32 => 1325i32,
+        8i32 => 4144i32,
+        9i32 => 3350i32,
+        10i32 => 4347i32,
+        11i32 => 1309i32,
+        12i32 => 1863i32,
+        13i32 => 485i32,
+        14i32 => 748i32,
+        15i32 => 1825i32,
+        16i32 => 1321i32,
+        17i32 => 5451i32,
+        18i32 => 3385i32,
+        19i32 => 3386i32,
+        20i32 => 3387i32,
+        21i32 => 3388i32,
+        22i32 => 4951i32,
+        24i32 => 3043i32,
+        25i32 => 2341i32,
+        26i32 => 2342i32,
+        27i32 => 2800i32,
+        28i32 => 3623i32,
+        29i32 => 4980i32,
+        30i32 => 4273i32,
+        31i32 => 4711i32,
+        _ => 4420i32,
+    });
 }
 
 /// `WorldGen+SecretSeed.DoErrorWorldGetRandomBlock` (WorldGen.cs:1085).
@@ -364,6 +407,52 @@ pub fn do_error_world_shuffle_blocks<'a>(g: &'a Gen) {
                 }
             }
             num19 += 1;
+        }
+    }
+}
+
+/// `WorldGen+SecretSeed.DoExtraLiquidAddLiquid` (WorldGen.cs:1604).
+pub fn do_extra_liquid_add_liquid<'a>(g: &'a Gen) {
+    if g.world_gen.skyblock_world_gen.get() {
+        return;
+    }
+    let mut num: i32 = 40i32;
+    {
+        let mut i: i32 = num;
+        while (i < (g.main.max_tiles_x.get() - num)) {
+            {
+                let mut j: i32 = num;
+                while (j < (g.main.max_tiles_y.get() - num)) {
+                    'c2: {
+                        if (tile::active(g, g.grid.at(i, j))
+                            || (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.dual_dungeons.get())
+                                && dungeon_utils::is_considered_any_dungeon_wall(g, (g.grid.at(i, j).wall.get() as i32), true)))
+                        {
+                            break 'c2;
+                        }
+                        if (((g.grid.at(i, j).wall.get() as i32) == 0i32) && ((j as f64) < g.main.world_surface.get())) {
+                            if (g.rand.next_i32(3i32) == 0i32) {
+                                g.grid.at(i, j).liquid.set(255u8);
+                            }
+                        } else if (j > main::get_underworld_layer(g)) {
+                            if (!g.world_gen.remix_world_gen.get() && (g.rand.next_i32(4i32) == 0i32)) {
+                                g.grid.at(i, j).liquid.set(255u8);
+                            }
+                        } else if (((g.grid.at(i, j).wall.get() as i32) == 216i32) || ((g.grid.at(i, j).wall.get() as i32) == 187i32)) {
+                            if (g.rand.next_i32(3i32) == 0i32) {
+                                g.grid.at(i, j).liquid.set(255u8);
+                            }
+                        } else if (g.rand.next_i32(3i32) != 0i32) {
+                            if (((g.grid.at(i, j).liquid.get() as i32) == 0i32) && ((g.grid.at(i, j).wall.get() as i32) == 86i32)) {
+                                tile::honey_bool(g, g.grid.at(i, j), true);
+                            }
+                            g.grid.at(i, j).liquid.set(255u8);
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
         }
     }
 }
@@ -1078,6 +1167,15 @@ pub fn error_world_swap_tiles<'a>(g: &'a Gen, mut tile1: TileRef<'a>, mut tile2:
 #[inline]
 pub fn get_enabled2<'a>(g: &'a Gen, this: &Ref<world_gen_secret_seed::Object>) -> bool {
     return this.enabled.get();
+}
+
+/// `WorldGen+SecretSeed.get_GenerateRainbowGlowsticks` (WorldGen.cs:451).
+#[inline]
+pub fn get_generate_rainbow_glowsticks<'a>(g: &'a Gen) -> bool {
+    if !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.rainbow_stuff.get()) {
+        return g.main.tenth_anniversary_world.get();
+    }
+    return true;
 }
 
 /// `WorldGen+SecretSeed.InitializeSecretSeeds` (WorldGen.cs:553).

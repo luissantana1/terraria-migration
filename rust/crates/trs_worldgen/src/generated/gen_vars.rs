@@ -125,6 +125,11 @@ pub struct Statics {
     pub structures: Var<Ref<structure_map::Object>>,
     pub surface_caves_beach_avoidance: Var<i32>,
     pub surface_caves_beach_avoidance2: Var<i32>,
+    pub t_bottom: Var<i32>,
+    pub t_left: Var<i32>,
+    pub t_right: Var<i32>,
+    pub t_rooms: Var<i32>,
+    pub t_top: Var<i32>,
     pub tunnel_x: Var<Arr<i32>>,
     pub underground_desert_hive_location: Var<Rectangle>,
     pub underground_desert_location: Var<Rectangle>,
@@ -257,6 +262,11 @@ impl Statics {
         f("Terraria.WorldBuilding.GenVars.structures", &self.structures);
         f("Terraria.WorldBuilding.GenVars.surfaceCavesBeachAvoidance", &self.surface_caves_beach_avoidance);
         f("Terraria.WorldBuilding.GenVars.surfaceCavesBeachAvoidance2", &self.surface_caves_beach_avoidance2);
+        f("Terraria.WorldBuilding.GenVars.tBottom", &self.t_bottom);
+        f("Terraria.WorldBuilding.GenVars.tLeft", &self.t_left);
+        f("Terraria.WorldBuilding.GenVars.tRight", &self.t_right);
+        f("Terraria.WorldBuilding.GenVars.tRooms", &self.t_rooms);
+        f("Terraria.WorldBuilding.GenVars.tTop", &self.t_top);
         f("Terraria.WorldBuilding.GenVars.tunnelX", &self.tunnel_x);
         f("Terraria.WorldBuilding.GenVars.UndergroundDesertHiveLocation", &self.underground_desert_hive_location);
         f("Terraria.WorldBuilding.GenVars.UndergroundDesertLocation", &self.underground_desert_location);

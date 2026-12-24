@@ -1,7 +1,7 @@
 # Plan 74: step 15, world generation in Rust
 
 **Decision (user, 2026-12-23): port everything to Rust first, threads after.** Order: 15 (this plan), 13 (netcode), 15b (no C# left), 12 (scheduler and threads), 14 (mod loader).
-Each sub-step waits for the user's go. **15-0 to 15-3 are done (2026-12-23, status at the end); 15-4 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
+Each sub-step waits for the user's go. **15-0 to 15-4 are done (2026-12-24, status at the end); 15-5 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
 
 **Goal** (`PLATFORM_ARCHITECTURE.md` §11): a faithful port. The same seed gives the same world, tile for tile. The pass list stays a list, so a mod can add, remove or move a pass.
 Saving the `.wld` stays in C# until 15b: the native generator fills the native tile grid and the host saves it.
@@ -163,3 +163,20 @@ made by the client must equal the server's).
 
 **The 31 passes left:** Marble, Granite, Underworld, Pyramids, Living Trees, Jungle Temple, Hives, Settle Liquids (15-4); Dungeon (15-5); Shell Piles, Smooth World, Wall Variety, Buried Chests, Surface Chests, Jungle Chests Placement, Water
 Chests, Spider Caves, Gem Caves, Moss, Temple, Cave Walls, Floating Island Houses, Pots, Spreading Grass, Place Fallen Log, Traps, Grass Wall, Guide, Micro Biomes, Settle Liquids Again, Final Cleanup (15-6, 15-7).
+
+## 15-4 status (2026-12-24): done
+
+**Result:** Marble, Granite, Underworld, Pyramids, Living Trees, Jungle Temple, Hives and Settle Liquids are native: **83 of the 106 passes equal vanilla on all 8 worlds.** The chain (native start, then passes in a row without vanilla's state
+in between) now has 32 passes and ends at the Dungeon. 944 methods, 74,200 lines in `generated/`.
+
+**Items** (`trs_worldgen/src/items.rs`), taken forward from 15-6 because pyramids and living trees fill chests: `Item.SetDefaults` and `Item.Prefix` are the game's own native versions in `terraria_rs`, with the world's variants (remix, for the
+worthy, skyblock) and the generator's random stream. Every plain field of every item in a chest is compared with vanilla. The dye colours are 0, as on a server; a world file does not keep them.
+
+**New in the translator:** `Terraria.Ref<T>`, `Utils.SelectRandom`, `float.IsNaN`, delegates that know their method's name (`Fun::Method`: two delegates of one method are equal, which Marble's slabs rely on), the three style methods of
+`TileObjectData`. `Main.statusText` (the loading screen) is left to the caller.
+
+**The check:** the dump writes all delegate fields; the ten worlds were made again. The checker keeps read objects between passes (14 s a small world; it was 25 s with all item fields).
+- Worlds from a special seed's name (`for the worthy`, `05162020`...) get a random number each time they are made, as in vanilla: they are different worlds after every `--make`, and their hashes are not comparable between runs.
+
+**The 23 passes left:** Dungeon (15-5); Shell Piles, Smooth World, Wall Variety, Buried Chests, Surface Chests, Jungle Chests Placement, Water Chests, Spider Caves, Gem Caves, Moss, Temple, Cave Walls, Floating Island Houses, Pots, Spreading
+Grass, Place Fallen Log, Traps, Grass Wall, Guide, Micro Biomes, Settle Liquids Again, Final Cleanup (15-6, 15-7). Surface Chests, Water Chests and Moss already translate without more work (not compared yet).

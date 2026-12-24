@@ -3,6 +3,7 @@
 
 use crate::tile::TileData;
 use std::collections::{HashMap, HashSet};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -121,6 +122,8 @@ pub struct State {
     pub pass: String,
     statics: HashMap<String, Vec<u8>>,
     objects: HashMap<i32, Rc<Vec<u8>>>,
+    /// Objects read before; an object that changes leaves.
+    decoded: RefCell<HashMap<i32, Rc<Object>>>,
     pub width: i32,
     pub height: i32,
     pub tiles: Vec<TileData>,
@@ -135,7 +138,7 @@ impl State {
     }
 
     fn empty(dir: &Path) -> State {
-        State { dir: dir.into(), index: 0, pass: String::new(), statics: HashMap::new(), objects: HashMap::new(), width: 0, height: 0, tiles: Vec::new() }
+        State { dir: dir.into(), index: 0, pass: String::new(), statics: HashMap::new(), objects: HashMap::new(), decoded: Default::default(), width: 0, height: 0, tiles: Vec::new() }
     }
 
     /// A whole state from one file's contents.
@@ -170,6 +173,7 @@ impl State {
         for _ in 0..c.i32() {
             let id = c.i32();
             let n = c.i32() as usize;
+            self.decoded.get_mut().remove(&id);
             let old = self.objects.insert(id, Rc::new(c.take(n).to_vec()));
             out.objects.push((id, old));
         }
@@ -214,7 +218,7 @@ impl State {
                     return true;
                 }
                 let mut all = |a: &[Value], b: &[Value]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| self.same(a, other, b, seen));
-                match (&oa, &ob) {
+                match (&*oa, &*ob) {
                     (Object::Class(n, a), Object::Class(m, b)) => n == m && all(&values(a), &values(b)),
                     (Object::Array(d, a), Object::Array(e, b)) => d == e && all(a, b),
                     (Object::List(a), Object::List(b)) | (Object::Set(a), Object::Set(b)) | (Object::Queue(a), Object::Queue(b)) => all(a, b),
@@ -229,8 +233,8 @@ impl State {
     pub fn static_field(&self, name: &str) -> Option<Value> {
         self.statics.get(name).map(|b| Cur(b).value())
     }
-    pub fn object(&self, id: i32) -> Object {
-        Self::decode(&self.objects[&id])
+    pub fn object(&self, id: i32) -> Rc<Object> {
+        self.decoded.borrow_mut().entry(id).or_insert_with(|| Rc::new(Self::decode(&self.objects[&id]))).clone()
     }
     pub fn decode(b: &[u8]) -> Object {
         Cur(b).object()
@@ -238,7 +242,8 @@ impl State {
     /// A static `bool[]`.
     pub fn bools(&self, name: &str) -> Vec<bool> {
         let Some(Value::Object(id)) = self.static_field(name) else { panic!("{name} is not an array") };
-        let Object::Array(_, v) = self.object(id) else { panic!("{name} is not an array") };
+        let o = self.object(id);
+        let Object::Array(_, v) = &*o else { panic!("{name} is not an array") };
         v.iter().map(|v| matches!(v, Value::Plain(1, 1))).collect()
     }
     /// `HashWorld` of this state's tiles.

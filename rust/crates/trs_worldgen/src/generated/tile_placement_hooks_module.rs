@@ -5,11 +5,13 @@ use super::*;
 #[derive(Default)]
 pub struct Object {
     pub check: Var<placement_hook::Struct>,
+    pub get_style_method: Var<Fun<dyn for<'x> Fn(&'x Gen, TileRef<'x>, Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object>>>,
     pub place_override: Var<placement_hook::Struct>,
 }
 impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("check", &self.check);
+        f("getStyleMethod", &self.get_style_method);
         f("placeOverride", &self.place_override);
     }
 }

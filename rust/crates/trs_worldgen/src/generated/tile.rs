@@ -33,6 +33,15 @@ pub fn actuator_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut actuator: bool) {
     }
 }
 
+/// `Tile.anyHoney` (Tile.cs:421).
+#[inline]
+pub fn any_honey<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    if ((this.liquid.get() as i32) > 0i32) {
+        return tile::honey(g, this);
+    }
+    return false;
+}
+
 /// `Tile.anyLava` (Tile.cs:412).
 #[inline]
 pub fn any_lava<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
@@ -47,6 +56,15 @@ pub fn any_lava<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
 pub fn any_shimmer<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
     if ((this.liquid.get() as i32) > 0i32) {
         return tile::shimmer(g, this);
+    }
+    return false;
+}
+
+/// `Tile.anyWater` (Tile.cs:403).
+#[inline]
+pub fn any_water<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    if ((this.liquid.get() as i32) > 0i32) {
+        return tile::water(g, this);
     }
     return false;
 }
@@ -425,6 +443,22 @@ pub fn shimmer_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut shimmer: bool) {
     }
 }
 
+/// `Tile.skipLiquid` (Tile.cs:513).
+#[inline]
+pub fn skip_liquid<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    return (((this.b_tile_header3.get() as i32) & 16i32) == 16i32);
+}
+
+/// `Tile.skipLiquid` (Tile.cs:518).
+#[inline]
+pub fn skip_liquid_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut skip_liquid: bool) {
+    if skip_liquid {
+        this.b_tile_header3.set((((this.b_tile_header3.get() as i32) | 16i32) as u8));
+    } else {
+        this.b_tile_header3.set((((this.b_tile_header3.get() as i32) & 239i32) as u8));
+    }
+}
+
 /// `Tile.slope` (Tile.cs:710).
 #[inline]
 pub fn slope<'a>(g: &'a Gen, this: TileRef<'a>) -> u8 {
@@ -553,6 +587,12 @@ pub fn wall_frame_x_i32<'a>(g: &'a Gen, this: TileRef<'a>, mut wall_frame_x: i32
 #[inline]
 pub fn wall_frame_y_i32<'a>(g: &'a Gen, this: TileRef<'a>, mut wall_frame_y: i32) {
     this.b_tile_header3.set(((((this.b_tile_header3.get() as i32) & 248i32) | ((wall_frame_y / 36i32) & 7i32)) as u8));
+}
+
+/// `Tile.water` (Tile.cs:398).
+#[inline]
+pub fn water<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    return ((tile::liquid_type(g, this) as i32) == 0i32);
 }
 
 /// `Tile.wire` (Tile.cs:625).

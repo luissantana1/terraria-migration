@@ -40,10 +40,15 @@ pub struct Gen {
     pub extra_spawn_point_manager: extra_spawn_point_manager::Statics,
     pub framing: framing::Statics,
     pub game_difficulty_level: game_difficulty_level::Statics,
+    pub gen_search: gen_search::Statics,
     pub gen_vars: gen_vars::Statics,
+    pub granite_biome: granite_biome::Statics,
+    pub item_id_sets: item_id_sets::Statics,
     pub liquid: liquid::Statics,
+    pub liquid_buffer: liquid_buffer::Statics,
     pub main: main::Statics,
     pub minecart: minecart::Statics,
+    pub mod_shapes_inner_outline: mod_shapes_inner_outline::Statics,
     pub mod_shapes_outer_outline: mod_shapes_outer_outline::Statics,
     pub npc: npc::Statics,
     pub point16: point16::Statics,
@@ -91,10 +96,15 @@ impl Gen {
             extra_spawn_point_manager: Default::default(),
             framing: Default::default(),
             game_difficulty_level: Default::default(),
+            gen_search: Default::default(),
             gen_vars: Default::default(),
+            granite_biome: Default::default(),
+            item_id_sets: Default::default(),
             liquid: Default::default(),
+            liquid_buffer: Default::default(),
             main: Default::default(),
             minecart: Default::default(),
+            mod_shapes_inner_outline: Default::default(),
             mod_shapes_outer_outline: Default::default(),
             npc: Default::default(),
             point16: Default::default(),
@@ -120,8 +130,8 @@ impl Gen {
         g.main.max_tiles_y.set(height);
         g.world_gen_grow_tree_settings_profiles.gem_tree_amber.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::gem_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::gem_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::gem_tree_ground_test", Rc::new(world_gen::gem_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::gem_tree_wall_test", Rc::new(world_gen::gem_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 589u16;
@@ -131,8 +141,8 @@ impl Gen {
         });
         g.world_gen_grow_tree_settings_profiles.gem_tree_amethyst.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::gem_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::gem_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::gem_tree_ground_test", Rc::new(world_gen::gem_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::gem_tree_wall_test", Rc::new(world_gen::gem_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 584u16;
@@ -142,8 +152,8 @@ impl Gen {
         });
         g.world_gen_grow_tree_settings_profiles.gem_tree_diamond.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::gem_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::gem_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::gem_tree_ground_test", Rc::new(world_gen::gem_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::gem_tree_wall_test", Rc::new(world_gen::gem_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 588u16;
@@ -153,8 +163,8 @@ impl Gen {
         });
         g.world_gen_grow_tree_settings_profiles.gem_tree_emerald.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::gem_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::gem_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::gem_tree_ground_test", Rc::new(world_gen::gem_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::gem_tree_wall_test", Rc::new(world_gen::gem_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 586u16;
@@ -164,8 +174,8 @@ impl Gen {
         });
         g.world_gen_grow_tree_settings_profiles.gem_tree_ruby.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::gem_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::gem_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::gem_tree_ground_test", Rc::new(world_gen::gem_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::gem_tree_wall_test", Rc::new(world_gen::gem_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 587u16;
@@ -175,8 +185,8 @@ impl Gen {
         });
         g.world_gen_grow_tree_settings_profiles.gem_tree_sapphire.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::gem_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::gem_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::gem_tree_ground_test", Rc::new(world_gen::gem_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::gem_tree_wall_test", Rc::new(world_gen::gem_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 585u16;
@@ -186,8 +196,8 @@ impl Gen {
         });
         g.world_gen_grow_tree_settings_profiles.gem_tree_topaz.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::gem_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::gem_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::gem_tree_ground_test", Rc::new(world_gen::gem_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::gem_tree_wall_test", Rc::new(world_gen::gem_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 583u16;
@@ -197,8 +207,8 @@ impl Gen {
         });
         g.world_gen_grow_tree_settings_profiles.tree_ash.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::ash_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::default_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::ash_tree_ground_test", Rc::new(world_gen::ash_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::default_tree_wall_test", Rc::new(world_gen::default_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 634u16;
@@ -208,8 +218,8 @@ impl Gen {
         });
         g.world_gen_grow_tree_settings_profiles.vanity_tree_sakura.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::vanity_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::default_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::vanity_tree_ground_test", Rc::new(world_gen::vanity_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::default_tree_wall_test", Rc::new(world_gen::default_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 596u16;
@@ -219,8 +229,8 @@ impl Gen {
         });
         g.world_gen_grow_tree_settings_profiles.vanity_tree_willow.set({
             let mut o_ = world_gen_grow_tree_settings::Struct::default();
-            o_.ground_test = Fun::Known(Rc::new(world_gen::vanity_tree_ground_test));
-            o_.wall_test = Fun::Known(Rc::new(world_gen::default_tree_wall_test));
+            o_.ground_test = Fun::Method("world_gen::vanity_tree_ground_test", Rc::new(world_gen::vanity_tree_ground_test));
+            o_.wall_test = Fun::Method("world_gen::default_tree_wall_test", Rc::new(world_gen::default_tree_wall_test));
             o_.tree_height_max = 12i32;
             o_.tree_height_min = 7i32;
             o_.tree_tile_type = 616u16;
@@ -244,10 +254,15 @@ impl Gen {
         self.extra_spawn_point_manager.visit(f);
         self.framing.visit(f);
         self.game_difficulty_level.visit(f);
+        self.gen_search.visit(f);
         self.gen_vars.visit(f);
+        self.granite_biome.visit(f);
+        self.item_id_sets.visit(f);
         self.liquid.visit(f);
+        self.liquid_buffer.visit(f);
         self.main.visit(f);
         self.minecart.visit(f);
+        self.mod_shapes_inner_outline.visit(f);
         self.mod_shapes_outer_outline.visit(f);
         self.npc.visit(f);
         self.point16.visit(f);

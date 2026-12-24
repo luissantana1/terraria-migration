@@ -1,6 +1,14 @@
 # The passes to translate, by name (WorldGen.AddPasses). One a line.
 # Also "method CLASS.NAME" (translated and probed), "delegate CLASS.NAME" (a method the content tables point to), "function CLASS.NAME" (translated only).
 Terrain
+Marble
+Granite
+Underworld
+Pyramids
+Living Trees
+Jungle Temple
+Hives
+Settle Liquids
 Dunes
 Jungle
 Full Desert
@@ -204,4 +212,7 @@ delegate Terraria.Chest.AfterPlacement_Hook
 delegate Terraria.WorldGen.CanPlaceProjectilePressurePad
 delegate Terraria.WorldGen.PlaceXmasTree_Direct
 delegate Terraria.WorldGen.PlantCheck_CanPlaceHook
+delegate Terraria.ObjectData.TileObjectData.GetStyle_Detritus
+delegate Terraria.ObjectData.TileObjectData.GetStyle_SmallPiles
+delegate Terraria.ObjectData.TileObjectData.GetStyle_Stalactite
 function Terraria.WorldGen.Reset

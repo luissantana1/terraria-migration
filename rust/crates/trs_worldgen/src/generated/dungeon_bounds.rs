@@ -113,6 +113,19 @@ pub fn get_y<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
     return this.bounds_top.get();
 }
 
+/// `GameContent.Generation.Dungeon.DungeonBounds.Inflate` (DungeonBounds.cs:108).
+#[inline]
+pub fn inflate<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut amount: i32) {
+    dungeon_bounds::set_bounds_i32_i32_i32_i32(
+        g,
+        this,
+        (dungeon_bounds::get_left(g, this) - amount),
+        (dungeon_bounds::get_top(g, this) - amount),
+        (dungeon_bounds::get_right(g, this) + amount),
+        (dungeon_bounds::get_bottom(g, this) + amount),
+    );
+}
+
 /// `GameContent.Generation.Dungeon.DungeonBounds.Intersects` (DungeonBounds.cs:193).
 #[inline]
 pub fn intersects_rectangle<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut hitbox: Rectangle) -> bool {
@@ -164,4 +177,21 @@ pub fn set_right<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut value: 
 #[inline]
 pub fn set_top<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut value: i32) {
     this.bounds_top.set(i32_f64((math_helper::clamp((value as f32), 10.0f32, ((g.main.max_tiles_y.get() - 10i32) as f32)) as f64)));
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.UpdateBounds` (DungeonBounds.cs:306).
+#[inline]
+pub fn update_bounds_i32_i32_i32_i32<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut min_x: i32, mut min_y: i32, mut max_x: i32, mut max_y: i32) {
+    if (min_x < this.bounds_left.get()) {
+        dungeon_bounds::set_left(g, this, min_x);
+    }
+    if (max_x > this.bounds_right.get()) {
+        dungeon_bounds::set_right(g, this, max_x);
+    }
+    if (min_y < this.bounds_top.get()) {
+        dungeon_bounds::set_top(g, this, min_y);
+    }
+    if (max_y > this.bounds_bottom.get()) {
+        dungeon_bounds::set_bottom(g, this, max_y);
+    }
 }

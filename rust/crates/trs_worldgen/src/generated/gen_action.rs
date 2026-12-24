@@ -7,24 +7,40 @@ pub const KIND_ACTIONS_CLEAR: u16 = 1;
 pub const KIND_ACTIONS_CLEAR_TILE: u16 = 2;
 /// `Terraria.WorldBuilding.Actions+PlaceWall`.
 pub const KIND_ACTIONS_PLACE_WALL: u16 = 3;
+/// `Terraria.WorldBuilding.Actions+Scanner`.
+pub const KIND_ACTIONS_SCANNER: u16 = 4;
+/// `Terraria.WorldBuilding.Actions+SetLiquid`.
+pub const KIND_ACTIONS_SET_LIQUID: u16 = 5;
 /// `Terraria.WorldBuilding.Actions+SetTile`.
-pub const KIND_ACTIONS_SET_TILE: u16 = 4;
+pub const KIND_ACTIONS_SET_TILE: u16 = 6;
 /// `Terraria.WorldBuilding.Actions+Smooth`.
-pub const KIND_ACTIONS_SMOOTH: u16 = 5;
+pub const KIND_ACTIONS_SMOOTH: u16 = 7;
 /// `Terraria.WorldBuilding.Modifiers+Blotches`.
-pub const KIND_MODIFIERS_BLOTCHES: u16 = 6;
+pub const KIND_MODIFIERS_BLOTCHES: u16 = 8;
 /// `Terraria.WorldBuilding.Modifiers+Expand`.
-pub const KIND_MODIFIERS_EXPAND: u16 = 7;
+pub const KIND_MODIFIERS_EXPAND: u16 = 9;
+/// `Terraria.WorldBuilding.Modifiers+IsBelowHeight`.
+pub const KIND_MODIFIERS_IS_BELOW_HEIGHT: u16 = 10;
+/// `Terraria.WorldBuilding.Modifiers+IsEmpty`.
+pub const KIND_MODIFIERS_IS_EMPTY: u16 = 11;
+/// `Terraria.WorldBuilding.Modifiers+IsNotSolid`.
+pub const KIND_MODIFIERS_IS_NOT_SOLID: u16 = 12;
 /// `Terraria.WorldBuilding.Modifiers+IsSolid`.
-pub const KIND_MODIFIERS_IS_SOLID: u16 = 8;
+pub const KIND_MODIFIERS_IS_SOLID: u16 = 13;
+/// `Terraria.WorldBuilding.Modifiers+NoLiquid`.
+pub const KIND_MODIFIERS_NO_LIQUID: u16 = 14;
 /// `Terraria.WorldBuilding.Modifiers+NotInShape`.
-pub const KIND_MODIFIERS_NOT_IN_SHAPE: u16 = 9;
+pub const KIND_MODIFIERS_NOT_IN_SHAPE: u16 = 15;
 /// `Terraria.WorldBuilding.Modifiers+Offset`.
-pub const KIND_MODIFIERS_OFFSET: u16 = 10;
+pub const KIND_MODIFIERS_OFFSET: u16 = 16;
 /// `Terraria.WorldBuilding.Modifiers+OnlyTiles`.
-pub const KIND_MODIFIERS_ONLY_TILES: u16 = 11;
+pub const KIND_MODIFIERS_ONLY_TILES: u16 = 17;
+/// `Terraria.WorldBuilding.Modifiers+RadialDither`.
+pub const KIND_MODIFIERS_RADIAL_DITHER: u16 = 18;
+/// `Terraria.WorldBuilding.Modifiers+RectangleMask`.
+pub const KIND_MODIFIERS_RECTANGLE_MASK: u16 = 19;
 /// `Terraria.WorldBuilding.Modifiers+SkipWalls`.
-pub const KIND_MODIFIERS_SKIP_WALLS: u16 = 12;
+pub const KIND_MODIFIERS_SKIP_WALLS: u16 = 20;
 /// `Terraria.WorldBuilding.GenAction` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
@@ -33,6 +49,9 @@ pub struct Object {
     pub actions_clear_tile_frame_neighbors: Var<bool>,
     pub actions_place_wall_neighbors: Var<bool>,
     pub actions_place_wall_type_: Var<u16>,
+    pub actions_scanner_count: Var<Ref<Boxed<i32>>>,
+    pub actions_set_liquid_type_: Var<i32>,
+    pub actions_set_liquid_value: Var<u8>,
     pub actions_set_tile_clear_tile: Var<bool>,
     pub actions_set_tile_do_framing: Var<bool>,
     pub actions_set_tile_do_neighbor_framing: Var<bool>,
@@ -45,10 +64,19 @@ pub struct Object {
     pub modifiers_blotches_min_y: Var<i32>,
     pub modifiers_expand_x_expansion: Var<i32>,
     pub modifiers_expand_y_expansion: Var<i32>,
+    pub modifiers_is_below_height_inclusive: Var<bool>,
+    pub modifiers_is_below_height_y: Var<i32>,
+    pub modifiers_no_liquid_liquid_type: Var<i32>,
     pub modifiers_not_in_shape_shape_data: Var<Ref<shape_data::Object>>,
     pub modifiers_offset_x_offset: Var<i32>,
     pub modifiers_offset_y_offset: Var<i32>,
     pub modifiers_only_tiles_types: Var<Arr<u16>>,
+    pub modifiers_radial_dither_inner_radius: Var<f64>,
+    pub modifiers_radial_dither_outer_radius: Var<f64>,
+    pub modifiers_rectangle_mask_x_max: Var<i32>,
+    pub modifiers_rectangle_mask_x_min: Var<i32>,
+    pub modifiers_rectangle_mask_y_max: Var<i32>,
+    pub modifiers_rectangle_mask_y_min: Var<i32>,
     pub modifiers_skip_walls_types: Var<Arr<u16>>,
     pub next_action: Var<Ref<gen_action::Object>>,
     pub output_data: Var<Ref<shape_data::Object>>,
@@ -64,6 +92,15 @@ impl crate::check::Fields for Object {
         }
         if matches!(self.kind.get(), KIND_ACTIONS_PLACE_WALL) {
             f("_type", &self.actions_place_wall_type_);
+        }
+        if matches!(self.kind.get(), KIND_ACTIONS_SCANNER) {
+            f("_count", &self.actions_scanner_count);
+        }
+        if matches!(self.kind.get(), KIND_ACTIONS_SET_LIQUID) {
+            f("_type", &self.actions_set_liquid_type_);
+        }
+        if matches!(self.kind.get(), KIND_ACTIONS_SET_LIQUID) {
+            f("_value", &self.actions_set_liquid_value);
         }
         if matches!(self.kind.get(), KIND_ACTIONS_SET_TILE) {
             f("_clearTile", &self.actions_set_tile_clear_tile);
@@ -101,6 +138,15 @@ impl crate::check::Fields for Object {
         if matches!(self.kind.get(), KIND_MODIFIERS_EXPAND) {
             f("_yExpansion", &self.modifiers_expand_y_expansion);
         }
+        if matches!(self.kind.get(), KIND_MODIFIERS_IS_BELOW_HEIGHT) {
+            f("_inclusive", &self.modifiers_is_below_height_inclusive);
+        }
+        if matches!(self.kind.get(), KIND_MODIFIERS_IS_BELOW_HEIGHT) {
+            f("_y", &self.modifiers_is_below_height_y);
+        }
+        if matches!(self.kind.get(), KIND_MODIFIERS_NO_LIQUID) {
+            f("_liquidType", &self.modifiers_no_liquid_liquid_type);
+        }
         if matches!(self.kind.get(), KIND_MODIFIERS_NOT_IN_SHAPE) {
             f("_shapeData", &self.modifiers_not_in_shape_shape_data);
         }
@@ -112,6 +158,24 @@ impl crate::check::Fields for Object {
         }
         if matches!(self.kind.get(), KIND_MODIFIERS_ONLY_TILES) {
             f("_types", &self.modifiers_only_tiles_types);
+        }
+        if matches!(self.kind.get(), KIND_MODIFIERS_RADIAL_DITHER) {
+            f("_innerRadius", &self.modifiers_radial_dither_inner_radius);
+        }
+        if matches!(self.kind.get(), KIND_MODIFIERS_RADIAL_DITHER) {
+            f("_outerRadius", &self.modifiers_radial_dither_outer_radius);
+        }
+        if matches!(self.kind.get(), KIND_MODIFIERS_RECTANGLE_MASK) {
+            f("_xMax", &self.modifiers_rectangle_mask_x_max);
+        }
+        if matches!(self.kind.get(), KIND_MODIFIERS_RECTANGLE_MASK) {
+            f("_xMin", &self.modifiers_rectangle_mask_x_min);
+        }
+        if matches!(self.kind.get(), KIND_MODIFIERS_RECTANGLE_MASK) {
+            f("_yMax", &self.modifiers_rectangle_mask_y_max);
+        }
+        if matches!(self.kind.get(), KIND_MODIFIERS_RECTANGLE_MASK) {
+            f("_yMin", &self.modifiers_rectangle_mask_y_min);
         }
         if matches!(self.kind.get(), KIND_MODIFIERS_SKIP_WALLS) {
             f("_types", &self.modifiers_skip_walls_types);
@@ -125,14 +189,22 @@ impl crate::check::Fields for Object {
             "Terraria.WorldBuilding.Actions+Clear" => KIND_ACTIONS_CLEAR,
             "Terraria.WorldBuilding.Actions+ClearTile" => KIND_ACTIONS_CLEAR_TILE,
             "Terraria.WorldBuilding.Actions+PlaceWall" => KIND_ACTIONS_PLACE_WALL,
+            "Terraria.WorldBuilding.Actions+Scanner" => KIND_ACTIONS_SCANNER,
+            "Terraria.WorldBuilding.Actions+SetLiquid" => KIND_ACTIONS_SET_LIQUID,
             "Terraria.WorldBuilding.Actions+SetTile" => KIND_ACTIONS_SET_TILE,
             "Terraria.WorldBuilding.Actions+Smooth" => KIND_ACTIONS_SMOOTH,
             "Terraria.WorldBuilding.Modifiers+Blotches" => KIND_MODIFIERS_BLOTCHES,
             "Terraria.WorldBuilding.Modifiers+Expand" => KIND_MODIFIERS_EXPAND,
+            "Terraria.WorldBuilding.Modifiers+IsBelowHeight" => KIND_MODIFIERS_IS_BELOW_HEIGHT,
+            "Terraria.WorldBuilding.Modifiers+IsEmpty" => KIND_MODIFIERS_IS_EMPTY,
+            "Terraria.WorldBuilding.Modifiers+IsNotSolid" => KIND_MODIFIERS_IS_NOT_SOLID,
             "Terraria.WorldBuilding.Modifiers+IsSolid" => KIND_MODIFIERS_IS_SOLID,
+            "Terraria.WorldBuilding.Modifiers+NoLiquid" => KIND_MODIFIERS_NO_LIQUID,
             "Terraria.WorldBuilding.Modifiers+NotInShape" => KIND_MODIFIERS_NOT_IN_SHAPE,
             "Terraria.WorldBuilding.Modifiers+Offset" => KIND_MODIFIERS_OFFSET,
             "Terraria.WorldBuilding.Modifiers+OnlyTiles" => KIND_MODIFIERS_ONLY_TILES,
+            "Terraria.WorldBuilding.Modifiers+RadialDither" => KIND_MODIFIERS_RADIAL_DITHER,
+            "Terraria.WorldBuilding.Modifiers+RectangleMask" => KIND_MODIFIERS_RECTANGLE_MASK,
             "Terraria.WorldBuilding.Modifiers+SkipWalls" => KIND_MODIFIERS_SKIP_WALLS,
             _ => 0,
         });
@@ -167,17 +239,25 @@ pub fn unit_apply<'a>(g: &'a Gen, this: &Ref<gen_action::Object>, mut origin: Po
 /// The virtual `WorldBuilding.GenAction.Apply`.
 pub fn v_apply<'a>(g: &'a Gen, this: &Ref<gen_action::Object>, origin: Point, x: i32, y: i32) -> bool {
     match this.kind.get() {
-        gen_action::KIND_ACTIONS_CLEAR => actions_clear::apply(g, this, origin, x, y),
         gen_action::KIND_MODIFIERS_IS_SOLID => modifiers_is_solid::apply(g, this, origin, x, y),
-        gen_action::KIND_MODIFIERS_BLOTCHES => modifiers_blotches::apply(g, this, origin, x, y),
+        gen_action::KIND_MODIFIERS_IS_EMPTY => modifiers_is_empty::apply(g, this, origin, x, y),
+        gen_action::KIND_MODIFIERS_IS_NOT_SOLID => modifiers_is_not_solid::apply(g, this, origin, x, y),
+        gen_action::KIND_ACTIONS_SCANNER => actions_scanner::apply(g, this, origin, x, y),
+        gen_action::KIND_MODIFIERS_ONLY_TILES => modifiers_only_tiles::apply(g, this, origin, x, y),
+        gen_action::KIND_MODIFIERS_RADIAL_DITHER => modifiers_radial_dither::apply(g, this, origin, x, y),
         gen_action::KIND_ACTIONS_SET_TILE => actions_set_tile::apply(g, this, origin, x, y),
+        gen_action::KIND_MODIFIERS_BLOTCHES => modifiers_blotches::apply(g, this, origin, x, y),
+        gen_action::KIND_ACTIONS_CLEAR_TILE => actions_clear_tile::apply(g, this, origin, x, y),
+        gen_action::KIND_MODIFIERS_RECTANGLE_MASK => modifiers_rectangle_mask::apply(g, this, origin, x, y),
+        gen_action::KIND_ACTIONS_SET_LIQUID => actions_set_liquid::apply(g, this, origin, x, y),
+        gen_action::KIND_MODIFIERS_EXPAND => modifiers_expand::apply(g, this, origin, x, y),
+        gen_action::KIND_MODIFIERS_IS_BELOW_HEIGHT => modifiers_is_below_height::apply(g, this, origin, x, y),
+        gen_action::KIND_MODIFIERS_NO_LIQUID => modifiers_no_liquid::apply(g, this, origin, x, y),
+        gen_action::KIND_ACTIONS_CLEAR => actions_clear::apply(g, this, origin, x, y),
         gen_action::KIND_MODIFIERS_OFFSET => modifiers_offset::apply(g, this, origin, x, y),
         gen_action::KIND_ACTIONS_PLACE_WALL => actions_place_wall::apply(g, this, origin, x, y),
-        gen_action::KIND_MODIFIERS_EXPAND => modifiers_expand::apply(g, this, origin, x, y),
-        gen_action::KIND_MODIFIERS_ONLY_TILES => modifiers_only_tiles::apply(g, this, origin, x, y),
         gen_action::KIND_MODIFIERS_NOT_IN_SHAPE => modifiers_not_in_shape::apply(g, this, origin, x, y),
         gen_action::KIND_MODIFIERS_SKIP_WALLS => modifiers_skip_walls::apply(g, this, origin, x, y),
-        gen_action::KIND_ACTIONS_CLEAR_TILE => actions_clear_tile::apply(g, this, origin, x, y),
         gen_action::KIND_ACTIONS_SMOOTH => actions_smooth::apply(g, this, origin, x, y),
         _ => cut("GenAction.Apply of a class the generator does not make"),
     }

@@ -32,6 +32,8 @@ pub struct Statics {
     pub infected_seed: Var<bool>,
     pub jungle_back_style: Var<i32>,
     pub jungle_bg: Var<Arr<i32>>,
+    pub liquid: Var<Arr<liquid::Struct>>,
+    pub liquid_buffer: Var<Arr<liquid_buffer::Struct>>,
     pub lock_menu_bg_change: Var<bool>,
     pub max_raining: Var<f32>,
     pub max_tiles_x: Var<i32>,
@@ -46,6 +48,7 @@ pub struct Statics {
     pub num_clouds: Var<i32>,
     pub ocean_bg: Var<i32>,
     pub off_limit_border_tiles: Var<i32>,
+    pub proj_hook: Var<Arr<bool>>,
     pub rain_time: Var<i32>,
     pub raining: Var<bool>,
     pub remix_world: Var<bool>,
@@ -66,14 +69,17 @@ pub struct Statics {
     pub tile_cut: Var<Arr<bool>>,
     pub tile_dungeon: Var<Arr<bool>>,
     pub tile_frame_important: Var<Arr<bool>>,
+    pub tile_lava_death: Var<Arr<bool>>,
     pub tile_moss: Var<Arr<bool>>,
     pub tile_no_attach: Var<Arr<bool>>,
+    pub tile_obsidian_kill: Var<Arr<bool>>,
     pub tile_rope: Var<Arr<bool>>,
     pub tile_sand: Var<Arr<bool>>,
     pub tile_solid: Var<Arr<bool>>,
     pub tile_solid_top: Var<Arr<bool>>,
     pub tile_stone: Var<Arr<bool>>,
     pub tile_table: Var<Arr<bool>>,
+    pub tile_water_death: Var<Arr<bool>>,
     pub time: Var<f64>,
     pub tree_bg_set1: Var<Arr<i32>>,
     pub tree_bg_set2: Var<Arr<i32>>,
@@ -126,6 +132,8 @@ impl Statics {
         f("Terraria.Main.infectedSeed", &self.infected_seed);
         f("Terraria.Main.jungleBackStyle", &self.jungle_back_style);
         f("Terraria.Main.jungleBG", &self.jungle_bg);
+        f("Terraria.Main.liquid", &self.liquid);
+        f("Terraria.Main.liquidBuffer", &self.liquid_buffer);
         f("Terraria.Main.lockMenuBGChange", &self.lock_menu_bg_change);
         f("Terraria.Main.maxRaining", &self.max_raining);
         f("Terraria.Main.maxTilesX", &self.max_tiles_x);
@@ -140,6 +148,7 @@ impl Statics {
         f("Terraria.Main.numClouds", &self.num_clouds);
         f("Terraria.Main.oceanBG", &self.ocean_bg);
         f("Terraria.Main.offLimitBorderTiles", &self.off_limit_border_tiles);
+        f("Terraria.Main.projHook", &self.proj_hook);
         f("Terraria.Main.rainTime", &self.rain_time);
         f("Terraria.Main.raining", &self.raining);
         f("Terraria.Main.remixWorld", &self.remix_world);
@@ -160,14 +169,17 @@ impl Statics {
         f("Terraria.Main.tileCut", &self.tile_cut);
         f("Terraria.Main.tileDungeon", &self.tile_dungeon);
         f("Terraria.Main.tileFrameImportant", &self.tile_frame_important);
+        f("Terraria.Main.tileLavaDeath", &self.tile_lava_death);
         f("Terraria.Main.tileMoss", &self.tile_moss);
         f("Terraria.Main.tileNoAttach", &self.tile_no_attach);
+        f("Terraria.Main.tileObsidianKill", &self.tile_obsidian_kill);
         f("Terraria.Main.tileRope", &self.tile_rope);
         f("Terraria.Main.tileSand", &self.tile_sand);
         f("Terraria.Main.tileSolid", &self.tile_solid);
         f("Terraria.Main.tileSolidTop", &self.tile_solid_top);
         f("Terraria.Main.tileStone", &self.tile_stone);
         f("Terraria.Main.tileTable", &self.tile_table);
+        f("Terraria.Main.tileWaterDeath", &self.tile_water_death);
         f("Terraria.Main.time", &self.time);
         f("Terraria.Main.treeBGSet1", &self.tree_bg_set1);
         f("Terraria.Main.treeBGSet2", &self.tree_bg_set2);

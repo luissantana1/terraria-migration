@@ -3,20 +3,23 @@ use super::*;
 
 /// `Terraria.WorldBuilding.ModShapes+All`.
 pub const KIND_MOD_SHAPES_ALL: u16 = 1;
+/// `Terraria.WorldBuilding.ModShapes+InnerOutline`.
+pub const KIND_MOD_SHAPES_INNER_OUTLINE: u16 = 2;
 /// `Terraria.WorldBuilding.ModShapes+OuterOutline`.
-pub const KIND_MOD_SHAPES_OUTER_OUTLINE: u16 = 2;
+pub const KIND_MOD_SHAPES_OUTER_OUTLINE: u16 = 3;
 /// `Terraria.WorldBuilding.Shapes+Circle`.
-pub const KIND_SHAPES_CIRCLE: u16 = 3;
+pub const KIND_SHAPES_CIRCLE: u16 = 4;
 /// `Terraria.WorldBuilding.Shapes+Rectangle`.
-pub const KIND_SHAPES_RECTANGLE: u16 = 4;
+pub const KIND_SHAPES_RECTANGLE: u16 = 5;
 /// `Terraria.WorldBuilding.Shapes+Tail`.
-pub const KIND_SHAPES_TAIL: u16 = 5;
+pub const KIND_SHAPES_TAIL: u16 = 6;
 /// `Terraria.WorldBuilding.GenShape` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
     /// The class the object was made as.
     pub kind: Var<u16>,
     pub gen_mod_shape_data: Var<Ref<shape_data::Object>>,
+    pub mod_shapes_inner_outline_use_diagonals: Var<bool>,
     pub mod_shapes_outer_outline_use_diagonals: Var<bool>,
     pub mod_shapes_outer_outline_use_interior: Var<bool>,
     pub output_data: Var<Ref<shape_data::Object>>,
@@ -29,8 +32,11 @@ pub struct Object {
 }
 impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
-        if matches!(self.kind.get(), KIND_MOD_SHAPES_ALL | KIND_MOD_SHAPES_OUTER_OUTLINE) {
+        if matches!(self.kind.get(), KIND_MOD_SHAPES_ALL | KIND_MOD_SHAPES_INNER_OUTLINE | KIND_MOD_SHAPES_OUTER_OUTLINE) {
             f("_data", &self.gen_mod_shape_data);
+        }
+        if matches!(self.kind.get(), KIND_MOD_SHAPES_INNER_OUTLINE) {
+            f("_useDiagonals", &self.mod_shapes_inner_outline_use_diagonals);
         }
         if matches!(self.kind.get(), KIND_MOD_SHAPES_OUTER_OUTLINE) {
             f("_useDiagonals", &self.mod_shapes_outer_outline_use_diagonals);
@@ -59,6 +65,7 @@ impl crate::check::Fields for Object {
     fn set_class(&self, name: &str) {
         self.kind.set(match name {
             "Terraria.WorldBuilding.ModShapes+All" => KIND_MOD_SHAPES_ALL,
+            "Terraria.WorldBuilding.ModShapes+InnerOutline" => KIND_MOD_SHAPES_INNER_OUTLINE,
             "Terraria.WorldBuilding.ModShapes+OuterOutline" => KIND_MOD_SHAPES_OUTER_OUTLINE,
             "Terraria.WorldBuilding.Shapes+Circle" => KIND_SHAPES_CIRCLE,
             "Terraria.WorldBuilding.Shapes+Rectangle" => KIND_SHAPES_RECTANGLE,
@@ -81,10 +88,11 @@ pub fn unit_apply<'a>(g: &'a Gen, this: &Ref<gen_shape::Object>, mut action: Ref
 pub fn v_perform<'a>(g: &'a Gen, this: &Ref<gen_shape::Object>, origin: Point, action: Ref<gen_action::Object>) -> bool {
     match this.kind.get() {
         gen_shape::KIND_SHAPES_CIRCLE => shapes_circle::perform(g, this, origin, action),
+        gen_shape::KIND_MOD_SHAPES_INNER_OUTLINE => mod_shapes_inner_outline::perform(g, this, origin, action),
+        gen_shape::KIND_MOD_SHAPES_ALL => mod_shapes_all::perform(g, this, origin, action),
         gen_shape::KIND_MOD_SHAPES_OUTER_OUTLINE => mod_shapes_outer_outline::perform(g, this, origin, action),
         gen_shape::KIND_SHAPES_RECTANGLE => shapes_rectangle::perform(g, this, origin, action),
         gen_shape::KIND_SHAPES_TAIL => shapes_tail::perform(g, this, origin, action),
-        gen_shape::KIND_MOD_SHAPES_ALL => mod_shapes_all::perform(g, this, origin, action),
         _ => cut("GenShape.Perform of a class the generator does not make"),
     }
 }

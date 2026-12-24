@@ -7,12 +7,15 @@ pub struct Object {
     pub brick_cracked_tile_type: Var<u16>,
     pub brick_tile_type: Var<u16>,
     pub brick_wall_type: Var<u16>,
+    pub desert_chest_loot_state: Var<bool>,
     pub dungeon_color: Var<i32>,
     pub dungeon_dither_snake: Var<Ref<dither_snake::Object>>,
     pub dungeon_generation_styles: Var<List<Ref<dungeon_generation_style_data::Object>>>,
     pub dungeon_location: Var<i32>,
     pub dungeon_side: Var<i32>,
     pub dungeon_style: Var<Ref<dungeon_generation_style_data::Object>>,
+    pub generating_dungeon: Var<bool>,
+    pub generating_dungeon_position_x: Var<i32>,
     pub inner_potential_dungeon_bounds: Var<Ref<dungeon_bounds::Object>>,
     pub is_cracked_brick: Var<Arr<bool>>,
     pub is_dungeon_tile: Var<Arr<bool>>,
@@ -32,12 +35,15 @@ impl crate::check::Fields for Object {
         f("brickCrackedTileType", &self.brick_cracked_tile_type);
         f("brickTileType", &self.brick_tile_type);
         f("brickWallType", &self.brick_wall_type);
+        f("desertChestLootState", &self.desert_chest_loot_state);
         f("dungeonColor", &self.dungeon_color);
         f("dungeonDitherSnake", &self.dungeon_dither_snake);
         f("dungeonGenerationStyles", &self.dungeon_generation_styles);
         f("dungeonLocation", &self.dungeon_location);
         f("dungeonSide", &self.dungeon_side);
         f("dungeonStyle", &self.dungeon_style);
+        f("GeneratingDungeon", &self.generating_dungeon);
+        f("generatingDungeonPositionX", &self.generating_dungeon_position_x);
         f("innerPotentialDungeonBounds", &self.inner_potential_dungeon_bounds);
         f("isCrackedBrick", &self.is_cracked_brick);
         f("isDungeonTile", &self.is_dungeon_tile);

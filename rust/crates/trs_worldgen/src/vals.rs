@@ -44,6 +44,10 @@ impl Vector2D {
         Vector2D { x: a.x * k, y: a.y * k }
     }
     #[inline(always)]
+    pub fn op_multiply_f64_vector2_d(k: f64, a: Self) -> Self {
+        Self::op_multiply_vector2_d_f64(a, k)
+    }
+    #[inline(always)]
     pub fn op_multiply_vector2_d_vector2_d(a: Self, b: Self) -> Self {
         Vector2D { x: a.x * b.x, y: a.y * b.y }
     }
@@ -78,6 +82,20 @@ impl Vector2 {
     #[inline(always)]
     pub fn new_f32_f32(x: f32, y: f32) -> Self {
         Vector2 { x, y }
+    }
+    pub fn zero() -> Self {
+        Vector2 { x: 0.0, y: 0.0 }
+    }
+    pub fn unit_x() -> Self {
+        Vector2 { x: 1.0, y: 0.0 }
+    }
+    #[inline(always)]
+    pub fn op_equality(a: Self, b: Self) -> bool {
+        a == b
+    }
+    pub fn normalize_vector2(a: Self) -> Self {
+        let k = 1.0 / ((a.x * a.x + a.y * a.y) as f64).sqrt() as f32;
+        Vector2 { x: a.x * k, y: a.y * k }
     }
     #[inline(always)]
     pub fn op_addition(a: Self, b: Self) -> Self {
@@ -202,6 +220,11 @@ pub mod math {
     #[inline(always)]
     pub fn min_f64(a: f64, b: f64) -> f64 {
         if a < b || a.is_nan() { a } else { b }
+    }
+    /// `Math.Round`: halves go to the even number.
+    #[inline(always)]
+    pub fn round(x: f64) -> f64 {
+        x.round_ties_even()
     }
     #[inline(always)]
     pub fn sign_i32(x: i32) -> i32 {

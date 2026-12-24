@@ -19,6 +19,15 @@ pub fn get_actually_no_traps_for_real_i_mean_it<'a>(g: &'a Gen) -> bool {
     return false;
 }
 
+/// `WorldGen+SecretSeed+Variations.get_errorWorldBalancedChests` (WorldGen.cs:259).
+#[inline]
+pub fn get_error_world_balanced_chests<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get()) {
+        return (g.world_gen_secret_seed.active_secret_seed_count.get() >= 6i32);
+    }
+    return false;
+}
+
 /// `WorldGen+SecretSeed+Variations.get_extraFloatingIslandsNormalAmount` (WorldGen.cs:235).
 #[inline]
 pub fn get_extra_floating_islands_normal_amount<'a>(g: &'a Gen) -> bool {
@@ -39,6 +48,27 @@ pub fn get_extra_floating_islands_reduced_amount<'a>(g: &'a Gen) -> bool {
     return true;
 }
 
+/// `WorldGen+SecretSeed+Variations.get_extraLivingTreesReducedAmount` (WorldGen.cs:219).
+#[inline]
+pub fn get_extra_living_trees_reduced_amount<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_living_trees.get()) {
+        if (g.world_gen_secret_seed.active_secret_seed_count.get() < 6i32) {
+            return world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get());
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_noSpiderCavesActuallyNoSpiderCaves` (WorldGen.cs:271).
+#[inline]
+pub fn get_no_spider_caves_actually_no_spider_caves<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_spider_caves.get()) {
+        return (g.world_gen_secret_seed.active_secret_seed_count.get() < 4i32);
+    }
+    return false;
+}
+
 /// `WorldGen+SecretSeed+Variations.get_noSpiderCavesILiedMoreSpiderCaves` (WorldGen.cs:283).
 #[inline]
 pub fn get_no_spider_caves_i_lied_more_spider_caves<'a>(g: &'a Gen) -> bool {
@@ -55,6 +85,26 @@ pub fn get_no_surface_no_floating_islands<'a>(g: &'a Gen) -> bool {
         && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get()))
     {
         return !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_floating_islands.get());
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_noSurfaceNoLivingTrees` (WorldGen.cs:183).
+#[inline]
+pub fn get_no_surface_no_living_trees<'a>(g: &'a Gen) -> bool {
+    if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get())
+        && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get()))
+    {
+        return !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_living_trees.get());
+    }
+    return false;
+}
+
+/// `WorldGen+SecretSeed+Variations.get_noSurfaceNoPyramids` (WorldGen.cs:195).
+#[inline]
+pub fn get_no_surface_no_pyramids<'a>(g: &'a Gen) -> bool {
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get()) {
+        return !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get());
     }
     return false;
 }

@@ -105,6 +105,35 @@ pub fn intersects_any_potential_dungeon_bounds_ref_i32_rectangle_bool<'a>(g: &'a
     return false;
 }
 
+/// `GameContent.Generation.Dungeon.DungeonUtils.IsConsideredAnyDungeonWall` (DungeonUtils.cs:1912).
+#[inline]
+pub fn is_considered_any_dungeon_wall<'a>(g: &'a Gen, mut wall_type: i32, mut all_dungeons: bool) -> bool {
+    if ((wall_type > 0i32) && unsafe { g.main.wall_dungeon.r() }.at((wall_type) as usize).get()) {
+        return true;
+    }
+    if all_dungeons {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { g.gen_vars.dungeon_gen_vars.r() }.count()) {
+                let mut dungeon_gen_vars: Ref<dungeon_gen_vars::Object> = unsafe { g.gen_vars.dungeon_gen_vars.r() }.get(i);
+                if ((unsafe { dungeon_gen_vars.is_dungeon_wall.r() }.at((wall_type) as usize).get()
+                    || unsafe { dungeon_gen_vars.is_dungeon_wall_edge.r() }.at((wall_type) as usize).get())
+                    || unsafe { dungeon_gen_vars.is_dungeon_wall_glass.r() }.at((wall_type) as usize).get())
+                {
+                    return true;
+                }
+                i += 1;
+            }
+        }
+    } else if ((unsafe { gen_vars::get_current_dungeon_gen_vars(g).is_dungeon_wall.r() }.at((wall_type) as usize).get()
+        || unsafe { gen_vars::get_current_dungeon_gen_vars(g).is_dungeon_wall_edge.r() }.at((wall_type) as usize).get())
+        || unsafe { gen_vars::get_current_dungeon_gen_vars(g).is_dungeon_wall_glass.r() }.at((wall_type) as usize).get())
+    {
+        return true;
+    }
+    return false;
+}
+
 /// `GameContent.Generation.Dungeon.DungeonUtils.IsConsideredCrackedDungeonTile` (DungeonUtils.cs:1874).
 #[inline]
 pub fn is_considered_cracked_dungeon_tile<'a>(g: &'a Gen, mut tile_type: i32, mut all_dungeons: bool) -> bool {

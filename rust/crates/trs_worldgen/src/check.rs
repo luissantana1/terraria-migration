@@ -4,9 +4,10 @@
 //! changed in vanilla either: such a change is reported too, so a forgotten side effect cannot hide.
 
 use crate::dump::{Changes, Object, State, Value};
-use crate::rt::{Arr, Arr2, Cut, Fun, List, Map, Queue, Ref, Set, Str, Var};
+use crate::rt::{Arr, Arr2, Boxed, Cut, Fun, List, Map, Queue, Ref, Set, Str, Var};
 use crate::tile::{TileData, TileRef};
 use std::any::Any;
+use std::rc::Rc;
 use std::collections::{HashMap, HashSet};
 
 /// A type a C# variable can have.
@@ -56,19 +57,20 @@ pub struct Checker<'a> {
     /// Vanilla object to native address, and back: one object on one side must be one object on the other.
     pairs: HashMap<i32, usize>,
     back: HashMap<usize, i32>,
-    fields: HashSet<(i32, String)>,
+    /// The fields of each class that the native side has.
+    fields: HashMap<String, HashSet<String>>,
     whole: HashSet<i32>,
     pub differences: Vec<String>,
 }
 impl<'a> Checker<'a> {
     pub fn new(state: &'a State) -> Self {
-        Checker { state, pairs: HashMap::new(), back: HashMap::new(), fields: HashSet::new(), whole: HashSet::new(), differences: Vec::new() }
+        Checker { state, pairs: HashMap::new(), back: HashMap::new(), fields: HashMap::new(), whole: HashSet::new(), differences: Vec::new() }
     }
     pub fn differ(&mut self, path: &str, native: impl std::fmt::Display, vanilla: impl std::fmt::Display) {
         self.differences.push(format!("{path}: native {native}, vanilla {vanilla}"));
     }
     /// The vanilla object behind `v`, if its contents still have to be compared.
-    fn enter(&mut self, v: &Value, address: usize, path: &str) -> Option<(i32, Object)> {
+    fn enter(&mut self, v: &Value, address: usize, path: &str) -> Option<(i32, Rc<Object>)> {
         match (v, address) {
             (Value::Null, 0) => None,
             (Value::Object(id), a) if a != 0 => {
@@ -100,7 +102,7 @@ impl<'a> Checker<'a> {
         let mut runner = HashSet::new();
         if let Some(Value::Object(m)) = self.state.static_field("Terraria.WorldGen.Manifest") {
             runner.insert(m);
-            if let Object::Class(_, fields) = self.state.object(m) {
+            if let Object::Class(_, fields) = &*self.state.object(m) {
                 runner.extend(fields.iter().filter_map(|f| if let Value::Object(id) = f.1 { Some(id) } else { None }));
             }
         }
@@ -110,10 +112,10 @@ impl<'a> Checker<'a> {
             if self.whole.contains(id) || runner.contains(id) {
                 continue;
             }
-            match (State::decode(old), self.state.object(*id)) {
+            match (&State::decode(old), &*self.state.object(*id)) {
                 (Object::Class(name, a), Object::Class(_, b)) => {
-                    for ((f, a), (_, b)) in a.iter().zip(&b) {
-                        if a != b && !self.fields.contains(&(*id, f.clone())) && name != "Terraria.Utilities.UnifiedRandom" {
+                    for ((f, a), (_, b)) in a.iter().zip(b) {
+                        if a != b && !(self.pairs.contains_key(id) && self.fields.get(name).is_some_and(|k| k.contains(f))) && name != "Terraria.Utilities.UnifiedRandom" {
                             self.differences.push(format!("{name}.{f} (object {id}): vanilla changed it from {a:?} to {b:?}, the native state does not have it"));
                         }
                     }
@@ -211,7 +213,8 @@ impl<T: Val> Val for Arr<T> {
         if let Some(a) = l.known(id) {
             return a;
         }
-        let Object::Array(dims, items) = l.state.object(id) else { panic!("object {id} is not an array") };
+        let o = l.state.object(id);
+        let Object::Array(dims, items) = &*o else { panic!("object {id} is not an array") };
         assert_eq!(dims.len(), 1, "object {id} has {} dimensions", dims.len());
         let a = Arr::from_vec(items.iter().map(|_| T::default()).collect());
         l.made.insert(id, Box::new(a.clone()));
@@ -223,7 +226,7 @@ impl<T: Val> Val for Arr<T> {
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
         let Some((id, o)) = c.enter(v, self.address(), path) else { return };
         c.whole.insert(id);
-        let Object::Array(_, items) = o else { return c.differ(path, "an array", format!("{o:?}")) };
+        let Object::Array(_, items) = &*o else { return c.differ(path, "an array", format!("{o:?}")) };
         let mine: Vec<T> = (0..self.len() as usize).map(|i| self.at(i).get()).collect();
         check_items(&mine, &items, c, path);
     }
@@ -239,10 +242,11 @@ impl<T: Val> Val for List<T> {
         if let Some(a) = l.known(id) {
             return a;
         }
-        let Object::List(items) = l.state.object(id) else { panic!("object {id} is not a list") };
+        let o = l.state.object(id);
+        let Object::List(items) = &*o else { panic!("object {id} is not a list") };
         let a: List<T> = List::new();
         l.made.insert(id, Box::new(a.clone()));
-        for v in &items {
+        for v in items {
             a.add(T::load(v, l));
         }
         a
@@ -250,7 +254,7 @@ impl<T: Val> Val for List<T> {
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
         let Some((id, o)) = c.enter(v, self.address(), path) else { return };
         c.whole.insert(id);
-        let Object::List(items) = o else { return c.differ(path, "a list", format!("{o:?}")) };
+        let Object::List(items) = &*o else { return c.differ(path, "a list", format!("{o:?}")) };
         check_items(&self.to_vec(), &items, c, path);
     }
 }
@@ -261,7 +265,8 @@ impl<T: Val> Val for Arr2<T> {
         if let Some(a) = l.known(*id) {
             return a;
         }
-        let Object::Array(dims, items) = l.state.object(*id) else { panic!("object {id} is not an array") };
+        let o = l.state.object(*id);
+        let Object::Array(dims, items) = &*o else { panic!("object {id} is not an array") };
         assert_eq!(dims.len(), 2, "object {id} has {} dimensions", dims.len());
         let a = Arr2::from_vec(dims[0], dims[1], items.iter().map(|v| T::load(v, l)).collect());
         l.made.insert(*id, Box::new(a.clone()));
@@ -270,8 +275,8 @@ impl<T: Val> Val for Arr2<T> {
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
         let Some((id, o)) = c.enter(v, self.flat().address(), path) else { return };
         c.whole.insert(id);
-        let Object::Array(dims, items) = o else { return c.differ(path, "an array", format!("{o:?}")) };
-        if dims != [self.size().0, self.size().1] {
+        let Object::Array(dims, items) = &*o else { return c.differ(path, "an array", format!("{o:?}")) };
+        if *dims != [self.size().0, self.size().1] {
             return c.differ(path, format!("{:?}", self.size()), format!("{dims:?}"));
         }
         let mine: Vec<T> = (0..self.len() as usize).map(|i| self.flat().at(i).get()).collect();
@@ -285,7 +290,8 @@ impl<T: Val> Val for Queue<T> {
         if let Some(a) = l.known(*id) {
             return a;
         }
-        let Object::Queue(items) = l.state.object(*id) else { panic!("object {id} is not a queue") };
+        let o = l.state.object(*id);
+        let Object::Queue(items) = &*o else { panic!("object {id} is not a queue") };
         let a = Queue::new();
         l.made.insert(*id, Box::new(a.clone()));
         items.iter().for_each(|v| a.enqueue(T::load(v, l)));
@@ -294,7 +300,7 @@ impl<T: Val> Val for Queue<T> {
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
         let Some((id, o)) = c.enter(v, self.address(), path) else { return };
         c.whole.insert(id);
-        let Object::Queue(items) = o else { return c.differ(path, "a queue", format!("{o:?}")) };
+        let Object::Queue(items) = &*o else { return c.differ(path, "a queue", format!("{o:?}")) };
         check_items(&self.to_vec(), &items, c, path);
     }
 }
@@ -305,7 +311,8 @@ impl<K: Val + Eq + std::hash::Hash + std::fmt::Debug, V: Val> Val for Map<K, V> 
         if let Some(a) = l.known(*id) {
             return a;
         }
-        let Object::Map(items) = l.state.object(*id) else { panic!("object {id} is not a dictionary") };
+        let o = l.state.object(*id);
+        let Object::Map(items) = &*o else { panic!("object {id} is not a dictionary") };
         let a = Map::new();
         l.made.insert(*id, Box::new(a.clone()));
         items.iter().for_each(|(k, v)| a.set(K::load(k, l), V::load(v, l)));
@@ -314,13 +321,13 @@ impl<K: Val + Eq + std::hash::Hash + std::fmt::Debug, V: Val> Val for Map<K, V> 
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
         let Some((id, o)) = c.enter(v, self.address(), path) else { return };
         c.whole.insert(id);
-        let Object::Map(items) = o else { return c.differ(path, "a dictionary", format!("{o:?}")) };
+        let Object::Map(items) = &*o else { return c.differ(path, "a dictionary", format!("{o:?}")) };
         // By key: the order of the entries depends on slots freed earlier, which the dump does not hold. The translator refuses to walk a dictionary.
         if items.len() != self.count() as usize {
             c.differ(path, format!("{} entries", self.count()), items.len());
         }
         let state = c.state;
-        for (k, v) in &items {
+        for (k, v) in items {
             let k = K::load(k, &mut Loader::new(state));
             match self.contains_key(&k) {
                 true => self.get(&k).check(v, c, &format!("{path}[{k:?}]")),
@@ -336,7 +343,8 @@ impl<T: Val + Eq + std::hash::Hash> Val for Set<T> {
         if let Some(a) = l.known(*id) {
             return a;
         }
-        let Object::Set(items) = l.state.object(*id) else { panic!("object {id} is not a set") };
+        let o = l.state.object(*id);
+        let Object::Set(items) = &*o else { panic!("object {id} is not a set") };
         let a = Set::new();
         l.made.insert(*id, Box::new(a.clone()));
         items.iter().for_each(|v| drop(a.add(T::load(v, l))));
@@ -345,7 +353,7 @@ impl<T: Val + Eq + std::hash::Hash> Val for Set<T> {
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
         let Some((id, o)) = c.enter(v, self.address(), path) else { return };
         c.whole.insert(id);
-        let Object::Set(items) = o else { return c.differ(path, "a set", format!("{o:?}")) };
+        let Object::Set(items) = &*o else { return c.differ(path, "a set", format!("{o:?}")) };
         check_items(&self.to_vec(), &items, c, path);
     }
 }
@@ -355,7 +363,7 @@ impl<T: ?Sized + 'static> Val for Fun<T> {
     fn load(v: &Value, _: &mut Loader) -> Self {
         match v {
             Value::Null => Fun::Null,
-            Value::Str(s) => crate::generated::delegates::find(s).map_or_else(|| Fun::Cut(s.to_string().leak()), Fun::Known),
+            Value::Str(s) => crate::generated::delegates::find(s).unwrap_or_else(|| Fun::Cut(s.to_string().leak())),
             _ => panic!("{v:?} is not a delegate"),
         }
     }
@@ -369,10 +377,37 @@ impl Val for Cut {
     fn check(&self, _: &Value, _: &mut Checker, _: &str) {}
 }
 
-fn field<'v>(fields: &'v [(String, Value)], name: &str, what: &str) -> &'v Value {
-    &fields.iter().find(|f| f.0 == name).unwrap_or_else(|| panic!("{what} has no field {name} in the dump")).1
+thread_local! {
+    /// Where the n-th field of a visit was found last, by class: every object of a class has its fields in the same order.
+    static PLACES: std::cell::RefCell<HashMap<String, Vec<usize>>> = Default::default();
 }
 
+fn field<'v>(fields: &'v [(String, Value)], name: &str, what: &str, nth: &mut usize) -> &'v Value {
+    let n = *nth;
+    *nth += 1;
+    if fields.len() < 16 {
+        return &fields.iter().find(|f| f.0 == name).unwrap_or_else(|| panic!("{what} has no field {name} in the dump")).1;
+    }
+    PLACES.with_borrow_mut(|p| {
+        if !p.contains_key(what) {
+            p.insert(what.to_string(), Vec::new());
+        }
+        let p = p.get_mut(what).unwrap();
+        if let Some(f) = p.get(n).and_then(|&i| fields.get(i)).filter(|f| f.0 == name) {
+            return &f.1;
+        }
+        let i = fields.iter().position(|f| f.0 == name).unwrap_or_else(|| panic!("{what} has no field {name} in the dump"));
+        p.resize(p.len().max(n + 1), 0);
+        p[n] = i;
+        &fields[i].1
+    })
+}
+
+impl<T: Val + Copy> Fields for Boxed<T> {
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn Field)) {
+        f("Value", &self.value);
+    }
+}
 impl<T: Fields> Val for Ref<T> {
     fn load(v: &Value, l: &mut Loader) -> Self {
         let id = match v {
@@ -383,19 +418,30 @@ impl<T: Fields> Val for Ref<T> {
         if let Some(a) = l.known(id) {
             return a;
         }
-        let Object::Class(name, fields) = l.state.object(id) else { panic!("object {id} is not a class object") };
+        let o = l.state.object(id);
+        let Object::Class(name, fields) = &*o else { panic!("object {id} is not a class object") };
         let a = Ref::new(T::default());
         l.made.insert(id, Box::new(a.clone()));
         a.set_class(&name);
-        a.visit(&mut |f, var| var.load(field(&fields, f, &name), l));
+        let mut k = 0;
+        a.visit(&mut |f, var| var.load(field(&fields, f, &name, &mut k), l));
         a
     }
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
-        let Some((id, o)) = c.enter(v, self.address(), path) else { return };
-        let Object::Class(name, fields) = o else { return c.differ(path, "an object", format!("{o:?}")) };
+        let Some((_, o)) = c.enter(v, self.address(), path) else { return };
+        let Object::Class(name, fields) = &*o else { return c.differ(path, "an object", format!("{o:?}")) };
+        if !c.fields.contains_key(name) {
+            let mut known = HashSet::new();
+            self.visit(&mut |f, _| drop(known.insert(f.to_string())));
+            c.fields.insert(name.clone(), known);
+        }
+        // One text for all fields: only its end changes.
+        let (mut k, mut text) = (0, format!("{path}."));
+        let keep = text.len();
         self.visit(&mut |f, var| {
-            c.fields.insert((id, f.to_string()));
-            var.check(field(&fields, f, &name), c, &format!("{path}.{f}"));
+            text.truncate(keep);
+            text.push_str(f);
+            var.check(field(&fields, f, &name, &mut k), c, &text);
         });
     }
 }
@@ -417,7 +463,7 @@ macro_rules! struct_val {
     };
 }
 pub fn struct_field<'v>(fields: &'v [(String, Value)], name: &str) -> &'v Value {
-    field(fields, name, "a struct")
+    field(fields, name, "a struct", &mut 0)
 }
 
 /// Compares the tiles: the number of different ones, where they lie, and the first few.

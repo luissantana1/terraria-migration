@@ -124,7 +124,8 @@ fn check() -> i32 {
         }
         let Some((g, r)) = done else { continue };
         let mut c = Checker::new(&s);
-        let mut known = HashSet::from(["Terraria.Main.rand".to_string()]);
+        // The text on the loading screen is the caller's.
+        let mut known = HashSet::from(["Terraria.Main.rand", "Terraria.Main.statusText", "Terraria.Main.oldStatusText"].map(String::from));
         check_tiles(&g.grid, &s, &mut c.differences);
         g.visit(&mut |n, var| {
             known.insert(n.to_string());
@@ -174,10 +175,11 @@ fn check_start(dir: &Path, s: &State, seed: i32, spoil: &str) -> Option<(Option<
     };
     let flag = |f: &[(String, Value)], n: &str| f.iter().any(|(k, v)| k == n && *v == Value::Plain(1, 1));
     let Some(Value::Object(id)) = cleared.static_field("Terraria.WorldBuilding.WorldGenerationOptions._options") else { panic!("no special seeds in cleared.bin") };
-    let Object::List(options) = cleared.object(id) else { panic!("no special seeds in cleared.bin") };
+    let options = cleared.object(id);
+    let Object::List(options) = &*options else { panic!("no special seeds in cleared.bin") };
     let special = options.iter().filter_map(|o| match o {
-        Value::Object(id) => match cleared.object(*id) {
-            Object::Class(n, f) if flag(&f, "_enabled") => n.split('_').nth(1).filter(|n| *n != "Normal").map(String::from),
+        Value::Object(id) => match &*cleared.object(*id) {
+            Object::Class(n, f) if flag(f, "_enabled") => n.split('_').nth(1).filter(|n| *n != "Normal").map(String::from),
             _ => None,
         },
         _ => None,
@@ -207,12 +209,13 @@ fn check_start(dir: &Path, s: &State, seed: i32, spoil: &str) -> Option<(Option<
     });
     // Every draw of `Reset`: the stream stands where vanilla's stands.
     let Some(Value::Object(id)) = s.static_field("Terraria.Main.rand") else { panic!("no random stream in the state") };
-    let Object::Class(_, f) = s.object(id) else { panic!("no random stream in the state") };
+    let stream = s.object(id);
+    let Object::Class(_, f) = &*stream else { panic!("no random stream in the state") };
     let part = |n: &str| f.iter().find(|f| f.0 == n).map(|f| f.1.clone()).unwrap_or_else(|| panic!("no {n} in the random stream"));
     let Value::Object(table) = part("SeedArray") else { panic!("no table in the random stream") };
     let (next, mine) = g.rand.state();
     let mine = Object::Array(vec![56], mine.iter().map(|&x| Value::Plain(6, x as i64 as u64)).collect());
-    if part("inext") != Value::Plain(7, next as u64) || s.object(table) != mine {
+    if part("inext") != Value::Plain(7, next as u64) || *s.object(table) != mine {
         k.differ("random stream", next, format!("{:?}, or another table", part("inext")));
     }
     let mut names: Vec<_> = s.static_names().filter(|n| !known.contains(*n)).collect();
