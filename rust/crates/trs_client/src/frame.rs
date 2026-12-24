@@ -120,8 +120,8 @@ struct FrameRequest {
 }
 
 enum ToSim {
-    /// `seen`: the newest tick the frame has; `at`: when it came.
-    Frame { request: FrameRequest, seen: u64, at: Instant },
+    /// `seen`: the newest tick the frame has; `at`: when it came; `free`: the frame does not wait for a tick (step 11e).
+    Frame { request: FrameRequest, seen: u64, at: Instant, free: bool },
     /// Ticks run on the clock from now on.
     StartClock,
     /// Back to lock-step; answered once no more ticks run on their own.
@@ -134,6 +134,8 @@ const GONE: &str = "the sim thread has stopped";
 struct Published {
     seq: u64,
     dropped: u64,
+    /// When the tick was done.
+    at: Instant,
     frame: SnapshotFrame,
 }
 
@@ -164,9 +166,11 @@ impl<S: TickSource> SimThread<S> {
                 Some(c) => requests.recv_timeout(c.next(waiting).saturating_duration_since(now)),
             };
             match message {
-                Ok(ToSim::Frame { request, seen, at }) => {
+                Ok(ToSim::Frame { request, seen, at, free }) => {
                     self.accept(request);
                     match &mut clock {
+                        // Nothing waits: the ticks keep their own even time.
+                        Some(_) if free => waiting = false,
                         Some(c) => {
                             waiting = seen == self.seq;
                             c.frame(at, self.seq - seen);
@@ -234,7 +238,7 @@ impl<S: TickSource> SimThread<S> {
             let info = TickInfo { tick: frame.tick, rows: frame.rows };
             // A closed channel means the client is going away: the next receive ends the loop.
             let _ = self.events.send(TickEvents::take_from(self.seq, &mut frame, block));
-            *self.states.back_mut() = Some(Published { seq: self.seq, dropped: self.dropped, frame });
+            *self.states.back_mut() = Some(Published { seq: self.seq, dropped: self.dropped, at: Instant::now(), frame });
             self.states.publish();
             info
         });
@@ -266,6 +270,8 @@ pub struct SimLink<S: TickSource + Send + 'static> {
     /// Frames drawn without a new tick.
     pub repeats: u64,
     on_clock: bool,
+    /// Step 11e: smooth motion, `None` when it is off.
+    smooth: Option<crate::smooth::Smoother>,
     /// The client's pace: one tick request per period (the host does not sleep for its own pacing when linked).
     limiter: FrameLimiter,
     /// Plan 72, 10a.6 item 4: the last nearby chests block the host sent (kept until the next one: the host sends only changes).
@@ -312,6 +318,7 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
             late: false,
             repeats: 0,
             on_clock: false,
+            smooth: None,
             limiter: FrameLimiter::new(fps),
             nearby: None,
             requests: 0,
@@ -373,7 +380,8 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
         let t = Instant::now();
         // The command records and the queued actions are one-shot (vanilla's click happens once): the next request starts empty.
         let request = FrameRequest { tiles, ..std::mem::take(&mut self.next) };
-        self.send(ToSim::Frame { request, seen: self.seen, at: t })?;
+        let free = self.on_clock && self.smooth.is_some();
+        self.send(ToSim::Frame { request, seen: self.seen, at: t, free })?;
         // Older answers first: an error in them ends the client even when a newer tick is there.
         while let Ok(answer) = self.answers.try_recv() {
             answer?;
@@ -382,7 +390,10 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
         // While the ticks are known to be slow it does not wait at all: the time belongs to the drawing.
         let late = if self.late { t } else { t.max(self.seen_at + PERIOD) + LATE };
         while !self.take_published() {
-            if self.on_clock && self.seen > 0 {
+            if free && self.seen > 0 {
+                self.repeat_frame();
+                break;
+            } else if self.on_clock && self.seen > 0 {
                 match self.answers.recv_timeout(late.saturating_duration_since(Instant::now())) {
                     Ok(answer) => {
                         answer?;
@@ -416,6 +427,26 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
 
     fn send(&self, m: ToSim) -> Result<(), String> {
         self.requests_tx.as_ref().ok_or(GONE)?.send(m).map_err(|_| GONE.into())
+    }
+
+    /// Step 11e: smooth motion (`smooth.rs`) on or off. It works on the clock only: in lock-step every frame has its own tick.
+    pub fn set_smooth(&mut self, on: bool) {
+        self.smooth = on.then(Default::default);
+    }
+
+    /// Prepares [`SimLink::shown`] for a frame drawn at `now`.
+    pub fn smooth_to(&mut self, now: Instant) {
+        if let (true, Some(s), Some(p)) = (self.on_clock, &mut self.smooth, self.states.get()) {
+            s.show(&p.frame.snapshot, p.seq, p.at, now);
+        }
+    }
+
+    /// The snapshot to draw: with smooth motion the one [`SimLink::smooth_to`] moved, else the latest tick's.
+    pub fn shown(&self) -> Option<&Snapshot> {
+        match &self.smooth {
+            Some(s) if self.on_clock => s.shown().or_else(|| self.snapshot()),
+            _ => self.snapshot(),
+        }
     }
 
     /// From now on ticks run 60 times a second on the sim thread's clock.
@@ -724,7 +755,7 @@ mod tests {
         let mut link = SimLink::new(FakeHost::default());
         for _ in 0..3 {
             let request = FrameRequest { tiles: Some(TileRect { x: 0, y: 0, w: 1, h: 1 }), ..Default::default() };
-            link.send(ToSim::Frame { request, seen: 0, at: Instant::now() }).unwrap();
+            link.send(ToSim::Frame { request, seen: 0, at: Instant::now(), free: false }).unwrap();
         }
         for _ in 0..3 {
             link.answers.recv().unwrap().unwrap();
@@ -803,6 +834,32 @@ mod tests {
         assert!(waits[20] < Duration::from_millis(3), "{waits:?}");
         assert_eq!(ticks, (2..2 + ticks.len() as u64).collect::<Vec<_>>());
         assert!((12..=18).contains(&ticks.len()), "{} ticks", ticks.len());
+    }
+
+    /// Step 11e: with smooth motion no frame waits for a tick, the ticks keep their rate, and none is missed or seen twice.
+    #[test]
+    fn frames_with_smooth_motion_do_not_wait() {
+        let mut link = SimLink::new(FakeHost::default());
+        link.set_smooth(true);
+        link.tick().unwrap();
+        assert_eq!(link.shown(), link.snapshot(), "lock-step: the tick as it is");
+        link.start_clock().unwrap();
+        let start = Instant::now();
+        let (mut ticks, mut waits) = (Vec::new(), Vec::new());
+        for _ in 0..100 {
+            let t = Instant::now();
+            link.tick_with(None).unwrap();
+            link.smooth_to(Instant::now());
+            waits.push(t.elapsed());
+            assert!(link.shown().is_some());
+            ticks.extend(link.events().iter().map(|e| e.tick));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let due = start.elapsed().as_secs_f64() * 60.0;
+        waits.sort();
+        assert!(waits[90] < Duration::from_millis(3), "{waits:?}");
+        assert!((ticks.len() as f64 - due).abs() < 4.0, "{} ticks, {due} due", ticks.len());
+        assert_eq!(ticks, (2..2 + ticks.len() as u64).collect::<Vec<_>>());
     }
 
     #[test]

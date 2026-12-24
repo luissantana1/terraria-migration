@@ -156,6 +156,11 @@ impl SettingsFile {
         self.prefs.contains("Language").then(|| self.prefs.get_string("Language", "en-US"))
     }
 
+    /// Step 11e: smooth motion above 60 Hz ([`crate::smooth`]); off when the file does not say so. A save keeps the key.
+    pub fn smooth_motion(&self) -> bool {
+        self.prefs.get_bool(crate::smooth::CONFIG_KEY, false)
+    }
+
     /// `configuration.Put("Language", Language.ActiveCulture.Name)`: the new culture goes into the object; the next save writes it.
     pub fn set_language(&mut self, culture: &str) {
         self.prefs.put("Language", Value::Str(culture.to_string()));

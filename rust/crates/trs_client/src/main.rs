@@ -7,6 +7,7 @@
 //! - `TRS_WINDOW_MODE=windowed|borderless|fullscreen`
 //! - `TRS_VSYNC=0|1`             (default 1)
 //! - `TRS_FPS_CAP=n`             frame cap, 0 = none (default 0: vsync paces)
+//! - `TRS_SMOOTH=0|1`            smooth motion on displays above 60 Hz (step 11e; default 0, or `SmoothMotion` in the settings file)
 //! - `TRS_SLOW_FRAME_MS=n`       test switch: every drawn frame takes n ms longer (`TRS_SLOW_TICK_MS` does it for the sim's ticks)
 //! - `TRS_VALIDATION=0|1`        Vulkan validation layer (default 1 in debug builds)
 //! - `TRS_EXIT_AFTER_SECS=s`     quit after s seconds
@@ -210,6 +211,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let tick_clock = frame::clock_from_env(grab_mode);
     let mut pace_probe = (!grab_mode && !tick_clock && !link_fps_set && options.vsync).then(trs_client::pace::PaceProbe::default);
     let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, if pace_probe.is_some() { 0 } else { frame::link_fps_from_env() }));
+    // Step 11e: smooth motion above 60 Hz, off by default.
+    let smooth = trs_client::smooth::from_settings(env(trs_client::smooth::ENV_SMOOTH).as_deref(), settings_file.as_ref().is_some_and(|f| f.smooth_motion()));
+    if smooth && tick_clock {
+        eprintln!("[client] smooth motion: on (frames between two ticks show positions between them)");
+        if let Some(s) = &mut sim {
+            s.set_smooth(true);
+        }
+        // The frames no longer wait for ticks: without vsync something else has to hold them.
+        if !options.vsync && env("TRS_FPS_CAP").is_none() {
+            limiter.set_fps(240);
+        }
+    }
     // Plan 72, 10a.4 side block: a linked client defaults the plan 69 layer switches on (switches.rs); the file path keeps them off.
     trs_client::switches::set_linked(sim.is_some());
     let mut world = match env("TRS_WORLD") {
@@ -806,8 +819,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // Step 11c: the ticks this frame shows for the first time, 0 when it draws the last state again. What vanilla steps in `DoUpdate` steps
         // this many times; what it steps in `DoDraw` steps once. Without a link a frame counts as one tick, as before.
         let frame_ticks = sim.as_ref().map_or(1, |s| s.events().len() as u32);
+        // Step 11e: with smooth motion on, the snapshot moved to this frame's time.
+        if let Some(s) = &mut sim {
+            s.smooth_to(Instant::now());
+        }
         let snap_now: Option<&Snapshot> = match &sim {
-            Some(s) => s.snapshot(),
+            Some(s) => s.shown(),
             None => dump_held.as_ref(),
         };
         if let (Some(t), Some(sn), Some(_)) = (tick_log.as_mut(), snap_now, script_base) {

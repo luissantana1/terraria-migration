@@ -185,8 +185,7 @@ protocol) must check this again.
 for two specks. Lock-step scenes town, effects, chests, clothes, tileuse, death and items: the same `[CAP]` lines and counters as before; two differing pairs looked at (chests,
 loaded): clouds and the specks. No native call fell back to managed code.
 
-**Not checked in step 11:** a real display with vsync, play by hand, and the full 10b gate (pending). 11e (smooth drawing between ticks above 60 Hz) is optional and needs the
-user's decision.
+**Not checked in step 11:** a real display with vsync, play by hand, and the full 10b gate (pending). 11e (smooth drawing between ticks above 60 Hz) is below.
 
 ## 11f status: the big fight at full speed (user: "do the speed up now", 2026-12-23)
 
@@ -221,3 +220,28 @@ tileuse, death, npctalk): the same tick log, lines and counters; the pictures di
 same build too when the host's speed differs (the old build against itself does it); the cause was not looked for. No native call fell back to managed code.
 
 **Left.** The single tick that spawns the whole crowd still takes 0.5-1 s, as before. What costs now: NPC AI commands, tile hashing for the link, the item and player pumps. All of it goes with 15b.
+
+## 11e status: smooth motion above 60 Hz, off by default (user: "Do it", 2026-12-23)
+
+`TRS_SMOOTH=1`, or `"SmoothMotion": true` in `config.json` (the environment wins; a save keeps the key). **Off, the client draws as before.** There is no row for it in the
+options menu: vanilla's pages have none.
+
+**How** (`smooth.rs`, client only; the sim, the link and the snapshot layout do not know of it). The picture runs one tick (16.7 ms) behind. A frame between two ticks gets a copy of
+the snapshot with each entity between its places in those ticks; the camera, the layers and the mouse targets all read that copy (`SimLink::shown`). What belongs to an entity
+(a player's hand, item and shadows, trail points) moves along with it; a position of zero means "not set" and stays zero. A jump of more than 200 px a tick (1000 for a
+projectile), or a slot taken over by another entity, is shown at once. Ticks that come up to 8 ms unevenly are shown evenly. Frames do not wait for ticks in this mode and do not pull them
+forward; without vsync and without `TRS_FPS_CAP` they are held at 240 a second. It works on the tick clock only, so captures never use it.
+
+**Measured** (the player walking at 3 px a tick, 144 fps cap):
+
+| | off | on |
+|---|---|---|
+| frames a second | 62.8 | 136.7 |
+| ticks a second | 59.9 | 60.1 |
+| the camera's move per frame | 3 px | 1 or 2 px |
+| frames in which it stood still | 5% | 0 |
+
+**Checks.** 5,926 Rust tests (8 new). Off: eight scenes with the same tick logs and lines as 11f, the pictures equal but for the clouds.
+
+**Known limits.** Still 60 steps a second: animation frames, the swing of a held item, dust, gore, texts, and the background's scroll. Beams that keep their end point in `ai` are not blended.
+Not looked at on a real display above 60 Hz.

@@ -77,6 +77,7 @@ pub mod png;
 pub mod sim_clock;
 pub mod sim_events;
 pub mod slot_host;
+pub mod smooth;
 pub mod sound_effects;
 pub mod switches;
 pub mod tile_feed;
