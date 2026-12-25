@@ -205,6 +205,7 @@ Also: 17,220 ticks each as single player, client and server equal to the origina
 ## Differences for later (user, 2026-12-25: fix and validate them together, in 13-9)
 
 Rule for 13-4 to 13-8: a difference that does not stop the sub-step is written here with what was seen and how to repeat it, and not traced. Only what breaks joining, playing or saving, or loses data, is fixed at once.
+The list is worked off in one round: read everything, change everything, one build, one check. What the check still finds goes into one second round, not one round each.
 
 | # | Difference | Whose | To do |
 |---|---|---|---|
