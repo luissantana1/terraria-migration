@@ -142,7 +142,9 @@ pub fn advanced_tile_collision<'a>(
                         } else if (((vector3.x + (width as f32)) <= vector4.x)
                             && !unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get())
                         {
-                            if g.grid.at((i - 1i32), j).is_null() {}
+                            if g.grid.at((i - 1i32), j).is_null() {
+                                g.grid.make((i - 1i32), j);
+                            }
                             if (((tile::slope(g, g.grid.at((i - 1i32), j)) as i32) != 2i32) && ((tile::slope(g, g.grid.at((i - 1i32), j)) as i32) != 4i32)) {
                                 num = i;
                                 num2 = j;
@@ -154,7 +156,9 @@ pub fn advanced_tile_collision<'a>(
                                 }
                             }
                         } else if ((vector3.x >= (vector4.x + 16.0f32)) && !unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get()) {
-                            if g.grid.at((i + 1i32), j).is_null() {}
+                            if g.grid.at((i + 1i32), j).is_null() {
+                                g.grid.make((i + 1i32), j);
+                            }
                             if (((tile::slope(g, g.grid.at((i + 1i32), j)) as i32) != 1i32) && ((tile::slope(g, g.grid.at((i + 1i32), j)) as i32) != 3i32)) {
                                 num = i;
                                 num2 = j;
@@ -2167,10 +2171,18 @@ pub fn get_water_line_i32_i32_ref_f32<'a>(g: &'a Gen, mut x: i32, mut y: i32, wa
     if !world_gen::in_world_i32_i32_i32(g, x, y, 10i32) {
         return false;
     }
-    if g.grid.at(x, (y - 2i32)).is_null() {}
-    if g.grid.at(x, (y - 1i32)).is_null() {}
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, (y - 2i32)).is_null() {
+        g.grid.make(x, (y - 2i32));
+    }
+    if g.grid.at(x, (y - 1i32)).is_null() {
+        g.grid.make(x, (y - 1i32));
+    }
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     if ((g.grid.at(x, (y - 2i32)).liquid.get() as i32) > 0i32) {
         return false;
     }
@@ -2200,7 +2212,9 @@ pub fn get_water_line_iterate_i32_i32_ref_f32<'a>(g: &'a Gen, mut x: i32, mut y:
         y -= 1;
     }
     y += 1;
-    if g.grid.at(x, y).is_null() {}
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
     if ((g.grid.at(x, y).liquid.get() as i32) > 0i32) {
         (*water_line_height) = ((y * 16i32) as f32);
         (*water_line_height) = ((*water_line_height) - (((g.grid.at(x, (y - 1i32)).liquid.get() as i32) / 16i32) as f32));
@@ -3908,8 +3922,12 @@ pub fn step_down<'a>(
                         if !world_gen::in_world_i32_i32_i32(g, i, j, 1i32) {
                             break 'c2;
                         }
-                        if g.grid.at(i, j).is_null() {}
-                        if g.grid.at(i, (j - 1i32)).is_null() {}
+                        if g.grid.at(i, j).is_null() {
+                            g.grid.make(i, j);
+                        }
+                        if g.grid.at(i, (j - 1i32)).is_null() {
+                            g.grid.make(i, (j - 1i32));
+                        }
                         if ((water_walk && ((g.grid.at(i, j).liquid.get() as i32) > 0i32)) && ((g.grid.at(i, (j - 1i32)).liquid.get() as i32) == 0i32)) {
                             let mut num7: i32 = ((((g.grid.at(i, j).liquid.get() as i32) / 32i32) * 2i32) + 2i32);
                             let mut num8: i32 = (((j * 16i32) + 16i32) - num7);
@@ -4526,7 +4544,9 @@ pub fn tile_collision<'a>(
                         } else if (((vector3.x + (width as f32)) <= vector4.x)
                             && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
                         {
-                            if ((i >= 1i32) && g.grid.at((i - 1i32), j).is_null()) {}
+                            if ((i >= 1i32) && g.grid.at((i - 1i32), j).is_null()) {
+                                g.grid.make((i - 1i32), j);
+                            }
                             if ((!hoik || (i < 1i32))
                                 || (((tile::slope(g, g.grid.at((i - 1i32), j)) as i32) != 2i32) && ((tile::slope(g, g.grid.at((i - 1i32), j)) as i32) != 4i32)))
                             {
@@ -4542,7 +4562,9 @@ pub fn tile_collision<'a>(
                         } else if ((vector3.x >= (vector4.x + 16.0f32))
                             && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
                         {
-                            if g.grid.at((i + 1i32), j).is_null() {}
+                            if g.grid.at((i + 1i32), j).is_null() {
+                                g.grid.make((i + 1i32), j);
+                            }
                             if (!hoik
                                 || (((tile::slope(g, g.grid.at((i + 1i32), j)) as i32) != 1i32) && ((tile::slope(g, g.grid.at((i + 1i32), j)) as i32) != 3i32)))
                             {
@@ -4732,7 +4754,9 @@ pub fn walk_down_slope<'a>(g: &'a Gen, mut position: Vector2, mut velocity: Vect
                 let mut j: i32 = value3;
                 while (j <= (value3 + 1i32)) {
                     'c2: {
-                        if g.grid.at(i, j).is_null() {}
+                        if g.grid.at(i, j).is_null() {
+                            g.grid.make(i, j);
+                        }
                         if (!tile::nactive(g, g.grid.at(i, j))
                             || (!unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get()
                                 && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get()))

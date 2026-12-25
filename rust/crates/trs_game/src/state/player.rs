@@ -7111,7 +7111,9 @@ pub fn check_drowning<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             }
             let mut num3: i32 = i32_f64(((((this.position.get().y + (num2 as f32)) - (44.0f32 * this.grav_dir.get())) / 16.0f32) as f64));
             if (!g.grid.at(num, num3).is_null() && ((g.grid.at(num, num3).liquid.get() as i32) < 128i32)) {
-                if g.grid.at(num, num3).is_null() {}
+                if g.grid.at(num, num3).is_null() {
+                    g.grid.make(num, num3);
+                }
                 if ((!tile::active(g, g.grid.at(num, num3)) || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num, num3).type_.get() as i32) as usize).get())
                     || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num, num3).type_.get() as i32) as usize).get())
                 {
@@ -12255,8 +12257,12 @@ pub fn find_pulley<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         return;
     }
     let mut num3: f32 = this.position.get().y;
-    if g.grid.at(num, (num2 - 1i32)).is_null() {}
-    if g.grid.at(num, (num2 + 1i32)).is_null() {}
+    if g.grid.at(num, (num2 - 1i32)).is_null() {
+        g.grid.make(num, (num2 - 1i32));
+    }
+    if g.grid.at(num, (num2 + 1i32)).is_null() {
+        g.grid.make(num, (num2 + 1i32));
+    }
     if ((!tile::active(g, g.grid.at(num, (num2 - 1i32)))
         || !unsafe { g.main.tile_rope.r() }.at((g.grid.at(num, (num2 - 1i32)).type_.get() as i32) as usize).get())
         && (!tile::active(g, g.grid.at(num, (num2 + 1i32)))
@@ -13797,9 +13803,15 @@ pub fn get_fitting_item_slot_context<'a>(g: &'a Gen, this: &Ref<player::Object>,
 #[inline]
 pub fn get_floor_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> TileRef<'a> {
     let mut result: TileRef<'a> = Default::default();
-    if g.grid.at((x - 1i32), y).is_null() {}
-    if g.grid.at((x + 1i32), y).is_null() {}
-    if g.grid.at(x, y).is_null() {}
+    if g.grid.at((x - 1i32), y).is_null() {
+        g.grid.make((x - 1i32), y);
+    }
+    if g.grid.at((x + 1i32), y).is_null() {
+        g.grid.make((x + 1i32), y);
+    }
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
     if (tile::nactive(g, g.grid.at(x, y)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()) {
         result = g.grid.at(x, y);
     } else if (tile::nactive(g, g.grid.at((x - 1i32), y)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at((x - 1i32), y).type_.get() as i32) as usize).get())
@@ -20454,7 +20466,9 @@ pub fn item_check_apply_hold_style<'a>(
                 let mut num7: i32 =
                     (i32_f64(((this.item_location.get().x + (((held_item_frame.width as f32) * 0.8f32) * (this.direction.get() as f32))) as f64)) / 16i32);
                 let mut num8: i32 = (i32_f64((((this.item_location.get().y + mount_offset) + ((held_item_frame.height / 2i32) as f32)) as f64)) / 16i32);
-                if g.grid.at(num7, num8).is_null() {}
+                if g.grid.at(num7, num8).is_null() {
+                    g.grid.make(num7, num8);
+                }
                 if ((tile::active(g, g.grid.at(num7, num8))
                     && unsafe { g.tile_id_sets.campfires.r() }.at((g.grid.at(num7, num8).type_.get() as i32) as usize).get())
                     && ((g.grid.at(num7, num8).frame_y.get() as i32) < 54i32))
@@ -49741,7 +49755,9 @@ pub fn tile_collision<'a>(
 /// `Player.TileInteractionsCheck` (Player.cs:32337).
 #[inline]
 pub fn tile_interactions_check<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
-    if g.grid.at(my_x, my_y).is_null() {}
+    if g.grid.at(my_x, my_y).is_null() {
+        g.grid.make(my_x, my_y);
+    }
     if tile::active(g, g.grid.at(my_x, my_y)) {
         player::tile_interactions_mouse_over(g, this, my_x, my_y);
         player::tile_interactions_use(g, this, my_x, my_y);
@@ -54979,9 +54995,15 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if (g.player.tile_target_y.get() < 5i32) {
         g.player.tile_target_y.set(5i32);
     }
-    if g.grid.at((g.player.tile_target_x.get() - 1i32), g.player.tile_target_y.get()).is_null() {}
-    if g.grid.at((g.player.tile_target_x.get() + 1i32), g.player.tile_target_y.get()).is_null() {}
-    if g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get()).is_null() {}
+    if g.grid.at((g.player.tile_target_x.get() - 1i32), g.player.tile_target_y.get()).is_null() {
+        g.grid.make((g.player.tile_target_x.get() - 1i32), g.player.tile_target_y.get());
+    }
+    if g.grid.at((g.player.tile_target_x.get() + 1i32), g.player.tile_target_y.get()).is_null() {
+        g.grid.make((g.player.tile_target_x.get() + 1i32), g.player.tile_target_y.get());
+    }
+    if g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get()).is_null() {
+        g.grid.make(g.player.tile_target_x.get(), g.player.tile_target_y.get());
+    }
     if ((((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().axe.get() > 0i32)
         && !tile::active(g, g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get())))
         && (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_wall.get() <= 0i32))
@@ -55784,8 +55806,12 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                 let mut num35: i32 = (((num34 * 16i32) + 8i32) - (this.width.get() / 2i32));
                 let mut y2: f32 = this.position.get().y;
                 y2 = (((num32 * 16i32) + 22i32) as f32);
-                if g.grid.at(num34, (num32 - 1i32)).is_null() {}
-                if g.grid.at(num34, (num32 + 1i32)).is_null() {}
+                if g.grid.at(num34, (num32 - 1i32)).is_null() {
+                    g.grid.make(num34, (num32 - 1i32));
+                }
+                if g.grid.at(num34, (num32 + 1i32)).is_null() {
+                    g.grid.make(num34, (num32 + 1i32));
+                }
                 if (world_gen::is_rope_i32_i32_i32(g, num34, (num32 - 1i32), 5i32) || world_gen::is_rope_i32_i32_i32(g, num34, (num32 + 1i32), 5i32)) {
                     y2 = (((num32 * 16i32) + 22i32) as f32);
                 }
@@ -55845,7 +55871,9 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         if (this.velocity.get().x != 0.0f32) {
             this.pulley.set(false);
         }
-        if g.grid.at(num31, num32).is_null() {}
+        if g.grid.at(num31, num32).is_null() {
+            g.grid.make(num31, num32);
+        }
         if !world_gen::is_rope_i32_i32_i32(g, num31, num32, 5i32) {
             this.pulley.set(false);
         }
@@ -55904,7 +55932,9 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         if (world_gen::is_rope_i32_i32_i32(g, num36, (num38 - 1i32), 5i32) || world_gen::is_rope_i32_i32_i32(g, num36, (num38 + 1i32), 5i32)) {
             flag16 = true;
         }
-        if g.grid.at(num36, num37).is_null() {}
+        if g.grid.at(num36, num37).is_null() {
+            g.grid.make(num36, num37);
+        }
         if !world_gen::is_rope_i32_i32_i32(g, num36, num37, 5i32) {
             flag15 = false;
             if (this.velocity.get().y < 0.0f32) {

@@ -79,7 +79,7 @@ internal static class StatePlay
 			{
 				Written(); _group++;
 				Call('z');
-				switch (part) { case "move": Move(p); break; case "items": Items(p); break; case "wear": Wear(p); break; case "npcs": Npcs(p, n, size); break; case "fights": Fights(p, n, size); break; case "shots": Shots(p, n, size); break; case "events": Events(p, n, size); break; case "all": Everything(p, n, size); break; case "clicks": Place(false); StateClicks.Scene(p, n, size, Dice, (k, a, b, c, d) => Call(k, a, b, c, d), t => { for (int k = 0; k < t; k++) Input(0, 40, 0); }); break; default: throw new Exception("no part " + part); }
+				switch (part) { case "move": Move(p); break; case "items": Items(p); break; case "wear": Wear(p); break; case "npcs": Npcs(p, n, size); break; case "sets": Sets(p, n, size); break; case "fights": Fights(p, n, size); break; case "shots": Shots(p, n, size); break; case "events": Events(p, n, size); break; case "all": Everything(p, n, size); break; case "clicks": Place(false); StateClicks.Scene(p, n, size, Dice, (k, a, b, c, d) => Call(k, a, b, c, d), t => { for (int k = 0; k < t; k++) Input(0, 40, 0); }); break; default: throw new Exception("no part " + part); }
 			}
 		Written();
 		// The achievements' file as vanilla writes it, for the native reader and writer.
@@ -143,6 +143,27 @@ internal static class StatePlay
 				bool dash = Dice.Next(3) == 0, hook = Dice.Next(3) == 0, mount = Dice.Next(4) == 0, able = Dice.Next(4) == 0, fly = Dice.Next(2) == 0;
 				for (int t = 0; t < 16; t++) Input(bits | (fly || t % 8 < 4 ? Jump : 0) | (dash && t == 3 ? Dash : 0) | (hook && t < 4 ? Grapple : 0) | (mount && t == 1 ? Mount : 0) | (able && t < 3 ? Ability : 0) | (r % 2 == 0 ? Use : 0), x, y);
 			}
+		}
+	}
+
+	/// Every armour set with a bonus, in a fight: each kind of weapon in turn, the ability key, dashes, and now and then a loss of life.
+	private static void Sets(Player p, int n, int size)
+	{
+		int[] arms = { 3507, 98, 39, 744, 1553, 1309, 3069 };
+		for (int i = n, k = 0; i < ArmorSetBonuses.All.Count; i += size, k++)
+		{
+			if (k % 6 == 0) { Call('z'); Place(k % 12 == 6); Call('g', 54, 97, 999); Call('g', 55, 40, 999); for (int w = 0; w < arms.Length; w++) Call('g', w, arms[w], 1); Call('s', 0); }
+			var set = ArmorSetBonuses.All[i];
+			for (int slot = 0; slot < 3; slot++) Call('a', slot, slot == 0 ? set.Head : slot == 1 ? set.Body : set.Legs, 0);
+			Call('v', 4, 400);
+			for (int r = 0; r < 7; r++)
+			{
+				Call('s', r); if (r % 3 == 0) Call('n', Dice.Next(4) switch { 0 => 3, 1 => 21, 2 => 77, _ => 1 }, Dice.Next(-200, 201), Dice.Next(-120, 0));
+				int bits = Dice.Next(4) switch { 0 => Left, 1 => Right, _ => 0 }, x = Dice.Next(-250, 251), y = Dice.Next(-120, 41); bool dash = Dice.Next(3) == 0, able = Dice.Next(2) == 0;
+				for (int t = 0; t < 34; t++) Input(bits | (t % 20 < 8 && r % 2 == 0 ? Jump : 0) | (dash && t == 3 ? Dash : 0) | (able && t < 3 ? Ability : 0) | (able && t is 10 or 14 ? Down : 0) | (r != 5 ? Use : 0), x, y);
+				if (r == 3) Call('v', 5, 120);
+			}
+			Call('c');
 		}
 	}
 

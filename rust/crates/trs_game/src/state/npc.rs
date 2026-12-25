@@ -5518,7 +5518,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if !world_gen::in_world_i32_i32_i32(g, num217, num218, 5i32) {
             return;
         }
-        if g.grid.at(num217, num218).is_null() {}
+        if g.grid.at(num217, num218).is_null() {
+            g.grid.make(num217, num218);
+        }
         if !tile::active(g, g.grid.at(num217, num218)) {
             this.life.set((-1i32));
             npc::hit_effect(g, this, 0i32, 10.0f64);
@@ -7922,9 +7924,15 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
                 let mut num272: i32 = (i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32);
                 let mut num273: i32 = (i32_f64(((this.position.get().y + ((this.height.get() / 2i32) as f32)) as f64)) / 16i32);
-                if g.grid.at(num272, (num273 - 1i32)).is_null() {}
-                if g.grid.at(num272, (num273 + 1i32)).is_null() {}
-                if g.grid.at(num272, (num273 + 2i32)).is_null() {}
+                if g.grid.at(num272, (num273 - 1i32)).is_null() {
+                    g.grid.make(num272, (num273 - 1i32));
+                }
+                if g.grid.at(num272, (num273 + 1i32)).is_null() {
+                    g.grid.make(num272, (num273 + 1i32));
+                }
+                if g.grid.at(num272, (num273 + 2i32)).is_null() {
+                    g.grid.make(num272, (num273 + 2i32));
+                }
                 if ((g.grid.at(num272, (num273 - 1i32)).liquid.get() as i32) > 128i32) {
                     if tile::active(g, g.grid.at(num272, (num273 + 1i32))) {
                         unsafe { this.ai.r() }.at((0i32) as usize).set((-1.0f32));
@@ -8592,9 +8600,15 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             let mut num284: i32 = (i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32);
             let mut num285: i32 = (i32_f64(((this.position.get().y + ((this.height.get() / 2i32) as f32)) as f64)) / 16i32);
-            if g.grid.at(num284, (num285 - 1i32)).is_null() {}
-            if g.grid.at(num284, (num285 + 1i32)).is_null() {}
-            if g.grid.at(num284, (num285 + 2i32)).is_null() {}
+            if g.grid.at(num284, (num285 - 1i32)).is_null() {
+                g.grid.make(num284, (num285 - 1i32));
+            }
+            if g.grid.at(num284, (num285 + 1i32)).is_null() {
+                g.grid.make(num284, (num285 + 1i32));
+            }
+            if g.grid.at(num284, (num285 + 2i32)).is_null() {
+                g.grid.make(num284, (num285 + 2i32));
+            }
             if ((g.grid.at(num284, (num285 - 1i32)).liquid.get() as i32) > 128i32) {
                 if tile::active(g, g.grid.at(num284, (num285 + 1i32))) {
                     unsafe { this.ai.r() }.at((0i32) as usize).set((-1.0f32));
@@ -8778,9 +8792,15 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             let mut num301: i32 = (i32_f64(((this.position.get().x + (this.width.get() as f32)) as f64)) / 16i32);
             let mut num302: i32 = (i32_f64(((this.position.get().y + (this.height.get() as f32)) as f64)) / 16i32);
             let mut flag29: bool = false;
-            if g.grid.at(num299, num302).is_null() {}
-            if g.grid.at(num300, num302).is_null() {}
-            if g.grid.at(num301, num302).is_null() {}
+            if g.grid.at(num299, num302).is_null() {
+                g.grid.make(num299, num302);
+            }
+            if g.grid.at(num300, num302).is_null() {
+                g.grid.make(num299, num302);
+            }
+            if g.grid.at(num301, num302).is_null() {
+                g.grid.make(num299, num302);
+            }
             if (((tile::nactive(g, g.grid.at(num299, num302))
                 && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num299, num302).type_.get() as i32) as usize).get())
                 || (tile::nactive(g, g.grid.at(num300, num302))
@@ -9512,7 +9532,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 {
                     let mut num342: i32 = num311;
                     'l24: while (num342 < (num311 + num312)) {
-                        if g.grid.at(num310, num342).is_null() {}
+                        if g.grid.at(num310, num342).is_null() {
+                            g.grid.make(num310, num342);
+                        }
                         if ((tile::nactive(g, g.grid.at(num310, num342))
                             && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num310, num342).type_.get() as i32) as usize).get())
                             || ((g.grid.at(num310, num342).liquid.get() as i32) > 0i32))
@@ -9533,7 +9555,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             {
                 let mut num343: i32 = num311;
                 'l25: while (num343 < ((num311 + num312) - 2i32)) {
-                    if g.grid.at(num310, num343).is_null() {}
+                    if g.grid.at(num310, num343).is_null() {
+                        g.grid.make(num310, num343);
+                    }
                     if ((tile::nactive(g, g.grid.at(num310, num343))
                         && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num310, num343).type_.get() as i32) as usize).get())
                         || ((g.grid.at(num310, num343).liquid.get() as i32) > 0i32))
@@ -9550,7 +9574,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             {
                 let mut num344: i32 = (num311 - 3i32);
                 'l26: while (num344 < num311) {
-                    if g.grid.at(num310, num344).is_null() {}
+                    if g.grid.at(num310, num344).is_null() {
+                        g.grid.make(num310, num344);
+                    }
                     if (((tile::nactive(g, g.grid.at(num310, num344))
                         && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num310, num344).type_.get() as i32) as usize).get())
                         && !unsafe { g.tile_id_sets.platforms.r() }.at((g.grid.at(num310, num344).type_.get() as i32) as usize).get())
@@ -10385,7 +10411,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         if !world_gen::in_world_i32_i32_i32(g, num357, num360, 0i32) {
                             break 'c28;
                         }
-                        if g.grid.at(num357, num360).is_null() {}
+                        if g.grid.at(num357, num360).is_null() {
+                            g.grid.make(num357, num360);
+                        }
                         if ((tile::nactive(g, g.grid.at(num357, num360))
                             && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num357, num360).type_.get() as i32) as usize).get())
                             || ((g.grid.at(num357, num360).liquid.get() as i32) > 0i32))
@@ -25644,8 +25672,12 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 let mut num1067: i32 = i32_f64(((npc::entity_get_center(g, this).y / 16.0f32) as f64));
                 let mut j4: i32 = i32_f64(((this.position.get().y / 16.0f32) as f64));
                 let mut num1068: i32 = i32_f64((((this.position.get().y + (this.height.get() as f32)) / 16.0f32) as f64));
-                if g.grid.at(num1066, num1067).is_null() {}
-                if g.grid.at(num1066, num1068).is_null() {}
+                if g.grid.at(num1066, num1067).is_null() {
+                    g.grid.make(num1066, num1067);
+                }
+                if g.grid.at(num1066, num1068).is_null() {
+                    g.grid.make(num1066, num1068);
+                }
                 if ((((((num1066 < 5i32) || (num1066 > (g.main.max_tiles_x.get() - 5i32))) || world_gen::solid_tile_i32_i32_bool(g, num1066, num1067, false))
                     || world_gen::solid_tile_i32_i32_bool(g, num1066, j4, false))
                     || world_gen::solid_tile_i32_i32_bool(g, num1066, num1068, false))
@@ -25667,9 +25699,15 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 num1066 = i32_f64(((npc::entity_get_center(g, this).x / 16.0f32) as f64));
                 num1067 = i32_f64(((npc::entity_get_center(g, this).y / 16.0f32) as f64));
                 let mut num1069: f32 = (this.position.get().y + (this.height.get() as f32));
-                if g.grid.at(num1066, (num1067 - 1i32)).is_null() {}
-                if g.grid.at(num1066, num1067).is_null() {}
-                if g.grid.at(num1066, (num1067 + 1i32)).is_null() {}
+                if g.grid.at(num1066, (num1067 - 1i32)).is_null() {
+                    g.grid.make(num1066, (num1067 - 1i32));
+                }
+                if g.grid.at(num1066, num1067).is_null() {
+                    g.grid.make(num1066, num1067);
+                }
+                if g.grid.at(num1066, (num1067 + 1i32)).is_null() {
+                    g.grid.make(num1066, (num1067 + 1i32));
+                }
                 if ((g.grid.at(num1066, (num1067 - 1i32)).liquid.get() as i32) > 0i32) {
                     num1069 = ((num1067 * 16i32) as f32);
                     num1069 = (num1069 - (((g.grid.at(num1066, (num1067 - 1i32)).liquid.get() as i32) / 16i32) as f32));
@@ -25952,7 +25990,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         if !world_gen::in_world_i32_i32_i32(g, num1070, num1073, 2i32) {
                             break 'c89;
                         }
-                        if g.grid.at(num1070, num1073).is_null() {}
+                        if g.grid.at(num1070, num1073).is_null() {
+                            g.grid.make(num1070, num1073);
+                        }
                         if ((tile::nactive(g, g.grid.at(num1070, num1073))
                             && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num1070, num1073).type_.get() as i32) as usize).get())
                             || ((g.grid.at(num1070, num1073).liquid.get() as i32) > 0i32))
@@ -34875,7 +34915,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         {
             let mut num1486: i32 = num1483;
             'l188: while (num1486 < (num1483 + num1459)) {
-                if g.grid.at(num1482, num1486).is_null() {}
+                if g.grid.at(num1482, num1486).is_null() {
+                    g.grid.make(num1482, num1486);
+                }
                 if ((tile::nactive(g, g.grid.at(num1482, num1486))
                     && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num1482, num1486).type_.get() as i32) as usize).get())
                     || ((g.grid.at(num1482, num1486).liquid.get() as i32) > 0i32))
@@ -34892,7 +34934,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         {
             let mut num1487: i32 = num1484;
             'l189: while (num1487 < (num1484 + num1461)) {
-                if g.grid.at(num1485, num1487).is_null() {}
+                if g.grid.at(num1485, num1487).is_null() {
+                    g.grid.make(num1485, num1487);
+                }
                 if ((tile::nactive(g, g.grid.at(num1485, num1487))
                     && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num1485, num1487).type_.get() as i32) as usize).get())
                     || ((g.grid.at(num1485, num1487).liquid.get() as i32) > 0i32))
@@ -34908,7 +34952,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             {
                 let mut num1488: i32 = (num1483 - num1460);
                 'l190: while (num1488 < num1483) {
-                    if g.grid.at(num1482, num1488).is_null() {}
+                    if g.grid.at(num1482, num1488).is_null() {
+                        g.grid.make(num1482, num1488);
+                    }
                     if ((tile::nactive(g, g.grid.at(num1482, num1488))
                         && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num1482, num1488).type_.get() as i32) as usize).get())
                         || ((g.grid.at(num1482, num1488).liquid.get() as i32) > 0i32))
@@ -40567,7 +40613,9 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             {
                 let mut l: i32 = (num36 - 1i32);
                 while (l <= (num36 + 1i32)) {
-                    if g.grid.at(l, num37).is_null() {}
+                    if g.grid.at(l, num37).is_null() {
+                        g.grid.make(num36, num37);
+                    }
                     if (tile::active(g, g.grid.at(l, num37)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(l, num37).type_.get() as i32) as usize).get()) {
                         flag4 = true;
                     }
@@ -45588,12 +45636,24 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             i32_f64(((((vector39.x + ((this.width.get() / 2i32) as f32)) + ((((this.width.get() / 2i32) + 1i32) * num194) as f32)) / 16.0f32) as f64));
         let mut num196: i32 = i32_f64(((((vector39.y + (this.height.get() as f32)) - 1.0f32) / 16.0f32) as f64));
         if world_gen::in_world_i32_i32_i32(g, num195, num196, 4i32) {
-            if g.grid.at(num195, num196).is_null() {}
-            if g.grid.at(num195, (num196 - 1i32)).is_null() {}
-            if g.grid.at(num195, (num196 - 2i32)).is_null() {}
-            if g.grid.at(num195, (num196 - 3i32)).is_null() {}
-            if g.grid.at(num195, (num196 + 1i32)).is_null() {}
-            if g.grid.at((num195 - num194), (num196 - 3i32)).is_null() {}
+            if g.grid.at(num195, num196).is_null() {
+                g.grid.make(num195, num196);
+            }
+            if g.grid.at(num195, (num196 - 1i32)).is_null() {
+                g.grid.make(num195, (num196 - 1i32));
+            }
+            if g.grid.at(num195, (num196 - 2i32)).is_null() {
+                g.grid.make(num195, (num196 - 2i32));
+            }
+            if g.grid.at(num195, (num196 - 3i32)).is_null() {
+                g.grid.make(num195, (num196 - 3i32));
+            }
+            if g.grid.at(num195, (num196 + 1i32)).is_null() {
+                g.grid.make(num195, (num196 + 1i32));
+            }
+            if g.grid.at((num195 - num194), (num196 - 3i32)).is_null() {
+                g.grid.make((num195 - num194), (num196 - 3i32));
+            }
             if (((((((((num195 * 16i32) as f32) < (vector39.x + (this.width.get() as f32))) && ((((num195 * 16i32) + 16i32) as f32) > vector39.x))
                 && (((((tile::nactive(g, g.grid.at(num195, num196)) && !tile::top_slope(g, g.grid.at(num195, num196)))
                     && !tile::top_slope(g, g.grid.at(num195, (num196 - 1i32))))
@@ -45677,14 +45737,30 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     / 16.0f32) as f64),
             );
         }
-        if g.grid.at(num200, num201).is_null() {}
-        if g.grid.at(num200, (num201 - 1i32)).is_null() {}
-        if g.grid.at(num200, (num201 - 2i32)).is_null() {}
-        if g.grid.at(num200, (num201 - 3i32)).is_null() {}
-        if g.grid.at(num200, (num201 + 1i32)).is_null() {}
-        if g.grid.at((num200 + this.direction.get()), (num201 - 1i32)).is_null() {}
-        if g.grid.at((num200 + this.direction.get()), (num201 + 1i32)).is_null() {}
-        if g.grid.at((num200 - this.direction.get()), (num201 + 1i32)).is_null() {}
+        if g.grid.at(num200, num201).is_null() {
+            g.grid.make(num200, num201);
+        }
+        if g.grid.at(num200, (num201 - 1i32)).is_null() {
+            g.grid.make(num200, (num201 - 1i32));
+        }
+        if g.grid.at(num200, (num201 - 2i32)).is_null() {
+            g.grid.make(num200, (num201 - 2i32));
+        }
+        if g.grid.at(num200, (num201 - 3i32)).is_null() {
+            g.grid.make(num200, (num201 - 3i32));
+        }
+        if g.grid.at(num200, (num201 + 1i32)).is_null() {
+            g.grid.make(num200, (num201 + 1i32));
+        }
+        if g.grid.at((num200 + this.direction.get()), (num201 - 1i32)).is_null() {
+            g.grid.make((num200 + this.direction.get()), (num201 - 1i32));
+        }
+        if g.grid.at((num200 + this.direction.get()), (num201 + 1i32)).is_null() {
+            g.grid.make((num200 + this.direction.get()), (num201 + 1i32));
+        }
+        if g.grid.at((num200 - this.direction.get()), (num201 + 1i32)).is_null() {
+            g.grid.make((num200 - this.direction.get()), (num201 + 1i32));
+        }
         tile::half_brick(g, g.grid.at(num200, (num201 + 1i32)));
         if ((tile::nactive(g, g.grid.at(num200, (num201 - 1i32)))
             && (((g.grid.at(num200, (num201 - 1i32)).type_.get() as i32) == 10i32) || ((g.grid.at(num200, (num201 - 1i32)).type_.get() as i32) == 388i32)))
@@ -54522,11 +54598,21 @@ pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         let mut num15: i32 =
             i32_f64(((((vector8.x + ((this.width.get() / 2i32) as f32)) + ((((this.width.get() / 2i32) + 1i32) * num14) as f32)) / 16.0f32) as f64));
         let mut num16: i32 = i32_f64(((((vector8.y + (this.height.get() as f32)) - 1.0f32) / 16.0f32) as f64));
-        if g.grid.at(num15, num16).is_null() {}
-        if g.grid.at(num15, (num16 - 1i32)).is_null() {}
-        if g.grid.at(num15, (num16 - 2i32)).is_null() {}
-        if g.grid.at(num15, (num16 - 3i32)).is_null() {}
-        if g.grid.at(num15, (num16 + 1i32)).is_null() {}
+        if g.grid.at(num15, num16).is_null() {
+            g.grid.make(num15, num16);
+        }
+        if g.grid.at(num15, (num16 - 1i32)).is_null() {
+            g.grid.make(num15, (num16 - 1i32));
+        }
+        if g.grid.at(num15, (num16 - 2i32)).is_null() {
+            g.grid.make(num15, (num16 - 2i32));
+        }
+        if g.grid.at(num15, (num16 - 3i32)).is_null() {
+            g.grid.make(num15, (num16 - 3i32));
+        }
+        if g.grid.at(num15, (num16 + 1i32)).is_null() {
+            g.grid.make(num15, (num16 + 1i32));
+        }
         if (((((((((num15 * 16i32) as f32) < (vector8.x + (this.width.get() as f32))) && ((((num15 * 16i32) + 16i32) as f32) > vector8.x))
             && (((((tile::nactive(g, g.grid.at(num15, num16)) && !tile::top_slope(g, g.grid.at(num15, num16)))
                 && !tile::top_slope(g, g.grid.at(num15, (num16 - 1i32))))
@@ -54600,16 +54686,36 @@ pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     / 16.0f32) as f64),
             );
             let mut num23: i32 = i32_f64(((((this.position.get().y + (this.height.get() as f32)) - 15.0f32) / 16.0f32) as f64));
-            if g.grid.at(num22, num23).is_null() {}
-            if g.grid.at(num22, (num23 - 1i32)).is_null() {}
-            if g.grid.at(num22, (num23 - 2i32)).is_null() {}
-            if g.grid.at(num22, (num23 - 3i32)).is_null() {}
-            if g.grid.at(num22, (num23 + 1i32)).is_null() {}
-            if g.grid.at(num22, (num23 + 2i32)).is_null() {}
-            if g.grid.at((num22 + this.direction.get()), (num23 - 1i32)).is_null() {}
-            if g.grid.at((num22 + this.direction.get()), (num23 + 1i32)).is_null() {}
-            if g.grid.at((num22 - this.direction.get()), (num23 + 1i32)).is_null() {}
-            if g.grid.at((num22 + this.direction.get()), (num23 + 3i32)).is_null() {}
+            if g.grid.at(num22, num23).is_null() {
+                g.grid.make(num22, num23);
+            }
+            if g.grid.at(num22, (num23 - 1i32)).is_null() {
+                g.grid.make(num22, (num23 - 1i32));
+            }
+            if g.grid.at(num22, (num23 - 2i32)).is_null() {
+                g.grid.make(num22, (num23 - 2i32));
+            }
+            if g.grid.at(num22, (num23 - 3i32)).is_null() {
+                g.grid.make(num22, (num23 - 3i32));
+            }
+            if g.grid.at(num22, (num23 + 1i32)).is_null() {
+                g.grid.make(num22, (num23 + 1i32));
+            }
+            if g.grid.at(num22, (num23 + 2i32)).is_null() {
+                g.grid.make(num22, (num23 + 2i32));
+            }
+            if g.grid.at((num22 + this.direction.get()), (num23 - 1i32)).is_null() {
+                g.grid.make((num22 + this.direction.get()), (num23 - 1i32));
+            }
+            if g.grid.at((num22 + this.direction.get()), (num23 + 1i32)).is_null() {
+                g.grid.make((num22 + this.direction.get()), (num23 + 1i32));
+            }
+            if g.grid.at((num22 - this.direction.get()), (num23 + 1i32)).is_null() {
+                g.grid.make((num22 - this.direction.get()), (num23 + 1i32));
+            }
+            if g.grid.at((num22 + this.direction.get()), (num23 + 3i32)).is_null() {
+                g.grid.make((num22 + this.direction.get()), (num23 + 3i32));
+            }
             let mut num24: i32 = this.sprite_direction.get();
             if (((this.type_.get() == 423i32) || (this.type_.get() == 410i32)) || (this.type_.get() == 546i32)) {
                 num24 = (num24 * (-1i32));
@@ -65190,7 +65296,9 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     {
         let mut k: i32 = num19;
         'l5: while (k < (num19 + num)) {
-            if g.grid.at(num18, k).is_null() {}
+            if g.grid.at(num18, k).is_null() {
+                g.grid.make(num18, k);
+            }
             if ((tile::nactive(g, g.grid.at(num18, k)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num18, k).type_.get() as i32) as usize).get())
                 || ((g.grid.at(num18, k).liquid.get() as i32) > 0i32))
             {
@@ -65206,7 +65314,9 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     {
         let mut l: i32 = num20;
         'l6: while (l < (num20 + num3)) {
-            if g.grid.at(num21, l).is_null() {}
+            if g.grid.at(num21, l).is_null() {
+                g.grid.make(num21, l);
+            }
             if ((tile::nactive(g, g.grid.at(num21, l)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num21, l).type_.get() as i32) as usize).get())
                 || ((g.grid.at(num21, l).liquid.get() as i32) > 0i32))
             {
@@ -65221,7 +65331,9 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         {
             let mut m: i32 = (num19 - num2);
             'l7: while (m < num19) {
-                if g.grid.at(num18, m).is_null() {}
+                if g.grid.at(num18, m).is_null() {
+                    g.grid.make(num18, m);
+                }
                 if ((tile::nactive(g, g.grid.at(num18, m)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num18, m).type_.get() as i32) as usize).get())
                     || ((g.grid.at(num18, m).liquid.get() as i32) > 0i32))
                 {
@@ -66608,7 +66720,9 @@ pub fn ai_112_fairy_critter<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         {
                             let mut j: i32 = num15;
                             'l4: while (j < (num15 + num16)) {
-                                if g.grid.at(i, j).is_null() {}
+                                if g.grid.at(i, j).is_null() {
+                                    g.grid.make(i, j);
+                                }
                                 if ((tile::nactive(g, g.grid.at(i, j))
                                     && unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
                                     || ((g.grid.at(i, j).liquid.get() as i32) > 0i32))
@@ -67369,7 +67483,9 @@ pub fn ai_113_windy_balloon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         {
             let mut i: i32 = num7;
             'l1: while (i < (num7 + num8)) {
-                if g.grid.at(num6, i).is_null() {}
+                if g.grid.at(num6, i).is_null() {
+                    g.grid.make(num6, i);
+                }
                 if ((tile::nactive(g, g.grid.at(num6, i)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num6, i).type_.get() as i32) as usize).get())
                     || ((g.grid.at(num6, i).liquid.get() as i32) > 0i32))
                 {
@@ -72782,7 +72898,9 @@ pub fn ai_125_clumsy_slime_balloon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     {
         let mut i: i32 = num6;
         'l1: while (i < (num6 + num7)) {
-            if g.grid.at(num5, i).is_null() {}
+            if g.grid.at(num5, i).is_null() {
+                g.grid.make(num5, i);
+            }
             if ((tile::nactive(g, g.grid.at(num5, i)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num5, i).type_.get() as i32) as usize).get())
                 || ((g.grid.at(num5, i).liquid.get() as i32) > 0i32))
             {

@@ -483,7 +483,7 @@ pub fn lock<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
                     let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, j);
                     if ((tile_safely2.type_.get() as i32) == type_) {
                         tile_safely2.frame_x.set((((tile_safely2.frame_x.get() as i32) + (num as i32)) as i16));
-                        g.grid.at(i, j).set_data(tile_safely2.data());
+                        g.grid.make(i, j).set_data(tile_safely2.data());
                     }
                     j += 1;
                 }
@@ -6716,7 +6716,7 @@ pub fn unlock<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
                     let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, j);
                     if ((tile_safely2.type_.get() as i32) == type2) {
                         tile_safely2.frame_x.set((((tile_safely2.frame_x.get() as i32) - (num as i32)) as i16));
-                        g.grid.at(i, j).set_data(tile_safely2.data());
+                        g.grid.make(i, j).set_data(tile_safely2.data());
                         {
                             let mut k: i32 = 0i32;
                             while (k < 4i32) {

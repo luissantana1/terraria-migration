@@ -131,7 +131,7 @@ mod tests {
             g.rand.next();
         }));
         l.passes.push(pass("b", |g| {
-            g.grid.at(20, 0);
+            g.grid.at(-1, 0);
         }));
         assert!(l.insert_before("b", pass("c", |g| {
             g.rand.next();
@@ -143,7 +143,7 @@ mod tests {
         assert_eq!(r[0].rand_next, r[1].rand_next);
         assert_eq!(r[2].rand_next, None);
         assert_eq!(r[3].rand_next, Some(terraria_rs::unified_random::UnifiedRandom::new(5).next()));
-        assert!(r[3].error.as_deref().unwrap().contains("tile 20, 0"));
+        assert!(r[3].error.as_deref().unwrap().contains("tile -1, 0"));
         assert!(l.remove("a").is_some() && l.find("a").is_none());
     }
 }

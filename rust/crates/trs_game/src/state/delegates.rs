@@ -4,6 +4,258 @@ use super::*;
 /// A method that stands in a hook of the tile object table, by its C# name: a `Fun` of the hook's type.
 pub fn find(name: &str) -> Option<Box<dyn std::any::Any>> {
     Some(match name {
+        "Benefits.AdamantiteCaster" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::adamantite_caster",
+            Rc::new(armor_set_bonuses_benefits::adamantite_caster),
+        )),
+        "Benefits.AdamantiteMelee" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::adamantite_melee",
+            Rc::new(armor_set_bonuses_benefits::adamantite_melee),
+        )),
+        "Benefits.AdamantiteRanged" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::adamantite_ranged",
+            Rc::new(armor_set_bonuses_benefits::adamantite_ranged),
+        )),
+        "Benefits.Angler" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::angler",
+            Rc::new(armor_set_bonuses_benefits::angler),
+        )),
+        "Benefits.ApprenticeTier2" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::apprentice_tier2",
+            Rc::new(armor_set_bonuses_benefits::apprentice_tier2),
+        )),
+        "Benefits.ApprenticeTier3" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::apprentice_tier3",
+            Rc::new(armor_set_bonuses_benefits::apprentice_tier3),
+        )),
+        "Benefits.AshWood" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::ash_wood",
+            Rc::new(armor_set_bonuses_benefits::ash_wood),
+        )),
+        "Benefits.Bee" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method("armor_set_bonuses_benefits::bee", Rc::new(armor_set_bonuses_benefits::bee)))
+        }
+        "Benefits.BeetleDamage" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::beetle_damage",
+            Rc::new(armor_set_bonuses_benefits::beetle_damage),
+        )),
+        "Benefits.BeetleDefense" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::beetle_defense",
+            Rc::new(armor_set_bonuses_benefits::beetle_defense),
+        )),
+        "Benefits.Cactus" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::cactus",
+            Rc::new(armor_set_bonuses_benefits::cactus),
+        )),
+        "Benefits.Chlorophyte" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::chlorophyte",
+            Rc::new(armor_set_bonuses_benefits::chlorophyte),
+        )),
+        "Benefits.ChlorophyteMelee" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::chlorophyte_melee",
+            Rc::new(armor_set_bonuses_benefits::chlorophyte_melee),
+        )),
+        "Benefits.ChlorophyteSummon" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::chlorophyte_summon",
+            Rc::new(armor_set_bonuses_benefits::chlorophyte_summon),
+        )),
+        "Benefits.CobaltCaster" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::cobalt_caster",
+            Rc::new(armor_set_bonuses_benefits::cobalt_caster),
+        )),
+        "Benefits.CobaltMelee" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::cobalt_melee",
+            Rc::new(armor_set_bonuses_benefits::cobalt_melee),
+        )),
+        "Benefits.CobaltRanged" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::cobalt_ranged",
+            Rc::new(armor_set_bonuses_benefits::cobalt_ranged),
+        )),
+        "Benefits.Crimson" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::crimson",
+            Rc::new(armor_set_bonuses_benefits::crimson),
+        )),
+        "Benefits.CrystalAssassin" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::crystal_assassin",
+            Rc::new(armor_set_bonuses_benefits::crystal_assassin),
+        )),
+        "Benefits.Forbidden" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::forbidden",
+            Rc::new(armor_set_bonuses_benefits::forbidden),
+        )),
+        "Benefits.Fossil" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::fossil",
+            Rc::new(armor_set_bonuses_benefits::fossil),
+        )),
+        "Benefits.Frost" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::frost",
+            Rc::new(armor_set_bonuses_benefits::frost),
+        )),
+        "Benefits.Gladiator" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::gladiator",
+            Rc::new(armor_set_bonuses_benefits::gladiator),
+        )),
+        "Benefits.Hallowed" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::hallowed",
+            Rc::new(armor_set_bonuses_benefits::hallowed),
+        )),
+        "Benefits.HallowedSummoner" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::hallowed_summoner",
+            Rc::new(armor_set_bonuses_benefits::hallowed_summoner),
+        )),
+        "Benefits.HuntressTier2" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::huntress_tier2",
+            Rc::new(armor_set_bonuses_benefits::huntress_tier2),
+        )),
+        "Benefits.HuntressTier3" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::huntress_tier3",
+            Rc::new(armor_set_bonuses_benefits::huntress_tier3),
+        )),
+        "Benefits.Jungle" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::jungle",
+            Rc::new(armor_set_bonuses_benefits::jungle),
+        )),
+        "Benefits.MagicHat" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::magic_hat",
+            Rc::new(armor_set_bonuses_benefits::magic_hat),
+        )),
+        "Benefits.MetalTier1" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::metal_tier1",
+            Rc::new(armor_set_bonuses_benefits::metal_tier1),
+        )),
+        "Benefits.MetalTier2" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::metal_tier2",
+            Rc::new(armor_set_bonuses_benefits::metal_tier2),
+        )),
+        "Benefits.Meteor" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::meteor",
+            Rc::new(armor_set_bonuses_benefits::meteor),
+        )),
+        "Benefits.Mining" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::mining",
+            Rc::new(armor_set_bonuses_benefits::mining),
+        )),
+        "Benefits.Molten" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::molten",
+            Rc::new(armor_set_bonuses_benefits::molten),
+        )),
+        "Benefits.MonkTier2" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::monk_tier2",
+            Rc::new(armor_set_bonuses_benefits::monk_tier2),
+        )),
+        "Benefits.MonkTier3" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::monk_tier3",
+            Rc::new(armor_set_bonuses_benefits::monk_tier3),
+        )),
+        "Benefits.MythrilCaster" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::mythril_caster",
+            Rc::new(armor_set_bonuses_benefits::mythril_caster),
+        )),
+        "Benefits.MythrilMelee" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::mythril_melee",
+            Rc::new(armor_set_bonuses_benefits::mythril_melee),
+        )),
+        "Benefits.MythrilRanged" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::mythril_ranged",
+            Rc::new(armor_set_bonuses_benefits::mythril_ranged),
+        )),
+        "Benefits.Nebula" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::nebula",
+            Rc::new(armor_set_bonuses_benefits::nebula),
+        )),
+        "Benefits.Necro" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::necro",
+            Rc::new(armor_set_bonuses_benefits::necro),
+        )),
+        "Benefits.Ninja" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::ninja",
+            Rc::new(armor_set_bonuses_benefits::ninja),
+        )),
+        "Benefits.ObsidianOutlaw" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::obsidian_outlaw",
+            Rc::new(armor_set_bonuses_benefits::obsidian_outlaw),
+        )),
+        "Benefits.Orichalcum" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::orichalcum",
+            Rc::new(armor_set_bonuses_benefits::orichalcum),
+        )),
+        "Benefits.Palladium" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::palladium",
+            Rc::new(armor_set_bonuses_benefits::palladium),
+        )),
+        "Benefits.Platinum" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::platinum",
+            Rc::new(armor_set_bonuses_benefits::platinum),
+        )),
+        "Benefits.Pumpkin" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::pumpkin",
+            Rc::new(armor_set_bonuses_benefits::pumpkin),
+        )),
+        "Benefits.ShadowScale" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::shadow_scale",
+            Rc::new(armor_set_bonuses_benefits::shadow_scale),
+        )),
+        "Benefits.Shroomite" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::shroomite",
+            Rc::new(armor_set_bonuses_benefits::shroomite),
+        )),
+        "Benefits.Snow" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method("armor_set_bonuses_benefits::snow", Rc::new(armor_set_bonuses_benefits::snow)))
+        }
+        "Benefits.Solar" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::solar",
+            Rc::new(armor_set_bonuses_benefits::solar),
+        )),
+        "Benefits.SpectreDamage" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::spectre_damage",
+            Rc::new(armor_set_bonuses_benefits::spectre_damage),
+        )),
+        "Benefits.SpectreHealing" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::spectre_healing",
+            Rc::new(armor_set_bonuses_benefits::spectre_healing),
+        )),
+        "Benefits.Spider" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::spider",
+            Rc::new(armor_set_bonuses_benefits::spider),
+        )),
+        "Benefits.Spooky" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::spooky",
+            Rc::new(armor_set_bonuses_benefits::spooky),
+        )),
+        "Benefits.SquireTier2" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::squire_tier2",
+            Rc::new(armor_set_bonuses_benefits::squire_tier2),
+        )),
+        "Benefits.SquireTier3" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::squire_tier3",
+            Rc::new(armor_set_bonuses_benefits::squire_tier3),
+        )),
+        "Benefits.Stardust" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::stardust",
+            Rc::new(armor_set_bonuses_benefits::stardust),
+        )),
+        "Benefits.Tiki" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method("armor_set_bonuses_benefits::tiki", Rc::new(armor_set_bonuses_benefits::tiki)))
+        }
+        "Benefits.Titanium" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::titanium",
+            Rc::new(armor_set_bonuses_benefits::titanium),
+        )),
+        "Benefits.Turtle" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::turtle",
+            Rc::new(armor_set_bonuses_benefits::turtle),
+        )),
+        "Benefits.Vortex" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::vortex",
+            Rc::new(armor_set_bonuses_benefits::vortex),
+        )),
+        "Benefits.Wizard" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method(
+            "armor_set_bonuses_benefits::wizard",
+            Rc::new(armor_set_bonuses_benefits::wizard),
+        )),
+        "Benefits.Wood" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>::Method("armor_set_bonuses_benefits::wood", Rc::new(armor_set_bonuses_benefits::wood)))
+        }
         "Chest.AfterPlacement_Hook" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method(
             "chest::after_placement_hook",
             Rc::new(chest::after_placement_hook),

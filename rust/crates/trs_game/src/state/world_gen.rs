@@ -1332,9 +1332,15 @@ pub fn can_place_sink<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mu
 
 /// `WorldGen.CanPoundTile` (WorldGen.cs:82219).
 pub fn can_pound_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at(x, (y - 1i32)).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at(x, (y - 1i32)).is_null() {
+        g.grid.make(x, (y - 1i32));
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     match g.grid.at(x, y).type_.get() {
         10u16 | 48u16 | 137u16 | 232u16 | 380u16 | 387u16 | 388u16 | 476u16 | 484u16 => {
             return false;
@@ -1425,8 +1431,12 @@ pub fn check1x2<'a>(g: &'a Gen, mut x: i32, mut j: i32, mut type_: u16) {
     }
     let mut num: i32 = j;
     let mut flag: bool = true;
-    if g.grid.at(x, num).is_null() {}
-    if g.grid.at(x, (num + 1i32)).is_null() {}
+    if g.grid.at(x, num).is_null() {
+        g.grid.make(x, num);
+    }
+    if g.grid.at(x, (num + 1i32)).is_null() {
+        g.grid.make(x, (num + 1i32));
+    }
     let mut num2: i16 = g.grid.at(x, num).frame_y.get();
     let mut num3: i32 = 0i32;
     while ((num2 as i32) >= 40i32) {
@@ -1436,7 +1446,9 @@ pub fn check1x2<'a>(g: &'a Gen, mut x: i32, mut j: i32, mut type_: u16) {
     if ((num2 as i32) == 18i32) {
         num -= 1;
     }
-    if g.grid.at(x, num).is_null() {}
+    if g.grid.at(x, num).is_null() {
+        g.grid.make(x, num);
+    }
     let mut num4: i32 = ((g.grid.at(x, num).frame_x.get() as i32) / 18i32);
     if ((g.grid.at(x, num).frame_x.get() as i32) == (-1i32)) {
         num4 = ((g.grid.at(x, (num + 1i32)).frame_x.get() as i32) / 18i32);
@@ -1447,7 +1459,9 @@ pub fn check1x2<'a>(g: &'a Gen, mut x: i32, mut j: i32, mut type_: u16) {
     {
         flag = false;
     }
-    if g.grid.at(x, (num + 2i32)).is_null() {}
+    if g.grid.at(x, (num + 2i32)).is_null() {
+        g.grid.make(x, (num + 2i32));
+    }
     if (!world_gen::solid_tile_allow_bottom_slope(g, x, (num + 2i32))
         && !unsafe { g.tile_id_sets.platforms.r() }.at((g.grid.at(x, (num + 2i32)).type_.get() as i32) as usize).get())
     {
@@ -1658,16 +1672,24 @@ pub fn check1x2_top<'a>(g: &'a Gen, mut x: i32, mut j: i32, mut type_: u16) {
     }
     num = (num - num2);
     num2 = (num3 * 36i32);
-    if g.grid.at(x, num).is_null() {}
-    if g.grid.at(x, (num + 1i32)).is_null() {}
-    if g.grid.at(x, num).is_null() {}
+    if g.grid.at(x, num).is_null() {
+        g.grid.make(x, num);
+    }
+    if g.grid.at(x, (num + 1i32)).is_null() {
+        g.grid.make(x, (num + 1i32));
+    }
+    if g.grid.at(x, num).is_null() {
+        g.grid.make(x, num);
+    }
     if (((((g.grid.at(x, num).frame_y.get() as i32) == num2) && ((g.grid.at(x, (num + 1i32)).frame_y.get() as i32) == (num2 + 18i32)))
         && ((g.grid.at(x, num).type_.get() as i32) == (type_ as i32)))
         && ((g.grid.at(x, (num + 1i32)).type_.get() as i32) == (type_ as i32)))
     {
         flag = false;
     }
-    if g.grid.at(x, (num - 1i32)).is_null() {}
+    if g.grid.at(x, (num - 1i32)).is_null() {
+        g.grid.make(x, (num - 1i32));
+    }
     let mut flag2: bool = false;
     let mut flag3: bool = false;
     match type_ {
@@ -1860,7 +1882,9 @@ pub fn check1x_x<'a>(g: &'a Gen, mut x: i32, mut j: i32, mut type_: i16) {
     {
         let mut i: i32 = 0i32;
         while (i < num) {
-            if g.grid.at(x, (num5 + i)).is_null() {}
+            if g.grid.at(x, (num5 + i)).is_null() {
+                g.grid.make(x, (num5 + i));
+            }
             if !tile::active(g, g.grid.at(x, (num5 + i))) {
                 flag = true;
             } else if ((g.grid.at(x, (num5 + i)).type_.get() as i32) != (type_ as i32)) {
@@ -1873,7 +1897,9 @@ pub fn check1x_x<'a>(g: &'a Gen, mut x: i32, mut j: i32, mut type_: i16) {
             i += 1;
         }
     }
-    if g.grid.at(x, (num5 + num)).is_null() {}
+    if g.grid.at(x, (num5 + num)).is_null() {
+        g.grid.make(x, (num5 + num));
+    }
     if !world_gen::solid_tile_allow_bottom_slope(g, x, (num5 + num)) {
         flag = true;
     }
@@ -1958,16 +1984,26 @@ pub fn check2x1<'a>(g: &'a Gen, mut i: i32, mut y: i32, mut type_: u16) {
     }
     let mut num: i32 = i;
     let mut flag: bool = true;
-    if g.grid.at(num, y).is_null() {}
+    if g.grid.at(num, y).is_null() {
+        g.grid.make(num, y);
+    }
     let mut num2: i32 = ((g.grid.at(num, y).frame_x.get() as i32) / 18i32);
     let mut num3: i32 = num2.wrapping_shr(1i32 as u32);
     let mut num4: i32 = ((g.grid.at(num, y).frame_y.get() as i32) / 18i32);
     num2 = (num2 % 2i32);
     num = (num - num2);
-    if g.grid.at(num, y).is_null() {}
-    if g.grid.at((num + 1i32), y).is_null() {}
-    if g.grid.at(num, (y + 1i32)).is_null() {}
-    if g.grid.at((num + 1i32), (y + 1i32)).is_null() {}
+    if g.grid.at(num, y).is_null() {
+        g.grid.make(num, y);
+    }
+    if g.grid.at((num + 1i32), y).is_null() {
+        g.grid.make((num + 1i32), y);
+    }
+    if g.grid.at(num, (y + 1i32)).is_null() {
+        g.grid.make(num, (y + 1i32));
+    }
+    if g.grid.at((num + 1i32), (y + 1i32)).is_null() {
+        g.grid.make((num + 1i32), (y + 1i32));
+    }
     if ((((((g.grid.at((num + 1i32), y).frame_x.get() as i32) == ((g.grid.at(num, y).frame_x.get() as i32) + 18i32))
         && ((g.grid.at(num, y).type_.get() as i32) == (type_ as i32)))
         && ((g.grid.at((num + 1i32), y).type_.get() as i32) == (type_ as i32)))
@@ -2790,8 +2826,12 @@ pub fn check2x2<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
         }
     }
     if unsafe { g.tile_id_sets.boulders.r() }.at((type_) as usize).get() {
-        if g.grid.at(num2, (num6 - 1i32)).is_null() {}
-        if g.grid.at((num2 + 1i32), (num6 - 1i32)).is_null() {}
+        if g.grid.at(num2, (num6 - 1i32)).is_null() {
+            g.grid.make(num2, (num6 - 1i32));
+        }
+        if g.grid.at((num2 + 1i32), (num6 - 1i32)).is_null() {
+            g.grid.make((num2 + 1i32), (num6 - 1i32));
+        }
         let mut type2: u16 = g.grid.at(num2, (num6 - 1i32)).type_.get();
         let mut type3: u16 = g.grid.at((num2 + 1i32), (num6 - 1i32)).type_.get();
         if (((((((((((!unsafe { g.tile_id_sets.basic_chest.r() }.at((type2 as i32) as usize).get()
@@ -2840,8 +2880,12 @@ pub fn check2x2<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                 m += 1;
             }
         }
-        if g.grid.at(num2, (num6 + 2i32)).is_null() {}
-        if g.grid.at((num2 + 1i32), (num6 + 2i32)).is_null() {}
+        if g.grid.at(num2, (num6 + 2i32)).is_null() {
+            g.grid.make(num2, (num6 + 2i32));
+        }
+        if g.grid.at((num2 + 1i32), (num6 + 2i32)).is_null() {
+            g.grid.make((num2 + 1i32), (num6 + 2i32));
+        }
         let mut tile3: TileRef<'a> = g.grid.at(num2, (num6 + 2i32));
         let mut tile4: TileRef<'a> = g.grid.at((num2 + 1i32), (num6 + 2i32));
         let mut flag2: bool = false;
@@ -3335,7 +3379,9 @@ pub fn check2x2_style<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                 {
                     let mut l: i32 = num;
                     while (l < (num + 2i32)) {
-                        if g.grid.at(k, l).is_null() {}
+                        if g.grid.at(k, l).is_null() {
+                            g.grid.make(k, l);
+                        }
                         if ((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                             || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num3) * 18i32) + num5)))
                         {
@@ -3375,7 +3421,9 @@ pub fn check2x2_style<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut n: i32 = num;
                 while (n < (num + 2i32)) {
-                    if g.grid.at(m, n).is_null() {}
+                    if g.grid.at(m, n).is_null() {
+                        g.grid.make(m, n);
+                    }
                     if (((g.grid.at(m, n).type_.get() as i32) == type_) && tile::active(g, g.grid.at(m, n))) {
                         world_gen::kill_tile(g, m, n, false, false, false);
                     }
@@ -3950,7 +3998,9 @@ pub fn check2x5<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 5i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num4) * 18i32) + num5)))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != ((l - num2) * 18i32)))
@@ -3966,7 +4016,9 @@ pub fn check2x5<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
     {
         let mut m: i32 = num;
         'l4: while (m < (num + 2i32)) {
-            if g.grid.at(m, (num2 + 5i32)).is_null() {}
+            if g.grid.at(m, (num2 + 5i32)).is_null() {
+                g.grid.make(m, (num2 + 5i32));
+            }
             if !world_gen::solid_tile_allow_bottom_slope(g, m, (num2 + 5i32)) {
                 flag = true;
                 break 'l4;
@@ -4062,7 +4114,9 @@ pub fn check2x_x<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: u16) {
     if (num2 == 18i32) {
         num -= 1;
     }
-    if g.grid.at(num, j).is_null() {}
+    if g.grid.at(num, j).is_null() {
+        g.grid.make(num, j);
+    }
     let mut num3: i32 = ((g.grid.at(num, j).frame_y.get() as i32) / 18i32);
     let mut num4: i32 = 3i32;
     if ((type_ as i32) == 104i32) {
@@ -4080,14 +4134,18 @@ pub fn check2x_x<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: u16) {
     if (((type_ as i32) == 410i32) && (num5 != 0i32)) {
         num5 = (num5 + 2i32);
     }
-    if g.grid.at(num, num6).is_null() {}
+    if g.grid.at(num, num6).is_null() {
+        g.grid.make(num, num6);
+    }
     let mut frame_x: i32 = (g.grid.at(num, j).frame_x.get() as i32);
     let mut frame_y: i32 = (g.grid.at(num, j).frame_y.get() as i32);
     let mut flag: bool = false;
     {
         let mut k: i32 = 0i32;
         while (k < num4) {
-            if g.grid.at(num, (num6 + k)).is_null() {}
+            if g.grid.at(num, (num6 + k)).is_null() {
+                g.grid.make(num, (num6 + k));
+            }
             if !tile::active(g, g.grid.at(num, (num6 + k))) {
                 flag = true;
             } else if ((g.grid.at(num, (num6 + k)).type_.get() as i32) != (type_ as i32)) {
@@ -4097,7 +4155,9 @@ pub fn check2x_x<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: u16) {
             } else if ((g.grid.at(num, (num6 + k)).frame_x.get() as i32) != frame_x) {
                 flag = true;
             }
-            if g.grid.at((num + 1i32), (num6 + k)).is_null() {}
+            if g.grid.at((num + 1i32), (num6 + k)).is_null() {
+                g.grid.make((num + 1i32), (num6 + k));
+            }
             if !tile::active(g, g.grid.at((num + 1i32), (num6 + k))) {
                 flag = true;
             } else if ((g.grid.at((num + 1i32), (num6 + k)).type_.get() as i32) != (type_ as i32)) {
@@ -4650,7 +4710,9 @@ pub fn check3x1<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
         return;
     }
     let mut flag: bool = false;
-    if g.grid.at(i, j).is_null() {}
+    if g.grid.at(i, j).is_null() {
+        g.grid.make(i, j);
+    }
     let mut num: i32 = ((g.grid.at(i, j).frame_x.get() as i32) / 18i32);
     let mut num2: i32 = 0i32;
     while (num > 2i32) {
@@ -4662,7 +4724,9 @@ pub fn check3x1<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
     {
         let mut k: i32 = num;
         while (k < (num + 3i32)) {
-            if g.grid.at(k, j).is_null() {}
+            if g.grid.at(k, j).is_null() {
+                g.grid.make(k, j);
+            }
             if (((!tile::active(g, g.grid.at(k, j)) || ((g.grid.at(k, j).type_.get() as i32) != type_))
                 || ((g.grid.at(k, j).frame_x.get() as i32) != (((k - num) * 18i32) + num3)))
                 || ((g.grid.at(k, j).frame_y.get() as i32) != 0i32))
@@ -4711,7 +4775,9 @@ pub fn check3x1<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
     {
         let mut m: i32 = num;
         while (m < (num + 3i32)) {
-            if g.grid.at(m, j).is_null() {}
+            if g.grid.at(m, j).is_null() {
+                g.grid.make(m, j);
+            }
             if (((g.grid.at(m, j).type_.get() as i32) == type_) && tile::active(g, g.grid.at(m, j))) {
                 world_gen::kill_tile(g, m, j, false, false, false);
             }
@@ -4742,7 +4808,9 @@ pub fn check3x2<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
     let mut flag: bool = false;
     let mut flag2: bool = false;
     let mut num: i32 = j;
-    if g.grid.at(i, j).is_null() {}
+    if g.grid.at(i, j).is_null() {
+        g.grid.make(i, j);
+    }
     let mut num2: i32 = 36i32;
     let mut num3: i32 = ((g.grid.at(i, j).frame_y.get() as i32) / num2);
     let mut num4: i32 = ((g.grid.at(i, j).frame_y.get() as i32) % num2);
@@ -4769,7 +4837,9 @@ pub fn check3x2<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                 {
                     let mut l: i32 = num;
                     while (l < num8) {
-                        if g.grid.at(k, l).is_null() {}
+                        if g.grid.at(k, l).is_null() {
+                            g.grid.make(k, l);
+                        }
                         if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                             || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num5) * 18i32) + num7)))
                             || ((g.grid.at(k, l).frame_y.get() as i32) != (((l - num) * 18i32) + (num3 * 36i32))))
@@ -4976,7 +5046,9 @@ pub fn check3x2<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut num11: i32 = num;
                 while (num11 < num8) {
-                    if g.grid.at(num10, num11).is_null() {}
+                    if g.grid.at(num10, num11).is_null() {
+                        g.grid.make(num10, num11);
+                    }
                     if (((g.grid.at(num10, num11).type_.get() as i32) == type_) && tile::active(g, g.grid.at(num10, num11))) {
                         world_gen::kill_tile(g, num10, num11, false, false, false);
                     }
@@ -6658,7 +6730,9 @@ pub fn check3x3<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 3i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num4) * 18i32) + num5)))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != (((l - num2) * 18i32) + (num6 * 54i32))))
@@ -6675,7 +6749,9 @@ pub fn check3x3<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
         {
             let mut m: i32 = num;
             'l4: while (m < (num + 3i32)) {
-                if g.grid.at(m, (num2 + 3i32)).is_null() {}
+                if g.grid.at(m, (num2 + 3i32)).is_null() {
+                    g.grid.make(m, (num2 + 3i32));
+                }
                 if (!world_gen::solid_tile_allow_bottom_slope(g, m, (num2 + 3i32))
                     && (!tile::nactive(g, g.grid.at(m, (num2 + 3i32))) || ((g.grid.at(m, (num2 + 3i32)).type_.get() as i32) != 753i32)))
                 {
@@ -6705,7 +6781,9 @@ pub fn check3x3<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
         {
             let mut n: i32 = num;
             'l5: while (n < (num + 3i32)) {
-                if g.grid.at(n, (num2 + 3i32)).is_null() {}
+                if g.grid.at(n, (num2 + 3i32)).is_null() {
+                    g.grid.make(n, (num2 + 3i32));
+                }
                 if !world_gen::solid_tile_allow_bottom_slope(g, n, (num2 + 3i32)) {
                     flag = true;
                     break 'l5;
@@ -6714,7 +6792,9 @@ pub fn check3x3<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             }
         }
     } else {
-        if g.grid.at((num + 1i32), (num2 - 1i32)).is_null() {}
+        if g.grid.at((num + 1i32), (num2 - 1i32)).is_null() {
+            g.grid.make((num + 1i32), (num2 - 1i32));
+        }
         if ((!tile::nactive(g, g.grid.at((num + 1i32), (num2 - 1i32)))
             || !unsafe { g.main.tile_solid.r() }.at((g.grid.at((num + 1i32), (num2 - 1i32)).type_.get() as i32) as usize).get())
             || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((num + 1i32), (num2 - 1i32)).type_.get() as i32) as usize).get())
@@ -8102,7 +8182,9 @@ pub fn check3x4<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 4i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != ((num3 * 54i32) + ((k - num) * 18i32))))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != ((num4 * 72i32) + ((l - num2) * 18i32))))
@@ -8112,7 +8194,9 @@ pub fn check3x4<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                     l += 1;
                 }
             }
-            if g.grid.at(k, (num2 + 4i32)).is_null() {}
+            if g.grid.at(k, (num2 + 4i32)).is_null() {
+                g.grid.make(k, (num2 + 4i32));
+            }
             if !world_gen::solid_tile_allow_bottom_slope(g, k, (num2 + 4i32)) {
                 flag = true;
             }
@@ -8274,7 +8358,9 @@ pub fn check3x5<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 5i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num4) * 18i32) + num5)))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != ((l - num2) * 18i32)))
@@ -8290,7 +8376,9 @@ pub fn check3x5<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
     {
         let mut m: i32 = num;
         'l4: while (m < (num + 3i32)) {
-            if g.grid.at(m, (num2 + 5i32)).is_null() {}
+            if g.grid.at(m, (num2 + 5i32)).is_null() {
+                g.grid.make(m, (num2 + 5i32));
+            }
             if !world_gen::solid_tile_allow_bottom_slope(g, m, (num2 + 5i32)) {
                 flag = true;
                 break 'l4;
@@ -8378,7 +8466,9 @@ pub fn check3x6<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 6i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num4) * 18i32) + num5)))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != ((l - num2) * 18i32)))
@@ -8394,7 +8484,9 @@ pub fn check3x6<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
     {
         let mut m: i32 = num;
         'l4: while (m < (num + 3i32)) {
-            if g.grid.at(m, (num2 + 6i32)).is_null() {}
+            if g.grid.at(m, (num2 + 6i32)).is_null() {
+                g.grid.make(m, (num2 + 6i32));
+            }
             if !world_gen::solid_tile_allow_bottom_slope(g, m, (num2 + 6i32)) {
                 flag = true;
                 break 'l4;
@@ -8530,7 +8622,9 @@ pub fn check4x2<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                     } else {
                         num5 = (num5 + (num3 * 36i32));
                     }
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != num4))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != num5))
@@ -8540,7 +8634,9 @@ pub fn check4x2<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                     l += 1;
                 }
             }
-            if g.grid.at(k, (num2 + 2i32)).is_null() {}
+            if g.grid.at(k, (num2 + 2i32)).is_null() {
+                g.grid.make(k, (num2 + 2i32));
+            }
             if (!world_gen::solid_tile_allow_bottom_slope(g, k, (num2 + 2i32))
                 && (!tile::active(g, g.grid.at(k, (num2 + 2i32)))
                     || !unsafe { g.tile_id_sets.platforms.r() }.at((g.grid.at(k, (num2 + 2i32)).type_.get() as i32) as usize).get()))
@@ -8748,7 +8844,9 @@ pub fn check4x4<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 4i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num4) * 18i32) + num5)))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != (((l - num2) * 18i32) + (num6 * 72i32))))
@@ -8764,7 +8862,9 @@ pub fn check4x4<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
     {
         let mut m: i32 = num;
         'l4: while (m < (num + 4i32)) {
-            if g.grid.at(m, (num2 + 4i32)).is_null() {}
+            if g.grid.at(m, (num2 + 4i32)).is_null() {
+                g.grid.make(m, (num2 + 4i32));
+            }
             if !world_gen::solid_tile_allow_bottom_slope(g, m, (num2 + 4i32)) {
                 flag = true;
                 break 'l4;
@@ -8849,7 +8949,9 @@ pub fn check5x4<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 4i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != ((num3 * 90i32) + ((k - num) * 18i32))))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != ((l - num2) * 18i32)))
@@ -8859,7 +8961,9 @@ pub fn check5x4<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                     l += 1;
                 }
             }
-            if g.grid.at(k, (num2 + 4i32)).is_null() {}
+            if g.grid.at(k, (num2 + 4i32)).is_null() {
+                g.grid.make(k, (num2 + 4i32));
+            }
             if !world_gen::solid_tile_allow_bottom_slope(g, k, (num2 + 4i32)) {
                 flag = true;
             }
@@ -8952,7 +9056,9 @@ pub fn check6x3<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                 let mut l: i32 = num2;
                 while (l < (num2 + 3i32)) {
                     let mut num3: i32 = ((k - num) * 18i32);
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != num3))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != ((l - num2) * 18i32)))
@@ -8962,7 +9068,9 @@ pub fn check6x3<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                     l += 1;
                 }
             }
-            if g.grid.at(k, (num2 + 3i32)).is_null() {}
+            if g.grid.at(k, (num2 + 3i32)).is_null() {
+                g.grid.make(k, (num2 + 3i32));
+            }
             if (!world_gen::solid_tile_allow_bottom_slope(g, k, (num2 + 3i32))
                 && ((!tile::nactive(g, g.grid.at(k, (num2 + 3i32)))
                     || !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(k, (num2 + 3i32)).type_.get() as i32) as usize).get())
@@ -10355,8 +10463,12 @@ pub fn check_achievement_real_estate_and_town_slimes<'a>(g: &'a Gen) {
 
 /// `WorldGen.CheckAlch` (WorldGen.cs:46438).
 pub fn check_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     let mut flag: bool = false;
     if !tile::nactive(g, g.grid.at(x, (y + 1i32))) {
         flag = true;
@@ -10604,7 +10716,9 @@ pub fn check_banner<'a>(g: &'a Gen, mut x: i32, mut j: i32, mut type_: u8) {
     {
         let mut i: i32 = 0i32;
         while (i < 3i32) {
-            if g.grid.at(x, (num + i)).is_null() {}
+            if g.grid.at(x, (num + i)).is_null() {
+                g.grid.make(x, (num + i));
+            }
             if !tile::active(g, g.grid.at(x, (num + i))) {
                 flag = true;
             } else if ((g.grid.at(x, (num + i)).type_.get() as i32) != (type_ as i32)) {
@@ -10617,7 +10731,9 @@ pub fn check_banner<'a>(g: &'a Gen, mut x: i32, mut j: i32, mut type_: u8) {
             i += 1;
         }
     }
-    if g.grid.at(x, (num - 1i32)).is_null() {}
+    if g.grid.at(x, (num - 1i32)).is_null() {
+        g.grid.make(x, (num - 1i32));
+    }
     let mut tile: TileRef<'a> = g.grid.at(x, (num - 1i32));
     if !tile::nactive(g, tile) {
         flag = true;
@@ -11119,7 +11235,9 @@ pub fn check_cannon<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num3;
                 while (l < (num3 + 3i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != num5))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != num6))
@@ -11130,7 +11248,9 @@ pub fn check_cannon<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                     l += 1;
                 }
             }
-            if g.grid.at(k, (num3 + 3i32)).is_null() {}
+            if g.grid.at(k, (num3 + 3i32)).is_null() {
+                g.grid.make(k, (num3 + 3i32));
+            }
             if ((!world_gen::solid_tile_allow_bottom_slope(g, k, (num3 + 3i32)) && (k != num)) && (k != (num + 3i32))) {
                 flag = true;
             }
@@ -11404,7 +11524,9 @@ pub fn check_chand<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 3i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num5) * 18i32) + num6)))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != (((l - num2) * 18i32) + num8)))
@@ -11417,7 +11539,9 @@ pub fn check_chand<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             k += 1;
         }
     }
-    if g.grid.at((num + 1i32), (num2 - 1i32)).is_null() {}
+    if g.grid.at((num + 1i32), (num2 - 1i32)).is_null() {
+        g.grid.make((num + 1i32), (num2 - 1i32));
+    }
     if ((!tile::nactive(g, g.grid.at((num + 1i32), (num2 - 1i32)))
         || !unsafe { g.main.tile_solid.r() }.at((g.grid.at((num + 1i32), (num2 - 1i32)).type_.get() as i32) as usize).get())
         || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((num + 1i32), (num2 - 1i32)).type_.get() as i32) as usize).get())
@@ -11686,7 +11810,9 @@ pub fn check_chest<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 2i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     let mut num3: i32 = Default::default();
                     {
                         num3 = ((g.grid.at(k, l).frame_x.get() as i32) / 18i32);
@@ -11702,7 +11828,9 @@ pub fn check_chest<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                     l += 1;
                 }
             }
-            if g.grid.at(k, (num2 + 2i32)).is_null() {}
+            if g.grid.at(k, (num2 + 2i32)).is_null() {
+                g.grid.make(k, (num2 + 2i32));
+            }
             if ((!tile::active(g, g.grid.at(k, (num2 + 2i32)))
                 || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(k, (num2 + 2i32)).type_.get() as i32) as usize).get())
                 && chest::can_destroy_chest(g, num, num2))
@@ -11771,23 +11899,23 @@ pub fn check_door_closed<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache:
     let mut tile5: TileRef<'a> = g.grid.at(i, (num + 3i32));
     if tile.is_null() {
         tile = g.loose.add();
-        g.grid.at(i, (num - 1i32)).set_data(tile.data());
+        g.grid.make(i, (num - 1i32)).set_data(tile.data());
     }
     if tile2.is_null() {
         tile2 = g.loose.add();
-        g.grid.at(i, num).set_data(tile2.data());
+        g.grid.make(i, num).set_data(tile2.data());
     }
     if tile3.is_null() {
         tile3 = g.loose.add();
-        g.grid.at(i, (num + 1i32)).set_data(tile3.data());
+        g.grid.make(i, (num + 1i32)).set_data(tile3.data());
     }
     if tile4.is_null() {
         tile4 = g.loose.add();
-        g.grid.at(i, (num + 2i32)).set_data(tile4.data());
+        g.grid.make(i, (num + 2i32)).set_data(tile4.data());
     }
     if tile5.is_null() {
         tile5 = g.loose.add();
-        g.grid.at(i, (num + 3i32)).set_data(tile5.data());
+        g.grid.make(i, (num + 3i32)).set_data(tile5.data());
     }
     if !world_gen::solid_tile_tile(g, tile) {
         flag = true;
@@ -11858,11 +11986,11 @@ pub fn check_door_open<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: T
     let mut tile2: TileRef<'a> = g.grid.at(num2, (num3 + 3i32));
     if tile.is_null() {
         tile = g.loose.add();
-        g.grid.at(num2, (num3 - 1i32)).set_data(tile.data());
+        g.grid.make(num2, (num3 - 1i32)).set_data(tile.data());
     }
     if tile2.is_null() {
         tile2 = g.loose.add();
-        g.grid.at(num2, (num3 + 3i32)).set_data(tile2.data());
+        g.grid.make(num2, (num3 + 3i32)).set_data(tile2.data());
     }
     if (!world_gen::solid_tile_tile(g, tile) || !world_gen::solid_tile_tile(g, tile2)) {
         flag = true;
@@ -12047,7 +12175,9 @@ pub fn check_gnome<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
     {
         flag = false;
     }
-    if g.grid.at(x, (num2 + 2i32)).is_null() {}
+    if g.grid.at(x, (num2 + 2i32)).is_null() {
+        g.grid.make(x, (num2 + 2i32));
+    }
     if (!world_gen::solid_tile_allow_bottom_slope(g, x, (num2 + 2i32))
         && !unsafe { g.tile_id_sets.platforms.r() }.at((g.grid.at(x, (num2 + 2i32)).type_.get() as i32) as usize).get())
     {
@@ -12135,7 +12265,9 @@ pub fn check_jungle_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32
                 {
                     let mut l: i32 = num4;
                     while (l < (num4 + 2i32)) {
-                        if g.grid.at(k, l).is_null() {}
+                        if g.grid.at(k, l).is_null() {
+                            g.grid.make(k, l);
+                        }
                         if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                             || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num) * 18i32) + num5)))
                             || ((g.grid.at(k, l).frame_y.get() as i32) != (((l - num4) * 18i32) + num3)))
@@ -12145,7 +12277,9 @@ pub fn check_jungle_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32
                         l += 1;
                     }
                 }
-                if g.grid.at(k, (num4 + 2i32)).is_null() {}
+                if g.grid.at(k, (num4 + 2i32)).is_null() {
+                    g.grid.make(k, (num4 + 2i32));
+                }
                 if (type_ == 702i32) {
                     if !world_gen::solid_tile_allow_bottom_slope(g, k, (num4 + 2i32)) {
                         flag = true;
@@ -12222,7 +12356,9 @@ pub fn check_jungle_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32
                 {
                     let mut num10: i32 = num4;
                     while (num10 < (num4 + 2i32)) {
-                        if g.grid.at(n, num10).is_null() {}
+                        if g.grid.at(n, num10).is_null() {
+                            g.grid.make(n, num10);
+                        }
                         if (((g.grid.at(n, num10).type_.get() as i32) == type_) && tile::active(g, g.grid.at(n, num10))) {
                             world_gen::kill_tile(g, n, num10, false, false, false);
                         }
@@ -12252,7 +12388,9 @@ pub fn check_jungle_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32
             {
                 let mut num16: i32 = num11;
                 while (num16 < (num11 + 2i32)) {
-                    if g.grid.at(num15, num16).is_null() {}
+                    if g.grid.at(num15, num16).is_null() {
+                        g.grid.make(num15, num16);
+                    }
                     if (((!tile::active(g, g.grid.at(num15, num16)) || ((g.grid.at(num15, num16).type_.get() as i32) != type_))
                         || ((g.grid.at(num15, num16).frame_x.get() as i32) != (((num15 - num12) * 18i32) + num14)))
                         || ((g.grid.at(num15, num16).frame_y.get() as i32) != ((num16 - num11) * 18i32)))
@@ -12262,7 +12400,9 @@ pub fn check_jungle_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32
                     num16 += 1;
                 }
             }
-            if g.grid.at(num15, (num11 + 2i32)).is_null() {}
+            if g.grid.at(num15, (num11 + 2i32)).is_null() {
+                g.grid.make(num15, (num11 + 2i32));
+            }
             if (!world_gen::solid_tile_i32_i32_bool(g, num15, (num11 + 2i32), false) || ((g.grid.at(num15, (num11 + 2i32)).type_.get() as i32) != 60i32)) {
                 flag2 = true;
             }
@@ -12280,7 +12420,9 @@ pub fn check_jungle_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32
             {
                 let mut num18: i32 = num11;
                 while (num18 < (num11 + 3i32)) {
-                    if g.grid.at(num17, num18).is_null() {}
+                    if g.grid.at(num17, num18).is_null() {
+                        g.grid.make(num17, num18);
+                    }
                     if (((g.grid.at(num17, num18).type_.get() as i32) == type_) && tile::active(g, g.grid.at(num17, num18))) {
                         world_gen::kill_tile(g, num17, num18, false, false, false);
                     }
@@ -12526,7 +12668,9 @@ pub fn check_mb<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 2i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num) * 18i32) + (num6 * 36i32))))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != (((l - num2) * 18i32) + (num3 * 36i32))))
@@ -12640,7 +12784,9 @@ pub fn check_oasis_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32)
             {
                 let mut l: i32 = num;
                 while (l < (num + 2i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num3) * 18i32) + num5)))
                         || ((g.grid.at(k, l).frame_y.get() as i32) != ((l - num) * 18i32)))
@@ -12650,7 +12796,9 @@ pub fn check_oasis_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32)
                     l += 1;
                 }
             }
-            if g.grid.at(k, (num + 2i32)).is_null() {}
+            if g.grid.at(k, (num + 2i32)).is_null() {
+                g.grid.make(k, (num + 2i32));
+            }
             if (!world_gen::solid_tile_i32_i32_bool(g, k, (num + 2i32), false)
                 || !unsafe { g.tile_id_sets_conversion.sand.r() }.at((g.grid.at(k, (num + 2i32)).type_.get() as i32) as usize).get())
             {
@@ -12670,7 +12818,9 @@ pub fn check_oasis_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32)
             {
                 let mut n: i32 = num;
                 while (n < (num + 2i32)) {
-                    if g.grid.at(m, n).is_null() {}
+                    if g.grid.at(m, n).is_null() {
+                        g.grid.make(m, n);
+                    }
                     if (((g.grid.at(m, n).type_.get() as i32) == type_) && tile::active(g, g.grid.at(m, n))) {
                         world_gen::kill_tile(g, m, n, false, false, false);
                     }
@@ -13165,10 +13315,18 @@ pub fn check_palm_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
 
 /// `WorldGen.CheckPile` (WorldGen.cs:47348).
 pub fn check_pile<'a>(g: &'a Gen, mut i: i32, mut y: i32) {
-    if g.grid.at(i, y).is_null() {}
-    if g.grid.at((i + 1i32), y).is_null() {}
-    if g.grid.at(i, (y + 1i32)).is_null() {}
-    if g.grid.at((i + 1i32), (y + 1i32)).is_null() {}
+    if g.grid.at(i, y).is_null() {
+        g.grid.make(i, y);
+    }
+    if g.grid.at((i + 1i32), y).is_null() {
+        g.grid.make((i + 1i32), y);
+    }
+    if g.grid.at(i, (y + 1i32)).is_null() {
+        g.grid.make(i, (y + 1i32));
+    }
+    if g.grid.at((i + 1i32), (y + 1i32)).is_null() {
+        g.grid.make((i + 1i32), (y + 1i32));
+    }
     let mut tile: TileRef<'a> = g.grid.at(i, y);
     if (((tile.frame_y.get() as i32) == 18i32) || ((tile.type_.get() as i32) == 649i32)) {
         world_gen::check2x1(g, i, y, tile.type_.get());
@@ -13240,7 +13398,9 @@ pub fn check_pot<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 2i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     let mut num5: i32 = Default::default();
                     {
                         num5 = ((g.grid.at(k, l).frame_x.get() as i32) / 18i32);
@@ -13256,7 +13416,9 @@ pub fn check_pot<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                     l += 1;
                 }
             }
-            if g.grid.at(k, (num2 + 2i32)).is_null() {}
+            if g.grid.at(k, (num2 + 2i32)).is_null() {
+                g.grid.make(k, (num2 + 2i32));
+            }
             if (type_ == 653i32) {
                 if !world_gen::solid_tile_allow_bottom_slope(g, k, (num2 + 2i32)) {
                     flag = true;
@@ -13885,7 +14047,9 @@ pub fn check_sign<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16) {
             {
                 let mut j: i32 = num3;
                 while (j < num4) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     j += 1;
                 }
             }
@@ -14254,9 +14418,15 @@ pub fn check_stalactite<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
     }
     let mut num: i32 = j;
     if ((g.grid.at(x, num).frame_y.get() as i32) == 72i32) {
-        if g.grid.at(x, (num - 1i32)).is_null() {}
-        if g.grid.at(x, num).is_null() {}
-        if g.grid.at(x, (num + 1i32)).is_null() {}
+        if g.grid.at(x, (num - 1i32)).is_null() {
+            g.grid.make(x, (num - 1i32));
+        }
+        if g.grid.at(x, num).is_null() {
+            g.grid.make(x, num);
+        }
+        if g.grid.at(x, (num + 1i32)).is_null() {
+            g.grid.make(x, (num + 1i32));
+        }
         let mut flag: bool = false;
         if !world_gen::solid_tile_i32_i32_bool(g, x, (num - 1i32), false) {
             flag = true;
@@ -14274,9 +14444,15 @@ pub fn check_stalactite<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
         return;
     }
     if ((g.grid.at(x, num).frame_y.get() as i32) == 90i32) {
-        if g.grid.at(x, (num - 1i32)).is_null() {}
-        if g.grid.at(x, num).is_null() {}
-        if g.grid.at(x, (num + 1i32)).is_null() {}
+        if g.grid.at(x, (num - 1i32)).is_null() {
+            g.grid.make(x, (num - 1i32));
+        }
+        if g.grid.at(x, num).is_null() {
+            g.grid.make(x, num);
+        }
+        if g.grid.at(x, (num + 1i32)).is_null() {
+            g.grid.make(x, (num + 1i32));
+        }
         let mut flag2: bool = false;
         if !world_gen::solid_tile_i32_i32_bool(g, x, (num + 1i32), false) {
             flag2 = true;
@@ -14300,9 +14476,15 @@ pub fn check_stalactite<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
         if ((g.grid.at(x, num).frame_y.get() as i32) == 54i32) {
             num -= 1;
         }
-        if g.grid.at(x, num).is_null() {}
-        if g.grid.at(x, (num + 1i32)).is_null() {}
-        if g.grid.at(x, (num + 2i32)).is_null() {}
+        if g.grid.at(x, num).is_null() {
+            g.grid.make(x, num);
+        }
+        if g.grid.at(x, (num + 1i32)).is_null() {
+            g.grid.make(x, (num + 1i32));
+        }
+        if g.grid.at(x, (num + 2i32)).is_null() {
+            g.grid.make(x, (num + 2i32));
+        }
         let mut flag3: bool = false;
         if !world_gen::solid_tile_i32_i32_bool(g, x, (num + 2i32), false) {
             flag3 = true;
@@ -14336,9 +14518,15 @@ pub fn check_stalactite<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
     if ((g.grid.at(x, num).frame_y.get() as i32) == 18i32) {
         num -= 1;
     }
-    if g.grid.at(x, (num - 1i32)).is_null() {}
-    if g.grid.at(x, num).is_null() {}
-    if g.grid.at(x, (num + 1i32)).is_null() {}
+    if g.grid.at(x, (num - 1i32)).is_null() {
+        g.grid.make(x, (num - 1i32));
+    }
+    if g.grid.at(x, num).is_null() {
+        g.grid.make(x, num);
+    }
+    if g.grid.at(x, (num + 1i32)).is_null() {
+        g.grid.make(x, (num + 1i32));
+    }
     let mut flag4: bool = false;
     if !world_gen::solid_tile_i32_i32_bool(g, x, (num - 1i32), false) {
         flag4 = true;
@@ -14471,7 +14659,9 @@ pub fn check_sunflower<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 4i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     let mut num3: i32 = Default::default();
                     {
                         num3 = ((g.grid.at(k, l).frame_x.get() as i32) / 18i32);
@@ -14487,7 +14677,9 @@ pub fn check_sunflower<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                     l += 1;
                 }
             }
-            if g.grid.at(k, (num2 + 4i32)).is_null() {}
+            if g.grid.at(k, (num2 + 4i32)).is_null() {
+                g.grid.make(k, (num2 + 4i32));
+            }
             if (!tile::nactive(g, g.grid.at(k, (num2 + 4i32)))
                 || (((((((g.grid.at(k, (num2 + 4i32)).type_.get() as i32) != 2i32) && ((g.grid.at(k, (num2 + 4i32)).type_.get() as i32) != 477i32))
                     && ((g.grid.at(k, (num2 + 4i32)).type_.get() as i32) != 492i32))
@@ -15027,11 +15219,17 @@ pub fn check_tile_anchors<'a>(g: &'a Gen, mut sx: i32, mut sy: i32, mut w: i32, 
 
 /// `WorldGen.CheckTileBreakability` (WorldGen.cs:62994).
 pub fn check_tile_breakability<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> i32 {
-    if g.grid.at(x, y).is_null() {}
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
     let mut tile: TileRef<'a> = g.grid.at(x, y);
     if ((y >= 1i32) && (y <= (g.main.max_tiles_y.get() - 1i32))) {
-        if g.grid.at(x, (y - 1i32)).is_null() {}
-        if g.grid.at(x, (y + 1i32)).is_null() {}
+        if g.grid.at(x, (y - 1i32)).is_null() {
+            g.grid.make(x, (y - 1i32));
+        }
+        if g.grid.at(x, (y + 1i32)).is_null() {
+            g.grid.make(x, (y + 1i32));
+        }
         let mut tile2: TileRef<'a> = g.grid.at(x, (y - 1i32));
         let mut tile3: TileRef<'a> = g.grid.at(x, (y + 1i32));
         if ((!tile3.is_null() && tile::active(g, tile3)) && world_gen::is_locked_door_tile(g, tile3)) {
@@ -15098,7 +15296,9 @@ pub fn check_tile_breakability<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> i32 {
 
 /// `WorldGen.CheckTileBreakability2_ShouldTileSurvive` (WorldGen.cs:63106).
 pub fn check_tile_breakability2_should_tile_survive<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
-    if g.grid.at(x, y).is_null() {}
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
     let mut tile: TileRef<'a> = g.grid.at(x, y);
     if unsafe { g.tile_id_sets.basic_chest.r() }.at((tile.type_.get() as i32) as usize).get() {
         let mut num: i32 = ((tile.frame_x.get() as i32) / 18i32);
@@ -16593,6 +16793,7 @@ pub fn clear_world<'a>(g: &'a Gen) {
                     let mut m: i32 = 0i32;
                     while (m < g.main.max_tiles_y.get()) {
                         if g.grid.at(l, m).is_null() {
+                            g.grid.make(l, m);
                         } else {
                             tile::clear_everything(g, g.grid.at(l, m));
                         }
@@ -16682,7 +16883,9 @@ pub fn close_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut forced: bool) -> b
     let mut num: i32 = 0i32;
     let mut num2: i32 = i;
     let mut num3: i32 = j;
-    if g.grid.at(i, j).is_null() {}
+    if g.grid.at(i, j).is_null() {
+        g.grid.make(i, j);
+    }
     let mut frame_x: i32 = (g.grid.at(i, j).frame_x.get() as i32);
     let mut tile: TileRef<'a> = g.grid.at(i, j);
     if ((tile.type_.get() as i32) != 11i32) {
@@ -16743,7 +16946,9 @@ pub fn close_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut forced: bool) -> b
             {
                 let mut m: i32 = num3;
                 while (m < (num3 + 3i32)) {
-                    if g.grid.at(l, m).is_null() {}
+                    if g.grid.at(l, m).is_null() {
+                        g.grid.make(l, m);
+                    }
                     let mut tile2: TileRef<'a> = g.grid.at(l, m);
                     if (tile::active(g, tile2) && ((tile2.type_.get() as i32) == 11i32)) {
                         if (l == num2) {
@@ -18139,7 +18344,7 @@ pub fn count_tiles_i32<'a>(g: &'a Gen, mut x: i32) {
                 'c2: {
                     let mut tile: TileRef<'a> = g.grid.at(x, i);
                     if tile.is_null() {
-                        tile = g.grid.at(x, i);
+                        tile = g.grid.make(x, i);
                     }
                     unsafe { g.world_gen_skyblock.has_wall.r() }.at((tile.wall.get() as i32) as usize).set(true);
                     if !tile::active(g, tile) {
@@ -18685,7 +18890,9 @@ pub fn fix_chand<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             {
                 let mut l: i32 = num3;
                 while (l < (num3 + 3i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (tile::active(g, g.grid.at(k, l)) && ((g.grid.at(k, l).type_.get() as i32) == type_)) {
                         g.grid.at(k, l).type_.set(34u16);
                         g.grid.at(k, l).frame_y.set((((g.grid.at(k, l).frame_y.get() as i32) + (num * 54i32)) as i16));
@@ -24776,7 +24983,9 @@ pub fn grow_pumpkin<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             {
                 let mut l: i32 = num;
                 while (l < (num + 2i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if ((!tile::active(g, g.grid.at(k, l)) || ((g.grid.at(k, l).type_.get() as i32) != type_))
                         || ((g.grid.at(k, l).frame_x.get() as i32) != (((k - num3) * 18i32) + num5)))
                     {
@@ -24802,7 +25011,9 @@ pub fn grow_pumpkin<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                 {
                     let mut n: i32 = num;
                     while (n < (num + 2i32)) {
-                        if g.grid.at(m, n).is_null() {}
+                        if g.grid.at(m, n).is_null() {
+                            g.grid.make(m, n);
+                        }
                         if (((g.grid.at(m, n).type_.get() as i32) == type_) && tile::active(g, g.grid.at(m, n))) {
                             g.grid.at(m, n).frame_x.set((((g.grid.at(m, n).frame_x.get() as i32) + 36i32) as i16));
                         }
@@ -27057,12 +27268,14 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
     let mut tile: TileRef<'a> = g.grid.at(i, j);
     if tile.is_null() {
         tile = g.loose.add();
-        g.grid.at(i, j).set_data(tile.data());
+        g.grid.make(i, j).set_data(tile.data());
     }
     if !tile::active(g, tile) {
         return;
     }
-    if ((j >= 1i32) && g.grid.at(i, (j - 1i32)).is_null()) {}
+    if ((j >= 1i32) && g.grid.at(i, (j - 1i32)).is_null()) {
+        g.grid.make(i, (j - 1i32));
+    }
     let mut num: i32 = world_gen::check_tile_breakability(g, i, j);
     if (num == 1i32) {
         fail = true;
@@ -32181,7 +32394,7 @@ pub fn kill_wall<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool) {
     let mut tile: TileRef<'a> = g.grid.at(i, j);
     if tile.is_null() {
         tile = g.loose.add();
-        g.grid.at(i, j).set_data(tile.data());
+        g.grid.make(i, j).set_data(tile.data());
     }
     if ((tile.wall.get() as i32) <= 0i32) {
         return;
@@ -34617,10 +34830,18 @@ pub fn ocean_depths<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
 /// `WorldGen.OpenDoor` (WorldGen.cs:38059).
 pub fn open_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut direction: i32) -> bool {
     let mut num: i32 = 0i32;
-    if g.grid.at(i, (j - 1i32)).is_null() {}
-    if g.grid.at(i, (j - 2i32)).is_null() {}
-    if g.grid.at(i, (j + 1i32)).is_null() {}
-    if g.grid.at(i, j).is_null() {}
+    if g.grid.at(i, (j - 1i32)).is_null() {
+        g.grid.make(i, (j - 1i32));
+    }
+    if g.grid.at(i, (j - 2i32)).is_null() {
+        g.grid.make(i, (j - 2i32));
+    }
+    if g.grid.at(i, (j + 1i32)).is_null() {
+        g.grid.make(i, (j + 1i32));
+    }
+    if g.grid.at(i, j).is_null() {
+        g.grid.make(i, j);
+    }
     let mut tile: TileRef<'a> = g.grid.at(i, j);
     if ((tile.type_.get() as i32) != 10i32) {
         return false;
@@ -34646,9 +34867,13 @@ pub fn open_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut direction: i32) -> 
         return false;
     }
     let mut cache: tile_color_cache::Struct = tile::block_color_and_coating(g, g.grid.at(num6, num));
-    if g.grid.at(num6, (num + 1i32)).is_null() {}
+    if g.grid.at(num6, (num + 1i32)).is_null() {
+        g.grid.make(num6, (num + 1i32));
+    }
     let mut cache2: tile_color_cache::Struct = tile::block_color_and_coating(g, g.grid.at(num6, (num + 1i32)));
-    if g.grid.at(num6, (num + 2i32)).is_null() {}
+    if g.grid.at(num6, (num + 2i32)).is_null() {
+        g.grid.make(num6, (num + 2i32));
+    }
     let mut cache3: tile_color_cache::Struct = tile::block_color_and_coating(g, g.grid.at(num6, (num + 2i32)));
     let mut num7: i32 = Default::default();
     if (direction == (-1i32)) {
@@ -34700,31 +34925,41 @@ pub fn open_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut direction: i32) -> 
     g.grid.at(num6, num).frame_y.set((num8 as i16));
     g.grid.at(num6, num).frame_x.set(num2);
     tile::use_block_colors(g, g.grid.at(num6, num), cache);
-    if g.grid.at((num6 + 1i32), num).is_null() {}
+    if g.grid.at((num6 + 1i32), num).is_null() {
+        g.grid.make((num6 + 1i32), num);
+    }
     tile::active_bool(g, g.grid.at((num6 + 1i32), num), true);
     g.grid.at((num6 + 1i32), num).type_.set(11u16);
     g.grid.at((num6 + 1i32), num).frame_y.set((num8 as i16));
     g.grid.at((num6 + 1i32), num).frame_x.set((((num2 as i32) + 18i32) as i16));
     tile::use_block_colors(g, g.grid.at((num6 + 1i32), num), cache);
-    if g.grid.at(num6, (num + 1i32)).is_null() {}
+    if g.grid.at(num6, (num + 1i32)).is_null() {
+        g.grid.make(num6, (num + 1i32));
+    }
     tile::active_bool(g, g.grid.at(num6, (num + 1i32)), true);
     g.grid.at(num6, (num + 1i32)).type_.set(11u16);
     g.grid.at(num6, (num + 1i32)).frame_y.set(((num8 + 18i32) as i16));
     g.grid.at(num6, (num + 1i32)).frame_x.set(num2);
     tile::use_block_colors(g, g.grid.at(num6, (num + 1i32)), cache2);
-    if g.grid.at((num6 + 1i32), (num + 1i32)).is_null() {}
+    if g.grid.at((num6 + 1i32), (num + 1i32)).is_null() {
+        g.grid.make((num6 + 1i32), (num + 1i32));
+    }
     tile::active_bool(g, g.grid.at((num6 + 1i32), (num + 1i32)), true);
     g.grid.at((num6 + 1i32), (num + 1i32)).type_.set(11u16);
     g.grid.at((num6 + 1i32), (num + 1i32)).frame_y.set(((num8 + 18i32) as i16));
     g.grid.at((num6 + 1i32), (num + 1i32)).frame_x.set((((num2 as i32) + 18i32) as i16));
     tile::use_block_colors(g, g.grid.at((num6 + 1i32), (num + 1i32)), cache2);
-    if g.grid.at(num6, (num + 2i32)).is_null() {}
+    if g.grid.at(num6, (num + 2i32)).is_null() {
+        g.grid.make(num6, (num + 2i32));
+    }
     tile::active_bool(g, g.grid.at(num6, (num + 2i32)), true);
     g.grid.at(num6, (num + 2i32)).type_.set(11u16);
     g.grid.at(num6, (num + 2i32)).frame_y.set(((num8 + 36i32) as i16));
     g.grid.at(num6, (num + 2i32)).frame_x.set(num2);
     tile::use_block_colors(g, g.grid.at(num6, (num + 2i32)), cache3);
-    if g.grid.at((num6 + 1i32), (num + 2i32)).is_null() {}
+    if g.grid.at((num6 + 1i32), (num + 2i32)).is_null() {
+        g.grid.make((num6 + 1i32), (num + 2i32));
+    }
     tile::active_bool(g, g.grid.at((num6 + 1i32), (num + 2i32)), true);
     g.grid.at((num6 + 1i32), (num + 2i32)).type_.set(11u16);
     g.grid.at((num6 + 1i32), (num + 2i32)).frame_y.set(((num8 + 36i32) as i16));
@@ -35398,8 +35633,12 @@ pub fn place1x1<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut styl
     if !world_gen::in_world_i32_i32_i32(g, x, y, 2i32) {
         return;
     }
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     let mut tile: TileRef<'a> = g.grid.at(x, y);
     let mut tile2: TileRef<'a> = g.grid.at(x, (y + 1i32));
     if (type_ == 324i32) {
@@ -35441,8 +35680,12 @@ pub fn place1x2<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
     if ((type_ as i32) == 20i32) {
         frame_x = ((g.rand().next_i32(3i32) * 18i32) as i16);
     }
-    if g.grid.at(x, (y - 1i32)).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, (y - 1i32)).is_null() {
+        g.grid.make(x, (y - 1i32));
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     if (world_gen::solid_tile2_i32_i32(g, x, (y + 1i32)) & !tile::active(g, g.grid.at(x, (y - 1i32)))) {
         let mut num: i16 = ((style * 40i32) as i16);
         tile::active_bool(g, g.grid.at(x, (y - 1i32)), true);
@@ -35460,8 +35703,12 @@ pub fn place1x2<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
 #[inline]
 pub fn place1x2_top<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut style: i32) {
     let mut frame_x: i16 = 0i16;
-    if g.grid.at(x, (y - 1i32)).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, (y - 1i32)).is_null() {
+        g.grid.make(x, (y - 1i32));
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     if (((tile::nactive(g, g.grid.at(x, (y - 1i32))) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, (y - 1i32)).type_.get() as i32) as usize).get())
         && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(x, (y - 1i32)).type_.get() as i32) as usize).get())
         && !tile::active(g, g.grid.at(x, (y + 1i32))))
@@ -35489,7 +35736,9 @@ pub fn place1x_x<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut sty
     {
         let mut i: i32 = ((y - num2) + 1i32);
         while (i < (y + 1i32)) {
-            if g.grid.at(x, i).is_null() {}
+            if g.grid.at(x, i).is_null() {
+                g.grid.make(x, i);
+            }
             if tile::active(g, g.grid.at(x, i)) {
                 flag = false;
             }
@@ -35515,10 +35764,18 @@ pub fn place1x_x<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut sty
 
 /// `WorldGen.Place2x1` (WorldGen.cs:47844).
 pub fn place2x1<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut style: i32) {
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at((x + 1i32), y).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
-    if g.grid.at((x + 1i32), (y + 1i32)).is_null() {}
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at((x + 1i32), y).is_null() {
+        g.grid.make((x + 1i32), y);
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
+    if g.grid.at((x + 1i32), (y + 1i32)).is_null() {
+        g.grid.make((x + 1i32), (y + 1i32));
+    }
     let mut flag: bool = false;
     if (((((((type_ as i32) != 29i32) && ((type_ as i32) != 103i32)) && world_gen::solid_tile2_i32_i32(g, x, (y + 1i32)))
         && world_gen::solid_tile2_i32_i32(g, (x + 1i32), (y + 1i32)))
@@ -35599,8 +35856,12 @@ pub fn place2x2<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
     }
     if ((type_ as i32) == 132i32) {
         let mut flag: bool = true;
-        if g.grid.at((x - 1i32), (y + 1i32)).is_null() {}
-        if g.grid.at(x, (y + 1i32)).is_null() {}
+        if g.grid.at((x - 1i32), (y + 1i32)).is_null() {
+            g.grid.make((x - 1i32), (y + 1i32));
+        }
+        if g.grid.at(x, (y + 1i32)).is_null() {
+            g.grid.make(x, (y + 1i32));
+        }
         if (!tile::nactive(g, g.grid.at((x - 1i32), (y + 1i32)))
             || (!world_gen::solid_tile2_i32_i32(g, (x - 1i32), (y + 1i32))
                 && !unsafe { g.main.tile_table.r() }.at((g.grid.at((x - 1i32), (y + 1i32)).type_.get() as i32) as usize).get()))
@@ -35667,7 +35928,9 @@ pub fn place2x2_horizontal<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u1
             {
                 let mut j: i32 = num3;
                 while (j < num4) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     j += 1;
                 }
             }
@@ -35723,14 +35986,18 @@ pub fn place2x2_style<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mu
             {
                 let mut j: i32 = (y - 1i32);
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if tile::active(g, g.grid.at(i, j)) {
                         flag = false;
                     }
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if !world_gen::solid_tile_i32_i32_bool(g, i, (y + 1i32), false) {
                 flag = false;
             }
@@ -35833,11 +36100,15 @@ pub fn place2x_x<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut sty
     {
         let mut i: i32 = ((y - num3) + 1i32);
         while (i < (y + 1i32)) {
-            if g.grid.at(x, i).is_null() {}
+            if g.grid.at(x, i).is_null() {
+                g.grid.make(x, i);
+            }
             if tile::active(g, g.grid.at(x, i)) {
                 flag = false;
             }
-            if g.grid.at((x + 1i32), i).is_null() {}
+            if g.grid.at((x + 1i32), i).is_null() {
+                g.grid.make((x + 1i32), i);
+            }
             if tile::active(g, g.grid.at((x + 1i32), i)) {
                 flag = false;
             }
@@ -35871,11 +36142,15 @@ pub fn place3x1<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
     {
         let mut i: i32 = (x - 1i32);
         while (i < (x + 2i32)) {
-            if g.grid.at(i, y).is_null() {}
+            if g.grid.at(i, y).is_null() {
+                g.grid.make(i, y);
+            }
             if tile::active(g, g.grid.at(i, y)) {
                 flag = false;
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if !world_gen::solid_tile2_i32_i32(g, i, (y + 1i32)) {
                 flag = false;
             }
@@ -35919,7 +36194,9 @@ pub fn place3x2<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
             {
                 let mut j: i32 = num;
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     let mut tile: TileRef<'a> = g.grid.at(i, j);
                     if tile::active(g, tile) {
                         flag2 = false;
@@ -35930,7 +36207,9 @@ pub fn place3x2<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             {
                 let mut w3_ = type_;
                 's4: loop {
@@ -36091,7 +36370,9 @@ pub fn place3x3<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
                 {
                     let mut j: i32 = (y - 2i32);
                     while (j < (y + 1i32)) {
-                        if g.grid.at(i, j).is_null() {}
+                        if g.grid.at(i, j).is_null() {
+                            g.grid.make(i, j);
+                        }
                         if tile::active(g, g.grid.at(i, j)) {
                             flag = false;
                         }
@@ -36104,7 +36385,9 @@ pub fn place3x3<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
         {
             let mut k: i32 = (x - 1i32);
             'l3: while (k < (x + 2i32)) {
-                if g.grid.at(k, (y + 1i32)).is_null() {}
+                if g.grid.at(k, (y + 1i32)).is_null() {
+                    g.grid.make(k, (y + 1i32));
+                }
                 let mut tile: TileRef<'a> = g.grid.at(k, (y + 1i32));
                 if (((((type_ as i32) != 753i32) || !tile::nactive(g, tile)) || ((tile.type_.get() as i32) != 753i32))
                     && !world_gen::solid_tile2_i32_i32(g, k, (y + 1i32)))
@@ -36122,7 +36405,9 @@ pub fn place3x3<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
                 {
                     let mut m: i32 = y;
                     while (m < (y + 3i32)) {
-                        if g.grid.at(l, m).is_null() {}
+                        if g.grid.at(l, m).is_null() {
+                            g.grid.make(l, m);
+                        }
                         if tile::active(g, g.grid.at(l, m)) {
                             flag = false;
                         }
@@ -36132,7 +36417,9 @@ pub fn place3x3<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
                 l += 1;
             }
         }
-        if g.grid.at(x, (y - 1i32)).is_null() {}
+        if g.grid.at(x, (y - 1i32)).is_null() {
+            g.grid.make(x, (y - 1i32));
+        }
         if ((!tile::nactive(g, g.grid.at(x, (y - 1i32))) || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, (y - 1i32)).type_.get() as i32) as usize).get())
             || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(x, (y - 1i32)).type_.get() as i32) as usize).get())
         {
@@ -36241,14 +36528,18 @@ pub fn place3x4<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
             {
                 let mut j: i32 = (y - 3i32);
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if tile::active(g, g.grid.at(i, j)) {
                         flag = false;
                     }
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if !world_gen::solid_tile2_i32_i32(g, i, (y + 1i32)) {
                 flag = false;
             }
@@ -36291,14 +36582,18 @@ pub fn place4x2<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut dire
             {
                 let mut j: i32 = (y - 1i32);
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if tile::active(g, g.grid.at(i, j)) {
                         flag = false;
                     }
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if !world_gen::solid_tile2_i32_i32(g, i, (y + 1i32)) {
                 flag = false;
             }
@@ -36402,14 +36697,18 @@ pub fn place5x4<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
             {
                 let mut j: i32 = (y - 3i32);
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if tile::active(g, g.grid.at(i, j)) {
                         flag = false;
                     }
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if !world_gen::solid_tile2_i32_i32(g, i, (y + 1i32)) {
                 flag = false;
             }
@@ -36460,14 +36759,18 @@ pub fn place6x3<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut dire
             {
                 let mut j: i32 = (y - 2i32);
                 while (j <= y) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if tile::active(g, g.grid.at(i, j)) {
                         flag = false;
                     }
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if (!world_gen::solid_tile2_i32_i32(g, i, (y + 1i32))
                 && ((!tile::nactive(g, g.grid.at(i, (y + 1i32)))
                     || !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, (y + 1i32)).type_.get() as i32) as usize).get())
@@ -36561,8 +36864,12 @@ pub fn place_actuator<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
 
 /// `WorldGen.PlaceAlch` (WorldGen.cs:45831).
 pub fn place_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut style: i32) -> bool {
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     let mut tile: TileRef<'a> = g.grid.at(x, y);
     let mut tile2: TileRef<'a> = g.grid.at(x, (y + 1i32));
     if (((!tile::active(g, tile) && tile::nactive(g, tile2)) && !tile::half_brick(g, tile2)) && ((tile::slope(g, tile2) as i32) == 0i32)) {
@@ -36720,10 +37027,18 @@ pub fn place_banner<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut 
         num = (num - 1998i32);
         num2 = (num2 + 54i32);
     }
-    if g.grid.at(x, (y - 1i32)).is_null() {}
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
-    if g.grid.at(x, (y + 2i32)).is_null() {}
+    if g.grid.at(x, (y - 1i32)).is_null() {
+        g.grid.make(x, (y - 1i32));
+    }
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
+    if g.grid.at(x, (y + 2i32)).is_null() {
+        g.grid.make(x, (y + 2i32));
+    }
     if (((((tile::nactive(g, g.grid.at(x, (y - 1i32))) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, (y - 1i32)).type_.get() as i32) as usize).get())
         && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(x, (y - 1i32)).type_.get() as i32) as usize).get())
         && !tile::active(g, g.grid.at(x, y)))
@@ -36757,14 +37072,18 @@ pub fn place_cannon<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut 
             {
                 let mut j: i32 = (y - 2i32);
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if tile::active(g, g.grid.at(i, j)) {
                         flag = false;
                     }
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if ((!world_gen::solid_tile2_i32_i32(g, i, (y + 1i32)) && (i != (x - 1i32))) && (i != (x + 2i32))) {
                 flag = false;
             }
@@ -36950,7 +37269,9 @@ pub fn place_chand<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut s
             {
                 let mut j: i32 = y;
                 while (j < (y + 3i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if tile::active(g, g.grid.at(i, j)) {
                         flag = false;
                     }
@@ -36960,7 +37281,9 @@ pub fn place_chand<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut s
             i += 1;
         }
     }
-    if g.grid.at(x, (y - 1i32)).is_null() {}
+    if g.grid.at(x, (y - 1i32)).is_null() {
+        g.grid.make(x, (y - 1i32));
+    }
     if ((!tile::nactive(g, g.grid.at(x, (y - 1i32))) || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, (y - 1i32)).type_.get() as i32) as usize).get())
         || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(x, (y - 1i32)).type_.get() as i32) as usize).get())
     {
@@ -37175,7 +37498,9 @@ pub fn place_jungle_plant<'a>(g: &'a Gen, mut x2: i32, mut y2: i32, mut type_: u
                 {
                     let mut j: i32 = (num - 1i32);
                     while (j < (num + 1i32)) {
-                        if g.grid.at(i, j).is_null() {}
+                        if g.grid.at(i, j).is_null() {
+                            g.grid.make(i, j);
+                        }
                         let mut tile: TileRef<'a> = g.grid.at(i, j);
                         if ((((((((((tile::active(g, tile) && ((tile.type_.get() as i32) != 61i32)) && ((tile.type_.get() as i32) != 703i32))
                             && ((tile.type_.get() as i32) != 62i32))
@@ -37195,7 +37520,9 @@ pub fn place_jungle_plant<'a>(g: &'a Gen, mut x2: i32, mut y2: i32, mut type_: u
                         j += 1;
                     }
                 }
-                if g.grid.at(i, (num + 1i32)).is_null() {}
+                if g.grid.at(i, (num + 1i32)).is_null() {
+                    g.grid.make(i, (num + 1i32));
+                }
                 if (!world_gen::solid_tile_i32_i32_bool(g, i, (num + 1i32), false) || ((g.grid.at(i, (num + 1i32)).type_.get() as i32) != 60i32)) {
                     flag = false;
                 }
@@ -37259,7 +37586,9 @@ pub fn place_jungle_plant<'a>(g: &'a Gen, mut x2: i32, mut y2: i32, mut type_: u
                 {
                     let mut n: i32 = (y2 - 1i32);
                     while (n < (y2 + 1i32)) {
-                        if g.grid.at(m, n).is_null() {}
+                        if g.grid.at(m, n).is_null() {
+                            g.grid.make(m, n);
+                        }
                         if (((((((tile::active(g, g.grid.at(m, n)) && ((g.grid.at(m, n).type_.get() as i32) != 61i32))
                             && ((g.grid.at(m, n).type_.get() as i32) != 703i32))
                             && ((g.grid.at(m, n).type_.get() as i32) != 62i32))
@@ -37273,7 +37602,9 @@ pub fn place_jungle_plant<'a>(g: &'a Gen, mut x2: i32, mut y2: i32, mut type_: u
                         n += 1;
                     }
                 }
-                if g.grid.at(m, (y2 + 1i32)).is_null() {}
+                if g.grid.at(m, (y2 + 1i32)).is_null() {
+                    g.grid.make(m, (y2 + 1i32));
+                }
                 if (!world_gen::solid_tile_i32_i32_bool(g, m, (y2 + 1i32), false) || ((g.grid.at(m, (y2 + 1i32)).type_.get() as i32) != 60i32)) {
                     flag2 = false;
                 }
@@ -37515,9 +37846,11 @@ pub fn place_logic_tiles<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32,
     let mut tile: TileRef<'a> = g.grid.at(x, y);
     if g.grid.at(x, y).is_null() {
         tile = g.loose.add();
-        g.grid.at(x, y).set_data(tile.data());
+        g.grid.make(x, y).set_data(tile.data());
     }
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     if (type_ == 419i32) {
         if (tile::active(g, g.grid.at(x, (y + 1i32)))
             && (((g.grid.at(x, (y + 1i32)).type_.get() as i32) == 419i32) || ((g.grid.at(x, (y + 1i32)).type_.get() as i32) == 420i32)))
@@ -37597,14 +37930,18 @@ pub fn place_mb<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
             {
                 let mut j: i32 = (y - 1i32);
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if tile::active(g, g.grid.at(i, j)) {
                         flag = false;
                     }
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if ((!tile::active(g, g.grid.at(i, (y + 1i32))) || tile::half_brick(g, g.grid.at(i, (y + 1i32))))
                 || (!unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, (y + 1i32)).type_.get() as i32) as usize).get()
                     && !unsafe { g.main.tile_table.r() }.at((g.grid.at(i, (y + 1i32)).type_.get() as i32) as usize).get()))
@@ -37650,7 +37987,9 @@ pub fn place_oasis_plant<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16)
             {
                 let mut j: i32 = (y - 1i32);
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if (tile::active(g, g.grid.at(i, j)) && ((g.grid.at(i, j).type_.get() as i32) != 529i32)) {
                         flag = false;
                     }
@@ -37660,7 +37999,9 @@ pub fn place_oasis_plant<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16)
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if (!world_gen::solid_tile_i32_i32_bool(g, i, (y + 1i32), false)
                 || !unsafe { g.tile_id_sets_conversion.sand.r() }.at((g.grid.at(i, (y + 1i32)).type_.get() as i32) as usize).get())
             {
@@ -37748,8 +38089,12 @@ pub fn place_object<'a>(
 /// `WorldGen.PlaceOnTable1x1` (WorldGen.cs:45791).
 pub fn place_on_table1x1<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32) {
     let mut flag: bool = false;
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     if ((!tile::active(g, g.grid.at(x, y)) && tile::nactive(g, g.grid.at(x, (y + 1i32))))
         && unsafe { g.main.tile_table.r() }.at((g.grid.at(x, (y + 1i32)).type_.get() as i32) as usize).get())
     {
@@ -37793,14 +38138,18 @@ pub fn place_pot<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut sty
             {
                 let mut j: i32 = (y - 1i32);
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if tile::active(g, g.grid.at(i, j)) {
                         flag = false;
                     }
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if (((!tile::nactive(g, g.grid.at(i, (y + 1i32))) || tile::half_brick(g, g.grid.at(i, (y + 1i32))))
                 || ((tile::slope(g, g.grid.at(i, (y + 1i32))) as i32) != 0i32))
                 || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, (y + 1i32)).type_.get() as i32) as usize).get())
@@ -37850,7 +38199,9 @@ pub fn place_pumpkin<'a>(g: &'a Gen, mut x: i32, mut super_y: i32) {
             {
                 let mut j: i32 = (super_y - 1i32);
                 while (j < (super_y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if (((((tile::active(g, g.grid.at(i, j)) && ((g.grid.at(i, j).type_.get() as i32) != 3i32))
                         && ((g.grid.at(i, j).type_.get() as i32) != 73i32))
                         && ((g.grid.at(i, j).type_.get() as i32) != 113i32))
@@ -37917,7 +38268,9 @@ pub fn place_sign<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut st
             {
                 let mut j: i32 = num3;
                 while (j < num4) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     j += 1;
                 }
             }
@@ -38044,14 +38397,18 @@ pub fn place_sunflower<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16) {
             {
                 let mut j: i32 = (y - 3i32);
                 while (j < (y + 1i32)) {
-                    if g.grid.at(i, j).is_null() {}
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
                     if (tile::active(g, g.grid.at(i, j)) || ((g.grid.at(i, j).wall.get() as i32) > 0i32)) {
                         flag = false;
                     }
                     j += 1;
                 }
             }
-            if g.grid.at(i, (y + 1i32)).is_null() {}
+            if g.grid.at(i, (y + 1i32)).is_null() {
+                g.grid.make(i, (y + 1i32));
+            }
             if (((!tile::nactive(g, g.grid.at(i, (y + 1i32))) || tile::half_brick(g, g.grid.at(i, (y + 1i32))))
                 || ((tile::slope(g, g.grid.at(i, (y + 1i32))) as i32) != 0i32))
                 || (((g.grid.at(i, (y + 1i32)).type_.get() as i32) != 2i32) && ((g.grid.at(i, (y + 1i32)).type_.get() as i32) != 109i32)))
@@ -38091,9 +38448,15 @@ pub fn place_sunflower<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16) {
 /// `WorldGen.PlaceTight` (WorldGen.cs:38751).
 #[inline]
 pub fn place_tight<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut spiders: bool) {
-    if g.grid.at(x, (y - 1i32)).is_null() {}
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, (y - 1i32)).is_null() {
+        g.grid.make(x, (y - 1i32));
+    }
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     if (!tile::any_shimmer(g, g.grid.at(x, y)) && (!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 231i32))) {
         world_gen::place_unchecked_stalactite(g, x, y, (g.rand().next_i32(2i32) == 0i32), g.rand().next_i32(3i32), spiders);
         if (tile::active(g, g.grid.at(x, y)) && ((g.grid.at(x, y).type_.get() as i32) == 165i32)) {
@@ -38116,7 +38479,7 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
         let mut tile: TileRef<'a> = g.grid.at(i, j);
         if tile.is_null() {
             tile = g.loose.add();
-            g.grid.at(i, j).set_data(tile.data());
+            g.grid.make(i, j).set_data(tile.data());
         }
         if tile::active(g, tile) {
             if ((num == 23i32) && ((tile.type_.get() as i32) == 59i32)) {
@@ -38183,8 +38546,12 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                 }
             }
             if (num == 81i32) {
-                if g.grid.at(i, (j - 1i32)).is_null() {}
-                if g.grid.at(i, (j + 1i32)).is_null() {}
+                if g.grid.at(i, (j - 1i32)).is_null() {
+                    g.grid.make(i, (j - 1i32));
+                }
+                if g.grid.at(i, (j + 1i32)).is_null() {
+                    g.grid.make(i, (j + 1i32));
+                }
                 if tile::active(g, g.grid.at(i, (j - 1i32))) {
                     return false;
                 }
@@ -38479,9 +38846,15 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                 tile.type_.set((num as u16));
                 tile.frame_y.set(((18i32 * style) as i16));
             } else if (num == 136i32) {
-                if g.grid.at((i - 1i32), j).is_null() {}
-                if g.grid.at((i + 1i32), j).is_null() {}
-                if g.grid.at(i, (j + 1i32)).is_null() {}
+                if g.grid.at((i - 1i32), j).is_null() {
+                    g.grid.make((i - 1i32), j);
+                }
+                if g.grid.at((i + 1i32), j).is_null() {
+                    g.grid.make((i + 1i32), j);
+                }
+                if g.grid.at(i, (j + 1i32)).is_null() {
+                    g.grid.make(i, (j + 1i32));
+                }
                 if (((((((tile::nactive(g, g.grid.at((i - 1i32), j)) && !tile::half_brick(g, g.grid.at((i - 1i32), j)))
                     && !unsafe { g.tile_id_sets.not_really_solid.r() }.at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize).get())
                     && ((tile::slope(g, g.grid.at((i - 1i32), j)) as i32) == 0i32))
@@ -38507,9 +38880,15 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                     world_gen::square_tile_frame(g, i, j, true);
                 }
             } else if (num == 442i32) {
-                if g.grid.at((i - 1i32), j).is_null() {}
-                if g.grid.at((i + 1i32), j).is_null() {}
-                if g.grid.at(i, (j + 1i32)).is_null() {}
+                if g.grid.at((i - 1i32), j).is_null() {
+                    g.grid.make((i - 1i32), j);
+                }
+                if g.grid.at((i + 1i32), j).is_null() {
+                    g.grid.make((i + 1i32), j);
+                }
+                if g.grid.at(i, (j + 1i32)).is_null() {
+                    g.grid.make(i, (j + 1i32));
+                }
                 if ((((((tile::nactive(g, g.grid.at((i - 1i32), j)) && !tile::half_brick(g, g.grid.at((i - 1i32), j)))
                     && !unsafe { g.tile_id_sets.not_really_solid.r() }.at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize).get())
                     && ((tile::slope(g, g.grid.at((i - 1i32), j)) as i32) == 0i32))
@@ -38534,13 +38913,27 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                     world_gen::square_tile_frame(g, i, j, true);
                 }
             } else if (num == 4i32) {
-                if g.grid.at((i - 1i32), j).is_null() {}
-                if g.grid.at((i + 1i32), j).is_null() {}
-                if g.grid.at(i, (j + 1i32)).is_null() {}
-                if g.grid.at((i - 1i32), (j - 1i32)).is_null() {}
-                if g.grid.at((i + 1i32), (j - 1i32)).is_null() {}
-                if g.grid.at((i - 1i32), (j + 1i32)).is_null() {}
-                if g.grid.at((i + 1i32), (j + 1i32)).is_null() {}
+                if g.grid.at((i - 1i32), j).is_null() {
+                    g.grid.make((i - 1i32), j);
+                }
+                if g.grid.at((i + 1i32), j).is_null() {
+                    g.grid.make((i + 1i32), j);
+                }
+                if g.grid.at(i, (j + 1i32)).is_null() {
+                    g.grid.make(i, (j + 1i32));
+                }
+                if g.grid.at((i - 1i32), (j - 1i32)).is_null() {
+                    g.grid.make((i - 1i32), (j - 1i32));
+                }
+                if g.grid.at((i + 1i32), (j - 1i32)).is_null() {
+                    g.grid.make((i + 1i32), (j - 1i32));
+                }
+                if g.grid.at((i - 1i32), (j + 1i32)).is_null() {
+                    g.grid.make((i - 1i32), (j + 1i32));
+                }
+                if g.grid.at((i + 1i32), (j + 1i32)).is_null() {
+                    g.grid.make((i + 1i32), (j + 1i32));
+                }
                 let mut tile2: TileRef<'a> = g.grid.at((i - 1i32), j);
                 let mut tile3: TileRef<'a> = g.grid.at((i + 1i32), j);
                 let mut tile4: TileRef<'a> = g.grid.at(i, (j + 1i32));
@@ -38578,12 +38971,24 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                     world_gen::square_tile_frame(g, i, j, true);
                 }
             } else if (num == 10i32) {
-                if g.grid.at(i, (j - 1i32)).is_null() {}
-                if g.grid.at(i, (j - 2i32)).is_null() {}
-                if g.grid.at(i, (j - 3i32)).is_null() {}
-                if g.grid.at(i, (j + 1i32)).is_null() {}
-                if g.grid.at(i, (j + 2i32)).is_null() {}
-                if g.grid.at(i, (j + 3i32)).is_null() {}
+                if g.grid.at(i, (j - 1i32)).is_null() {
+                    g.grid.make(i, (j - 1i32));
+                }
+                if g.grid.at(i, (j - 2i32)).is_null() {
+                    g.grid.make(i, (j - 2i32));
+                }
+                if g.grid.at(i, (j - 3i32)).is_null() {
+                    g.grid.make(i, (j - 3i32));
+                }
+                if g.grid.at(i, (j + 1i32)).is_null() {
+                    g.grid.make(i, (j + 1i32));
+                }
+                if g.grid.at(i, (j + 2i32)).is_null() {
+                    g.grid.make(i, (j + 2i32));
+                }
+                if g.grid.at(i, (j + 3i32)).is_null() {
+                    g.grid.make(i, (j + 3i32));
+                }
                 if (((!tile::active(g, g.grid.at(i, (j - 1i32))) && !tile::active(g, g.grid.at(i, (j - 2i32)))) && tile::active(g, g.grid.at(i, (j - 3i32))))
                     && unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, (j - 3i32)).type_.get() as i32) as usize).get())
                 {
@@ -38702,7 +39107,9 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                             world_gen::square_tile_frame(g, i, j, true);
                         }
                         20i32 => {
-                            if g.grid.at(i, (j + 1i32)).is_null() {}
+                            if g.grid.at(i, (j + 1i32)).is_null() {
+                                g.grid.make(i, (j + 1i32));
+                            }
                             let mut type_v2: i32 = (g.grid.at(i, (j + 1i32)).type_.get() as i32);
                             if (tile::active(g, g.grid.at(i, (j + 1i32)))
                                 && (((((((((((((type_v2 == 2i32) || (type_v2 == 109i32)) || (type_v2 == 147i32)) || (type_v2 == 60i32))
@@ -38721,8 +39128,12 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                             }
                         }
                         15i32 | 216i32 | 338i32 | 390i32 => {
-                            if g.grid.at(i, (j - 1i32)).is_null() {}
-                            if g.grid.at(i, j).is_null() {}
+                            if g.grid.at(i, (j - 1i32)).is_null() {
+                                g.grid.make(i, (j - 1i32));
+                            }
+                            if g.grid.at(i, j).is_null() {
+                                g.grid.make(i, j);
+                            }
                             world_gen::place1x2(g, i, j, (num as u16), style);
                             world_gen::square_tile_frame(g, i, j, true);
                         }
@@ -39234,7 +39645,9 @@ pub fn place_wall<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
     if ((((i <= 1i32) || (j <= 1i32)) || (i >= (g.main.max_tiles_x.get() - 2i32))) || (j >= (g.main.max_tiles_y.get() - 2i32))) {
         return;
     }
-    if g.grid.at(i, j).is_null() {}
+    if g.grid.at(i, j).is_null() {
+        g.grid.make(i, j);
+    }
     if ((g.grid.at(i, j).wall.get() as i32) == 0i32) {
         g.grid.at(i, j).wall.set((type_ as u16));
         world_gen::square_wall_frame(g, i, j, true);
@@ -47002,7 +47415,9 @@ pub fn switch_fountain<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 4i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (tile::active(g, g.grid.at(k, l)) && ((g.grid.at(k, l).type_.get() as i32) == 207i32)) {
                         if ((g.grid.at(k, l).frame_y.get() as i32) < 72i32) {
                             g.grid.at(k, l).frame_y.set((((g.grid.at(k, l).frame_y.get() as i32) + 72i32) as i16));
@@ -47052,7 +47467,9 @@ pub fn switch_mb<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             {
                 let mut l: i32 = num2;
                 while (l < (num2 + 2i32)) {
-                    if g.grid.at(k, l).is_null() {}
+                    if g.grid.at(k, l).is_null() {
+                        g.grid.make(k, l);
+                    }
                     if (tile::active(g, g.grid.at(k, l))
                         && (((g.grid.at(k, l).type_.get() as i32) == 139i32) || ((g.grid.at(k, l).type_.get() as i32) == 35i32)))
                     {
@@ -47110,7 +47527,9 @@ pub fn switch_monolith<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 let mut l: i32 = num4;
                 while (l < (num4 + num2)) {
                     'c4: {
-                        if g.grid.at(k, l).is_null() {}
+                        if g.grid.at(k, l).is_null() {
+                            g.grid.make(k, l);
+                        }
                         let mut tile: TileRef<'a> = g.grid.at(k, l);
                         if !tile::active(g, tile) {
                             break 'c4;
@@ -54119,7 +54538,9 @@ pub fn unlock_door<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     {
         let mut k: i32 = num;
         while (k <= (num + 2i32)) {
-            if g.grid.at(i, k).is_null() {}
+            if g.grid.at(i, k).is_null() {
+                g.grid.make(i, k);
+            }
             g.grid.at(i, k).frame_y.set((((g.grid.at(i, k).frame_y.get() as i32) + 54i32) as i16));
             {
                 let mut l: i32 = 0i32;

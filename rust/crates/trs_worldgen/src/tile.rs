@@ -125,11 +125,16 @@ pub struct Grid {
     width: i32,
     height: i32,
     tiles: Box<[Tile]>,
+    /// Vanilla's array has the size of the largest world: past the edge of a smaller one a place is null until something puts a tile there.
+    edge: LooseEdge,
 }
+type LooseEdge = std::cell::UnsafeCell<std::collections::HashMap<(i32, i32), Box<Tile>>>;
+/// `new Tile[maxTilesX, maxTilesY]` with the values the program starts with.
+const ARRAY: (i32, i32) = (8401, 2401);
 
 impl Grid {
     pub fn new(width: i32, height: i32) -> Self {
-        Grid { width, height, tiles: (0..width as usize * height as usize).map(|_| Tile::default()).collect() }
+        Grid { width, height, tiles: (0..width as usize * height as usize).map(|_| Tile::default()).collect(), edge: Default::default() }
     }
     pub fn width(&self) -> i32 {
         self.width
@@ -137,14 +142,33 @@ impl Grid {
     pub fn height(&self) -> i32 {
         self.height
     }
-    /// `Main.tile[x, y]`. Outside the world vanilla throws, and so does this.
+    /// `Main.tile[x, y]`. Past the edge of the world null or what `make` put there; outside vanilla's array it throws.
     #[inline(always)]
     pub fn at(&self, x: i32, y: i32) -> TileRef<'_> {
         if x as u32 >= self.width as u32 || y as u32 >= self.height as u32 {
-            outside(x, y);
+            return self.past_edge(x, y);
         }
         // SAFETY: both coordinates were checked, and the grid has width * height tiles.
         TileRef(Some(unsafe { self.tiles.get_unchecked(x as usize * self.height as usize + y as usize) }))
+    }
+    /// `Main.tile[x, y] = new Tile()`, as vanilla writes it where it found null. Every place of the world has a tile already.
+    pub fn make(&self, x: i32, y: i32) -> TileRef<'_> {
+        let t = self.at(x, y);
+        if !t.is_null() {
+            return t;
+        }
+        // SAFETY: not `Sync`, and the borrow ends here.
+        unsafe { &mut *self.edge.get() }.entry((x, y)).or_default();
+        self.at(x, y)
+    }
+    #[cold]
+    #[inline(never)]
+    fn past_edge(&self, x: i32, y: i32) -> TileRef<'_> {
+        if x < 0 || y < 0 || x >= ARRAY.0 || y >= ARRAY.1 {
+            outside(x, y);
+        }
+        // SAFETY: the boxes never move or go away while `self` lives, so the reference stays good when the map grows.
+        TileRef(unsafe { &*self.edge.get() }.get(&(x, y)).map(|t| unsafe { &*(&**t as *const Tile) }))
     }
     pub fn column(&self, x: i32) -> &[Tile] {
         let h = self.height as usize;
@@ -202,6 +226,18 @@ mod tests {
         // Inside the block of memory, outside the world.
         assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| g.at(0, 5).wall.get())).is_err());
         assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| g.at(-1, 0).wall.get())).is_err());
+    }
+
+    #[test]
+    fn past_the_edge_of_a_small_world_a_place_is_null_until_it_is_made() {
+        let g = Grid::new(3, 4);
+        assert!(g.at(3, 0).is_null() && g.at(0, 4).is_null() && g.at(8400, 2400).is_null());
+        g.make(0, 4).wall.set(7);
+        (5..500).for_each(|y| assert!(!g.make(0, y).is_null()));
+        assert_eq!(g.at(0, 4).wall.get(), 7);
+        g.at(2, 3).wall.set(9);
+        assert_eq!(g.make(2, 3).wall.get(), 9, "a tile of the world stays");
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| g.at(0, 2401).is_null())).is_err());
     }
 
     #[test]

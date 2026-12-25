@@ -40,9 +40,10 @@ if [ "$SCENE" = arena ]; then EVENTS="$SCRIPT"; fi   # the census arena: the scr
 if [ "$SCENE" = arena ]; then :; elif [ "$SCENE" = census ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; KILL=471; elif [ "$SCENE" = death ]; then TP=1400,238; KILL=11; elif [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; else STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; fi
 HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port $((PORT - 19400)) -noupnp"
 [ "${NATIVE_HOST:-1}" = 1 ] && HOST_CMD="${TRS_HOST_BIN:-$MT/rust/target/release/trs_host} -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB"
+CLOCK=(TRS_TIME=12:00 TRS_LINKED_NOON=1); [ "${CAP_CLOCK:-}" = free ] && CLOCK=(-u TRS_TIME)   # free: the clock runs (daynight.script)
 cd "$SLOT_RT" || exit 2
-env "${NATIVE_ENV[@]}" TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" TRS_TIME=12:00 \
-  TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_DEBUG_LOG=1 TRS_LINKED_NOON=1 TRS_LINKED_ACH_TICK=30 TRS_LINKED_KIT=capture TRS_SCRIPT_WARMUP=450 TRS_LINKED_KILL_TICK="$KILL" TRS_LINKED_EVENTS="$EVENTS" \
+env "${CLOCK[@]}" "${NATIVE_ENV[@]}" TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" \
+  TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_DEBUG_LOG=1 TRS_LINKED_ACH_TICK=30 TRS_LINKED_KIT=capture TRS_SCRIPT_WARMUP=450 TRS_LINKED_KILL_TICK="$KILL" TRS_LINKED_EVENTS="$EVENTS" \
   TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT TRS_WINDOW=1920x1018 TRS_FPS_CAP=${TRS_FPS_CAP:-0} \
   TRS_HOST_CMD="$HOST_CMD" \
   "$MT/rust/target/release/trs_client" > "$OUT/client.log" 2>&1

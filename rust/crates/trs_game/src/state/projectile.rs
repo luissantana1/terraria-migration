@@ -29774,7 +29774,9 @@ pub fn ai_007_grappling_hooks<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                     let mut j: i32 = num12;
                     'l4: while (j < num13) {
                         'c4: {
-                            if g.grid.at(i, j).is_null() {}
+                            if g.grid.at(i, j).is_null() {
+                                g.grid.make(i, j);
+                            }
                             vector5.x = ((i * 16i32) as f32);
                             vector5.y = ((j * 16i32) as f32);
                             if (((!((vector3.x + 10.0f32) > vector5.x) || !(vector3.x < (vector5.x + 16.0f32))) || !((vector3.y + 10.0f32) > vector5.y))
@@ -29982,7 +29984,9 @@ pub fn ai_007_grappling_hooks<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
     } else if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 2.0f32) {
         let mut point3: Point = utils::to_tile_coordinates_vector2(g, projectile::entity_get_center(g, this));
-        if g.grid.at(point3.x, point3.y).is_null() {}
+        if g.grid.at(point3.x, point3.y).is_null() {
+            g.grid.make(point3.x, point3.y);
+        }
         let mut flag: bool = true;
         if projectile::ai_007_grappling_hooks_can_tile_be_latched_on_to(g, this, g.grid.at(point3.x, point3.y)) {
             flag = false;
@@ -43748,8 +43752,12 @@ pub fn ai_061_fishing_bobber<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         let mut num8: i32 = i32_f64(((projectile::entity_get_center(g, this).y / 16.0f32) as f64));
         let _ = (this.position.get().y / 16.0f32);
         let mut num9: i32 = i32_f64((((this.position.get().y + (this.height.get() as f32)) / 16.0f32) as f64));
-        if g.grid.at(num7, num8).is_null() {}
-        if g.grid.at(num7, num9).is_null() {}
+        if g.grid.at(num7, num8).is_null() {
+            g.grid.make(num7, num8);
+        }
+        if g.grid.at(num7, num9).is_null() {
+            g.grid.make(num7, num9);
+        }
         if (this.velocity.get().y > 0.0f32) {
             {
                 let v_ = &this.velocity;
@@ -43956,9 +43964,15 @@ pub fn ai_061_fishing_bobber_do_a_splash<'a>(g: &'a Gen, this: &Ref<projectile::
 #[inline]
 pub fn ai_061_fishing_bobber_get_water_line<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut x: i32, mut y: i32) -> f32 {
     let mut result: f32 = (this.position.get().y + (this.height.get() as f32));
-    if g.grid.at(x, (y - 1i32)).is_null() {}
-    if g.grid.at(x, y).is_null() {}
-    if g.grid.at(x, (y + 1i32)).is_null() {}
+    if g.grid.at(x, (y - 1i32)).is_null() {
+        g.grid.make(x, (y - 1i32));
+    }
+    if g.grid.at(x, y).is_null() {
+        g.grid.make(x, y);
+    }
+    if g.grid.at(x, (y + 1i32)).is_null() {
+        g.grid.make(x, (y + 1i32));
+    }
     if ((g.grid.at(x, (y - 1i32)).liquid.get() as i32) > 0i32) {
         result = ((y * 16i32) as f32);
         result = (result - (((g.grid.at(x, (y - 1i32)).liquid.get() as i32) / 16i32) as f32));
@@ -60526,8 +60540,12 @@ pub fn ai_163_chum<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         let mut num4: i32 = i32_f64(((projectile::entity_get_center(g, this).y / 16.0f32) as f64));
         let _ = (this.position.get().y / 16.0f32);
         let mut num5: i32 = i32_f64((((this.position.get().y + (this.height.get() as f32)) / 16.0f32) as f64));
-        if g.grid.at(num3, num4).is_null() {}
-        if g.grid.at(num3, num5).is_null() {}
+        if g.grid.at(num3, num4).is_null() {
+            g.grid.make(num3, num4);
+        }
+        if g.grid.at(num3, num5).is_null() {
+            g.grid.make(num3, num5);
+        }
         if (this.velocity.get().y > 0.0f32) {
             {
                 let v_ = &this.velocity;
@@ -94480,7 +94498,9 @@ pub fn kill<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             }
             let mut num726: i32 = (i32_f64((this.position.get().x as f64)) / 16i32);
             let mut num727: i32 = (i32_f64((this.position.get().y as f64)) / 16i32);
-            if g.grid.at(num726, num727).is_null() {}
+            if g.grid.at(num726, num727).is_null() {
+                g.grid.make(num726, num727);
+            }
             if (((g.grid.at(num726, num727).type_.get() as i32) == 127i32) && tile::active(g, g.grid.at(num726, num727))) {
                 world_gen::kill_tile(g, num726, num727, false, false, false);
             }

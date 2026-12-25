@@ -336,3 +336,34 @@ The three scripts that start the client (`tools/run-native-preview.sh`, `tools/c
 
 **Not covered:** wiring and traps as a scene (recorded in 15b-1 only), an invasion or a boss from start to end with the client, buying compared with vanilla, a play session by the user. `start`, `files`, the call lists, `worldgen-check` and `b-dope-0-all` were not run again after 15b-5: they belong to the gate.
 **Visual gaps, noted only:** glow masks and signs on items in slots, the glow of a fresh craft, the happiness icon and percentage of the shop.
+
+## 10b gate result (2026-12-25, started by the user)
+
+Run on the Rust host (`fd0cd546` plus the repairs below) against vanilla's managed code and vanilla's own client. The old C# host with the old native library was checked too (identity).
+
+| Part | What ran | Result |
+|---|---|---|
+| Recorded single-player runs | the runs of 15b-5 to 15b-8 again (`b-*`, among them `b-dope-0-all`, 210,630 ticks), with `TZ=XXX+14` for yesterday's date on tombstones | every tick and the whole state equal |
+| New runs, new seeds (901-911) | `clicks` x2, `fights` (167,040 ticks), `events` (62,400), `shots` (79,450), `all` (210,630), moving/items/clothes/NPCs x2 | equal after repair 1 |
+| Armour sets | new part `sets` of `StatePlay.cs`: all 170 sets worn in a fight, two worlds, 80,920 ticks | equal |
+| Living world, wiring | `life-calls.sh` on 3 worlds (seed 77), `game-calls.sh` seeds 9 and 777 | equal but for the random pitch of sounds |
+| Start state | `game_start_check`, with and without `--initialize` | only what differs by design: random streams, the client's keys, the sorting lists (that check loads no texts; `game_file_check` compares them) |
+| Files | 11 worlds and characters loaded and saved | same bytes but for the clock |
+| World generation | `worldgen-check.sh` (12 worlds), `worldgen-seeds.sh` (67 seeds), `worldgen-host-check.sh` | all the same |
+| Identity of the C# host | `verify.sh` x3 and once with `RUST_LIVE=1 TILE_GRID_SHADOW=1` | `8e8957b8` x4 |
+| Pictures against vanilla | arena (135), surface, forest, cave, census, death, dark, hover, effects, glows, flames, particles, rainbow, and the new `daynight.script` (`CAP_CLOCK=free`) | as on 2026-12-20, no new difference; sunrise and sunset are a gap (below) |
+| Movement in the pictures' logs | position on all 6,301 logged arena ticks | equal to the 0.1 px of the log, but for one chance hit by a slime (4 repeats of the phase end where vanilla's does) |
+
+**Time and memory** (quiet machine, with the client): `loaded` 0.57 ms a tick (99 of 100 under 3.2 ms, slowest 20 ms), packing 1.04 ms; `forest` 0.50 and 1.07 ms. The host stays at 228 MB, the same after 2,000 and 20,000 ticks without a client.
+
+**After the repairs** all new runs, `b-dope-0-all`, the wiring, `worldgen-check.sh` and all 67 seeds ran again on the final build: equal.
+
+**Found and repaired:**
+1. **An NPC at the very bottom of a small or medium world ended the tick.** Vanilla's tile array always has the size of the largest world (8401 x 2401); past the edge of a smaller world a place is null, and the code puts an empty tile there. The native grid threw instead, and the rest of that tick was lost. `Grid::at` gives null there now and `Grid::make` stands for `Main.tile[x, y] = new Tile()` (translator and `trs_worldgen/src/tile.rs`). Only the new skyblock run showed it.
+2. **Armour set bonuses had never been compared:** random clothes do not make a set, and the check could not name the methods. `delegates.rs` knows them now, and the part `sets` wears every set. Nothing was wrong in the game.
+
+**Visual gap found, only noted (visual parity work):** the client draws neither the coloured gradient of the sky at sunrise and sunset (`NextHorizonRenderer.DrawHorizon`), nor the glow over the background (`DrawSurfaceLayer`), nor the sun's flare (`DrawSun`). Night and noon backgrounds are equal to the pixel.
+
+**Not covered:** server mode (`net_mode` 2, two old recordings of it stop early: step 13); the quick-buff key (needs an input bit, the user's OK); a boss or an invasion from start to end with the client; a play session by the user.
+
+**For 15b-12:** the recorder (`csharp/common/PortDiag/State*.cs`, in the C# server) and the vanilla capture program (`csharp/spike/headless/VanillaCapture*.cs` with `CensusArena.cs`, `CensusEvents.cs`) live in the folders to be removed. Every comparison with vanilla in this table needs them: move them beside `pristine/` first, or keep the recordings in `~/.cache/trs-state`.

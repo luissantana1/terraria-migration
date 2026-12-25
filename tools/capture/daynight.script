@@ -1,0 +1,17 @@
+# The 10b gate: the sky and the light by the clock (CAP_CLOCK=free for tools/capture-{port,vanilla}.sh, scene arena, an absolute SCRIPT_OVERRIDE):
+# dusk, midnight, dawn, noon. `time T DAY` sets the clock on the host.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 time 50000 1
+190 grab dn_dusk
+200 time 53980 1
+260 grab dn_nightfall
+270 time 16200 0
+360 grab dn_midnight
+370 time 32380 0
+430 grab dn_dawn
+440 time 27000 1
+530 grab dn_noon
+540 end

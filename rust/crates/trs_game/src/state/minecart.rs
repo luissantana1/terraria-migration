@@ -91,7 +91,7 @@ pub fn frame_track<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut pound: bool, mut 
     let mut tile: TileRef<'a> = g.grid.at(i, j);
     if tile.is_null() {
         tile = g.loose.add();
-        g.grid.at(i, j).set_data(tile.data());
+        g.grid.make(i, j).set_data(tile.data());
     }
     if (mute && ((tile.type_.get() as i32) != 314i32)) {
         return false;
@@ -1154,7 +1154,7 @@ pub fn track_collision<'a>(
             tile = g.grid.at(num5, num6);
             if tile.is_null() {
                 tile = g.loose.add();
-                g.grid.at(num5, num6).set_data(tile.data());
+                g.grid.make(num5, num6).set_data(tile.data());
             }
             flag = (if (tile::nactive(g, tile) && ((tile.type_.get() as i32) == 314i32)) { true } else { false });
         }

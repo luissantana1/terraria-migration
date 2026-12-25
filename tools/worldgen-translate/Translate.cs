@@ -1947,9 +1947,9 @@ sealed class Emit
 			// The grid is as large as the world: what vanilla empties beyond a smaller world's edge is not there.
 			if (Facts.Play && !value && IsNull(a.Value)) return "";
 			// Vanilla does this only where the world has no tile object yet; the native grid always has one, so the values are copied.
-			if (Facts.Play && Bare(a.Value) is IObjectCreationOperation { Arguments: { Length: 0 } }) return value ? "g.grid.at(" + Expr(e.Indices[0]) + ", " + Expr(e.Indices[1]) + ")" : "";
+			if (Facts.Play && Bare(a.Value) is IObjectCreationOperation { Arguments: { Length: 0 } }) return "g.grid.make(" + Expr(e.Indices[0]) + ", " + Expr(e.Indices[1]) + ")" + (value ? "" : ";\n");
 			if (value) throw No(a, "a tile reference stored in the world");
-			return "g.grid.at(" + Expr(e.Indices[0]) + ", " + Expr(e.Indices[1]) + ").set_data(" + Expr(a.Value) + ".data());\n";
+			return (Facts.Play ? "g.grid.make(" : "g.grid.at(") + Expr(e.Indices[0]) + ", " + Expr(e.Indices[1]) + ").set_data(" + Expr(a.Value) + ".data());\n";
 		}
 		if (a.Target is IFieldReferenceOperation fx && Facts.Fixed.ContainsKey(fx.Field.ToDisplayString())) throw No(a, "a write to a flag the translator takes as fixed");
 		if (!value && a.Target is IInstanceReferenceOperation && CopyType(a.Target.Type) && a.Target.Type.IsValueType) return (_m?.MethodKind == MethodKind.Constructor ? "this = " : "*this = ") + Expr(a.Value) + ";\n";
@@ -2694,7 +2694,7 @@ sealed class Emit
 		static string lmn(IMethodSymbol m) => m.ContainingType.ToDisplayString() + "." + m.Name;
 		if (d.Target is IAnonymousFunctionOperation f) return Lambda(f, (INamedTypeSymbol)d.Type);
 		if (d.Target is IMethodReferenceOperation { Method: { IsStatic: true } lm } && Facts.Play && Translator.Later(lm)) return "Fun::Cut(\"" + lm.ContainingType.Name + "." + lm.Name + "\")";
-		if (d.Target is IMethodReferenceOperation m && m.Method.IsStatic) { string path = _t.Method(m.Method, d.Syntax); if (Facts.Play && d.Type.Name is "HookFormat" or "GetStyleMethod" or "IsTileFitForTreeGroundTest" or "IsWallTypeFitForTreeBack" or "GroundValidTest" || Facts.Play && (lmn(m.Method) == "Terraria.GetItemSettings.MakeNewAndShiny" || lmn(m.Method).StartsWith("Terraria.DelegateMethods.M") || lmn(m.Method).StartsWith("Terraria.Mount.Meowcart"))) _t.HookMethods[m.Method.ContainingType.Name + "." + m.Method.Name] = (_t.Type(d.Type, d.Syntax), path); return "Fun::Method(\"" + path + "\", Rc::new(" + path + "))"; }
+		if (d.Target is IMethodReferenceOperation m && m.Method.IsStatic) { string path = _t.Method(m.Method, d.Syntax); if (Facts.Play && d.Type.Name is "HookFormat" or "GetStyleMethod" or "IsTileFitForTreeGroundTest" or "IsWallTypeFitForTreeBack" or "GroundValidTest" || Facts.Play && (lmn(m.Method) == "Terraria.GetItemSettings.MakeNewAndShiny" || lmn(m.Method).StartsWith("Terraria.DelegateMethods.M") || lmn(m.Method).StartsWith("Terraria.Mount.Meowcart") || lmn(m.Method).StartsWith("Terraria.DataStructures.ArmorSetBonuses."))) _t.HookMethods[m.Method.ContainingType.Name + "." + m.Method.Name] = (_t.Type(d.Type, d.Syntax), path); return "Fun::Method(\"" + path + "\", Rc::new(" + path + "))"; }
 		// A method of this object, or of a set: the object is kept, as in C#.
 		if (d.Target is IMethodReferenceOperation { Instance: { } on } mi && !mi.IsVirtual)
 		{

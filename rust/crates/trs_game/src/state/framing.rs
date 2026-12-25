@@ -130,7 +130,7 @@ pub fn get_tile_safely_i32_i32<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> TileRe
     let mut tile: TileRef<'a> = g.grid.at(i, j);
     if tile.is_null() {
         tile = g.loose.add();
-        g.grid.at(i, j).set_data(tile.data());
+        g.grid.make(i, j).set_data(tile.data());
     }
     return tile;
 }

@@ -180,8 +180,8 @@ public static class VanillaCaptureProgram
 			_enteredAt = _updates;
 			return;
 		}
-		// The sky is pinned to noon as the port's client clock is (TRS_TIME=12:00).
-		global::Terraria.Main.dayTime = true; global::Terraria.Main.time = 27000.0;
+		// The sky is pinned to noon as the port's client clock is (TRS_TIME=12:00); CAP_CLOCK=free: the clock runs (daynight.script).
+		if (Environment.GetEnvironmentVariable("CAP_CLOCK") != "free") { global::Terraria.Main.dayTime = true; global::Terraria.Main.time = 27000.0; }
 		if (_updates - _enteredAt == 2 && _tpx >= 0)
 		{
 			Player pl = global::Terraria.Main.LocalPlayer;

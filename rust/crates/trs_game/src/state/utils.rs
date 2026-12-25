@@ -149,7 +149,9 @@ pub fn check_for_good_teleportation_spot<'a>(
         if collision::solid_collision_vector2_i32_i32(g, vector, num6, num2) {
             continue 'l1;
         }
-        if g.grid.at(num4, num5).is_null() {}
+        if g.grid.at(num4, num5).is_null() {
+            g.grid.make(num4, num5);
+        }
         let mut tile: TileRef<'a> = g.grid.at(num4, num5);
         if ((((settings.avoid_walls.get() && ((tile.wall.get() as i32) > 0i32)) || (((tile.wall.get() as i32) == 87i32) && !g.npc.downed_plant_boss.get()))
             || ((unsafe { g.main.wall_dungeon.r() }.at((tile.wall.get() as i32) as usize).get() && ((num5 as f64) > g.main.world_surface.get()))
@@ -165,7 +167,9 @@ pub fn check_for_good_teleportation_spot<'a>(
                 flag = true;
                 break 'l2;
             }
-            if g.grid.at(num4, (num5 + num8)).is_null() {}
+            if g.grid.at(num4, (num5 + num8)).is_null() {
+                g.grid.make(num4, (num5 + num8));
+            }
             let mut tile2: TileRef<'a> = g.grid.at(num4, (num5 + num8));
             vector = Vector2::op_addition(
                 Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((num4 as f32), ((num5 + num8) as f32)), 16.0f32),
