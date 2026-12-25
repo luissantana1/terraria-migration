@@ -740,7 +740,35 @@ fn list_frame(g: &Game, players: &[Ref<file_data::Object>], worlds: &[Ref<file_d
     b
 }
 
-fn alone(world: &str, saves: &str, character: Option<String>, n: u64) -> i32 {
+/// As much as the game holds, around the player: enemies that do not die and arrows that fly through them. For timing.
+fn crowd(g: &Game, p: &Ref<player::Object>, npcs: usize, shots: usize) {
+    const KINDS: [i32; 8] = [1, 3, 2, 6, 21, 42, 73, 16];
+    let c = p.position.get();
+    let there = |i: usize| g.main.npc.get().at(i).get();
+    let near = |v: Vector2| (v.x - c.x).abs() < 1500.0 && (v.y - c.y).abs() < 900.0;
+    for i in (0..npcs).filter(|i| !there(*i).active.get() || !near(there(*i).position.get())) {
+        there(i).active.set(false);
+        let k = npc::new_npc(g, entity_source_wiring::new(g, 0, 0), c.x as i32 + (i as i32 * 37 % 1600) - 800, c.y as i32 - 100 - (i as i32 * 13 % 300), KINDS[i % KINDS.len()], i as i32, 0.0, 0.0, 0.0, 0.0, 255);
+        if k < 200 {
+            there(k as usize).life_max.set(1_000_000);
+            there(k as usize).life.set(1_000_000);
+        }
+    }
+    let shot = |i: usize| g.main.projectile.get().at(i).get();
+    for i in (0..shots).filter(|i| !shot(*i).active.get()) {
+        let (x, y) = (c.x + (i as i32 * 53 % 1600 - 800) as f32, c.y - (i as i32 * 29 % 400) as f32);
+        let k = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(g, entity_source_wiring::new(g, 0, 0), x, y, (i % 7) as f32 - 3.0, -4.0, 1, 1, 0.0, 0, 0.0, 0.0, 0.0, Default::default());
+        if k < 1000 {
+            shot(k as usize).penetrate.set(-1);
+        }
+    }
+    if npcs + shots > 0 {
+        p.stat_life.set(p.stat_life_max.get());
+    }
+}
+
+/// `crowd`: so many NPCs and shots all the time.
+fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, shots]: [usize; 2]) -> i32 {
     let mut h = match Host::start(world, saves) {
         Ok(h) => h,
         Err(e) => {
@@ -758,6 +786,7 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64) -> i32 {
     }
     let mut bad = 0;
     for i in 0..n {
+        crowd(&h.g, &h.me(), npcs, shots);
         let t = Instant::now();
         h.tick();
         h.times.tick.push(t.elapsed().as_secs_f64() * 1e3);
@@ -810,7 +839,9 @@ pub fn main() -> i32 {
     };
     // Without a client: so many ticks, each snapshot read back.
     if let Some(n) = after("--ticks").and_then(|n| n.parse::<u64>().ok()) {
-        return alone(&world, &saves, after("--character"), n);
+        let mut crowd = after("--crowd").unwrap_or_default().split(',').map(|v| v.parse().unwrap_or(0)).collect::<Vec<_>>();
+        crowd.resize(2, 0);
+        return alone(&world, &saves, after("--character"), n, [crowd[0], crowd[1]]);
     }
     let Some(port) = number("TRS_HOST_PORT").and_then(|p| u16::try_from(p).ok()) else {
         eprintln!("[HOST] TRS_HOST_PORT does not name a port");

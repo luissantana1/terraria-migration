@@ -622,7 +622,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut pace_last: Option<Instant> = None;
     let slow_frame = Duration::from_millis(env("TRS_SLOW_FRAME_MS").and_then(|s| s.trim().parse().ok()).unwrap_or(0));
     let (mut csv_last, mut csv_tick_wait, mut csv_prev_tick): (Option<Instant>, f64, Option<u32>) = (None, 0.0, None);
+    let mut stages = trs_client::stages::Stages::from_env();
     'main: loop {
+        stages.frame();
         loop_frame += 1;
         events.clear();
         platform.poll_events(&mut events);
@@ -862,6 +864,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if tick_clock && !s.on_clock() {
                 s.start_clock()?;
             }
+            stages.lap("input");
             let csv_t0 = Instant::now();
             let tick_result = s.tick_with(rect);
             csv_tick_wait = csv_t0.elapsed().as_secs_f64() * 1000.0;
@@ -904,6 +907,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let linked = sim.is_some();
         // Step 11c: the ticks this frame shows for the first time, 0 when it draws the last state again. What vanilla steps in `DoUpdate` steps
         // this many times; what it steps in `DoDraw` steps once. Without a link a frame counts as one tick, as before.
+        stages.lap("wait for the tick");
         let frame_ticks = sim.as_ref().map_or(1, |s| s.events().len() as u32);
         // Step 11e: with smooth motion on, the snapshot moved to this frame's time.
         if let Some(s) = &mut sim {
@@ -923,6 +927,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // biome and graveyard influence and the filters read the zones and tile counts), with or without the audio driver.
         // The metrics-fed scene of the background, applied after the snapshot's own zone bits (the snapshot carries the host player's
         // zone flags only; the tile counts come from the client's scan).
+        stages.lap("snapshot");
         let mut bg_scene: Option<trs_present::bg_state::Scene> = None;
         let scene_out = match (world.as_ref(), snap_now, sim.as_ref().and_then(|s| s.side())) {
             (Some(v), Some(snap), Some(side)) => {
@@ -947,6 +952,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             _ => None,
         };
+        stages.lap("scene scan");
         if let Some(a) = audio.as_mut() {
             match &scene_out {
                 Some(out) => a.set_frame(out.clone()),
@@ -1105,6 +1111,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
 
         content.pump(&mut renderer);
+        stages.lap("world inputs");
         let (dw, dh) = view_size(&platform, &renderer);
         if (dw, dh) != last_view_logged {
             last_view_logged = (dw, dh);
@@ -1161,15 +1168,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 (true, n) => Duration::from_secs_f64((f64::from(n.min(8)) + 0.0002) / 60.0),
                 _ => elapsed,
             };
+            stages.lap("camera");
             if let Some(fx) = &mut effects {
                 fx.advance(v, (dw, dh), elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
             }
+            stages.lap("effects step");
             if let Some(p) = &mut projs {
                 p.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
                 p.prepare_misc(&mut content, &mut renderer);
                 p.advance(elapsed);
             }
             (0..if linked { frame_ticks.min(8) } else { 1 }).for_each(|_| orb.tick());
+            stages.lap("projectiles step");
             if let Some(b) = &mut bg {
                 if let Some(snap) = snap_now {
                     b.feed_snapshot(snap, 0);
@@ -1191,6 +1201,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     b.advance(v, (dw, dh), elapsed);
                 }
             }
+            stages.lap("background step");
             if let (Some(f), Some(n)) = (&mut filters, &npcs) {
                 // Plan 69, L4 part 3: the closest NPCs of the towers and the Moon Lord, from the held snapshot's rows.
                 let c = n.closest_npc_centres(&[493, 507, 422, 517, 398], v.camera);
@@ -1227,6 +1238,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     v.advance_mushroom([row.x + 10.0, row.y + 21.0]);
                 }
             }
+            stages.lap("entities step");
             let t0 = Instant::now();
             // The light of this frame: the GPU blur with `TRS_LIGHT_GPU=1`, else the CPU blur (the default since 10a.11). Both go through
             // `update_light`, so the lit view exists before the reveal below (the reveal sat inside the GPU-only branch, so with the
@@ -1257,6 +1269,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     trs_client::map_client::feed_reveal(mc, v, centre);
                 }
             }
+            stages.lap("lighting");
             if let Some(fx) = &mut effects {
                 fx.behind(v, (dw, dh));
             }
@@ -1288,7 +1301,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 c.sort_by_key(|(w, _)| *w);
                 c
             }));
+            stages.lap("background draw");
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
+            stages.lap("tiles draw"); stages.world();
             if let Some(n) = &mut npcs {
                 n.draw(v, (dw, dh), entity_alpha, &mut sprites);
                 // Plan 69, L4: the Eternia crystal's win flash and end, into the screen filters (before their draws below).
@@ -1303,6 +1318,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             // Plan 72, 10a.9 leftovers round 4, item 2: the map heads' render targets the last map draw asked for (the CPU target
             // path, `trs_render::target`), made before this frame's map draw.
+            stages.lap("npcs draw");
             if let (Some(mc), Some(snap)) = (map_client.as_mut(), snap_now) {
                 if !mc.heads_attached {
                     mc.heads.attach(content.asset_root());
@@ -1315,6 +1331,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     mc.heads.set_ui_tex(id, tex);
                 }
             }
+            stages.lap("map heads");
             if let Some(p) = &mut projs {
                 p.draw(v, (dw, dh), entity_alpha, &mut sprites);
                 proj_misc = p.take_misc();
@@ -1327,6 +1344,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
             // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the projectiles (Main.DoDraw: DrawNPCs, DrawProjectiles, DrawPlayers_AfterProjectiles; 10a.visual round 2: the players were drawn before the projectiles, so a held shortsword covered the front arm).
+            stages.lap("projectiles draw");
             if let (Some(pl), Some(snap)) = (&mut players, snap_now) {
                 pl.prepare_dyes(&mut content, &mut renderer);
                 pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
@@ -1337,6 +1355,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             // The front liquid (and the wires after it) after the players, NPCs, projectiles, gore and dust: Main.DoDraw draws
             // DrawRain, DrawGore, DrawDust, then DrawWaters (63661-63668), so dust under the surface is covered as in vanilla.
+            stages.lap("players draw");
             let front_liquid = v.take_front_liquid();
             let mut front_liquid = Some(front_liquid);
             // The rain (plan 69, 7f6, TRS_BG=1): vanilla's DrawRain comes after the items and before the gore and dust.
@@ -1373,6 +1392,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if black_fade_in > 0 {
                 sprites.push(Sprite::solid(0.0, 0.0, dw as f32, dh as f32, [0.0, 0.0, 0.0, black_fade_in.min(255) as f32 / 255.0]));
             }
+            stages.lap("front and dust draw");
             let dt = t0.elapsed();
             world_cpu += dt;
             world_cpu_max = world_cpu_max.max(dt);
@@ -1448,6 +1468,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
         }
+        stages.lap("boxes");
         let hud_pin = hud_input.snapshot();
         let (hud_left, hud_right, hud_left_release, hud_right_release) = hud.buttons(hud_pin.mouse.buttons[0], hud_pin.mouse.buttons[1]);
         prev_hud_left = hud_left;
@@ -1853,6 +1874,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // world and the combat text and right before `DrawInterface` (63806), where the layers and the cursor are drawn. This is the
         // first item of `ui_batch`, so every interface layer draws after it, as in vanilla. The black fade (BlackFadeIn, 63790)
         // is the last world draw (see there), so unlike vanilla it does not cover the popups.
+        stages.lap("ui inputs");
         if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
             // `Main.screenPosition`: `hud_screen.camera` is already the floored top left of the view (`Effects::screen`); the popups and the
             // combat text subtract it (this line took it for the centre and subtracted half the view again: both drew off the screen).
@@ -3306,7 +3328,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         renderer.set_view_flip(local_grav_dir != 1.0);
         renderer.set_view_flip_upto(world_sprites);
         let csv_r0 = Instant::now();
+        stages.lap("ui");
         let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &screen_draws })?;
+        stages.lap("render");
         if let (Some(probe), Some(link)) = (pace_probe.as_mut(), sim.as_mut()) {
             let nowp = Instant::now();
             if let Some(prev) = pace_last {
@@ -3443,6 +3467,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     if let Some(f) = &tile_feed {
         eprintln!("[client] tile feed: {} tiles applied, {} chunks stale (not refreshed for {} frames)", f.tiles_applied, f.stale_chunks(), trs_client::tile_feed::STALE_FRAMES);
     }
+    stages.report();
     if world_frames > 0 {
         eprintln!(
             "[client] world draw (framing + draw selection + sprites, CPU): mean {:.2} ms, worst {:.2} ms over {} frames, {} sprites last frame",
