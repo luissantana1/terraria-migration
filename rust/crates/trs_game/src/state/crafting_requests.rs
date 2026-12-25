@@ -331,3 +331,21 @@ pub fn save_possible_refunds<'a>(g: &'a Gen, mut writer: Stream) {
         }
     }
 }
+
+/// `GameContent.CraftingRequests.SubtractPendingRequests` (CraftingRequests.cs:343).
+#[inline]
+pub fn subtract_pending_requests<'a>(g: &'a Gen) {
+    {
+        let s1_ = g.crafting_requests.pending_crafts.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut pending_craft: crafting_requests_remote_craft_request::Struct = s1_.get(i1_);
+            {
+                let s2_ = pending_craft.requested.clone();
+                for i2_ in 0..s2_.count() {
+                    let mut item: recipe_required_item_entry::Struct = s2_.get(i2_);
+                    recipe::subtract_owned_item(g, item);
+                }
+            }
+        }
+    }
+}

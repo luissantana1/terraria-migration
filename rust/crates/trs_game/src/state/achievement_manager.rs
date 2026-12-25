@@ -49,6 +49,16 @@ pub fn get_condition_string_string<'a>(
     return Default::default();
 }
 
+/// `Achievements.AchievementManager.GetIconIndex` (AchievementManager.cs:251).
+#[inline]
+pub fn get_icon_index<'a>(g: &'a Gen, this: &Ref<achievement_manager::Object>, mut achievement_name: Str) -> i32 {
+    let mut value: i32 = Default::default();
+    if this.achievement_icon_indexes.get().try_get_value(&achievement_name.clone(), &mut value) {
+        return value;
+    }
+    return 0i32;
+}
+
 /// `Achievements.AchievementManager.Register` (AchievementManager.cs:211).
 #[inline]
 pub fn register<'a>(g: &'a Gen, this: &Ref<achievement_manager::Object>, mut achievement: Ref<achievement::Object>) {

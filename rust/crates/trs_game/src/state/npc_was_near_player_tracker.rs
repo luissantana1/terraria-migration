@@ -16,6 +16,13 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.GetWasNearbyBefore` (NPCWasNearPlayerTracker.cs:54).
+#[inline]
+pub fn get_was_nearby_before_npc<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut npc: Ref<npc::Object>) -> bool {
+    let mut bestiary_credit_id: Str = npc::get_bestiary_credit_id(g, &npc);
+    return npc_was_near_player_tracker::get_was_nearby_before_string(g, this, bestiary_credit_id.clone());
+}
+
 /// `GameContent.Bestiary.NPCWasNearPlayerTracker.GetWasNearbyBefore` (NPCWasNearPlayerTracker.cs:60).
 #[inline]
 pub fn get_was_nearby_before_string<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut persistent_identifier: Str) -> bool {

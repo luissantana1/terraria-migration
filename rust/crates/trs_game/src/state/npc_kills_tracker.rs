@@ -12,6 +12,13 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Bestiary.NPCKillsTracker.GetKillCount` (NPCKillsTracker.cs:35).
+#[inline]
+pub fn get_kill_count_npc<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut npc: Ref<npc::Object>) -> i32 {
+    let mut bestiary_credit_id: Str = npc::get_bestiary_credit_id(g, &npc);
+    return npc_kills_tracker::get_kill_count_string(g, this, bestiary_credit_id.clone());
+}
+
 /// `GameContent.Bestiary.NPCKillsTracker.GetKillCount` (NPCKillsTracker.cs:54).
 #[inline]
 pub fn get_kill_count_string<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut persistent_id: Str) -> i32 {

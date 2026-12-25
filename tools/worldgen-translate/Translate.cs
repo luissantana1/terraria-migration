@@ -30,7 +30,12 @@ static class Program
 		foreach (string l in File.ReadLines(a[0]).Select(l => l.Trim()))
 			if (l.StartsWith("-r:")) refs.Add(l.Substring(3).Trim('"')); else if (l.Length > 0 && !l.StartsWith("-")) src.Add(l.Trim('"'));
 		var opt = new CSharpParseOptions(LanguageVersion.Latest);
-		var trees = src.AsParallel().AsOrdered().Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), opt, p)).ToList();
+		// The game reads two more things: what the host tells the client (HostWrite.cs), and the fields of vanilla it looks at (`open FILE NAME...` in play.txt).
+		bool state = a.Length > 4 && a[3] == "state";
+		if (state) src.Add(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(a[1])), "HostWrite.cs"));
+		var opened = state ? File.ReadLines(a[4]).Where(l => l.StartsWith("open ")).Select(l => l.Split(' ')).ToDictionary(l => l[1], l => string.Join("|", l.Skip(2))) : new Dictionary<string, string>();
+		string Source(string p) => opened.TryGetValue(Path.GetFileName(p), out string names) ? System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(p), @"\b(private|protected)(?=[^\n;=()]*\b(" + names + @")\b\s*($|[;=:(\r\n]))", "internal", System.Text.RegularExpressions.RegexOptions.Multiline) : File.ReadAllText(p);
+		var trees = src.AsParallel().AsOrdered().Select(p => CSharpSyntaxTree.ParseText(Source(p), opt, p)).ToList();
 		var c = CSharpCompilation.Create("x", trees, refs.Where(File.Exists).Distinct().Select(r => MetadataReference.CreateFromFile(r)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
 		var passes = File.ReadLines(a[1]).Select(l => l.Split('#')[0].Trim()).Where(l => l.Length > 0).ToList();
 		// `state LIST OUT`: plan 75, the state of the whole running game (GameState below).
@@ -83,6 +88,8 @@ static class Facts
 	/// Classes outside the game whose small methods are still translated: they only put a message together.
 	static readonly HashSet<string> Packing = new HashSet<string> { "Terraria.UI.ItemSlot.CanEquipBothAccessories", "Terraria.NetMessage.SendTileSquare", "Terraria.NetMessage.SendObjectPlacement", "Terraria.NetMessage.SendTemporaryAnimation", "Terraria.NetMessage.SendTravelShop", "Terraria.WorldBuilding.WorldUtils.ClampToWorld" };
 	public static readonly HashSet<string> Skip = new HashSet<string>();
+	/// `mark METHOD FUNCTION`: the method first calls crate::tell::FUNCTION and holds what it gives until it returns.
+	public static readonly Dictionary<string, string> Marks = new Dictionary<string, string>();
 	public static void BeginPlay()
 	{
 		Play = true;
@@ -303,7 +310,7 @@ sealed class Translator
 	/// The only `object[]` variable is made of texts.
 	readonly Dictionary<SyntaxTree, SemanticModel> _models = new Dictionary<SyntaxTree, SemanticModel>();
 	public SemanticModel Model(SyntaxTree t) => _models.TryGetValue(t, out var m) ? m : _models[t] = _c.GetSemanticModel(t);
-	public static bool Dropped(ITypeSymbol t) => Full(t) is "Terraria.WorldBuilding.GenerationProgress" or "Terraria.IO.GameConfiguration" or "object[]" || Facts.Play && t is INamedTypeSymbol { Name: "Func", TypeArguments: { Length: 4 } } sm && sm.TypeArguments[0].Name == "ItemSortingLayer";
+	public static bool Dropped(ITypeSymbol t) => Full(t) is "Terraria.WorldBuilding.GenerationProgress" or "Terraria.IO.GameConfiguration" or "object[]" or "Microsoft.Xna.Framework.GameTime" || Facts.Play && t is INamedTypeSymbol { Name: "Func", TypeArguments: { Length: 4 } } sm && sm.TypeArguments[0].Name == "ItemSortingLayer";
 
 	// ---- class families ----
 	//
@@ -812,6 +819,7 @@ sealed class Translator
 		_playing = true;
 		foreach (string l in list.Where(l => l.StartsWith("later "))) Facts.Later.Add(l.Substring(6).Trim());
 		foreach (string l in list.Where(l => l.StartsWith("skip "))) Facts.Skip.Add(l.Substring(5).Trim());
+		foreach (string[] l in list.Where(l => l.StartsWith("mark ")).Select(l => l.Split(' '))) Facts.Marks[l[1]] = l[2];
 		foreach (string l in list.Where(l => l.StartsWith("root ")))
 		{
 			string full = l.Substring(5).Trim(), cls = full.Substring(0, full.LastIndexOf('.')), pat = "^" + System.Text.RegularExpressions.Regex.Escape(full.Substring(cls.Length + 1)).Replace("\\*", ".*") + "$";
@@ -829,7 +837,7 @@ sealed class Translator
 				var clock = System.Diagnostics.Stopwatch.StartNew();
 				Self = self;
 				string why = Later(m) ? "later" : null;
-				if (why == null) try { fn = Function(m); if (self != null) fn = fn.Replace("pub fn " + MethodName(m) + "<", "pub fn entity_" + MethodName(m) + "<"); goto done; } catch (Unsupported e) { why = e.Message; }
+				if (why == null) try { fn = Function(m); if (self != null) fn = fn.Replace("pub fn " + MethodName(m) + "<", "pub fn entity_" + MethodName(m) + "<"); goto done; } catch (Unsupported e) { why = e.Message; } catch (NullReferenceException) when (Module(m.ContainingType) == "host_write") { why = "a null at " + m.Name; }
 				Stops[PlayName(m)] = why;
 				Header(m, null, out var ps, out string ret);
 				fn = "/// Not translated yet: `" + PlayName(m) + "`.\npub fn " + path.Substring(path.IndexOf("::") + 2) + "<'a>(" + string.Join(", ", ps.Select(p => p.StartsWith("mut ") ? p.Substring(4) : p)) + ")" + ret + " {\ncut(" + SymbolDisplay.FormatLiteral((why == "later" ? "later: " : "not translated: ") + PlayName(m), true) + ")\n}\n";
@@ -1082,6 +1090,9 @@ sealed class Translator
 	public static bool IsStage(IMethodSymbol m) => m.ContainingType.ToDisplayString() == "Terraria.Main" && m.Name is "Initialize" or "Initialize_AlmostEverything";
 	string Function(IMethodSymbol m)
 	{
+		// How an item lies in the hand, what a blade reaches and what mining counts for: the game itself says whether somebody plays here (trs_game/src/host.rs).
+		if (Facts.Play && m.ContainingType.ToDisplayString() == "Terraria.Player" && m.Name is "ItemCheck_ApplyHoldStyle" or "ItemCheck_ApplyUseStyle" or "ItemCheck_GetMeleeHitbox" or "PickTile" && Facts.Fixed.Remove("Terraria.Main.dedServ", out object server))
+			try { return FunctionText(m); } finally { Facts.Fixed["Terraria.Main.dedServ"] = server; }
 		// The program is not a server yet while it starts: constructors, which run then and later, look at the network mode itself.
 		if (!Facts.Play || (m.MethodKind is not (MethodKind.Constructor or MethodKind.StaticConstructor) && !IsStage(m) && !(m.Name is "NewDust" or "NewGore")) || !Facts.Fixed.Remove("Terraria.Main.netMode", out object mode)) return FunctionText(m);
 		try { return FunctionText(m); } finally { Facts.Fixed["Terraria.Main.netMode"] = mode; }
@@ -1123,6 +1134,7 @@ sealed class Translator
 			else if (call != null && !init) throw new Unsupported(d, "a constructor that calls another");
 			if (init) first = call != null && call.TargetMethod.IsImplicitlyDeclared ? BaseInit(m.ContainingType, "this", d) : call != null ? e.BaseCall(call) : BaseInit(m.ContainingType, "this", d);
 			b = e.Body(body);
+			if (Facts.Play && Facts.Marks.TryGetValue(m.ContainingType.ToDisplayString() + "." + m.Name, out string mark)) b = "{\nlet _mark = crate::tell::" + mark + "(g" + (m.IsStatic ? "" : ", this") + ");\n" + b + "\n}";
 		}
 		string text = "/// `" + CsName(m.ContainingType).Replace("Terraria.", "") + "." + m.Name + "` (" + Program.Place(d).Split(' ')[0] + ").\n", name = MethodName(m);
 		if (init)
@@ -2251,6 +2263,9 @@ sealed class Emit
 				if (n == "Terraria.Main.NewText" && i.TargetMethod.Parameters[0].Type.SpecialType == SpecialType.System_String) return "crate::sync::new_text" + (i.TargetMethod.Parameters.Length == 2 ? "_in" : "") + "(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
 				if (n == "Terraria.CombatText.NewText") return "crate::effects::combat_text(g, " + string.Join(", ", i.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => a.Parameter.Name is "text" or "amount" ? Word(a.Value) : Expr(a.Value))) + ")";
 				if (n == "Terraria.GameContent.Drawing.ParticleOrchestrator.RequestParticleSpawn" || n is "Terraria.GameContent.Drawing.ParticleOrchestrator.BroadcastOrRequestParticleSpawn" or "Terraria.GameContent.Drawing.ParticleOrchestrator.BroadcastParticleSpawn") return "crate::effects::particles(g, " + (i.TargetMethod.Name[0] == 'R' ? "" : "false, ") + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + (i.TargetMethod.Name[0] == 'R' ? ")" : ", None)");
+				if (Facts.Play && n is "Terraria.Item.GetDrawHitbox" or "Terraria.Player.GetItemDrawFrame") return "crate::given::item_frame(g, " + Expr(i.Arguments[0].Value) + ")";
+				// A Journey power of one player: in single player the packet comes back at once.
+				if (Facts.Play && n == "Terraria.Net.NetManager.SendToServerOrLoopback" && op.Syntax.FirstAncestorOrSelf<ClassDeclarationSyntax>()?.Identifier.Text is "APerPlayerTogglePower" or "APerPlayerSliderPower") return "crate::given::power_came_back(g, this)";
 				if (n == "Terraria.Net.NetManager.BroadcastOrLoopback" || n == "Terraria.Net.NetManager.Broadcast" || n == "Terraria.Net.NetManager.SendToClient") return "()";
 				return null;
 		}
@@ -2472,6 +2487,11 @@ sealed class Emit
 			string heard = "crate::effects::" + how + "_" + (m.Parameters.Length > 1 && m.Parameters[1].Type.Name == "Vector2" ? "at" : how == "tracked_sound" ? "everywhere" : "near") + "(g, " + string.Join(", ", sa.Select(a => (Translator_Prim(a.Parameter.Type) == null && a.Parameter.Type.Name != "Vector2" ? "&" : "") + Expr(a.Value))) + ")";
 			return unused || how == "tracked_sound" || m.ReturnsVoid ? heard : "{\n" + heard + ";\nCut\n}";
 		}
+		if (name == "Terraria.Graphics.Light.ILightingEngine.AddLight") return "crate::tell::light(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
+		if (name == "System.BitConverter.SingleToInt32Bits") return "((" + Expr(i.Arguments[0].Value) + ").to_bits() as i32)";
+		if (name == "System.BitConverter.DoubleToInt64Bits") return "((" + Expr(i.Arguments[0].Value) + ").to_bits() as i64)";
+		if (i.TargetMethod.IsExtern && i.TargetMethod.ContainingType.Name == "HostWrite") return "crate::tell::" + Translator.Snake(i.TargetMethod.Name) + "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2).Prepend("g")) + ")";
+		if (name == "System.Text.Encoding.GetBytes" && i.Instance is not IObjectCreationOperation && i.Arguments.Length == 1) return "crate::given::utf8(&" + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.ID.TorchID.TorchColor") return "crate::given::torch_color(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
 		// Things the window holds that only draw.
 		if (unused && i.Instance is IOperation wi && Windowed(wi)) return "{\n" + string.Concat(i.Arguments.Select(a => Outside(a.Value))) + "}";

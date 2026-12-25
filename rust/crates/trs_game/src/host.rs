@@ -1,0 +1,662 @@
+//! The game behind the client: vanilla's single player without a window. The client is another program (trs_client); it draws, plays the sounds and reads
+//! the keyboard, and the two talk over link.rs. One tick: what the client sent goes in, `HostWrite.Tick` runs vanilla's update, and the frames of
+//! the tick go out (state/host_write.rs packs most of them). There is no clock here: the client's input starts each tick.
+
+use crate::state::*;
+use crate::{achievements, chat, commands, effects, files, game::Game, given, input, link, scene, tell};
+use std::any::Any;
+use std::collections::HashSet;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::Path;
+use std::time::{Duration, Instant};
+use trs_worldgen::rt::{Arr, Exception, List, NotPorted, Ref, Str};
+use trs_worldgen::vals::{Color, Rectangle, Vector2};
+
+/// The buttons by the bit of the input word (`terraria_rs::player::IN_*`).
+const BUTTONS: [(u32, &str); 23] = [
+    (0, "Up"), (1, "Down"), (2, "Left"), (3, "Right"), (4, "Jump"), (5, "MouseLeft"), (6, "MouseRight"), (7, "Throw"), (8, "Grapple"), (9, "SmartSelect"),
+    (10, "SmartCursor"), (11, "QuickMount"), (12, "QuickHeal"), (13, "QuickMana"), (14, "Dash"), (15, "ArmorSetAbility"), (16, "Inventory"),
+    (17, "ToggleCreativeMenu"), (18, "MapZoomIn"), (19, "MapZoomOut"), (20, "MapAlphaUp"), (21, "MapAlphaDown"), (22, "MapFull"),
+];
+const MAP_STYLE: (u32, &str) = (23, "MapStyle");
+/// `PlayerSpawnContext.SpawningIntoWorld`.
+const INTO_WORLD: i32 = 1;
+
+pub fn why(e: Box<dyn Any + Send>) -> String {
+    let e = match e.downcast::<NotPorted>() {
+        Ok(n) => return format!("not translated: {}", n.0),
+        Err(e) => e,
+    };
+    let e = match e.downcast::<Exception>() {
+        Ok(x) => return x.0.clone(),
+        Err(e) => e,
+    };
+    e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_else(|| "a panic".into())
+}
+
+/// How long the parts of the ticks took, in ms.
+#[derive(Default)]
+struct Times {
+    tick: Vec<f64>,
+    pack: Vec<f64>,
+}
+impl Times {
+    fn line(&self) -> String {
+        let of = |v: &[f64]| {
+            let mut s = v.to_vec();
+            s.sort_by(f64::total_cmp);
+            let at = |p: f64| s.get(((s.len() as f64 * p) as usize).min(s.len().saturating_sub(1))).copied().unwrap_or(0.0);
+            format!("mean {:.2} p99 {:.2} max {:.2}", s.iter().sum::<f64>() / s.len().max(1) as f64, at(0.99), at(1.0))
+        };
+        format!("[HOST] {} ticks; tick ms {}; packing ms {}", self.tick.len(), of(&self.tick), of(&self.pack))
+    }
+}
+
+pub struct Host {
+    pub g: Game,
+    chat: chat::Monitor,
+    ticks: i64,
+    /// The player is a character of a file (not the stand-in of a client that has not chosen one).
+    adopted: bool,
+    /// Houses given by a click, for the client's cursor.
+    accepted: i32,
+    /// `Main.PlayerList` and `WorldList`; none: to be read again.
+    lists: Option<(Vec<Ref<file_data::Object>>, Vec<Ref<file_data::Object>>)>,
+    list_frame: Vec<u8>,
+    nearby: Vec<u8>,
+    bestiary: Vec<u8>,
+    research: Vec<u8>,
+    sent_first: bool,
+    complained: HashSet<String>,
+    scene: scene::Scene,
+    /// A button was held at the last input.
+    pressed: bool,
+    times: Times,
+}
+
+fn path(s: &Str) -> &str {
+    s.0.as_deref().unwrap_or("")
+}
+
+impl Host {
+    /// Loads the world and puts a stand-in into it.
+    pub fn start(world: &str, saves: &str) -> Result<Host, String> {
+        let t = Instant::now();
+        let mut g = Game::start(saves);
+        let home = std::env::var("HOME").unwrap_or_default();
+        *g.language.borrow_mut() = Some(trs_lang::data::load_english(&Path::new(&home).join(".local/share/terraria-rs/lang/en-US"))?);
+        g.initialize(given::clock_random());
+        let ready = t.elapsed();
+        g.main.my_player.set(0);
+        g.main.net_mode.set(0);
+        g.main.ded_serv.set(false);
+        g.main.active_world_file_data.set(world_file::get_all_metadata(&g, Str::new(world), false));
+        files::load_world_or_backup(&mut g).map_err(|e| format!("the world {world} does not load: {e}"))?;
+        world_file::set_ongoing_to_temps(&g);
+        g.main.screen_width.set(1920);
+        g.main.screen_height.set(1080);
+        host_write::world_loaded(&g);
+        // `Main.ResetGameCounter`.
+        g.main.game_update_count.set(65536);
+        input::initialize(&g);
+        achievements::load(&g);
+        achievements::load_file(&g);
+        let p = player::new(&g);
+        p.name.set(Str::new("PortDiag"));
+        g.main.player.get().at(0).set(p.clone());
+        for (i, kind) in [3507, 3509, 3506].into_iter().enumerate() {
+            let item = p.inventory.get().at(i).get();
+            given::item_set_defaults(&g, &item, kind, Default::default());
+            given::item_prefix_i32(&g, &item, -1);
+        }
+        p.stat_life_max.set(100);
+        p.stat_life.set(100);
+        stand(&g, &p);
+        let scene = scene::Scene::start(&g, &p);
+        g.main.game_menu.set(false);
+        g.tell.on.set(true);
+        g.effects.take();
+        g.sync.take();
+        println!("[HOST] {} loaded: {} x {} tiles, start {} ms, world {} ms", world, g.grid.width(), g.grid.height(), ready.as_millis(), (t.elapsed() - ready).as_millis());
+        for (name, why) in g.unstarted.borrow().iter() {
+            println!("[HOST] without a start value: {name}: {why}");
+        }
+        Ok(Host { g, chat: Default::default(), ticks: 0, adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], sent_first: false, complained: Default::default(), scene, pressed: false, times: Default::default() })
+    }
+
+    fn me(&self) -> Ref<player::Object> {
+        self.g.main.player.get().at(0).get()
+    }
+
+    /// Runs until the client goes.
+    pub fn run(&mut self, link: &mut link::Link) -> link::End {
+        let mut log = std::env::var("TRS_HOST_TICKLOG").ok().and_then(|p| std::fs::File::create(p).ok());
+        if let Some(f) = &mut log {
+            let _ = std::io::Write::write_all(f, b"tick,sim_ms,build_ms\n");
+        }
+        loop {
+            let t = Instant::now();
+            self.tick();
+            let ticked = t.elapsed().as_secs_f64() * 1e3;
+            let bytes = self.frames();
+            let packed = t.elapsed().as_secs_f64() * 1e3 - ticked;
+            self.times.tick.push(ticked);
+            self.times.pack.push(packed);
+            if let Some(f) = &mut log {
+                let _ = std::io::Write::write_all(f, format!("{},{ticked:.3},{packed:.3}\n", self.ticks).as_bytes());
+            }
+            link.ticks += 1;
+            let up = link.send(&bytes).and_then(|_| link.receive(&self.g));
+            match up {
+                Err(end) => {
+                    println!("{}", self.times.line());
+                    return end;
+                }
+                Ok(up) => self.guarded("the client's input", |h| h.input(&up, link.aim.as_ref())),
+            }
+        }
+    }
+
+    /// An exception ends what was being done, not the game: vanilla's `Main.Update` is caught by nobody, but its phases are.
+    fn guarded(&mut self, what: &str, f: impl FnOnce(&mut Host)) {
+        if let Err(e) = catch_unwind(AssertUnwindSafe(|| f(self))) {
+            let line = format!("{what}: {}", why(e));
+            if self.complained.insert(line.clone()) {
+                eprintln!("[HOST] EXCEPTION in {line} (tick {}; the same one is not shown again)", self.ticks);
+            }
+        }
+    }
+
+    // ---- what comes in
+
+    fn input(&mut self, up: &link::Up, aim: Option<&link::Aim>) {
+        host_write::forget_pointer(&self.g, self.me());
+        for a in &up.actions {
+            let done = match a[0] {
+                0x92 => self.profile(a),
+                _ => self.action(a),
+            };
+            if let Err(e) = done {
+                println!("[PROFILE] action {} refused: {e}", a[1]);
+            }
+        }
+        let (g, p) = (&self.g, self.me());
+        let b = &up.input;
+        let (buttons, asks, lights) = (link::i32_at(b, 4) as u32, link::i32_at(b, 8) as u32, b[12]);
+        self.pressed = buttons != 0;
+        let held: Vec<&str> = BUTTONS.iter().chain([&MAP_STYLE]).filter(|(i, _)| buttons >> i & 1 != 0).map(|b| b.1).collect();
+        input::press(g, &p, &held);
+        if let Some(a) = aim {
+            g.main.mouse_x.set(a.mouse.0);
+            g.main.mouse_y.set(a.mouse.1);
+            g.main.screen_position.set(Vector2 { x: a.world.0 - a.mouse.0 as f32, y: a.world.1 - a.mouse.1 as f32 });
+        }
+        g.shift_key.set(asks >> 15 & 1 != 0);
+        g.control_key.set(asks >> 16 & 1 != 0);
+        p.mouse_interface.set(asks >> 17 & 1 != 0);
+        g.main.block_mouse.set(asks >> 18 & 1 != 0);
+        g.wires_ui_settings.tool_mode.set((asks >> 8 & 63) as i32);
+        g.player_smart_cursor_settings.smart_axe_after_pickaxe.set(lights & 32 != 0);
+        g.player_smart_cursor_settings.smart_blocks_enabled.set(lights & 128 != 0);
+        self.readings(buttons, lights);
+        for k in 0..b[13] as usize {
+            let at = 16 + 16 * k;
+            let kind = u16::from_le_bytes([b[at], b[at + 1]]) as i32;
+            let numbers = [4, 8, 12].map(|o| link::i32_at(b, at + o));
+            if commands::click(&self.g, &p, kind, numbers) && kind == 29 && numbers[2] != -1 {
+                self.accepted += 1;
+            }
+        }
+    }
+
+    /// How bright it is where the player and his Companion Cube stand.
+    fn readings(&self, buttons: u32, lights: u8) {
+        let g = &self.g;
+        let mut all = g.tell.readings.borrow_mut();
+        all.clear();
+        let mut add = |c: Vector2, bright: bool| all.push(((c.x / 16.0) as i32, (c.y / 16.0) as i32, bright));
+        if buttons >> 29 & 1 != 0 {
+            add(player::entity_get_center(g, &self.me()), buttons >> 30 & 1 != 0);
+        } else if lights & 1 != 0 {
+            add(player::entity_get_center(g, &self.me()), lights & 2 == 0);
+        }
+        if lights & 4 != 0 {
+            let all = g.main.projectile.get();
+            let cube = (0..1000).map(|i| all.at(i).get()).find(|q| q.active.get() && q.type_.get() == 653 && q.owner.get() == 0);
+            cube.into_iter().for_each(|q| add(projectile::entity_get_center(g, &q), lights & 8 == 0));
+        }
+    }
+
+    /// The menu's actions on the files (kind 0x92).
+    fn profile(&mut self, f: &[u8]) -> Result<(), String> {
+        let word = |at: usize| {
+            let n = u16::from_le_bytes([f[at], f[at + 1]]) as usize;
+            let s = f.get(at + 2..at + 2 + n).ok_or("a text that does not end")?;
+            Ok::<_, String>((String::from_utf8_lossy(s).into_owned(), at + 2 + n))
+        };
+        let (file, next) = word(2)?;
+        let (text, _) = word(next)?;
+        let characters = matches!(f[1], 1..=4);
+        // Only files of the lists, read again if the client has just made this one.
+        let mut found = None;
+        if f[1] != 5 {
+            for _ in 0..2 {
+                let (players, worlds) = self.lists();
+                found = if characters { players } else { worlds }.iter().find(|d| path(&d.path.get()) == file).cloned();
+                if found.is_some() {
+                    break;
+                }
+                self.lists = None;
+            }
+        }
+        let g = &self.g;
+        if f[1] == 5 {
+            return self.save();
+        }
+        let d = found.ok_or(format!("{file} is not in the list"))?;
+        let active = |d: &Ref<file_data::Object>, now: Ref<file_data::Object>| !now.is_null() && now.path.get() == d.path.get();
+        match f[1] {
+            1 => {
+                if d.player_file_data_player.get().load_status.get() != g.status_id.ok.get() {
+                    return Err(format!("{file} does not load"));
+                }
+                self.adopt(&d);
+            }
+            2 | 6 => {
+                file_data::set_favorite(g, &d, !d.is_favorite.get(), true);
+                self.lists = None;
+            }
+            3 => {
+                let name = text.trim();
+                if name.is_empty() {
+                    return Err("no name".into());
+                }
+                d.player_file_data_player.get().name.set(Str::new(name));
+                d.name.set(Str::new(name));
+                files::save_player(g, &d)?;
+                self.lists = None;
+            }
+            4 => {
+                if self.adopted && active(&d, g.main.active_player_file_data.get()) {
+                    return Err("the character is playing".into());
+                }
+                files::erase_player(&d.path.get())?;
+                self.lists = None;
+            }
+            8 => {
+                if active(&d, g.main.active_world_file_data.get()) {
+                    return Err("the world is being played".into());
+                }
+                files::erase_world(&d.path.get())?;
+                self.lists = None;
+            }
+            // A world that is played cannot be loaded beside it to write its new name.
+            n => return Err(format!("no action {n}")),
+        }
+        println!("[PROFILE] action {} done: {file}", f[1]);
+        Ok(())
+    }
+
+    /// `Main.SelectPlayer` and the end of `WorldGen.playWorldCallBack`: the character comes into the world.
+    fn adopt(&mut self, d: &Ref<file_data::Object>) {
+        let g = &self.g;
+        let p = d.player_file_data_player.get();
+        files::update_play_timer(g, false);
+        g.main.active_player_file_data.set(d.clone());
+        g.main.player.get().at(0).set(p.clone());
+        stand(g, &p);
+        p.dead.set(false);
+        player::spawn(g, &p, INTO_WORLD);
+        files::update_play_timer(g, true);
+        if g.main.angler_who_finished_today.get().to_vec().contains(&p.name.get()) {
+            g.main.angler_quest_finished.set(true);
+        }
+        self.adopted = true;
+        println!("[PROFILE] character selected: {} ({})", path(&d.name.get()), path(&d.path.get()));
+    }
+
+    fn save_character(&self) -> Result<(), String> {
+        if !self.adopted {
+            return Err("no character is playing".into());
+        }
+        let d = self.g.main.active_player_file_data.get();
+        d.player_file_data_play_time.set(files::get_play_time(&self.g, &d));
+        if self.g.play_timer.get().is_some() {
+            self.g.play_timer.set(Some(Instant::now()));
+        }
+        files::save_player(&self.g, &d)?;
+        println!("[PROFILE] character saved: {}", path(&d.path.get()));
+        achievements::save(&self.g)
+    }
+
+    /// `WorldGen.saveAndPlay`, with the character. The client says when.
+    fn save(&mut self) -> Result<(), String> {
+        let character = self.save_character();
+        let t = Instant::now();
+        world_file::set_temp_to_ongoing(&self.g);
+        files::save_world(&self.g, false, true).inspect_err(|e| println!("[PROFILE] WORLD NOT SAVED: {e}"))?;
+        println!("[PROFILE] world saved: {} in {} ms", path(&self.g.main.active_world_file_data.get().path.get()), t.elapsed().as_millis());
+        self.lists = None;
+        character
+    }
+
+    /// Chat and the clothes window (kind 0x93).
+    fn action(&mut self, f: &[u8]) -> Result<(), String> {
+        let (g, p) = (&self.g, self.me());
+        match f[1] {
+            1 => {
+                let n = u16::from_le_bytes([f[2], f[3]]) as usize;
+                chat::say(g, &String::from_utf8_lossy(f.get(4..4 + n).ok_or("a text that does not end")?));
+            }
+            2 if g.main.clothes_window.get() => {
+                if f[2] & 1 != 0 {
+                    let c = Color::new_i32_i32_i32(f[4] as i32, f[5] as i32, f[6] as i32);
+                    let parts = [&p.shirt_color, &p.under_shirt_color, &p.pants_color, &p.shoe_color, &p.eye_color, &p.skin_color];
+                    parts.get(f[3] as usize).into_iter().for_each(|part| part.set(c));
+                }
+                if f[2] & 2 != 0 {
+                    main::cycle_clothing_style(g, p.clone());
+                }
+                if f[2] & 4 != 0 {
+                    main::cycle_voice_style(g, p.clone(), 1);
+                }
+                let pitch = link::f32_at(f, 8);
+                if f[2] & 8 != 0 && (-1.0..=1.0).contains(&pitch) {
+                    p.voice_pitch_offset.set(pitch);
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    // ---- the tick
+
+    pub fn tick(&mut self) {
+        self.ticks += 1;
+        let ticks = self.ticks;
+        self.g.tell.clear();
+        self.guarded("the clocks", |h| host_write::clocks(&h.g, ticks));
+        self.guarded("the scene", |h| {
+            let p = h.me();
+            h.scene.before(&h.g, &p);
+        });
+        self.guarded("the tick", |h| host_write::tick(&h.g));
+        self.guarded("the tile under the pointer", |h| {
+            h.g.main.sign_hover.set(-1);
+            h.g.main.sign_bubble.set(false);
+            let p = h.me();
+            h.scene.after(&h.g, &p, h.pressed);
+            if p.active.get() {
+                player::look_for_tile_interactions(&h.g, &p);
+            }
+        });
+    }
+
+    // ---- what goes out
+
+    fn lists(&mut self) -> (&[Ref<file_data::Object>], &[Ref<file_data::Object>]) {
+        if self.lists.is_none() {
+            let (players, worlds) = (files::players(&self.g), files::worlds(&self.g));
+            self.list_frame = list_frame(&self.g, &players, &worlds);
+            self.lists = Some((players, worlds));
+        }
+        let l = self.lists.as_ref().unwrap();
+        (&l.0, &l.1)
+    }
+
+    /// The frames of the tick just made.
+    pub fn frames(&mut self) -> Vec<u8> {
+        let first = !self.sent_first;
+        self.sent_first = true;
+        let mut texts = Vec::new();
+        for e in self.g.effects.take() {
+            match e.what {
+                "combat text" => {
+                    let n = &e.numbers;
+                    let place = Rectangle { x: n[0] as i32, y: n[1] as i32, width: n[2] as i32, height: n[3] as i32 };
+                    texts.push((place, Color { packed: n[4] as u32 }, e.text.unwrap_or_default(), n[5] != 0.0, n[6] != 0.0));
+                }
+                // `WorldGen.saveToonWhilePlaying`: he died.
+                "System.Threading.ThreadPool.QueueUserWorkItem" if self.adopted => {
+                    self.save_character().unwrap_or_else(|e| println!("[PROFILE] save on death: {e}"));
+                }
+                "achievement" if self.adopted => achievements::save(&self.g).unwrap_or_else(|e| println!("[HOST] achievements not saved: {e}")),
+                _ => {}
+            }
+        }
+        let events = self.g.sync.take();
+        self.chat.take(&self.g, events);
+        self.lists();
+        let g = &self.g;
+        let mut out = Vec::new();
+        let mut frame = |b: &[u8]| {
+            out.extend((b.len() as u32).to_le_bytes());
+            out.extend_from_slice(b);
+        };
+        let bytes = |f: &dyn Fn(List<u8>)| {
+            let l = List::new();
+            f(l.clone());
+            l.to_vec()
+        };
+        let rows = |all: &[u8]| if all.is_empty() { Arr::default() } else { Arr::from_vec(all.to_vec()) };
+        // The bestiary changes with a kill or a meeting: a look every eighth tick is soon enough for its page.
+        let bestiary = if first || self.ticks % 8 == 0 { bytes(&|b| host_write::bestiary(g, b)) } else { vec![] };
+        let new_bestiary = !bestiary.is_empty() && bestiary != self.bestiary;
+        let research = bytes(&|b| host_write::research(g, b));
+        let new_research = first || research != self.research;
+        frame(&bytes(&|b| host_write::side(g, b)));
+        frame(&bytes(&|b| host_write::banners(g, b)));
+        frame(&ui_feed(g, &self.chat));
+        frame(&bytes(&|b| host_write::bosses(g, b)));
+        frame(&bytes(&|b| host_write::choices(g, b)));
+        frame(&g.tell.popup_frame());
+        frame(&tell::hit_frame(g, &texts));
+        frame(&bytes(&|b| host_write::hair(g, b)));
+        frame(&bytes(&|b| host_write::dresser(g, b)));
+        frame(&bytes(&|b| host_write::visual(g, b)));
+        frame(&bytes(&|b| host_write::progress(g, b, first, if new_bestiary { rows(&bestiary) } else { Arr::default() })));
+        frame(&bytes(&|b| host_write::creative(g, b, if new_research { rows(&research) } else { Arr::default() })));
+        frame(&bytes(&|b| host_write::extras(g, b)));
+        frame(&bytes(&|b| host_write::hover(g, b, first)));
+        frame(&bytes(&|b| host_write::interact(g, b)));
+        frame(&bytes(&|b| host_write::town(g, b, self.accepted)));
+        frame(&self.list_frame);
+        let nearby = bytes(&|b| host_write::nearby(g, b));
+        if nearby != self.nearby || first {
+            frame(&nearby);
+        }
+        frame(&self.snapshot());
+        (self.nearby, self.research) = (nearby, research);
+        if new_bestiary {
+            self.bestiary = bestiary;
+        }
+        effects::sweep(&self.g);
+        out
+    }
+
+    /// The state the client draws (`terraria_rs::sim::snapshot`), behind its kind and the tick.
+    fn snapshot(&self) -> Vec<u8> {
+        let g = &self.g;
+        let b: List<u8> = List::new();
+        let add = |v: &[u8]| b.add_range(List::from_vec(v.to_vec()));
+        add(&[0x80]);
+        add(&(g.main.game_update_count.get() as u64).to_le_bytes());
+        add(b"TRSSNAP1");
+        add(&terraria_rs::sim::snapshot::SNAP_VERSION.to_le_bytes());
+        let at = b.count();
+        add(&[0; 4]);
+        host_write::world(g, b.clone());
+        let n = host_write::entities(g, b.clone(), g.tell.ran.clone(), g.tell.emote.clone(), g.tell.frame.clone());
+        host_write::set_i32(g, b.clone(), at, n);
+        host_write::trails(g, b.clone());
+        host_write::players(g, b.clone());
+        add(&g.tell.light_rows());
+        host_write::items_list_u8_i32s(g, b.clone(), Arr::from_vec(terraria_rs::sim::snapshot::STATION_TILES.to_vec()));
+        // `ReportInvasionProgress` sets it to 160; it was counted down before the world's update.
+        let reported = g.main.invasion_progress_display_left.get() == 160;
+        REPORTS.with(|r| r.set(r.get() + reported as i32));
+        b.add_range(host_write::ui(g, REPORTS.with(|r| r.get())));
+        host_write::pulse(g, b.clone());
+        // The effects only the client draws: none are told (plan 75, "15b-9 status").
+        add(&[0; 4]);
+        b.to_vec()
+    }
+}
+
+thread_local!(static REPORTS: std::cell::Cell<i32> = const { std::cell::Cell::new(0) });
+
+/// The player in slot 0, where the world begins.
+fn stand(g: &Game, p: &Ref<player::Object>) {
+    p.who_am_i.set(0);
+    p.active.set(true);
+    p.position.set(Vector2 { x: (g.main.spawn_tile_x.get() * 16) as f32, y: ((g.main.spawn_tile_y.get() - 3) * 16) as f32 });
+    p.velocity.set(Vector2::zero());
+    p.fall_start.set((p.position.get().y / 16.0) as i32);
+}
+
+/// Kind 0x85: the bubble over a sign and the chat.
+fn ui_feed(g: &Game, chat: &chat::Monitor) -> Vec<u8> {
+    let mut b = vec![0x85, 0, 0, 0, g.main.sign_bubble.get() as u8, 0, 0, 0];
+    b.extend(g.main.sign_x.get().to_le_bytes());
+    b.extend(g.main.sign_y.get().to_le_bytes());
+    b.extend((chat.0.len() as u32).to_le_bytes());
+    for l in &chat.0 {
+        b.extend(l.time.to_le_bytes());
+        // As wide as the chat is.
+        b.extend((-1i32).to_le_bytes());
+        b.extend([l.color.r(), l.color.g(), l.color.b(), l.color.a()]);
+        tell::units(&mut b, &l.text, 2048);
+    }
+    b
+}
+
+/// Kind 0x8C: the characters and worlds of the menu.
+fn list_frame(g: &Game, players: &[Ref<file_data::Object>], worlds: &[Ref<file_data::Object>]) -> Vec<u8> {
+    let mut b = vec![0x8C];
+    let text = |b: &mut Vec<u8>, s: &str| {
+        b.extend((s.len() as u16).to_le_bytes());
+        b.extend(s.as_bytes());
+    };
+    let name = |d: &Ref<file_data::Object>| file_data::get_file_name(g, d, false);
+    b.extend((players.len() as u16).to_le_bytes());
+    for d in players {
+        let p = d.player_file_data_player.get();
+        [d.path.get(), d.name.get(), name(d)].iter().for_each(|s| text(&mut b, path(s)));
+        b.push(d.is_favorite.get() as u8);
+        b.extend(files::last_played(d).to_le_bytes());
+        b.push(p.difficulty.get());
+        b.extend((files::get_play_time(g, d).ticks / 10_000_000).to_le_bytes());
+        b.extend(p.stat_life_max.get().to_le_bytes());
+        b.extend(p.stat_mana_max.get().to_le_bytes());
+        b.push(0);
+    }
+    b.extend((worlds.len() as u16).to_le_bytes());
+    for w in worlds {
+        [w.path.get(), w.name.get(), w.name.get(), name(w)].iter().for_each(|s| text(&mut b, path(s)));
+        b.push(w.is_favorite.get() as u8);
+        b.extend(w.world_file_data_last_played.get().ticks().to_le_bytes());
+        b.extend(w.world_file_data_game_mode.get().to_le_bytes());
+        let bits = |all: &[bool]| all.iter().enumerate().map(|(i, v)| (*v as u32) << i).sum::<u32>();
+        let corrupt = w.world_file_data_has_corruption.get();
+        let [drunk, bees, worthy, anniversary] = [&w.world_file_data_drunk_world, &w.world_file_data_not_the_bees, &w.world_file_data_for_the_worthy, &w.world_file_data_anniversary].map(|v| v.get());
+        let [starve, remix, traps, zenith, skyblock] = [&w.world_file_data_dont_starve, &w.world_file_data_remix_world, &w.world_file_data_no_traps_world, &w.world_file_data_zenith_world, &w.world_file_data_skyblock_world].map(|v| v.get());
+        b.push(bits(&[w.world_file_data_is_hard_mode.get(), corrupt, w.world_file_data_defeated_moonlord.get(), w.world_file_data_world_generator_version.get() != 0, zenith, drunk, worthy, bees]) as u8);
+        b.push(bits(&[anniversary, starve, remix, traps, skyblock]) as u8);
+        let (size, called) = match (w.world_file_data_world_size_x.get(), w.world_file_data_world_size_y.get()) {
+            (4200, 1200) => (1, "UI.WorldSizeSmall"),
+            (6400, 1800) => (2, "UI.WorldSizeMedium"),
+            (8400, 2400) => (3, "UI.WorldSizeLarge"),
+            _ => (0, "UI.WorldSizeUnknown"),
+        };
+        let seed = w.world_file_data_seed_text.get();
+        let sum = bits(&[drunk, bees, worthy, anniversary, starve, remix, traps, zenith, skyblock]);
+        let full = format!("{size}.{}.{}.{sum}.{}", w.world_file_data_game_mode.get() + 1, if corrupt { 1 } else { 2 }, path(&seed));
+        [path(&seed), &full, &full, path(&given::text(g, &Str::new(called), &[]))].iter().for_each(|s| text(&mut b, s));
+        text(&mut b, path(&given::date(&w.world_file_data_creation_time.get(), Str::new("d MMMM yyyy"))));
+        b.extend(w.world_file_data_load_status.get().to_le_bytes());
+    }
+    b
+}
+
+fn alone(world: &str, saves: &str, character: Option<String>, n: u64) -> i32 {
+    let mut h = match Host::start(world, saves) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("[HOST] {e}");
+            return 7;
+        }
+    };
+    let mut up = link::Up { input: [0; 80], actions: vec![] };
+    if let Some(c) = character {
+        let mut a = vec![0x92, 1];
+        a.extend((c.len() as u16).to_le_bytes());
+        a.extend(c.as_bytes());
+        a.resize(1024, 0);
+        up.actions.push(a);
+    }
+    let mut bad = 0;
+    for i in 0..n {
+        let t = Instant::now();
+        h.tick();
+        h.times.tick.push(t.elapsed().as_secs_f64() * 1e3);
+        let t = Instant::now();
+        let b = h.frames();
+        h.times.pack.push(t.elapsed().as_secs_f64() * 1e3);
+        let (mut at, mut last) = (0, &b[..0]);
+        while at < b.len() {
+            let len = link::i32_at(&b, at) as usize;
+            last = &b[at + 4..at + 4 + len];
+            at += 4 + len;
+        }
+        match terraria_rs::sim::snapshot::decode_dump(&last[9..]) {
+            Ok(s) if i % 200 == 0 => println!("tick {}: {} bytes, {} rows, {} lights", h.ticks, b.len(), s.entities.len(), h.g.tell.light_rows().len() / 20),
+            Ok(_) => {}
+            Err(e) => {
+                bad += 1;
+                if bad < 4 {
+                    println!("tick {}: the snapshot does not read: {e}", h.ticks);
+                }
+            }
+        }
+        // Walks to the right, a jump now and then.
+        let held: u32 = if i % 60 < 20 { 0b11000 } else { 0b01000 };
+        up.input[4..8].copy_from_slice(&held.to_le_bytes());
+        h.guarded("the client's input", |h| h.input(&up, None));
+        up.actions.clear();
+    }
+    println!("{}", h.times.line());
+    let p = h.me();
+    println!("{} stands at {:?}, life {}", path(&p.name.get()), p.position.get(), p.stat_life.get());
+    (bad > 0 || !h.complained.is_empty()) as i32
+}
+
+/// `trs_host -world FILE -savedirectory FOLDER`, with the port in `TRS_HOST_PORT`.
+pub fn main() -> i32 {
+    let args: Vec<String> = std::env::args().collect();
+    let after = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+    let number = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0);
+    let (Some(world), Some(saves)) = (after("-world"), after("-savedirectory")) else {
+        eprintln!("usage: TRS_HOST_PORT=PORT trs_host -world FILE -savedirectory FOLDER");
+        return 2;
+    };
+    // Without a client: so many ticks, each snapshot read back.
+    if let Some(n) = after("--ticks").and_then(|n| n.parse::<u64>().ok()) {
+        return alone(&world, &saves, after("--character"), n);
+    }
+    let Some(port) = number("TRS_HOST_PORT").and_then(|p| u16::try_from(p).ok()) else {
+        eprintln!("[HOST] TRS_HOST_PORT does not name a port");
+        return 2;
+    };
+    let mut host = match catch_unwind(AssertUnwindSafe(|| Host::start(&world, &saves))).unwrap_or_else(|e| Err(why(e))) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("[HOST] {e}");
+            return 7;
+        }
+    };
+    let wait = Duration::from_millis(number("TRS_HOST_TIMEOUT_MS").unwrap_or(10_000));
+    let end = link::Link::accept(port, wait).map(|mut l| host.run(&mut l)).unwrap_or_else(|e| e);
+    eprintln!("[HOST] exiting (code {}): {}", end.0, end.1);
+    end.0
+}

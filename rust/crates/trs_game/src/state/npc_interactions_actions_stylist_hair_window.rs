@@ -18,3 +18,8 @@ pub fn get_text<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> Str {
 pub fn interact<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) {
     main::open_hair_window(g);
 }
+
+/// Whether the object is a `GameContent.NPCInteractions+Actions+StylistHairWindow`.
+pub fn is(o: &Ref<npc_interaction::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW)
+}

@@ -6020,6 +6020,94 @@ pub fn check_halloween<'a>(g: &'a Gen) {
     }
 }
 
+/// `Main.CheckInvasionProgressDisplay` (Main.cs:48694).
+pub fn check_invasion_progress_display<'a>(g: &'a Gen) {
+    if (g.main.invasion_progress_mode.get() != 2i32) {
+        g.main.invasion_progress_near_invasion.set(false);
+        return;
+    }
+    let mut flag: bool = false;
+    let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get();
+    let mut rectangle: Rectangle = Rectangle::new(
+        i32_f64((g.main.screen_position.get().x as f64)),
+        i32_f64((g.main.screen_position.get().y as f64)),
+        g.main.screen_width.get(),
+        g.main.screen_height.get(),
+    );
+    let mut num: i32 = 5000i32;
+    let mut num2: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.max_np_cs.get()) {
+            'c1: {
+                if !unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() {
+                    break 'c1;
+                }
+                num2 = npc::get_npc_invasion_group(g, unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get());
+                if (((((num2 != 0i32)
+                    && ((num2 != (-1i32))
+                        || ((!((player.position.get().y as f64) > (g.main.world_surface.get() * 16.0f64)) && !g.main.day_time.get())
+                            && g.main.snow_moon.get())))
+                    && ((num2 != (-2i32))
+                        || ((!((player.position.get().y as f64) > (g.main.world_surface.get() * 16.0f64)) && !g.main.day_time.get())
+                            && g.main.pumpkin_moon.get())))
+                    && ((num2 != (-3i32)) || g.dd2_event.ongoing.get()))
+                    && ((num2 <= 0i32)
+                        || (!((player.position.get().y as f64) > (g.main.world_surface.get() * 16.0f64)) && (g.main.invasion_type.get() == num2))))
+                {
+                    let mut value: Rectangle = Rectangle::new(
+                        (i32_f64(
+                            ((unsafe { g.main.npc.r() }.at((i) as usize).get().position.get().x
+                                + ((unsafe { g.main.npc.r() }.at((i) as usize).get().width.get() / 2i32) as f32)) as f64),
+                        ) - num),
+                        (i32_f64(
+                            ((unsafe { g.main.npc.r() }.at((i) as usize).get().position.get().y
+                                + ((unsafe { g.main.npc.r() }.at((i) as usize).get().height.get() / 2i32) as f32)) as f64),
+                        ) - num),
+                        (num * 2i32),
+                        (num * 2i32),
+                    );
+                    if rectangle.intersects_rectangle(value) {
+                        flag = true;
+                        break 'l1;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    g.main.invasion_progress_near_invasion.set(flag);
+    if (!flag || (g.main.invasion_progress_icon.get() != 0i32)) {
+        return;
+    }
+    let mut wave_number: i32 = g.npc.wave_number.get();
+    if g.main.snow_moon.get() {
+        let mut progress_max: i32 = unsafe { g.npc.moon_event_required_points_per_wave_lookup.r() }.at((wave_number) as usize).get();
+        main::report_invasion_progress(g, i32_f64((g.npc.wave_kills.get() as f64)), progress_max, 1i32, wave_number);
+        return;
+    }
+    if g.main.pumpkin_moon.get() {
+        let mut progress_max2: i32 = unsafe { g.npc.moon_event_required_points_per_wave_lookup.r() }.at((wave_number) as usize).get();
+        main::report_invasion_progress(g, i32_f64((g.npc.wave_kills.get() as f64)), progress_max2, 2i32, wave_number);
+        return;
+    }
+    if g.dd2_event.ongoing.get() {
+        dd2_event::report_event_progress(g);
+        return;
+    }
+    let mut progress_max3: i32 = 1i32;
+    if ((g.main.invasion_type.get() != 0i32) && (g.main.invasion_size_start.get() != 0i32)) {
+        progress_max3 = g.main.invasion_size_start.get();
+    }
+    main::report_invasion_progress(
+        g,
+        (g.main.invasion_size_start.get() - g.main.invasion_size.get()),
+        progress_max3,
+        (if (num2 < 0i32) { (-num2) } else { (num2 + 3i32) }),
+        0i32,
+    );
+}
+
 /// `Main.checkXMas` (Main.cs:13297).
 #[inline]
 pub fn check_x_mas<'a>(g: &'a Gen) {
@@ -13483,6 +13571,29 @@ pub fn moondialing<'a>(g: &'a Gen) {
     }
 }
 
+/// `Main.NewLightning` (Main.cs:60005).
+#[inline]
+pub fn new_lightning<'a>(g: &'a Gen, mut instant: bool, mut skip_sound: bool) {
+    if (g.main.flashy_effects_world.get() && !(g.main.shimmer_alpha.get() > 0.0f32)) {
+        if (g.rand().next_i32(3i32) == 0i32) {
+            g.main.thunder_delay.set(g.rand().next_i32_i32(1i32, 31i32));
+        } else if (g.rand().next_i32(2i32) == 0i32) {
+            g.main.thunder_delay.set(g.rand().next_i32_i32(31i32, 121i32));
+        } else {
+            g.main.thunder_delay.set(g.rand().next_i32_i32(11i32, 61i32));
+        }
+        g.main.thunder_distance.set(g.main.thunder_delay.get());
+        g.main.lightning_decay.set(((utils::next_float_unified_random(g, g.rand().clone()) * 0.05f32) + 0.008f32));
+        g.main.lightning_speed.set(((utils::next_float_unified_random(g, g.rand().clone()) * 0.05f32) + 0.05f32));
+        g.main.thunder_skip_sound.set(skip_sound);
+        if instant {
+            g.main.lightning_speed.set(0.2f32);
+            g.main.thunder_delay.set(1i32);
+            g.main.thunder_distance.set(0i32);
+        }
+    }
+}
+
 /// `Main.NotifyOfEvent` (Main.cs:17002).
 #[inline]
 pub fn notify_of_event<'a>(g: &'a Gen, mut type_: i32) {}
@@ -15352,6 +15463,68 @@ pub fn update_camera_pan<'a>(g: &'a Gen) {
     }
 }
 
+/// `Main.updateCloudLayer` (Main.cs:13353).
+pub fn update_cloud_layer<'a>(g: &'a Gen, this: &Cut) {
+    let mut num: i32 = 86400i32;
+    let mut num2: i32 = (num / 24i32);
+    let mut num3: f32 = math::max_f32(1.0f32, (1.0f32 + (4.0f32 * g.main.cloud_alpha.get())));
+    if (g.main.cloud_bg_active.get() > 0.0f32) {
+        if (g.main.cloud_bg_active.get() > 1.0f32) {
+            g.main.cloud_bg_active.set((g.main.cloud_bg_active.get() - ((g.main.day_rate.get() as f32) / num3)));
+        }
+        if (g.main.cloud_bg_active.get() < 1.0f32) {
+            g.main.cloud_bg_active.set(1.0f32);
+        }
+        if ((g.main.cloud_bg_active.get() == 1.0f32)
+            && (g.rand().next_i32(i32_f64((((((num2 * 2i32) / math::max_i32(g.main.day_rate.get(), 1i32)) as f32) * num3) as f64))) == 0i32))
+        {
+            g.main.cloud_bg_active.set(((-g.rand().next_i32_i32((num2 * 4i32), (num * 4i32))) as f32));
+            if (g.main.net_mode.get() == 2i32) {
+                crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            }
+        }
+        return;
+    }
+    if (g.main.cloud_bg_active.get() < 0.0f32) {
+        g.main.cloud_bg_active.set((g.main.cloud_bg_active.get() + ((g.main.day_rate.get() as f32) * num3)));
+        if g.main.raining.get() {
+            g.main.cloud_bg_active.set((g.main.cloud_bg_active.get() + (((2i32 * g.main.day_rate.get()) as f32) * num3)));
+        }
+    }
+    if (g.main.cloud_bg_active.get() > 0.0f32) {
+        g.main.cloud_bg_active.set(0.0f32);
+    }
+    if ((g.main.cloud_bg_active.get() == 0.0f32)
+        && (g
+            .rand()
+            .next_i32(i32_f64((((((num2 * 12i32) / (if (g.main.day_rate.get() == 0i32) { 1i32 } else { g.main.day_rate.get() })) as f32) / num3) as f64)))
+            == 0i32))
+    {
+        g.main.cloud_bg_active.set((g.rand().next_i32_i32((num2 * 3i32), (num * 2i32)) as f32));
+        if (g.main.net_mode.get() == 2i32) {
+            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    } else if main::get_is_it_storming(g) {
+        g.main.cloud_bg_active.set((g.rand().next_i32_i32(num2, (num2 * 4i32)) as f32));
+        if (g.main.net_mode.get() == 2i32) {
+            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+}
+
+/// `Main.UpdateCreativeGameModeOverride` (Main.cs:17488).
+#[inline]
+pub fn update_creative_game_mode_override<'a>(g: &'a Gen) {
+    g.main.game_mode_difficulty_override.set(Default::default());
+    if main::get_is_journey_mode(g) {
+        let mut power: Ref<i_creative_power::Object> =
+            crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_difficulty_slider_power::is);
+        if creative_powers_a_shared_slider_power::v_get_is_unlocked(g, &power) {
+            g.main.game_mode_difficulty_override.set(Some(power.creative_powers_difficulty_slider_power_strength_multiplier_to_give_np_cs.get()));
+        }
+    }
+}
+
 /// `Main.UpdateDragonflyJarFrame` (Main.cs:16851).
 pub fn update_dragonfly_jar_frame<'a>(g: &'a Gen, mut frames: Arr2<i32>, mut frame_counters: Arr2<i32>, mut style: i32, mut variation: i32) {
     {
@@ -15495,6 +15668,15 @@ pub fn update_invasion<'a>(g: &'a Gen) {
     if (g.main.invasion_warn.get() <= 0i32) {
         g.main.invasion_warn.set(3600i32);
         main::invasion_warning(g);
+    }
+}
+
+/// `Main.UpdateOldNPCShop` (Main.cs:18403).
+#[inline]
+pub fn update_old_npc_shop<'a>(g: &'a Gen) {
+    if (g.main.npc_shop.get() != g.main.old_npc_shop.get()) {
+        g.main.old_npc_shop.set(g.main.npc_shop.get());
+        item_shop_sellback_helper::clear(g, &g.main.shop_sellback_helper.get());
     }
 }
 
@@ -16767,6 +16949,272 @@ pub fn update_time_start_night<'a>(g: &'a Gen, stop_events: &mut bool) {
     g.main.day_time.set(false);
     if (g.main.net_mode.get() == 2i32) {
         crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `Main.UpdateWeather` (Main.cs:60034).
+pub fn update_weather<'a>(g: &'a Gen, this: &Cut, mut current_day_rate_iteration: i32) {
+    if ((g.main.net_mode.get() != 2i32) && (current_day_rate_iteration == 0i32)) {
+        let mut update_background_thunder: bool = focus_helper::get_update_background_thunder(g);
+        if (g.main.thunder_delay.get() > 0i32) {
+            g.main.thunder_delay.set(g.main.thunder_delay.get() - 1);
+            if (g.main.thunder_delay.get() == 0i32) {
+                let mut center: Vector2 = main::get_scene_metrics(g).center.get();
+                let mut num: f32 = ((g.main.thunder_distance.get() * 15i32) as f32);
+                if (g.rand().next_i32(2i32) == 0i32) {
+                    num = (num * (-1.0f32));
+                }
+                center.x = (center.x + num);
+                let mut num2: i32 = (i32_f64((g.main.world_surface.get() * 16.0f64)) - 500i32);
+                if (center.y > (num2 as f32)) {
+                    center.y = (num2 as f32);
+                }
+                if (update_background_thunder && !g.main.thunder_skip_sound.get()) {
+                    crate::effects::sound_of_at(g, 43i32, center, 1i32, 0.0f32);
+                }
+            }
+        }
+        if (g.main.lightning_speed.get() > 0.0f32) {
+            g.main.lightning.set((g.main.lightning.get() + g.main.lightning_speed.get()));
+            if (g.main.lightning.get() >= 1.0f32) {
+                g.main.lightning.set(1.0f32);
+                g.main.lightning_speed.set(0.0f32);
+            }
+            lighting::light_tiles(g, main::get_area_to_light(g));
+            lighting::light_tiles(g, main::get_area_to_light(g));
+        } else if (g.main.lightning.get() > 0.0f32) {
+            g.main.lightning.set((g.main.lightning.get() - g.main.lightning_decay.get()));
+            lighting::light_tiles(g, main::get_area_to_light(g));
+            lighting::light_tiles(g, main::get_area_to_light(g));
+        } else if ((((g.main.thunder_delay.get() <= 0i32) && ((main::get_scene_metrics(g).tile_center.get().y as f64) < g.main.rock_layer.get()))
+            && (g.main.atmo.get() == 1.0f32))
+            && !g.main.remix_world.get())
+        {
+            if main::get_is_it_storming(g) {
+                let mut num3: f32 = 600.0f32;
+                let mut num4: f32 = 1600.0f32;
+                if ((g.main.max_raining.get() as f64) > 0.8f64) {
+                    num3 = (num3 * 0.6f32);
+                    num4 = (num4 * 0.8f32);
+                }
+                if ((g.main.max_raining.get() as f64) > 0.7f64) {
+                    num3 = (num3 * 0.7f32);
+                    num4 = (num4 * 0.9f32);
+                }
+                if ((g.main.max_raining.get() as f64) > 0.6f64) {
+                    num3 = (num3 * 0.8f32);
+                    num4 = (num4 * 0.95f32);
+                }
+                if ((math::abs_f32(g.main.wind_speed_target.get()) as f64) > 0.7f64) {
+                    num3 = (num3 * 0.6f32);
+                    num4 = (num4 * 0.8f32);
+                }
+                if ((math::abs_f32(g.main.wind_speed_target.get()) as f64) > 0.6f64) {
+                    num3 = (num3 * 0.7f32);
+                    num4 = (num4 * 0.9f32);
+                }
+                if ((math::abs_f32(g.main.wind_speed_target.get()) as f64) > 0.5f64) {
+                    num3 = (num3 * 0.8f32);
+                    num4 = (num4 * 0.95f32);
+                }
+                let mut num5: f32 = (g.rand().next_i32_i32(i32_f64((num3 as f64)), i32_f64((num4 as f64))) as f32);
+                num5 = (num5 * (((1.0f32 - g.main.max_raining.get()) + 1.0f32) / 2.0f32));
+                num5 = (num5 * (((1.0f32 - g.main.wind_speed_target.get()) + 1.0f32) / 2.0f32));
+                if (g.rand().next_i32(i32_f64((num5 as f64))) == 0i32) {
+                    main::new_lightning(g, false, false);
+                }
+            } else if ((g.main.graveyard_visual_intensity.get() as f64) >= 0.9f64) {
+                let mut max_value: i32 = 120i32;
+                if (g.rand().next_i32(max_value) == 0i32) {
+                    main::new_lightning(g, false, false);
+                }
+            }
+        }
+    }
+    let mut num6: f32 = 0.8f32;
+    let mut num7: f32 = 0.0003f32;
+    let mut num8: f32 = (g.main.wind_speed_target.get() * (1.0f32 + (0.5555556f32 * g.main.max_raining.get())));
+    num7 = (num7 + (math::abs_f32((num8 - g.main.wind_speed_current.get())) * 0.0015f32));
+    if (g.main.wind_speed_current.get() < num8) {
+        g.main.wind_speed_current.set((g.main.wind_speed_current.get() + num7));
+        if (g.main.wind_speed_current.get() > num8) {
+            g.main.wind_speed_current.set(num8);
+        }
+    } else if (g.main.wind_speed_current.get() > num8) {
+        g.main.wind_speed_current.set((g.main.wind_speed_current.get() - num7));
+        if (g.main.wind_speed_current.get() < num8) {
+            g.main.wind_speed_current.set(num8);
+        }
+    }
+    if !crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_freeze_wind_direction_and_strength::is)
+        .creative_powers_a_shared_toggle_power_enabled
+        .get()
+    {
+        if lantern_night::get_lanterns_up(g) {
+            return;
+        }
+        g.main.wind_counter.set(g.main.wind_counter.get() - 1);
+        if (g.main.wind_counter.get() <= 0i32) {
+            let mut flag: bool = false;
+            {
+                let mut i: i32 = 0i32;
+                'l1: while (i < 255i32) {
+                    if (unsafe { g.main.player.r() }.at((i) as usize).get().active.get()
+                        && (unsafe { g.main.player.r() }.at((i) as usize).get().stat_life_max.get() >= 120i32))
+                    {
+                        flag = true;
+                        break 'l1;
+                    }
+                    i += 1;
+                }
+            }
+            let mut num9: f32 = 1.0f32;
+            if (g.main.wind_speed_target.get() < 0.0f32) {
+                num9 = (-1.0f32);
+            }
+            if (g.rand().next_i32(4i32) == 0i32) {
+                g.main.wind_speed_target.set((g.main.wind_speed_target.get() + ((g.rand().next_i32_i32((-25i32), 26i32) as f32) * 0.001f32)));
+            } else if (g.rand().next_i32(2i32) == 0i32) {
+                g.main.wind_speed_target.set((g.main.wind_speed_target.get() + ((g.rand().next_i32_i32((-50i32), 51i32) as f32) * 0.001f32)));
+            } else {
+                g.main.wind_speed_target.set((g.main.wind_speed_target.get() + ((g.rand().next_i32_i32((-100i32), 101i32) as f32) * 0.001f32)));
+            }
+            if (!flag && (math::abs_f32(g.main.wind_speed_target.get()) > 0.35f32)) {
+                g.main.wind_speed_target.set((0.35f32 * (math::sign_f32(g.main.wind_speed_target.get()) as f32)));
+            }
+            g.main.extreme_wind_counter.set(g.main.extreme_wind_counter.get() - 1);
+            if (g.main.extreme_wind_counter.get() <= 0i32) {
+                main::reset_wind_counter(g, true);
+                if (g.rand().next_i32(30i32) < 13i32) {
+                    if (g.rand().next_i32(2i32) == 0i32) {
+                        g.main.wind_speed_target.set(0.0f32);
+                        g.main.wind_counter.set(g.rand().next_i32_i32(7200i32, 28801i32));
+                    } else {
+                        g.main.wind_speed_target.set(((g.rand().next_i32_i32((-200i32), 201i32) as f32) * 0.001f32));
+                    }
+                } else if (g.rand().next_i32(20i32) < 13i32) {
+                    g.main.wind_speed_target.set(((g.rand().next_i32_i32((-400i32), 401i32) as f32) * 0.001f32));
+                } else {
+                    g.main.wind_speed_target.set(((g.rand().next_i32_i32((-850i32), 851i32) as f32) * 0.001f32));
+                }
+                if (!flag && (math::abs_f32(g.main.wind_speed_target.get()) > 0.35f32)) {
+                    g.main.wind_speed_target.set((0.35f32 * (math::sign_f32(g.main.wind_speed_target.get()) as f32)));
+                }
+                if ((math::abs_f32(g.main.wind_speed_target.get()) as f64) > 0.3f64) {
+                    g.main.extreme_wind_counter.set((g.main.extreme_wind_counter.get() + g.rand().next_i32_i32(5i32, 11i32)));
+                }
+                if ((math::abs_f32(g.main.wind_speed_target.get()) as f64) > 0.5f64) {
+                    g.main.extreme_wind_counter.set((g.main.extreme_wind_counter.get() + g.rand().next_i32_i32(10i32, 21i32)));
+                }
+                if ((math::abs_f32(g.main.wind_speed_target.get()) as f64) > 0.7f64) {
+                    g.main.extreme_wind_counter.set((g.main.extreme_wind_counter.get() + g.rand().next_i32_i32(15i32, 31i32)));
+                }
+            } else {
+                main::reset_wind_counter(g, false);
+            }
+            if ((g.rand().next_i32(3i32) != 0i32)
+                && (((num9 < 0.0f32) && (g.main.wind_speed_target.get() > 0.0f32)) || ((num9 > 0.0f32) && (g.main.wind_speed_target.get() < 0.0f32))))
+            {
+                g.main.wind_speed_target.set((g.main.wind_speed_target.get() * (-1.0f32)));
+            }
+        }
+        if (g.main.wind_speed_target.get() > num6) {
+            g.main.wind_speed_target.set(num6);
+        }
+        if (g.main.wind_speed_target.get() < (0.0f32 - num6)) {
+            g.main.wind_speed_target.set((0.0f32 - num6));
+        }
+    }
+    if (g.rand().next_i32(60i32) == 0i32) {
+        g.main.num_clouds_temp.set((g.main.num_clouds_temp.get() + g.rand().next_i32_i32((-1i32), 2i32)));
+    }
+    if ((g.rand().next_i32(1000i32) as f32) < (50.0f32 * g.main.cloud_bg_alpha.get())) {
+        g.main.num_clouds_temp.set(g.main.num_clouds_temp.get() + 1);
+    }
+    if ((g.rand().next_i32(1300i32) as f32) < (25.0f32 * (1.0f32 - g.main.cloud_bg_alpha.get()))) {
+        g.main.num_clouds_temp.set(g.main.num_clouds_temp.get() - 1);
+    }
+    if (((g.rand().next_i32(1000i32) as f32) < (200.0f32 * g.main.cloud_alpha.get())) && (g.main.num_clouds_temp.get() < 100i32)) {
+        g.main.num_clouds_temp.set(g.main.num_clouds_temp.get() + 1);
+    }
+    if ((g.rand().next_i32(1000i32) as f32) < (50.0f32 * g.main.cloud_alpha.get())) {
+        g.main.num_clouds_temp.set(g.main.num_clouds_temp.get() + 1);
+    }
+    if ((g.main.num_clouds_temp.get() > 66i32) && (g.rand().next_i32(100i32) == 0i32)) {
+        g.main.num_clouds_temp.set((g.main.num_clouds_temp.get() - g.rand().next_i32_i32(1i32, 3i32)));
+    }
+    if ((g.main.num_clouds_temp.get() < 50i32) && (g.rand().next_i32(100i32) == 0i32)) {
+        g.main.num_clouds_temp.set((g.main.num_clouds_temp.get() + g.rand().next_i32_i32(1i32, 3i32)));
+    }
+    if (((g.main.cloud_bg_active.get() <= 0.0f32) && (g.main.num_clouds_temp.get() > 100i32)) && (g.main.cloud_alpha.get() == 0.0f32)) {
+        g.main.num_clouds_temp.set(100i32);
+    }
+    if (g.main.num_clouds_temp.get() < (-20i32)) {
+        g.main.num_clouds_temp.set((-20i32));
+    }
+    if ((g.main.cloud_alpha.get() > 0.0f32) && ((g.main.num_clouds.get() as f32) < (200.0f32 * g.main.cloud_alpha.get()))) {
+        while ((g.main.num_clouds.get() as f32) < (200.0f32 * g.main.cloud_alpha.get())) {
+            g.main.num_clouds.set((g.main.num_clouds.get() + g.rand().next_i32(30i32)));
+            if (g.main.num_clouds.get() > 200i32) {
+                g.main.num_clouds.set(200i32);
+            }
+            if (g.main.num_clouds_temp.get() < g.main.num_clouds.get()) {
+                g.main.num_clouds_temp.set(g.main.num_clouds.get());
+            }
+        }
+        if (g.main.net_mode.get() == 2i32) {
+            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+    g.main.weather_counter.set(g.main.weather_counter.get() - 1);
+    if (g.main.weather_counter.get() > 0i32) {
+        return;
+    }
+    if (g.rand().next_i32(2i32) == 0i32) {
+        if (g.rand().next_i32(2i32) == 0i32) {
+            g.main.num_clouds_temp.set((g.main.num_clouds_temp.get() + g.rand().next_i32(250i32)));
+        } else {
+            g.main.num_clouds_temp.set((g.main.num_clouds_temp.get() + g.rand().next_i32(100i32)));
+        }
+    }
+    if (g.main.num_clouds_temp.get() < 0i32) {
+        g.main.num_clouds_temp.set(0i32);
+    }
+    if (g.main.num_clouds_temp.get() > 200i32) {
+        g.main.num_clouds_temp.set(200i32);
+    }
+    g.main.num_clouds.set(g.main.num_clouds_temp.get());
+    g.main.weather_counter.set(g.rand().next_i32_i32(3600i32, 10800i32));
+    if (g.main.net_mode.get() == 2i32) {
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `Main.UpdateWindyDayState` (Main.cs:13167).
+pub fn update_windy_day_state<'a>(g: &'a Gen, this: &Cut) {
+    if (g.main.cloud_alpha.get() == 0.0f32) {
+        g.main.should_use_storm_music.set(false);
+        if (((g.main.time.get() < 10800.0f64) || (g.main.time.get() > 43200.0f64)) || !g.main.day_time.get()) {
+            g.main.should_use_windy_day_music.set(false);
+            return;
+        }
+        if (math::abs_f32(g.main.wind_speed_target.get()) < g.main.min_wind.get()) {
+            g.main.should_use_windy_day_music.set(false);
+        }
+        if (math::abs_f32(g.main.wind_speed_target.get()) >= g.main.max_wind.get()) {
+            g.main.should_use_windy_day_music.set(true);
+        }
+    } else {
+        if ((g.main.cloud_alpha.get() < g.main.min_rain.get()) || (math::abs_f32(g.main.wind_speed_target.get()) < g.main.min_wind.get())) {
+            g.main.should_use_storm_music.set(false);
+        } else if ((g.main.cloud_alpha.get() >= g.main.max_rain2.get()) && (math::abs_f32(g.main.wind_speed_target.get()) >= g.main.max_wind.get())) {
+            g.main.should_use_storm_music.set(true);
+        }
+        if g.main.remix_world.get() {
+            g.main.should_use_storm_music.set(false);
+        } else {
+            g.main.should_use_windy_day_music.set(false);
+        }
     }
 }
 

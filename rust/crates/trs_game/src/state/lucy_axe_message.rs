@@ -173,3 +173,22 @@ pub fn try_playing_idle_message<'a>(g: &'a Gen) {
         );
     }
 }
+
+/// `GameContent.LucyAxeMessage.UpdateMessageCooldowns` (LucyAxeMessage.cs:56).
+#[inline]
+pub fn update_message_cooldowns<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.lucy_axe_message.message_cooldowns_by_type.r() }.len()) {
+            if (unsafe { g.lucy_axe_message.message_cooldowns_by_type.r() }.at((i) as usize).get() > 0i32) {
+                {
+                    let v_ = &unsafe { g.lucy_axe_message.message_cooldowns_by_type.r() }.at((i) as usize);
+                    let mut t_ = v_.get();
+                    t_ -= 1;
+                    v_.set(t_);
+                }
+            }
+            i += 1;
+        }
+    }
+}

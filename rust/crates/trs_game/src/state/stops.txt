@@ -1,8 +1,7 @@
-Terraria.GameContent.Creative.CreativePowers.APerPlayerSliderPower.PushChange 351	outside: Terraria.Net.NetManager.SendToServerOrLoopback(Terraria.Net.NetPacket)
-Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 128	outside: Terraria.Net.NetManager.SendToServerOrLoopback(Terraria.Net.NetPacket)
 Terraria.GameContent.PortalHelper.SupportedTilesAreFine 501	PortalHelper.cs:501 `"Broken portal! (over4s = " + num + " , " + portalAngle`: a sum of strings (Binary)
 Terraria.GameContent.Tile_Entities.TELogicSensor.ToString 401	TELogicSensor.cs:401 `Position.X + "x  " + Position.Y + "y " + logicCheck`: a sum of strings (Binary)
 Terraria.IO.FavoritesFile.Load	later
+Terraria.Lighting.LightTiles 105	outside: Terraria.Graphics.Light.ILightingEngine.ProcessArea(Microsoft.Xna.Framework.Rectangle)
 Terraria.Main.FindAnnouncementBoxStatus	later
 Terraria.Main.UpdateServer 66049	outside: Terraria.RemoteClient.SpamUpdate()
 Terraria.Main.UpdateServer 66092	outside: RemoteClient.TimeOutTimer

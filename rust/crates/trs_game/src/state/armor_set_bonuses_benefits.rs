@@ -139,7 +139,7 @@ pub fn crystal_assassin<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
 pub fn forbidden<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
     player.set_forbidden.set(true);
     player::update_forbidden_set_lock(g, &player);
-    ();
+    lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_center(g, &player), 0.8f32, 0.7f32, 0.2f32);
 }
 
 /// `DataStructures.ArmorSetBonuses+Benefits.Fossil` (ArmorSetBonuses.cs:339).

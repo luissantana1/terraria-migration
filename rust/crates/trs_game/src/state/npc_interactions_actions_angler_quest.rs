@@ -7,6 +7,12 @@ pub fn condition<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> bool {
     return (npc_interaction::get_talk_npc_type(g, this) == 369i32);
 }
 
+/// `GameContent.NPCInteractions+Actions+AnglerQuest.get_ShowExclamation` (NPCInteractions.cs:135).
+#[inline]
+pub fn get_show_exclamation<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> bool {
+    return !g.main.angler_quest_finished.get();
+}
+
 /// `GameContent.NPCInteractions+Actions+AnglerQuest.GetText` (NPCInteractions.cs:142).
 #[inline]
 pub fn get_text<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> Str {

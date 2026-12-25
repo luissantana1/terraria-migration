@@ -651,6 +651,12 @@ pub fn get_picked_up_by_monsters_special<'a>(g: &'a Gen, this: &Ref<world_item::
     }
 }
 
+/// `WorldItem.get_prefix` (WorldItem.cs:74).
+#[inline]
+pub fn get_prefix<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> u8 {
+    return this.inner.get().prefix.get();
+}
+
 /// `WorldItem.GetShimmered` (WorldItem.cs:1719).
 pub fn get_shimmered<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
     let mut shimmer_equivalent_type: i32 = item::get_shimmer_equivalent_type(g, &this.inner.get(), false);
@@ -2059,10 +2065,24 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
     if (world_item::get_type(g, this) == 5043i32) {
         let mut num: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num = (num * ((g.main.ess_scale.get() + 0.5f32) / 2.0f32));
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.25f32 * num),
+            (0.25f32 * num),
+            (0.25f32 * num),
+        );
     } else if (world_item::get_type(g, this) == 116i32) {
         let mut num2: f32 = ((g.rand().next_i32_i32(95i32, 106i32) as f32) * 0.01f32);
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.56f32 * num2),
+            (0.43f32 * num2),
+            (0.15f32 * num2),
+        );
         if (g.rand().next_i32(250i32) == 0i32) {
             let mut num3: i32 = crate::effects::new_dust(
                 g,
@@ -2084,57 +2104,150 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
     } else if (world_item::get_type(g, this) == 3191i32) {
         let mut num4: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num4 = (num4 * ((g.main.ess_scale.get() + 0.5f32) / 2.0f32));
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.3f32 * num4),
+            (0.1f32 * num4),
+            (0.25f32 * num4),
+        );
     } else if ((world_item::get_type(g, this) == 520i32) || (world_item::get_type(g, this) == 3454i32)) {
         let mut num5: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num5 = (num5 * g.main.ess_scale.get());
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.5f32 * num5),
+            (0.1f32 * num5),
+            (0.25f32 * num5),
+        );
     } else if ((world_item::get_type(g, this) == 521i32) || (world_item::get_type(g, this) == 3455i32)) {
         let mut num6: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num6 = (num6 * g.main.ess_scale.get());
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.25f32 * num6),
+            (0.1f32 * num6),
+            (0.5f32 * num6),
+        );
     } else if ((world_item::get_type(g, this) == 547i32) || (world_item::get_type(g, this) == 3453i32)) {
         let mut num7: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num7 = (num7 * g.main.ess_scale.get());
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.5f32 * num7),
+            (0.3f32 * num7),
+            (0.05f32 * num7),
+        );
     } else if (world_item::get_type(g, this) == 548i32) {
         let mut num8: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num8 = (num8 * g.main.ess_scale.get());
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.1f32 * num8),
+            (0.1f32 * num8),
+            (0.6f32 * num8),
+        );
     } else if (world_item::get_type(g, this) == 575i32) {
         let mut num9: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num9 = (num9 * g.main.ess_scale.get());
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.1f32 * num9),
+            (0.3f32 * num9),
+            (0.5f32 * num9),
+        );
     } else if (world_item::get_type(g, this) == 549i32) {
         let mut num10: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num10 = (num10 * g.main.ess_scale.get());
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.1f32 * num10),
+            (0.5f32 * num10),
+            (0.2f32 * num10),
+        );
     } else if (((world_item::get_type(g, this) == 58i32) || (world_item::get_type(g, this) == 1734i32)) || (world_item::get_type(g, this) == 1867i32)) {
         let mut num11: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num11 = (num11 * (g.main.ess_scale.get() * 0.5f32));
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.5f32 * num11),
+            (0.1f32 * num11),
+            (0.1f32 * num11),
+        );
     } else if ((((world_item::get_type(g, this) == 184i32) || (world_item::get_type(g, this) == 1735i32)) || (world_item::get_type(g, this) == 1868i32))
         || (world_item::get_type(g, this) == 4143i32))
     {
         let mut num12: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num12 = (num12 * (g.main.ess_scale.get() * 0.5f32));
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.1f32 * num12),
+            (0.1f32 * num12),
+            (0.5f32 * num12),
+        );
     } else if (world_item::get_type(g, this) == 522i32) {
         let mut num13: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num13 = (num13 * (g.main.ess_scale.get() * 0.2f32));
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (0.5f32 * num13),
+            (1.0f32 * num13),
+            (0.1f32 * num13),
+        );
     } else if (world_item::get_type(g, this) == 1332i32) {
         let mut num14: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
         num14 = (num14 * (g.main.ess_scale.get() * 0.2f32));
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            (1.0f32 * num14),
+            (1.0f32 * num14),
+            (0.1f32 * num14),
+        );
     } else if (world_item::get_type(g, this) == 3456i32) {
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            world_item::entity_get_center(g, this),
+            Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.2f32, 0.4f32, 0.5f32), g.main.ess_scale.get()),
+        );
     } else if (world_item::get_type(g, this) == 3457i32) {
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            world_item::entity_get_center(g, this),
+            Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.4f32, 0.2f32, 0.5f32), g.main.ess_scale.get()),
+        );
     } else if (world_item::get_type(g, this) == 3458i32) {
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            world_item::entity_get_center(g, this),
+            Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.5f32, 0.4f32, 0.2f32), g.main.ess_scale.get()),
+        );
     } else if (world_item::get_type(g, this) == 3459i32) {
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            world_item::entity_get_center(g, this),
+            Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.2f32, 0.2f32, 0.5f32), g.main.ess_scale.get()),
+        );
     } else if (world_item::get_type(g, this) == 501i32) {
         if (g.rand().next_i32(6i32) == 0i32) {
             let mut num15: i32 = crate::effects::new_dust(
@@ -2158,92 +2271,295 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
             unsafe { g.main.dust.r() }.at((num15) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num15) as usize).get().scale.get() * 0.5f32));
         }
     } else if (world_item::get_type(g, this) == 3822i32) {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, world_item::entity_get_center(g, this), 0.1f32, 0.3f32, 0.1f32);
     } else if (world_item::get_type(g, this) == 1970i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.75f32,
+            0.0f32,
+            0.75f32,
+        );
     } else if (world_item::get_type(g, this) == 1972i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.0f32,
+            0.0f32,
+            0.75f32,
+        );
     } else if (world_item::get_type(g, this) == 1971i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.75f32,
+            0.75f32,
+            0.0f32,
+        );
     } else if (world_item::get_type(g, this) == 1973i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.0f32,
+            0.75f32,
+            0.0f32,
+        );
     } else if (world_item::get_type(g, this) == 1974i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.75f32,
+            0.0f32,
+            0.0f32,
+        );
     } else if (world_item::get_type(g, this) == 1975i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.75f32,
+            0.75f32,
+            0.75f32,
+        );
     } else if (world_item::get_type(g, this) == 1976i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.75f32,
+            0.375f32,
+            0.0f32,
+        );
     } else if (world_item::get_type(g, this) == 2679i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.6f32,
+            0.0f32,
+            0.6f32,
+        );
     } else if (world_item::get_type(g, this) == 2687i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.0f32,
+            0.0f32,
+            0.6f32,
+        );
     } else if (world_item::get_type(g, this) == 2689i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.6f32,
+            0.6f32,
+            0.0f32,
+        );
     } else if (world_item::get_type(g, this) == 2683i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.0f32,
+            0.6f32,
+            0.0f32,
+        );
     } else if (world_item::get_type(g, this) == 2685i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.6f32,
+            0.0f32,
+            0.0f32,
+        );
     } else if (world_item::get_type(g, this) == 2681i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.6f32,
+            0.6f32,
+            0.6f32,
+        );
     } else if (world_item::get_type(g, this) == 2677i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.6f32,
+            0.375f32,
+            0.0f32,
+        );
     } else if (world_item::get_type(g, this) == 105i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                1.0f32,
+                0.95f32,
+                0.8f32,
+            );
         }
     } else if (world_item::get_type(g, this) == 2701i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.7f32,
+            0.65f32,
+            0.55f32,
+        );
     } else if (this.inner.get().create_tile.get() == 4i32) {
         let mut place_style: i32 = this.inner.get().place_style.get();
         if ((!this.wet.get() && g.item_id_sets.torches.get().at((world_item::get_type(g, this)) as usize).get())
             || g.item_id_sets.water_torches.get().at((world_item::get_type(g, this)) as usize).get())
         {
-            ();
+            lighting::add_light_vector2_i32(g, world_item::entity_get_center(g, this), place_style);
         }
     } else if (world_item::get_type(g, this) == 3114i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                1.0f32,
+                0.0f32,
+                1.0f32,
+            );
         }
     } else if (world_item::get_type(g, this) == 1245i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                1.0f32,
+                0.5f32,
+                0.0f32,
+            );
         }
     } else if (world_item::get_type(g, this) == 433i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                ((0.5f32 * g.main.demon_torch.get()) + (1.0f32 * (1.0f32 - g.main.demon_torch.get()))),
+                0.3f32,
+                ((1.0f32 * g.main.demon_torch.get()) + (0.5f32 * (1.0f32 - g.main.demon_torch.get()))),
+            );
         }
     } else if (world_item::get_type(g, this) == 523i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.85f32,
+            1.2f32,
+            0.7f32,
+        );
     } else if (world_item::get_type(g, this) == 974i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                0.75f32,
+                0.85f32,
+                1.4f32,
+            );
         }
     } else if (world_item::get_type(g, this) == 1333i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            1.25f32,
+            1.25f32,
+            0.7f32,
+        );
     } else if (world_item::get_type(g, this) == 4383i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                1.4f32,
+                0.85f32,
+                0.55f32,
+            );
         }
     } else if (world_item::get_type(g, this) == 5293i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                0.25f32,
+                0.65f32,
+                1.0f32,
+            );
         }
     } else if (world_item::get_type(g, this) == 5353i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                0.81f32,
+                0.72f32,
+                1.0f32,
+            );
         }
     } else if (world_item::get_type(g, this) == 4384i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.25f32,
+            1.3f32,
+            0.8f32,
+        );
     } else if (world_item::get_type(g, this) == 3045i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            ((g.main.disco_r.get() as f32) / 255.0f32),
+            ((g.main.disco_g.get() as f32) / 255.0f32),
+            ((g.main.disco_b.get() as f32) / 255.0f32),
+        );
     } else if (world_item::get_type(g, this) == 3004i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.95f32,
+            0.65f32,
+            1.3f32,
+        );
     } else if (world_item::get_type(g, this) == 2274i32) {
         let mut r: f32 = 0.75f32;
         let mut g_: f32 = 1.3499999f32;
         let mut b: f32 = 1.5f32;
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                r,
+                g_,
+                b,
+            );
         }
     } else if ((world_item::get_type(g, this) >= 427i32) && (world_item::get_type(g, this) <= 432i32)) {
         if !this.wet.get() {
@@ -2281,7 +2597,14 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
                 g2 = 0.9f32;
                 b2 = 0.0f32;
             }
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                r2,
+                g2,
+                b2,
+            );
         }
     } else if (((((((((world_item::get_type(g, this) == 2777i32) || (world_item::get_type(g, this) == 2778i32))
         || (world_item::get_type(g, this) == 2779i32))
@@ -2292,7 +2615,14 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
         || (world_item::get_type(g, this) == 2762i32))
         || (world_item::get_type(g, this) == 3524i32))
     {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.4f32,
+            0.16f32,
+            0.36f32,
+        );
     } else if (((((((((world_item::get_type(g, this) == 2772i32) || (world_item::get_type(g, this) == 2773i32))
         || (world_item::get_type(g, this) == 2774i32))
         || (world_item::get_type(g, this) == 2775i32))
@@ -2302,7 +2632,14 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
         || (world_item::get_type(g, this) == 2759i32))
         || (world_item::get_type(g, this) == 3523i32))
     {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.0f32,
+            0.36f32,
+            0.4f32,
+        );
     } else if (((((((((world_item::get_type(g, this) == 2782i32) || (world_item::get_type(g, this) == 2783i32))
         || (world_item::get_type(g, this) == 2784i32))
         || (world_item::get_type(g, this) == 2785i32))
@@ -2312,7 +2649,14 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
         || (world_item::get_type(g, this) == 2765i32))
         || (world_item::get_type(g, this) == 3522i32))
     {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.5f32,
+            0.25f32,
+            0.05f32,
+        );
     } else if (((((((((world_item::get_type(g, this) == 3462i32) || (world_item::get_type(g, this) == 3463i32))
         || (world_item::get_type(g, this) == 3464i32))
         || (world_item::get_type(g, this) == 3465i32))
@@ -2322,19 +2666,47 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
         || (world_item::get_type(g, this) == 3383i32))
         || (world_item::get_type(g, this) == 3525i32))
     {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, world_item::entity_get_center(g, this), 0.3f32, 0.3f32, 0.2f32);
     } else if (world_item::get_type(g, this) == 41i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                1.0f32,
+                0.75f32,
+                0.55f32,
+            );
         }
     } else if (world_item::get_type(g, this) == 988i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+                i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+                0.35f32,
+                0.65f32,
+                1.0f32,
+            );
         }
     } else if (world_item::get_type(g, this) == 1326i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((world_item::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((world_item::entity_get_center(g, this).y as f64)) / 16i32),
+            1.0f32,
+            0.1f32,
+            0.8f32,
+        );
     } else if (world_item::get_type(g, this) == 5335i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((world_item::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((world_item::entity_get_center(g, this).y as f64)) / 16i32),
+            0.85f32,
+            0.1f32,
+            0.8f32,
+        );
     } else if ((world_item::get_type(g, this) >= 5140i32) && (world_item::get_type(g, this) <= 5146i32)) {
         let mut num17: f32 = 1.0f32;
         let mut num18: f32 = 1.0f32;
@@ -2377,28 +2749,98 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
             }
             _ => {}
         }
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            num17,
+            num18,
+            num19,
+        );
     } else if (world_item::get_type(g, this) == 282i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.7f32,
+            1.0f32,
+            0.8f32,
+        );
     } else if (world_item::get_type(g, this) == 286i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.7f32,
+            0.8f32,
+            1.0f32,
+        );
     } else if (world_item::get_type(g, this) == 3112i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            1.0f32,
+            0.6f32,
+            0.85f32,
+        );
     } else if (world_item::get_type(g, this) == 4776i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.7f32,
+            0.0f32,
+            1.0f32,
+        );
     } else if (world_item::get_type(g, this) == 3002i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            1.05f32,
+            0.95f32,
+            0.55f32,
+        );
     } else if (world_item::get_type(g, this) == 5643i32) {
         let mut r3: f32 = ((g.main.disco_r.get() as f32) / 255.0f32);
         let mut g3: f32 = ((g.main.disco_g.get() as f32) / 255.0f32);
         let mut b3: f32 = ((g.main.disco_b.get() as f32) / 255.0f32);
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            r3,
+            g3,
+            b3,
+        );
     } else if (world_item::get_type(g, this) == 331i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.55f32,
+            0.75f32,
+            0.6f32,
+        );
     } else if (world_item::get_type(g, this) == 183i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.15f32,
+            0.45f32,
+            0.9f32,
+        );
     } else if (world_item::get_type(g, this) == 75i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.8f32,
+            0.7f32,
+            0.1f32,
+        );
         if ((this.time_since_item_spawned.get() % 12i32) == 0i32) {
             let mut dust: Ref<dust::Object> = dust::new_dust_perfect(
                 g,
@@ -2421,7 +2863,14 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
             dust.no_light.set(true);
         }
     } else if g.item_id_sets.boss_bag.get().at((world_item::get_type(g, this)) as usize).get() {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + (this.width.get() as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            0.4f32,
+            0.4f32,
+            0.4f32,
+        );
         if ((this.time_since_item_spawned.get() % 12i32) == 0i32) {
             let mut dust2: Ref<dust::Object> = dust::new_dust_perfect(
                 g,
@@ -2501,7 +2950,13 @@ pub fn update_shimmer<'a>(g: &'a Gen, this: &Ref<world_item::Object>, gravity: &
                 }
             }
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(
+            g,
+            world_item::entity_get_center(g, this),
+            ((1.0f32 - this.shimmer_time.get()) * 0.8f32),
+            ((1.0f32 - this.shimmer_time.get()) * 0.8f32),
+            ((1.0f32 - this.shimmer_time.get()) * 0.8f32),
+        );
         (*gravity) = 0.0f32;
         if this.shimmer_wet.get() {
             if (this.velocity.get().y > (-4.0f32)) {

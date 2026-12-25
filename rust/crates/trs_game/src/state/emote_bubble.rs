@@ -881,3 +881,63 @@ pub fn serialize_net_anchor<'a>(g: &'a Gen, mut anch: Ref<world_ui_anchor::Objec
     }
     return Ref::new(Pair { item1: Var::new(0i32), item2: Var::new(0i32) });
 }
+
+/// `GameContent.UI.EmoteBubble.Update` (EmoteBubble.cs:177).
+pub fn update<'a>(g: &'a Gen, this: &Ref<emote_bubble::Object>) {
+    if (({
+        let v_ = &this.life_time;
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ - 1;
+        v_.set(t_);
+        o_ - 1
+    } > 0i32)
+        && ({
+            let v_ = &this.frame_counter;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 8i32))
+    {
+        this.frame_counter.set(0i32);
+        if ({
+            let v_ = &this.frame;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 2i32)
+        {
+            this.frame.set(0i32);
+        }
+    }
+}
+
+/// `GameContent.UI.EmoteBubble.UpdateAll` (EmoteBubble.cs:46).
+#[inline]
+pub fn update_all<'a>(g: &'a Gen) {
+    {
+        g.emote_bubble.to_clean.get().clear();
+        {
+            let s1_ = g.emote_bubble.by_id.get().to_list();
+            for i1_ in 0..s1_.count() {
+                let mut item: KeyValue<i32, Ref<emote_bubble::Object>> = s1_.get(i1_);
+                emote_bubble::update(g, &item.value.clone());
+                if (item.value.clone().life_time.get() <= 0i32) {
+                    g.emote_bubble.to_clean.get().add(item.key.clone());
+                }
+            }
+        }
+        {
+            let s2_ = g.emote_bubble.to_clean.get();
+            for i2_ in 0..s2_.count() {
+                let mut item2: i32 = s2_.get(i2_);
+                g.emote_bubble.by_id.get().remove(&item2);
+            }
+        }
+        g.emote_bubble.to_clean.get().clear();
+    }
+}

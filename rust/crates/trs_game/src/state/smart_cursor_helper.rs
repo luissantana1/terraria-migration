@@ -100,6 +100,12 @@ pub fn get_desired_direction_from<'a>(g: &'a Gen, mut offset: Vector2) -> Point 
     );
 }
 
+/// `GameContent.SmartCursorHelper.get_LockedDesiredDirection` (SmartCursorHelper.cs:59).
+#[inline]
+pub fn get_locked_desired_direction2<'a>(g: &'a Gen) -> Option<Point> {
+    return g.smart_cursor_helper.locked_desired_direction.get();
+}
+
 /// `GameContent.SmartCursorHelper.IsHoveringOverAnInteractableTileThatBlocksSmartCursor` (SmartCursorHelper.cs:193).
 #[inline]
 pub fn is_hovering_over_an_interactable_tile_that_blocks_smart_cursor<'a>(

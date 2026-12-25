@@ -35,6 +35,15 @@ fn slots(g: &Game, p: &Ref<player::Object>, context: i32) -> Option<Items> {
     })
 }
 
+/// A command from the client. It offers what it saw a moment ago; the game decides whether the recipe can still be made.
+pub fn click(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) -> bool {
+    let recipes = g.main.recipe.get();
+    if kind == 11 && (a < 0 || a >= recipes.len() || !host_write::can_craft(g, p.clone(), recipes.at(a as usize).get(), c >> 27 & 1 != 0, c >> 16 & 1 != 0)) {
+        return false;
+    }
+    run(g, p, kind, [a, b, c])
+}
+
 /// One command. `false`: it does not fit the state (a window that closed meanwhile), nothing happened.
 pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) -> bool {
     let m = &g.main;

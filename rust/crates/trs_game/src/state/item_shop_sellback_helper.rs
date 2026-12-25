@@ -32,6 +32,12 @@ pub fn add<'a>(g: &'a Gen, this: &Ref<item_shop_sellback_helper::Object>, mut it
     }
 }
 
+/// `GameContent.ItemShopSellbackHelper.Clear` (ItemShopSellbackHelper.cs:47).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<item_shop_sellback_helper::Object>) {
+    this.memos.get().clear();
+}
+
 /// `GameContent.ItemShopSellbackHelper.GetAmount` (ItemShopSellbackHelper.cs:52).
 #[inline]
 pub fn get_amount<'a>(g: &'a Gen, this: &Ref<item_shop_sellback_helper::Object>, mut item: Ref<item::Object>) -> i32 {

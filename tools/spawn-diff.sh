@@ -4,6 +4,7 @@
 # usage: tools/spawn-diff.sh [rounds, default 60000] [first seed, default 1]
 # SPAWN_DIFF_MUTATE=1: a scratch build of the server where every numeric literal of vanilla's spawn text can be changed; after the
 # comparison each literal is changed in turn and some case must then differ (SURVIVED lines name the line and literal no case noticed).
+export NATIVE_HOST=0   # compares the native modules inside the C# server with vanilla
 set -euo pipefail
 MT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$MT/reports/spawn-diff"; mkdir -p "$OUT"

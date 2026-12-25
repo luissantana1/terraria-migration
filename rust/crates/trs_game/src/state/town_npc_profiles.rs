@@ -149,6 +149,16 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.TownNPCProfiles.GetHeadIndexSafe` (TownNPCProfiles.cs:200).
+#[inline]
+pub fn get_head_index_safe<'a>(g: &'a Gen, mut npc: Ref<npc::Object>) -> i32 {
+    let mut profile: Ref<i_town_npc_profile::Object> = Default::default();
+    if town_npc_profiles::get_profile(g, &g.town_npc_profiles.instance.get(), npc.type_.get(), &mut profile) {
+        return i_town_npc_profile::v_get_head_texture_index(g, &profile, npc.clone());
+    }
+    return npc::type_to_default_head_index(g, npc.type_.get());
+}
+
 /// `GameContent.TownNPCProfiles.GetProfile` (TownNPCProfiles.cs:185).
 #[inline]
 pub fn get_profile<'a>(g: &'a Gen, this: &Ref<town_npc_profiles::Object>, mut npc_id: i32, profile: &mut Ref<i_town_npc_profile::Object>) -> bool {

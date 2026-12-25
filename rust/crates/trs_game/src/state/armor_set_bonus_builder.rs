@@ -21,20 +21,23 @@ impl trs_worldgen::check::Fields for Object {
 /// `DataStructures.ArmorSetBonus+Builder.Add` (ArmorSetBonus.cs:128).
 #[inline]
 pub fn add<'a>(g: &'a Gen, this: &Ref<armor_set_bonus_builder::Object>) {
+    let _mark = crate::tell::texts_of_sets(g, this);
     {
-        let s1_ = this.sets.get();
-        for i1_ in 0..s1_.count() {
-            let mut set: armor_set_bonus_builder_parts::Struct = s1_.get(i1_);
-            g.armor_set_bonuses.all.get().add({
-                let mut o_ = Ref::new(armor_set_bonus::Object::default());
-                o_.effect.set(this.effect.get());
-                let _ = crate::given::text(g, &this.text_key.get(), &[]);
-                o_.head.set(set.head);
-                o_.body.set(set.body);
-                o_.legs.set(set.legs);
-                o_.primary_part.set(this.primary_part.get());
-                o_
-            });
+        {
+            let s1_ = this.sets.get();
+            for i1_ in 0..s1_.count() {
+                let mut set: armor_set_bonus_builder_parts::Struct = s1_.get(i1_);
+                g.armor_set_bonuses.all.get().add({
+                    let mut o_ = Ref::new(armor_set_bonus::Object::default());
+                    o_.effect.set(this.effect.get());
+                    let _ = crate::given::text(g, &this.text_key.get(), &[]);
+                    o_.head.set(set.head);
+                    o_.body.set(set.body);
+                    o_.legs.set(set.legs);
+                    o_.primary_part.set(this.primary_part.get());
+                    o_
+                });
+            }
         }
     }
 }

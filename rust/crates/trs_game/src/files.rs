@@ -757,3 +757,66 @@ mod tests {
         std::fs::remove_dir_all(d).unwrap();
     }
 }
+
+// ---- the lists of the menu
+
+/// The files of a folder with this ending, by name.
+fn listed(folder: &Str, ending: &str) -> Vec<Str> {
+    let mut all: Vec<String> = std::fs::read_dir(path(folder)).into_iter().flatten().flatten().filter_map(|e| e.path().to_str().map(String::from)).filter(|p| p.ends_with(ending)).collect();
+    all.sort();
+    all.iter().take(1000).map(|p| Str::new(p)).collect()
+}
+/// `Main.LoadPlayers`.
+pub fn players(g: &Game) -> Vec<Ref<file_data::Object>> {
+    listed(&g.main.player_path.get(), ".plr").iter().map(|f| get_player_file(g, f)).collect()
+}
+/// `Main.LoadWorlds`.
+pub fn worlds(g: &Game) -> Vec<Ref<file_data::Object>> {
+    listed(&g.main.world_path.get(), ".wld").iter().map(|f| world_file::get_all_metadata(g, f.clone(), false)).collect()
+}
+/// `PlayerFileData.LastPlayed`, in ticks.
+pub fn last_played(d: &Ref<file_data::Object>) -> i64 {
+    DateTime::from_binary(d.player_file_data_player.get().last_time_player_was_saved.get()).ticks()
+}
+fn remove(p: &Path) {
+    if p.is_file() {
+        ok(trs_saveguard::remove_file(p));
+    }
+}
+/// `Main.ErasePlayer`: the character, the backup and the folder with the maps.
+pub fn erase_player(file: &Str) -> Result<(), String> {
+    caught(|| {
+        let p = path(file);
+        remove(p);
+        remove(&beside(p, ".bak"));
+        let maps = p.with_extension("");
+        if maps != p && maps.is_dir() {
+            ok(trs_saveguard::remove_dir_all(&maps));
+        }
+    })
+}
+/// `Main.EraseWorld`: the world and its backups.
+pub fn erase_world(file: &Str) -> Result<(), String> {
+    caught(|| {
+        let p = path(file);
+        remove(p);
+        remove(&beside(p, ".bak"));
+        (2..=9).for_each(|n| remove(&beside(p, &format!(".bak{n}"))));
+    })
+}
+/// `WorldGen.serverLoadWorldCallBack`: a world that does not load is tried again, then its backup takes its place.
+pub fn load_world_or_backup(g: &mut Game) -> Result<(), String> {
+    let file = g.main.active_world_file_data.get().path.get();
+    let bak = beside(path(&file), ".bak");
+    for from_backup in [false, false, true, true] {
+        if from_backup && bak.is_file() {
+            trs_saveguard::rename(&bak, path(&file)).map_err(|e| e.to_string())?;
+        }
+        g.world_gen.load_failed.set(false);
+        load_world(g);
+        if !g.world_gen.load_failed.get() {
+            return Ok(());
+        }
+    }
+    Err(g.load_error.borrow().clone().unwrap_or_default())
+}

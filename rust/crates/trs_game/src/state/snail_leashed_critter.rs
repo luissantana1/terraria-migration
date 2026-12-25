@@ -47,10 +47,24 @@ pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     leashed_critter::visual_effects(g, this);
     match this.leashed_critter_npc_type.get() {
         360i32 => {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((leashed_entity::get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((leashed_entity::get_center(g, this).y as f64)) / 16i32),
+                0.1f32,
+                0.2f32,
+                0.7f32,
+            );
         }
         655i32 => {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((leashed_entity::get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((leashed_entity::get_center(g, this).y as f64)) / 16i32),
+                0.6f32,
+                0.3f32,
+                0.1f32,
+            );
         }
         _ => {}
     }

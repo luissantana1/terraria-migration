@@ -28,3 +28,8 @@ pub fn interact<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) {
         };
     }
 }
+
+/// Whether the object is a `GameContent.NPCInteractions+Actions+OpenSign`.
+pub fn is(o: &Ref<npc_interaction::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SIGN)
+}

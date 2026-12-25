@@ -886,14 +886,6 @@ pub fn fix_against_exploit<'a>(g: &'a Gen, this: &Ref<item::Object>) {
     }
 }
 
-/// `Item.GetDrawHitbox` (Item.cs:49607).
-#[inline]
-pub fn get_draw_hitbox<'a>(g: &'a Gen, mut type_: i32, mut user: Ref<player::Object>) -> Rectangle {
-    {
-        return Rectangle::empty();
-    }
-}
-
 /// `Item.GetFlexibleTileWand` (Item.cs:49517).
 pub fn get_flexible_tile_wand<'a>(g: &'a Gen, this: &Ref<item::Object>) -> Ref<flexible_tile_wand::Object> {
     return (match this.type_.get() {
@@ -1099,6 +1091,50 @@ pub fn get_phase_color_direct<'a>(g: &'a Gen, mut projectile_type: i32) -> Color
     return Color::new_f32_f32_f32(num, num2, num3);
 }
 
+/// `Item.GetPopupRarityColor` (Item.cs:653).
+pub fn get_popup_rarity_color_i32<'a>(g: &'a Gen, mut item_rarity: i32) -> Color {
+    if (item_rarity == 1i32) {
+        return Color::new_i32_i32_i32(150i32, 150i32, 255i32);
+    }
+    if (item_rarity == 2i32) {
+        return Color::new_i32_i32_i32(150i32, 255i32, 150i32);
+    }
+    if (item_rarity == 3i32) {
+        return Color::new_i32_i32_i32(255i32, 200i32, 150i32);
+    }
+    if (item_rarity == 4i32) {
+        return Color::new_i32_i32_i32(255i32, 150i32, 150i32);
+    }
+    if (item_rarity == 5i32) {
+        return Color::new_i32_i32_i32(255i32, 150i32, 255i32);
+    }
+    if (item_rarity == (-11i32)) {
+        return Color::new_i32_i32_i32(255i32, 175i32, 0i32);
+    }
+    if (item_rarity == (-1i32)) {
+        return Color::new_i32_i32_i32(130i32, 130i32, 130i32);
+    }
+    if (item_rarity == 6i32) {
+        return Color::new_i32_i32_i32(210i32, 160i32, 255i32);
+    }
+    if (item_rarity == 7i32) {
+        return Color::new_i32_i32_i32(150i32, 255i32, 10i32);
+    }
+    if (item_rarity == 8i32) {
+        return Color::new_i32_i32_i32(255i32, 255i32, 10i32);
+    }
+    if (item_rarity == 9i32) {
+        return Color::new_i32_i32_i32(5i32, 200i32, 255i32);
+    }
+    if (item_rarity == 10i32) {
+        return Color::new_i32_i32_i32(255i32, 40i32, 100i32);
+    }
+    if (item_rarity >= 11i32) {
+        return Color::new_i32_i32_i32(180i32, 40i32, 255i32);
+    }
+    return Color::white();
+}
+
 /// `Item.GetRandomVoiceItem` (Item.cs:49438).
 #[inline]
 pub fn get_random_voice_item<'a>(g: &'a Gen) -> i32 {
@@ -1169,6 +1205,19 @@ pub fn get_store_value<'a>(g: &'a Gen, this: &Ref<item::Object>) -> i32 {
         return this.shop_custom_price.get().expect("InvalidOperationException");
     }
     return this.value.get();
+}
+
+/// `Item.IsAGolfingItem` (Item.cs:47953).
+#[inline]
+pub fn is_a_golfing_item<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> bool {
+    if unsafe { g.projectile_id_sets.is_a_golf_ball.r() }.at((item.shoot.get()) as usize).get() {
+        return true;
+    }
+    let mut num: i32 = item.type_.get();
+    if (((num == 4039i32) || (((num - 4092i32) as u32) <= 3u32)) || (((num - 4587i32) as u32) <= 11u32)) {
+        return true;
+    }
+    return false;
 }
 
 /// `Item.IsAPrefixableAccessory` (Item.cs:1151).

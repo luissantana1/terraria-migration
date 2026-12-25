@@ -1,0 +1,149 @@
+//! What the capture scripts (tools/capture-port.sh) ask of the host with `TRS_LINKED_*`: a place, a target to hit, noon, and the events of the script.
+//! Without them nothing of this runs. The events themselves are tools/worldgen-translate/HostWrite.cs, `HostScene.Run`.
+
+use crate::state::{host_scene, item, player};
+use crate::{chat, commands, game::Game, given};
+use trs_worldgen::rt::{Arr, Ref};
+use trs_worldgen::vals::Vector2;
+
+/// The events by the number `HostScene.Run` knows them by.
+const EVENTS: [&str; 26] = [
+    "arena", "pocket", "place", "wire", "drop", "killtile", "chestput", "travel", "house", "townnpc", "pylon", "placeobj", "time", "tele", "equip", "buffs", "kill", "respawntimer", "give", "stats", "target",
+    "npc", "clear", "mount", "hook", "killhook",
+];
+const TELE: i32 = 13;
+const KILL: i32 = 16;
+/// The achievement of a new neighbour.
+const NEIGHBOUR: i32 = 26;
+
+#[derive(Default)]
+pub struct Scene {
+    noon: bool,
+    /// First tick, interval, pull, count, kind.
+    strike: Option<[i32; 5]>,
+    struck: i32,
+    ticks: i32,
+    events: Vec<(i32, Vec<String>)>,
+    next: usize,
+    /// Ticks since the first button.
+    since: i32,
+    kill: i32,
+    neighbour: i32,
+}
+
+fn var(name: &str) -> String {
+    std::env::var(name).unwrap_or_default()
+}
+fn numbers(s: &str) -> Vec<i32> {
+    s.split(',').filter_map(|w| w.trim().parse().ok()).collect()
+}
+fn run(g: &Game, p: &Ref<player::Object>, kind: i32, mut a: Vec<i32>) {
+    a.resize(a.len().max(6), 0);
+    host_scene::run(g, p.clone(), kind, Arr::from_vec(a));
+}
+
+impl Scene {
+    /// Reads the switches; the kit without prefixes, and the place where he stands.
+    pub fn start(g: &Game, p: &Ref<player::Object>) -> Scene {
+        if var("TRS_LINKED_KIT") == "capture" {
+            for (slot, kind, n) in [(0, 3507, 1), (1, 3509, 1), (2, 3506, 1), (3, 8, 99)] {
+                run(g, p, 18, vec![slot, kind, n]);
+            }
+        }
+        if let [x, y] = numbers(&var("TRS_LINKED_TELEPORT"))[..] {
+            p.position.set(Vector2 { x: (x * 16 + 8 - p.width.get() / 2) as f32, y: (y * 16 - p.height.get()) as f32 });
+            p.fall_start.set((p.position.get().y / 16.0) as i32);
+        }
+        let strike = numbers(&var("TRS_LINKED_STRIKE"));
+        let or = |i: usize, other: i32| strike.get(i).copied().filter(|v| *v > 0).unwrap_or(other);
+        let mut events: Vec<(i32, Vec<String>)> = std::fs::read_to_string(var("TRS_LINKED_EVENTS")).unwrap_or_default().lines().filter_map(|l| {
+            let mut w = l.split('#').next()?.split_whitespace();
+            let tick = w.next()?.parse().ok()?;
+            let w: Vec<String> = w.map(String::from).collect();
+            let known = |w: &String| EVENTS.contains(&w.as_str()) || matches!(w.as_str(), "cmd" | "say" | "craft" | "reforge");
+            w.first().is_some_and(known).then_some((tick, w))
+        }).collect();
+        events.sort_by_key(|e| e.0);
+        if events.iter().any(|e| e.1[0] == "arena") {
+            run(g, p, 0, vec![]);
+        }
+        let tick = |name: &str| var(name).parse().unwrap_or(-1);
+        Scene {
+            noon: var("TRS_LINKED_NOON") == "1",
+            strike: (strike.len() >= 2 && strike[0] >= 0 && strike[1] > 0).then(|| [strike[0], strike[1], (or(2, 0) == 1) as i32, or(3, i32::MAX), or(4, -1)]),
+            events,
+            kill: tick("TRS_LINKED_KILL_TICK"),
+            neighbour: tick("TRS_LINKED_ACH_TICK"),
+            ..Default::default()
+        }
+    }
+
+    /// Before the tick.
+    pub fn before(&mut self, g: &Game, p: &Ref<player::Object>) {
+        if let Some([first, every, pull, count, kind]) = self.strike {
+            let t = self.ticks - first;
+            if t >= 0 && t % every == 0 && self.struck < count && host_scene::strike(g, p.clone(), kind, pull != 0, self.struck == 0, t / every % 2 == 1) {
+                self.struck += 1;
+            }
+        }
+        self.ticks += 1;
+        if self.noon {
+            g.main.day_time.set(true);
+            g.main.time.set(27000.0);
+        }
+    }
+
+    /// After the tick: what the script wants now. `pressed`: a button is held.
+    pub fn after(&mut self, g: &Game, p: &Ref<player::Object>, pressed: bool) {
+        if self.since == 0 && !pressed {
+            return;
+        }
+        self.since += 1;
+        if self.since == self.neighbour {
+            run(g, p, NEIGHBOUR, vec![]);
+        }
+        // An event comes before the buttons of its tick, as in the probe in vanilla.
+        while let Some((_, w)) = self.events.get(self.next).filter(|e| e.0 <= self.since + 31) {
+            self.next += 1;
+            println!("[HOST] event @{} {} (life {} dead {} pos {:?})", self.since + 31, w.join(" "), p.stat_life.get(), p.dead.get(), p.position.get());
+            let a: Vec<i32> = w[1..].iter().flat_map(|w| w.split([',', ':'])).map(|w| w.parse::<f32>().unwrap_or(0.0) as i32).collect();
+            match w[0].as_str() {
+                "arena" => {}
+                "say" => chat::say(g, &w[1..].join(" ")),
+                "cmd" if a.len() > 3 => {
+                    commands::click(g, p, a[0], [a[1], a[2], a[3]]);
+                }
+                // The first recipe that makes it, and the click on it.
+                "craft" if a.len() > 1 => {
+                    let recipe = (0..g.main.recipe.get().len()).position(|i| { let r = g.main.recipe.get().at(i as usize).get(); !r.is_null() && r.create_item.get().type_.get() == a[0] });
+                    commands::click(g, p, 11, [recipe.map_or(-1, |r| r as i32), 0, a[1]]);
+                }
+                // The item lies in the reforge slot, and the click on the hammer.
+                "reforge" if a.len() > 1 => {
+                    let item = item::new(g);
+                    given::item_set_defaults(g, &item, a[0], Default::default());
+                    g.main.in_reforge_menu.set(true);
+                    g.main.reforge_item.set(item);
+                    commands::click(g, p, 12, [a[1], 0, 3]);
+                    println!("[CAP] reforge {} prefix {}", a[0], g.main.reforge_item.get().prefix.get());
+                    g.main.reforge_item.set(item::new(g));
+                    g.main.in_reforge_menu.set(false);
+                }
+                name => {
+                    let kind = EVENTS.iter().position(|e| *e == name).map_or(-1, |k| k as i32);
+                    run(g, p, kind, a);
+                    if let (TELE, [_, x, y, ..]) = (kind, &w[..]) {
+                        p.position.set(Vector2 { x: x.parse().unwrap_or(0.0), y: y.parse().unwrap_or(0.0) });
+                    }
+                }
+            }
+        }
+        if self.since == self.kill {
+            run(g, p, KILL, vec![]);
+            let v = |x: f32, y: f32| Vector2 { x, y };
+            p.head_velocity.set(v(1.5, -3.0));
+            p.body_velocity.set(v(-1.5, -2.0));
+            p.leg_velocity.set(v(0.5, -3.5));
+        }
+    }
+}

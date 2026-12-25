@@ -816,3 +816,65 @@ pub fn try_placing_portal<'a>(g: &'a Gen, mut the_bolt: Ref<projectile::Object>,
     }
     return (-1i32);
 }
+
+/// `GameContent.PortalHelper.UpdatePortalPoints` (PortalHelper.cs:64).
+pub fn update_portal_points<'a>(g: &'a Gen) {
+    g.portal_helper.any_portal_at_all.set(false);
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.portal_helper.found_portals.r() }.get_length(0i32)) {
+            unsafe { g.portal_helper.found_portals.r() }.at((i) as i32, (0i32) as i32).set((-1i32));
+            unsafe { g.portal_helper.found_portals.r() }.at((i) as i32, (1i32) as i32).set((-1i32));
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { g.portal_helper.portal_cooldown_for_players.r() }.len()) {
+            if (unsafe { g.portal_helper.portal_cooldown_for_players.r() }.at((j) as usize).get() > 0i32) {
+                {
+                    let v_ = &unsafe { g.portal_helper.portal_cooldown_for_players.r() }.at((j) as usize);
+                    let mut t_ = v_.get();
+                    t_ -= 1;
+                    v_.set(t_);
+                }
+            }
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { g.portal_helper.portal_cooldown_for_np_cs.r() }.len()) {
+            if (unsafe { g.portal_helper.portal_cooldown_for_np_cs.r() }.at((k) as usize).get() > 0i32) {
+                {
+                    let v_ = &unsafe { g.portal_helper.portal_cooldown_for_np_cs.r() }.at((k) as usize);
+                    let mut t_ = v_.get();
+                    t_ -= 1;
+                    v_.set(t_);
+                }
+            }
+            k += 1;
+        }
+    }
+    {
+        let mut l: i32 = 0i32;
+        while (l < 1000i32) {
+            let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((l) as usize).get();
+            if (((((projectile.active.get() && (projectile.type_.get() == 602i32)) && (unsafe { projectile.ai.r() }.at((1i32) as usize).get() >= 0.0f32))
+                && (unsafe { projectile.ai.r() }.at((1i32) as usize).get() <= 1.0f32))
+                && (projectile.owner.get() >= 0i32))
+                && (projectile.owner.get() <= 255i32))
+            {
+                unsafe { g.portal_helper.found_portals.r() }
+                    .at((projectile.owner.get()) as i32, (i32_f64((unsafe { projectile.ai.r() }.at((1i32) as usize).get() as f64))) as i32)
+                    .set(l);
+                if ((unsafe { g.portal_helper.found_portals.r() }.at((projectile.owner.get()) as i32, (0i32) as i32).get() != (-1i32))
+                    && (unsafe { g.portal_helper.found_portals.r() }.at((projectile.owner.get()) as i32, (1i32) as i32).get() != (-1i32)))
+                {
+                    g.portal_helper.any_portal_at_all.set(true);
+                }
+            }
+            l += 1;
+        }
+    }
+}

@@ -2,13 +2,18 @@
 //! the C# host writes (csharp/common/PortDiag/StateDump.cs, tools/state-dump.sh).
 
 pub mod achievements;
+pub mod chat;
 pub mod commands;
 pub mod effects;
 pub mod entity;
 pub mod files;
 pub mod game;
 pub mod given;
+pub mod host;
 pub mod input;
+pub mod link;
 pub mod state;
+pub mod scene;
 pub mod sync;
+pub mod tell;
 pub mod tick;

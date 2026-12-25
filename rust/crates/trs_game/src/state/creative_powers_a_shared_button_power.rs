@@ -6,6 +6,17 @@ pub fn init<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
     creative_powers_a_shared_button_power::v_on_creation(g, this);
 }
 
+/// The virtual `GameContent.Creative.CreativePowers+ASharedButtonPower.GetIsUnlocked`.
+pub fn v_get_is_unlocked<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> bool {
+    match this.kind.get() {
+        i_creative_power::KIND_CREATIVE_POWERS_START_DAY_IMMEDIATELY => creative_powers_start_day_immediately::get_is_unlocked(g, this),
+        i_creative_power::KIND_CREATIVE_POWERS_START_NIGHT_IMMEDIATELY => creative_powers_start_night_immediately::get_is_unlocked(g, this),
+        i_creative_power::KIND_CREATIVE_POWERS_START_NOON_IMMEDIATELY => creative_powers_start_noon_immediately::get_is_unlocked(g, this),
+        i_creative_power::KIND_CREATIVE_POWERS_START_MIDNIGHT_IMMEDIATELY => creative_powers_start_midnight_immediately::get_is_unlocked(g, this),
+        _ => cut("ASharedButtonPower.GetIsUnlocked of a class the generator does not make"),
+    }
+}
+
 /// The virtual `GameContent.Creative.CreativePowers+ASharedButtonPower.OnCreation`.
 pub fn v_on_creation<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
     match this.kind.get() {

@@ -20,6 +20,8 @@ pub struct Game {
     pub sync: crate::sync::SyncEvents,
     /// Sounds, dust and the like, for the client that draws them.
     pub effects: crate::given::Effects,
+    /// What the client is told of the tick.
+    pub tell: crate::tell::Tell,
     /// Tiles that are not in the world (`new Tile()`).
     pub loose: trs_worldgen::tile::LooseTiles,
     save_path: String,
@@ -67,7 +69,7 @@ impl Game {
 
     /// An empty world; every static field is zero or null.
     pub fn new(width: i32, height: i32) -> Game {
-        Game { grid: Grid::new(width, height), statics: Statics::default(), disco_style: Default::default(), research_menu: Default::default(), shift_key: Default::default(), control_key: Default::default(), spelunker: Default::default(), sync: Default::default(), effects: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), language: Default::default(), chum: Var::new(Ref::new(Default::default())), shop: Var::new(Arr::new(100)), achievements: Var::new(Ref::new(Default::default())), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
+        Game { grid: Grid::new(width, height), statics: Statics::default(), disco_style: Default::default(), research_menu: Default::default(), shift_key: Default::default(), control_key: Default::default(), spelunker: Default::default(), sync: Default::default(), effects: Default::default(), tell: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), language: Default::default(), chum: Var::new(Ref::new(Default::default())), shop: Var::new(Arr::new(100)), achievements: Var::new(Ref::new(Default::default())), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
     }
 
     /// The game without a world: every class has started (plan 75, 15b-2a).
@@ -103,6 +105,19 @@ impl Game {
         self.main.unpaused_update_seed.set(crate::given::new_hash() as i64 as u64);
         self.main.rand.set(trs_worldgen::rt::Ref::new(rand));
         self.main.show_splash.set(false);
+        // What vanilla's window object makes for itself (`Main.shop` and the two helpers), and `PlayerInput.Initialize`.
+        use crate::state::{chest, player_input_profile::Object as Profile};
+        use trs_worldgen::rt::{Map, Ref, Set};
+        let (chum, ore) = (self.chum.get(), Ref::new(crate::state::spelunker_projectile_helper::Object::default()));
+        chum.chum_counts_from_last_frame.set(Map::new());
+        chum.chum_counts_pending_for_this_frame.set(Map::new());
+        ore.positions_checked.set(Set::new());
+        ore.tiles_checked.set(Set::new());
+        self.spelunker.set(ore);
+        let profile = Ref::new(Profile::default());
+        profile.hotbar_radial_hold_time_required.set(16);
+        self.player_input.current_profile.set(profile);
+        (0..100).for_each(|i| self.shop.get().at(i).set(chest::create_shop(self)));
         self.starting("Terraria.Main.Initialize", || crate::state::main::initialize(self, &trs_worldgen::rt::Cut));
     }
 
@@ -196,6 +211,8 @@ impl Game {
             Some(v) => field.check(&v, &mut c, name),
             // Without an instance of `Main`.
             None if name.starts_with("Terraria.Main.instance.") => {}
+            // Our own (HostWrite.cs), not vanilla's.
+            None if name.starts_with("Terraria.Host.") => {}
             None => c.differ(name, "a field", "not in the state file"),
         });
         let left: std::collections::HashSet<&str> = LEFT_OUT.lines().filter_map(|l| l.split('\t').next()).collect();

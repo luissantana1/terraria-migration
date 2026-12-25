@@ -184,7 +184,14 @@ pub fn aim_ability<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player
                             vector2.x = ((vector.x + unsafe { g.mount.scutlix_eye_positions.r() }.at((num4 + i) as usize).get().x)
                                 + (this.data.get().x_offset.get() as f32));
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((vector2.x / 16.0f32) as f64)),
+                            i32_f64(((vector2.y / 16.0f32) as f64)),
+                            (1.0f32 * ability_charge),
+                            0.0f32,
+                            0.0f32,
+                        );
                         i += 1;
                     }
                 }
@@ -230,7 +237,14 @@ pub fn aim_ability<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player
                     while (j < 2i32) {
                         let mut vector4: Vector2 =
                             Vector2::new_f32_f32((vector3.x + ((mounted_player.width.get() * mounted_player.direction.get()) as f32)), (vector3.y - 12.0f32));
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((vector4.x / 16.0f32) as f64)),
+                            i32_f64(((vector4.y / 16.0f32) as f64)),
+                            0.7f32,
+                            0.4f32,
+                            0.4f32,
+                        );
                         j += 1;
                     }
                 }
@@ -1377,6 +1391,12 @@ pub fn get_body_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
     return this.data.get().body_frame.get();
 }
 
+/// `Mount.get_BuffType` (Mount.cs:399).
+#[inline]
+pub fn get_buff_type<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    return this.data.get().buff.get();
+}
+
 /// `Mount.get_CanGrindRails` (Mount.cs:548).
 #[inline]
 pub fn get_can_grind_rails<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
@@ -1561,6 +1581,12 @@ pub fn get_player_offset_hitbox<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i3
         return 0i32;
     }
     return ((-mount::get_player_offset(g, this)) + this.data.get().height_boost.get());
+}
+
+/// `Mount.get_PlayerXOFfset` (Mount.cs:409).
+#[inline]
+pub fn get_player_xo_ffset<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    return this.data.get().player_x_offset.get();
 }
 
 /// `Mount.GetProjectileSpawnSource` (Mount.cs:2903).
@@ -1805,7 +1831,14 @@ pub fn hover<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<
         }
         let mut full_rotation: f32 = ((0.7853982f32 * num8) / 2.0f32);
         let mut num9: f32 = (math::abs_f32((2.0f32 - ((this.frame.get() as f32) / 2.0f32))) / 2.0f32);
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64(((mounted_player.position.get().x + ((mounted_player.width.get() / 2i32) as f32)) as f64)) / 16i32),
+            (i32_f64(((mounted_player.position.get().y + ((mounted_player.height.get() / 2i32) as f32)) as f64)) / 16i32),
+            0.4f32,
+            (0.2f32 * num9),
+            0.0f32,
+        );
         mounted_player.full_rotation.set(full_rotation);
     } else if (this.type_.get() == 8i32) {
         let mut num10: f32 = (mounted_player.velocity.get().x / this.data.get().dash_speed.get());
@@ -5027,7 +5060,7 @@ pub fn update_effects<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_pla
                 );
                 let mut rgb: Vector3 = Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(1.0f32, 0.75f32, 0.5f32), 0.85f32);
                 let mut vector11: Vector2 = player::rotated_relative_point(g, &mounted_player, pos3, false, true, 0i32);
-                ();
+                lighting::add_light_vector2_vector3(g, vector11, rgb);
                 if (g.rand().next_i32(45i32) == 0i32) {
                     let mut vector12: Vector2 = utils::next_vector2_circular(g, g.rand().clone(), 4.0f32, 4.0f32);
                     let mut dust3: Ref<dust::Object> = dust::new_dust_perfect(
@@ -5232,9 +5265,21 @@ pub fn update_effects<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_pla
                         ),
                     );
                     if !world_gen::solid_tile_i32_i32_bool(g, point.x, point.y, false) {
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(g, point.x, point.y, vector10.x, vector10.y, vector10.z);
                     } else {
-                        ();
+                        lighting::add_light_vector2_f32_f32_f32(
+                            g,
+                            Vector2::op_addition(
+                                player::entity_get_center(g, &mounted_player),
+                                Vector2::op_multiply_vector2_f32(
+                                    Vector2::op_multiply_vector2_f32(Vector2::unit_x(), (mounted_player.direction.get() as f32)),
+                                    20.0f32,
+                                ),
+                            ),
+                            vector10.x,
+                            vector10.y,
+                            vector10.z,
+                        );
                     }
                     mounted_player.melee_damage.set((mounted_player.melee_damage.get() + 0.15f32));
                     mounted_player.ranged_damage.set((mounted_player.ranged_damage.get() + 0.15f32));
@@ -5272,11 +5317,11 @@ pub fn update_effects<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_pla
                     break 's1;
                 }
                 vector5 = Vector3::op_multiply_vector3_f32(vector5, num8);
-                ();
-                ();
-                ();
-                ();
-                ();
+                lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_center(g, &mounted_player), vector5.x, vector5.y, vector5.z);
+                lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_top(g, &mounted_player), vector5.x, vector5.y, vector5.z);
+                lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_bottom(g, &mounted_player), vector5.x, vector5.y, vector5.z);
+                lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_left(g, &mounted_player), vector5.x, vector5.y, vector5.z);
+                lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_right(g, &mounted_player), vector5.x, vector5.y, vector5.z);
                 let mut num10: f32 = (-24.0f32);
                 if (mounted_player.direction.get() != num9) {
                     num10 = (-22.0f32);
@@ -5610,7 +5655,14 @@ pub fn update_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_playe
     }
     if this.data.get().emits_light.get() {
         let mut point: Point = utils::to_tile_coordinates_vector2(g, player::entity_get_center(g, &mounted_player));
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            point.x,
+            point.y,
+            this.data.get().light_color.get().x,
+            this.data.get().light_color.get().y,
+            this.data.get().light_color.get().z,
+        );
     }
     's1: {
         match this.type_.get() {
@@ -5630,7 +5682,7 @@ pub fn update_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_playe
                     .to_vector3(),
                     0.55f32,
                 );
-                ();
+                lighting::add_light_i32_i32_f32_f32_f32(g, point2.x, point2.y, vector8.x, vector8.y, vector8.z);
                 if (this.frame_state.get() == 4i32) {
                     this.frame_state.set({
                         let x_ = 2i32;
@@ -6179,7 +6231,7 @@ pub fn update_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_playe
                     mounted_player.basilisk_charge.set(math::clamp((mounted_player.basilisk_charge.get() + 0.0055555557f32), 0.0f32, 1.0f32));
                 }
                 if ((mounted_player.position.get().y as f64) > ((g.main.world_surface.get() * 16.0f64) + 160.0f64)) {
-                    ();
+                    lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_center(g, &mounted_player), 0.5f32, 0.1f32, 0.1f32);
                 }
                 if (flag2 && (velocity.y == 0.0f32)) {
                     {

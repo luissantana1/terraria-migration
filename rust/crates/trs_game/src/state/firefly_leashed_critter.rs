@@ -20,13 +20,13 @@ pub fn add_light<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     let mut num: f32 = g.leashed_critter.dummy.get().scale.get();
     match this.leashed_critter_npc_type.get() {
         355i32 => {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(g, i, j, (0.109500006f32 * num), (0.15f32 * num), (0.0615f32 * num));
         }
         358i32 => {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(g, i, j, (0.10124999f32 * num), (0.21374999f32 * num), (0.225f32 * num));
         }
         654i32 => {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(g, i, j, (0.225f32 * num), (0.105000004f32 * num), (0.060000002f32 * num));
         }
         _ => {}
     }

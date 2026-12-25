@@ -1427,6 +1427,16 @@ pub fn raise_goblins<'a>(g: &'a Gen, mut caller: Ref<npc::Object>, mut spot: Vec
     }
 }
 
+/// `GameContent.Events.DD2Event.ReportEventProgress` (DD2Event.cs:182).
+#[inline]
+pub fn report_event_progress<'a>(g: &'a Gen) {
+    let mut current_wave: i32 = Default::default();
+    let mut required_kill_count: i32 = Default::default();
+    let mut current_kill_count: i32 = Default::default();
+    dd2_event::get_invasion_status(g, &mut current_wave, &mut required_kill_count, &mut current_kill_count, false);
+    main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
+}
+
 /// `GameContent.Events.DD2Event.ReportLoss` (DD2Event.cs:507).
 #[inline]
 pub fn report_loss<'a>(g: &'a Gen) {

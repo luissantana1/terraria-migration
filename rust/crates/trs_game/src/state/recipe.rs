@@ -671,6 +671,18 @@ pub fn add_easter_furniture<'a>(g: &'a Gen) {
     );
 }
 
+/// `Recipe.AddFakeCountsForItemGroups` (Recipe.cs:409).
+#[inline]
+pub fn add_fake_counts_for_item_groups<'a>(g: &'a Gen) {
+    'l1: for e_ in g.recipe_group.recipe_groups.get().to_list().to_vec() {
+        let mut value = e_.value;
+        {
+            let mut group_fake_item_id: i32 = recipe_group::get_group_fake_item_id(g, &value);
+            g.recipe.owned_items.get().set(group_fake_item_id, recipe_group::count_usable_items(g, &value, g.recipe.owned_items.get()));
+        }
+    }
+}
+
 /// `Recipe.AddFallenStarFurniture` (Recipe.cs:16399).
 pub fn add_fallen_star_furniture<'a>(g: &'a Gen) {
     crate::given::item_set_defaults(g, &g.recipe.current_recipe.get().create_item.get(), 5601i32, Default::default());
@@ -1959,6 +1971,74 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Recipe.currentRecipe", || g.recipe.current_recipe.set(recipe::new(g)));
     g.starting("Terraria.Recipe._ownedItems", || g.recipe.owned_items.set(Map::<i32, i32>::new()));
     g.starting("Terraria.Recipe._recipeChests", || g.recipe.recipe_chests.set(List::<Ref<chest::Object>>::new()));
+}
+
+/// `Recipe.CollectItems` (Recipe.cs:418).
+#[inline]
+pub fn collect_items<'a>(g: &'a Gen, mut current_inventory: Arr<Ref<item::Object>>, mut slot_cap: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < slot_cap) {
+            let mut item: Ref<item::Object> = current_inventory.at((i) as usize).get();
+            if (item.stack.get() > 0i32) {
+                let mut num: i32 = item.stack.get();
+                let mut value: i32 = Default::default();
+                if g.recipe.owned_items.get().try_get_value(&item.type_.get(), &mut value) {
+                    num = (num + value);
+                }
+                g.recipe.owned_items.get().set(item.type_.get(), num);
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Recipe.CollectItemsFromChests` (Recipe.cs:375).
+pub fn collect_items_from_chests<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
+    g.recipe.recipe_chests.get().clear();
+    if (player.chest.get() != (-1i32)) {
+        g.recipe.recipe_chests.get().add(player::get_current_container(g, &player));
+    }
+    if (player::use_void_bag(g, &player) && (player.chest.get() != (-5i32))) {
+        g.recipe.recipe_chests.get().add(player.bank4.get());
+    }
+    if g.player_settings.craft_from_nearby_chests.get() {
+        {
+            let s1_ = nearby_chests::get_banks_in_range_of(g, player.clone(), 0.0f32);
+            for i1_ in 0..s1_.count() {
+                let mut item: positioned_chest::Struct = s1_.get(i1_);
+                if !g.recipe.recipe_chests.get().contains(&item.chest.clone()) {
+                    g.recipe.recipe_chests.get().add(item.chest.clone());
+                }
+            }
+        }
+        {
+            let s2_ = nearby_chests::get_chests_in_range_of(g, player.position.get(), 0.0f32);
+            for i2_ in 0..s2_.count() {
+                let mut item2: positioned_chest::Struct = s2_.get(i2_);
+                if !chest::is_locked_or_in_use(g, &item2.chest) {
+                    g.recipe.recipe_chests.get().add(item2.chest.clone());
+                }
+            }
+        }
+    }
+    {
+        let s3_ = g.recipe.recipe_chests.get();
+        for i3_ in 0..s3_.count() {
+            let mut recipe_chest: Ref<chest::Object> = s3_.get(i3_);
+            recipe::collect_items(g, recipe_chest.item.get(), recipe_chest.max_items.get());
+        }
+    }
+}
+
+/// `Recipe.CollectItemsToCraftWithFrom` (Recipe.cs:366).
+#[inline]
+pub fn collect_items_to_craft_with_from<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
+    g.recipe.owned_items.get().clear();
+    recipe::collect_items(g, player.inventory.get(), 58i32);
+    recipe::collect_items_from_chests(g, player.clone());
+    recipe::add_fake_counts_for_item_groups(g);
+    crafting_requests::subtract_pending_requests(g);
 }
 
 /// `Recipe.CollectedEnoughItemsToCraft` (Recipe.cs:275).

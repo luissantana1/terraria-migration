@@ -926,6 +926,12 @@ pub fn modified<'a>(g: &'a Gen, mut r: Rectangle, mut x: i32, mut y: i32, mut w:
     return Rectangle::new((r.x + x), (r.y + y), (r.width + w), (r.height + h));
 }
 
+/// `Utils.ModulusPositive` (Utils.cs:2149).
+#[inline]
+pub fn modulus_positive<'a>(g: &'a Gen, mut my_integer: i32, mut modulus_number: i32) -> i32 {
+    return (((my_integer % modulus_number) + modulus_number) % modulus_number);
+}
+
 /// `Utils.MoveTowards` (Utils.cs:1862).
 #[inline]
 pub fn move_towards_vector2_vector2_f32<'a>(

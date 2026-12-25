@@ -127,6 +127,7 @@ pub struct Statics {
     pub gore_id_sets: gore_id_sets::Statics,
     pub hell_butterfly_leashed_critter: hell_butterfly_leashed_critter::Statics,
     pub hit_tile: hit_tile::Statics,
+    pub host_scene: host_scene::Statics,
     pub immunity_cooldown_id: immunity_cooldown_id::Statics,
     pub immunity_cooldown_id_sets: immunity_cooldown_id_sets::Statics,
     pub ingame_options: ingame_options::Statics,
@@ -424,6 +425,7 @@ impl Statics {
         self.gore_id_sets.visit(f);
         self.hell_butterfly_leashed_critter.visit(f);
         self.hit_tile.visit(f);
+        self.host_scene.visit(f);
         self.immunity_cooldown_id.visit(f);
         self.immunity_cooldown_id_sets.visit(f);
         self.ingame_options.visit(f);

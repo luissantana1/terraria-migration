@@ -159,6 +159,36 @@ pub fn try_get_camera_tracking_position<'a>(g: &'a Gen, this: &Ref<golf_state::O
     return false;
 }
 
+/// `GameContent.Golf.GolfState.Update` (GolfState.cs:111).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) {
+    golf_state::update_score_time(g, this);
+    let mut last_hit_ball: Ref<projectile::Object> = golf_state::get_last_hit_ball(g, this);
+    if last_hit_ball.is_null() {
+        this.waiting_for_ball_to_settle.set(false);
+        return;
+    }
+    if this.waiting_for_ball_to_settle.get() {
+        this.waiting_for_ball_to_settle.set((i32_f64((unsafe { last_hit_ball.local_ai.r() }.at((1i32) as usize).get() as f64)) == 1i32));
+    }
+    let mut flag: bool = false;
+    let mut type_: i32 = player::get_held_item(g, &main::get_local_player(g)).type_.get();
+    if (type_ == 3611i32) {
+        flag = true;
+    }
+    if (!item::is_a_golfing_item(g, player::get_held_item(g, &main::get_local_player(g))) && !flag) {
+        this.waiting_for_ball_to_settle.set(false);
+    }
+}
+
+/// `GameContent.Golf.GolfState.UpdateScoreTime` (GolfState.cs:34).
+#[inline]
+pub fn update_score_time<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) {
+    if (this.golf_score_time.get() < this.golf_score_time_max.get()) {
+        this.golf_score_time.set(this.golf_score_time.get() + 1);
+    }
+}
+
 /// `GameContent.Golf.GolfState.WorldClear` (GolfState.cs:69).
 #[inline]
 pub fn world_clear<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) {

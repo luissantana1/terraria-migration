@@ -110,6 +110,14 @@ pub fn start_night<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>)
     }
 }
 
+/// `GameContent.Events.MysticLogFairiesEvent.StartWorld` (MysticLogFairiesEvent.cs:26).
+#[inline]
+pub fn start_world<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
+    {
+        mystic_log_fairies_event::scan_whole_overworld_for_logs(g, this);
+    }
+}
+
 /// `GameContent.Events.MysticLogFairiesEvent.TrySpawningFairies` (MysticLogFairiesEvent.cs:77).
 pub fn try_spawning_fairies<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
     if (((((((g.main.max_raining.get() > 0.0f32) || g.main.blood_moon.get()) || (g.npc.moon_lord_countdown.get() > 0i32)) || g.main.snow_moon.get())

@@ -92,6 +92,12 @@ pub fn get_local_player<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> 
     return main::get_local_player(g);
 }
 
+/// `GameContent.NPCInteraction.get_ShowExclamation` (NPCInteraction.cs:7).
+#[inline]
+pub fn get_show_exclamation<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> bool {
+    return false;
+}
+
 /// `GameContent.NPCInteraction.get_TalkNPC` (NPCInteraction.cs:11).
 #[inline]
 pub fn get_talk_npc<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> Ref<npc::Object> {
@@ -137,6 +143,32 @@ pub fn v_condition<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> bool 
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interactions_actions_dye_trader_rare_plant::condition(g, this),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interactions_actions_tavernkeep_advice::condition(g, this),
         _ => cut("NPCInteraction.Condition of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.NPCInteraction.get_ShowExclamation`.
+pub fn v_get_show_exclamation<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> bool {
+    match this.kind.get() {
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SIGN => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SHOP => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STARDEW_VALLEY_BIT => npc_interactions_actions_stardew_valley_bit::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DRYAD_PURIFICATION => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_ANGLER_QUEST => npc_interactions_actions_angler_quest::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PET_ANIMAL => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OLD_MAN_CURSE => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_TIP => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_NURSE_HEAL => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_CLOSE_CHAT => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REPORT_HAPPINESS => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REQUEST_HOME => npc_interactions_actions_request_home::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PARTY_GIRL_MUSIC_SWAP => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_REVERSE_CRAFTING => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TINKERER_REFORGE => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interaction::get_show_exclamation(g, this),
+        _ => cut("NPCInteraction.get_ShowExclamation of a class the generator does not make"),
     }
 }
 

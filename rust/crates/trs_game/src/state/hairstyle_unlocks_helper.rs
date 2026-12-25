@@ -21,3 +21,106 @@ impl trs_worldgen::check::Fields for Object {
         f("_isAtStylist", &self.is_at_stylist);
     }
 }
+
+/// `GameContent.HairstyleUnlocksHelper.ListWarrantsRemake` (HairstyleUnlocksHelper.cs:27).
+#[inline]
+pub fn list_warrants_remake<'a>(g: &'a Gen, this: &Ref<hairstyle_unlocks_helper::Object>) -> bool {
+    let mut flag: bool = g.npc.downed_martians.get();
+    let mut flag2: bool = g.npc.downed_moonlord.get();
+    let mut flag3: bool = g.npc.downed_plant_boss.get();
+    let mut flag4: bool = g.main.hair_window.get();
+    let mut game_menu: bool = false;
+    let mut result: bool = false;
+    if (((((this.defeated_martians.get() != flag) || (this.defeated_moonlord.get() != flag2)) || (this.defeated_plantera.get() != flag3))
+        || (this.is_at_stylist.get() != flag4))
+        || (this.is_at_character_creation.get() != game_menu))
+    {
+        result = true;
+    }
+    this.defeated_martians.set(flag);
+    this.defeated_moonlord.set(flag2);
+    this.defeated_plantera.set(flag3);
+    this.is_at_stylist.set(flag4);
+    this.is_at_character_creation.set(game_menu);
+    return result;
+}
+
+/// `GameContent.HairstyleUnlocksHelper.RebuildList` (HairstyleUnlocksHelper.cs:47).
+pub fn rebuild_list<'a>(g: &'a Gen, this: &Ref<hairstyle_unlocks_helper::Object>) {
+    let mut available_hairstyles: List<i32> = this.available_hairstyles.get();
+    available_hairstyles.clear();
+    if (this.is_at_character_creation.get() || this.is_at_stylist.get()) {
+        {
+            let mut i: i32 = 0i32;
+            while (i < 51i32) {
+                available_hairstyles.add(i);
+                i += 1;
+            }
+        }
+        available_hairstyles.add(136i32);
+        available_hairstyles.add(137i32);
+        available_hairstyles.add(138i32);
+        available_hairstyles.add(139i32);
+        available_hairstyles.add(140i32);
+        available_hairstyles.add(141i32);
+        available_hairstyles.add(142i32);
+        available_hairstyles.add(143i32);
+        available_hairstyles.add(144i32);
+        available_hairstyles.add(147i32);
+        available_hairstyles.add(148i32);
+        available_hairstyles.add(149i32);
+        available_hairstyles.add(150i32);
+        available_hairstyles.add(151i32);
+        available_hairstyles.add(154i32);
+        available_hairstyles.add(155i32);
+        available_hairstyles.add(157i32);
+        available_hairstyles.add(158i32);
+        available_hairstyles.add(161i32);
+        {
+            let mut j: i32 = 51i32;
+            while (j < 123i32) {
+                available_hairstyles.add(j);
+                j += 1;
+            }
+        }
+        available_hairstyles.add(134i32);
+        available_hairstyles.add(135i32);
+        available_hairstyles.add(146i32);
+        available_hairstyles.add(152i32);
+        available_hairstyles.add(153i32);
+        available_hairstyles.add(156i32);
+        available_hairstyles.add(159i32);
+        available_hairstyles.add(165i32);
+        available_hairstyles.add(160i32);
+        {
+            let mut k: i32 = 166i32;
+            while (k < 228i32) {
+                available_hairstyles.add(k);
+                k += 1;
+            }
+        }
+    }
+    if this.is_at_stylist.get() {
+        if this.defeated_plantera.get() {
+            available_hairstyles.add(162i32);
+            available_hairstyles.add(164i32);
+            available_hairstyles.add(163i32);
+            available_hairstyles.add(145i32);
+        }
+        if this.defeated_martians.get() {
+            available_hairstyles
+                .add_range(Arr::<i32>::from_vec(vec![132i32, 131i32, 130i32, 129i32, 128i32, 127i32, 126i32, 125i32, 124i32, 123i32]).to_list());
+        }
+        if (this.defeated_martians.get() && this.defeated_moonlord.get()) {
+            available_hairstyles.add(133i32);
+        }
+    }
+}
+
+/// `GameContent.HairstyleUnlocksHelper.UpdateUnlocks` (HairstyleUnlocksHelper.cs:19).
+#[inline]
+pub fn update_unlocks<'a>(g: &'a Gen, this: &Ref<hairstyle_unlocks_helper::Object>) {
+    if hairstyle_unlocks_helper::list_warrants_remake(g, this) {
+        hairstyle_unlocks_helper::rebuild_list(g, this);
+    }
+}

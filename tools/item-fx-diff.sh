@@ -3,6 +3,7 @@
 # on the real classes in the capture host (csharp/common/PortDiag/ItemFxDiff.cs). Build first: tools/build-server.sh and
 # cargo build --release -p terraria_rs -p trs_client.
 # usage: tools/item-fx-diff.sh [rounds, default 60000] [first seed, default 1]
+export NATIVE_HOST=0   # compares the native modules inside the C# server with vanilla
 set -euo pipefail
 MT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$MT/reports/item-fx-diff"; mkdir -p "$OUT"

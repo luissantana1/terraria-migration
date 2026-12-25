@@ -16,6 +16,46 @@ impl Statics {
     }
 }
 
+/// `Lighting.AddLight` (Lighting.cs:161).
+#[inline]
+pub fn add_light_i32_i32_f32_f32_f32<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut r: f32, mut g_: f32, mut b: f32) {
+    if (!g.main.game_paused.get() && (g.main.net_mode.get() != 2i32)) {
+        crate::tell::light(g, i, j, Vector3::new_f32_f32_f32(r, g_, b));
+    }
+}
+
+/// `Lighting.AddLight` (Lighting.cs:149).
+#[inline]
+pub fn add_light_i32_i32_i32_f32<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut torch_id: i32, mut light_amount: f32) {
+    let mut r: f32 = Default::default();
+    let mut g_: f32 = Default::default();
+    let mut b: f32 = Default::default();
+    crate::given::torch_color(g, torch_id, &mut r, &mut g_, &mut b);
+    crate::tell::light(g, i, j, Vector3::new_f32_f32_f32((r * light_amount), (g_ * light_amount), (b * light_amount)));
+}
+
+/// `Lighting.AddLight` (Lighting.cs:144).
+#[inline]
+pub fn add_light_vector2_f32_f32_f32<'a>(g: &'a Gen, mut position: Vector2, mut r: f32, mut g_: f32, mut b: f32) {
+    lighting::add_light_i32_i32_f32_f32_f32(g, i32_f64(((position.x / 16.0f32) as f64)), i32_f64(((position.y / 16.0f32) as f64)), r, g_, b);
+}
+
+/// `Lighting.AddLight` (Lighting.cs:155).
+#[inline]
+pub fn add_light_vector2_i32<'a>(g: &'a Gen, mut position: Vector2, mut torch_id: i32) {
+    let mut r: f32 = Default::default();
+    let mut g_: f32 = Default::default();
+    let mut b: f32 = Default::default();
+    crate::given::torch_color(g, torch_id, &mut r, &mut g_, &mut b);
+    lighting::add_light_i32_i32_f32_f32_f32(g, (i32_f64((position.x as f64)) / 16i32), (i32_f64((position.y as f64)) / 16i32), r, g_, b);
+}
+
+/// `Lighting.AddLight` (Lighting.cs:139).
+#[inline]
+pub fn add_light_vector2_vector3<'a>(g: &'a Gen, mut position: Vector2, mut rgb: Vector3) {
+    lighting::add_light_i32_i32_f32_f32_f32(g, i32_f64(((position.x / 16.0f32) as f64)), i32_f64(((position.y / 16.0f32) as f64)), rgb.x, rgb.y, rgb.z);
+}
+
 /// What `Terraria.Lighting` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.Lighting") {
@@ -78,4 +118,26 @@ pub fn get_not_retro<'a>(g: &'a Gen) -> bool {
 #[inline]
 pub fn get_using_new_lighting<'a>(g: &'a Gen) -> bool {
     return (lighting::get_mode2(g) == 3i32);
+}
+
+/// `Lighting.LightTiles` (Lighting.cs:100).
+#[inline]
+pub fn light_tiles<'a>(g: &'a Gen, mut area: Rectangle) {
+    let mut from_timestamp: Cut = {
+        crate::given::note(g, "TimeLogger.Start", &[]);
+        Cut
+    };
+    g.main.render.set(true);
+    lighting::update_global_brightness(g);
+    cut::<()>("Graphics.Light.ILightingEngine.ProcessArea");
+    ();
+}
+
+/// `Lighting.UpdateGlobalBrightness` (Lighting.cs:109).
+#[inline]
+pub fn update_global_brightness<'a>(g: &'a Gen) {
+    g.lighting.global_brightness.set(1.2f32);
+    if unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().blind.get() {
+        g.lighting.global_brightness.set(1.0f32);
+    }
 }

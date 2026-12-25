@@ -38,6 +38,17 @@ pub fn create<'a>(
     return armor_set_bonus_builder::new(g, effect.clone(), text_key.clone(), primary_part);
 }
 
+/// `DataStructures.ArmorSetBonus.GetPart` (ArmorSetBonus.cs:169).
+#[inline]
+pub fn get_part<'a>(g: &'a Gen, this: &Ref<armor_set_bonus::Object>, mut part: i32) -> i32 {
+    return (match part {
+        1i32 => this.head.get(),
+        2i32 => this.body.get(),
+        3i32 => this.legs.get(),
+        _ => 0i32,
+    });
+}
+
 /// `DataStructures.ArmorSetBonus.QueryCount` (ArmorSetBonus.cs:180).
 #[inline]
 pub fn query_count<'a>(

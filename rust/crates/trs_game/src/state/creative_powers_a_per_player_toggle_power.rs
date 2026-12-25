@@ -16,7 +16,7 @@ pub fn is_enabled_for_player<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object
 /// `GameContent.Creative.CreativePowers+APerPlayerTogglePower.RequestUse` (CreativePowers.cs:122).
 #[inline]
 pub fn request_use<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
-    cut::<()>("Net.NetManager.SendToServerOrLoopback");
+    crate::given::power_came_back(g, this);
 }
 
 /// `GameContent.Creative.CreativePowers+APerPlayerTogglePower.Reset` (CreativePowers.cs:131).

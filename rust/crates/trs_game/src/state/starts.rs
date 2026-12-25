@@ -153,6 +153,7 @@ pub fn start(g: &Gen) {
     get_item_settings::class_start(g);
     gore::class_start(g);
     hit_tile::class_start(g);
+    host_scene::class_start(g);
     ammo_id::class_start(g);
     ammo_id_sets::class_start(g);
     armor_i_ds_back::class_start(g);

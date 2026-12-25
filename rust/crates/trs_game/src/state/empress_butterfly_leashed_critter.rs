@@ -54,7 +54,7 @@ pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
         0.3f32,
     );
     rgb = Vector3::op_addition(rgb, Vector3::op_multiply_vector3_f32(Vector3::one(), 0.1f32));
-    ();
+    lighting::add_light_vector2_vector3(g, leashed_entity::get_center(g, this), rgb);
     let mut value: bool =
         (utils::distance_vector2_vector2(g, player::entity_get_center(g, &main::get_local_player(g)), leashed_entity::get_center(g, this)) > 300.0f32);
     this.empress_butterfly_leashed_critter_fade_amount.set(math_helper::clamp(

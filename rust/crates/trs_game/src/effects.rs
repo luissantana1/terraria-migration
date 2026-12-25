@@ -5,7 +5,8 @@
 
 use crate::game::Game;
 use crate::given::{note, note_text};
-use crate::state::{item, particle_orchestra_settings, sound_style};
+use crate::state::{host_write, item, particle_orchestra_settings, sound_style};
+use crate::tell;
 use trs_worldgen::rt::{Ref, Str};
 use trs_worldgen::vals::{Color, Rectangle, Vector2};
 
@@ -57,11 +58,15 @@ pub type NewDust = for<'a> fn(&'a Game, Vector2, i32, i32, i32, f32, f32, i32, C
 
 #[allow(clippy::too_many_arguments)]
 pub fn new_dust(g: &Game, make: NewDust, at: Vector2, width: i32, height: i32, kind: i32, x: f32, y: f32, alpha: i32, color: Color, scale: f32) -> i32 {
-    made(g, 6000, || make(g, at, width, height, kind, x, y, alpha, color, scale))
+    let slot = made(g, 6000, || make(g, at, width, height, kind, x, y, alpha, color, scale));
+    tell::dust(g, slot);
+    slot
 }
 
 pub fn new_gore(g: &Game, make: for<'a> fn(&'a Game, Vector2, Vector2, i32, f32) -> i32, at: Vector2, velocity: Vector2, kind: i32, scale: f32) -> i32 {
-    made(g, 600, || make(g, at, velocity, kind, scale))
+    let slot = made(g, 600, || make(g, at, velocity, kind, scale));
+    tell::gore(g, slot, at, velocity, kind, scale);
+    slot
 }
 
 // ---- Sounds: which one, where, how loud and how high. The client plays them; which of several recordings it is, is drawn there.
@@ -123,15 +128,18 @@ pub fn color(name: &str) -> Color {
 }
 /// `PopupText.NewText`: a server makes none.
 pub fn popup_item(g: &Game, why: i32, item: &Ref<item::Object>, at: Vector2, stack: i32, no_stack: bool, long: bool) -> i32 {
+    g.tell.popup(|b| host_write::picked_up(g, b, why, item.clone(), at, stack, no_stack, long));
     note(g, "popup of an item", &[why as f64, item.type_.get() as f64, item.prefix.get() as f64, at.x as f64, at.y as f64, stack as f64, no_stack as i32 as f64, long as i32 as f64]);
     -1
 }
 pub fn popup_npc(g: &Game, why: i32, npc: i32, at: Vector2, long: bool) -> i32 {
+    g.tell.popup(|b| host_write::named(g, b, why, npc, at, long));
     note(g, "popup of an npc", &[why as f64, npc as f64, at.x as f64, at.y as f64, long as i32 as f64]);
     -1
 }
 /// A popup with words of its own (Lucy the Axe).
 pub fn popup_text(g: &Game, what: crate::state::advanced_popup_request::Struct, at: Vector2) -> i32 {
+    tell::popup_text(g, &what, at);
     let numbers = [at.x as f64, at.y as f64, what.velocity.x as f64, what.velocity.y as f64, what.duration_in_frames as f64, what.color.packed as f64];
     crate::given::note_text(g, "popup text", &numbers, what.text);
     -1

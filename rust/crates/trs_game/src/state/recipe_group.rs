@@ -61,6 +61,23 @@ pub fn contains<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>, mut item_type:
     return this.valid_items.get().contains(&item_type);
 }
 
+/// `RecipeGroup.CountUsableItems` (RecipeGroup.cs:78).
+#[inline]
+pub fn count_usable_items<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>, mut item_stacks_available: Map<i32, i32>) -> i32 {
+    let mut num: i32 = 0i32;
+    {
+        let s1_ = this.valid_items.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut valid_item: i32 = s1_.get(i1_);
+            let mut value: i32 = Default::default();
+            if item_stacks_available.try_get_value(&valid_item, &mut value) {
+                num = (num + value);
+            }
+        }
+    }
+    return num;
+}
+
 /// `RecipeGroup.GetGroupFakeItemId` (RecipeGroup.cs:91).
 #[inline]
 pub fn get_group_fake_item_id<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>) -> i32 {

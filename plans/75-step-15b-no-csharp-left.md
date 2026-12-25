@@ -47,8 +47,8 @@ Rust (3,000-5,000 lines). Vanilla's network code is not ported at all.
 | **15b-6** | DONE. **NPCs and projectiles, the rest:** chat texts, housing leftovers, hit tests, kill services, kites, damage records | 14,000 | 500-1,000 | 1-2 h | B |
 | **15b-7** | DONE. **Events and small systems:** Old One's Army, invasions, parties, lantern night, sandstorm, tile entities, pylons, happiness, bestiary progress, Journey powers, achievements, help texts | 16,000 | 500-1,000 | 1.5-2 h | B |
 | **15b-8** | DONE. **The answers.** The 3,350 questions of 75a answered from the Rust state, module by module: tiles and items, players, NPCs, projectiles. Try first to translate the C# that answers them today (the cases in `csharp/common/PortDiag`), instead of writing them by hand. Leftover calls of 10b (`UpdateBuffs`, `UpdateEquips`, the 6 small ones) go native | | 5,000-8,000 | 3-6 h | alone |
-| **15b-9** | **Main loop and server:** the 19 phases in Rust, start, pause, autosave, sleep, day rate, the console commands, chat commands; twin run | 9,000 | 1,000-1,500 | 1-1.5 h | beside 15b-8 |
-| **15b-10** | **The switch:** a Rust host program with today's link and snapshot; the client starts it instead of Mono (`NATIVE_HOST=0` for the old one). Same feeds, same saves | | 1,500-2,500 | 1.5-2.5 h | alone |
+| **15b-9** | DONE. **Main loop and server:** the 19 phases in Rust, start, pause, autosave, sleep, day rate, the console commands, chat commands; twin run | 9,000 | 1,000-1,500 | 1-1.5 h | beside 15b-8 |
+| **15b-10** | DONE. **The switch:** a Rust host program with today's link and snapshot; the client starts it instead of Mono (`NATIVE_HOST=0` for the old one). Same feeds, same saves | | 1,500-2,500 | 1.5-2.5 h | alone |
 | **15b-11** | **Smoke tests in parts** and repairs; a long session; tick time alone | | 200-500 | 0.5-1.5 h | tests side by side |
 | **15b-12** | **Remove the C#:** tests moved to the native build, `server/`, `host/`, `csharp/`, their build scripts and the rewriter out; docs | | 200-500 | 0.5-1 h | alone |
 | **Total** | | **109,000** | **14,000-23,000** | **18-31 h** | |
@@ -277,7 +277,7 @@ Drop rules, fishing rules, bestiary and its order, shop preferences, townspeople
 - **State:** 3,746 static fields, 193 classes, 5,904 methods, 18 stops. Each phase of `DoUpdateInWorld_Inner` has its own random stream. Dust and gore use real slots and are cleared after each tick; sounds, particles and floating texts are only noted (`effects.rs`).
 - **By hand:** `commands.rs` (every command kind of the link, 1 to 29), `achievements.rs` (reads and writes `achievements.dat` with vanilla's bytes; the host must call `save`), entities in `entity.rs`, texts in the game's language.
 - **The check:** `StatePlay.cs` and `StateClicks.cs` play a scene in vanilla (moving, items, clothes, NPCs, fights, shots, events, clicks in every window) and record the state; `game_play_check DIR` plays the same natively and compares every tick. A tick takes 0.3 to 0.7 ms.
-- **Results:** four long runs (62,400 to 210,630 ticks) and seven click runs (4,070 to 7,937 ticks) equal vanilla. Two cases differed in one thing each, were fixed, and were not run again: the chest glow flag (`all`, dope 43) and claiming banners as a server (`clicks`, annie 32).
+- **Results:** four long runs (62,400 to 210,630 ticks) and seven click runs (4,070 to 7,937 ticks) equal vanilla. Two cases differed in one thing each and are fixed: claiming banners as a server (`clicks`, annie 32: equal now) and the chest glow flag (`all`, dope 43: not run again).
 - **Found by the clicks:** crafting took no materials; the party girl's cake condition; missing text variables; the screen width after the hair window; Lucy's lines. All fixed.
 - **Fixed in the game of today:** two errors with falling stars (`ProjectileBridge.cs`).
 - **Faster work:** `NOFMT=1 run-state.sh` skips the formatting; run it without before a commit. Rewriter mode `scene-particles` is for the recorder.
@@ -285,3 +285,29 @@ Drop rules, fishing rules, bestiary and its order, shop preferences, townspeople
 - **For later:** pylons, leashed entities and per-player sections need events (step 13); `files::ServerConfig` and the `OnWorldLoad`/`OnEnterWorld` handlers are 15b-9.
 - **Checks:** full build; tests of `trs_worldgen`, `trs_game` and `trs_lang`; one click run (dope 1, 7,847 ticks) equal to vanilla; the generator's files written anew (names of variables only).
 - **From here on (user, 2026-12-24):** build, tests and one short comparison per sub-step. The long comparisons, `start`, `files`, `life-calls`, `game-calls` and `worldgen-check` were NOT run again after these changes: they belong to 15b-11 or the gate.
+
+## 15b-9 status (2026-12-25): the Rust host plays with the client
+
+`rust/target/release/trs_host -world FILE -savedirectory FOLDER` (port in `TRS_HOST_PORT`) speaks today's link and snapshot (v60, nothing in the formats changed), so the client needed no change.
+
+- **Files (`trs_game/src`):** `host.rs` (start, tick, input, profile actions, frames), `link.rs` (socket, tile answers), `tell.rs` (what the client draws of a tick: dust, gore, lights, texts), `chat.rs` (chat, vanilla's commands), `scene.rs` (`TRS_LINKED_*` of the capture scripts), `item_sizes.txt` (picture sizes of the items, `trs_assets --example item_sizes`).
+- **Packing the frames** is C# of our own, `tools/worldgen-translate/HostWrite.cs`, translated with the rest to `state/host_write.rs`. `HostWrite.Tick` is the part of `Main.DoUpdate` around the world. `HostScene` has the events of the capture scripts.
+- **Single player for real:** the host sets `dedServ` to false. Four methods of the player ask for it: how a held or used item lies in the hand, the reach of a blade (the picture's size, 32 x 32 on a server) and `HandleMining`. Everywhere else it stays folded to true.
+- **A Journey power's packet** comes back at once (`given::power_came_back`).
+- **Without a client:** `trs_host ... --ticks N [--character FILE]` plays N ticks and reads every snapshot back. `WORLDGEN_TRACE=1` shows where an exception was thrown.
+- **An exception in a tick** ends that tick, not the game; it is written once to the log with its tick.
+- **Smoke test:** `tools/capture-port.sh` on both hosts, scenes `forest` (536 ticks), `cave` (176), `death` (721), `effects` (1,301): every value of the per-tick log equal; pictures differ only in random clouds and dust. `tools/new-world-check.sh` with `newcharacter` and `saveworld`: both play, save and open again.
+- **Time:** a tick 0.6 to 1.1 ms and packing 1.5 to 2 ms with the client, on a machine that was also busy with the C# host. Start 0.6 s, world 0.2 s. Saving the world stands on the game thread: 86 ms.
+- **Not there:** `/bossdamage` and the debug commands; `AmbienceServer`; the two coin glow rows of the client effects; renaming a world in the menu while it is served (refused, as today); deleted files are gone (vanilla moves them to the recycle bin). Sounds are not sent, as today.
+- **More scenes on both hosts:** `tileuse` (376 ticks) and `town` (356), `clothes` (256), `npctalk` (197): the per-tick log is equal. `chests` differs only by what the extractinator finds (random).
+- **Found by the `items` scene:** a craft did not check the workbench and the ingredients (it trusted the client). `HostWrite.CanCraft` checks as vanilla's recipe list does (`commands::click`); the scene is equal now (351 ticks).
+- **The recorded run** `b-dope-0` is equal on all 7,847 ticks; what differs is the date on tombstones when the check runs on another day than the recording.
+- **A pylon's map** opens at vanilla's zoom (2.5). The C# host opened it far too small: a server has no screen size.
+- **Long run:** 30,000 ticks on each of three worlds without a client, no exception; tick 0.35 to 0.45 ms, packing 0.9 to 1.2 ms on average.
+- **A connected client** may now be silent for a minute (was 10 s): a client that ends closes the connection anyway.
+
+## 15b-10 status (2026-12-25): the switch
+
+The three scripts that start the client (`tools/run-native-preview.sh`, `tools/capture-port.sh`, `tools/new-world-check.sh`) give it `trs_host` as `TRS_HOST_CMD`. `NATIVE_HOST=0` gives it the C# server as before, with its `NATIVE_SIM` switch. The client itself did not change: it starts what `TRS_HOST_CMD` names, and opens another world by starting it again. A preview with the Rust host needs neither `runtime/` nor Mono.
+
+- Tools that compare the C# server with itself (`*-diff.sh`, `worldgen-host-check.sh`, the oracle runs) still use the C# and go with 15b-12 or the gate.

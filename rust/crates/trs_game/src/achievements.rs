@@ -31,6 +31,7 @@ pub fn on_completed(g: &Game, a: &Ref<achievement::Object>) {
 /// `AchievementManager.OnAchievementCompleted`: the line in the chat with its sound; the popup reads the effect.
 pub fn on_achievement_completed(g: &Game, a: &Ref<achievement::Object>) {
     achievement_initializer::on_achievement_completed(g, a.clone());
+    g.tell.popup(|b| crate::state::host_write::achieved(g, b, a.clone()));
     crate::given::note_text(g, "achievement", &[], a.name.get());
 }
 

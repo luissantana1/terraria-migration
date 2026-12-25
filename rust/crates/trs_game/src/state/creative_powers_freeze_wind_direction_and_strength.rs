@@ -7,6 +7,11 @@ pub fn get_is_unlocked<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> 
     return true;
 }
 
+/// Whether the object is a `GameContent.Creative.CreativePowers+FreezeWindDirectionAndStrength`.
+pub fn is(o: &Ref<i_creative_power::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), i_creative_power::KIND_CREATIVE_POWERS_FREEZE_WIND_DIRECTION_AND_STRENGTH)
+}
+
 /// `GameContent.Creative.CreativePowers+FreezeWindDirectionAndStrength.Load` (CreativePowers.cs:1516).
 #[inline]
 pub fn load<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {

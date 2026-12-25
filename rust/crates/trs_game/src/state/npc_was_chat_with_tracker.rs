@@ -12,6 +12,13 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Bestiary.NPCWasChatWithTracker.GetWasChatWith` (NPCWasChatWithTracker.cs:43).
+#[inline]
+pub fn get_was_chat_with_npc<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut npc: Ref<npc::Object>) -> bool {
+    let mut bestiary_credit_id: Str = npc::get_bestiary_credit_id(g, &npc);
+    return this.chatted_with_player.get().contains(&bestiary_credit_id.clone());
+}
+
 /// `GameContent.Bestiary.NPCWasChatWithTracker.GetWasChatWith` (NPCWasChatWithTracker.cs:49).
 #[inline]
 pub fn get_was_chat_with_string<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut persistent_id: Str) -> bool {

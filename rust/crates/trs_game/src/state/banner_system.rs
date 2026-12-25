@@ -463,6 +463,18 @@ pub fn clear_new_banner<'a>(g: &'a Gen, mut banner: i32) {
     }
 }
 
+/// `GameContent.BannerSystem.GetClaimableBannerCounts` (BannerSystem.cs:139).
+#[inline]
+pub fn get_claimable_banner_counts<'a>(g: &'a Gen) -> Arr<u16> {
+    return g.banner_system.claimable_banners.get();
+}
+
+/// `GameContent.BannerSystem.GetKillCount` (BannerSystem.cs:134).
+#[inline]
+pub fn get_kill_count<'a>(g: &'a Gen, mut banner: i32) -> i32 {
+    return unsafe { g.banner_system.kill_count.r() }.at((banner) as usize).get();
+}
+
 /// `GameContent.BannerSystem.HandleBannerClaimRequest` (BannerSystem.cs:295).
 pub fn handle_banner_claim_request<'a>(g: &'a Gen, mut banner: i32, mut amount: u16, mut plr: i32) {
     if ((amount as i32) < 1i32) {
@@ -514,6 +526,12 @@ pub fn handle_banner_claim_response<'a>(g: &'a Gen, mut banner: i32, mut amount:
             );
         }
     }
+}
+
+/// `GameContent.BannerSystem.IsNewBanner` (BannerSystem.cs:144).
+#[inline]
+pub fn is_new_banner<'a>(g: &'a Gen, mut banner: i32) -> bool {
+    return unsafe { g.banner_system.new_banner.r() }.at((banner) as usize).get();
 }
 
 /// `GameContent.BannerSystem.Load` (BannerSystem.cs:188).

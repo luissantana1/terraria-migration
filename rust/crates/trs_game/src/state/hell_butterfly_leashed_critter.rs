@@ -37,7 +37,14 @@ pub fn class_start<'a>(g: &'a Gen) {
 pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     leashed_critter::visual_effects(g, this);
     this.position.set(Vector2::op_addition(this.position.get(), this.leashed_critter_net_offset.get()));
-    ();
+    lighting::add_light_i32_i32_f32_f32_f32(
+        g,
+        (i32_f64((leashed_entity::get_center(g, this).x as f64)) / 16i32),
+        (i32_f64((leashed_entity::get_center(g, this).y as f64)) / 16i32),
+        0.6f32,
+        0.3f32,
+        0.1f32,
+    );
     if (g.rand().next_i32(60i32) == 0i32) {
         let mut num: i32 = crate::effects::new_dust(
             g,

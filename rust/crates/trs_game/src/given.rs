@@ -9,7 +9,8 @@ use terraria_rs::item::{defaults_table::VANILLA_ITEM_COUNT, prefix::prefix_item}
 use terraria_rs::item::native_lookups::{dye_armor, dye_hair};
 use trs_worldgen::rt::{throw, Arr, Ref, Str};
 use trs_worldgen::tile::TileRef;
-use trs_worldgen::vals::Color;
+use std::collections::HashMap;
+use trs_worldgen::vals::{Color, Rectangle};
 
 /// A sound, dust, gore or another thing only a client shows, by the C# method vanilla calls for it, with its numbers. On a server these calls do
 /// nothing; the host will hand them to the client that draws them (15b-10).
@@ -778,7 +779,11 @@ pub fn date(t: &trs_worldgen::vals::DateTime, how: Str) -> Str {
     let year = yoe + era * 400 + (month <= 2) as i64;
     let name = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month as usize - 1];
     let weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(days % 7) as usize];
-    Str::new(&if shown(&how) == "D" { format!("{weekday}, {name} {day}, {year}") } else { format!("{name} {day}, {year}") })
+    Str::new(&match shown(&how) {
+        "D" => format!("{weekday}, {name} {day}, {year}"),
+        "d MMMM yyyy" => format!("{day} {name} {year}"),
+        _ => format!("{name} {day}, {year}"),
+    })
 }
 
 pub fn compare_f32(a: f32, b: f32) -> i32 {
@@ -800,9 +805,19 @@ pub fn smaller_axis(g: &Game) -> f32 {
 pub fn black_fade(g: &Game) -> f32 {
     screen_size(g).length() / 2.0 + 100.0
 }
-/// How bright a tile is, for a few choices of what to show: the game has no lighting of its own (the client draws it).
-pub fn light(_: &Game, _: i32, _: i32) -> trs_worldgen::vals::Vector3 {
-    trs_worldgen::vals::Vector3 { x: 1.0, y: 1.0, z: 1.0 }
+/// How bright a tile is, for a few choices the game makes: the light is the client's. It says how it is around the player and his Companion Cube
+/// (`Tell::readings`); everywhere else it is bright.
+pub fn light(g: &Game, x: i32, y: i32) -> trs_worldgen::vals::Vector3 {
+    let near = |r: &&(i32, i32, bool)| (r.0 - x).abs().max((r.1 - y).abs());
+    let v = match g.tell.readings.borrow().iter().min_by_key(near).filter(|r| near(r) <= 3) {
+        Some((_, _, false)) => 0.0,
+        _ => 1.0,
+    };
+    trs_worldgen::vals::Vector3 { x: v, y: v, z: v }
+}
+/// `Encoding.UTF8.GetBytes`.
+pub fn utf8(s: &Str) -> Arr<u8> {
+    Arr::from_vec(s.0.as_deref().unwrap_or("").as_bytes().to_vec())
 }
 /// `Main.gameTimeCache.TotalGameTime.TotalSeconds`.
 pub fn game_seconds(g: &Game) -> f64 {
@@ -966,4 +981,46 @@ pub fn text_if(g: &Game, key: &Str) -> (bool, Str) {
         Some(_) => (false, Str::default()),
         None => (true, key.clone()),
     }
+}
+
+/// The packet of a Journey power that belongs to one player, back at its sender (`APerPlayerTogglePower` and `APerPlayerSliderPower.DeserializeNetMessage`).
+pub fn power_came_back(g: &Game, p: &Ref<crate::state::i_creative_power::Object>) {
+    use crate::state::creative_powers_a_per_player_toggle_power as toggle;
+    let me = g.main.my_player.get();
+    let values = p.creative_powers_a_per_player_slider_power_cache_per_player.get();
+    if values.is_null() {
+        toggle::set_enabled_state(g, p, me, !toggle::is_enabled_for_player(g, p, me));
+    } else {
+        values.at(me as usize).set(p.creative_powers_a_per_player_slider_power_slider_current_value_cache.get());
+    }
+}
+
+/// `Item.GetDrawHitbox` and `Player.GetItemDrawFrame`: the picture of an item within its sheet, whose size is in item_sizes.txt (`trs_assets --example item_sizes`).
+/// Nothing on a dedicated server.
+pub fn item_frame(g: &Game, kind: i32) -> Rectangle {
+    static SIZES: std::sync::OnceLock<HashMap<i32, (i32, i32)>> = std::sync::OnceLock::new();
+    if g.main.ded_serv.get() {
+        return Rectangle::empty();
+    }
+    let sizes = SIZES.get_or_init(|| {
+        include_str!("item_sizes.txt").lines().filter_map(|l| {
+            let v: Vec<i32> = l.split(' ').filter_map(|w| w.parse().ok()).collect();
+            Some((*v.first()?, (*v.get(1)?, *v.get(2)?)))
+        }).collect()
+    });
+    let Some(&(width, height)) = sizes.get(&kind) else { return Rectangle::empty() };
+    let moving = g.main.item_animations.get().at(kind as usize).get();
+    // The frames of `DrawAnimationVertical` lie two pixels apart; there and back again with PingPong.
+    if !moving.is_null() && !matches!(kind, 75) && !g.item_id_sets.is_food.get().at(kind as usize).get() && !matches!(kind, 520 | 521 | 547..=549 | 575 | 3453..=3455 | 3580 | 3581 | 4068..=4070) {
+        let (frames, at) = (moving.frame_count.get().max(1), moving.frame.get());
+        let at = if moving.draw_animation_vertical_ping_pong.get() && at >= frames { frames * 2 - 2 - at } else { at };
+        return Rectangle { x: 0, y: height / frames * at, width, height: height / frames - 2 };
+    }
+    let (frames, frame) = match kind {
+        _ if g.item_id_sets.is_food.get().at(kind as usize).get() => (3, 1),
+        75 => (8, 0),
+        520 | 521 | 547 | 548 | 549 | 575 | 3453 | 3454 | 3455 | 3580 | 3581 | 4068 | 4069 | 4070 => (4, 0),
+        _ => (1, 0),
+    };
+    Rectangle { x: 0, y: height / frames * frame, width, height: height / frames }
 }

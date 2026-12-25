@@ -10,6 +10,12 @@ pub fn condition<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> bool {
     return false;
 }
 
+/// `GameContent.NPCInteractions+Actions+StardewValleyBit.get_ShowExclamation` (NPCInteractions.cs:81).
+#[inline]
+pub fn get_show_exclamation<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> bool {
+    return true;
+}
+
 /// `GameContent.NPCInteractions+Actions+StardewValleyBit.GetText` (NPCInteractions.cs:92).
 #[inline]
 pub fn get_text<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> Str {

@@ -10,6 +10,17 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { head_item = "HeadItem", body_item = "BodyItem", leg_item = "LegItem" });
 
+/// `DataStructures.ArmorSetBonus+QueryContext.GetPart` (ArmorSetBonus.cs:31).
+#[inline]
+pub fn get_part<'a>(g: &'a Gen, this: &mut armor_set_bonus_query_context::Struct, mut part: i32) -> i32 {
+    return (match part {
+        1i32 => this.head_item,
+        2i32 => this.body_item,
+        3i32 => this.leg_item,
+        _ => 0i32,
+    });
+}
+
 /// `DataStructures.ArmorSetBonus+QueryContext..ctor` (ArmorSetBonus.cs:18).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> armor_set_bonus_query_context::Struct {

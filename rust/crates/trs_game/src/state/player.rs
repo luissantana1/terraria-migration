@@ -2824,7 +2824,7 @@ pub fn allows_respawn_timer_skip<'a>(g: &'a Gen, this: &Ref<player::Object>) -> 
 #[inline]
 pub fn animate_player_and_get_item_frame<'a>(g: &'a Gen, this: &Ref<player::Object>, mut mount_offset: f32, mut s_item: Ref<item::Object>) -> Rectangle {
     let mut item: Ref<item::Object> = (if (this.item_animation.get() > 0i32) { this.last_visualized_selected_item.get() } else { s_item.clone() });
-    let mut draw_hitbox: Rectangle = item::get_draw_hitbox(g, item.type_.get(), this.clone());
+    let mut draw_hitbox: Rectangle = crate::given::item_frame(g, item.type_.get());
     {
         let v_ = &this.composite_front_arm;
         let w_ = false;
@@ -3808,20 +3808,48 @@ pub fn apply_equip_functional<'a>(g: &'a Gen, this: &Ref<player::Object>, mut it
     }
     if (current_item.type_.get() == 1303i32) {
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((player::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((player::entity_get_center(g, this).y as f64)) / 16i32),
+                0.225f32,
+                0.05f32,
+                0.15f32,
+            );
         }
         if this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((player::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((player::entity_get_center(g, this).y as f64)) / 16i32),
+                1.8f32,
+                0.4f32,
+                1.2f32,
+            );
         }
     }
     if (current_item.type_.get() == 1860i32) {
         this.acc_flipper.set(true);
         this.acc_diving_helm.set(true);
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((player::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((player::entity_get_center(g, this).y as f64)) / 16i32),
+                0.225f32,
+                0.05f32,
+                0.15f32,
+            );
         }
         if this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((player::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((player::entity_get_center(g, this).y as f64)) / 16i32),
+                1.8f32,
+                0.4f32,
+                1.2f32,
+            );
         }
     }
     if (current_item.type_.get() == 1861i32) {
@@ -3830,10 +3858,24 @@ pub fn apply_equip_functional<'a>(g: &'a Gen, this: &Ref<player::Object>, mut it
         this.acc_diving_helm.set(true);
         this.ice_skate.set(true);
         if !this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((player::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((player::entity_get_center(g, this).y as f64)) / 16i32),
+                0.05f32,
+                0.15f32,
+                0.225f32,
+            );
         }
         if this.wet.get() {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((player::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((player::entity_get_center(g, this).y as f64)) / 16i32),
+                0.4f32,
+                1.2f32,
+                1.8f32,
+            );
         }
     }
     if (current_item.type_.get() == 2214i32) {
@@ -5702,6 +5744,41 @@ pub fn bee_type<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     }
     this.make_strong_bee.set(false);
     return 181i32;
+}
+
+/// `Player.BiomeCampfireHoldStyle` (Player.cs:40807).
+pub fn biome_campfire_hold_style<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) -> i32 {
+    if (!player::get_using_biome_torches(g, this) || (item_type != 966i32)) {
+        return item_type;
+    }
+    if player::get_zone_shimmer(g, this) {
+        item_type = 5357i32;
+    } else if player::get_zone_glowshroom(g, this) {
+        item_type = 5299i32;
+    } else if player::get_zone_lihzhard_temple(g, this) {
+        item_type = 4694i32;
+    } else if player::get_zone_dungeon(g, this) {
+        item_type = 3724i32;
+    } else if (this.position.get().y > ((main::get_underworld_layer(g) * 16i32) as f32)) {
+        item_type = 3047i32;
+    } else if player::get_zone_hallow(g, this) {
+        item_type = 4693i32;
+    } else if player::get_zone_corrupt(g, this) {
+        item_type = 4691i32;
+    } else if player::get_zone_crimson(g, this) {
+        item_type = 4692i32;
+    } else if player::get_zone_snow(g, this) {
+        item_type = 3048i32;
+    } else if player::get_zone_jungle(g, this) {
+        item_type = 4694i32;
+    } else if ((player::get_zone_desert(g, this) && ((this.position.get().y as f64) < (g.main.world_surface.get() * 16.0f64)))
+        || player::get_zone_underground_desert(g, this))
+    {
+        item_type = 4689i32;
+    } else if (player::get_zone_desert(g, this) && g.main.remix_world.get()) {
+        item_type = 4689i32;
+    }
+    return item_type;
 }
 
 /// `Player.BiomeCampfirePlaceStyle` (Player.cs:40752).
@@ -8674,7 +8751,7 @@ pub fn dash_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 } else {
                     Vector3::new_f32_f32_f32(0.5f32, 0.1f32, 0.6f32)
                 });
-                ();
+                lighting::add_light_vector2_vector3(g, player::entity_get_center(g, this), rgb);
                 {
                     let mut num36: i32 = 0i32;
                     while (num36 < 8i32) {
@@ -12972,6 +13049,16 @@ pub fn get_adjusted_item_scale<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i
     return scale;
 }
 
+/// `Player.GetAdvancedShadow` (Player.cs:4303).
+#[inline]
+pub fn get_advanced_shadow<'a>(g: &'a Gen, this: &Ref<player::Object>, mut shadow_index: i32) -> entity_shadow_info::Struct {
+    if (shadow_index > this.available_advanced_shadows_count.get()) {
+        shadow_index = this.available_advanced_shadows_count.get();
+    }
+    let mut num: i32 = utils::modulus_positive(g, (this.last_added_avanced_shadow.get() - shadow_index), 60i32);
+    return unsafe { this.advanced_shadows.r() }.at((num) as usize).get();
+}
+
 /// `Player.GetAnglerReward` (Player.cs:57097).
 #[inline]
 pub fn get_angler_reward<'a>(g: &'a Gen, this: &Ref<player::Object>, mut angler: Ref<npc::Object>, mut quest_item_type: i32) {
@@ -13433,6 +13520,15 @@ pub fn get_can_be_talked_to<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool 
     return false;
 }
 
+/// `Player.get_CanDeathSpectate` (Player.cs:4081).
+#[inline]
+pub fn get_can_death_spectate<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    if (this.dead.get() && !this.ghost.get()) {
+        return (this.dead_time.get() >= g.player.dead_spectating_lockout_time.get());
+    }
+    return false;
+}
+
 /// `Player.get_CanUseBootFlyingAbilities` (Player.cs:3972).
 #[inline]
 pub fn get_can_use_boot_flying_abilities<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
@@ -13716,6 +13812,41 @@ pub fn get_floor_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> TileRef<'a> {
     return result;
 }
 
+/// `Player.GetFrontHandPosition` (Player.cs:51316).
+pub fn get_front_hand_position<'a>(g: &'a Gen, this: &Ref<player::Object>, mut stretch: i32, mut rotation: f32) -> Vector2 {
+    let mut num: f32 = (rotation + 1.5707964f32);
+    let mut vector: Vector2 = Vector2::new_f32_f32((math::cos((num as f64)) as f32), (math::sin((num as f64)) as f32));
+    match stretch {
+        0i32 => {
+            vector = Vector2::op_multiply_vector2_f32(vector, 10.0f32);
+        }
+        1i32 => {
+            vector = Vector2::op_multiply_vector2_f32(vector, 4.0f32);
+        }
+        2i32 => {
+            vector = Vector2::op_multiply_vector2_f32(vector, 6.0f32);
+        }
+        3i32 => {
+            vector = Vector2::op_multiply_vector2_f32(vector, 8.0f32);
+        }
+        _ => {}
+    }
+    if (this.direction.get() == (-1i32)) {
+        vector = Vector2::op_addition(vector, Vector2::new_f32_f32(4.0f32, (-2.0f32)));
+        vector = Vector2::op_addition(
+            vector,
+            utils::rotated_by_vector2_f64_vector2(g, Vector2::new_f32_f32(0.0f32, (-3.0f32)), ((rotation + 1.5707964f32) as f64), Default::default()),
+        );
+    } else {
+        vector = Vector2::op_addition(vector, Vector2::new_f32_f32((-4.0f32), (-2.0f32)));
+        vector = Vector2::op_addition(
+            vector,
+            utils::rotated_by_vector2_f64_vector2(g, Vector2::new_f32_f32(0.0f32, 3.0f32), ((rotation + 1.5707964f32) as f64), Default::default()),
+        );
+    }
+    return Vector2::op_addition(player::get_mounted_center(g, this), vector);
+}
+
 /// `Player.GetGrapplingForces` (Player.cs:22939).
 pub fn get_grappling_forces<'a>(
     g: &'a Gen,
@@ -13907,6 +14038,18 @@ pub fn get_height_offset_hitbox_center<'a>(g: &'a Gen, this: &Ref<player::Object
     }
     if this.portable_stool_info.get().is_in_use {
         return ((this.portable_stool_info.get().height_boost - this.portable_stool_info.get().visual_y_offset) as f32);
+    }
+    return 0.0f32;
+}
+
+/// `Player.get_HeightOffsetVisual` (Player.cs:3223).
+#[inline]
+pub fn get_height_offset_visual<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
+    if mount::get_active2(g, &this.mount.get()) {
+        return (mount::get_player_offset(g, &this.mount.get()) as f32);
+    }
+    if this.portable_stool_info.get().is_in_use {
+        return (this.portable_stool_info.get().visual_y_offset as f32);
     }
     return 0.0f32;
 }
@@ -14376,6 +14519,12 @@ pub fn get_item_source_inventory_overflow<'a>(g: &'a Gen, this: &Ref<player::Obj
     return entity_source_by_item_source_id::new(g, Entity::from(this.clone()), g.item_source_id.inventory_overflow.get());
 }
 
+/// `Player.GetItemSource_Item` (Player.cs:9867).
+#[inline]
+pub fn get_item_source_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> Ref<i_entity_source::Object> {
+    return entity_source_item_use::new(g, Entity::from(this.clone()), item.clone());
+}
+
 /// `Player.GetItemSource_Misc` (Player.cs:9887).
 #[inline]
 pub fn get_item_source_misc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_source_id: i32) -> Ref<i_entity_source::Object> {
@@ -14515,6 +14664,15 @@ pub fn get_mount_fishron_special<'a>(g: &'a Gen, this: &Ref<player::Object>) -> 
         return false;
     }
     return true;
+}
+
+/// `Player.get_MountXOffset` (Player.cs:3255).
+#[inline]
+pub fn get_mount_x_offset<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
+    if mount::get_active2(g, &this.mount.get()) {
+        return (mount::get_player_xo_ffset(g, &this.mount.get()) as f32);
+    }
+    return 0.0f32;
 }
 
 /// `Player.get_MountedCenter` (Player.cs:3323).
@@ -20172,13 +20330,215 @@ pub fn item_check_apply_hold_style<'a>(
         return;
     }
     if ((s_item.hold_style.get() == 1i32) && !this.pulley.get()) {
-        {
+        if g.main.ded_serv.get() {
             {
                 let v_ = &this.item_location;
                 let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32)) + (20.0f32 * (this.direction.get() as f32)));
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
+            }
+        } else if (s_item.type_.get() == 930i32) {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32)) - ((2i32 * this.direction.get()) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            let mut x: f32 = ((this.position.get().x + ((this.width.get() / 2i32) as f32)) + ((38i32 * this.direction.get()) as f32));
+            if (this.direction.get() == 1i32) {
+                x = (x - 10.0f32);
+            }
+            let mut y: f32 = (player::get_mounted_center(g, this).y - (4.0f32 * this.grav_dir.get()));
+            if (this.grav_dir.get() == (-1.0f32)) {
+                y = (y - 8.0f32);
+            }
+            player::rotate_relative_point(g, this, &mut x, &mut y);
+            let mut num5: i32 = 0i32;
+            {
+                let mut i: i32 = 54i32;
+                'l1: while (i < 58i32) {
+                    if ((unsafe { this.inventory.r() }.at((i) as usize).get().stack.get() > 0i32)
+                        && (unsafe { this.inventory.r() }.at((i) as usize).get().ammo.get() == 931i32))
+                    {
+                        num5 = unsafe { this.inventory.r() }.at((i) as usize).get().type_.get();
+                        break 'l1;
+                    }
+                    i += 1;
+                }
+            }
+            if (num5 == 0i32) {
+                {
+                    let mut j: i32 = 0i32;
+                    'l2: while (j < 54i32) {
+                        if ((unsafe { this.inventory.r() }.at((j) as usize).get().stack.get() > 0i32)
+                            && (unsafe { this.inventory.r() }.at((j) as usize).get().ammo.get() == 931i32))
+                        {
+                            num5 = unsafe { this.inventory.r() }.at((j) as usize).get().type_.get();
+                            break 'l2;
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            match num5 {
+                931i32 => {
+                    num5 = 127i32;
+                }
+                1614i32 => {
+                    num5 = 187i32;
+                }
+                5377i32 => {
+                    num5 = 169i32;
+                }
+                5378i32 => {
+                    num5 = 75i32;
+                }
+                5379i32 => {
+                    num5 = 66i32;
+                }
+                5380i32 => {
+                    num5 = 310i32;
+                }
+                _ => {}
+            }
+            if (num5 > 0i32) {
+                let mut num6: i32 = crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    Vector2::new_f32_f32(x, (y + this.gfx_off_y.get())),
+                    6i32,
+                    6i32,
+                    num5,
+                    0.0f32,
+                    0.0f32,
+                    100i32,
+                    Default::default(),
+                    1.6f32,
+                );
+                unsafe { g.main.dust.r() }.at((num6) as usize).get().no_gravity.set(true);
+                {
+                    let hv_ = unsafe { g.main.dust.r() }.at((num6) as usize).get();
+                    let v_ = &hv_.velocity;
+                    let n_ = (v_.get().y - (4.0f32 * this.grav_dir.get()));
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                if (num5 == 66i32) {
+                    unsafe { g.main.dust.r() }.at((num6) as usize).get().color.set(main::hsl_to_rgb_f32_f32_f32_u8(
+                        g,
+                        ((g.main.global_time_wrapped_hourly.get() * 0.6f32) % 1.0f32),
+                        1.0f32,
+                        0.5f32,
+                        255u8,
+                    ));
+                    unsafe { g.main.dust.r() }.at((num6) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num6) as usize).get().scale.get() * 0.5f32));
+                    unsafe { g.main.dust.r() }
+                        .at((num6) as usize)
+                        .get()
+                        .velocity
+                        .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num6) as usize).get().velocity.get(), 0.75f32));
+                }
+            }
+        } else if (s_item.type_.get() == 968i32) {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32)) + ((8i32 * this.direction.get()) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            if ((this.who_am_i.get() == g.main.my_player.get()) & flag) {
+                let mut num7: i32 =
+                    (i32_f64(((this.item_location.get().x + (((held_item_frame.width as f32) * 0.8f32) * (this.direction.get() as f32))) as f64)) / 16i32);
+                let mut num8: i32 = (i32_f64((((this.item_location.get().y + mount_offset) + ((held_item_frame.height / 2i32) as f32)) as f64)) / 16i32);
+                if g.grid.at(num7, num8).is_null() {}
+                if ((tile::active(g, g.grid.at(num7, num8))
+                    && unsafe { g.tile_id_sets.campfires.r() }.at((g.grid.at(num7, num8).type_.get() as i32) as usize).get())
+                    && ((g.grid.at(num7, num8).frame_y.get() as i32) < 54i32))
+                {
+                    this.misc_timer.set(this.misc_timer.get() + 1);
+                    if (g.rand().next_i32(5i32) == 0i32) {
+                        this.misc_timer.set(this.misc_timer.get() + 1);
+                    }
+                    if (this.misc_timer.get() > 900i32) {
+                        this.misc_timer.set(0i32);
+                        player::quick_spawn_item_i_entity_source_i32_i32(g, this, player::get_item_source_item(g, this, s_item.clone()), 969i32, 1i32);
+                        s_item.stack.set(s_item.stack.get() - 1);
+                        if (s_item.stack.get() == 0i32) {
+                            item::turn_to_air(g, &s_item);
+                        }
+                        if (player::get_selected_item(g, this) == 58i32) {
+                            g.main.mouse_item.get().stack.set(g.main.mouse_item.get().stack.get() - 1);
+                            if (g.main.mouse_item.get().stack.get() == 0i32) {
+                                item::turn_to_air(g, &g.main.mouse_item.get());
+                            }
+                        }
+                    }
+                } else {
+                    this.misc_timer.set(0i32);
+                }
+            }
+        } else if (s_item.type_.get() == 856i32) {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32)) + ((4i32 * this.direction.get()) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+        } else if (s_item.fishing_pole.get() > 0i32) {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                    + ((i32_f64((((held_item_frame.width as f32) * 0.18f32) as f64)) * this.direction.get()) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+        } else {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                    + ((((held_item_frame.width as f32) * 0.5f32) + 2.0f32) * (this.direction.get() as f32)));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            if (((((s_item.type_.get() == 282i32) || (s_item.type_.get() == 286i32)) || (s_item.type_.get() == 3112i32)) || (s_item.type_.get() == 4776i32))
+                || (s_item.type_.get() == 5643i32))
+            {
+                {
+                    let v_ = &this.item_location;
+                    let n_ = (v_.get().x - ((this.direction.get() * 2i32) as f32));
+                    let mut t_ = v_.get();
+                    t_.x = n_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &this.item_location;
+                    let n_ = (v_.get().y + 4.0f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+            } else if (s_item.type_.get() == 3002i32) {
+                {
+                    let v_ = &this.item_location;
+                    let n_ = (v_.get().x - ((4i32 * this.direction.get()) as f32));
+                    let mut t_ = v_.get();
+                    t_.x = n_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &this.item_location;
+                    let n_ = (v_.get().y + 2.0f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
             }
         }
         {
@@ -20416,9 +20776,96 @@ pub fn item_check_apply_hold_style<'a>(
             }
         }
     } else if ((s_item.hold_style.get() == 3i32) && !this.pulley.get()) {
+        if !g.main.ded_serv.get() {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32)) - ((this.direction.get() * 2i32) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (player::get_mounted_center(g, this).y - ((held_item_frame.height as f32) * 0.5f32));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            this.item_rotation.set(0.0f32);
+        }
     } else if (s_item.hold_style.get() == 4i32) {
+        if !g.main.ded_serv.get() {
+            let mut num9: f32 = (utils::to_rotation_vector2_(g, Vector2::new_f32_f32(((10i32 * this.direction.get()) as f32), 10.0f32)) + 0.7853982f32);
+            this.item_rotation.set(num9);
+            if (this.direction.get() == (-1i32)) {
+                this.item_rotation.set((this.item_rotation.get() + 1.5707964f32));
+            }
+            let mut stretch3: i32 = 0i32;
+            let mut stretch4: i32 = 3i32;
+            let mut num10: f32 = (-0.31415927f32);
+            if (this.direction.get() == (-1i32)) {
+                num10 = (num10 * (-1.0f32));
+            }
+            let mut num11: f32 = ((this.item_rotation.get() - 0.7853982f32) + 3.1415927f32);
+            if (this.direction.get() == 1i32) {
+                num11 = (num11 + 1.5707964f32);
+            }
+            let mut rotation: f32 = (num11 + num10);
+            let mut rotation2: f32 = (num11 - num10);
+            let mut vector: Vector2 = Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, (num11 + 1.5707964f32)), 2.0f32);
+            this.item_location.set(Vector2::op_addition(utils::floor(g, player::get_mounted_center(g, this)), vector));
+            player::set_composite_arm_front(g, this, true, stretch3, rotation);
+            player::set_composite_arm_back(g, this, true, stretch4, rotation2);
+            player::flip_item_location_and_rotation_for_gravity(g, this);
+        }
     } else if ((s_item.hold_style.get() == 5i32) && !this.pulley.get()) {
+        if !g.main.ded_serv.get() {
+            this.item_rotation.set(0.0f32);
+            {
+                let v_ = &this.item_location;
+                let w_ = (player::entity_get_center(g, this).x - ((8i32 * this.direction.get()) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + 40.0f32) + mount_offset);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            let mut vector2: Vector2 = unsafe { g.main.offsets_player_headgear.r() }.at((this.body_frame.get().y / 56i32) as usize).get();
+            this.item_location.set(Vector2::op_addition(this.item_location.get(), vector2));
+            let mut stretch5: i32 = 2i32;
+            player::set_composite_arm_back(g, this, true, stretch5, ((-0.7853982f32) * (this.direction.get() as f32)));
+            let mut stretch6: i32 = 0i32;
+            player::set_composite_arm_front(g, this, true, stretch6, ((-0.39269912f32) * (this.direction.get() as f32)));
+            player::flip_item_location_and_rotation_for_gravity(g, this);
+        }
     } else if ((s_item.hold_style.get() == 6i32) && !this.pulley.get()) {
+        if !g.main.ded_serv.get() {
+            this.item_rotation.set(0.0f32);
+            {
+                let v_ = &this.item_location;
+                let w_ = (player::entity_get_center(g, this).x + ((8i32 * this.direction.get()) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (((this.position.get().y + 40.0f32) + mount_offset) - 2.0f32);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            let mut vector3: Vector2 = unsafe { g.main.offsets_player_headgear.r() }.at((this.body_frame.get().y / 56i32) as usize).get();
+            this.item_location.set(Vector2::op_addition(this.item_location.get(), vector3));
+            let mut stretch7: i32 = 3i32;
+            player::set_composite_arm_back(g, this, true, stretch7, ((-1.8849556f32) * (this.direction.get() as f32)));
+            player::flip_item_location_and_rotation_for_gravity(g, this);
+        }
     } else if (s_item.hold_style.get() == 8i32) {
         this.item_rotation.set(0.0f32);
         {
@@ -20602,7 +21049,6 @@ pub fn item_check_apply_pet_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
 }
 
 /// `Player.ItemCheck_ApplyUseStyle` (Player.cs:51378).
-#[inline]
 pub fn item_check_apply_use_style<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -20610,8 +21056,1067 @@ pub fn item_check_apply_use_style<'a>(
     mut s_item: Ref<item::Object>,
     mut held_item_frame: Rectangle,
 ) {
-    {
+    if g.main.ded_serv.get() {
         return;
+    }
+    let _ = this.is_display_doll_or_inanimate.get();
+    if (s_item.use_style.get() == 1i32) {
+        if ((this.is_display_doll_or_inanimate.get() && (s_item.type_.get() > (-1i32)))
+            && unsafe { g.item_id_sets.uses_hand_position_for_item_location_on_display_dolls.r() }.at((s_item.type_.get()) as usize).get())
+        {
+            this.item_location.set(
+                (if player::get_hand_position(g, this).is_some() {
+                    player::get_hand_position(g, this).expect("InvalidOperationException")
+                } else {
+                    player::entity_get_center(g, this)
+                }),
+            );
+            this.item_rotation.set(
+                ((((((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32)) - 0.5f32) * ((-this.direction.get()) as f32)) * 3.5f32)
+                    - ((this.direction.get() as f32) * 0.3f32)),
+            );
+        } else if ((s_item.type_.get() > (-1i32)) && unsafe { g.item.claw.r() }.at((s_item.type_.get()) as usize).get()) {
+            if ((this.item_animation.get() as f64) < ((this.item_animation_max.get() as f64) * 0.333f64)) {
+                let mut num: f32 = 10.0f32;
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                        + ((((held_item_frame.width as f32) * 0.5f32) - num) * (this.direction.get() as f32)));
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().y + 26.0f32) + mount_offset);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+            } else if ((this.item_animation.get() as f64) < ((this.item_animation_max.get() as f64) * 0.666f64)) {
+                let mut num2: f32 = 8.0f32;
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                        + ((((held_item_frame.width as f32) * 0.5f32) - num2) * (this.direction.get() as f32)));
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                num2 = 24.0f32;
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().y + num2) + mount_offset);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+            } else {
+                let mut num3: f32 = 6.0f32;
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                        - ((((held_item_frame.width as f32) * 0.5f32) - num3) * (this.direction.get() as f32)));
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                num3 = 20.0f32;
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().y + num3) + mount_offset);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+            }
+            this.item_rotation.set(
+                ((((((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32)) - 0.5f32) * ((-this.direction.get()) as f32)) * 3.5f32)
+                    - ((this.direction.get() as f32) * 0.3f32)),
+            );
+        } else {
+            let mut zero: Vector2 = Vector2::zero();
+            if ((this.item_animation.get() as f64) < ((this.item_animation_max.get() as f64) * 0.333f64)) {
+                let mut num4: f32 = 10.0f32;
+                if (held_item_frame.width > 32i32) {
+                    num4 = 14.0f32;
+                }
+                if (held_item_frame.width >= 52i32) {
+                    num4 = 24.0f32;
+                }
+                if (held_item_frame.width >= 64i32) {
+                    num4 = 28.0f32;
+                }
+                if (held_item_frame.width >= 92i32) {
+                    num4 = 38.0f32;
+                }
+                if (((s_item.type_.get() == 2330i32) || (s_item.type_.get() == 2320i32)) || (s_item.type_.get() == 2341i32)) {
+                    num4 = (num4 + 8.0f32);
+                }
+                if (s_item.type_.get() == 671i32) {
+                    num4 = (num4 + 12.0f32);
+                }
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                        + ((((held_item_frame.width as f32) * 0.5f32) - num4) * (this.direction.get() as f32)));
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().y + 24.0f32) + mount_offset);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+                zero = Vector2::new_f32_f32((-4.0f32), 1.0f32);
+            } else if ((this.item_animation.get() as f64) < ((this.item_animation_max.get() as f64) * 0.666f64)) {
+                let mut num5: f32 = 10.0f32;
+                if (held_item_frame.width > 32i32) {
+                    num5 = 18.0f32;
+                }
+                if (held_item_frame.width >= 52i32) {
+                    num5 = 24.0f32;
+                }
+                if (held_item_frame.width >= 64i32) {
+                    num5 = 28.0f32;
+                }
+                if (held_item_frame.width >= 92i32) {
+                    num5 = 38.0f32;
+                }
+                if (((s_item.type_.get() == 2330i32) || (s_item.type_.get() == 2320i32)) || (s_item.type_.get() == 2341i32)) {
+                    num5 = (num5 + 4.0f32);
+                }
+                if (s_item.type_.get() == 671i32) {
+                    num5 = (num5 + 6.0f32);
+                }
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                        + ((((held_item_frame.width as f32) * 0.5f32) - num5) * (this.direction.get() as f32)));
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                num5 = 10.0f32;
+                if (held_item_frame.height > 32i32) {
+                    num5 = 8.0f32;
+                }
+                if (held_item_frame.height > 52i32) {
+                    num5 = 12.0f32;
+                }
+                if (held_item_frame.height > 64i32) {
+                    num5 = 14.0f32;
+                }
+                if (((s_item.type_.get() == 2330i32) || (s_item.type_.get() == 2320i32)) || (s_item.type_.get() == 2341i32)) {
+                    num5 = (num5 + 4.0f32);
+                }
+                if (s_item.type_.get() == 671i32) {
+                    num5 = (num5 + 10.0f32);
+                }
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().y + num5) + mount_offset);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+                zero = Vector2::new_f32_f32((-6.0f32), (-4.0f32));
+            } else {
+                let mut num6: f32 = 6.0f32;
+                if (held_item_frame.width > 32i32) {
+                    num6 = 14.0f32;
+                }
+                if (held_item_frame.width >= 48i32) {
+                    num6 = 18.0f32;
+                }
+                if (held_item_frame.width >= 52i32) {
+                    num6 = 24.0f32;
+                }
+                if (held_item_frame.width >= 64i32) {
+                    num6 = 28.0f32;
+                }
+                if (held_item_frame.width >= 92i32) {
+                    num6 = 38.0f32;
+                }
+                if (((s_item.type_.get() == 2330i32) || (s_item.type_.get() == 2320i32)) || (s_item.type_.get() == 2341i32)) {
+                    num6 = (num6 + 4.0f32);
+                }
+                if (s_item.type_.get() == 671i32) {
+                    num6 = (num6 + 8.0f32);
+                }
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                        - ((((held_item_frame.width as f32) * 0.5f32) - num6) * (this.direction.get() as f32)));
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+                num6 = 10.0f32;
+                if (held_item_frame.height > 32i32) {
+                    num6 = 10.0f32;
+                }
+                if (held_item_frame.height > 52i32) {
+                    num6 = 12.0f32;
+                }
+                if (held_item_frame.height > 64i32) {
+                    num6 = 14.0f32;
+                }
+                if (((s_item.type_.get() == 2330i32) || (s_item.type_.get() == 2320i32)) || (s_item.type_.get() == 2341i32)) {
+                    num6 = (num6 + 4.0f32);
+                }
+                if (s_item.type_.get() == 671i32) {
+                    num6 = (num6 + 8.0f32);
+                }
+                {
+                    let v_ = &this.item_location;
+                    let w_ = ((this.position.get().y + num6) + mount_offset);
+                    let mut t_ = v_.get();
+                    t_.y = w_;
+                    v_.set(t_);
+                }
+                zero = Vector2::new_f32_f32(4.0f32, (-2.0f32));
+            }
+            if ((s_item.type_.get() > (-1i32)) && unsafe { g.item_id_sets.uses_better_melee_item_location.r() }.at((s_item.type_.get()) as usize).get()) {
+                this.item_location
+                    .set(Vector2::op_addition(this.item_location.get(), Vector2::op_multiply_vector2_vector2(zero, player::get_directions(g, this))));
+            }
+            this.item_rotation.set(
+                ((((((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32)) - 0.5f32) * ((-this.direction.get()) as f32)) * 3.5f32)
+                    - ((this.direction.get() as f32) * 0.3f32)),
+            );
+        }
+        if (this.grav_dir.get() == (-1.0f32)) {
+            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else if (s_item.use_style.get() == 7i32) {
+        this.item_rotation.set(
+            (((((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32)) * (this.direction.get() as f32)) * 2.0f32)
+                + ((-1.4f32) * (this.direction.get() as f32))),
+        );
+        if ((this.item_animation.get() as f64) < ((this.item_animation_max.get() as f64) * 0.5f64)) {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                    + (((((held_item_frame.width as f32) * 0.5f32) - 9.0f32) - ((this.item_rotation.get() * 12.0f32) * (this.direction.get() as f32)))
+                        * (this.direction.get() as f32)));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (((this.position.get().y + 38.0f32) + ((this.item_rotation.get() * (this.direction.get() as f32)) * 4.0f32)) + mount_offset);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        } else {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                    + (((((held_item_frame.width as f32) * 0.5f32) - 9.0f32) - ((this.item_rotation.get() * 16.0f32) * (this.direction.get() as f32)))
+                        * (this.direction.get() as f32)));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (((this.position.get().y + 38.0f32) + (this.item_rotation.get() * (this.direction.get() as f32))) + mount_offset);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+        if (this.grav_dir.get() == (-1.0f32)) {
+            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else if (s_item.use_style.get() == 9i32) {
+        let mut num7: f32 = ((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32));
+        let mut t: f32 = (1.0f32 - num7);
+        t = utils::get_lerp_value_f32_f32_f32_bool(g, 0.0f32, 0.7f32, t, true);
+        this.item_rotation.set((((t * ((-this.direction.get()) as f32)) * 2.0f32) + (0.7f32 * (this.direction.get() as f32))));
+        this.item_location.set(Vector2::op_addition(
+            player::get_mounted_center(g, this),
+            Vector2::new_f32_f32(
+                (((this.direction.get() * 10i32) as f32) * ((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32))),
+                0.0f32,
+            ),
+        ));
+        let mut num8: f32 = 8.0f32;
+        let mut num9: f32 = 7.0f32;
+        let mut num10: f32 = 1.2566371f32;
+        let mut num11: f32 = (((0.0f32 - num10) * 0.5f32) + ((1.0f32 - t) * num10));
+        num11 = (num11 + 0.31415927f32);
+        let mut vector: Vector2 = Vector2::op_addition(
+            Vector2::op_addition(player::entity_get_center(g, this), Vector2::new_f32_f32(((this.direction.get() as f32) * num8), 0.0f32)),
+            Vector2::op_multiply_vector2_vector2(
+                Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, num11), num9),
+                Vector2::new_f32_f32((this.direction.get() as f32), 1.0f32),
+            ),
+        );
+        this.item_location.set(vector);
+        let mut num12: f32 = (num11 - 1.5707964f32);
+        if (this.direction.get() == (-1i32)) {
+            num12 = (0.0f32 - num12);
+        }
+        player::set_composite_arm_front(g, this, true, 0i32, num12);
+        this.item_location.set(player::get_front_hand_position(g, this, 0i32, num12));
+        this.item_location.set(Vector2::op_subtraction(this.item_location.get(), player::get_mounted_center(g, this)));
+        this.item_location.set(Vector2::op_multiply_vector2_f32(this.item_location.get(), math_helper::lerp(1.5f32, 1.2f32, t)));
+        this.item_location.set(Vector2::op_addition(this.item_location.get(), player::get_mounted_center(g, this)));
+        {
+            let v_ = &this.item_location;
+            let n_ = (v_.get().x + ((this.direction.get() as f32) * math_helper::lerp(8.0f32, 2.0f32, t)));
+            let mut t_ = v_.get();
+            t_.x = n_;
+            v_.set(t_);
+        }
+        if (this.grav_dir.get() == (-1.0f32)) {
+            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else if (s_item.use_style.get() == 6i32) {
+        let mut num13: f32 = (1.0f32 - ((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32)));
+        num13 = (num13 * 6.0f32);
+        if (num13 > 1.0f32) {
+            num13 = 1.0f32;
+        }
+        this.item_rotation.set(((((1.0f32 - num13) * (this.direction.get() as f32)) * 2.0f32) - (1.4f32 * (this.direction.get() as f32))));
+        if (num13 >= 0.5f32) {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                    + (((((held_item_frame.width as f32) * 0.5f32) - 9.0f32) - ((this.item_rotation.get() * 12.0f32) * (this.direction.get() as f32)))
+                        * (this.direction.get() as f32)));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (((this.position.get().y + 38.0f32) + ((this.item_rotation.get() * (this.direction.get() as f32)) * 4.0f32)) + mount_offset);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        } else {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                    + (((((held_item_frame.width as f32) * 0.5f32) - 9.0f32) - ((this.item_rotation.get() * 16.0f32) * (this.direction.get() as f32)))
+                        * (this.direction.get() as f32)));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (((this.position.get().y + 38.0f32) + (this.item_rotation.get() * (this.direction.get() as f32))) + mount_offset);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+        if (this.grav_dir.get() == (-1.0f32)) {
+            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else if (s_item.use_style.get() == 2i32) {
+        this.item_location.set(Vector2::op_addition(
+            player::get_mounted_center(g, this),
+            utils::rotated_by_vector2_f64_vector2(
+                g,
+                Vector2::new_f32_f32(((10i32 * this.direction.get()) as f32), (-10.0f32)),
+                ((this.item_rotation.get() + (0.7853982f32 * (this.direction.get() as f32))) as f64),
+                Default::default(),
+            ),
+        ));
+        let mut num14: f32 = (1.0f32 - ((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32)));
+        let mut composite_arm_stretch_amount: i32 = 0i32;
+        if ((num14 > 0.25f32) && (num14 <= 0.5f32)) {
+            composite_arm_stretch_amount = 3i32;
+        }
+        if ((num14 > 0.5f32) && (num14 <= 0.75f32)) {
+            composite_arm_stretch_amount = 2i32;
+        }
+        if ((num14 > 0.75f32) && (num14 <= 1.0f32)) {
+            composite_arm_stretch_amount = 1i32;
+        }
+        player::set_composite_arm_front(g, this, true, composite_arm_stretch_amount, ((-1.5707964f32) * (this.direction.get() as f32)));
+        player::set_composite_arm_back(g, this, true, composite_arm_stretch_amount, ((-1.5707964f32) * (this.direction.get() as f32)));
+        let mut num15: i32 = 8i32;
+        match composite_arm_stretch_amount {
+            0i32 => {
+                num15 = 8i32;
+            }
+            3i32 => {
+                num15 = 6i32;
+            }
+            2i32 => {
+                num15 = 4i32;
+            }
+            1i32 => {
+                num15 = 2i32;
+            }
+            _ => {}
+        }
+        this.item_location.set(Vector2::op_addition(
+            player::get_mounted_center(g, this),
+            Vector2::new_f32_f32(
+                ((((num15 + 10i32) - (held_item_frame.width / 2i32)) * this.direction.get()) as f32),
+                (((held_item_frame.height / 2i32) - 4i32) as f32),
+            ),
+        ));
+        if (this.grav_dir.get() == (-1.0f32)) {
+            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else if (s_item.use_style.get() == 11i32) {
+        let mut num16: f32 = (1.0f32 - ((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32)));
+        num16 = (num16 * 2.0f32);
+        let mut composite_arm_stretch_amount2: i32 = 0i32;
+        if ((num16 > 0.25f32) && (num16 <= 0.5f32)) {
+            composite_arm_stretch_amount2 = 3i32;
+        }
+        if ((num16 > 0.5f32) && (num16 <= 0.75f32)) {
+            composite_arm_stretch_amount2 = 2i32;
+        }
+        if ((num16 > 0.75f32) && (num16 <= 1.25f32)) {
+            composite_arm_stretch_amount2 = 1i32;
+        }
+        if ((num16 > 1.25f32) && (num16 <= 1.5f32)) {
+            composite_arm_stretch_amount2 = 2i32;
+        }
+        if ((num16 > 1.5f32) && (num16 <= 1.75f32)) {
+            composite_arm_stretch_amount2 = 3i32;
+        }
+        if ((num16 > 1.75f32) && (num16 <= 2.0f32)) {
+            composite_arm_stretch_amount2 = 0i32;
+        }
+        player::set_composite_arm_front(g, this, true, composite_arm_stretch_amount2, ((-0.7853982f32) * (this.direction.get() as f32)));
+        player::set_composite_arm_back(g, this, true, 0i32, (-0.19634955f32));
+        let mut num17: i32 = 8i32;
+        match composite_arm_stretch_amount2 {
+            0i32 => {
+                num17 = 8i32;
+            }
+            3i32 => {
+                num17 = 6i32;
+            }
+            2i32 => {
+                num17 = 4i32;
+            }
+            1i32 => {
+                num17 = 2i32;
+            }
+            _ => {}
+        }
+        this.item_location.set(Vector2::op_addition(
+            player::get_mounted_center(g, this),
+            Vector2::new_f32_f32(
+                ((((num17 + 22i32) - (held_item_frame.width / 2i32)) * this.direction.get()) as f32),
+                (((held_item_frame.height / 2i32) - 8i32) as f32),
+            ),
+        ));
+        if (this.grav_dir.get() == (-1.0f32)) {
+            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else if (s_item.use_style.get() == 3i32) {
+        if ((this.item_animation.get() as f64) > ((this.item_animation_max.get() as f64) * 0.666f64)) {
+            {
+                let v_ = &this.item_location;
+                let w_ = (-1000.0f32);
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (-1000.0f32);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            this.item_rotation.set(((-1.3f32) * (this.direction.get() as f32)));
+        } else {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                    + ((((held_item_frame.width as f32) * 0.5f32) - 4.0f32) * (this.direction.get() as f32)));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + 24.0f32) + mount_offset);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            let mut num18: f32 = (((((((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32)) * (held_item_frame.width as f32))
+                * (this.direction.get() as f32))
+                * player::get_adjusted_item_scale(g, this, s_item.clone()))
+                * 1.2f32)
+                - ((10i32 * this.direction.get()) as f32));
+            if ((num18 > (-4.0f32)) && (this.direction.get() == (-1i32))) {
+                num18 = (-8.0f32);
+            }
+            if ((num18 < 4.0f32) && (this.direction.get() == 1i32)) {
+                num18 = 8.0f32;
+            }
+            {
+                let v_ = &this.item_location;
+                let n_ = (v_.get().x - num18);
+                let mut t_ = v_.get();
+                t_.x = n_;
+                v_.set(t_);
+            }
+            this.item_rotation.set((0.8f32 * (this.direction.get() as f32)));
+            if ((s_item.type_.get() == 946i32) || (s_item.type_.get() == 4707i32)) {
+                {
+                    let v_ = &this.item_location;
+                    let n_ = (v_.get().x - ((6i32 * this.direction.get()) as f32));
+                    let mut t_ = v_.get();
+                    t_.x = n_;
+                    v_.set(t_);
+                }
+            }
+        }
+        if (this.grav_dir.get() == (-1.0f32)) {
+            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else if (s_item.use_style.get() == 4i32) {
+        let mut num19: i32 = 0i32;
+        let mut num20: i32 = 0i32;
+        if (s_item.type_.get() == 3601i32) {
+            num19 = 10i32;
+        }
+        if (s_item.type_.get() == 5114i32) {
+            num19 = 10i32;
+            num20 = (-2i32);
+        }
+        if (s_item.type_.get() == 5120i32) {
+            num19 = 10i32;
+        }
+        this.item_rotation.set(0.0f32);
+        {
+            let v_ = &this.item_location;
+            let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32))
+                + (((((((held_item_frame.width as f32) * 0.5f32) - 9.0f32) - ((this.item_rotation.get() * 14.0f32) * (this.direction.get() as f32)))
+                    - 4.0f32)
+                    - (num19 as f32))
+                    * (this.direction.get() as f32)));
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.item_location;
+            let w_ = ((((this.position.get().y + ((held_item_frame.height as f32) * 0.5f32)) + 4.0f32) + mount_offset) + (num20 as f32));
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        if (this.grav_dir.get() == (-1.0f32)) {
+            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else if (s_item.use_style.get() == 5i32) {
+        if (s_item.type_.get() == 3779i32) {
+            this.item_rotation.set(0.0f32);
+            {
+                let v_ = &this.item_location;
+                let w_ = (player::entity_get_center(g, this).x + ((6i32 * this.direction.get()) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (player::get_mounted_center(g, this).y + 6.0f32);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        } else if (s_item.type_.get() == 4262i32) {
+            this.item_rotation.set(0.0f32);
+            {
+                let v_ = &this.item_location;
+                let w_ = (player::entity_get_center(g, this).x + ((this.direction.get() * (-6i32)) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (player::get_mounted_center(g, this).y - 6.0f32);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            let mut flag: bool = true;
+            if ((mount::get_active2(g, &this.mount.get()) && (mount::get_type_2(g, &this.mount.get()) >= 0i32))
+                && g.mount_id_sets.dont_hold_items.get().at((mount::get_type_2(g, &this.mount.get())) as usize).get())
+            {
+                flag = false;
+            }
+            if (flag && (g.rand().next_i32(20i32) == 0i32)) {
+                let mut num21: i32 = g.rand().next_i32_i32(570i32, 573i32);
+                let mut vector2: Vector2 = Vector2::new_f32_f32(
+                    ((player::entity_get_center(g, this).x + ((this.direction.get() * 30i32) as f32)) - 6.0f32),
+                    (this.item_location.get().y - 30.0f32),
+                );
+                let mut vector3: Vector2 =
+                    Vector2::new_f32_f32(((main::get_wind_for_visuals(g) * 2.0f32) + ((this.direction.get() as f32) * 0.3f32)), (-0.5f32));
+                vector3.x = (vector3.x * (1.0f32 + ((g.rand().next_i32_i32((-50i32), 51i32) as f32) * 0.01f32)));
+                vector3.y = (vector3.y * (1.0f32 + ((g.rand().next_i32_i32((-50i32), 51i32) as f32) * 0.01f32)));
+                if (num21 == 572i32) {
+                    vector2.x = (vector2.x - 8.0f32);
+                }
+                if (num21 == 571i32) {
+                    vector2.x = (vector2.x - 4.0f32);
+                }
+                crate::effects::new_gore(g, gore::new_gore, vector2, vector3, num21, 0.8f32);
+            }
+        } else if unsafe { g.item.staff.r() }.at((s_item.type_.get()) as usize).get() {
+            let mut num22: f32 = 6.0f32;
+            if (s_item.type_.get() == 3476i32) {
+                num22 = 14.0f32;
+            }
+            this.item_location.set(player::get_mounted_center(g, this));
+            this.item_location.set(Vector2::op_addition(
+                this.item_location.get(),
+                utils::floor(
+                    g,
+                    Vector2::op_multiply_vector2_f32(
+                        Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, this.item_rotation.get()), num22),
+                        (this.direction.get() as f32),
+                    ),
+                ),
+            ));
+        } else {
+            {
+                let v_ = &this.item_location;
+                let w_ = ((this.position.get().x + ((this.width.get() as f32) * 0.5f32)) - ((this.direction.get() * 2i32) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (player::get_mounted_center(g, this).y - ((held_item_frame.height as f32) * 0.5f32));
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+        if (this.is_display_doll_or_inanimate.get() || (s_item.type_.get() != 5065i32)) {
+            return;
+        }
+        let _ = this.item_rotation.get();
+        let mut vector4: Vector2 = Vector2::op_addition(
+            this.item_location.get(),
+            Vector2::op_multiply_vector2_f32(
+                Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, this.item_rotation.get()), 38.0f32),
+                (this.direction.get() as f32),
+            ),
+        );
+        let mut vector5: Vector2 = Vector2::op_multiply_vector2_f32(
+            Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, this.item_rotation.get()), 5.0f32),
+            (this.direction.get() as f32),
+        );
+        if ((this.item_animation.get() % 2i32) == 0i32) {
+            let mut new_color: Color = main::hsl_to_rgb_f32_f32_f32_u8(g, 0.92f32, 1.0f32, 0.5f32, 255u8);
+            let mut num23: i32 = crate::effects::new_dust(g, dust::new_dust, vector4, 0i32, 0i32, 267i32, 0.0f32, 0.0f32, 0i32, new_color, 1.0f32);
+            unsafe { g.main.dust.r() }.at((num23) as usize).get().position.set(Vector2::op_addition(
+                Vector2::op_subtraction(vector4, this.velocity.get()),
+                utils::next_vector2_circular(g, g.rand().clone(), 10.0f32, 10.0f32),
+            ));
+            unsafe { g.main.dust.r() }.at((num23) as usize).get().no_gravity.set(true);
+            unsafe { g.main.dust.r() }.at((num23) as usize).get().scale.set(0.3f32);
+            unsafe { g.main.dust.r() }.at((num23) as usize).get().fade_in.set((utils::next_float_unified_random(g, g.rand().clone()) * 1.2f32));
+            unsafe { g.main.dust.r() }
+                .at((num23) as usize)
+                .get()
+                .velocity
+                .set(Vector2::op_addition(utils::next_vector2_circular(g, g.rand().clone(), 1.0f32, 1.0f32), this.velocity.get()));
+            if (num23 != 6000i32) {
+                let mut dust: Ref<dust::Object> = dust::clone_dust_i32(g, num23);
+                dust.scale.set((dust.scale.get() / 2.0f32));
+                dust.fade_in.set((dust.fade_in.get() * 0.85f32));
+                dust.color.set(Color::new_i32_i32_i32_i32(255i32, 255i32, 255i32, 255i32));
+            }
+        }
+        if ((this.item_animation.get() % 4i32) == 0i32) {
+            crate::effects::particles(
+                g,
+                true,
+                8u8,
+                {
+                    let mut o_ = particle_orchestra_settings::Struct::default();
+                    o_.position_in_world = vector4;
+                    o_.movement_vector = Vector2::op_addition(
+                        Vector2::op_addition(
+                            Vector2::op_multiply_vector2_f32(vector5, 0.1f32),
+                            utils::next_vector2_circular(g, g.rand().clone(), 2.0f32, 2.0f32),
+                        ),
+                        this.velocity.get(),
+                    );
+                    o_
+                },
+                Some(this.who_am_i.get()),
+            );
+        }
+    } else if (s_item.use_style.get() == 13i32) {
+        let mut use_animation: i32 = this.item_animation_max.get();
+        if (this.item_time_max.get() != 0i32) {
+            use_animation = this.item_time_max.get();
+        }
+        if (use_animation == 0i32) {
+            use_animation = s_item.use_animation.get();
+        }
+        let mut num24: f32 = (1.0f32 - (((this.item_animation.get() % use_animation) as f32) / (use_animation as f32)));
+        let mut stretch: i32 = 2i32;
+        if ((num24 > 0.33f32) && (num24 <= 0.66f32)) {
+            stretch = 3i32;
+        }
+        if ((num24 > 0.66f32) && (num24 <= 1.0f32)) {
+            stretch = 0i32;
+        }
+        let mut rotation: f32 = ((this.item_rotation.get() * player::get_directions(g, this).y) - (1.5707964f32 * (this.direction.get() as f32)));
+        player::set_composite_arm_front(g, this, true, stretch, rotation);
+    } else if (s_item.use_style.get() == 8i32) {
+        if ((this.item_animation.get() >= (s_item.use_animation.get() - 1i32)) && (this.item_animation.get() <= s_item.use_animation.get())) {
+            let mut num25: f32 = (utils::to_rotation_vector2_(g, Vector2::new_f32_f32(((10i32 * this.direction.get()) as f32), 10.0f32)) + 0.7853982f32);
+            this.item_rotation.set(num25);
+            if (this.direction.get() == (-1i32)) {
+                this.item_rotation.set((this.item_rotation.get() + 1.5707964f32));
+            }
+            let _ = ((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32));
+            let mut stretch2: i32 = 0i32;
+            let mut stretch3: i32 = 3i32;
+            let mut num26: f32 = (-0.31415927f32);
+            if (this.direction.get() == (-1i32)) {
+                num26 = (num26 * (-1.0f32));
+            }
+            let mut num27: f32 = ((this.item_rotation.get() - 0.7853982f32) + 3.1415927f32);
+            if (this.direction.get() == 1i32) {
+                num27 = (num27 + 1.5707964f32);
+            }
+            let mut rotation2: f32 = (num27 + num26);
+            let mut rotation3: f32 = (num27 - num26);
+            let mut vector6: Vector2 = Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, (num27 + 1.5707964f32)), (-2.0f32));
+            this.item_location.set(utils::floor(g, Vector2::op_addition(player::get_mounted_center(g, this), vector6)));
+            player::set_composite_arm_front(g, this, true, stretch2, rotation2);
+            player::set_composite_arm_back(g, this, true, stretch3, rotation3);
+        } else if (this.item_animation.get() > s_item.use_animation.get()) {
+            let mut num28: f32 = (0.0f32
+                - utils::get_lerp_value_f32_f32_f32_bool(
+                    g,
+                    (this.item_animation_max.get() as f32),
+                    ((this.item_animation_max.get() * 5i32) as f32),
+                    (this.item_animation.get() as f32),
+                    true,
+                ));
+            let mut stretch4: i32 = 0i32;
+            let mut stretch5: i32 = 3i32;
+            let mut num29: f32 = (-0.31415927f32);
+            num29 = (num29 * (0.0f32 - num28));
+            this.item_rotation
+                .set((((1.5707964f32 * ((-this.direction.get()) as f32)) + 3.1415927f32) + ((3.1415927f32 * num28) * ((-this.direction.get()) as f32))));
+            let mut num30: f32 = ((-0.62831855f32) * (this.direction.get() as f32));
+            if (this.direction.get() < 1i32) {
+                num29 = (num29 * (-1.0f32));
+            }
+            let mut rotation4: f32 = (num30 + num29);
+            let mut rotation5: f32 = (num30 - num29);
+            let mut vector7: Vector2 = Vector2::new_f32_f32(((10i32 * this.direction.get()) as f32), (num28 * (-6.0f32)));
+            this.item_location.set(utils::floor(g, Vector2::op_addition(player::get_mounted_center(g, this), vector7)));
+            player::set_composite_arm_front(g, this, true, stretch4, rotation4);
+            player::set_composite_arm_back(g, this, true, stretch5, rotation5);
+        } else {
+            let mut num31: f32 = (1.0f32 - ((this.item_animation.get() as f32) / (this.item_animation_max.get() as f32)));
+            let mut stretch6: i32 = 0i32;
+            let mut stretch7: i32 = 3i32;
+            if (num31 > 0.6f32) {
+                stretch7 = 2i32;
+            }
+            let mut num32: f32 = (-0.31415927f32);
+            if (this.direction.get() == (-1i32)) {
+                num32 = (num32 * (-1.0f32));
+            }
+            num32 = (num32 * (1.0f32 - (num31 * 2.2f32)));
+            this.item_rotation.set((((((num31 * 3.1415927f32) * 1.6f32) + (-1.5707964f32)) * ((-this.direction.get()) as f32)) + 3.1415927f32));
+            let mut num33: f32 =
+                (((((((num31 * 3.1415927f32) * 0.6f32) + 1.2566371f32) * ((-this.direction.get()) as f32)) + 3.1415927f32) - 0.7853982f32) + 3.1415927f32);
+            if (this.direction.get() == 1i32) {
+                num33 = (num33 + 1.5707964f32);
+            }
+            let mut rotation6: f32 = (num33 + num32);
+            let mut rotation7: f32 = (num33 - num32);
+            let mut vector8: Vector2 = Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, (num33 + 1.5707964f32)), ((-5.0f32) * (1.0f32 - num31)));
+            this.item_location.set(utils::floor(g, Vector2::op_addition(player::get_mounted_center(g, this), vector8)));
+            player::set_composite_arm_front(g, this, true, stretch6, rotation6);
+            player::set_composite_arm_back(g, this, true, stretch7, rotation7);
+        }
+        player::flip_item_location_and_rotation_for_gravity(g, this);
+    } else if (s_item.use_style.get() == 12i32) {
+        this.item_rotation.set(0.0f32);
+        {
+            let v_ = &this.item_location;
+            let w_ = (player::get_mounted_center(g, this).x - ((8i32 * this.direction.get()) as f32));
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.item_location;
+            let w_ = ((this.position.get().y + 40.0f32) + mount_offset);
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        let mut vector9: Vector2 = unsafe { g.main.offsets_player_headgear.r() }.at((this.body_frame.get().y / 56i32) as usize).get();
+        this.item_location.set(Vector2::op_addition(this.item_location.get(), vector9));
+        let mut num34: f32 = (this.item_animation_max.get() as f32);
+        if (num34 == 0.0f32) {
+            num34 = (s_item.use_animation.get() as f32);
+        }
+        let mut num35: f32 = (1.0f32 - ((this.item_animation.get() as f32) / num34));
+        num35 = (num35 * 2.0f32);
+        let mut num36: f32 = ((math::cos(((num35 * 3.1415927f32) as f64)) as f32) * 0.2f32);
+        let mut composite_arm_stretch_amount3: i32 = 0i32;
+        if ((num35 > 0.25f32) && (num35 <= 0.5f32)) {
+            composite_arm_stretch_amount3 = 3i32;
+        }
+        if ((num35 > 0.5f32) && (num35 <= 0.75f32)) {
+            composite_arm_stretch_amount3 = 2i32;
+        }
+        if ((num35 > 0.75f32) && (num35 <= 1.25f32)) {
+            composite_arm_stretch_amount3 = 1i32;
+        }
+        if ((num35 > 1.25f32) && (num35 <= 1.5f32)) {
+            composite_arm_stretch_amount3 = 2i32;
+        }
+        if ((num35 > 1.5f32) && (num35 <= 1.75f32)) {
+            composite_arm_stretch_amount3 = 3i32;
+        }
+        if ((num35 > 1.75f32) && (num35 <= 2.0f32)) {
+            composite_arm_stretch_amount3 = 0i32;
+        }
+        player::set_composite_arm_front(g, this, true, composite_arm_stretch_amount3, (((-0.7853982f32) + num36) * (this.direction.get() as f32)));
+        let mut stretch8: i32 = 2i32;
+        player::set_composite_arm_back(g, this, true, stretch8, (((-0.7853982f32) - (num36 * 0.5f32)) * (this.direction.get() as f32)));
+        player::flip_item_location_and_rotation_for_gravity(g, this);
+        if ((this.is_display_doll_or_inanimate.get() || (s_item.type_.get() != 4715i32)) || (composite_arm_stretch_amount3 != 3i32)) {
+            return;
+        }
+        let mut vector10: Vector2 = Vector2::op_addition(
+            this.item_location.get(),
+            Vector2::op_multiply_vector2_f32(
+                Vector2::op_multiply_vector2_vector2(
+                    Vector2::new_f32_f32((held_item_frame.width as f32), ((-held_item_frame.height) as f32)),
+                    Vector2::new_f32_f32((this.direction.get() as f32), this.grav_dir.get()),
+                ),
+                0.3f32,
+            ),
+        );
+        let mut dust2: Ref<dust::Object> = dust::new_dust_perfect(
+            g,
+            vector10,
+            228i32,
+            Some(utils::next_vector2_circular_edge(g, g.rand().clone(), 1.0f32, 1.0f32)),
+            0i32,
+            Default::default(),
+            1.0f32,
+        );
+        dust2.no_gravity.set(true);
+        dust2.no_light.set(true);
+        dust2.velocity.set(Vector2::op_multiply_vector2_f32(dust2.velocity.get(), 2.0f32));
+        let mut num37: f32 = 0.5f32;
+        {
+            let mut num38: f32 = 0.0f32;
+            while (num38 < 1.0f32) {
+                if (g.rand().next_i32(3i32) == 0i32) {
+                    let mut dust3: Ref<dust::Object> = dust::new_dust_perfect(
+                        g,
+                        vector10,
+                        278i32,
+                        Some(Vector2::op_multiply_vector2_f32(
+                            utils::rotated_by_vector2_f64_vector2(
+                                g,
+                                Vector2::unit_y(),
+                                (((((num38 * 6.2831855f32) + (utils::next_float_unified_random(g, g.rand().clone()) * num37)) - (num37 * 0.5f32))
+                                    + 1.5707964f32) as f64),
+                                Default::default(),
+                            ),
+                            (2.0f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 1.0f32)),
+                        )),
+                        150i32,
+                        Color::lerp(Color::white(), Color::hot_pink(), ((utils::next_float_unified_random(g, g.rand().clone()) * 0.5f32) + 0.5f32)),
+                        0.45f32,
+                    );
+                    dust3.no_gravity.set(true);
+                    dust3.velocity.set(Vector2::op_multiply_vector2_f32(dust3.velocity.get(), 0.5f32));
+                    dust3.custom_data.set(Any::Entity(Entity::from(this.clone())));
+                    dust3.position.set(Vector2::op_addition(dust3.position.get(), Vector2::op_multiply_vector2_f32(dust3.velocity.get(), 6.0f32)));
+                }
+                num38 = (num38 + 0.5f32);
+            }
+        }
+        {
+            let mut num39: f32 = 0.0f32;
+            while (num39 < 1.0f32) {
+                if (g.rand().next_i32(3i32) == 0i32) {
+                    let mut dust4: Ref<dust::Object> = dust::new_dust_perfect(
+                        g,
+                        vector10,
+                        278i32,
+                        Some(Vector2::op_multiply_vector2_f32(
+                            utils::rotated_by_vector2_f64_vector2(
+                                g,
+                                Vector2::unit_y(),
+                                (((((num39 * 6.2831855f32) + (utils::next_float_unified_random(g, g.rand().clone()) * num37)) - (num37 * 0.5f32))
+                                    + 1.5707964f32) as f64),
+                                Default::default(),
+                            ),
+                            (0.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 1.0f32)),
+                        )),
+                        150i32,
+                        Color::lerp(Color::white(), Color::gold(), ((utils::next_float_unified_random(g, g.rand().clone()) * 0.5f32) + 0.5f32)),
+                        0.45f32,
+                    );
+                    dust4.no_gravity.set(true);
+                    dust4.velocity.set(Vector2::op_multiply_vector2_f32(dust4.velocity.get(), 0.5f32));
+                    dust4.custom_data.set(Any::Entity(Entity::from(this.clone())));
+                    dust4.position.set(Vector2::op_addition(dust4.position.get(), Vector2::op_multiply_vector2_f32(dust4.velocity.get(), 6.0f32)));
+                }
+                num39 = (num39 + 0.5f32);
+            }
+        }
+    } else if (s_item.use_style.get() == 14i32) {
+        if !g.main.ded_serv.get() {
+            this.item_rotation.set(0.0f32);
+            {
+                let v_ = &this.item_location;
+                let w_ = (player::entity_get_center(g, this).x + ((6i32 * this.direction.get()) as f32));
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let w_ = (((this.position.get().y + 40.0f32) + mount_offset) - 8.0f32);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            let mut vector11: Vector2 = unsafe { g.main.offsets_player_headgear.r() }.at((this.body_frame.get().y / 56i32) as usize).get();
+            this.item_location.set(Vector2::op_addition(this.item_location.get(), vector11));
+            let mut stretch9: i32 = 0i32;
+            player::set_composite_arm_back(g, this, true, stretch9, ((-2.3561945f32) * (this.direction.get() as f32)));
+            player::flip_item_location_and_rotation_for_gravity(g, this);
+        }
+    } else if (s_item.use_style.get() == 15i32) {
+        this.item_rotation.set(0.0f32);
+        {
+            let v_ = &this.item_location;
+            let w_ = (player::entity_get_center(g, this).x + ((6i32 * this.direction.get()) as f32));
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.item_location;
+            let w_ = (((this.position.get().y + 30.0f32) + mount_offset) - 2.0f32);
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        let mut vector12: Vector2 = unsafe { g.main.offsets_player_headgear.r() }.at((this.body_frame.get().y / 56i32) as usize).get();
+        this.item_location.set(Vector2::op_addition(this.item_location.get(), vector12));
+        if (s_item.type_.get() == 6154i32) {
+            {
+                let v_ = &this.item_location;
+                let n_ = (v_.get().x + ((this.direction.get() * (-4i32)) as f32));
+                let mut t_ = v_.get();
+                t_.x = n_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.item_location;
+                let n_ = (v_.get().y + 4.0f32);
+                let mut t_ = v_.get();
+                t_.y = n_;
+                v_.set(t_);
+            }
+        }
+        player::set_composite_arm_back(g, this, true, 3i32, ((-1.2566371f32) * (this.direction.get() as f32)));
+        player::set_composite_arm_front(g, this, true, 0i32, ((-1.2566371f32) * (this.direction.get() as f32)));
+        player::flip_item_location_and_rotation_for_gravity(g, this);
+    } else if (s_item.use_style.get() == 16i32) {
+        let mut flag2: bool = this.pulley.get();
+        this.pulley.set(false);
+        player::item_check_apply_hold_style(g, this, mount_offset, s_item.clone(), held_item_frame);
+        this.pulley.set(flag2);
     }
 }
 
@@ -21507,7 +23012,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             r = (r * num);
             g_ = (g_ * num);
             b = (b * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos2, r, g_, b);
         } else {
             if (flag && (g.rand().next_i32(max_value) == 0i32)) {
                 let mut num6: i32 = crate::effects::new_dust(
@@ -21570,7 +23075,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             r = (r * num);
             g_ = (g_ * num);
             b = (b * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos3, r, g_, b);
         }
     }
     if ((((s_item.type_.get() == 105i32) || (s_item.type_.get() == 713i32)) && !this.wet.get()) && !this.pulley.get()) {
@@ -21629,7 +23134,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r_v2: f32 = (1.0f32 * num);
             let mut g_v2: f32 = (0.95f32 * num);
             let mut b_v2: f32 = (0.8f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos4, r_v2, g_v2, b_v2);
         } else {
             if (flag && (g.rand().next_i32(max_value2) == 0i32)) {
                 let mut num8: i32 = crate::effects::new_dust(
@@ -21681,7 +23186,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r2: f32 = (1.0f32 * num);
             let mut g2: f32 = (0.95f32 * num);
             let mut b2: f32 = (0.8f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos5, r2, g2, b2);
         }
     } else if ((s_item.type_.get() == 148i32) && !this.pulley.get()) {
         let mut max_value3: i32 = 10i32;
@@ -21739,7 +23244,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r3: f32 = 0.0f32;
             let mut g3: f32 = (0.5f32 * num);
             let mut b3: f32 = (1.0f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos6, r3, g3, b3);
         } else {
             if (flag && (g.rand().next_i32(max_value3) == 0i32)) {
                 let mut num10: i32 = crate::effects::new_dust(
@@ -21791,7 +23296,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r4: f32 = 0.0f32;
             let mut g4: f32 = (0.5f32 * num);
             let mut b4: f32 = (1.0f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos7, r4, g4, b4);
         }
     } else if (((s_item.type_.get() == 3117i32) && !this.wet.get()) && !this.pulley.get()) {
         {
@@ -21856,7 +23361,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r5: f32 = (0.9f32 * num);
             let mut g5: f32 = (0.1f32 * num);
             let mut b5: f32 = (0.75f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, vector, r5, g5, b5);
         } else {
             if (flag && (g.rand().next_i32(max_value4) == 0i32)) {
                 let mut num12: i32 = crate::effects::new_dust(
@@ -21908,16 +23413,42 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r6: f32 = (0.9f32 * num);
             let mut g6: f32 = (0.1f32 * num);
             let mut b6: f32 = (0.75f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, vector2, r6, g6, b6);
         }
     } else if (((s_item.type_.get() == 5322i32) && !this.wet.get()) && !this.pulley.get()) {
         let mut r7: f32 = (0.2f32 * num);
         let mut g7: f32 = (0.3f32 * num);
         let mut b7: f32 = (0.32f32 * num);
         if (this.direction.get() == (-1i32)) {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(
+                g,
+                player::rotated_relative_point(
+                    g,
+                    this,
+                    Vector2::new_f32_f32(((this.item_location.get().x - 16.0f32) + this.velocity.get().x), (this.item_location.get().y - 14.0f32)),
+                    false,
+                    true,
+                    0i32,
+                ),
+                r7,
+                g7,
+                b7,
+            );
         } else {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(
+                g,
+                player::rotated_relative_point(
+                    g,
+                    this,
+                    Vector2::new_f32_f32(((this.item_location.get().x + 6.0f32) + this.velocity.get().x), (this.item_location.get().y - 14.0f32)),
+                    false,
+                    true,
+                    0i32,
+                ),
+                r7,
+                g7,
+                b7,
+            );
         }
     }
     if ((s_item.type_.get() == 282i32) && !this.pulley.get()) {
@@ -21930,7 +23461,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r8: f32 = (0.7f32 * num);
             let mut g8: f32 = (1.0f32 * num);
             let mut b8: f32 = (0.8f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos8, r8, g8, b8);
         } else {
             let mut pos9: Vector2 = Vector2::op_addition(
                 Vector2::new_f32_f32(((this.item_location.get().x + 6.0f32) + this.velocity.get().x), (this.item_location.get().y - 14.0f32)),
@@ -21940,7 +23471,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r9: f32 = (0.7f32 * num);
             let mut g9: f32 = (1.0f32 * num);
             let mut b9: f32 = (0.8f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos9, r9, g9, b9);
         }
     }
     if ((s_item.type_.get() == 3002i32) && !this.pulley.get()) {
@@ -21953,14 +23484,14 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
                 pos,
             );
             pos10 = player::rotated_relative_point(g, this, pos10, false, true, 0i32);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos10, r10, g10, b10);
         } else {
             let mut pos11: Vector2 = Vector2::op_addition(
                 Vector2::new_f32_f32(((this.item_location.get().x + 6.0f32) + this.velocity.get().x), (this.item_location.get().y - 14.0f32)),
                 pos,
             );
             pos11 = player::rotated_relative_point(g, this, pos11, false, true, 0i32);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos11, r10, g10, b10);
         }
         this.spelunker_timer.set(this.spelunker_timer.get() + 1);
         if ((this.spelunker_timer.get() as i32) >= 10i32) {
@@ -21978,7 +23509,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r11: f32 = (0.7f32 * num);
             let mut g11: f32 = (0.8f32 * num);
             let mut b11: f32 = (1.0f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos12, r11, g11, b11);
         } else {
             let mut pos13: Vector2 = Vector2::op_addition(
                 Vector2::new_f32_f32(((this.item_location.get().x + 6.0f32) + this.velocity.get().x), (this.item_location.get().y - 14.0f32)),
@@ -21988,7 +23519,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r12: f32 = (0.7f32 * num);
             let mut g12: f32 = (0.8f32 * num);
             let mut b12: f32 = (1.0f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos13, r12, g12, b12);
         }
     }
     if ((s_item.type_.get() == 3112i32) && !this.pulley.get()) {
@@ -22001,7 +23532,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r13: f32 = (1.0f32 * num);
             let mut g13: f32 = (0.6f32 * num);
             let mut b13: f32 = (0.85f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos14, r13, g13, b13);
         } else {
             let mut pos15: Vector2 = Vector2::op_addition(
                 Vector2::new_f32_f32(((this.item_location.get().x + 6.0f32) + this.velocity.get().x), (this.item_location.get().y - 14.0f32)),
@@ -22011,7 +23542,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut r14: f32 = (1.0f32 * num);
             let mut g14: f32 = (0.6f32 * num);
             let mut b14: f32 = (0.85f32 * num);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos15, r14, g14, b14);
         }
     }
     if ((s_item.type_.get() == 4776i32) && !this.pulley.get()) {
@@ -22040,7 +23571,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
             4.5f32,
             Fun::Method("delegate_methods::spread_light_open_stop_for_solids", Rc::new(delegate_methods::spread_light_open_stop_for_solids)),
         );
-        ();
+        lighting::add_light_vector2_vector3(g, pos16, rgb);
     }
     if ((s_item.type_.get() == 5643i32) && !this.pulley.get()) {
         let mut r15: f32 = (((g.main.disco_r.get() as f32) / 255.0f32) * num);
@@ -22052,14 +23583,14 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
                 pos,
             );
             pos17 = player::rotated_relative_point(g, this, pos17, false, true, 0i32);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos17, r15, g15, b15);
         } else {
             let mut pos18: Vector2 = Vector2::op_addition(
                 Vector2::new_f32_f32(((this.item_location.get().x + 6.0f32) + this.velocity.get().x), (this.item_location.get().y - 14.0f32)),
                 pos,
             );
             pos18 = player::rotated_relative_point(g, this, pos18, false, true, 0i32);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, pos18, r15, g15, b15);
         }
     }
     if (((s_item.type_.get() == 3542i32) && hand_position.is_some()) & flag) {
@@ -22110,7 +23641,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
     );
     let mut rgb2: Vector3 = Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32((1.0f32 * num), (0.7f32 * num), (0.8f32 * num)), 1.3f32);
     let mut vector4: Vector2 = player::rotated_relative_point(g, this, pos19, false, true, 0i32);
-    ();
+    lighting::add_light_vector2_vector3(g, vector4, rgb2);
     if (flag && (g.rand().next_i32(40i32) == 0i32)) {
         let mut vector5: Vector2 = utils::next_vector2_circular(g, g.rand().clone(), 4.0f32, 4.0f32);
         let mut dust2: Ref<dust::Object> = dust::new_dust_perfect(
@@ -22665,7 +24196,14 @@ pub fn item_check_emit_use_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, m
         let mut r: f32 = (((color.r() as i32) as f32) / 255.0f32);
         let mut g_: f32 = (((color.g_() as i32) as f32) / 255.0f32);
         let mut b: f32 = (((color.b() as i32) as f32) / 255.0f32);
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64(((((this.item_location.get().x + 6.0f32) + this.velocity.get().x) / 16.0f32) as f64)),
+            i32_f64((((this.item_location.get().y - 14.0f32) / 16.0f32) as f64)),
+            r,
+            g_,
+            b,
+        );
     }
     if ((((this.frost_burn.get() && s_item.melee.get()) && !s_item.no_melee.get()) && !s_item.no_use_graphic.get()) && (g.rand().next_i32(2i32) == 0i32)) {
         let mut num17: i32 = crate::effects::new_dust(
@@ -23066,7 +24604,7 @@ pub fn item_check_emit_use_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     } else {
         Vector3::new_f32_f32_f32(0.5f32, 0.1f32, 0.6f32)
     });
-    ();
+    lighting::add_light_vector2_vector3(g, utils::to_vector2_point(g, item_rectangle.center()), Vector3::op_multiply_vector3_f32(vector3, 0.5f32));
     if (g.rand().next_i32(3i32) != 0i32) {
         let mut num28: i32 = crate::effects::new_dust(
             g,
@@ -23125,6 +24663,30 @@ pub fn item_check_get_melee_hitbox<'a>(
 ) {
     (*dont_attack) = false;
     (*item_rectangle) = Rectangle::new(i32_f64((this.item_location.get().x as f64)), i32_f64((this.item_location.get().y as f64)), 32i32, 32i32);
+    if !g.main.ded_serv.get() {
+        let mut num: i32 = held_item_frame.width;
+        let mut num2: i32 = held_item_frame.height;
+        match s_item.type_.get() {
+            5094i32 => {
+                num = (num - 10i32);
+                num2 = (num2 - 10i32);
+            }
+            5095i32 => {
+                num = (num - 10i32);
+                num2 = (num2 - 10i32);
+            }
+            5096i32 => {
+                num = (num - 12i32);
+                num2 = (num2 - 12i32);
+            }
+            5097i32 => {
+                num = (num - 8i32);
+                num2 = (num2 - 8i32);
+            }
+            _ => {}
+        }
+        (*item_rectangle) = Rectangle::new(i32_f64((this.item_location.get().x as f64)), i32_f64((this.item_location.get().y as f64)), num, num2);
+    }
     let mut adjusted_item_scale: f32 = player::get_adjusted_item_scale(g, this, s_item.clone());
     (*item_rectangle).width = i32_f64(((((*item_rectangle).width as f32) * adjusted_item_scale) as f64));
     (*item_rectangle).height = i32_f64(((((*item_rectangle).height as f32) * adjusted_item_scale) as f64));
@@ -36946,7 +38508,7 @@ pub fn pick_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: 
         {
             let mut flag: bool = tile::active(g, g.grid.at(x, y));
             world_gen::kill_tile(g, x, y, false, false, false);
-            if ((false & flag) && !tile::active(g, g.grid.at(x, y))) {
+            if ((!g.main.ded_serv.get() & flag) && !tile::active(g, g.grid.at(x, y))) {
                 achievements_helper::handle_mining(g);
             }
         }
@@ -39898,7 +41460,14 @@ pub fn player_frame<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
         if ((this.wings.get() == 27i32) && (this.wings_logic.get() == this.wings.get())) {
             let mut num4: f32 = (0.4f32 * this.stealth.get());
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((player::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((player::entity_get_center(g, this).y as f64)) / 16i32),
+                num4,
+                (num4 * 0.9f32),
+                (num4 * 0.2f32),
+            );
         }
         if (((this.head.get() == 5i32) && (this.body.get() == 5i32)) && (this.legs.get() == 5i32)) {
             this.social_shadow_rocket_boots.set(true);
@@ -40293,7 +41862,7 @@ pub fn player_frame<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         player::set_composite_arm_back(g, this, true, 0i32, ((0.31415927f32 * (this.direction.get() as f32)) * (-1.0f32)));
         this.drawing_football.set(true);
     }
-    item::get_draw_hitbox(g, player::get_held_item(g, this).type_.get(), this.clone());
+    crate::given::item_frame(g, player::get_held_item(g, this).type_.get());
     let mut flag5: bool = player::can_visually_hold_item(g, this, player::get_held_item(g, this));
     let mut flag6: bool = (((player::get_held_item(g, this).use_style.get() != 10i32) && (player::get_held_item(g, this).use_style.get() != 14i32))
         && (player::get_held_item(g, this).use_style.get() != 15i32));
@@ -43902,6 +45471,14 @@ pub fn roller_skate_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.velocity.get().y == 0.0f32) && !this.on_track.get()) {
         this.full_rotation.set(0.0f32);
     }
+}
+
+/// `Player.RotateRelativePoint` (Player.cs:4202).
+#[inline]
+pub fn rotate_relative_point<'a>(g: &'a Gen, this: &Ref<player::Object>, x: &mut f32, y: &mut f32) {
+    let mut vector: Vector2 = player::rotated_relative_point(g, this, Vector2::new_f32_f32((*x), (*y)), false, true, 0i32);
+    (*x) = vector.x;
+    (*y) = vector.y;
 }
 
 /// `Player.RotatedRelativePoint` (Player.cs:4209).
@@ -51177,6 +52754,33 @@ pub fn try_floating_in_fluid<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
+/// `Player.TryGetFlexibleWandAvailableUsageCount` (Player.cs:41961).
+#[inline]
+pub fn try_get_flexible_wand_available_usage_count<'a>(g: &'a Gen, this: &Ref<player::Object>, mut wand_item: Ref<item::Object>, amount: &mut i32) -> bool {
+    (*amount) = 0i32;
+    let mut flexible_tile_wand: Ref<flexible_tile_wand::Object> = item::get_flexible_tile_wand(g, &wand_item);
+    if flexible_tile_wand.is_null() {
+        return false;
+    }
+    if !flexible_tile_wand.consumes_ammo_item.get() {
+        return false;
+    }
+    let mut item_to_consume: Ref<item::Object> = Default::default();
+    if !flexible_tile_wand::try_get_placement_option(
+        g,
+        &flexible_tile_wand,
+        this.clone(),
+        g.player.flexible_wand_random_seed.get(),
+        g.player.flexible_wand_cycle_offset.get(),
+        &mut Default::default(),
+        &mut item_to_consume,
+    ) {
+        return false;
+    }
+    (*amount) = player::count_item(g, this, item_to_consume.type_.get(), 0i32);
+    return true;
+}
+
 /// `Player.TryGettingDevArmor` (Player.cs:7909).
 pub fn try_getting_dev_armor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source: Ref<i_entity_source::Object>) {
     if (g.rand().next_i32((if g.main.tenth_anniversary_world.get() { 8i32 } else { 16i32 })) == 0i32) {
@@ -52490,9 +54094,9 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if (mount::get_active2(g, &this.mount.get()) && (mount::get_type_2(g, &this.mount.get()) == 0i32)) {
         let mut num: i32 = (i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32);
         let mut j: i32 = (i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) - 14.0f32) as f64)) / 16i32);
-        ();
-        ();
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(g, num, j, 0.5f32, 0.2f32, 0.05f32);
+        lighting::add_light_i32_i32_f32_f32_f32(g, (num + this.direction.get()), j, 0.5f32, 0.2f32, 0.05f32);
+        lighting::add_light_i32_i32_f32_f32_f32(g, (num + (this.direction.get() * 2i32)), j, 0.5f32, 0.2f32, 0.05f32);
     }
     this.out_of_range.set(false);
     if (this.who_am_i.get() != g.main.my_player.get()) {
@@ -52552,13 +54156,13 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     }
     if player::get_acc_snapping_stone_light_up(g, this) {
         if this.acc_snapping_stone.get() {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_center(g, this), 0.1f32, 0.25f32, 0.4f32);
         }
         if this.acc_pyroclast.get() {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_center(g, this), 0.4f32, 0.25f32, 0.1f32);
         }
         if this.acc_armlet_of_ruin.get() {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_center(g, this), 0.2f32, 0.25f32, 0.6f32);
         }
     }
     this.environment_buff_immunity_timer.set(math::max_i32(0i32, (this.environment_buff_immunity_timer.get() - 1i32)));
@@ -57387,7 +58991,7 @@ pub fn update_armor_lights<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
         let mut i: i32 = (i32_f64(((this.position.get().x + spinningpoint.x) as f64)) / 16i32);
         let mut j: i32 = (i32_f64(((this.position.get().y + spinningpoint.y) as f64)) / 16i32);
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(g, i, j, (num * num10), (num2 * num10), (num3 * num10));
     }
     if (((num4 != 0.0f32) || (num5 != 0.0f32)) || (num6 != 0.0f32)) {
         let mut num11: f32 = 1.0f32;
@@ -57403,7 +59007,7 @@ pub fn update_armor_lights<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
         let mut i2: i32 = (i32_f64(((this.position.get().x + spinningpoint2.x) as f64)) / 16i32);
         let mut j2: i32 = (i32_f64(((this.position.get().y + spinningpoint2.y) as f64)) / 16i32);
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(g, i2, j2, (num4 * num11), (num5 * num11), (num6 * num11));
     }
     if (((num7 != 0.0f32) || (num8 != 0.0f32)) || (num9 != 0.0f32)) {
         let mut num12: f32 = 1.0f32;
@@ -57420,7 +59024,7 @@ pub fn update_armor_lights<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
         let mut i3: i32 = (i32_f64(((this.position.get().x + spinningpoint3.x) as f64)) / 16i32);
         let mut j3: i32 = (i32_f64(((this.position.get().y + spinningpoint3.y) as f64)) / 16i32);
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(g, i3, j3, (num7 * num12), (num8 * num12), (num9 * num12));
     }
 }
 
@@ -57909,7 +59513,14 @@ pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 10i32) {
                     this.invis.set(true);
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 11i32) {
-                    ();
+                    lighting::add_light_i32_i32_f32_f32_f32(
+                        g,
+                        (i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32),
+                        (i32_f64(((this.position.get().y + ((this.height.get() / 2i32) as f32)) as f64)) / 16i32),
+                        0.8f32,
+                        0.95f32,
+                        1.0f32,
+                    );
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 12i32) {
                     this.night_vision.set(true);
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 13i32) {
@@ -58024,7 +59635,14 @@ pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                     this.magic_crit.set((this.magic_crit.get() + 10i32));
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 116i32) {
                     this.inferno.set(true);
-                    ();
+                    lighting::add_light_i32_i32_f32_f32_f32(
+                        g,
+                        i32_f64(((player::entity_get_center(g, this).x / 16.0f32) as f64)),
+                        i32_f64(((player::entity_get_center(g, this).y / 16.0f32) as f64)),
+                        0.65f32,
+                        0.4f32,
+                        0.1f32,
+                    );
                     let mut num3: i32 = 323i32;
                     let mut num4: f32 = 200.0f32;
                     let mut flag: bool = ((this.inferno_counter.get() % 60i32) == 0i32);
@@ -58136,7 +59754,14 @@ pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                     }
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 144i32) {
                     this.electrified.set(true);
-                    ();
+                    lighting::add_light_i32_i32_f32_f32_f32(
+                        g,
+                        (i32_f64((player::entity_get_center(g, this).x as f64)) / 16i32),
+                        (i32_f64((player::entity_get_center(g, this).y as f64)) / 16i32),
+                        0.3f32,
+                        0.8f32,
+                        1.1f32,
+                    );
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 94i32) {
                     let mut num5: f32 = 0.25f32;
                     this.mana_sick.set(true);
@@ -58275,7 +59900,14 @@ pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                     this.minion_damage.set((this.minion_damage.get() + num12));
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 62i32) {
                     if ((this.stat_life.get() as f64) <= ((this.stat_life_max2.get() as f64) * 0.5f64)) {
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((player::entity_get_center(g, this).x / 16.0f32) as f64)),
+                            i32_f64(((player::entity_get_center(g, this).y / 16.0f32) as f64)),
+                            0.1f32,
+                            0.2f32,
+                            0.45f32,
+                        );
                         this.ice_barrier.set(true);
                         this.endurance.set((this.endurance.get() + 0.25f32));
                         this.ice_barrier_frame_counter.set(this.ice_barrier_frame_counter.get() + 1);
@@ -64479,7 +66111,7 @@ pub fn wing_frame<'a>(g: &'a Gen, this: &Ref<player::Object>, mut wing_flap: boo
     }
     if ((this.wings.get() == 28i32) && player::should_draw_wings_that_are_always_animated(g, this, false)) {
         if (!flag && (this.velocity.get().y != 0.0f32)) {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_bottom(g, this), 0.3f32, 0.1f32, 0.4f32);
         }
         return;
     }

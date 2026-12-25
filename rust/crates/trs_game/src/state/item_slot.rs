@@ -1724,6 +1724,68 @@ pub fn try_researching_item_ref_item_bool<'a>(g: &'a Gen, item: &mut Ref<item::O
     return true;
 }
 
+/// `UI.ItemSlot.UpdateInterface` (ItemSlot.cs:488).
+pub fn update_interface<'a>(g: &'a Gen) {
+    if (!g.main.player_inventory.get() || (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().talk_npc.get() == (-1i32))) {
+        g.item_slot.custom_currency_for_savings.set((-1i32));
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.item_slot.inventory_glow_time.r() }.len()) {
+            if (unsafe { g.item_slot.inventory_glow_time.r() }.at((i) as usize).get() > 0i32) {
+                {
+                    let v_ = &unsafe { g.item_slot.inventory_glow_time.r() }.at((i) as usize);
+                    let mut t_ = v_.get();
+                    t_ -= 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.item_slot.inventory_glow_time.r() }.at((i) as usize).get() == 0i32) {
+                    unsafe { g.item_slot.inventory_glow_hue.r() }.at((i) as usize).set(0.0f32);
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { g.item_slot.inventory_glow_time_chest.r() }.len()) {
+            if (unsafe { g.item_slot.inventory_glow_time_chest.r() }.at((j) as usize).get() > 0i32) {
+                {
+                    let v_ = &unsafe { g.item_slot.inventory_glow_time_chest.r() }.at((j) as usize);
+                    let mut t_ = v_.get();
+                    t_ -= 1;
+                    v_.set(t_);
+                }
+                if ((unsafe { g.item_slot.inventory_glow_time_chest.r() }.at((j) as usize).get() == 0i32) || g.item_slot.force_clear_glows_on_chest.get()) {
+                    unsafe { g.item_slot.inventory_glow_hue_chest.r() }.at((j) as usize).set(0.0f32);
+                }
+            }
+            j += 1;
+        }
+    }
+    g.item_slot.force_clear_glows_on_chest.set(false);
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { g.item_slot.player_slot_pulse_effects.r() }.len()) {
+            let mut pulse_effect: item_slot_pulse_effect::Struct = unsafe { g.item_slot.player_slot_pulse_effects.r() }.at((k) as usize).get();
+            if (!pulse_effect.item_in_slot.is_null()
+                && (({
+                    let v_ = &unsafe { g.item_slot.player_slot_pulse_effects.r() }.at((k) as usize);
+                    let mut t_ = v_.get();
+                    let o_ = t_.time;
+                    t_.time = o_ + 1;
+                    v_.set(t_);
+                    o_ + 1
+                } >= g.item_slot_pulse_effect.effect_duration.get())
+                    || item::get_is_air(g, &player_item_slot_id_slot_reference::get_item(g, &mut pulse_effect.slot_ref))))
+            {
+                unsafe { g.item_slot.player_slot_pulse_effects.r() }.at((k) as usize).set(Default::default());
+            }
+            k += 1;
+        }
+    }
+}
+
 /// `UI.ItemSlot.VanityAccSlots` (ItemSlot.cs:3528).
 #[inline]
 pub fn vanity_acc_slots<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> Segment<Ref<item::Object>> {

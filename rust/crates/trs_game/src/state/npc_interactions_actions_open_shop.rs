@@ -22,6 +22,11 @@ pub fn interact<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) {
     main::open_shop(g, &Cut, this.npc_interactions_actions_open_shop_shop_index.get());
 }
 
+/// Whether the object is a `GameContent.NPCInteractions+Actions+OpenShop`.
+pub fn is(o: &Ref<npc_interaction::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SHOP)
+}
+
 /// `GameContent.NPCInteractions+Actions+OpenShop..ctor` (NPCInteractions.cs:52).
 pub fn init<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>, mut npc_type: i32, mut shop_index: i32, mut custom_text_key: Str) {
     this.npc_interactions_actions_open_shop_npc_type.set(npc_type);

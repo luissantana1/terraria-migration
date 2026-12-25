@@ -24,3 +24,12 @@ pub fn class_start<'a>(g: &'a Gen) {
 pub fn get_allow_dont_starve_darkness_damage<'a>(g: &'a Gen) -> bool {
     return g.focus_helper.is_selected_application.get();
 }
+
+/// `FocusHelper.get_UpdateBackgroundThunder` (FocusHelper.cs:75).
+#[inline]
+pub fn get_update_background_thunder<'a>(g: &'a Gen) -> bool {
+    if !g.focus_helper.is_selected_application.get() {
+        return g.main.setting_play_when_unfocused.get();
+    }
+    return true;
+}

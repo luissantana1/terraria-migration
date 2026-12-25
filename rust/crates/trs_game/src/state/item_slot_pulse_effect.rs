@@ -33,6 +33,12 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.UI.ItemSlot+PulseEffect.NumPulses", || g.item_slot_pulse_effect.num_pulses.set(2i32));
 }
 
+/// `UI.ItemSlot+PulseEffect.get_IsActive` (ItemSlot.cs:239).
+#[inline]
+pub fn get_is_active<'a>(g: &'a Gen, this: &mut item_slot_pulse_effect::Struct) -> bool {
+    return !this.item_in_slot.is_null();
+}
+
 /// `UI.ItemSlot+PulseEffect..ctor` (ItemSlot.cs:225).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut slot_ref: player_item_slot_id_slot_reference::Struct, mut color: Color) -> item_slot_pulse_effect::Struct {

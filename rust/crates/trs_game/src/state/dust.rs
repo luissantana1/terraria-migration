@@ -689,7 +689,7 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         let mut r: f32 = ((((dust.color.get().r() as i32) as f32) / 255.0f32) * dust.scale.get());
                         let mut g_: f32 = ((((dust.color.get().g_() as i32) as f32) / 255.0f32) * dust.scale.get());
                         let mut b: f32 = ((((dust.color.get().b() as i32) as f32) / 255.0f32) * dust.scale.get());
-                        ();
+                        lighting::add_light_vector2_f32_f32_f32(g, dust.position.get(), r, g_, b);
                         dust.scale.set((dust.scale.get() * 0.97f32));
                     }
                     if (dust.type_.get() == 325i32) {
@@ -704,7 +704,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             num5 = (num5 * 1.05f32);
                             num6 = (num6 * 0.1f32);
                             num7 = (num7 * 0.4f32);
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num4 * num5),
+                                (num4 * num6),
+                                (num4 * num7),
+                            );
                         }
                         if (!dust.custom_data.get().is_null() && (!dust.custom_data.get().as_player().is_null())) {
                             let mut player: Ref<player::Object> = dust.custom_data.get().as_player();
@@ -764,7 +771,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             }
                             _ => {}
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num8 * num10),
+                            (num8 * num11),
+                            (num8 * num12),
+                        );
                     }
                     if (((dust.type_.get() >= 86i32) && (dust.type_.get() <= 92i32)) || (dust.type_.get() == 286i32)) {
                         if (!dust.custom_data.get().is_null() && (!dust.custom_data.get().as_player().is_null())) {
@@ -786,7 +800,7 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.9f32, 0.6f32, 0.0f32), dust.scale.get()),
                             0.6f32,
                         );
-                        ();
+                        lighting::add_light_vector2_vector3(g, dust.position.get(), rgb);
                     }
                     if (((dust.type_.get() == 240i32) && !dust.custom_data.get().is_null()) && (!dust.custom_data.get().as_projectile().is_null())) {
                         let mut projectile3: Ref<projectile::Object> = dust.custom_data.get().as_projectile();
@@ -840,7 +854,7 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if !dust.no_light.get() {
                             let mut rgb2: Vector3 =
                                 Vector3::op_multiply_vector3_f32(Vector3::op_multiply_vector3_f32((dust.color.get()).to_vector3(), dust.scale.get()), 0.4f32);
-                            ();
+                            lighting::add_light_vector2_vector3(g, dust.position.get(), rgb2);
                         }
                         if (!dust.custom_data.get().is_null() && (!dust.custom_data.get().as_player().is_null())) {
                             let mut player3: Ref<player::Object> = dust.custom_data.get().as_player();
@@ -864,7 +878,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num15 = (num15 * 0.9f32);
                         num16 = (num16 * 1.0f32);
                         dust.scale.set((dust.scale.get() + 0.02f32));
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num13 * num14),
+                            (num13 * num15),
+                            (num13 * num16),
+                        );
                         if (!dust.custom_data.get().is_null() && (!dust.custom_data.get().as_player().is_null())) {
                             let mut center: Vector2 = player::entity_get_center(g, &dust.custom_data.get().as_player());
                             let mut vector: Vector2 = Vector2::op_subtraction(dust.position.get(), center);
@@ -892,7 +913,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num19 = (num19 * 0.0f32);
                         num20 = (num20 * 0.25f32);
                         num21 = (num21 * 1.0f32);
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num18 * num19),
+                            (num18 * num20),
+                            (num18 * num21),
+                        );
                     }
                     if (dust.type_.get() == 182i32) {
                         dust.rotation.set(dust.rotation.get() + 1.0);
@@ -907,7 +935,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             num23 = (num23 * 1.0f32);
                             num24 = (num24 * 0.2f32);
                             num25 = (num25 * 0.1f32);
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num22 * num23),
+                                (num22 * num24),
+                                (num22 * num25),
+                            );
                         }
                         if (!dust.custom_data.get().is_null() && (!dust.custom_data.get().as_player().is_null())) {
                             let mut player4: Ref<player::Object> = dust.custom_data.get().as_player();
@@ -922,7 +957,11 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             if (num26 > 1.0f32) {
                                 num26 = 1.0f32;
                             }
-                            ();
+                            lighting::add_light_vector2_vector3(
+                                g,
+                                dust.position.get(),
+                                Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.4f32, 0.6f32, 0.7f32), num26),
+                            );
                         }
                         if dust.no_gravity.get() {
                             dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.93f32));
@@ -949,7 +988,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num28 = (num28 * 0.9f32);
                         num29 = (num29 * 0.1f32);
                         num30 = (num30 * 0.75f32);
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num27 * num28),
+                            (num27 * num29),
+                            (num27 * num30),
+                        );
                     }
                     if (dust.type_.get() == 255i32) {
                         let mut num31: f32 = (dust.scale.get() * 0.25f32);
@@ -962,7 +1008,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num32 = (num32 * 0.9f32);
                         num33 = (num33 * 0.1f32);
                         num34 = (num34 * 0.75f32);
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num31 * num32),
+                            (num31 * num33),
+                            (num31 * num34),
+                        );
                     }
                     if (((dust.type_.get() == 211i32) && dust.no_light.get()) && collision::solid_collision_vector2_i32_i32(g, dust.position.get(), 4i32, 4i32))
                     {
@@ -997,7 +1050,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             num35 = 1.0f32;
                         }
                         vector2 = Vector3::op_multiply_vector3_f32(vector2, num35);
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            vector2.x,
+                            vector2.y,
+                            vector2.z,
+                        );
                     }
                     if (dust.type_.get() == 157i32) {
                         let mut num36: f32 = (dust.scale.get() * 0.2f32);
@@ -1007,7 +1067,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num37 = (num37 * 0.25f32);
                         num38 = (num38 * 1.0f32);
                         num39 = (num39 * 0.5f32);
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num36 * num37),
+                            (num36 * num38),
+                            (num36 * num39),
+                        );
                     }
                     if (dust.type_.get() == 206i32) {
                         dust.scale.set((dust.scale.get() - 0.1f32));
@@ -1018,7 +1085,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num41 = (num41 * 0.1f32);
                         num42 = (num42 * 0.6f32);
                         num43 = (num43 * 1.0f32);
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num40 * num41),
+                            (num40 * num42),
+                            (num40 * num43),
+                        );
                     }
                     if (dust.type_.get() == 163i32) {
                         let mut num44: f32 = (dust.scale.get() * 0.25f32);
@@ -1028,7 +1102,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num45 = (num45 * 0.25f32);
                         num46 = (num46 * 1.0f32);
                         num47 = (num47 * 0.05f32);
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num44 * num45),
+                            (num44 * num46),
+                            (num44 * num47),
+                        );
                     }
                     if (dust.type_.get() == 205i32) {
                         let mut num48: f32 = (dust.scale.get() * 0.25f32);
@@ -1038,7 +1119,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num49 = (num49 * 1.0f32);
                         num50 = (num50 * 0.05f32);
                         num51 = (num51 * 1.0f32);
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num48 * num49),
+                            (num48 * num50),
+                            (num48 * num51),
+                        );
                     }
                     if (dust.type_.get() == 170i32) {
                         let mut num52: f32 = (dust.scale.get() * 0.5f32);
@@ -1048,7 +1136,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num53 = (num53 * 1.0f32);
                         num54 = (num54 * 1.0f32);
                         num55 = (num55 * 0.05f32);
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num52 * num53),
+                            (num52 * num54),
+                            (num52 * num55),
+                        );
                     }
                     if (dust.type_.get() == 156i32) {
                         let mut num56: f32 = (dust.scale.get() * 0.6f32);
@@ -1057,12 +1152,24 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         let mut num58: f32 = num56;
                         num57 = (num57 * 0.9f32);
                         num58 = (num58 * 1.0f32);
-                        ();
+                        lighting::add_light_i32_i32_i32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            12i32,
+                            num56,
+                        );
                     }
                     if ((dust.type_.get() == 234i32) && !dust.no_light_emittance.get()) {
                         let mut light_amount: f32 = (dust.scale.get() * 0.6f32);
                         let _ = dust.type_.get();
-                        ();
+                        lighting::add_light_i32_i32_i32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            13i32,
+                            light_amount,
+                        );
                     }
                     if (dust.type_.get() == 175i32) {
                         dust.scale.set((dust.scale.get() - 0.05f32));
@@ -1073,7 +1180,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num59 > 0.6f32) {
                             num59 = 0.6f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            num59,
+                            (num59 * 0.4f32),
+                            0.0f32,
+                        );
                     }
                     if (dust.type_.get() == 235i32) {
                         let mut vector3: Vector2 =
@@ -1145,109 +1259,241 @@ pub fn update_dust<'a>(g: &'a Gen) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num60 * 0.1f32),
+                                    (num60 * 0.4f32),
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 75i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
                                 if dust.custom_data.get().is::<f32>() {
-                                    ();
+                                    lighting::add_light_i32_i32_i32_f32(
+                                        g,
+                                        i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                        i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                        8i32,
+                                        (num60 * dust.custom_data.get().value::<f32>()),
+                                    );
                                 } else {
-                                    ();
+                                    lighting::add_light_i32_i32_i32_f32(
+                                        g,
+                                        i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                        i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                        8i32,
+                                        num60,
+                                    );
                                 }
                             } else if (dust.type_.get() == 169i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    11i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 135i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    9i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 158i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    10i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 228i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num60 * 0.7f32),
+                                    (num60 * 0.65f32),
+                                    (num60 * 0.3f32),
+                                );
                             } else if (dust.type_.get() == 229i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num60 * 0.3f32),
+                                    (num60 * 0.65f32),
+                                    (num60 * 0.7f32),
+                                );
                             } else if (dust.type_.get() == 242i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    15i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 293i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
                                 num60 = (num60 * 0.95f32);
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    16i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 294i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    17i32,
+                                    num60,
+                                );
                             } else if ((dust.type_.get() >= 59i32) && (dust.type_.get() <= 65i32)) {
                                 if (num60 > 0.8f32) {
                                     num60 = 0.8f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    ((1i32 + dust.type_.get()) - 59i32),
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 127i32) {
                                 num60 = (num60 * 1.3f32);
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    num60,
+                                    (num60 * 0.45f32),
+                                    (num60 * 0.2f32),
+                                );
                             } else if (dust.type_.get() == 187i32) {
                                 num60 = (num60 * 1.3f32);
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num60 * 0.2f32),
+                                    (num60 * 0.45f32),
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 295i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    18i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 296i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    19i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 297i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    20i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 298i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    21i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 307i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    22i32,
+                                    num60,
+                                );
                             } else if (dust.type_.get() == 310i32) {
                                 if (num60 > 1.0f32) {
                                     num60 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_i32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    23i32,
+                                    num60,
+                                );
                             } else {
                                 if (num60 > 0.6f32) {
                                     num60 = 0.6f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    num60,
+                                    (num60 * 0.65f32),
+                                    (num60 * 0.4f32),
+                                );
                             }
                         }
                     } else if (dust.type_.get() == 306i32) {
@@ -1277,7 +1523,11 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             if (num61 > 1.0f32) {
                                 num61 = 1.0f32;
                             }
-                            ();
+                            {
+                                let a6_0 = Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.7f32, 0.65f32, 0.3f32), num61);
+                                let a6_1 = dust.position.get();
+                                lighting::add_light_vector2_vector3(g, a6_1, a6_0)
+                            };
                         }
                         if (!dust.custom_data.get().is_null() && dust.custom_data.get().is::<Vector2>()) {
                             let mut vector5: Vector2 = Vector2::op_subtraction(dust.custom_data.get().value::<Vector2>(), dust.position.get());
@@ -1294,7 +1544,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num62 > 1.0f32) {
                             num62 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            num62,
+                            num62,
+                            (num62 * 0.1f32),
+                        );
                         if dust.no_gravity.get() {
                             if (dust.scale.get() < 0.7f32) {
                                 dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 1.075f32));
@@ -1344,7 +1601,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num64 > 1.0f32) {
                             num64 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            num64,
+                            (num64 * 0.1f32),
+                            (num64 * 0.8f32),
+                        );
                         if dust.no_gravity.get() {
                             if (dust.scale.get() < 0.7f32) {
                                 dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 1.075f32));
@@ -1394,7 +1658,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num66 > 1.0f32) {
                             num66 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num66 * 0.4f32),
+                            (num66 * 0.1f32),
+                            num66,
+                        );
                         if dust.no_gravity.get() {
                             dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.8f32));
                             {
@@ -1494,9 +1765,23 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             num70 = 1.0f32;
                         }
                         if (dust.type_.get() == 162i32) {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                num70,
+                                (num70 * 0.7f32),
+                                (num70 * 0.1f32),
+                            );
                         } else {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num70 * 0.1f32),
+                                num70,
+                                num70,
+                            );
                         }
                         if dust.no_gravity.get() {
                             dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.8f32));
@@ -1554,7 +1839,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if ((num72 as f64) > 0.55f64) {
                             num72 = 0.55f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            num72,
+                            0.0f32,
+                            (num72 * 0.8f32),
+                        );
                         dust.scale.set((dust.scale.get() + 0.03f32));
                         {
                             let v_ = &dust.velocity;
@@ -1747,7 +2039,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         num75 = (num75 * num77);
                         num76 = (num76 * num77);
                         if !dust.no_light_emittance.get() {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                num74,
+                                num75,
+                                num76,
+                            );
                         }
                     } else if (dust.type_.get() == 43i32) {
                         dust.rotation.set((dust.rotation.get() + (0.1f32 * dust.scale.get())));
@@ -1782,7 +2081,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if ((((num78 as f64) < 0.05f64) && ((num79 as f64) < 0.05f64)) && ((num80 as f64) < 0.05f64)) {
                             dust.active.set(false);
                         } else if !dust.no_light_emittance.get() {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                num78,
+                                num79,
+                                num80,
+                            );
                         }
                         if (!dust.custom_data.get().is_null() && (!dust.custom_data.get().as_player().is_null())) {
                             let mut player8: Ref<player::Object> = dust.custom_data.get().as_player();
@@ -1818,11 +2124,32 @@ pub fn update_dust<'a>(g: &'a Gen) {
                                 num84 = 1.0f32;
                             }
                             if (dust.type_.get() == 15i32) {
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num84 * 0.45f32),
+                                    (num84 * 0.55f32),
+                                    num84,
+                                );
                             } else if (dust.type_.get() == 57i32) {
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num84 * 0.95f32),
+                                    (num84 * 0.95f32),
+                                    (num84 * 0.45f32),
+                                );
                             } else if (dust.type_.get() == 58i32) {
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    num84,
+                                    (num84 * 0.55f32),
+                                    (num84 * 0.75f32),
+                                );
                             }
                         }
                     } else if (dust.type_.get() == 204i32) {
@@ -1837,49 +2164,103 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num85 > 1.0f32) {
                             num85 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num85 * 0.2f32),
+                            num85,
+                            (num85 * 0.5f32),
+                        );
                     } else if (dust.type_.get() == 111i32) {
                         let mut num86: f32 = (dust.scale.get() * 0.125f32);
                         if (num86 > 1.0f32) {
                             num86 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num86 * 0.2f32),
+                            (num86 * 0.7f32),
+                            num86,
+                        );
                     } else if (dust.type_.get() == 112i32) {
                         let mut num87: f32 = (dust.scale.get() * 0.1f32);
                         if (num87 > 1.0f32) {
                             num87 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num87 * 0.8f32),
+                            (num87 * 0.2f32),
+                            (num87 * 0.8f32),
+                        );
                     } else if (dust.type_.get() == 113i32) {
                         let mut num88: f32 = (dust.scale.get() * 0.1f32);
                         if (num88 > 1.0f32) {
                             num88 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num88 * 0.2f32),
+                            (num88 * 0.3f32),
+                            (num88 * 1.3f32),
+                        );
                     } else if (dust.type_.get() == 114i32) {
                         let mut num89: f32 = (dust.scale.get() * 0.1f32);
                         if (num89 > 1.0f32) {
                             num89 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num89 * 1.2f32),
+                            (num89 * 0.5f32),
+                            (num89 * 0.4f32),
+                        );
                     } else if (dust.type_.get() == 311i32) {
                         let mut num90: f32 = (dust.scale.get() * 0.1f32);
                         if (num90 > 1.0f32) {
                             num90 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_i32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            16i32,
+                            num90,
+                        );
                     } else if (dust.type_.get() == 312i32) {
                         let mut num91: f32 = (dust.scale.get() * 0.1f32);
                         if (num91 > 1.0f32) {
                             num91 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_i32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            9i32,
+                            num91,
+                        );
                     } else if (dust.type_.get() == 313i32) {
                         let mut num92: f32 = (dust.scale.get() * 0.25f32);
                         if (num92 > 1.0f32) {
                             num92 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num92 * 1.0f32),
+                            (num92 * 0.8f32),
+                            (num92 * 0.6f32),
+                        );
                     } else if (dust.type_.get() == 66i32) {
                         if (dust.velocity.get().x < 0.0f32) {
                             dust.rotation.set(dust.rotation.get() - 1.0);
@@ -1908,7 +2289,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num93 > 1.0f32) {
                             num93 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num93 * (((dust.color.get().r() as i32) as f32) / 255.0f32)),
+                            (num93 * (((dust.color.get().g_() as i32) as f32) / 255.0f32)),
+                            (num93 * (((dust.color.get().b() as i32) as f32) / 255.0f32)),
+                        );
                     } else if (dust.type_.get() == 267i32) {
                         if (dust.velocity.get().x < 0.0f32) {
                             dust.rotation.set(dust.rotation.get() - 1.0);
@@ -1943,7 +2331,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             dust.no_light.set(false);
                         }
                         if (!dust.no_light.get() && !dust.no_light_emittance.get()) {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num94 * (((dust.color.get().r() as i32) as f32) / 255.0f32)),
+                                (num94 * (((dust.color.get().g_() as i32) as f32) / 255.0f32)),
+                                (num94 * (((dust.color.get().b() as i32) as f32) / 255.0f32)),
+                            );
                         }
                     } else if (((dust.type_.get() == 20i32) || (dust.type_.get() == 21i32)) || (dust.type_.get() == 231i32)) {
                         dust.scale.set((dust.scale.get() + 0.005f32));
@@ -1967,12 +2362,33 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         }
                         if ((dust.type_.get() == 21i32) && !dust.no_light_emittance.get()) {
                             num95 = (dust.scale.get() * 0.4f32);
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num95 * 0.8f32),
+                                (num95 * 0.3f32),
+                                num95,
+                            );
                         } else if (dust.type_.get() == 231i32) {
                             num95 = (dust.scale.get() * 0.4f32);
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                num95,
+                                (num95 * 0.5f32),
+                                (num95 * 0.3f32),
+                            );
                         } else {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num95 * 0.3f32),
+                                (num95 * 0.6f32),
+                                num95,
+                            );
                         }
                     } else if ((dust.type_.get() == 27i32) || (dust.type_.get() == 45i32)) {
                         if ((dust.type_.get() == 27i32) && (dust.fade_in.get() >= 100.0f32)) {
@@ -2015,7 +2431,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num96 > 1.0f32) {
                             num96 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num96 * 0.6f32),
+                            (num96 * 0.2f32),
+                            num96,
+                        );
                     } else if ((((dust.type_.get() == 55i32) || (dust.type_.get() == 56i32)) || (dust.type_.get() == 73i32)) || (dust.type_.get() == 74i32)) {
                         dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.98f32));
                         if !dust.no_light_emittance.get() {
@@ -2024,23 +2447,51 @@ pub fn update_dust<'a>(g: &'a Gen) {
                                 if (num97 > 1.0f32) {
                                     num97 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    num97,
+                                    num97,
+                                    (num97 * 0.6f32),
+                                );
                             } else if (dust.type_.get() == 73i32) {
                                 if (num97 > 1.0f32) {
                                     num97 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    num97,
+                                    (num97 * 0.35f32),
+                                    (num97 * 0.5f32),
+                                );
                             } else if (dust.type_.get() == 74i32) {
                                 if (num97 > 1.0f32) {
                                     num97 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num97 * 0.35f32),
+                                    num97,
+                                    (num97 * 0.5f32),
+                                );
                             } else {
                                 num97 = (dust.scale.get() * 1.2f32);
                                 if (num97 > 1.0f32) {
                                     num97 = 1.0f32;
                                 }
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num97 * 0.35f32),
+                                    (num97 * 0.5f32),
+                                    num97,
+                                );
                             }
                         }
                     } else if ((dust.type_.get() == 71i32) || (dust.type_.get() == 72i32)) {
@@ -2049,7 +2500,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num98 > 1.0f32) {
                             num98 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num98 * 0.2f32),
+                            0.0f32,
+                            (num98 * 0.1f32),
+                        );
                     } else if (dust.type_.get() == 76i32) {
                         g.main.snow_dust.set(g.main.snow_dust.get() + 1);
                         dust.scale.set((dust.scale.get() + 0.009f32));
@@ -2292,7 +2750,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num99 > 1.0f32) {
                             num99 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64((((dust.position.get().y / 16.0f32) + 1.0f32) as f64)),
+                            num99,
+                            (num99 * 0.3f32),
+                            (num99 * 0.1f32),
+                        );
                     } else if ((dust.type_.get() == 152i32) && dust.no_gravity.get()) {
                         dust.scale.set((dust.scale.get() + 0.03f32));
                         if (dust.scale.get() < 1.0f32) {
@@ -2324,7 +2789,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if dust.no_light.get() {
                             num100 = (num100 * 0.1f32);
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            0.0f32,
+                            (num100 * 0.8f32),
+                            num100,
+                        );
                     } else if (dust.type_.get() == 185i32) {
                         let mut num101: f32 = dust.scale.get();
                         if (num101 > 1.0f32) {
@@ -2333,14 +2805,28 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if dust.no_light.get() {
                             num101 = (num101 * 0.1f32);
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num101 * 0.1f32),
+                            (num101 * 0.7f32),
+                            num101,
+                        );
                     } else if (dust.type_.get() == 107i32) {
                         let mut num102: f32 = (dust.scale.get() * 0.5f32);
                         if (num102 > 1.0f32) {
                             num102 = 1.0f32;
                         }
                         if !dust.no_light_emittance.get() {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num102 * 0.1f32),
+                                num102,
+                                (num102 * 0.4f32),
+                            );
                         }
                     } else if (((dust.type_.get() == 34i32) || (dust.type_.get() == 35i32)) || (dust.type_.get() == 152i32)) {
                         if !collision::wet_collision(g, Vector2::new_f32_f32(dust.position.get().x, (dust.position.get().y - 8.0f32)), 4i32, 4i32) {
@@ -2401,7 +2887,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             if (num103 > 1.0f32) {
                                 num103 = 1.0f32;
                             }
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                num103,
+                                (num103 * 0.5f32),
+                                (num103 * 0.3f32),
+                            );
                         }
                     }
                     if (dust.type_.get() == 68i32) {
@@ -2409,14 +2902,28 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num104 > 1.0f32) {
                             num104 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num104 * 0.1f32),
+                            (num104 * 0.2f32),
+                            num104,
+                        );
                     }
                     if (dust.type_.get() == 70i32) {
                         let mut num105: f32 = (dust.scale.get() * 0.3f32);
                         if (num105 > 1.0f32) {
                             num105 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num105 * 0.5f32),
+                            0.0f32,
+                            num105,
+                        );
                     }
                     if (dust.type_.get() == 41i32) {
                         {
@@ -2474,7 +2981,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num106 > 1.0f32) {
                             num106 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num106 * 0.4f32),
+                            (num106 * 0.9f32),
+                            num106,
+                        );
                     } else if (dust.type_.get() == 44i32) {
                         {
                             let v_ = &dust.velocity;
@@ -2531,7 +3045,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (num107 > 1.0f32) {
                             num107 = 1.0f32;
                         }
-                        ();
+                        lighting::add_light_i32_i32_f32_f32_f32(
+                            g,
+                            i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                            i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                            (num107 * 0.7f32),
+                            num107,
+                            (num107 * 0.8f32),
+                        );
                     } else if (dust.type_.get() != 304i32) {
                         {
                             let v_ = &dust.velocity;
@@ -2592,16 +3113,44 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             num111 = 1.0f32;
                         }
                         if (dust.type_.get() == 130i32) {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num111 * 1.0f32),
+                                (num111 * 0.5f32),
+                                (num111 * 0.4f32),
+                            );
                         }
                         if (dust.type_.get() == 131i32) {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num111 * 0.4f32),
+                                (num111 * 1.0f32),
+                                (num111 * 0.6f32),
+                            );
                         }
                         if (dust.type_.get() == 132i32) {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num111 * 0.3f32),
+                                (num111 * 0.5f32),
+                                (num111 * 1.0f32),
+                            );
                         }
                         if (dust.type_.get() == 133i32) {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num111 * 0.9f32),
+                                (num111 * 0.9f32),
+                                (num111 * 0.3f32),
+                            );
                         }
                         if dust.no_gravity.get() {
                             dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.93f32));
@@ -2628,7 +3177,11 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             num112 = 1.0f32;
                         }
                         if (!dust.no_light.get() && !dust.no_light_emittance.get()) {
-                            ();
+                            lighting::add_light_vector2_vector3(
+                                g,
+                                dust.position.get(),
+                                Vector3::op_multiply_vector3_f32((dust.color.get()).to_vector3(), num112),
+                            );
                         }
                         if dust.no_gravity.get() {
                             dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.93f32));
@@ -2652,16 +3205,44 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         }
                         if !dust.no_light.get() {
                             if (dust.type_.get() == 219i32) {
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num113 * 1.0f32),
+                                    (num113 * 0.5f32),
+                                    (num113 * 0.4f32),
+                                );
                             }
                             if (dust.type_.get() == 220i32) {
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num113 * 0.4f32),
+                                    (num113 * 1.0f32),
+                                    (num113 * 0.6f32),
+                                );
                             }
                             if (dust.type_.get() == 221i32) {
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num113 * 0.3f32),
+                                    (num113 * 0.5f32),
+                                    (num113 * 1.0f32),
+                                );
                             }
                             if (dust.type_.get() == 222i32) {
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    (num113 * 0.9f32),
+                                    (num113 * 0.9f32),
+                                    (num113 * 0.3f32),
+                                );
                             }
                         }
                         if dust.no_gravity.get() {
@@ -2683,7 +3264,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             num114 = 1.0f32;
                         }
                         if !dust.no_light.get() {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num114 * 0.2f32),
+                                (num114 * 0.7f32),
+                                (num114 * 1.0f32),
+                            );
                         }
                         if dust.no_gravity.get() {
                             dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.93f32));
@@ -2700,7 +3288,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         if (!dust.custom_data.get().is_null() && dust.custom_data.get().is::<Color>()) {
                             let mut color3: Color = dust.custom_data.get().value::<Color>();
                             if !dust.no_light_emittance.get() {
-                                ();
+                                lighting::add_light_i32_i32_f32_f32_f32(
+                                    g,
+                                    i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                    i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                    ((num114 * ((color3.r() as i32) as f32)) / 255.0f32),
+                                    ((num114 * ((color3.g_() as i32) as f32)) / 255.0f32),
+                                    ((num114 * ((color3.b() as i32) as f32)) / 255.0f32),
+                                );
                             }
                         }
                         dust.scale.set((dust.scale.get() - 0.01f32));
@@ -2718,7 +3313,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                         dust.velocity.set(Vector2::op_multiply_vector2_vector2(dust.velocity.get(), Vector2::new_f32_f32(0.97f32, 0.99f32)));
                         let mut color4: Color = dust.color.get();
                         if !dust.no_light_emittance.get() {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                ((num115 * ((color4.r() as i32) as f32)) / 255.0f32),
+                                ((num115 * ((color4.g_() as i32) as f32)) / 255.0f32),
+                                ((num115 * ((color4.b() as i32) as f32)) / 255.0f32),
+                            );
                         }
                         dust.scale.set((dust.scale.get() - 0.01f32));
                     } else if (dust.type_.get() == 272i32) {
@@ -2727,7 +3329,14 @@ pub fn update_dust<'a>(g: &'a Gen) {
                             num116 = 1.0f32;
                         }
                         if !dust.no_light.get() {
-                            ();
+                            lighting::add_light_i32_i32_f32_f32_f32(
+                                g,
+                                i32_f64(((dust.position.get().x / 16.0f32) as f64)),
+                                i32_f64(((dust.position.get().y / 16.0f32) as f64)),
+                                (num116 * 0.5f32),
+                                (num116 * 0.2f32),
+                                (num116 * 0.8f32),
+                            );
                         }
                         if dust.no_gravity.get() {
                             dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.93f32));

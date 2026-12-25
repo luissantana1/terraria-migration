@@ -125,7 +125,6 @@ root Terraria.Projectile.Update
 root Terraria.Main.DoUpdateInWorld
 # What only a window or another player needs.
 skip Terraria.Lighting.Clear
-skip Terraria.Lighting.AddLight
 skip Terraria.Gore.Update
 skip Terraria.GameContent.Events.MoonlordDeathDrama.ThrowPieces
 skip Terraria.GameContent.Shaders.WaterShaderData.QueueRipple
@@ -225,3 +224,61 @@ skip Terraria.UI.CoinSlot.ForceSlotState
 skip Terraria.Chest.IndicateBlockedChest
 skip Terraria.GameContent.UI.NPCChatPanel.Close
 skip Terraria.GameContent.Creative.CreativeUI.SacrificeItemInSacrificeSlot
+
+# 15b-10: what the host tells the client (HostWrite.cs), and the private fields and classes of vanilla it reads.
+mark Terraria.DataStructures.ArmorSetBonus.Builder.Add texts_of_sets
+open Player.cs rapidAttackBonus
+open DontStarveSeed.cs Hook_OnEnterWorld
+open LucyAxeMessage.cs Hooks_OnEnterWorld
+open Mount.cs DrillBeam DrillMountData ExtraFrameMountData _frameExtra _idleTime _idleTimeNext _abilityCharge _shouldSuperCart _mountSpecificData
+open ItemSlot.cs playerSlotPulseEffects
+open CoinLossRevengeSystem.cs _markers _location _coinsValue
+open TownRoomManager.cs _roomLocationPairs
+open Main.cs UpdateOldNPCShop UpdateWindyDayState DoUpdateInWorld DoUpdate_AnimateCursorColors DoUpdate_AnimateTileGlows DoUpdate_AnimateDiscoRGB DoUpdate_AnimateVisualPlayerAura CycleClothingStyle reforgeCooldown oldHairStyle oldHairColor _itemIconCacheSelectedItemID _itemIconCacheTime
+open Recipe.cs CollectItemsToCraftWithFrom
+root Terraria.Host.HostWrite.CanCraft
+root Terraria.Host.HostWrite.Tick
+root Terraria.Host.HostWrite.Clocks
+root Terraria.Host.HostWrite.WorldLoaded
+root Terraria.Host.HostWrite.World
+root Terraria.Host.HostWrite.Entities
+root Terraria.Host.HostWrite.Trails
+root Terraria.Host.HostWrite.Players
+root Terraria.Host.HostWrite.Items
+root Terraria.Host.HostWrite.Ui
+root Terraria.Host.HostWrite.Pulse
+root Terraria.Host.HostWrite.Side
+root Terraria.Host.HostWrite.Banners
+root Terraria.Host.HostWrite.Bosses
+root Terraria.Host.HostWrite.Choices
+root Terraria.Host.HostWrite.Hair
+root Terraria.Host.HostWrite.Dresser
+root Terraria.Host.HostWrite.Visual
+root Terraria.Host.HostWrite.Progress
+root Terraria.Host.HostWrite.Bestiary
+root Terraria.Host.HostWrite.Creative
+root Terraria.Host.HostWrite.Research
+root Terraria.Host.HostWrite.Extras
+root Terraria.Host.HostWrite.WornSet
+root Terraria.Host.HostWrite.Hover
+root Terraria.Host.HostWrite.ForgetPointer
+root Terraria.Host.HostWrite.Interact
+root Terraria.Host.HostWrite.Town
+root Terraria.Host.HostWrite.Nearby
+root Terraria.Host.HostWrite.PickedUp
+root Terraria.Host.HostWrite.Named
+root Terraria.Host.HostWrite.Achieved
+# The colours that change by themselves, the clothes window, what lies under the pointer.
+root Terraria.Main.DoUpdate_AnimateCursorColors
+root Terraria.Main.DoUpdate_AnimateTileGlows
+root Terraria.Main.DoUpdate_AnimateDiscoRGB
+root Terraria.Main.DoUpdate_AnimateVisualPlayerAura
+root Terraria.Main.CycleClothingStyle
+root Terraria.Main.CycleVoiceStyle
+root Terraria.Player.LookForTileInteractions
+# The client makes the dust of the frames itself, and needs what the frame was chosen from.
+mark Terraria.NPC.FindFrame frame
+
+# The scenes of the capture scripts.
+root Terraria.Host.HostScene.Run
+root Terraria.Host.HostScene.Strike

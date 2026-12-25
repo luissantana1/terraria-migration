@@ -95,6 +95,6 @@ pub fn spawn_void_lens_dust<'a>(g: &'a Gen, this: &mut void_lens_helper::Struct)
 /// `GameContent.VoidLensHelper.Update` (VoidLensHelper.cs:34).
 #[inline]
 pub fn update<'a>(g: &'a Gen, this: &mut void_lens_helper::Struct) {
-    ();
+    lighting::add_light_vector2_f32_f32_f32(g, this.position, 0.4f32, 0.2f32, 0.9f32);
     void_lens_helper::spawn_void_lens_dust(g, this);
 }

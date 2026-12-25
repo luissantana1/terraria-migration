@@ -2332,7 +2332,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             num73 = ((0.5f32 + num73) / 2.0f32);
             num74 = ((0.5f32 + num74) / 2.0f32);
             num75 = ((0.5f32 + num75) / 2.0f32);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), num73, num74, num75);
         } else if ((this.type_.get() == 95i32) || (this.type_.get() == 96i32)) {
             let mut num76: i32 = crate::effects::new_dust(
                 g,
@@ -3155,9 +3155,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             }
             this.frame.set(i32_f64((unsafe { this.ai.r() }.at((1i32) as usize).get() as f64)));
             if (this.frame.get() == 0i32) {
-                ();
+                lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.25f32, 0.2f32, 0.0f32);
             } else {
-                ();
+                lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.15f32, 0.15f32, 0.15f32);
             }
             if ((this.owner.get() == g.main.my_player.get()) && (this.time_left.get() == 1i32)) {
                 {
@@ -4152,7 +4152,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             return;
         }
         if (this.type_.get() == 1092i32) {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.3f32, 0.25f32, 0.1f32);
             if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32) {
                 this.frame.set(((g.rand().next_i32(6i32) * 9i32) + g.rand().next_i32(3i32)));
                 {
@@ -8147,7 +8147,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 dust2.velocity.set(Vector2::op_multiply_vector2_f32(dust2.velocity.get(), 1.2f32));
             }
             this.rotation.set(utils::to_rotation_vector2_(g, this.velocity.get()));
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.3f32, 0.6f32, 0.8f32);
         } else if (this.type_.get() == 229i32) {
             if ((unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32)
                 && collision::can_hit_line(
@@ -10950,9 +10950,9 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
         if (this.type_.get() == 533i32) {
             if ((i32_f64((unsafe { this.ai.r() }.at((0i32) as usize).get() as f64)) % 3i32) != 2i32) {
-                ();
+                lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.8f32, 0.3f32, 0.1f32);
             } else {
-                ();
+                lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.3f32, 0.5f32, 0.7f32);
             }
         }
         let mut flag31: bool = false;
@@ -11941,7 +11941,14 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             }
             this.rotation.set((this.rotation.get() + (this.velocity.get().x * 0.1f32)));
             this.frame.set((i32_f64(((unsafe { this.local_ai.r() }.at((1i32) as usize).get() / 3.0f32) as f64)) % 3i32));
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+                0.1f32,
+                0.4f32,
+                0.6f32,
+            );
         }
         let mut num577: i32 = (-1i32);
         let mut vector50: Vector2 = projectile::entity_get_center(g, this);
@@ -13329,7 +13336,14 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             unsafe { g.main.dust.r() }.at((num682) as usize).get().no_gravity.set(true);
         }
         let mut num683: f32 = ((this.alpha.get() as f32) / 255.0f32);
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            (0.3f32 * num683),
+            (0.4f32 * num683),
+            (1.0f32 * num683),
+        );
     } else if (this.ai_style.get() == 82i32) {
         this.alpha.set((this.alpha.get() - 40i32));
         if (this.alpha.get() < 0i32) {
@@ -14558,7 +14572,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 );
             }
             this.rotation.set((this.rotation.get() + 0.10471976f32));
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.3f32, 0.75f32, 0.9f32);
             return;
         }
         this.position().set(Vector2::op_subtraction(this.position().get(), this.velocity.get()));
@@ -14592,7 +14606,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                     projectile::entity_get_center(g, this),
                     utils::rotated_by_vector2_f64_vector2(g, spinningpoint14, ((((num737 as f32) * 6.2831855f32) / 6.0f32) as f64), Default::default()),
                 );
-                ();
+                lighting::add_light_vector2_f32_f32_f32(g, vector82, 0.3f32, 0.75f32, 0.9f32);
                 {
                     let mut num738: i32 = 0i32;
                     while (num738 < 2i32) {
@@ -14795,7 +14809,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                     }
                 }
             }
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.4f32, 0.85f32, 0.9f32);
             if ({
                 let v_ = &this.frame_counter;
                 let mut t_ = v_.get();
@@ -14909,7 +14923,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             }
         } else if (this.type_.get() == 466i32) {
             this.frame_counter.set(this.frame_counter.get() + 1);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.3f32, 0.45f32, 0.5f32);
             if Vector2::op_equality(this.velocity.get(), Vector2::zero()) {
                 if (this.frame_counter.get() >= (this.extra_updates.get() * 2i32)) {
                     this.frame_counter.set(0i32);
@@ -15074,7 +15088,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 unsafe { this.local_ai.r() }.at((1i32) as usize).set((-1.0f32));
             }
             this.frame_counter.set(this.frame_counter.get() + 1);
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.3f32, 0.45f32, 0.5f32);
             if Vector2::op_equality(this.velocity.get(), Vector2::zero()) {
                 if (this.frame_counter.get() >= (this.extra_updates.get() * 2i32)) {
                     this.frame_counter.set(0i32);
@@ -15452,7 +15466,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         if flag43 {
             projectile::kill(g, this);
         } else {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 1.1f32, 0.9f32, 0.4f32);
         }
     } else if (this.ai_style.get() == 90i32) {
         if unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get().dead.get() {
@@ -15488,7 +15502,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
         this.direction.set(unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get().direction.get());
         this.sprite_direction.set(this.direction.get());
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, this.position().get(), 0.35f32, 0.35f32, 0.1f32);
         {
             let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
             let mut t_ = v_.get();
@@ -16295,7 +16309,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         let mut num807: f32 = 0.8f32;
         let mut num808: f32 = 0.70980394f32;
         let mut num809: f32 = 0.28235295f32;
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), (num807 * 0.3f32), (num808 * 0.3f32), (num809 * 0.3f32));
     } else if (this.ai_style.get() == 95i32) {
         if (unsafe { this.local_ai.r() }.at((0i32) as usize).get() > 2.0f32) {
             this.alpha.set((this.alpha.get() - 20i32));
@@ -17146,7 +17160,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                     this.frame.set(0i32);
                 }
             }
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.5f32, 0.1f32, 0.3f32);
         } else if (this.type_.get() == 596i32) {
             num837 = 10.0f32;
             num838 = 7.5f32;
@@ -18411,7 +18425,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 num868 = (num868 * num871);
                 num869 = (num869 * num871);
                 num870 = (num870 * num871);
-                ();
+                lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), num868, num869, num870);
             }
             this.velocity.set(Vector2::new_f32_f32(
                 0.0f32,
@@ -18461,7 +18475,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             this.alpha.set(0i32);
         }
         if (this.alpha.get() == 0i32) {
-            ();
+            lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), Vector3::op_multiply_vector3_f32((new_color3).to_vector3(), 0.5f32));
         }
         {
             let mut num872: i32 = 0i32;
@@ -18654,7 +18668,11 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             this.alpha.set(0i32);
         }
         if (this.alpha.get() == 0i32) {
-            ();
+            lighting::add_light_vector2_vector3(
+                g,
+                Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::op_multiply_vector2_f32(this.velocity.get(), 3.0f32)),
+                Vector3::op_multiply_vector3_f32((portal_color).to_vector3(), 0.5f32),
+            );
         }
         if ({
             let v_ = &this.frame_counter;
@@ -18680,7 +18698,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
         this.rotation.set((unsafe { this.ai.r() }.at((0i32) as usize).get() - 1.5707964f32));
     } else if (this.ai_style.get() == 115i32) {
-        ();
+        lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), Vector3::new_f32_f32_f32(0.075f32, 0.3f32, 0.15f32));
         this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.985f32));
         this.rotation.set((this.rotation.get() + (this.velocity.get().x * 0.2f32)));
         if (this.velocity.get().x > 0.0f32) {
@@ -18769,7 +18787,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             this.alpha.set(0i32);
         }
         if flag58 {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.9f32, 0.8f32, 0.6f32);
         }
         if (unsafe { this.ai.r() }.at((0i32) as usize).get() != 1.0f32) {
             return;
@@ -19451,7 +19469,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             _ => {}
         }
         if (this.alpha.get() < 150i32) {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.7f32, 0.2f32, 0.6f32);
         }
         if (unsafe { this.ai.r() }.at((0i32) as usize).get() >= 600.0f32) {
             projectile::kill(g, this);
@@ -21238,7 +21256,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             }
         }
         if (this.alpha.get() == 0i32) {
-            ();
+            lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), Vector3::op_multiply_vector3_f32((new_color4).to_vector3(), 0.5f32));
         }
         {
             let mut num1003: i32 = 0i32;
@@ -21969,7 +21987,11 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             portal_helper::get_portal_color_i32_i32(g, this.owner.get(), i32_f64((unsafe { this.ai.r() }.at((0i32) as usize).get() as f64)));
         let mut rgb: Vector3 = (portal_color).to_vector3();
         rgb = Vector3::op_multiply_vector3_f32(rgb, 0.5f32);
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::op_multiply_vector2_f32(this.velocity.get(), 3.0f32)),
+            rgb,
+        );
         if ((this.alpha.get() > 0i32) && (this.alpha.get() <= 15i32)) {
             let mut color: Color = portal_color;
             {
@@ -22174,7 +22196,14 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 this.frame.set(0i32);
             }
         }
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.3f32,
+            1.1f32,
+            0.5f32,
+        );
     }
     if (this.type_.get() == 467i32) {
         if (unsafe { this.ai.r() }.at((1i32) as usize).get() == 0.0f32) {
@@ -22267,7 +22296,7 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 this.frame.set(0i32);
             }
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 1.1f32, 0.9f32, 0.4f32);
         {
             let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
             let mut t_ = v_.get();
@@ -22536,7 +22565,7 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 this.frame.set(0i32);
             }
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.2f32, 0.1f32, 0.6f32);
         {
             let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
             let mut t_ = v_.get();
@@ -22825,7 +22854,7 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 this.frame.set(0i32);
             }
         }
-        ();
+        lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), rgb2);
         this.rotation.set(utils::to_rotation_vector2_(g, this.velocity.get()));
         {
             let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
@@ -23096,7 +23125,14 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             x_
         });
         projectile::entity_set_center(g, this, this.position.get());
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.4f32,
+            0.85f32,
+            0.9f32,
+        );
         let mut num51: i32 = 0i32;
         if ((this.scale.get() as f64) < 0.85f64) {
             num51 = (if (g.rand().next_i32(3i32) == 0i32) { 1i32 } else { 0i32 });
@@ -23147,7 +23183,14 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 this.frame.set(0i32);
             }
         }
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.4f32,
+            0.85f32,
+            0.9f32,
+        );
         if (unsafe { this.ai.r() }.at((1i32) as usize).get() == 0.0f32) {
             crate::effects::tracked_sound_at(g, &g.sound_id.dd2_sky_dragons_fury_shot.get(), projectile::entity_get_center(g, this));
         }
@@ -23204,7 +23247,14 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 projectile::kill(g, this);
                 return;
             }
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+                0.3f32,
+                0.45f32,
+                0.8f32,
+            );
             {
                 let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
                 let mut t_ = v_.get();
@@ -23266,13 +23316,27 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             this.alpha.set(0i32);
         }
         if (this.type_.get() == 440i32) {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+                0.25f32,
+                0.4f32,
+                0.7f32,
+            );
         }
         if (this.type_.get() == 449i32) {
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+                0.7f32,
+                0.65f32,
+                0.3f32,
+            );
         }
         if (this.type_.get() == 606i32) {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.7f32, 0.3f32, 0.3f32);
         }
         let mut num56: f32 = 100.0f32;
         let mut num57: f32 = 3.0f32;
@@ -23333,10 +23397,24 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
     }
     if (this.type_.get() == 438i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.4f32,
+            0.1f32,
+            0.2f32,
+        );
     }
     if (this.type_.get() == 593i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.4f32,
+            0.1f32,
+            0.3f32,
+        );
         if ({
             let v_ = &this.frame_counter;
             let mut t_ = v_.get();
@@ -23394,7 +23472,14 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
     }
     if (this.type_.get() == 592i32) {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.15f32,
+            0.15f32,
+            0.4f32,
+        );
     }
     if (this.type_.get() == 462i32) {
         let mut num60: i32 = crate::effects::new_dust(
@@ -23534,7 +23619,14 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 this.frame.set(0i32);
             }
         }
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.3f32,
+            0.8f32,
+            1.1f32,
+        );
     }
     if (this.type_.get() == 682i32) {
         if (unsafe { this.ai.r() }.at((1i32) as usize).get() == 0.0f32) {
@@ -23579,7 +23671,14 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 this.frame.set(0i32);
             }
         }
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.5f32,
+            0.2f32,
+            1.1f32,
+        );
     }
     if (this.type_.get() == 684i32) {
         this.alpha.set((this.alpha.get() - 40i32));
@@ -23613,7 +23712,7 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 num66 += 1;
             }
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 1.1f32, 0.3f32, 0.4f32);
     }
     if (this.type_.get() == 408i32) {
         this.alpha.set((this.alpha.get() - 40i32));
@@ -23824,7 +23923,14 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         if (this.alpha.get() < 0i32) {
             this.alpha.set(0i32);
         }
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.9f32,
+            0.6f32,
+            0.2f32,
+        );
         if (this.alpha.get() == 0i32) {
             let mut num75: i32 = 2i32;
             if (g.rand().next_i32(3i32) != 0i32) {
@@ -23906,7 +24012,14 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         if (this.alpha.get() < 0i32) {
             this.alpha.set(0i32);
         }
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+            (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+            0.9f32,
+            0.6f32,
+            0.2f32,
+        );
         if (this.alpha.get() == 0i32) {
             let mut num78: i32 = 2i32;
             if (g.rand().next_i32(3i32) != 0i32) {
@@ -25454,7 +25567,7 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             this.frame.set((6i32 - this.frame.get()));
         }
         let mut vector27: Vector3 = (unsafe { g.npcid_sets.magic_aura_color.r() }.at((54i32) as usize).get()).to_vector3();
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), vector27.x, vector27.y, vector27.z);
         if (g.rand().next_i32(3i32) == 0i32) {
             let mut num140: i32 = crate::effects::new_dust(
                 g,
@@ -25784,9 +25897,9 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
     }
     if (this.type_.get() == 577i32) {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.1f32, 0.3f32, 0.4f32);
     } else if (this.type_.get() == 576i32) {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.4f32, 0.2f32, 0.4f32);
         {
             let mut num153: i32 = 0i32;
             while (num153 < 5i32) {
@@ -26103,7 +26216,7 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             dust15.no_gravity.set(true);
             dust15.scale.set(0.7f32);
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.3f32, 0.05f32, 0.05f32);
     } else if (this.type_.get() == 814i32) {
         if (unsafe { this.local_ai.r() }.at((0i32) as usize).get() == 0.0f32) {
             crate::effects::sound_at(g, &g.sound_id.item171.get(), projectile::entity_get_center(g, this), 0.0f32, 1.0f32);
@@ -27459,7 +27572,7 @@ pub fn ai_001<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 v_.set(t_);
             }
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.6f32, 0.4f32, 0.3f32);
     } else if ((this.type_.get() != 239i32) && (this.type_.get() != 264i32)) {
         if (this.type_.get() == 176i32) {
             if (unsafe { this.ai.r() }.at((0i32) as usize).get() >= 15.0f32) {
@@ -28642,8 +28755,22 @@ pub fn ai_003_boomerang<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         let mut g_: f32 = (((color.g_() as i32) as f32) / 255.0f32);
         let mut b: f32 = (((color.b() as i32) as f32) / 255.0f32);
         if (this.type_.get() != 1074i32) {
-            ();
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64(((projectile::entity_get_center(g, this).x / 16.0f32) as f64)),
+                i32_f64(((projectile::entity_get_center(g, this).y / 16.0f32) as f64)),
+                r,
+                g_,
+                b,
+            );
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                i32_f64(((projectile::entity_get_center(g, this).x / 16.0f32) as f64)),
+                (i32_f64(((projectile::entity_get_center(g, this).y / 16.0f32) as f64)) - 1i32),
+                r,
+                g_,
+                b,
+            );
         }
     }
     if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32) {
@@ -29517,7 +29644,7 @@ pub fn ai_007_grappling_hooks<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         this.rotation.set(((math::atan2((num2 as f64), (num as f64)) as f32) + 3.9250002f32));
     }
     if (this.type_.get() == 446i32) {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, mounted_center, 0.0f32, 0.4f32, 0.3f32);
         {
             let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
             let mut t_ = v_.get();
@@ -29576,8 +29703,8 @@ pub fn ai_007_grappling_hooks<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             }
             _ => {}
         }
-        ();
-        ();
+        lighting::add_light_vector2_vector3(g, mounted_center, vector2);
+        lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), vector2);
         g.delegate_methods.v3_1.set(vector2);
         utils::plot_tile_line_vector2_vector2_f32_tile_action_attempt(
             g,
@@ -33809,7 +33936,7 @@ pub fn ai_019_spears<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             .velocity
             .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num18) as usize).get().velocity.get(), 0.25f32));
     } else if (this.type_.get() == 342i32) {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.65f32, 0.9f32, 1.0f32);
         if ((this.time_left.get() % 2i32) == 0i32) {
             let mut num19: i32 = 10i32;
             let mut num20: i32 = crate::effects::new_dust(
@@ -34127,7 +34254,7 @@ pub fn ai_026<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         if unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get().palworld_foxsparks_minion.get() {
             this.time_left.set(2i32);
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.5f32, 0.3f32, 0.1f32);
         projectile::do_pal_appear_effect(
             g,
             this,
@@ -34142,7 +34269,7 @@ pub fn ai_026<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         if unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get().palworld_trusty_foxsparks_minion.get() {
             this.time_left.set(2i32);
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.5f32, 0.3f32, 0.1f32);
         projectile::do_pal_appear_effect(
             g,
             this,
@@ -37474,7 +37601,14 @@ pub fn ai_026<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 this.frame.set(6i32);
             }
             this.rotation.set(((math::atan2((this.velocity.get().y as f64), (this.velocity.get().x as f64)) as f32) + 1.58f32));
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+                0.9f32,
+                0.6f32,
+                0.2f32,
+            );
             {
                 let mut num113: i32 = 0i32;
                 while (num113 < 2i32) {
@@ -42581,7 +42715,7 @@ pub fn ai_029_gem_staffs<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 1.4f32));
             }
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.2f32, 0.5f32, 0.7f32);
     } else {
         projectile::ai_029_gem_staffs_actually_gem_staffs(g, this);
     }
@@ -42814,7 +42948,7 @@ pub fn ai_029_gem_staffs_actually_gem_staffs<'a>(g: &'a Gen, this: &Ref<projecti
             }
         }
     }
-    ();
+    lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), (num24 * num26), (num24 * num27), (num24 * num28));
 }
 
 /// `Projectile.AI_040_LeafBlower` (Projectile.cs:38696).
@@ -43947,7 +44081,7 @@ pub fn ai_062<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         if unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get().stardust_minion.get() {
             this.time_left.set(2i32);
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.2f32, 0.6f32, 0.7f32);
         if (unsafe { this.local_ai.r() }.at((1i32) as usize).get() > 0.0f32) {
             {
                 let v_ = &unsafe { this.local_ai.r() }.at((1i32) as usize);
@@ -45590,13 +45724,17 @@ pub fn ai_067_freaking_pirates<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 obj.velocity.set(Vector2::op_addition(obj.velocity.get(), Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.005f32)));
             }
             if (this.type_.get() == 833i32) {
-                ();
+                lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), Vector3::op_multiply_vector3_f32(Vector3::one(), 0.5f32));
             }
             if (this.type_.get() == 834i32) {
-                ();
+                lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), Vector3::op_multiply_vector3_f32(Vector3::one(), 0.8f32));
             }
             if (this.type_.get() == 835i32) {
-                ();
+                lighting::add_light_vector2_vector3(
+                    g,
+                    projectile::entity_get_center(g, this),
+                    Vector3::op_multiply_vector3_f32((Color::lerp(g.main.our_favorite_color.get(), Color::white(), 0.8f32)).to_vector3(), 1.0f32),
+                );
             }
         }
         if (this.owner.get() == g.main.my_player.get()) {
@@ -45728,7 +45866,7 @@ pub fn ai_067_freaking_pirates<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         vector.x = player::entity_get_center(g, &player).x;
     }
     if (this.type_.get() == 500i32) {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.9f32, 0.1f32, 0.3f32);
         let mut num7: i32 = 6i32;
         if ((this.frame.get() == 0i32) || (this.frame.get() == 2i32)) {
             num7 = 12i32;
@@ -48653,7 +48791,14 @@ pub fn ai_075<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                     Fun::Method("delegate_methods::cast_light_open", Rc::new(delegate_methods::cast_light_open)),
                 );
             }
-            ();
+            lighting::add_light_i32_i32_f32_f32_f32(
+                g,
+                (i32_f64((projectile::entity_get_center(g, this).x as f64)) / 16i32),
+                (i32_f64((projectile::entity_get_center(g, this).y as f64)) / 16i32),
+                vector5.x,
+                vector5.y,
+                vector5.z,
+            );
         }
         if (g.main.my_player.get() == this.owner.get()) {
             if (unsafe { this.local_ai.r() }.at((1i32) as usize).get() > 0.0f32) {
@@ -49162,7 +49307,7 @@ pub fn ai_075<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             }
         }
         let mut vector20: Vector2 = Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::op_multiply_vector2_f32(this.velocity.get(), 3.0f32));
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, vector20, 0.8f32, 0.8f32, 0.8f32);
         if (g.rand().next_i32(3i32) == 0i32) {
             let mut num43: i32 = crate::effects::new_dust(
                 g,
@@ -49227,7 +49372,7 @@ pub fn ai_075<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             }
         }
         let mut vector21: Vector2 = Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::op_multiply_vector2_f32(this.velocity.get(), 3.0f32));
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, vector21, 0.8f32, 0.8f32, 0.8f32);
         if (g.rand().next_i32(3i32) == 0i32) {
             let mut num45: i32 = crate::effects::new_dust(
                 g,
@@ -51421,7 +51566,7 @@ pub fn ai_100_medusa<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 }
             }
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.9f32, 0.75f32, 0.1f32);
     }
     let mut flag5: bool = (player.grav_dir.get() == 1.0f32);
     this.rotation.set((if flag5 { 0.0f32 } else { 3.1415927f32 }));
@@ -51478,7 +51623,7 @@ pub fn ai_100_medusa<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
 pub fn ai_105_spore_sac<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     let mut num: f32 = (1.0f32 - ((this.alpha.get() as f32) / 255.0f32));
     num = (num * this.scale.get());
-    ();
+    lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), (0.2f32 * num), (0.275f32 * num), (0.075f32 * num));
     let mut flag: bool = ((this.type_.get() == 567i32) || (this.type_.get() == 568i32));
     {
         let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
@@ -52261,10 +52406,10 @@ pub fn ai_113_target_sticker<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
     }
     if (this.type_.get() == 614i32) {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.2f32, 0.6f32, 0.7f32);
     }
     if (this.type_.get() == 636i32) {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.8f32, 0.7f32, 0.4f32);
     }
     projectile::ai_113_update_draw_layer(g, this);
 }
@@ -52312,7 +52457,7 @@ pub fn ai_120_stardust_guardian<'a>(g: &'a Gen, this: &Ref<projectile::Object>) 
         num = 150.0f32;
         vector.x = (vector.x - (((5i32 + (player.width.get() / 2i32)) * player.direction.get()) as f32));
         vector.y = (vector.y - 25.0f32);
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.9f32, 0.9f32, 0.7f32);
         if ((unsafe { this.ai.r() }.at((0i32) as usize).get() != 3.0f32) && (this.alpha.get() == 255i32)) {
             this.alpha.set(0i32);
             {
@@ -53195,7 +53340,11 @@ pub fn ai_123_floating_turrets<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
         this.rotation.set((this.rotation.get() - (((this.direction.get() as f32) * 6.2831855f32) / 120.0f32)));
         this.scale.set(projectile::get_opacity(g, this));
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            projectile::entity_get_center(g, this),
+            Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.3f32, 0.9f32, 0.7f32), projectile::get_opacity(g, this)),
+        );
         if (g.rand().next_i32(2i32) == 0i32) {
             let mut vector: Vector2 = utils::rotated_by_random(g, Vector2::unit_y(), 6.2831854820251465f64);
             let mut obj: Ref<dust::Object> = g
@@ -53566,8 +53715,12 @@ pub fn ai_130_flame_burst_tower<'a>(g: &'a Gen, this: &Ref<projectile::Object>) 
     let mut flag: bool = (unsafe { this.ai.r() }.at((2i32) as usize).get() != 1.0f32);
     match this.type_.get() {
         663i32 => {
-            ();
-            ();
+            lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), Vector3::new_f32_f32_f32(0.4f32, 0.2f32, 0.1f32));
+            lighting::add_light_vector2_vector3(
+                g,
+                Vector2::op_addition(projectile::entity_get_bottom(g, this), Vector2::new_f32_f32(0.0f32, (-10.0f32))),
+                Vector3::new_f32_f32_f32(0.4f32, 0.2f32, 0.1f32),
+            );
             vector = Vector2::op_addition(projectile::entity_get_bottom(g, this), Vector2::new_f32_f32(((this.direction.get() * 6i32) as f32), (-40.0f32)));
             if ({
                 let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
@@ -53649,8 +53802,16 @@ pub fn ai_130_flame_burst_tower<'a>(g: &'a Gen, this: &Ref<projectile::Object>) 
             }
         }
         665i32 => {
-            ();
-            ();
+            lighting::add_light_vector2_vector3(
+                g,
+                projectile::entity_get_center(g, this),
+                Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.4f32, 0.2f32, 0.1f32), 1.2f32),
+            );
+            lighting::add_light_vector2_vector3(
+                g,
+                Vector2::op_addition(projectile::entity_get_bottom(g, this), Vector2::new_f32_f32(0.0f32, (-10.0f32))),
+                Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.4f32, 0.2f32, 0.1f32), 1.2f32),
+            );
             num8 = 70i32;
             num4 = (num4 + 3.0f32);
             num6 = 8i32;
@@ -53736,8 +53897,16 @@ pub fn ai_130_flame_burst_tower<'a>(g: &'a Gen, this: &Ref<projectile::Object>) 
             }
         }
         667i32 => {
-            ();
-            ();
+            lighting::add_light_vector2_vector3(
+                g,
+                projectile::entity_get_center(g, this),
+                Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.4f32, 0.2f32, 0.1f32), 1.5f32),
+            );
+            lighting::add_light_vector2_vector3(
+                g,
+                Vector2::op_addition(projectile::entity_get_bottom(g, this), Vector2::new_f32_f32(0.0f32, (-10.0f32))),
+                Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.4f32, 0.2f32, 0.1f32), 1.5f32),
+            );
             num8 = 60i32;
             num4 = (num4 + 6.0f32);
             num6 = 8i32;
@@ -55176,7 +55345,7 @@ pub fn ai_138_explosive_trap<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         num2 = (num2 - 14i32);
         projectile::ai_sentries_heavy_sling_reposition(g, this);
     }
-    ();
+    lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.6f32, 0.5f32, 0.3f32);
     if ({
         let v_ = &this.frame_counter;
         let mut t_ = v_.get();
@@ -55457,7 +55626,7 @@ pub fn ai_140_monk_staff_t1<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
     }
     if (this.type_.get() == 707i32) {
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_center(g, &player), 0.75f32, 0.9f32, 1.15f32);
         let mut num12: i32 = math::sign_f32(this.velocity.get().x);
         this.velocity.set(Vector2::new_f32_f32((num12 as f32), 0.0f32));
         if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32) {
@@ -55755,7 +55924,7 @@ pub fn ai_142_monk_staff_t2_and3<'a>(g: &'a Gen, this: &Ref<projectile::Object>)
                 }
             }
         } else if (this.type_.get() == 708i32) {
-            ();
+            lighting::add_light_vector2_f32_f32_f32(g, player::entity_get_center(g, &player), 0.75f32, 0.9f32, 1.15f32);
             this.sprite_direction.set({
                 let x_ = player.direction.get();
                 this.direction.set(x_);
@@ -56687,7 +56856,11 @@ pub fn ai_147_celeb2_rocket<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     this.alpha.set(0i32);
     this.rotation.set((utils::to_rotation_vector2_(g, this.velocity.get()) + 1.5707964f32));
     let mut num4: i32 = i32_f64((unsafe { this.ai.r() }.at((0i32) as usize).get() as f64));
-    ();
+    lighting::add_light_vector2_vector3(
+        g,
+        projectile::entity_get_center(g, this),
+        Vector3::op_multiply_vector3_f32((projectile::get_celeb2_color(g, this)).to_vector3(), 0.5f32),
+    );
     's1: {
         match num4 {
             0i32 => {
@@ -59607,7 +59780,11 @@ pub fn ai_157_sharp_tears<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         projectile::kill(g, this);
     }
     if (this.type_.get() == 756i32) {
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            projectile::entity_get_center(g, this),
+            Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.5f32, 0.1f32, 0.1f32), this.scale.get()),
+        );
     }
 }
 
@@ -60100,7 +60277,7 @@ pub fn ai_161_rapier_stabs<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     player.held_proj.set(this.who_am_i.get());
     if (this.type_.get() == 1127i32) {
         let mut color: Color = Color::new_i32_i32_i32_i32(32i32, 108i32, 0i32, 0i32);
-        ();
+        lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), (color).to_vector3());
         let mut f2: f32 = (this.rotation.get() - 1.5707964f32);
         let mut vector: Vector2 = Vector2::op_addition(this.position.get(), Vector2::op_multiply_vector2_f32(Vector2::unit_y(), this.gfx_off_y.get()));
         vector = Vector2::op_addition(
@@ -60939,7 +61116,7 @@ pub fn ai_165_whip<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                             Some(this.owner.get()),
                         );
                     }
-                    ();
+                    lighting::add_light_vector2_vector3(g, utils::to_vector2_point(g, r2.center()), Vector3::new_f32_f32_f32(0.2f32, 0.0f32, 0.4f32));
                 }
             }
             915i32 => {
@@ -61261,7 +61438,7 @@ pub fn ai_165_whip<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                         num35 += 1;
                     }
                 }
-                ();
+                lighting::add_light_vector2_vector3(g, utils::to_vector2_point(g, r16.center()), Vector3::new_f32_f32_f32(0.1f32, 0.1f32, 0.2f32));
             }
             913i32 => {
                 let mut t8: f32 = (unsafe { this.ai.r() }.at((0i32) as usize).get() / time_to_fly_out);
@@ -61806,7 +61983,7 @@ pub fn ai_166_dove<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     if flag {
         let mut num2: f32 = (1.0f32 - ((this.alpha.get() as f32) / 255.0f32));
         let mut rgb: Vector3 = Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(1.0f32, 0.6f32, 0.1f32), num2);
-        ();
+        lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), rgb);
         this.rotation.set((this.velocity.get().x * 0.2f32));
         if (this.velocity.get().y < (-1.0f32)) {
             {
@@ -61917,7 +62094,11 @@ pub fn ai_167_sparkle_guitar<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     projectile::entity_set_center(g, this, Vector2::catmull_rom_vector2_vector2_vector2_vector2_f32(value, center, vector, value2, num2));
     let mut num3: i32 = this.type_.get();
     if (num3 == 856i32) {
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            projectile::entity_get_center(g, this),
+            Vector3::op_multiply_vector3_f32((Color::hot_pink()).to_vector3(), 0.3f32),
+        );
         this.rotation.set(((6.2831855f32 * num2) * 1.0f32));
     }
 }
@@ -63340,8 +63521,16 @@ pub fn ai_182_final_fractal<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
         let mut vector5: Vector3 = (final_fractal_profile.color).to_vector3();
         let mut vector6: Vector3 = Vector3::lerp_vector3_vector3_f32(Vector3::one(), vector5, 0.7f32);
-        ();
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            projectile::entity_get_center(g, this),
+            Vector3::op_multiply_vector3_f32(Vector3::op_multiply_vector3_f32(vector5, 0.5f32), projectile::get_opacity(g, this)),
+        );
+        lighting::add_light_vector2_vector3(
+            g,
+            mounted_center,
+            Vector3::op_multiply_vector3_f32(Vector3::op_multiply_vector3_f32(vector6, projectile::get_opacity(g, this)), 0.15f32),
+        );
     }
     projectile::set_opacity(
         g,
@@ -64534,7 +64723,7 @@ pub fn ai_190_nights_edge<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         if (unsafe { this.local_ai.r() }.at((2i32) as usize).get() == 1.0f32) {
             value5 = Color::lerp(value5, Color::new_i32_i32_i32(34i32, 128i32, 0i32), num);
         }
-        ();
+        lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), (value5).to_vector3());
     }
     if (this.type_.get() == 983i32) {
         let mut num29: f32 = (this.rotation.get() + ((utils::next_float_direction(g, g.rand().clone()) * 1.5707964f32) * 0.7f32));
@@ -64583,7 +64772,7 @@ pub fn ai_190_nights_edge<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         let mut vector13: Vector2 = utils::to_rotation_vector2(g, (num30 + (unsafe { this.ai.r() }.at((0i32) as usize).get() * 1.5707964f32)));
         let mut value6: Color = Color::new_i32_i32_i32(64i32, 220i32, 96i32);
         let mut value7: Color = Color::new_i32_i32_i32(15i32, 84i32, 125i32);
-        ();
+        lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), (value7).to_vector3());
         if ((utils::next_float_unified_random(g, g.rand().clone()) * 2.0f32) < projectile::get_opacity(g, this)) {
             let mut value8: Color = Color::lerp(value7, value6, utils::remap_f32_f32_f32_f32_f32_bool(g, num, 0.0f32, 0.6f32, 0.0f32, 1.0f32, true));
             value8 = Color::lerp(value8, Color::white(), utils::remap_f32_f32_f32_f32_f32_bool(g, num, 0.6f32, 0.8f32, 0.0f32, 0.5f32, true));
@@ -64915,7 +65104,14 @@ pub fn ai_191_true_nights_edge<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     utils::to_rotation_vector2(g, (num14 + (unsafe { this.ai.r() }.at((0i32) as usize).get() * 1.5707964f32)));
     let mut value: Color = Color::new_i32_i32_i32(64i32, 220i32, 96i32);
     let mut value2: Color = Color::new_i32_i32_i32(15i32, 84i32, 125i32);
-    ();
+    lighting::add_light_vector2_vector3(
+        g,
+        Vector2::op_addition(
+            projectile::entity_get_center(g, this),
+            Vector2::op_multiply_vector2_f32(Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, this.rotation.get()), 85.0f32), this.scale.get()),
+        ),
+        (value).to_vector3(),
+    );
     {
         let mut j: i32 = 0i32;
         while (j < 3i32) {
@@ -65670,7 +65866,7 @@ pub fn ai_195_jims_drone<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     if (this.velocity.get().length() > 16.0f32) {
         this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), (16.0f32 / this.velocity.get().length())));
     }
-    ();
+    lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), Vector3::op_multiply_vector3_f32(Vector3::one(), 0.3f32));
     this.time_left.set(2i32);
     if !flag6 {
         let mut vector3: Vector2 = this.position.get();
@@ -65788,12 +65984,19 @@ pub fn ai_196_petal<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     if flag {
         this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.95f32));
         if (unsafe { this.ai.r() }.at((0i32) as usize).get() >= 10.0f32) {
-            ();
+            lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), vector);
         }
         return;
     }
     if flag2 {
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            projectile::entity_get_center(g, this),
+            Vector3::op_multiply_vector3_f32(
+                vector,
+                utils::remap_f32_f32_f32_f32_f32_bool(g, (this.time_left.get() as f32), 120.0f32, 0.0f32, 1.0f32, 0.0f32, true),
+            ),
+        );
     }
     let mut flag3: bool = false;
     let mut vector2: Vector2 = Vector2::new_f32_f32(0.0f32, 0.0f32);
@@ -66455,7 +66658,7 @@ pub fn ai_199_meteor_ore<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
         dust.no_gravity.set(true);
     }
-    ();
+    lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 1.0f32, 0.0f32, 0.0f32);
     this.rotation.set((this.rotation.get() + (this.velocity.get().x * 0.06f32)));
     this.rotation.set((this.rotation.get() + ((this.direction.get() as f32) * 0.06f32)));
 }
@@ -66815,7 +67018,7 @@ pub fn ai_203_storm_lightning<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     let mut num8: f32 = utils::remap_f32_f32_f32_f32_f32_bool(g, num7, 0.0f32, 0.5f32, 0.0f32, 1.0f32, true);
     let mut num9: f32 = ((math::sqrt((1.0f64 - math::pow(((num8 - 1.0f32) as f64), 2.0f64))) as f32) * 0.3f32);
     let mut rgb: Vector3 = Vector3::op_multiply_vector3_f32((color).to_vector3(), num9);
-    ();
+    lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), rgb);
     if (unsafe { this.ai.r() }.at((1i32) as usize).get() == (i32_f64((((num as f32) * 0.15f32) as f64)) as f32)) {
         crate::effects::sound_at(
             g,
@@ -67298,7 +67501,7 @@ pub fn ai_204_digtoise<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 }
             }
         }
-        ();
+        lighting::add_light_vector2_f32_f32_f32(g, projectile::entity_get_center(g, this), 0.3f32, 0.3f32, 0.1f32);
         if flag10 {
             {
                 let mut n: i32 = 0i32;
@@ -67938,7 +68141,7 @@ pub fn ai_205_remote_control_car<'a>(g: &'a Gen, this: &Ref<projectile::Object>)
     if (this.velocity.get().length() > 16.0f32) {
         this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), (16.0f32 / this.velocity.get().length())));
     }
-    ();
+    lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), Vector3::op_multiply_vector3_f32(Vector3::one(), 0.3f32));
     this.time_left.set(2i32);
     projectile::check_sections_in_case_owner_is_watching(g, this);
 }
@@ -68379,7 +68582,14 @@ pub fn ai_208_glacier_fang_shot<'a>(g: &'a Gen, this: &Ref<projectile::Object>) 
     let _ = 60.0f32;
     this.scale.set(num10);
     this.rotation.set((utils::to_rotation_vector2_(g, this.velocity.get()) + 1.5707964f32));
-    ();
+    lighting::add_light_vector2_vector3(
+        g,
+        projectile::entity_get_center(g, this),
+        Vector3::op_multiply_vector3_f32(
+            Vector3::new_f32_f32_f32(0.2f32, 0.5f32, 0.8f32),
+            utils::remap_f32_f32_f32_f32_f32_bool(g, unsafe { this.ai.r() }.at((0i32) as usize).get(), 0.0f32, 60.0f32, 0.5f32, 1.0f32, true),
+        ),
+    );
     let mut num11: i32 = 1i32;
     let mut num12: i32 = 3i32;
     if ((((i32_f64((num as f64)) != i32_f64((unsafe { this.ai.r() }.at((0i32) as usize).get() as f64)))
@@ -75315,7 +75525,11 @@ pub fn emit_enchantment_visuals_at<'a>(g: &'a Gen, this: &Ref<projectile::Object
         } else {
             Vector3::new_f32_f32_f32(0.5f32, 0.1f32, 0.6f32)
         });
-        ();
+        lighting::add_light_vector2_vector3(
+            g,
+            Vector2::op_addition(box_position, Vector2::new_f32_f32(((box_width as f32) / 2.0f32), ((box_height as f32) / 2.0f32))),
+            Vector3::op_multiply_vector3_f32(vector, 0.5f32),
+        );
         if (g.rand().next_i32(5i32) == 0i32) {
             let mut num3: i32 = crate::effects::new_dust(
                 g,
@@ -103590,9 +103804,16 @@ pub fn proj_light<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             4.5f32,
             Fun::Method("delegate_methods::spread_light_open_stop_for_solids", Rc::new(delegate_methods::spread_light_open_stop_for_solids)),
         );
-        ();
+        lighting::add_light_vector2_vector3(g, projectile::entity_get_center(g, this), rgb);
     } else {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(
+            g,
+            i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            i32_f64((((this.position.get().y + ((this.height.get() / 2i32) as f32)) / 16.0f32) as f64)),
+            num,
+            num2,
+            num3,
+        );
     }
 }
 
@@ -113398,7 +113619,7 @@ pub fn spawn_lightning_liquid_electrification_particles_i32_i32<'a>(g: &'a Gen, 
             },
             Default::default(),
         );
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(g, x, y, 1.0f32, 1.0f32, 1.0f32);
     }
     return true;
 }

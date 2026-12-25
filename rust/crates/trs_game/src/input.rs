@@ -11,8 +11,6 @@ pub const KEYS: [&str; 18] = [
     "Up", "Down", "Left", "Right", "Jump", "Grapple", "SmartSelect", "SmartCursor", "QuickMount", "QuickHeal", "QuickMana", "Dash", "ArmorSetAbility", "Inventory", "Throw", "QuickBuff", "MouseLeft",
     "MouseRight",
 ];
-const LEFT: u32 = 1 << 16;
-const RIGHT: u32 = 1 << 17;
 
 fn sets(g: &Game) -> [Ref<triggers_set::Object>; 4] {
     let t = g.player_input.triggers.get();
@@ -27,32 +25,37 @@ pub fn initialize(g: &Game) {
     }
 }
 
-/// `TriggersPack.Reset`, the buttons of `bits`, `TriggersPack.Update`; then the pointer, `x` and `y` from the middle of the view.
-pub fn hold(g: &Game, p: &Ref<player::Object>, bits: u32, x: i32, y: i32) {
+/// `TriggersPack.Reset`, the buttons held now, `TriggersPack.Update`, and both mouse buttons.
+pub fn press(g: &Game, p: &Ref<player::Object>, held: &[&str]) {
     let [current, old, pressed, released] = sets(g).map(|s| s.key_status.get());
-    let was = |i: u32| g.main.mouse_left.get() && i == LEFT || g.main.mouse_right.get() && i == RIGHT;
-    let (left, right) = (was(LEFT), was(RIGHT));
+    let m = &g.main;
+    m.mouse_left_release.set(!m.mouse_left.get());
+    m.mouse_right_release.set(!m.mouse_right.get());
     let before = current.to_vec();
     for (k, v) in &before {
         old.set(k.clone(), *v);
         current.set(k.clone(), false);
     }
-    KEYS.iter().enumerate().for_each(|(i, k)| current.set(Str::new(k), bits >> i & 1 != 0));
+    held.iter().for_each(|k| current.set(Str::new(k), true));
     for (k, v) in &before {
         let now = current.get(k);
         pressed.set(k.clone(), now && !v);
         released.set(k.clone(), !now && *v);
     }
+    m.mouse_left.set(held.contains(&"MouseLeft"));
+    m.mouse_right.set(held.contains(&"MouseRight"));
+    m.block_mouse.set(false);
+    p.mouse_interface.set(false);
+}
+
+/// The buttons of `bits`, and the pointer: `x` and `y` from the middle of the view.
+pub fn hold(g: &Game, p: &Ref<player::Object>, bits: u32, x: i32, y: i32) {
+    let held: Vec<&str> = KEYS.iter().enumerate().filter(|(i, _)| bits >> i & 1 != 0).map(|(_, k)| *k).collect();
+    press(g, p, &held);
     let m = &g.main;
     let (w, h) = (m.screen_width.get() / 2, m.screen_height.get() / 2);
     m.mouse_x.set(w + x);
     m.mouse_y.set(h + y);
     let c = player::entity_get_center(g, p);
     m.screen_position.set(Vector2 { x: (c.x as i32 - w) as f32, y: (c.y as i32 - h) as f32 });
-    m.mouse_left_release.set(!left);
-    m.mouse_right_release.set(!right);
-    m.mouse_left.set(bits & LEFT != 0);
-    m.mouse_right.set(bits & RIGHT != 0);
-    m.block_mouse.set(false);
-    p.mouse_interface.set(false);
 }

@@ -83,5 +83,5 @@ pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
         dust.no_light.set(true);
         this.position.set(Vector2::op_subtraction(this.position.get(), this.leashed_critter_net_offset.get()));
     }
-    ();
+    lighting::add_light_vector2_vector3(g, leashed_entity::get_center(g, this), Vector3::op_multiply_vector3_f32((value).to_vector3(), 0.7f32));
 }

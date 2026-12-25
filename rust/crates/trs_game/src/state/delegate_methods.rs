@@ -35,7 +35,7 @@ pub fn cast_light<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     if g.grid.at(x, y).is_null() {
         return false;
     }
-    ();
+    lighting::add_light_i32_i32_f32_f32_f32(g, x, y, g.delegate_methods.v3_1.get().x, g.delegate_methods.v3_1.get().y, g.delegate_methods.v3_1.get().z);
     return true;
 }
 
@@ -52,7 +52,7 @@ pub fn cast_light_open<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
         || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
         || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
     {
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(g, x, y, g.delegate_methods.v3_1.get().x, g.delegate_methods.v3_1.get().y, g.delegate_methods.v3_1.get().z);
     }
     return true;
 }
@@ -77,7 +77,7 @@ pub fn cast_light_open_stop_for_solids_scale_with_distance<'a>(g: &'a Gen, mut x
             Vector2::distance_vector2_vector2(a1_1, a1_0)
         };
         vector = Vector3::op_multiply_vector3_f32(vector, math_helper::lerp(0.65f32, 1.0f32, (num / g.delegate_methods.f_1.get())));
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(g, x, y, vector.x, vector.y, vector.z);
         return true;
     }
     return false;
@@ -310,7 +310,7 @@ pub fn spread_light_open_stop_for_solids<'a>(g: &'a Gen, mut x: i32, mut y: i32)
     {
         let mut vector: Vector3 = g.delegate_methods.v3_1.get();
         Vector2::new_f32_f32((x as f32), (y as f32));
-        ();
+        lighting::add_light_i32_i32_f32_f32_f32(g, x, y, vector.x, vector.y, vector.z);
         return true;
     }
     return false;
