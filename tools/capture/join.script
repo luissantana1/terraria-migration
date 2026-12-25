@@ -1,0 +1,54 @@
+# Plan 76, 13-5 (tools/join-check.sh): Multiplayer, Join via IP, the character, the address, the port, the password; plays, says something, leaves.
+12 move 640 300
+22 mouse left down
+24 mouse left up
+40 grab 1-hub
+50 move 640 262
+60 mouse left down
+62 mouse left up
+100 grab 2-characters
+102 move 348 310
+112 mouse left down
+114 mouse left up
+140 text 127.0.0.1
+150 grab 3-address
+155 key enter down
+157 key enter up
+170 key backspace down
+171 key backspace up
+173 key backspace down
+174 key backspace up
+176 key backspace down
+177 key backspace up
+179 key backspace down
+180 key backspace up
+185 text 17801
+195 grab 4-port
+200 key enter down
+202 key enter up
+205 grab 5-connecting
+700 grab 6-password
+710 text key
+720 key enter down
+722 key enter up
+900 grab 7-status
+1700 grab 8-world
+1705 key enter down
+1707 key enter up
+1715 text hello from the window
+1725 key enter down
+1727 key enter up
+1760 key d down
+1800 grab 9-chat
+1820 key d up
+1900 grab 10-other
+2000 key escape down
+2002 key escape up
+2030 move 1030 650
+2040 mouse left down
+2042 mouse left up
+2060 move 472 543
+2070 mouse left down
+2072 mouse left up
+2300 grab 11-title
+2310 end

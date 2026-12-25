@@ -1,0 +1,29 @@
+# Plan 76, 13-5 (tools/join-check.sh): Multiplayer, Host & Play, the character, the world, no password; plays, leaves.
+12 move 640 300
+22 mouse left down
+24 mouse left up
+50 move 640 345
+60 mouse left down
+62 mouse left up
+102 move 348 310
+112 mouse left down
+114 mouse left up
+150 grab 1-worlds
+160 mouse left down
+162 mouse left up
+200 grab 2-password
+210 key enter down
+212 key enter up
+300 grab 3-starting
+1700 grab 4-world
+1900 grab 5-other
+2000 key escape down
+2002 key escape up
+2030 move 1030 650
+2040 mouse left down
+2042 mouse left up
+2060 move 472 543
+2070 mouse left down
+2072 mouse left up
+2300 grab 6-title
+2310 end

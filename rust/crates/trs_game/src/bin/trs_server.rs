@@ -1,5 +1,6 @@
 //! The server program, in its simplest form (plan 76, 13-4; config file, bans and the rest come with 13-7):
-//!   trs_server -world FILE.wld [-port 7777] [-ip ADDRESS] [-password WORD] [-players 8] [-savedirectory FOLDER]
+//!   trs_server -world FILE.wld [-port 7777] [-ip ADDRESS] [-password WORD] [-players 8] [-savedirectory FOLDER] [-autoshutdown]
+//! `-autoshutdown` (Host & Play): the program ends when whoever started it closes its input or ends; the password may come in `TRS_JOIN_PASSWORD`.
 //! Lines at the console: help, playing, say TEXT, kick NAME, save, exit, exit-nosave. The world is saved every ten minutes, when the last player leaves,
 //! at `exit`, and when the program is asked to end (Ctrl+C).
 
@@ -41,7 +42,8 @@ fn run() -> i32 {
         eprintln!("trs_server -world FILE.wld [-port 7777] [-ip ADDRESS] [-password WORD] [-players 8] [-savedirectory FOLDER]");
         return 2;
     };
-    let (ip, password) = (of("-ip").unwrap_or("0.0.0.0".into()), of("-password").unwrap_or_default());
+    let (ip, password) = (of("-ip").unwrap_or("0.0.0.0".into()), of("-password").or_else(|| std::env::var("TRS_JOIN_PASSWORD").ok()).unwrap_or_default());
+    let bound = a.iter().any(|x| x == "-autoshutdown");
     let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.subsec_nanos() as i32 ^ d.as_secs() as i32);
     let mut s = match Server::start(&world, &of("-savedirectory").unwrap_or(".".into()), "", players, Rand::new(seed & i32::MAX)) {
         Ok(s) => s,
@@ -61,7 +63,12 @@ fn run() -> i32 {
     // Both numbers are the same on every Linux.
     [2, 15].map(|n| unsafe { signal(n, ended) });
     let (to, lines) = std::sync::mpsc::channel();
-    std::thread::spawn(move || std::io::stdin().lock().lines().map_while(Result::ok).all(|l| to.send(l).is_ok()));
+    std::thread::spawn(move || {
+        std::io::stdin().lock().lines().map_while(Result::ok).all(|l| to.send(l).is_ok());
+        if bound {
+            END.store(true, SeqCst);
+        }
+    });
 
     let (mut next, mut saved, mut played) = (Instant::now(), Instant::now(), false);
     let mut keep = true;

@@ -16,6 +16,8 @@ pub struct Joined {
     wire: Box<dyn Connection>,
     since: Since,
     pub log: Vec<String>,
+    /// Bytes that arrived in this second and in the last one, for the status text.
+    heard: (std::time::Instant, usize, usize),
     pub comparer: Comparer,
 }
 
@@ -48,7 +50,7 @@ impl Joined {
         g.net.take();
         g.net.connect(SERVER, true, wire.is_local());
         g.main.stop_time_outs.set(wire.is_guarded());
-        Joined { wire, since: Since::new(), log: vec![], comparer: Default::default() }
+        Joined { wire, since: Since::new(), log: vec![], heard: (std::time::Instant::now(), 0, 0), comparer: Default::default() }
     }
 
     /// The bare connection (checks send broken data over it).
@@ -67,6 +69,32 @@ impl Joined {
         net_message::send_data(g, 38, -1, -1, Str::default(), 0, 0.0, 0.0, 0.0, 0, 0, 0);
     }
 
+    /// `Main.statusText` while the player joins, as `Netplay.InnerClientLoop` writes it.
+    pub fn status(&mut self, g: &Game) -> String {
+        if self.heard.0.elapsed().as_secs() >= 1 {
+            self.heard = (std::time::Instant::now(), 0, self.heard.1);
+        }
+        let c = g.netplay.connection.get();
+        let say = |key: &str| given::text(g, &Str::new(key), &[]).0.as_deref().unwrap_or("").to_string();
+        let part = c.status_text.get().0.as_deref().unwrap_or("").to_string();
+        let (count, most) = (c.status_count.get(), c.status_max.get());
+        if most > 0 && !part.is_empty() {
+            if count < most {
+                return format!("{part}: {}% ({:.1} kB/s)", count as i64 * 100 / most as i64, self.heard.2.max(self.heard.1) as f64 / 1024.0);
+            }
+            c.status_text.set(Str::new(""));
+            c.status_max.set(0);
+            c.status_count.set(0);
+            return given::text(g, &Str::new("Net.StatusComplete"), &[("", Str::new(&part))]).0.as_deref().unwrap_or("").to_string();
+        }
+        match c.state.get() {
+            0 | 1 => say("Net.FoundServer"),
+            2 => say("Net.SendingPlayerData"),
+            3..=5 => say("Net.RequestingWorldInformation"),
+            _ => say("Net.RequestingTileData"),
+        }
+    }
+
     /// Before the tick: what has arrived. True: the player is in the world, a tick may follow.
     pub fn before(&mut self, g: &mut Game) -> bool {
         let c = g.netplay.connection.get();
@@ -77,6 +105,7 @@ impl Joined {
         }
         while !g.netplay.disconnect.get() {
             let Some(m) = self.wire.receive() else { break };
+            self.heard.1 += m.len();
             let kind = m.get(2).copied().unwrap_or(0);
             if !self.stage(g).from_server(kind) {
                 continue;

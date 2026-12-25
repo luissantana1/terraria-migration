@@ -75,6 +75,7 @@ pub mod new_character;
 pub mod new_world;
 pub mod npc_ported_draw;
 pub mod npcs;
+pub mod online;
 pub mod options_client;
 pub mod png;
 pub mod sim_clock;

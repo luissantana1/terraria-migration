@@ -160,6 +160,8 @@ fn join_ip(ctx: &mut FrameCtx) {
     let input = ctx.input;
     let h = &input.h;
     ctx.events.push(MenuEvent::EnableTextEntry);
+    // The status line of the click that follows: a text asked for the first time is there a frame later.
+    ctx.lang("Net.ConnectingTo");
 
     // getIP = GetInputText(getIP): the typed text, with the sound when it changed.
     let mut ip = h.ip.clone();

@@ -1,0 +1,81 @@
+# Plan 76, 13-5 (tools/join-check.sh): a wrong password; the right one, and the server ends; Cancel while nobody answers; a world alone.
+12 move 640 300
+20 mouse left down
+22 mouse left up
+42 move 640 262
+50 mouse left down
+52 mouse left up
+92 move 348 310
+100 mouse left down
+102 mouse left up
+140 text 127.0.0.1
+150 key enter down
+152 key enter up
+165 key backspace down
+166 key backspace up
+168 key backspace down
+169 key backspace up
+171 key backspace down
+172 key backspace up
+174 key backspace down
+175 key backspace up
+180 text 17801
+190 key enter down
+192 key enter up
+420 text bad
+430 key enter down
+432 key enter up
+640 grab 1-wrong
+645 move 640 512
+653 mouse left down
+655 mouse left up
+690 grab 2-title
+700 move 640 300
+708 mouse left down
+710 mouse left up
+730 move 640 262
+738 mouse left down
+740 mouse left up
+780 move 348 310
+788 mouse left down
+790 mouse left up
+820 key enter down
+822 key enter up
+840 key enter down
+842 key enter up
+1070 text key
+1080 key enter down
+1082 key enter up
+1700 grab 3-lost
+1710 move 640 512
+1718 mouse left down
+1720 mouse left up
+1760 move 640 300
+1768 mouse left down
+1770 mouse left up
+1790 move 640 262
+1798 mouse left down
+1800 mouse left up
+1840 move 348 310
+1848 mouse left down
+1850 mouse left up
+1880 key enter down
+1882 key enter up
+1900 key enter down
+1902 key enter up
+1980 grab 4-connecting
+1990 move 640 408
+1998 mouse left down
+2000 mouse left up
+2030 grab 5-title
+2040 move 640 248
+2048 mouse left down
+2050 mouse left up
+2090 move 348 310
+2098 mouse left down
+2100 mouse left up
+2140 move 348 310
+2148 mouse left down
+2150 mouse left up
+2900 grab 6-alone
+2910 end

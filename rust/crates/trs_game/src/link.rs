@@ -19,6 +19,13 @@ const CHUNK: i32 = 32;
 /// The longest side of a request and the most tiles.
 const SIDE: i32 = 512;
 const TILES: i32 = 262_144;
+/// The status of a game with others (kind 0x96): how joining goes, and why it ended. Alone it is never sent.
+const STATUS: u8 = 0x96;
+/// What the status says besides its text.
+pub const JOINING: u8 = 0;
+pub const PASSWORD: u8 = 1;
+pub const JOINED: u8 = 2;
+pub const ENDED: u8 = 3;
 /// Frames before the input of one tick.
 const FRAMES: usize = 64;
 
@@ -104,6 +111,13 @@ impl Link {
 
     pub fn send(&mut self, bytes: &[u8]) -> Result<(), End> {
         self.stream.write_all(bytes).and_then(|_| self.stream.flush()).map_err(|e| self.failed("sending to the client failed", e))
+    }
+
+    pub fn status(&mut self, stage: u8, text: &str) -> Result<(), End> {
+        let mut b = (text.len() as u32 + 4).to_le_bytes().to_vec();
+        b.extend([STATUS, stage, 0, 0]);
+        b.extend(text.as_bytes());
+        self.send(&b)
     }
 
     fn read(&mut self, n: usize) -> Result<Vec<u8>, End> {

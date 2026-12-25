@@ -1,6 +1,6 @@
 # Plan 76: step 13, the network
 
-Written 2026-12-25, planning only; reworked the same day after two trial translations (below). **13-1 to 13-4 are done (2026-12-25, status at the end); every further sub-step needs the user's go.** Both decisions below: as recommended (user, 2026-12-25, "Start networking"). Decided before: own protocol, vanilla programs cannot join
+Written 2026-12-25, planning only; reworked the same day after two trial translations (below). **13-1 to 13-5 are done (2026-12-25, status at the end); every further sub-step needs the user's go.** Both decisions below: as recommended (user, 2026-12-25, "Start networking"). Decided before: own protocol, vanilla programs cannot join
 (2026-12-02, `NETCODE_AND_WORLDGEN_GUIDE.md` Part 1); no Steam (15b); room for mods and for server-side mods in the handshake (`PLATFORM_ARCHITECTURE.md` 14f, 14h).
 
 ## What is there (measured 2026-12-25)
@@ -213,6 +213,18 @@ Also: 17,220 ticks each as single player, client and server equal to the origina
 - **Checks:** `tools/pair-check.sh` now also plays over TCP: `work --tcp`, `wire` (refusals, joining, leaving, cut, kick, joining again), `hostile` (guests sending random messages; 190 guests with 26,000 messages did no harm). `game_pair_check visit HOST:PORT PLAYER.plr` joins a `trs_server` from another program.
 - **Left for their sub-steps:** bans and the console showing chat and who joins (13-7); parts of the world are still packed in the tick, not by the network thread (rule 5), about 25 ms at worst when somebody joins (13-8).
 
+## 13-5 status (2026-12-25): done
+
+- **Joining:** `trs_host -join HOST:PORT -character FILE -savedirectory DIR` (password in `TRS_JOIN_PASSWORD`; other programs can read a command line). `Host::join` keeps trying as vanilla does until the window goes away; `Host::run` is the same loop as alone, with `Joined::before` and `after` around the tick. Only the character is saved.
+- **New frame down, kind 0x96** (approved by the user, no snapshot bump): stage (joining, password, in the world, ended) and a text; only sent with `-join`. Next free down kind: 0x97.
+- **The window's player stays number 0** (`trs_client/src/online.rs`, `seat`): the numbers change places once, where a tick is read (by the creative feed's `local_player`). New player numbers in a frame have to be added there. Known and left: numbers inside `ai` values of projectiles and NPCs (targets) are not swapped.
+- **Smooth movement:** NPCs are drawn beside their place by `NPC.netOffset` (in `seat`), players by `Player.netOffset` (in `Host::frames`). Not compared with vanilla by picture.
+- **Menu:** the pages were there already (8g); `NetMenu` has their texts, `NetOrder` what the player wants. Password page, Cancel, "Lost connection" with the reason.
+- **Host & Play:** the window starts `trs_server ... -autoshutdown` beside the host (port 7777; `TRS_SERVER_PORT`, `TRS_SERVER_BIN` for tests), joins it, and closes it on leaving: it saves. It also ends if the window breaks down, as its input closes.
+- **Check:** `tools/join-check.sh` (scripts `join`, `hostplay`, `lost` in `tools/capture/`): joining with a password, chat, a second player in the picture, leaving; Host & Play with a visitor; a wrong password, a server that ends, Cancel, then a world alone. **By hand:** `tools/run-native-preview.sh`; a second window with `SLOT=second PORT=27200`.
+- **Not tested:** between two computers.
+- **Left for 13-6:** server history, a map file per server (a joined world's map is not kept).
+
 ## Differences for later (user, 2026-12-25: fix and validate them together, in 13-9)
 
 Rule for 13-4 to 13-8: a difference that does not stop the sub-step is written here with what was seen and how to repeat it, and not traced. Only what breaks joining, playing or saving, or loses data, is fixed at once.
@@ -228,5 +240,5 @@ The list is worked off in one round: read everything, change everything, one bui
 | D6 | An NPC whose target died flies on at the players (message 23 cannot say direction 0) | the original | user decides; a fix is to send the direction whole |
 | D7 | A chest placed twice on a slow line disappears from that player's screen (message 34) | the original | user decides; a fix is that the refusal does not remove a chest that is there |
 
-Not in this list because a sub-step has them: readable passwords (13-4), the look of ground that has just arrived (13-5).
+Not in this list because a sub-step has them: readable passwords (13-4, done). The look of ground that has just arrived was looked at in 13-5's pictures: nothing odd.
 Validation of all together: `tools/pair-check.sh`, with the exceptions for what was fixed taken out of `net/compare.rs`.

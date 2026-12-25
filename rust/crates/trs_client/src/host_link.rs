@@ -914,6 +914,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            crate::online::STATUS_KIND => return Ok(Err(crate::online::status(&payload).map_or_else(|e| e, |(_, why)| format!("{}{why}", crate::online::ENDED)))),
             crate::creative_feed::CREATIVE_KIND => {
                 if creative.is_some() {
                     return Ok(Err("two creative feeds before one snapshot".into()));
@@ -1702,6 +1703,14 @@ fn with_world(cmd: &str, world: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
+/// The host command's words with a server and a character in place of `-world`.
+fn with_join(cmd: &str, address: &str, character: &str) -> Result<Vec<String>, String> {
+    let mut words = with_world(cmd, "")?;
+    let at = words.iter().position(|w| w == "-world").expect("with_world has found it");
+    words.splice(at..at + 2, ["-join", address, "-character", character].map(String::from));
+    Ok(words)
+}
+
 /// A running host and its connection. Dropping it kills the host by its PID (the child handle; never by name).
 pub struct HostLink {
     child: Child,
@@ -1755,21 +1764,40 @@ impl HostLink {
         let cmd = std::env::var(ENV_HOST_CMD).map_err(|_| format!("{ENV_HOST_CMD} is not set (the host command, on a scratch copy)"))?;
         guard_scratch(world)?;
         guard_scratch(&cmd)?;
-        Self::spawn_args(with_world(&cmd, world)?.into_iter(), port)
+        Self::spawn_args(with_world(&cmd, world)?.into_iter(), port, "")
+    }
+
+    /// Plan 76, 13-5: a host that joins the server at `address`; returns when its world is there.
+    pub fn spawn_join(port: u16, address: &str, password: &str, character: &str, online: &crate::online::Online) -> Result<Self, String> {
+        let cmd = std::env::var(ENV_HOST_CMD).map_err(|_| format!("{ENV_HOST_CMD} is not set (the host command, on a scratch copy)"))?;
+        guard_scratch(character)?;
+        guard_scratch(&cmd)?;
+        let words = with_join(&cmd, address, character)?;
+        let mut link = Self::spawn_args(words.into_iter(), port, password)?;
+        loop {
+            let frame = match read_frame(&mut link.stream) {
+                Ok(f) => f,
+                Err(e) => return Err(link.host_error("joining", &e)),
+            };
+            if online.heard(&frame)? {
+                return Ok(link);
+            }
+        }
     }
 
     /// Starts `cmd` (program and arguments, split on whitespace) on `port`, then connects.
     pub fn spawn_with(cmd: &str, port: u16) -> Result<Self, String> {
         guard_scratch(cmd)?;
-        Self::spawn_args(cmd.split_whitespace().map(String::from), port)
+        Self::spawn_args(cmd.split_whitespace().map(String::from), port, "")
     }
 
-    fn spawn_args(mut parts: impl Iterator<Item = String>, port: u16) -> Result<Self, String> {
+    fn spawn_args(mut parts: impl Iterator<Item = String>, port: u16, password: &str) -> Result<Self, String> {
         let program = parts.next().ok_or_else(|| format!("{ENV_HOST_CMD} is empty"))?;
         let mut child = Command::new(&program)
             .args(parts)
             .env(ENV_HOST_PORT, port.to_string())
             .env("SIM_INTERFACE", "1")
+            .env("TRS_JOIN_PASSWORD", password)
             .stdin(Stdio::null())
             .spawn()
             .map_err(|e| format!("starting {program}: {e}"))?;
@@ -1856,7 +1884,8 @@ impl HostLink {
         match read_tick_down(&mut self.stream) {
             Err(e) => Err(self.host_error("reading a snapshot frame", &e)),
             Ok(Err(e)) => Err(e),
-            Ok(Ok(frame)) => {
+            Ok(Ok(mut frame)) => {
+                crate::online::seat(&mut frame);
                 self.frames += 1;
                 if let Some(c) = &frame.nearby {
                     self.nearby = Some(c.clone());
@@ -1969,6 +1998,7 @@ mod tests {
         let cmd = "/usr/bin/env A=1 host -world /s/Worlds/a.wld -savedirectory /s -port 7";
         assert_eq!((cmd_value(cmd, "-savedirectory"), cmd_value(cmd, "-nothing")), (Some("/s"), None));
         assert_eq!(with_world(cmd, "/s/Worlds/b c.wld").unwrap().join("|"), "/usr/bin/env|A=1|host|-world|/s/Worlds/b c.wld|-savedirectory|/s|-port|7");
+        assert_eq!(with_join(cmd, "h:1", "/s/P l/a.plr").unwrap().join("|"), "/usr/bin/env|A=1|host|-join|h:1|-character|/s/P l/a.plr|-savedirectory|/s|-port|7");
         assert!(with_world("host -port 7", "b").is_err() && with_world("host -world", "b").is_err());
     }
 

@@ -3,12 +3,15 @@
 //! the tick go out (state/host_write.rs packs most of them). There is no clock here: the client's input starts each tick.
 
 use crate::state::*;
+use crate::net::{client::Joined, slot_of, VERSION};
 use crate::{achievements, chat, commands, effects, files, game::Game, given, input, link, scene, tell};
 use std::any::Any;
 use std::collections::HashSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::time::{Duration, Instant};
+use trs_net::hello::{Me, Refusal};
+use trs_net::tcp::Joining;
 use trs_worldgen::rt::{Arr, Exception, List, NotPorted, Ref, Str};
 use trs_worldgen::vals::{Color, Rectangle, Vector2};
 
@@ -72,6 +75,10 @@ pub struct Host {
     /// A button was held at the last input.
     pressed: bool,
     times: Times,
+    /// The connection to a server; none: the player is alone.
+    joined: Option<Joined>,
+    /// Why it ended.
+    lost: Option<String>,
 }
 
 fn path(s: &Str) -> &str {
@@ -82,50 +89,121 @@ impl Host {
     /// Loads the world and puts a stand-in into it.
     pub fn start(world: &str, saves: &str) -> Result<Host, String> {
         let t = Instant::now();
-        let mut g = Game::start(saves);
-        let home = std::env::var("HOME").unwrap_or_default();
-        *g.language.borrow_mut() = Some(trs_lang::data::load_english(&Path::new(&home).join(".local/share/terraria-rs/lang/en-US"))?);
-        g.initialize(given::clock_random());
+        let mut h = Host::begin(saves)?;
+        let g = &mut h.g;
         let ready = t.elapsed();
-        g.main.my_player.set(0);
-        g.main.net_mode.set(0);
-        g.main.ded_serv.set(false);
-        g.main.active_world_file_data.set(world_file::get_all_metadata(&g, Str::new(world), false));
-        files::load_world_or_backup(&mut g).map_err(|e| format!("the world {world} does not load: {e}"))?;
-        world_file::set_ongoing_to_temps(&g);
-        g.main.screen_width.set(1920);
-        g.main.screen_height.set(1080);
-        host_write::world_loaded(&g);
+        g.main.active_world_file_data.set(world_file::get_all_metadata(g, Str::new(world), false));
+        files::load_world_or_backup(g).map_err(|e| format!("the world {world} does not load: {e}"))?;
+        world_file::set_ongoing_to_temps(g);
+        host_write::world_loaded(g);
         // `Main.ResetGameCounter`.
         g.main.game_update_count.set(65536);
-        input::initialize(&g);
-        achievements::load(&g);
-        achievements::load_file(&g);
-        let p = player::new(&g);
+        let p = player::new(g);
         p.name.set(Str::new("PortDiag"));
         g.main.player.get().at(0).set(p.clone());
         for (i, kind) in [3507, 3509, 3506].into_iter().enumerate() {
             let item = p.inventory.get().at(i).get();
-            given::item_set_defaults(&g, &item, kind, Default::default());
-            given::item_prefix_i32(&g, &item, -1);
+            given::item_set_defaults(g, &item, kind, Default::default());
+            given::item_prefix_i32(g, &item, -1);
         }
         p.stat_life_max.set(100);
         p.stat_life.set(100);
-        stand(&g, &p);
-        let scene = scene::Scene::start(&g, &p);
+        stand(g, &p);
+        h.scene = scene::Scene::start(g, &p);
         g.main.game_menu.set(false);
-        g.tell.on.set(true);
         g.effects.take();
         g.sync.take();
         println!("[HOST] {} loaded: {} x {} tiles, start {} ms, world {} ms", world, g.grid.width(), g.grid.height(), ready.as_millis(), (t.elapsed() - ready).as_millis());
         for (name, why) in g.unstarted.borrow().iter() {
             println!("[HOST] without a start value: {name}: {why}");
         }
-        Ok(Host { g, chat: Default::default(), ticks: 0, adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], sent_first: false, complained: Default::default(), scene, pressed: false, times: Default::default() })
+        Ok(h)
+    }
+
+    /// The game without a world.
+    fn begin(saves: &str) -> Result<Host, String> {
+        let mut g = Game::start(saves);
+        let home = std::env::var("HOME").unwrap_or_default();
+        *g.language.borrow_mut() = Some(trs_lang::data::load_english(&Path::new(&home).join(".local/share/terraria-rs/lang/en-US"))?);
+        g.initialize(given::clock_random());
+        g.main.my_player.set(0);
+        g.main.net_mode.set(0);
+        g.main.ded_serv.set(false);
+        g.main.screen_width.set(1920);
+        g.main.screen_height.set(1080);
+        input::initialize(&g);
+        achievements::load(&g);
+        achievements::load_file(&g);
+        g.tell.on.set(true);
+        Ok(Host { g, chat: Default::default(), ticks: 0, adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], sent_first: false, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
+    }
+
+    /// The character joins the server at `address`; the client hears how it goes until the world is there. Err: the client has been told why, or is gone.
+    pub fn join(address: &str, character: &str, password: &str, saves: &str, link: &mut link::Link) -> Result<Host, link::End> {
+        let refused = |link: &mut link::Link, stage: u8, why: &str| match link.status(stage, why) {
+            Ok(()) => link::End(0, format!("not joined: {why}")),
+            Err(e) => e,
+        };
+        let begun = catch_unwind(AssertUnwindSafe(|| {
+            let h = Host::begin(saves)?;
+            let d = files::load_player(&h.g, &Str::new(character));
+            if d.player_file_data_player.get().load_status.get() != h.g.status_id.ok.get() {
+                return Err(format!("{character} does not load"));
+            }
+            h.g.main.active_player_file_data.set(d);
+            Ok(h)
+        }));
+        let mut h = begun.unwrap_or_else(|e| Err(why(e))).map_err(|e| refused(link, link::ENDED, &e))?;
+        let words = |g: &Game, table: &str, n: i32| path(&given::lang(g, table, n)).to_string();
+        // Until it answers, as in vanilla (a server of this computer may only be starting); the client gives up by going.
+        let knock = || Joining::start(address, Me { version: VERSION.into(), password: password.into(), abilities: Default::default() }, slot_of);
+        let (mut door, mut again) = (Some(knock()), Instant::now());
+        let wire = loop {
+            match door.as_ref().and_then(|d| d.poll()) {
+                Some(Ok((wire, _))) => break wire,
+                Some(Err(Refusal::Unreachable(e))) => {
+                    println!("[HOST] {address}: {e}");
+                    (door, again) = (None, Instant::now() + Duration::from_millis(500));
+                }
+                Some(Err(Refusal::PasswordNeeded)) => return Err(refused(link, link::PASSWORD, "")),
+                Some(Err(Refusal::WrongPassword)) => return Err(refused(link, link::ENDED, &words(&h.g, "mp", 1))),
+                Some(Err(Refusal::Version(_))) => return Err(refused(link, link::ENDED, &words(&h.g, "mp", 4))),
+                Some(Err(e)) => return Err(refused(link, link::ENDED, &e.to_string())),
+                None => {}
+            }
+            if door.is_none() && Instant::now() >= again {
+                door = Some(knock());
+            }
+            // An empty text changes nothing; it notices a client that is gone.
+            link.status(link::JOINING, "")?;
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        let mut j = Joined::start(&h.g, Box::new(wire), None);
+        loop {
+            if j.before(&mut h.g) {
+                break;
+            }
+            let text = j.status(&h.g);
+            link.status(link::JOINING, &text)?;
+            let goes_on = j.after(&h.g);
+            j.log.drain(..).for_each(|l| println!("[HOST] {l}"));
+            if !goes_on {
+                let why = h.g.net.status.borrow().clone().unwrap_or_default();
+                return Err(refused(link, link::ENDED, &why));
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        h.joined = Some(j);
+        h.adopted = true;
+        files::update_play_timer(&h.g, true);
+        h.scene = scene::Scene::start(&h.g, &h.me());
+        println!("[HOST] joined {address} as player {}: {} x {} tiles", h.g.main.my_player.get(), h.g.grid.width(), h.g.grid.height());
+        link.status(link::JOINED, "")?;
+        Ok(h)
     }
 
     fn me(&self) -> Ref<player::Object> {
-        self.g.main.player.get().at(0).get()
+        self.g.main.player.get().at(self.g.main.my_player.get() as usize).get()
     }
 
     /// Runs until the client goes.
@@ -137,6 +215,11 @@ impl Host {
         loop {
             let t = Instant::now();
             self.tick();
+            if let Some(why) = self.lost.take() {
+                // `InnerClientLoop`'s end: the character is saved, the menu says why.
+                self.save_character().unwrap_or_else(|e| println!("[PROFILE] {e}"));
+                return link.status(link::ENDED, &why).err().unwrap_or(link::End(0, format!("the game with others ended: {why}")));
+            }
             let ticked = t.elapsed().as_secs_f64() * 1e3;
             let bytes = self.frames();
             let packed = t.elapsed().as_secs_f64() * 1e3 - ticked;
@@ -149,6 +232,11 @@ impl Host {
             let up = link.send(&bytes).and_then(|_| link.receive(&self.g));
             match up {
                 Err(end) => {
+                    if let Some(j) = &mut self.joined {
+                        j.leave(&self.g);
+                        // What was sent and the farewell go out.
+                        std::thread::sleep(Duration::from_millis(300));
+                    }
                     println!("{}", self.times.line());
                     return end;
                 }
@@ -222,7 +310,7 @@ impl Host {
         }
         if lights & 4 != 0 {
             let all = g.main.projectile.get();
-            let cube = (0..1000).map(|i| all.at(i).get()).find(|q| q.active.get() && q.type_.get() == 653 && q.owner.get() == 0);
+            let cube = (0..1000).map(|i| all.at(i).get()).find(|q| q.active.get() && q.type_.get() == 653 && q.owner.get() == g.main.my_player.get());
             cube.into_iter().for_each(|q| add(projectile::entity_get_center(g, &q), lights & 8 == 0));
         }
     }
@@ -332,6 +420,10 @@ impl Host {
     /// `WorldGen.saveAndPlay`, with the character. The client says when.
     fn save(&mut self) -> Result<(), String> {
         let character = self.save_character();
+        if self.joined.is_some() {
+            // The world is the server's.
+            return character;
+        }
         let t = Instant::now();
         world_file::set_temp_to_ongoing(&self.g);
         files::save_world(&self.g, false, true).inspect_err(|e| println!("[PROFILE] WORLD NOT SAVED: {e}"))?;
@@ -376,6 +468,21 @@ impl Host {
         self.ticks += 1;
         let ticks = self.ticks;
         self.g.tell.clear();
+        let mut joined = self.joined.take();
+        let plays = joined.as_mut().is_none_or(|j| j.before(&mut self.g));
+        if plays {
+            self.play(ticks);
+        }
+        if let Some(j) = &mut joined {
+            j.log.drain(..).filter(|l| self.complained.insert(l.clone())).for_each(|l| println!("[HOST] {l}"));
+            if !j.after(&self.g) {
+                self.lost = Some(self.g.net.status.borrow().clone().unwrap_or_default());
+            }
+        }
+        self.joined = joined;
+    }
+
+    fn play(&mut self, ticks: i64) {
         self.guarded("the clocks", |h| host_write::clocks(&h.g, ticks));
         self.guarded("the scene", |h| {
             let p = h.me();
@@ -487,10 +594,21 @@ impl Host {
         let at = b.count();
         add(&[0; 4]);
         host_write::world(g, b.clone());
+        // Others are drawn a little beside where they are after news of them, and glide there (`Player.netOffset`, `LegacyPlayerRenderer`).
+        let beside: Vec<_> = (0..255).map(|i| g.main.player.get().at(i).get()).filter(|p| p.active.get() && p.net_offset.get() != Vector2::zero()).map(|p| (p.clone(), p.position.get(), p.item_location.get())).collect();
+        for (p, at, item) in &beside {
+            let o = p.net_offset.get();
+            p.position.set(Vector2 { x: at.x + o.x, y: at.y + o.y });
+            p.item_location.set(Vector2 { x: item.x + o.x, y: item.y + o.y });
+        }
         let n = host_write::entities(g, b.clone(), g.tell.ran.clone(), g.tell.emote.clone(), g.tell.frame.clone());
         host_write::set_i32(g, b.clone(), at, n);
         host_write::trails(g, b.clone());
         host_write::players(g, b.clone());
+        for (p, at, item) in beside {
+            p.position.set(at);
+            p.item_location.set(item);
+        }
         add(&g.tell.light_rows());
         host_write::items_list_u8_i32s(g, b.clone(), Arr::from_vec(terraria_rs::sim::snapshot::STATION_TILES.to_vec()));
         // `ReportInvasionProgress` sets it to 160; it was counted down before the world's update.
@@ -631,11 +749,18 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64) -> i32 {
     (bad > 0 || !h.complained.is_empty()) as i32
 }
 
-/// `trs_host -world FILE -savedirectory FOLDER`, with the port in `TRS_HOST_PORT`.
+/// `trs_host -world FILE -savedirectory FOLDER`, with the port in `TRS_HOST_PORT`; or with `-join HOST:PORT -character FILE` in place of the world
+/// (the server's password in `TRS_JOIN_PASSWORD`: other programs can read the command line).
 pub fn main() -> i32 {
     let args: Vec<String> = std::env::args().collect();
     let after = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let number = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0);
+    if let (Some(address), Some(character), Some(saves), Some(port)) = (after("-join"), after("-character"), after("-savedirectory"), number("TRS_HOST_PORT").and_then(|p| u16::try_from(p).ok())) {
+        let password = std::env::var("TRS_JOIN_PASSWORD").unwrap_or_default();
+        let end = link::Link::accept(port, Duration::from_secs(10)).and_then(|mut l| Host::join(&address, &character, &password, &saves, &mut l).map(|mut h| h.run(&mut l))).unwrap_or_else(|e| e);
+        eprintln!("[HOST] exiting (code {}): {}", end.0, end.1);
+        return end.0;
+    }
     let (Some(world), Some(saves)) = (after("-world"), after("-savedirectory")) else {
         eprintln!("usage: TRS_HOST_PORT=PORT trs_host -world FILE -savedirectory FOLDER");
         return 2;

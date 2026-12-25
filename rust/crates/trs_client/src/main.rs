@@ -46,6 +46,8 @@
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
 //! while loading took longer than the spike budget (33.3 ms, plans/66-assets.md).
 
+use std::sync::Arc;
+use trs_client::online::{JoinEnd, LocalServer, NetOrder, Online};
 use std::time::{Duration, Instant};
 
 use trs_platform::{Event, FrameLimiter, Platform, WindowMode};
@@ -110,11 +112,38 @@ fn open_live_view(s: &mut SimLink<trs_client::host_link::HostLink>) -> Result<(W
 type HostThread = std::thread::JoinHandle<Result<trs_client::host_link::HostLink, String>>;
 
 /// Starts a host with `world` on a thread, after the one that runs (or still starts) has ended and written its files.
-fn open_host(port: u16, world: String, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>) -> HostThread {
+fn open_host(port: u16, world: String, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>, online: Option<Arc<Online>>) -> HostThread {
     std::thread::spawn(move || {
         drop(old);
         drop(starting.map(|t| t.join()));
+        // The own server after its player: it saves the world, and the menu's host reads the list anew.
+        if let Some(o) = online {
+            o.close();
+        }
         trs_client::host_link::HostLink::spawn_world(port, &world)
+    })
+}
+
+/// Plan 76, 13-5: starts a host that joins a server, and that server first if it is the own one.
+fn open_join(port: u16, order: NetOrder, character: String, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>, before: Option<Arc<Online>>, online: Arc<Online>) -> HostThread {
+    std::thread::spawn(move || {
+        drop(old);
+        drop(starting.map(|t| t.join()));
+        if let Some(o) = before {
+            o.close();
+        }
+        let (address, password) = match order {
+            NetOrder::Join { address, password } => (address, password),
+            NetOrder::Host { world, password } => {
+                let cmd = env(trs_client::host_link::ENV_HOST_CMD).unwrap_or_default();
+                let saves = trs_client::host_link::cmd_value(&cmd, "-savedirectory").unwrap_or(".").to_string();
+                let (server, address) = LocalServer::start(cmd.split_whitespace().next().unwrap_or(""), &world, &password, &saves)?;
+                online.host(server);
+                (address, password)
+            }
+            NetOrder::Cancel => return Err("canceled".into()),
+        };
+        trs_client::host_link::HostLink::spawn_join(port, &address, &password, &character, &online)
     })
 }
 
@@ -257,6 +286,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let link_fps_set = std::env::var_os(frame::ENV_LINK_FPS).is_some();
     let tick_clock = frame::clock_from_env(grab_mode);
     let mut pace_probe = (!grab_mode && !tick_clock && !link_fps_set && options.vsync).then(trs_client::pace::PaceProbe::default);
+    // Plan 76, 13-5: the stay on a server. Declared before the host's link, so that an own server ends after it.
+    let mut online: Option<Arc<Online>> = None;
     let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, if pace_probe.is_some() { 0 } else { frame::link_fps_from_env() }));
     // Step 11e: smooth motion above 60 Hz, off by default.
     let smooth = trs_client::smooth::from_settings(env(trs_client::smooth::ENV_SMOOTH).as_deref(), settings_file.as_ref().is_some_and(|f| f.smooth_motion()));
@@ -832,6 +863,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             // The first new tick may have started before the slot was sent.
             hotbar_sent = hotbar_sent.map(|(slot, n)| (slot, n + s.events().len())).filter(|(_, n)| *n < 2);
             match tick_result {
+                // A game with others that has ended: to the menu, with the reason. The next frame is the menu's.
+                Err(e) if online.is_some() => {
+                    if !leave_world {
+                        eprintln!("[client] the game with others has ended: {e}");
+                        leave_world = true;
+                        menu.return_to_title();
+                        menu.connection_ended(JoinEnd::Because(e.strip_prefix(trs_client::online::ENDED).unwrap_or("Lost connection").to_string()));
+                    }
+                }
                 Err(e) => return Err(format!("host link: {e}").into()),
                 Ok(_) => {
                     if let (Some(v), Some(f)) = (world.as_mut(), tile_feed.as_mut()) {
@@ -1644,7 +1684,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     save_game(s);
                 }
                 (world, tile_feed, effects, map_client) = (None, None, None, None);
-                opening = Some((open_host(link_port, menu_world.clone(), old, None), None));
+                opening = Some((open_host(link_port, menu_world.clone(), old, None, online.take()), None));
             }
             // Plan 72, 10a.12: the menu's file actions go to the host (favourite, rename, delete). The character comes with the world (below).
             menu.host_actions.retain(|a| !matches!(a, trs_client::profile_actions::ProfileAction::SelectCharacter(_)));
@@ -1655,13 +1695,40 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             } else if opening.is_none() {
                 menu.host_actions.clear();
             }
+            // Plan 76, 13-5: the network pages. Joining runs on a thread like opening a world; giving up ends it (below, with its result).
+            match menu.net.order.take() {
+                None => {}
+                Some(NetOrder::Cancel) => {
+                    if let Some(o) = &online {
+                        o.canceled.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
+                }
+                Some(order) => {
+                    if let Some(o) = &online {
+                        o.canceled.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
+                    let (old, starting, before) = (sim.take(), opening.take().map(|(t, _)| t), online.take());
+                    (world, tile_feed, effects) = (None, None, None);
+                    eprintln!("[client] the host joins {}", match &order {
+                        NetOrder::Join { address, .. } => address.as_str(),
+                        _ => "the own server",
+                    });
+                    let o = Arc::new(Online::default());
+                    menu.net.status = Some(menu.state.status_text.clone());
+                    opening = Some((open_join(link_port, order, menu.selected_character().unwrap_or_default(), old, starting, before, o.clone()), Some(String::new())));
+                    online = Some(o);
+                }
+            }
+            if let Some(t) = online.as_ref().and_then(|o| o.take_status()).filter(|_| menu.net.status.is_some()) {
+                menu.net.status = Some(t);
+            }
             // Plan 74, 15-9b: Play. The host behind the menu ends and a new one opens the picked world from its file, on a thread while the menu
             // shows the status text; then everything that belongs to a world starts anew.
             if let Some(path) = menu.wait_for_world() {
                 let (old, before) = (sim.take(), opening.take().map(|(t, _)| t));
                 (world, tile_feed, effects) = (None, None, None);
                 eprintln!("[client] the host opens {path}");
-                opening = Some((open_host(link_port, path.clone(), old, before), Some(path)));
+                opening = Some((open_host(link_port, path.clone(), old, before, online.take()), Some(path)));
             }
             if opening.as_ref().is_some_and(|(t, p)| t.is_finished() && p.is_none()) {
                 let (thread, _) = opening.take().expect("just seen");
@@ -1676,7 +1743,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if opening.as_ref().is_some_and(|(t, _)| t.is_finished()) {
                 let (thread, path) = opening.take().map(|(t, p)| (t, p.unwrap_or_default())).expect("just seen");
-                let character = menu.selected_character();
+                // Who joins has brought the character along.
+                let character = menu.selected_character().filter(|_| online.is_none());
                 let opened = thread.join().unwrap_or_else(|_| Err("the thread ended".into())).and_then(|link| {
                     let mut s = SimLink::paced(link, if pace_probe.is_some() { 0 } else { frame::link_fps_from_env() });
                     s.set_smooth(smooth && tick_clock);
@@ -1685,11 +1753,25 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                     open_live_view(&mut s).map(|(v, feed)| (s, v, feed)).map_err(|e| e.to_string())
                 });
-                menu.world_opened(opened.is_ok());
+                let opened = match &online {
+                    Some(o) if o.canceled.load(std::sync::atomic::Ordering::SeqCst) => opened.and_then(|_| Err("canceled".into())),
+                    _ => opened,
+                };
+                match (&opened, &online) {
+                    (Err(e), Some(o)) => {
+                        if !o.canceled.load(std::sync::atomic::Ordering::SeqCst) {
+                            menu.connection_ended(o.take_end().unwrap_or(JoinEnd::Because(e.clone())));
+                        }
+                    }
+                    _ => {
+                        menu.net.status = None;
+                        menu.world_opened(opened.is_ok());
+                    }
+                }
                 match opened {
                     Err(e) => {
                         eprintln!("[client] {path} did not open: {e}");
-                        opening = Some((open_host(link_port, menu_world.clone(), None, None), None));
+                        opening = Some((open_host(link_port, menu_world.clone(), None, None, online.take()), None));
                     }
                     Ok((s, v, feed)) => {
                         effects = Effects::from_env().map(|mut fx| {

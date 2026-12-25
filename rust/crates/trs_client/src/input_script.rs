@@ -43,6 +43,9 @@ pub fn key_codes(name: &str) -> Option<(u32, u32)> {
     if name == "enter" {
         return Some((40, 0x0D));
     }
+    if name == "backspace" {
+        return Some((42, 0x08));
+    }
     if name == "escape" {
         return Some((41, 0x1B)); // the inventory key
     }

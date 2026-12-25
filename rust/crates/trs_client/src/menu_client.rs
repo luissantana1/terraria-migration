@@ -13,6 +13,7 @@
 //!
 //! Environment: `TRS_MENU=1` (the title menu runs before the world; see `main.rs`), `TRS_MENU_SEED=n`.
 
+use crate::online::{JoinEnd, NetOrder};
 use terraria_rs::unified_random::UnifiedRandom;
 use trs_lang::data::Localization;
 use trs_render::ui::{UiBatch, UiError};
@@ -287,6 +288,52 @@ pub enum MenuOutcome {
     Quit,
 }
 
+/// The multiplayer pages' texts (`Main.getIP`, `getPort`, `Netplay.ServerPassword`) and what the player wants of the network.
+pub struct NetMenu {
+    pub ip: String,
+    pub port: String,
+    pub password: String,
+    /// The text of the open page's box after this frame's typing (none: as it was), and Enter.
+    typed: Option<String>,
+    enter: bool,
+    /// The server last asked for (a password is an answer to it).
+    address: String,
+    /// `Main.statusText` while joining.
+    pub status: Option<String>,
+    pub order: Option<NetOrder>,
+}
+
+impl Default for NetMenu {
+    fn default() -> Self {
+        NetMenu { ip: String::new(), port: "7777".into(), password: String::new(), typed: None, enter: false, address: String::new(), status: None, order: None }
+    }
+}
+
+impl NetMenu {
+    /// The box of a page.
+    fn text(&self, mode: i32) -> Option<&String> {
+        match mode {
+            mode::JOIN_IP => Some(&self.ip),
+            mode::JOIN_PORT => Some(&self.port),
+            mode::PASSWORD_REQUEST | mode::PASSWORD_HOST => Some(&self.password),
+            _ => None,
+        }
+    }
+    fn feed(&mut self, mode: i32, typed: &str, keys: &[u32]) {
+        let Some(mut t) = self.text(mode).cloned() else { return };
+        t.extend(typed.chars().filter(|c| !c.is_control()));
+        for _ in keys.iter().filter(|k| **k == 8) {
+            t.pop();
+        }
+        self.enter = keys.contains(&13);
+        self.typed = Some(t);
+    }
+    /// The box text of `mode`: with this frame's typing if it is the open page.
+    fn now(&self, open: i32, modes: &[i32]) -> String {
+        self.typed.clone().filter(|_| modes.contains(&open)).or_else(|| self.text(modes[0]).cloned()).unwrap_or_default()
+    }
+}
+
 /// The per-frame report of what the draw did not draw (named, so the owed pieces are visible).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MenuDrawReport {
@@ -370,6 +417,8 @@ pub struct MenuClient {
     newly_generated: Option<String>,
     /// `Main.statusText` while the host opens another world (mode 10); the menu waits.
     pub opening: Option<String>,
+    /// Plan 76, 13-5.
+    pub net: NetMenu,
     escape: bool,
     /// The creation screen asked for the advanced menu; the tick opens it (it needs the assets and the screen size).
     want_advanced: bool,
@@ -456,6 +505,7 @@ impl MenuClient {
             made_characters: Vec::new(),
             newly_generated: None,
             opening: None,
+            net: NetMenu::default(),
             escape: false,
             want_advanced: false,
             world_record: WorldRecord::default(),
@@ -490,7 +540,7 @@ impl MenuClient {
 
     /// True while a text box is open (the window starts the OS text input then).
     pub fn text_input_wanted(&self) -> bool {
-        self.entry.is_some()
+        self.entry.is_some() || self.running() && self.net.text(self.state.menu_mode).is_some()
     }
 
     /// The text to copy to the clipboard this frame, if the menu copied one (taken: once).
@@ -503,6 +553,10 @@ impl MenuClient {
     pub fn feed_text(&mut self, typed: &str, keys: &[u32]) {
         // `PlayerInput.Triggers.Current.Inventory` of the menus: Escape.
         self.escape = self.entry.is_none() && keys.contains(&27);
+        self.net.enter = false;
+        if self.entry.is_none() {
+            self.net.feed(self.state.menu_mode, typed, keys);
+        }
         let Some(mut e) = self.entry.take() else { return };
         match feed(&mut e, typed, keys) {
             None => self.entry = Some(e),
@@ -708,10 +762,10 @@ impl MenuClient {
             back_button_in_use: false,
             back_button_lock: false,
             block_fancy_ui_while_loading: false,
-            status_text_from_host: self.opening.clone(),
-            server_password: String::new(),
-            password_text: String::new(),
-            input_text_enter: false,
+            status_text_from_host: self.opening.clone().or_else(|| self.net.status.clone()),
+            server_password: self.net.password.clone(),
+            password_text: self.net.now(self.state.menu_mode, &[mode::PASSWORD_REQUEST, mode::PASSWORD_HOST]),
+            input_text_enter: self.net.enter,
             hide_password: false,
             world_backup_exists: facts.world_backup_exists,
             client_loop_running: false,
@@ -723,7 +777,14 @@ impl MenuClient {
             settings_unlock_world_evil: facts.settings_unlock_world_evil,
             cave_parallax: facts.cave_parallax,
             g: Default::default(),
-            h: Default::default(),
+            h: trs_ui::menu_modes_h::HInput {
+                ip: self.net.ip.clone(),
+                ip_typed: self.net.now(self.state.menu_mode, &[mode::JOIN_IP]),
+                port: self.net.port.clone(),
+                port_typed: self.net.now(self.state.menu_mode, &[mode::JOIN_PORT]),
+                recent: Vec::new(),
+                rejection: None,
+            },
             text: self.text.clone(),
             tail: TailInput {
                 mouse,
@@ -767,6 +828,10 @@ impl MenuClient {
         }
         if self.opening.is_some() {
             self.state.menu_mode = mode::CONNECT;
+        }
+        // `InnerClientLoop`: the connecting screen, which can be left.
+        if self.net.status.is_some() && self.state.menu_mode == mode::CONNECT {
+            self.state.menu_mode = mode::CONNECTING;
         }
         self.step_new_world(loc, assets, screen, mouse);
         if let Some(loc) = loc {
@@ -840,6 +905,7 @@ impl MenuClient {
             mouse.left = false;
         }
         let input = self.input(screen, facts, mouse, assets, fonts);
+        (self.net.typed, self.net.enter) = (None, false);
         let frame = match fonts {
             Some(f) => {
                 let measure = |s: &str| {
@@ -1024,7 +1090,7 @@ impl MenuClient {
                 colors: WorldColors { expert: [255, 153, 0, 255], master: [255, 38, 25, 255], creative: CREATIVE_COLOUR, legendary: LEGENDARY_COLOUR },
                 english: true,
                 active_player_creative: player_creative,
-                menu_multiplayer: false,
+                menu_multiplayer: self.state.menu_multiplayer,
             },
             worlds: self.lists.worlds.clone(),
             newly_generated: self.newly_generated.clone(),
@@ -1151,6 +1217,21 @@ impl MenuClient {
         }
     }
 
+    /// Joining has ended without a world, or a game with others is over: the password page, or the reason (`menuMode` 15).
+    pub fn connection_ended(&mut self, end: JoinEnd) {
+        // A page opened from outside the menu's own frame: the sizes its rows get at a change of page.
+        self.state.tail.item_scale.fill(0.8);
+        self.net.status = None;
+        self.opening = None;
+        match end {
+            JoinEnd::Password => self.state.menu_mode = mode::PASSWORD_REQUEST,
+            JoinEnd::Because(why) => {
+                self.state.menu_mode = mode::CONNECTION_LOST;
+                self.state.status_text = why;
+            }
+        }
+    }
+
     fn open_world_creation(&mut self, assets: &Assets, screen: [i32; 2]) {
         let player_creative = self.lists.players.get(self.state.selected_player).map(|p| p.difficulty == 3).unwrap_or(false);
         let input = WorldCreationInput {
@@ -1201,8 +1282,6 @@ impl MenuClient {
                 self.state.menu_mode = menu_mode;
                 if play_world {
                     self.outcome = Some(MenuOutcome::Play);
-                } else {
-                    self.note("world play in multiplayer (owed: step 13)");
                 }
             }
             WorldItemOut::Reject { status_text } => {
@@ -1297,7 +1376,8 @@ impl MenuClient {
                     self.state.selected_player = i;
                 }
                 self.host_actions.push(crate::profile_actions::ProfileAction::SelectCharacter(id));
-                self.state.menu_mode = mode::MULTIPLAYER;
+                // To join: the address. To host, or alone: the worlds.
+                self.state.menu_mode = if self.state.menu_multiplayer && !self.state.menu_server { mode::JOIN_IP } else { mode::MULTIPLAYER };
             }
             // The delete button: `selectedPlayer` is the character and `menuMode = 5` (the confirmation).
             CharSelectOut::Delete { id } => {
@@ -1365,6 +1445,26 @@ impl MenuClient {
                         self.host_actions.push(crate::profile_actions::ProfileAction::DeleteWorld(w.id.clone()));
                     }
                 }
+                MenuEvent::ResetMainMenuSession => (self.state.menu_multiplayer, self.state.menu_server) = (false, false),
+                MenuEvent::SetServerPassword(p) => self.net.password = p.clone(),
+                MenuEvent::SetJoinIp(ip) => self.net.ip = ip.clone(),
+                MenuEvent::SetJoinPort(p) => self.net.port = p.clone(),
+                MenuEvent::StartRemoteConnection { ip, listen_port } => {
+                    self.net.address = crate::online::address(ip, *listen_port);
+                    self.net.password.clear();
+                    self.net.order = Some(NetOrder::Join { address: self.net.address.clone(), password: String::new() });
+                }
+                MenuEvent::SendPasswordToServer => self.net.order = Some(NetOrder::Join { address: self.net.address.clone(), password: self.net.password.clone() }),
+                MenuEvent::HostAndPlay => {
+                    if let Some(world) = self.world_record.selected_world.clone() {
+                        self.net.order = Some(NetOrder::Host { world, password: self.net.password.clone() });
+                    }
+                }
+                MenuEvent::AbortNetplayConnection | MenuEvent::DisconnectNetplay => {
+                    self.net.status = None;
+                    self.net.order = Some(NetOrder::Cancel);
+                }
+                MenuEvent::EnableTextEntry | MenuEvent::GameTipsUpdate | MenuEvent::SetNetMode(_) | MenuEvent::LoadPlayers => {}
                 MenuEvent::QuitGame => self.outcome = Some(MenuOutcome::Quit),
                 MenuEvent::OpenMenuUiScreen(name) => match *name {
                     "character_select" => self.want_screen = Some("character_select"),
