@@ -41,8 +41,8 @@ pub fn try_close_door<'a>(
     }
     let mut flag: bool = true;
     if world_gen::shift_tall_gate(g, tile_coords_for_toggling.x, tile_coords_for_toggling.y, flag, false) {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(
             g,
             19i32,
             (-1i32),
@@ -88,7 +88,7 @@ pub fn try_open_door<'a>(
     }
     let mut flag: bool = false;
     if world_gen::shift_tall_gate(g, tile_coords_for_toggling.x, tile_coords_for_toggling.y, flag, false) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             19i32,
             (-1i32),

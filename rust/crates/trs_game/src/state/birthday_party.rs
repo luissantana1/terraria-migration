@@ -225,7 +225,7 @@ pub fn natural_attempt<'a>(g: &'a Gen) {
                 color,
             );
         }
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         birthday_party::check_for_achievement(g);
     }
 }
@@ -237,11 +237,11 @@ pub fn toggle_manual_party<'a>(g: &'a Gen) {
     if (g.main.net_mode.get() != 1i32) {
         g.birthday_party.manual_party.set(!g.birthday_party.manual_party.get());
     } else {
-        crate::sync::send_data(g, 111i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 111i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (party_is_up != birthday_party::get_party_is_up(g)) {
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         birthday_party::check_for_achievement(g);
     }
@@ -277,7 +277,7 @@ pub fn update_time<'a>(g: &'a Gen) {
                         let a2_1 = crate::given::text(g, &crate::given::lang_key("misc", 99i32), &[]);
                         world_gen::broadcast_text_network_text_color(g, a2_1, a2_0)
                     };
-                    crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }

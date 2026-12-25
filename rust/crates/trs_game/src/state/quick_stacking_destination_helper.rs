@@ -104,7 +104,7 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Objec
 #[inline]
 pub fn sync_slot<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>, mut slot: i32) {
     if (this.chest.get().chest.index.get() >= 0i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             32i32,
             (-1i32),

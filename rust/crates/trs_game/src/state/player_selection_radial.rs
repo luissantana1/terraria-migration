@@ -18,7 +18,7 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// `Player+SelectionRadial.ChangeSelection` (Player.cs:689).
+/// `Player+SelectionRadial.ChangeSelection` (Player.cs:694).
 #[inline]
 pub fn change_selection<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>, mut to: i32) {
     if (this.selected_binding.get() == to) {
@@ -28,7 +28,7 @@ pub fn change_selection<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Obje
     }
 }
 
-/// `Player+SelectionRadial.CopyTo` (Player.cs:735).
+/// `Player+SelectionRadial.CopyTo` (Player.cs:740).
 #[inline]
 pub fn copy_to<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>, mut that: Ref<player_selection_radial::Object>) {
     that.selected_binding.set(this.selected_binding.get());
@@ -47,13 +47,13 @@ pub fn copy_to<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>, mut 
     }
 }
 
-/// `Player+SelectionRadial.get_SelectedBinding` (Player.cs:570).
+/// `Player+SelectionRadial.get_SelectedBinding` (Player.cs:575).
 #[inline]
 pub fn get_selected_binding2<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>) -> i32 {
     return this.selected_binding.get();
 }
 
-/// `Player+SelectionRadial.get_SelectedItem` (Player.cs:574).
+/// `Player+SelectionRadial.get_SelectedItem` (Player.cs:579).
 #[inline]
 pub fn get_selected_item<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>) -> i32 {
     if (this.selected_binding.get() == (-1i32)) {
@@ -62,7 +62,7 @@ pub fn get_selected_item<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Obj
     return unsafe { this.bindings.r() }.at((this.selected_binding.get()) as usize).get();
 }
 
-/// `Player+SelectionRadial..ctor` (Player.cs:584).
+/// `Player+SelectionRadial..ctor` (Player.cs:589).
 pub fn new<'a>(g: &'a Gen, mut mode: i32) -> Ref<player_selection_radial::Object> {
     let this_ = {
         let o_ = Ref::new(player_selection_radial::Object::default());
@@ -98,7 +98,7 @@ pub fn new<'a>(g: &'a Gen, mut mode: i32) -> Ref<player_selection_radial::Object
     this_.clone()
 }
 
-/// `Player+SelectionRadial.Update` (Player.cs:608).
+/// `Player+SelectionRadial.Update` (Player.cs:613).
 pub fn update<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>) {
     's1: {
         match this.mode.get() {

@@ -28,6 +28,14 @@ pub fn load<'a>(g: &'a Gen, this: &Ref<bestiary_unlocks_tracker::Object>, mut re
     npc_was_chat_with_tracker::load(g, &this.chats.get(), reader.clone(), game_version_save_was_made_on);
 }
 
+/// `GameContent.Bestiary.BestiaryUnlocksTracker.OnPlayerJoining` (BestiaryUnlocksTracker.cs:41).
+#[inline]
+pub fn on_player_joining<'a>(g: &'a Gen, this: &Ref<bestiary_unlocks_tracker::Object>, mut player_index: i32) {
+    npc_kills_tracker::on_player_joining(g, &this.kills.get(), player_index);
+    npc_was_near_player_tracker::on_player_joining(g, &this.sights.get(), player_index);
+    npc_was_chat_with_tracker::on_player_joining(g, &this.chats.get(), player_index);
+}
+
 /// `GameContent.Bestiary.BestiaryUnlocksTracker.Reset` (BestiaryUnlocksTracker.cs:34).
 #[inline]
 pub fn reset<'a>(g: &'a Gen, this: &Ref<bestiary_unlocks_tracker::Object>) {

@@ -663,13 +663,22 @@ impl Statics {
     }
 }
 
+/// `NPC.AckDamage` (NPC.cs:92000).
+#[inline]
+pub fn ack_damage<'a>(g: &'a Gen) {
+    if (unsafe { g.npc.pending_damages.r() }.count() == 0i32) {
+    } else {
+        g.npc.pending_damages.get().remove_at(0i32);
+    }
+}
+
 /// `NPC.AddBuff` (NPC.cs:91200).
 pub fn add_buff<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut time: i32, mut quiet: bool) {
     if unsafe { this.buff_immune.r() }.at((type_) as usize).get() {
         return;
     }
     if (!quiet && (g.main.net_mode.get() == 1i32)) {
-        crate::sync::send_data(g, 53i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (type_ as f32), (time as f32), 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 53i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (type_ as f32), (time as f32), 0.0f32, 0i32, 0i32, 0i32);
     }
     let mut num: i32 = (-1i32);
     {
@@ -717,7 +726,7 @@ pub fn add_buff<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut tim
     unsafe { this.buff_type.r() }.at((num) as usize).set(type_);
     unsafe { this.buff_time.r() }.at((num) as usize).set(time);
     if (!quiet && (g.main.net_mode.get() == 2i32)) {
-        crate::sync::send_data(g, 54i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 54i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -1283,7 +1292,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 v_.set(t_);
                             }
                             if ((g.main.net_mode.get() == 2i32) && (num22 < g.main.max_np_cs.get())) {
-                                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num22, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num22, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                             }
                         }
                         crate::effects::sound_of_near(g, 3i32, i32_f64((vector2.x as f64)), i32_f64((vector2.y as f64)), 1i32, 1.0f32, 0.0f32);
@@ -1504,7 +1513,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                     if ((g.main.net_mode.get() == 2i32) && (num34 < g.main.max_np_cs.get())) {
-                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num34, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num34, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 {
@@ -4508,7 +4517,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                                     255i32,
                                                 );
                                                 if ((g.main.net_mode.get() == 2i32) && (num196 < g.main.max_np_cs.get())) {
-                                                    crate::sync::send_data(
+                                                    net_message::send_data(
                                                         g,
                                                         23i32,
                                                         (-1i32),
@@ -8764,7 +8773,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     unsafe { unsafe { g.main.projectile.r() }.at((num294) as usize).get().ai.r() }.at((0i32) as usize).set(2.0f32);
                     unsafe { g.main.projectile.r() }.at((num294) as usize).get().time_left.set(300i32);
                     unsafe { g.main.projectile.r() }.at((num294) as usize).get().friendly.set(false);
-                    crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num294, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num294, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     this.net_update.set(true);
                 }
             } else if (world_gen::in_world_i32_i32_i32(g, num290, num291, 0i32)
@@ -8796,7 +8805,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 unsafe { unsafe { g.main.projectile.r() }.at((num298) as usize).get().ai.r() }.at((0i32) as usize).set(2.0f32);
                 unsafe { g.main.projectile.r() }.at((num298) as usize).get().time_left.set(300i32);
                 unsafe { g.main.projectile.r() }.at((num298) as usize).get().friendly.set(false);
-                crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num298, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num298, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 this.net_update.set(true);
             }
         }
@@ -10710,7 +10719,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                     255i32,
                                 );
                                 if ((g.main.net_mode.get() == 2i32) && (num368 < g.main.max_np_cs.get())) {
-                                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num368, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num368, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                                 }
                                 break 'l30;
                             }
@@ -11041,7 +11050,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 this.life.set(0i32);
                 this.active.set(false);
                 if (g.main.net_mode.get() != 1i32) {
-                    crate::sync::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
                 return;
             }
@@ -16583,7 +16592,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     unsafe { unsafe { g.main.projectile.r() }.at((num590) as usize).get().ai.r() }.at((0i32) as usize).set(2.0f32);
                     unsafe { g.main.projectile.r() }.at((num590) as usize).get().time_left.set(300i32);
                     unsafe { g.main.projectile.r() }.at((num590) as usize).get().friendly.set(false);
-                    crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num590, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num590, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     this.net_update.set(true);
                 }
             }
@@ -16693,7 +16702,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 unsafe { unsafe { g.main.projectile.r() }.at((num597) as usize).get().ai.r() }.at((0i32) as usize).set(2.0f32);
                 unsafe { g.main.projectile.r() }.at((num597) as usize).get().time_left.set(300i32);
                 unsafe { g.main.projectile.r() }.at((num597) as usize).get().friendly.set(false);
-                crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num597, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num597, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 this.net_update.set(true);
             }
         } else {
@@ -22293,7 +22302,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 this.active.set(false);
                 this.life.set(0i32);
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
@@ -23675,7 +23684,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 npc::check_dead(g, this);
                 this.active.set(false);
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             return;
@@ -36063,7 +36072,7 @@ pub fn ai_000_transform_bound_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut p
     npc_was_chat_with_tracker::register_chat_start_with(g, &g.main.bestiary_tracker.get().chats.get(), this.clone());
     player::set_talk_npc(g, &unsafe { g.main.player.r() }.at((player_id) as usize).get(), this.who_am_i.get());
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 40i32, (-1i32), (-1i32), Default::default(), player_id, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 40i32, (-1i32), (-1i32), Default::default(), player_id, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -45652,7 +45661,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     0.0f32,
                     255i32,
                 );
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), number, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), number, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     }
@@ -45956,7 +45965,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     if (this.type_.get() == 26i32) {
                         world_gen::kill_tile(g, num200, (num201 - 1i32), false, false, false);
                         if (g.main.net_mode.get() == 2i32) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 17i32,
                                 (-1i32),
@@ -45979,7 +45988,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 this.net_update.set(true);
                             }
                             if ((g.main.net_mode.get() == 2i32) & flag30) {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     19i32,
                                     (-1i32),
@@ -46002,7 +46011,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 this.net_update.set(true);
                             }
                             if ((g.main.net_mode.get() == 2i32) & flag31) {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     19i32,
                                     (-1i32),
@@ -47890,7 +47899,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     unsafe { unsafe { g.main.npc.r() }.at((num12) as usize).get().ai.r() }.at((1i32) as usize).set((num13 as f32));
                     npc::copy_interactions(g, &unsafe { g.main.npc.r() }.at((num12) as usize).get(), this.clone());
                     unsafe { unsafe { g.main.npc.r() }.at((num13) as usize).get().ai.r() }.at((0i32) as usize).set((num12 as f32));
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num12, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num12, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     num13 = num12;
                     m += 1;
                 }
@@ -47939,7 +47948,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     unsafe { unsafe { g.main.npc.r() }.at((num15) as usize).get().ai.r() }.at((1i32) as usize).set((num16 as f32));
                     npc::copy_interactions(g, &unsafe { g.main.npc.r() }.at((num15) as usize).get(), this.clone());
                     unsafe { unsafe { g.main.npc.r() }.at((num16) as usize).get().ai.r() }.at((0i32) as usize).set((num15 as f32));
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num15, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num15, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     num16 = num15;
                     n += 1;
                 }
@@ -47976,7 +47985,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     unsafe { unsafe { g.main.npc.r() }.at((num18) as usize).get().ai.r() }.at((1i32) as usize).set((num19 as f32));
                     npc::copy_interactions(g, &unsafe { g.main.npc.r() }.at((num18) as usize).get(), this.clone());
                     unsafe { unsafe { g.main.npc.r() }.at((num19) as usize).get().ai.r() }.at((0i32) as usize).set((num18 as f32));
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num18, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num18, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     num19 = num18;
                     num21 += 1;
                 }
@@ -48013,7 +48022,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     unsafe { unsafe { g.main.npc.r() }.at((num23) as usize).get().ai.r() }.at((1i32) as usize).set((num24 as f32));
                     npc::copy_interactions(g, &unsafe { g.main.npc.r() }.at((num23) as usize).get(), this.clone());
                     unsafe { unsafe { g.main.npc.r() }.at((num24) as usize).get().ai.r() }.at((0i32) as usize).set((num23 as f32));
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num23, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num23, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     num24 = num23;
                     num26 += 1;
                 }
@@ -48050,7 +48059,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     unsafe { unsafe { g.main.npc.r() }.at((num28) as usize).get().ai.r() }.at((1i32) as usize).set((num29 as f32));
                     npc::copy_interactions(g, &unsafe { g.main.npc.r() }.at((num28) as usize).get(), this.clone());
                     unsafe { unsafe { g.main.npc.r() }.at((num29) as usize).get().ai.r() }.at((0i32) as usize).set((num28 as f32));
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num28, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num28, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     num29 = num28;
                     num31 += 1;
                 }
@@ -48235,7 +48244,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     unsafe { unsafe { g.main.npc.r() }.at((num33) as usize).get().ai.r() }.at((1i32) as usize).set((num34 as f32));
                     npc::copy_interactions(g, &unsafe { g.main.npc.r() }.at((num33) as usize).get(), this.clone());
                     unsafe { unsafe { g.main.npc.r() }.at((num34) as usize).get().ai.r() }.at((0i32) as usize).set((num33 as f32));
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num33, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num33, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     num34 = num33;
                     num36 += 1;
                 }
@@ -48252,7 +48261,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     npc::hit_effect(g, this, 0i32, 10.0f64);
                     npc::check_dead(g, this);
                     this.active.set(false);
-                    crate::sync::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     return;
                 }
             }
@@ -48269,7 +48278,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     npc::hit_effect(g, this, 0i32, 10.0f64);
                     npc::check_dead(g, this);
                     this.active.set(false);
-                    crate::sync::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     return;
                 }
             }
@@ -48284,7 +48293,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 npc::hit_effect(g, this, 0i32, 10.0f64);
                 npc::check_dead(g, this);
                 this.active.set(false);
-                crate::sync::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 return;
             }
             if ((this.type_.get() == 13i32)
@@ -48295,7 +48304,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 npc::hit_effect(g, this, 0i32, 10.0f64);
                 npc::check_dead(g, this);
                 this.active.set(false);
-                crate::sync::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 return;
             }
             if ((this.type_.get() == 15i32)
@@ -48306,7 +48315,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 npc::hit_effect(g, this, 0i32, 10.0f64);
                 npc::check_dead(g, this);
                 this.active.set(false);
-                crate::sync::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 return;
             }
             if ((this.type_.get() == 14i32)
@@ -48325,7 +48334,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
         }
         if (!this.active.get() && (g.main.net_mode.get() == 2i32)) {
-            crate::sync::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     let mut num38: i32 = (i32_f64(((this.position.get().x / 16.0f32) as f64)) - 1i32);
@@ -48973,12 +48982,12 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             unsafe { g.main.npc.r() }.at((num70) as usize).get().active.set(false);
                             this.life.set(0i32);
                             if (g.main.net_mode.get() == 2i32) {
-                                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num70, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num70, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                             }
                             num70 = num71;
                         }
                         if (g.main.net_mode.get() == 2i32) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 23i32,
                                 (-1i32),
@@ -49790,7 +49799,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             unsafe { this.local_ai.r() }.at((3i32) as usize).set(0.0f32);
             this.net_update.set(true);
             this.town_npc_variation_index.set((if (this.town_npc_variation_index.get() != 1i32) { 1i32 } else { 0i32 }));
-            crate::sync::send_data(g, 56i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 56i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             npc::teleport(g, this, this.position.get(), 12i32, 0i32);
             crate::effects::particles(
                 g,
@@ -50494,7 +50503,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 if ((tile_safely.type_.get() as i32) == 11i32) {
                     if world_gen::close_door(g, this.door_x.get(), this.door_y.get(), false) {
                         this.close_door.set(false);
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             19i32,
                             (-1i32),
@@ -50519,7 +50528,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 } else if ((tile_safely.type_.get() as i32) == 389i32) {
                     if world_gen::shift_tall_gate(g, this.door_x.get(), this.door_y.get(), true, false) {
                         this.close_door.set(false);
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             19i32,
                             (-1i32),
@@ -50788,7 +50797,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             this.close_door.set(true);
                             this.door_x.set(num24);
                             this.door_y.set((num25 - 2i32));
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 19i32,
                                 (-1i32),
@@ -50812,7 +50821,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             this.close_door.set(true);
                             this.door_x.set(num24);
                             this.door_y.set((num25 - 2i32));
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 19i32,
                                 (-1i32),
@@ -50836,7 +50845,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             this.close_door.set(true);
                             this.door_x.set(num24);
                             this.door_y.set((num25 - 2i32));
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 19i32,
                                 (-1i32),
@@ -53992,7 +54001,7 @@ pub fn ai_015_king_slime<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             unsafe { g.main.npc.r() }.at((num13) as usize).get().ai.get().at((0i32) as usize).set((((-1000i32) * g.rand().next_i32(3i32)) as f32));
             unsafe { unsafe { g.main.npc.r() }.at((num13) as usize).get().ai.r() }.at((1i32) as usize).set((-1.0f32));
             if ((g.main.net_mode.get() == 2i32) && (num13 < g.main.max_np_cs.get())) {
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num13, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num13, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             k += 1;
         }
@@ -55030,7 +55039,7 @@ pub fn ai_037_destroyer<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     unsafe { g.main.npc.r() }.at((num5) as usize).get().real_life.set(this.who_am_i.get());
                     unsafe { unsafe { g.main.npc.r() }.at((num5) as usize).get().ai.r() }.at((1i32) as usize).set((num6 as f32));
                     unsafe { unsafe { g.main.npc.r() }.at((num6) as usize).get().ai.r() }.at((0i32) as usize).set((num5 as f32));
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num5, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num5, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     num6 = num5;
                     j += 1;
                 }
@@ -56546,7 +56555,7 @@ pub fn ai_065_butterflies<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if (unsafe { this.ai.r() }.at((2i32) as usize).get() >= (num3 as f32)) {
             this.active.set(false);
             if (g.main.net_mode.get() != 1i32) {
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             return;
         }
@@ -58706,7 +58715,7 @@ pub fn ai_077_moon_lord_core<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     {
                         projectile2.active.set(false);
                         if (g.main.net_mode.get() != 1i32) {
-                            crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), n, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                            net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), n, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
                     n += 1;
@@ -58719,7 +58728,7 @@ pub fn ai_077_moon_lord_core<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     if (n_pc2.active.get() && (n_pc2.type_.get() == 400i32)) {
                         n_pc2.active.set(false);
                         if (g.main.net_mode.get() != 1i32) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 23i32,
                                 (-1i32),
@@ -58757,7 +58766,7 @@ pub fn ai_077_moon_lord_core<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     if (n_pc3.active.get() && (((n_pc3.type_.get() == 400i32) || (n_pc3.type_.get() == 397i32)) || (n_pc3.type_.get() == 396i32))) {
                         n_pc3.active.set(false);
                         if (g.main.net_mode.get() != 1i32) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 23i32,
                                 (-1i32),
@@ -58778,11 +58787,11 @@ pub fn ai_077_moon_lord_core<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             this.active.set(false);
             if (g.main.net_mode.get() != 1i32) {
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             g.npc.lunar_apocalypse_is_up.set(false);
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             return;
         }
@@ -59156,7 +59165,7 @@ pub fn ai_078_moon_lord_hands<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             unsafe { projectile.ai.r() }.at((0i32) as usize).set((-1.0f32));
                             projectile.velocity.set(vector15);
                             projectile.net_update.set(true);
-                            crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), j, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                            net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), j, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                         }
                         j += 1;
                     }
@@ -60830,7 +60839,7 @@ pub fn ai_084_lunatic_cultist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 npc::hit_effect(g, this, 0i32, 10.0f64);
                 this.active.set(false);
                 if (g.main.net_mode.get() != 1i32) {
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
                 let mut obj: Ref<npc::Object> =
                     unsafe { g.main.npc.r() }.at((i32_f64((unsafe { this.ai.r() }.at((3i32) as usize).get() as f64))) as usize).get();
@@ -60883,7 +60892,7 @@ pub fn ai_084_lunatic_cultist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     npc::hit_effect(g, &n_pc, 0i32, 10.0f64);
                     n_pc.active.set(false);
                     if (g.main.net_mode.get() != 1i32) {
-                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), item, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), item, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (num9 > 0i32) {
                     num9 -= 1;
@@ -60919,7 +60928,7 @@ pub fn ai_084_lunatic_cultist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         npc::hit_effect(g, this, 0i32, 10.0f64);
         this.active.set(false);
         if (g.main.net_mode.get() != 1i32) {
-            crate::sync::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 28i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         List::<i32>::new().add(this.who_am_i.get());
         {
@@ -60932,7 +60941,7 @@ pub fn ai_084_lunatic_cultist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     npc::hit_effect(g, &unsafe { g.main.npc.r() }.at((j) as usize).get(), 0i32, 10.0f64);
                     unsafe { g.main.npc.r() }.at((j) as usize).get().active.set(false);
                     if (g.main.net_mode.get() != 1i32) {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             28i32,
                             (-1i32),
@@ -61725,7 +61734,7 @@ pub fn ai_084_lunatic_cultist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             } else {
                                 let mut num36: i32 = list6.get(((-num33) - 1i32));
                                 npc::entity_set_center(g, &unsafe { g.main.npc.r() }.at((num36) as usize).get(), center6);
-                                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num36, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num36, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                             }
                         }
                         num34 += 1;
@@ -64038,7 +64047,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     if flag11 {
                         world_gen::kill_tile(g, num63, (num64 - 1i32), false, false, false);
                         if (g.main.net_mode.get() == 2i32) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 17i32,
                                 (-1i32),
@@ -64061,7 +64070,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 this.net_update.set(true);
                             }
                             if ((g.main.net_mode.get() == 2i32) & flag41) {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     19i32,
                                     (-1i32),
@@ -64084,7 +64093,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 this.net_update.set(true);
                             }
                             if ((g.main.net_mode.get() == 2i32) & flag42) {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     19i32,
                                     (-1i32),
@@ -67296,8 +67305,8 @@ pub fn ai_112_fairy_critter<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         npc::fairy_effects(g, npc::entity_get_center(g, this), (this.type_.get() - 583i32));
                     } else if (g.main.net_mode.get() == 2i32) {
                         this.life.set(0i32);
-                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-                        crate::sync::send_data(
+                        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(
                             g,
                             112i32,
                             (-1i32),
@@ -70693,7 +70702,7 @@ pub fn ai_120_hallow_boss<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 if (this.alpha.get() == 255i32) {
                     this.active.set(false);
                     if (g.main.net_mode.get() != 1i32) {
-                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                     return;
                 }
@@ -71842,7 +71851,7 @@ pub fn ai_121_queen_slime<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             unsafe { g.main.npc.r() }.at((num24) as usize).get().ai.get().at((0i32) as usize).set((((-500i32) * g.rand().next_i32(3i32)) as f32));
             unsafe { unsafe { g.main.npc.r() }.at((num24) as usize).get().ai.r() }.at((1i32) as usize).set(0.0f32);
             if ((g.main.net_mode.get() == 2i32) && (num24 < g.main.max_np_cs.get())) {
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num24, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num24, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             num22 += 1;
         }
@@ -72418,7 +72427,7 @@ pub fn ai_123_deerclops<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     npc::hit_effect(g, this, 0i32, 10.0f64);
                     this.active.set(false);
                     if (g.main.net_mode.get() != 1i32) {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             28i32,
                             (-1i32),
@@ -74406,7 +74415,7 @@ pub fn be_hurt_by_other_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut npc_ind
 /// `NPC.BigMimicSpawnSmoke` (NPC.cs:78446).
 pub fn big_mimic_spawn_smoke<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 4.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 4.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     {
@@ -74539,7 +74548,7 @@ pub fn big_mimic_summon_check<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut user: 
             if ((g.grid.at(x, y).type_.get() as i32) == 467i32) {
                 number2 = 5i32;
             }
-            crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), number2, (x as f32), (y as f32), 0.0f32, number, 0i32, 0i32);
+            net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), number2, (x as f32), (y as f32), 0.0f32, number, 0i32, 0i32);
             net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 3i32, 0u8);
         }
         let mut num7: i32 = 475i32;
@@ -74560,7 +74569,7 @@ pub fn big_mimic_summon_check<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut user: 
             255i32,
         );
         unsafe { g.main.npc.r() }.at((num8) as usize).get().who_am_i.set(num8);
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         npc::big_mimic_spawn_smoke(g, &unsafe { g.main.npc.r() }.at((num8) as usize).get());
     }
     return false;
@@ -74847,7 +74856,7 @@ pub fn catch_npc<'a>(g: &'a Gen, mut i: i32, mut who: i32) {
     }
     if (g.main.net_mode.get() == 1i32) {
         unsafe { g.main.npc.r() }.at((i) as usize).get().active.set(false);
-        crate::sync::send_data(g, 70i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 70i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 687i32) {
         npc::try_teleporting_caught_mystic_frog(g, &unsafe { g.main.npc.r() }.at((i) as usize).get());
     } else if unsafe { g.main.npc.r() }.at((i) as usize).get().spawned_from_statue.get() {
@@ -74855,8 +74864,8 @@ pub fn catch_npc<'a>(g: &'a Gen, mut i: i32, mut who: i32) {
             Vector2::op_subtraction(npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((i) as usize).get()), Vector2::new_f32(20.0f32));
         utils::poof_of_smoke(g, vector);
         unsafe { g.main.npc.r() }.at((i) as usize).get().active.set(false);
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(g, 106i32, (-1i32), (-1i32), Default::default(), i32_f64((vector.x as f64)), vector.y, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 106i32, (-1i32), (-1i32), Default::default(), i32_f64((vector.x as f64)), vector.y, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     } else {
         {
             let _assigned = crate::given::assign_new_items(g, who);
@@ -74879,7 +74888,7 @@ pub fn catch_npc<'a>(g: &'a Gen, mut i: i32, mut who: i32) {
             }
         }
         unsafe { g.main.npc.r() }.at((i) as usize).get().active.set(false);
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -74985,7 +74994,7 @@ pub fn check_active<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         this.active.set(false);
         if (g.main.net_mode.get() == 2i32) {
             this.life.set(0i32);
-            crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         if (this.extra_value.get() > 0i32) {
             coin_loss_revenge_system::cache_enemy(g, &g.npc.revenge_manager.get(), this.clone());
@@ -75006,7 +75015,7 @@ pub fn check_active_worm_segments<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if (n_pc.active.get() && (n_pc.ai_style.get() == 6i32)) {
             n_pc.active.set(false);
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             num = i32_f64((unsafe { n_pc.ai.r() }.at((0i32) as usize).get() as f64));
             continue 'l1;
@@ -75111,7 +75120,7 @@ pub fn check_dead<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 255i32,
             );
             if ((g.main.net_mode.get() == 2i32) && (num < g.main.max_np_cs.get())) {
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         if (this.type_.get() == 36i32) {
@@ -75147,7 +75156,7 @@ pub fn check_dead<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                     255i32,
                                 );
                                 if ((g.main.net_mode.get() == 2i32) && (num5 < g.main.max_np_cs.get())) {
-                                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num5, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num5, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                                 }
                                 break 'l2;
                             }
@@ -75307,7 +75316,7 @@ pub fn check_dead<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             );
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 78i32,
                 (-1i32),
@@ -75554,7 +75563,7 @@ pub fn check_progress_frost_moon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             main::report_invasion_progress(g, i32_f64((g.npc.wave_kills.get() as f64)), num, 1i32, g.npc.wave_number.get());
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 78i32,
                 (-1i32),
@@ -75685,7 +75694,7 @@ pub fn check_progress_pumpkin_moon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             main::report_invasion_progress(g, i32_f64((g.npc.wave_kills.get() as f64)), num, 2i32, g.npc.wave_number.get());
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 78i32,
                 (-1i32),
@@ -77108,7 +77117,7 @@ pub fn del_buff<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut buff_index: i32, mu
         }
     }
     if (!quiet && (g.main.net_mode.get() == 2i32)) {
-        crate::sync::send_data(g, 54i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 54i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -77542,7 +77551,7 @@ pub fn do_death_events<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_play
             if !g.npc.downed_clown.get() {
                 g.npc.downed_clown.set(true);
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
@@ -77554,7 +77563,7 @@ pub fn do_death_events<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_play
                 f13_.set(m13_);
             };
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         439i32 => {
@@ -77594,7 +77603,7 @@ pub fn do_death_events<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_play
                 f16_.set(m16_);
             };
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         125i32 | 126i32 => {
@@ -77720,7 +77729,7 @@ pub fn do_death_events<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut closest_play
         npc::do_death_events_drop_boss_potions_and_hearts(g, this);
         npc::do_death_events_celebrate_boss_death(g, this);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -95868,6 +95877,23 @@ pub fn get_party_hat_color<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
     return num;
 }
 
+/// `NPC.GetPendingDamage` (NPC.cs:92012).
+#[inline]
+pub fn get_pending_damage<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, damage: &mut i32, phase_change: &mut bool) {
+    (*damage) = 0i32;
+    (*phase_change) = false;
+    {
+        let s1_ = g.npc.pending_damages.get();
+        for i1_ in 0..s1_.count() {
+            let mut pending_damage: Ref<npc_pending_damage::Object> = s1_.get(i1_);
+            if npc_pending_damage::matches(g, &pending_damage, npc.clone()) {
+                (*damage) = ((*damage) + pending_damage.damage.get());
+                (*phase_change) = ((*phase_change) | pending_damage.phase_change.get());
+            }
+        }
+    }
+}
+
 /// `NPC.GetPettingInfo` (NPC.cs:81847).
 pub fn get_petting_info<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player: Ref<player::Object>) -> player_petting_info::Struct {
     let mut num: i32 = (if (npc::entity_get_center(g, this).x > player::entity_get_center(g, &player).x) { 1i32 } else { (-1i32) });
@@ -95935,7 +95961,7 @@ pub fn get_shimmered<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         this.active.set(false);
         if (g.main.net_mode.get() == 2i32) {
             this.life.set(0i32);
-            crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else if (unsafe { g.npcid_sets.shimmer_transform_to_npc.r() }.at((this.type_.get()) as usize).get() >= 0i32) {
         npc::transform(
@@ -95963,7 +95989,7 @@ pub fn get_shimmered<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         this.active.set(false);
         if (g.main.net_mode.get() == 2i32) {
             this.life.set(0i32);
-            crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else if unsafe { g.npcid_sets.shimmer_town_transform.r() }.at((this.type_.get()) as usize).get() {
         unsafe { this.ai.r() }.at((0i32) as usize).set(25.0f32);
@@ -96567,7 +96593,7 @@ pub fn heal_effect_i32_bool<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut heal_am
 #[inline]
 pub fn heal_effect_rectangle_i32_bool<'a>(g: &'a Gen, mut r: Rectangle, mut heal_amount: i32, mut broadcast: bool) {
     if (broadcast && (g.main.net_mode.get() == 2i32)) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             81i32,
             (-1i32),
@@ -96857,7 +96883,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
             if !g.npc.unlocked_slime_purple_spawn.get() {
                 g.npc.unlocked_slime_purple_spawn.set(true);
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
@@ -105612,7 +105638,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                         }
                         unsafe { g.main.npc.r() }.at((num334) as usize).get().ai.get().at((0i32) as usize).set((((-1000i32) * g.rand().next_i32(3i32)) as f32));
                         if ((g.main.net_mode.get() == 2i32) && (num334 < g.main.max_np_cs.get())) {
-                            crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num334, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                            net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num334, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                         }
                         num333 += 1;
                     }
@@ -107213,7 +107239,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                     let mut gore6: Ref<gore::Object> = gore::new_gore_direct(g, this.position.get(), this.velocity.get(), 94i32, this.scale.get());
                     gore6.alpha.set(this.alpha.get());
                     if ((g.main.net_mode.get() == 2i32) && (num417 < g.main.max_np_cs.get())) {
-                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num417, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num417, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (this.scale.get() >= 1.0f32) {
                     let mut num418: i32 = (g.rand().next_i32(2i32) + 2i32);
@@ -107269,7 +107295,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                             }
                             unsafe { unsafe { g.main.npc.r() }.at((num420) as usize).get().ai.r() }.at((1i32) as usize).set((num419 as f32));
                             if ((g.main.net_mode.get() == 2i32) && (num420 < g.main.max_np_cs.get())) {
-                                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num420, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num420, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                             }
                             num419 += 1;
                         }
@@ -107705,7 +107731,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                     unsafe { g.main.npc.r() }.at((num458) as usize).get().ai.get().at((0i32) as usize).set((((-1000i32) * g.rand().next_i32(3i32)) as f32));
                     unsafe { unsafe { g.main.npc.r() }.at((num458) as usize).get().ai.r() }.at((1i32) as usize).set((-1.0f32));
                     if ((g.main.net_mode.get() == 2i32) && (num458 < g.main.max_np_cs.get())) {
-                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num458, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num458, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                     num457 += 1;
                 }
@@ -118297,7 +118323,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                         255i32,
                     );
                     if ((g.main.net_mode.get() == 2i32) && (num809 < g.main.max_np_cs.get())) {
-                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num809, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num809, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                     this.net_update.set(true);
                 }
@@ -120925,7 +120951,7 @@ pub fn new_npc<'a>(
 #[inline]
 pub fn new_npc_instance_in_slot<'a>(g: &'a Gen, mut slot: i32, mut generation: u8) -> Ref<npc::Object> {
     if ((g.main.net_mode.get() == 2i32) && unsafe { g.main.npc.r() }.at((slot) as usize).get().spawn_needs_syncing.get()) {
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), slot, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), slot, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (g.main.net_mode.get() == 1i32) {
     } else {
@@ -122059,7 +122085,7 @@ pub fn recheck_sections_for_skipped_updates<'a>(g: &'a Gen, this: &Ref<npc::Obje
             if ((((array.at((i) as usize).get().skipped_syncs as i32) > 0i32) && unsafe { g.main.player.r() }.at((i) as usize).get().active.get())
                 && remote_client::is_section_active(g, &unsafe { g.netplay.clients.r() }.at((i) as usize).get(), npc::get_net_section_coordinates(g, this)))
             {
-                crate::sync::send_data(g, 23i32, i, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, i, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             i += 1;
         }
@@ -122086,7 +122112,7 @@ pub fn red_hat_skeletron<'a>(g: &'a Gen, mut on_who: i32) {
                 npc::spawn_skeletron(g, on_who, true);
                 unsafe { unsafe { g.main.npc.r() }.at((i) as usize).get().ai.r() }.at((3i32) as usize).set(1.0f32);
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
                 break 'l1;
             }
@@ -122188,7 +122214,7 @@ pub fn reflect_projectiles<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut my_rect:
 pub fn release_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut who: i32) -> i32 {
     let mut num: i32 = (-1i32);
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 71i32, (-1i32), (-1i32), Default::default(), x, (y as f32), (type_ as f32), (style as f32), 0i32, 0i32, 0i32);
+        net_message::send_data(g, 71i32, (-1i32), (-1i32), Default::default(), x, (y as f32), (type_ as f32), (style as f32), 0i32, 0i32, 0i32);
     } else if ((((type_ >= 0i32) && (type_ < (g.npcid.count.get() as i32)))
         && (unsafe { g.main.npc_catchable.r() }.at((type_) as usize).get() || (who == g.main.my_player.get())))
         && npc::can_release_np_cs(g, who))
@@ -122240,6 +122266,36 @@ pub fn release_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut s
     return num;
 }
 
+/// `NPC.RequestBuffRemoval` (NPC.cs:91259).
+#[inline]
+pub fn request_buff_removal<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut buff_type_to_remove: i32) {
+    if (((buff_type_to_remove < 0i32) || (buff_type_to_remove >= g.buff_id.count.get()))
+        || !unsafe { g.buff_id_sets.can_be_removed_by_net_message.r() }.at((buff_type_to_remove) as usize).get())
+    {
+        return;
+    }
+    let mut num: i32 = npc::find_buff_index(g, this, buff_type_to_remove);
+    if (num != (-1i32)) {
+        npc::del_buff(g, this, num, false);
+        if (g.main.net_mode.get() == 1i32) {
+            net_message::send_data(
+                g,
+                137i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                this.who_am_i.get(),
+                (buff_type_to_remove as f32),
+                0.0f32,
+                0.0f32,
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
+    }
+}
+
 /// `NPC.RerollVariation` (NPC.cs:81922).
 pub fn reroll_variation<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     let mut profile: Ref<i_town_npc_profile::Object> = Default::default();
@@ -122271,7 +122327,7 @@ pub fn reroll_variation<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
         };
         crate::effects::particles(g, false, 19u8, settings, None);
     }
-    crate::sync::send_data(g, 56i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::try_send_data(g, 56i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     return true;
 }
 
@@ -132357,7 +132413,7 @@ pub fn spawn_boss<'a>(
     unsafe { g.main.npc.r() }.at((max_np_cs) as usize).get().time_left.set((unsafe { g.main.npc.r() }.at((max_np_cs) as usize).get().time_left.get() * 20i32));
     let _ = npc::get_type_name(g, &unsafe { g.main.npc.r() }.at((max_np_cs) as usize).get());
     if ((g.main.net_mode.get() == 2i32) && (max_np_cs < g.main.max_np_cs.get())) {
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), max_np_cs, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), max_np_cs, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((type_ == 127i32) && (g.npc.mech_queen.get() == max_np_cs)) {
         crate::sync::broadcast_chat_message(g, crate::given::lang(g, "misc", 107i32), g.chat_colors.boss_or_event.get(), (-1i32));
@@ -132393,7 +132449,7 @@ pub fn spawn_mech_queen<'a>(g: &'a Gen, mut on_which_player: i32) -> bool {
         return false;
     }
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), on_which_player, (-16.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), on_which_player, (-16.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     } else {
         g.npc.mech_queen.set((-2i32));
         npc::spawn_on_player(g, on_which_player, 127i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
@@ -132828,7 +132884,7 @@ pub fn spawn_skeletron<'a>(g: &'a Gen, mut on_who: i32, mut red_hat_mode: bool) 
                     num = unsafe { g.main.npc.r() }.at((j) as usize).get().width.get();
                     num2 = unsafe { g.main.npc.r() }.at((j) as usize).get().height.get();
                     if (g.main.net_mode.get() == 2i32) {
-                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), j, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), j, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 54i32) {
                     flag2 = true;
@@ -133246,7 +133302,7 @@ pub fn stream_updates_to_nearby_players<'a>(g: &'a Gen, this: &Ref<npc::Object>)
                     v_.set(t_);
                 }
                 if ((unsafe { this.player_net_sync_state.r() }.at((i) as usize).get().stream_counter as i32) >= 8i32) {
-                    crate::sync::send_data(g, 23i32, i, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, i, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             i += 1;
@@ -133281,7 +133337,7 @@ pub fn strike_npc<'a>(
             if !g.npc.current_strike_pending_damage.get().is_null() {
                 return 0i32;
             }
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 28i32,
                 (-1i32),
@@ -133766,7 +133822,7 @@ pub fn teleport<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut new_pos: Vector2, m
     this.teleport_time.set(1.0f32);
     this.teleport_style.set(style);
     if ((g.main.net_mode.get() == 2i32) && (style != 4i32)) {
-        crate::sync::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 1i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, style, 0i32, 0i32);
+        net_message::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 1i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, style, 0i32, 0i32);
     }
 }
 
@@ -133830,8 +133886,8 @@ pub fn transform<'a>(
             _ => {}
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-            crate::sync::send_data(g, 54i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 54i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         npc::transform_visuals(g, this, old_type, new_type);
         crate::given::town_npc_data(g, this.type_.get(), this.who_am_i.get());
@@ -133847,7 +133903,7 @@ pub fn transform<'a>(
 #[inline]
 pub fn transform_copper_slime<'a>(g: &'a Gen, mut npc_index: i32) {
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 140i32, (-1i32), (-1i32), Default::default(), 1i32, (npc_index as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 140i32, (-1i32), (-1i32), Default::default(), 1i32, (npc_index as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     } else if (!g.npc.unlocked_slime_copper_spawn.get() && {
         let k_ = npc_index;
         k_ >= 0 && k_ < g.main.npc.get().len()
@@ -133857,7 +133913,7 @@ pub fn transform_copper_slime<'a>(g: &'a Gen, mut npc_index: i32) {
             && unsafe { g.npcid_sets.can_convert_into_copper_slime_town_npc.r() }.at((n_pc.type_.get()) as usize).get())
         {
             g.npc.unlocked_slime_copper_spawn.set(true);
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             npc::transform(g, &n_pc, 684i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, true);
             crate::effects::particles(
                 g,
@@ -133880,7 +133936,7 @@ pub fn transform_copper_slime<'a>(g: &'a Gen, mut npc_index: i32) {
 #[inline]
 pub fn transform_elder_slime<'a>(g: &'a Gen, mut npc_index: i32) {
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 140i32, (-1i32), (-1i32), Default::default(), 2i32, (npc_index as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 140i32, (-1i32), (-1i32), Default::default(), 2i32, (npc_index as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     } else if (!g.npc.unlocked_slime_old_spawn.get() && {
         let k_ = npc_index;
         k_ >= 0 && k_ < g.main.npc.get().len()
@@ -133888,7 +133944,7 @@ pub fn transform_elder_slime<'a>(g: &'a Gen, mut npc_index: i32) {
         let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((npc_index) as usize).get();
         if (n_pc.type_.get() == 685i32) {
             g.npc.unlocked_slime_old_spawn.set(true);
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             npc::transform(g, &n_pc, 679i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, true);
             crate::effects::particles(
                 g,
@@ -134166,7 +134222,7 @@ pub fn try_removing_water_perishable_effects<'a>(g: &'a Gen, this: &Ref<npc::Obj
 pub fn try_syncing_unique_town_npc_data<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut npc_index: i32) {
     if (((g.main.net_mode.get() == 1i32) && this.needs_unique_info_update.get()) && npc::get_is_like_a_town_npc(g, this)) {
         this.needs_unique_info_update.set(false);
-        crate::sync::send_data(g, 56i32, (-1i32), (-1i32), Default::default(), npc_index, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 56i32, (-1i32), (-1i32), Default::default(), npc_index, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -134184,15 +134240,15 @@ pub fn try_teleporting_caught_mystic_frog<'a>(g: &'a Gen, this: &Ref<npc::Object
     if npc::ai_attempt_to_find_teleport_spot(g, this, &mut chosen_tile, point.x, point.y, 15i32, 8i32, 1i32, false, false) {
         let mut new_pos: Vector2 =
             Vector2::new_f32_f32(((chosen_tile.x * 16.0f32) - ((this.width.get() / 2i32) as f32)), ((chosen_tile.y * 16.0f32) - (this.height.get() as f32)));
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         npc::teleport(g, this, new_pos, 13i32, 0i32);
         return true;
     }
     let mut vector: Vector2 = Vector2::op_subtraction(npc::entity_get_center(g, this), Vector2::new_f32(20.0f32));
     utils::poof_of_smoke(g, vector);
     this.active.set(false);
-    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-    crate::sync::send_data(g, 106i32, (-1i32), (-1i32), Default::default(), i32_f64((vector.x as f64)), vector.y, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 106i32, (-1i32), (-1i32), Default::default(), i32_f64((vector.x as f64)), vector.y, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     return false;
 }
 
@@ -134316,7 +134372,7 @@ pub fn unlock_or_exchange_pet<'a>(g: &'a Gen, pet_bought_flag: &mut bool, mut np
     let mut world: Color = g.chat_colors.world.get();
     if (g.main.net_mode.get() == 1i32) {
         if (!(*pet_bought_flag) || npc::any_np_cs(g, npc_type)) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 61i32,
                 (-1i32),
@@ -134334,7 +134390,7 @@ pub fn unlock_or_exchange_pet<'a>(g: &'a Gen, pet_bought_flag: &mut bool, mut np
     } else if !(*pet_bought_flag) {
         (*pet_bought_flag) = true;
         crate::sync::broadcast_chat_message(g, crate::given::text(g, &text_key_for_license.clone(), &[]), world, (-1i32));
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::try_send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     } else if npc::reroll_variation_for_npc_type(g, npc_type) {
         crate::sync::broadcast_chat_message(g, crate::given::text(g, &Str::new("Misc.PetExchangeSuccess"), &[]), world, (-1i32));
     } else {
@@ -134450,7 +134506,7 @@ pub fn update_home_tile_state<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut homel
     });
     if (num && (g.main.net_mode.get() != 1i32)) {
         let mut household_status: u8 = town_room_manager::get_household_status(g, &g.world_gen.town_manager.get(), this.clone());
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             60i32,
             (-1i32),
@@ -134488,7 +134544,7 @@ pub fn update_network_code<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) 
         let mut num: i32 = (if this.boss.get() { this.net_spam_ticks_per_packet_for_bosses.get() } else { this.net_spam_ticks_per_packet.get() });
         if (this.net_spam.get() <= (this.net_spam_packet_limit.get() * num)) {
             this.net_spam.set((this.net_spam.get() + num));
-            crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         } else {
             this.net_update_pending_spam_cooldown.set(true);
         }
@@ -134503,7 +134559,7 @@ pub fn update_network_code<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) 
             || (this.home_tile_y.get() != this.old_home_tile_y.get()))
         {
             let mut household_status: u8 = town_room_manager::get_household_status(g, &g.world_gen.town_manager.get(), this.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 60i32,
                 (-1i32),
@@ -135728,7 +135784,7 @@ pub fn update_npc_buff_clear_expired_buffs<'a>(g: &'a Gen, this: &Ref<npc::Objec
         }
     }
     if (flag && (g.main.net_mode.get() == 2i32)) {
-        crate::sync::send_data(g, 54i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 54i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

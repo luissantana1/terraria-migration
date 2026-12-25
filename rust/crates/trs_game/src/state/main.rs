@@ -2002,10 +2002,7 @@ pub fn angler_quest_swap<'a>(g: &'a Gen) {
             }
         }
     }
-    {
-        let n2_: i32 = (-1i32);
-        crate::given::note(g, "NetMessage.SendAnglerQuest", &[n2_ as f64]);
-    };
+    net_message::send_angler_quest(g, (-1i32));
 }
 
 /// `Main.AnimateTiles_CritterCages` (Main.cs:13694).
@@ -5741,7 +5738,7 @@ pub fn buy_hair_window<'a>(g: &'a Gen) {
     g.main.hair_window.set(false);
     player::set_talk_npc(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), (-1i32));
     g.main.npc_chat_corner_item.set(0i32);
-    crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     content_samples::fix_items_using_player_colours(g);
 }
 
@@ -7297,7 +7294,7 @@ pub fn dryad_text_do_stardew_valley_bit<'a>(g: &'a Gen) {
     g.npc.reroll_dryad_text.set(2i32);
     player::consume_item(g, &main::get_local_player(g), 5275i32, true, false);
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 144i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 144i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     } else {
         npc::have_dryad_do_stardew_animation(g);
     }
@@ -13577,12 +13574,12 @@ pub fn local_player_has_pending_inventory_actions<'a>(g: &'a Gen) -> bool {
 pub fn moondialing<'a>(g: &'a Gen) {
     if (g.main.moondial_cooldown.get() == 0i32) {
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 6.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 6.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             return;
         }
         g.main.fast_forward_time_to_dusk.set(true);
         g.main.moondial_cooldown.set(8i32);
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -13653,7 +13650,7 @@ pub fn npc_chat_text_do_angler_quest<'a>(g: &'a Gen) {
     if flag {
         g.main.angler_quest_finished.set(true);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 75i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 75i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         } else {
             g.main.angler_who_finished_today.get().add(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().name.get());
         }
@@ -14113,6 +14110,12 @@ pub fn report_invasion_progress<'a>(g: &'a Gen, mut progress: i32, mut progress_
     g.main.invasion_progress_display_left.set(160i32);
 }
 
+/// `Main.ResetGameCounter` (Main.cs:6585).
+#[inline]
+pub fn reset_game_counter<'a>(g: &'a Gen) {
+    g.main.game_update_count.set(65536u32);
+}
+
 /// `Main.ResetInventoryState` (Main.cs:3313).
 #[inline]
 pub fn reset_inventory_state<'a>(g: &'a Gen) {
@@ -14198,7 +14201,7 @@ pub fn save_clothes_window<'a>(g: &'a Gen) {
     content_samples::fix_items_using_player_colours(g);
     crate::effects::sound_of_near(g, 7i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
     g.main.clothes_window.set(false);
-    crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
 /// `Main.SetCameraLerp` (Main.cs:3235).
@@ -14332,7 +14335,7 @@ pub fn skip_to_time<'a>(g: &'a Gen, mut time_to_set: i32, mut set_is_day_time: b
     }
     g.main.time.set((time_to_set as f64));
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::try_send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -14492,7 +14495,7 @@ pub fn start_slime_rain<'a>(g: &'a Gen, mut announce: bool) {
     }
     if (g.main.net_mode.get() == 1i32) {
         if announce {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), (-19.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), (-19.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             return;
         }
         g.main.slime_rain_time.set(54000.0f64);
@@ -14514,7 +14517,7 @@ pub fn start_slime_rain<'a>(g: &'a Gen, mut announce: bool) {
             }
         } else if announce {
             g.main.slime_warning_time.set(g.main.slime_warning_delay.get());
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -14811,7 +14814,7 @@ pub fn stop_slime_rain<'a>(g: &'a Gen, mut announce: bool) {
         };
     } else if announce {
         g.main.slime_warning_time.set(g.main.slime_warning_delay.get());
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -14823,7 +14826,7 @@ pub fn submit_sign_text<'a>(g: &'a Gen) {
     sign::text_sign(g, num, g.main.npc_chat_text.get());
     g.main.edit_sign.set(false);
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 47i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 47i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -14832,12 +14835,80 @@ pub fn submit_sign_text<'a>(g: &'a Gen) {
 pub fn sundialing<'a>(g: &'a Gen) {
     if (g.main.sundial_cooldown.get() == 0i32) {
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 3.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 3.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             return;
         }
         g.main.fast_forward_time_to_dawn.set(true);
         g.main.sundial_cooldown.set(8i32);
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `Main.SyncAnInvasion` (Main.cs:48754).
+#[inline]
+pub fn sync_an_invasion<'a>(g: &'a Gen, mut to_who: i32) {
+    let mut wave_number: i32 = g.npc.wave_number.get();
+    if g.main.snow_moon.get() {
+        let mut num: i32 = Arr::<i32>::from_vec(vec![
+            0i32, 25i32, 15i32, 10i32, 30i32, 100i32, 160i32, 180i32, 200i32, 250i32, 300i32, 375i32, 450i32, 525i32, 675i32, 850i32, 1025i32, 1325i32,
+            1550i32, 2000i32, 0i32,
+        ])
+        .at((wave_number) as usize)
+        .get();
+        net_message::send_data(
+            g,
+            78i32,
+            to_who,
+            (-1i32),
+            Default::default(),
+            i32_f64((g.npc.wave_kills.get() as f64)),
+            (num as f32),
+            1.0f32,
+            (wave_number as f32),
+            0i32,
+            0i32,
+            0i32,
+        );
+    } else if g.main.pumpkin_moon.get() {
+        let mut num2: i32 =
+            Arr::<i32>::from_vec(vec![0i32, 25i32, 40i32, 50i32, 80i32, 100i32, 160i32, 180i32, 200i32, 250i32, 300i32, 375i32, 450i32, 525i32, 675i32, 0i32])
+                .at((wave_number) as usize)
+                .get();
+        net_message::send_data(
+            g,
+            78i32,
+            to_who,
+            (-1i32),
+            Default::default(),
+            i32_f64((g.npc.wave_kills.get() as f64)),
+            (num2 as f32),
+            2.0f32,
+            (wave_number as f32),
+            0i32,
+            0i32,
+            0i32,
+        );
+    } else if g.dd2_event.ongoing.get() {
+        dd2_event::sync_invasion_progress(g, to_who);
+    } else if (g.main.invasion_type.get() > 0i32) {
+        let mut num3: i32 = 1i32;
+        if ((g.main.invasion_type.get() != 0i32) && (g.main.invasion_size_start.get() != 0i32)) {
+            num3 = g.main.invasion_size_start.get();
+        }
+        net_message::send_data(
+            g,
+            78i32,
+            to_who,
+            (-1i32),
+            Default::default(),
+            (g.main.invasion_size_start.get() - g.main.invasion_size.get()),
+            (num3 as f32),
+            ((g.main.invasion_type.get() + 3i32) as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
     }
 }
 
@@ -15427,6 +15498,15 @@ pub fn try_freeing_elder_slime<'a>(g: &'a Gen, mut npc_index: i32) -> bool {
     return true;
 }
 
+/// `Main.TrySetPreparationState` (Main.cs:4013).
+#[inline]
+pub fn try_set_preparation_state<'a>(g: &'a Gen, mut state: i32) {
+    if (state == 2i32) {
+    } else {
+        g.main.world_preparation_state.set(state);
+    }
+}
+
 /// `Main.TrySyncingItemArray` (Main.cs:17904).
 #[inline]
 pub fn try_syncing_item_array<'a>(
@@ -15441,7 +15521,7 @@ pub fn try_syncing_item_array<'a>(
         while (i < my.len()) {
             if item::is_net_state_different(g, &my.at((i) as usize).get(), other.at((i) as usize).get()) {
                 (*synced_any_inventory_contents) = true;
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     5i32,
                     (-1i32),
@@ -15474,7 +15554,7 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
                 unsafe { player.inventory.r() }.at((i) as usize).get(),
             ) {
                 synced_any_inventory_contents = true;
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     5i32,
                     (-1i32),
@@ -15536,7 +15616,7 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
     );
     if item::is_net_state_different(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().trash_item.get(), player.trash_item.get()) {
         synced_any_inventory_contents = true;
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             5i32,
             (-1i32),
@@ -15613,7 +15693,7 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
     {
         if unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().edited_chest_name.get() {
             if !unsafe { g.main.chest.r() }.at((player.chest.get()) as usize).get().is_null() {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     33i32,
                     (-1i32),
@@ -15628,7 +15708,7 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
                     0i32,
                 );
             } else {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     33i32,
                     (-1i32),
@@ -15645,7 +15725,7 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
             }
             unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().edited_chest_name.set(false);
         } else {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 33i32,
                 (-1i32),
@@ -15662,7 +15742,7 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
         }
     }
     if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().talk_npc.get() != player.talk_npc.get()) {
-        crate::sync::send_data(g, 40i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 40i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (((0u32
         | (if tracked_projectile_reference::op_inequality(
@@ -15685,12 +15765,12 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
         }))
         != 0u32)
     {
-        crate::sync::send_data(g, 142i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 142i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((main::get_local_player(g).tile_entity_anchor.get().interact_entity_id != player.tile_entity_anchor.get().interact_entity_id)
         && (main::get_local_player(g).tile_entity_anchor.get().interact_entity_id < 0i32))
     {
-        crate::sync::send_data(g, 122i32, (-1i32), (-1i32), Default::default(), (-1i32), (g.main.my_player.get() as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 122i32, (-1i32), (-1i32), Default::default(), (-1i32), (g.main.my_player.get() as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     let mut flag: bool = false;
     if ((bits_byte::op_implicit_bits_byte(g, unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().zone1.get()) as i32)
@@ -15722,7 +15802,7 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
         flag = true;
     }
     if flag {
-        crate::sync::send_data(g, 36i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 36i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get() != player.stat_life.get())
         || (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() != player.stat_life_max.get()))
@@ -15738,7 +15818,7 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
     } else if unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_life.get() {
         unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_life.set(false);
         unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_life_time.set(60i32);
-        crate::sync::send_data(g, 16i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 16i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_mana.get() != player.stat_mana.get())
         || (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_mana_max.get() != player.stat_mana_max.get()))
@@ -15754,7 +15834,7 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
     } else if unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_mana.get() {
         unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_mana.set(false);
         unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_mana_time.set(60i32);
-        crate::sync::send_data(g, 42i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 42i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     let mut flag2: bool = false;
     {
@@ -15770,31 +15850,31 @@ pub fn try_syncing_my_player<'a>(g: &'a Gen) {
         }
     }
     if flag2 {
-        crate::sync::send_data(g, 50i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 50i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if Vector2::op_inequality(
         unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().minion_rest_target_point.get(),
         player.minion_rest_target_point.get(),
     ) {
-        crate::sync::send_data(g, 99i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 99i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().minion_attack_target_npc.get() != player.minion_attack_target_npc.get()) {
-        crate::sync::send_data(g, 115i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 115i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (player.direction.get() != unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().direction.get()) {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (player.shield_raised.get() != unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().shield_raised.get()) {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (player::get_acc_snapping_stone_light_up(g, &player)
         != player::get_acc_snapping_stone_light_up(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
     {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if synced_any_inventory_contents {
-        crate::sync::send_data(g, 138i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 138i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     player::client_clone(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), g.main.client_player.get());
 }
@@ -15866,7 +15946,7 @@ pub fn update_camera_pan<'a>(g: &'a Gen) {
                 main::get_local_player(g).net_camera_target.get().expect("InvalidOperationException"),
             ) > 160.0f32)))
     {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -15880,12 +15960,12 @@ pub fn update_client<'a>(g: &'a Gen) {
         g.main.net_play_counter.set(0i32);
     }
     if ((g.main.net_play_counter.get() % 420i32) == 0i32) {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((g.main.net_play_counter.get() % 900i32) == 0i32) {
-        crate::sync::send_data(g, 36i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(g, 16i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(g, 40i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 36i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 16i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 40i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if g.netplay.connection.get().is_active.get() {
         g.netplay.connection.get().time_out_timer.set(g.netplay.connection.get().time_out_timer.get() + 1);
@@ -15926,7 +16006,7 @@ pub fn update_cloud_layer<'a>(g: &'a Gen, this: &Cut) {
         {
             g.main.cloud_bg_active.set(((-g.rand().next_i32_i32((num2 * 4i32), (num * 4i32))) as f32));
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         return;
@@ -15948,12 +16028,12 @@ pub fn update_cloud_layer<'a>(g: &'a Gen, this: &Cut) {
     {
         g.main.cloud_bg_active.set((g.rand().next_i32_i32((num2 * 3i32), (num * 2i32)) as f32));
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else if main::get_is_it_storming(g) {
         g.main.cloud_bg_active.set((g.rand().next_i32_i32(num2, (num2 * 4i32)) as f32));
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -16084,7 +16164,7 @@ pub fn update_invasion<'a>(g: &'a Gen) {
         g.main.invasion_type.set(0i32);
         g.main.invasion_delay.set(0i32);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if (g.main.invasion_x.get() == (g.main.spawn_tile_x.get() as f64)) {
@@ -16224,7 +16304,7 @@ pub fn update_scene_metrics<'a>(g: &'a Gen) {
 pub fn update_server<'a>(g: &'a Gen) {
     g.main.net_play_counter.set(g.main.net_play_counter.get() + 1);
     if ((g.main.net_play_counter.get() % 3600i32) == 0i32) {
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         g.main.net_play_counter.set(0i32);
     }
     {
@@ -16435,7 +16515,7 @@ pub fn update_time<'a>(g: &'a Gen) {
     }
     if (g.main.max_raining.get() != g.main.old_max_raining.get()) {
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         g.main.old_max_raining.set(g.main.max_raining.get());
     }
@@ -17209,7 +17289,7 @@ pub fn update_time_start_day<'a>(g: &'a Gen, stop_events: &mut bool) {
         g.world_gen.crimson.set(!g.world_gen.crimson.get());
     }
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (g.main.net_mode.get() == 1i32) {
         return;
@@ -17231,7 +17311,7 @@ pub fn update_time_start_day<'a>(g: &'a Gen, stop_events: &mut bool) {
             }
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else {
         if ((g.main.snow_moon.get() || g.main.pumpkin_moon.get()) || g.dd2_event.ongoing.get()) {
@@ -17408,7 +17488,7 @@ pub fn update_time_start_night<'a>(g: &'a Gen, stop_events: &mut bool) {
     g.main.time.set(0.0f64);
     g.main.day_time.set(false);
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -17626,7 +17706,7 @@ pub fn update_weather<'a>(g: &'a Gen, this: &Cut, mut current_day_rate_iteration
             }
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     g.main.weather_counter.set(g.main.weather_counter.get() - 1);
@@ -17649,7 +17729,7 @@ pub fn update_weather<'a>(g: &'a Gen, this: &Cut, mut current_day_rate_iteration
     g.main.num_clouds.set(g.main.num_clouds_temp.get());
     g.main.weather_counter.set(g.rand().next_i32_i32(3600i32, 10800i32));
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

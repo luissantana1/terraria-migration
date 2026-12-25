@@ -40,7 +40,7 @@ pub fn create<'a>(g: &'a Gen, mut source: i32, mut position: Vector2, mut veloci
         lucy_axe_message::play_sound(g, source, position);
         lucy_axe_message::spawn_emote_bubble(g);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 141i32,
                 (-1i32),
@@ -57,6 +57,13 @@ pub fn create<'a>(g: &'a Gen, mut source: i32, mut position: Vector2, mut veloci
         }
         g.lucy_axe_message.variation.set(g.lucy_axe_message.variation.get() + 1);
     }
+}
+
+/// `GameContent.LucyAxeMessage.CreateFromNet` (LucyAxeMessage.cs:146).
+#[inline]
+pub fn create_from_net<'a>(g: &'a Gen, mut source: i32, mut variation: u8, mut position: Vector2, mut velocity: Vector2) {
+    lucy_axe_message::spawn_popup_text(g, source, (variation as i32), position, velocity);
+    lucy_axe_message::play_sound(g, source, position);
 }
 
 /// `GameContent.LucyAxeMessage.GetCategoryName` (LucyAxeMessage.cs:28).

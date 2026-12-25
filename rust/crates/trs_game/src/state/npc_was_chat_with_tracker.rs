@@ -50,6 +50,21 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_chat_with_tracker::Object> {
     this_.clone()
 }
 
+/// `GameContent.Bestiary.NPCWasChatWithTracker.OnPlayerJoining` (NPCWasChatWithTracker.cs:90).
+#[inline]
+pub fn on_player_joining<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut player_index: i32) {
+    {
+        let s1_ = this.chatted_with_player.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: Str = s1_.get(i1_);
+            let mut value: i32 = Default::default();
+            if g.content_samples.npc_net_ids_by_persistent_ids.get().try_get_value(&item.clone(), &mut value) {
+                crate::net::send_to_client(g, net_bestiary_module::serialize_chat(g, value), player_index);
+            }
+        }
+    }
+}
+
 /// `GameContent.Bestiary.NPCWasChatWithTracker.RegisterChatStartWith` (NPCWasChatWithTracker.cs:21).
 #[inline]
 pub fn register_chat_start_with<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut npc: Ref<npc::Object>) {
@@ -57,7 +72,7 @@ pub fn register_chat_start_with<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tra
     let mut flag: bool = !this.chatted_with_player.get().contains(&bestiary_credit_id.clone());
     npc_was_chat_with_tracker::set_was_chat_with_directly(g, this, bestiary_credit_id.clone());
     if ((g.main.net_mode.get() == 2i32) & flag) {
-        ();
+        crate::net::broadcast(g, net_bestiary_module::serialize_chat(g, npc.net_id.get()), (-1i32));
     }
 }
 

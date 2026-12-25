@@ -14,8 +14,32 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// `GameContent.Ambience.AmbienceServer.ForceEntitySpawn` (AmbienceServer.cs:140).
+/// `GameContent.Ambience.AmbienceServer.ForceEntitySpawn` (AmbienceServer.cs:115).
 #[inline]
 pub fn force_entity_spawn<'a>(g: &'a Gen, this: &Ref<ambience_server::Object>, mut info: ambience_server_ambience_spawn_info::Struct) {
     this.forced_spawns.get().add(info);
+}
+
+/// `GameContent.Ambience.AmbienceServer..ctor` (AmbienceServer.cs:57).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<ambience_server::Object> {
+    let this_ = {
+        let o_ = Ref::new(ambience_server::Object::default());
+        o_.forced_spawns.set(List::<ambience_server_ambience_spawn_info::Struct>::new());
+        o_
+    };
+    let this = &this_;
+
+    ambience_server::reset_spawn_time(g, this);
+
+    this_.clone()
+}
+
+/// `GameContent.Ambience.AmbienceServer.ResetSpawnTime` (AmbienceServer.cs:106).
+#[inline]
+pub fn reset_spawn_time<'a>(g: &'a Gen, this: &Ref<ambience_server::Object>) {
+    this.updates_until_next_attempt.set(g.rand().next_i32_i32(600i32, 7200i32));
+    if g.main.tenth_anniversary_world.get() {
+        this.updates_until_next_attempt.set((this.updates_until_next_attempt.get() / 2i32));
+    }
 }

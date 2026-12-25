@@ -18,6 +18,14 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.TeleportPylonsSystem.AddForClient` (TeleportPylonsSystem.cs:87).
+#[inline]
+pub fn add_for_client<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>, mut info: teleport_pylon_info::Struct) {
+    if !this.pylons.get().contains(&info) {
+        this.pylons.get().add(info);
+    }
+}
+
 /// `GameContent.TeleportPylonsSystem.DoesPositionHaveEnoughNPCs` (TeleportPylonsSystem.cs:224).
 #[inline]
 pub fn does_position_have_enough_np_cs<'a>(g: &'a Gen, mut necessary_npc_count: i32, mut center_point: point16::Struct) -> bool {
@@ -250,7 +258,7 @@ pub fn handle_teleport_request<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system
         player.velocity.set(Vector2::zero());
         if (g.main.net_mode.get() == 2i32) {
             remote_client::check_section(g, player.who_am_i.get(), player.position.get(), 1i32);
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 65i32,
                 (-1i32),
@@ -304,6 +312,33 @@ pub fn how_many_np_cs_does_pylon_need<'a>(
 #[inline]
 pub fn is_player_near_a_pylon<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> bool {
     return player::is_tile_type_in_interaction_range(g, &player, 597i32, g.tile_reach_check_settings.pylons.get());
+}
+
+/// `GameContent.TeleportPylonsSystem.OnPlayerJoining` (TeleportPylonsSystem.cs:330).
+#[inline]
+pub fn on_player_joining<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>, mut player_index: i32) {
+    {
+        let s1_ = this.pylons.get();
+        for i1_ in 0..s1_.count() {
+            let mut pylon: teleport_pylon_info::Struct = s1_.get(i1_);
+            crate::net::send_to_client(g, net_teleport_pylon_module::serialize_pylon_was_added_or_removed(g, pylon, 0u8), player_index);
+        }
+    }
+}
+
+/// `GameContent.TeleportPylonsSystem.RemoveForClient` (TeleportPylonsSystem.cs:95).
+#[inline]
+pub fn remove_for_client<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>, mut info: teleport_pylon_info::Struct) {
+    {
+        let q1_ = this.pylons.get();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, teleport_pylon_info::Struct) -> bool> = {
+            let info = info.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut x: teleport_pylon_info::Struct| -> bool {
+                return teleport_pylon_info::equals(g, &mut x, info);
+            }))
+        };
+        q1_.remove_all(|x_| f1_.f()(g, x_))
+    };
 }
 
 /// `GameContent.TeleportPylonsSystem.RequestImmediateUpdate` (TeleportPylonsSystem.cs:51).
@@ -463,14 +498,14 @@ pub fn update_pylons_list_and_broadcast_changes<'a>(g: &'a Gen, this: &Ref<telep
         let s3_ = this.pylons.get().except(&this.pylons_old.get());
         for i3_ in 0..s3_.count() {
             let mut item2: teleport_pylon_info::Struct = s3_.get(i3_);
-            ();
+            crate::net::broadcast_or_loopback(g, net_teleport_pylon_module::serialize_pylon_was_added_or_removed(g, item2, 0u8));
         }
     }
     {
         let s4_ = enumerable.clone();
         for i4_ in 0..s4_.count() {
             let mut item3: teleport_pylon_info::Struct = s4_.get(i4_);
-            ();
+            crate::net::broadcast_or_loopback(g, net_teleport_pylon_module::serialize_pylon_was_added_or_removed(g, item3, 1u8));
         }
     }
 }

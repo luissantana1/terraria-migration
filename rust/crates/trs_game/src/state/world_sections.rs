@@ -51,3 +51,70 @@ pub fn new<'a>(g: &'a Gen, mut num_sections_x: i32, mut num_sections_y: i32) -> 
 
     this_.clone()
 }
+
+/// `WorldSections.SetSectionFramed` (WorldSections.cs:159).
+#[inline]
+pub fn set_section_framed<'a>(g: &'a Gen, this: &Ref<world_sections::Object>, mut x: i32, mut y: i32) {
+    if ((((x >= 0i32) && (x < this.width.get())) && (y >= 0i32)) && (y < this.height.get())) {
+        let mut bits_byte: bits_byte::Struct = unsafe { this.data.r() }.at(((y * this.width.get()) + x) as usize).get();
+        if (bits_byte::get_item(g, &mut bits_byte, 0i32) && !bits_byte::get_item(g, &mut bits_byte, 1i32)) {
+            bits_byte::set_item(g, &mut bits_byte, 1i32, true);
+            unsafe { this.data.r() }.at(((y * this.width.get()) + x) as usize).set(bits_byte);
+            this.frame_sections_left.set(this.frame_sections_left.get() - 1);
+        }
+    }
+}
+
+/// `WorldSections.SetSectionLoaded` (WorldSections.cs:173).
+#[inline]
+pub fn set_section_loaded_i32_i32<'a>(g: &'a Gen, this: &Ref<world_sections::Object>, mut x: i32, mut y: i32) {
+    if ((((x >= 0i32) && (x < this.width.get())) && (y >= 0i32)) && (y < this.height.get())) {
+        {
+            let f1_ = &unsafe { this.data.r() }.at(((y * this.width.get()) + x) as usize);
+            let mut m1_ = f1_.get();
+            world_sections::set_section_loaded_ref_bits_byte(g, this, &mut m1_);
+            f1_.set(m1_);
+        };
+    }
+}
+
+/// `WorldSections.SetSectionLoaded` (WorldSections.cs:181).
+#[inline]
+pub fn set_section_loaded_ref_bits_byte<'a>(g: &'a Gen, this: &Ref<world_sections::Object>, section: &mut bits_byte::Struct) {
+    if !bits_byte::get_item(g, &mut (*section), 0i32) {
+        bits_byte::set_item(g, &mut (*section), 0i32, true);
+        this.frame_sections_left.set(this.frame_sections_left.get() + 1);
+    } else if bits_byte::get_item(g, &mut (*section), 1i32) {
+        bits_byte::set_item(g, &mut (*section), 1i32, false);
+        this.frame_sections_left.set(this.frame_sections_left.get() + 1);
+    }
+}
+
+/// `WorldSections.SetTilesLoaded` (WorldSections.cs:203).
+#[inline]
+pub fn set_tiles_loaded<'a>(
+    g: &'a Gen,
+    this: &Ref<world_sections::Object>,
+    mut start_x: i32,
+    mut start_y: i32,
+    mut end_x_inclusive: i32,
+    mut end_y_inclusive: i32,
+) {
+    let mut section_x: i32 = (start_x / 200i32);
+    let mut section_y: i32 = (start_y / 150i32);
+    let mut section_x2: i32 = (end_x_inclusive / 200i32);
+    let mut section_y2: i32 = (end_y_inclusive / 150i32);
+    {
+        let mut i: i32 = section_x;
+        while (i <= section_x2) {
+            {
+                let mut j: i32 = section_y;
+                while (j <= section_y2) {
+                    world_sections::set_section_loaded_i32_i32(g, this, i, j);
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}

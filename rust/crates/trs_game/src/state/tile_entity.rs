@@ -211,10 +211,10 @@ pub fn basic_open_close_interaction<'a>(g: &'a Gen, mut player: Ref<player::Obje
                 player_interaction_anchor::clear(g, &mut t_);
                 v_.set(t_);
             };
-            crate::sync::send_data(g, 122i32, (-1i32), (-1i32), Default::default(), (-1i32), (g.main.my_player.get() as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 122i32, (-1i32), (-1i32), Default::default(), (-1i32), (g.main.my_player.get() as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else {
-        crate::sync::send_data(g, 122i32, (-1i32), (-1i32), Default::default(), id, (g.main.my_player.get() as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 122i32, (-1i32), (-1i32), Default::default(), id, (g.main.my_player.get() as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -300,6 +300,10 @@ pub fn kill<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) {
     }
 }
 
+/// `DataStructures.TileEntity.NetPlaceEntityAttempt` (TileEntity.cs:319).
+#[inline]
+pub fn net_place_entity_attempt<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) {}
+
 /// `DataStructures.TileEntity.OnPlaced` (TileEntity.cs:91).
 #[inline]
 pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
@@ -346,6 +350,14 @@ pub fn place<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
     tile_entity::add(g, tile_entity.clone());
     tile_entity::v_on_placed(g, &tile_entity);
     return tile_entity.id.get();
+}
+
+/// `DataStructures.TileEntity.PlaceEntityNet` (TileEntity.cs:141).
+#[inline]
+pub fn place_entity_net<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) {
+    if (world_gen::in_world_i32_i32_i32(g, x, y, 0i32) && !g.tile_entity.by_position.get().contains_key(&point16::new_i32_i32(g, x, y))) {
+        tile_entities_manager::net_place_entity(g, &g.tile_entity.manager.get(), type_, x, y);
+    }
 }
 
 /// `DataStructures.TileEntity.Read` (TileEntity.cs:179).
@@ -480,6 +492,24 @@ pub fn v_is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object
         tile_entity::KIND_TE_WEAPONS_RACK => te_weapons_rack::is_tile_valid_for_entity(g, this, x, y),
         tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::is_tile_valid_for_entity(g, this, x, y),
         _ => cut("TileEntity.IsTileValidForEntity of a class the generator does not make"),
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.NetPlaceEntityAttempt`.
+pub fn v_net_place_entity_attempt<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, x: i32, y: i32) {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => cut("not translated: TileEntityType.NetPlaceEntityAttempt"),
+        tile_entity::KIND_TE_TRAINING_DUMMY => te_training_dummy::net_place_entity_attempt(g, this, x, y),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => cut("not translated: TileEntityType.NetPlaceEntityAttempt"),
+        tile_entity::KIND_TE_KITE_ANCHOR => te_leashed_entity_anchor::net_place_entity_attempt(g, this, x, y),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_leashed_entity_anchor::net_place_entity_attempt(g, this, x, y),
+        tile_entity::KIND_TE_FOOD_PLATTER => cut("not translated: TileEntityType.NetPlaceEntityAttempt"),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => te_teleportation_pylon::net_place_entity_attempt(g, this, x, y),
+        tile_entity::KIND_TE_DISPLAY_DOLL => cut("not translated: TileEntityType.NetPlaceEntityAttempt"),
+        tile_entity::KIND_TE_HAT_RACK => cut("not translated: TileEntityType.NetPlaceEntityAttempt"),
+        tile_entity::KIND_TE_WEAPONS_RACK => te_weapons_rack::net_place_entity_attempt(g, this, x, y),
+        tile_entity::KIND_TE_LOGIC_SENSOR => cut("not translated: TileEntityType.NetPlaceEntityAttempt"),
+        _ => cut("TileEntity.NetPlaceEntityAttempt of a class the generator does not make"),
     }
 }
 

@@ -122,6 +122,32 @@ pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>,
     return true;
 }
 
+/// `GameContent.Tile_Entities.TETeleportationPylon.NetPlaceEntityAttempt` (TETeleportationPylon.cs:13).
+#[inline]
+pub fn net_place_entity_attempt<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) {
+    let mut pylon_type: u8 = Default::default();
+    if !te_teleportation_pylon::try_get_pylon_type_from_tile_coords(g, this, x, y, &mut pylon_type) {
+        te_teleportation_pylon::reject_placement_from_net(g, x, y);
+    } else if teleport_pylons_system::has_pylon_of_type(g, &g.main.pylon_system.get(), pylon_type) {
+        te_teleportation_pylon::reject_placement_from_net(g, x, y);
+    } else {
+        net_message::send_data(
+            g,
+            86i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            tile_entity::place(g, x, y, crate::given::entity_id::TE_TELEPORTATION_PYLON),
+            (x as f32),
+            (y as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+}
+
 /// `GameContent.Tile_Entities.TETeleportationPylon.OnPlaced` (TETeleportationPylon.cs:43).
 #[inline]
 pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
@@ -147,7 +173,7 @@ pub fn placement_preview_hook_after_placement<'a>(
 ) -> i32 {
     if (g.main.net_mode.get() == 1i32) {
         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), (x - 1i32), (y - 3i32), 3i32, 4i32, 0u8);
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             87i32,
             (-1i32),
@@ -182,6 +208,15 @@ pub fn placement_preview_hook_check_if_can_place<'a>(
         return 1i32;
     }
     return 0i32;
+}
+
+/// `GameContent.Tile_Entities.TETeleportationPylon.RejectPlacementFromNet` (TETeleportationPylon.cs:34).
+#[inline]
+pub fn reject_placement_from_net<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    world_gen::kill_tile(g, x, y, false, false, false);
+    if (g.main.net_mode.get() == 2i32) {
+        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+    }
 }
 
 /// `GameContent.Tile_Entities.TETeleportationPylon.TryGetPylonType` (TETeleportationPylon.cs:29).

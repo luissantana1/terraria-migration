@@ -86,6 +86,61 @@ pub fn is(o: &Ref<leashed_entity::Object>) -> bool {
         )
 }
 
+/// `GameContent.LeashedEntities.LeashedCritter.NetReceive` (LeashedCritter.cs:79).
+pub fn net_receive<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut reader: Stream, mut full: bool) {
+    if full {
+        this.leashed_critter_npc_type.set(utils::read7_bit_encoded_int(g, reader.clone()));
+        leashed_entity::set_size(g, this, utils::read_vector2(g, reader.clone()));
+    }
+    let mut vector: Vector2 = this.position.get();
+    this.position.set(Vector2::op_addition(
+        crate::net::read_packed(&reader.clone()),
+        utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32),
+    ));
+    this.direction.set((if reader.read_boolean() { 1i32 } else { (-1i32) }));
+    {
+        let v_ = &this.leashed_critter_rand;
+        let w_ = reader.read_u_int32();
+        let mut t_ = v_.get();
+        t_.state = w_;
+        v_.set(t_);
+    }
+    this.leashed_critter_wait_time.set(reader.read_int16());
+    this.leashed_critter_state.set(reader.read_byte());
+    this.leashed_critter_target_position.set(point16::new_i32_i32(
+        g,
+        ((this.anchor_position.get().x as i32) + (reader.read_s_byte() as i32)),
+        ((this.anchor_position.get().y as i32) + (reader.read_s_byte() as i32)),
+    ));
+    if full {
+        this.leashed_critter_net_offset.set(Vector2::zero());
+    } else {
+        this.leashed_critter_net_offset.set(Vector2::op_addition(this.leashed_critter_net_offset.get(), Vector2::op_subtraction(vector, this.position.get())));
+    }
+    if full {
+        leashed_entity::v_update(g, this);
+    }
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.NetSend` (LeashedCritter.cs:63).
+#[inline]
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
+    if full {
+        utils::write7_bit_encoded_int(g, writer.clone(), this.leashed_critter_npc_type.get());
+        utils::write_vector2(g, writer.clone(), leashed_entity::get_size(g, this));
+    }
+    crate::net::write_packed(
+        &writer.clone(),
+        Vector2::op_subtraction(this.position.get(), utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32)),
+    );
+    writer.write_bool((this.direction.get() > 0i32));
+    writer.write_u32(this.leashed_critter_rand.get().state);
+    writer.write_i16(this.leashed_critter_wait_time.get());
+    writer.write_u8(this.leashed_critter_state.get());
+    writer.write_i8((((this.leashed_critter_target_position.get().x as i32) - (this.anchor_position.get().x as i32)) as i8));
+    writer.write_i8((((this.leashed_critter_target_position.get().y as i32) - (this.anchor_position.get().y as i32)) as i8));
+}
+
 /// `GameContent.LeashedEntities.LeashedCritter.Recall` (LeashedCritter.cs:119).
 #[inline]
 pub fn recall<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {

@@ -485,6 +485,77 @@ pub fn save_to_world<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>,
     writer.write_bool(false);
 }
 
+/// `GameContent.Creative.CreativePowerManager.SyncThingsToJoiningPlayer` (CreativePowerManager.cs:167).
+pub fn sync_things_to_joining_player<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut player_index: i32) {
+    {
+        let s1_ = this.powers_by_id.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<u16, Ref<i_creative_power::Object>> = s1_.get(i1_);
+            let mut packet: Stream = net_creative_power_permissions_module::serialize_current_power_permission_level(
+                g,
+                item.key.clone(),
+                i_creative_power::v_get_current_permission_level(g, &item.value.clone()),
+            );
+            crate::net::send_to_client(g, packet.clone(), player_index);
+        }
+    }
+    {
+        let s2_ = this.powers_by_id.get().to_list();
+        for i2_ in 0..s2_.count() {
+            let mut item2: KeyValue<u16, Ref<i_creative_power::Object>> = s2_.get(i2_);
+            let mut own: Ref<i_creative_power::Object> = Default::default();
+            if {
+                let p3_ = item2.value.clone();
+                creative_powers_a_per_player_toggle_power::is(&p3_) && {
+                    own = p3_.clone();
+                    true
+                }
+            } {
+                creative_powers_a_per_player_toggle_power::on_player_joining(g, &own, player_index);
+            } else {
+                let mut own_slider: Ref<i_creative_power::Object> = Default::default();
+                if {
+                    let p4_ = item2.value.clone();
+                    creative_powers_a_per_player_slider_power::is(&p4_) && {
+                        own_slider = p4_.clone();
+                        true
+                    }
+                } {
+                    creative_powers_a_per_player_slider_power::on_player_joining(g, &own_slider, player_index);
+                } else {
+                    let mut shared: Ref<i_creative_power::Object> = Default::default();
+                    if {
+                        let p5_ = item2.value.clone();
+                        creative_powers_a_shared_toggle_power::is(&p5_) && {
+                            shared = p5_.clone();
+                            true
+                        }
+                    } {
+                        creative_powers_a_shared_toggle_power::on_player_joining(g, &shared, player_index);
+                    } else {
+                        let mut shared_slider: Ref<i_creative_power::Object> = Default::default();
+                        if {
+                            let p6_ = item2.value.clone();
+                            creative_powers_a_shared_slider_power::is(&p6_) && {
+                                shared_slider = p6_.clone();
+                                true
+                            }
+                        } {
+                            creative_powers_a_shared_slider_power::on_player_joining(g, &shared_slider, player_index);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `GameContent.Creative.CreativePowerManager.TryGetPower` (CreativePowerManager.cs:60).
+#[inline]
+pub fn try_get_power<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut id: u16, power: &mut Ref<i_creative_power::Object>) -> bool {
+    return this.powers_by_id.get().try_get_value(&id, &mut (*power));
+}
+
 /// `GameContent.Creative.CreativePowerManager.ValidateWorld` (CreativePowerManager.cs:153).
 #[inline]
 pub fn validate_world<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut reader: Stream, mut version_game_was_last_saved_on: i32) {

@@ -10,6 +10,7 @@ pub struct Statics {
     pub connection: Var<Ref<remote_server::Object>>,
     pub current_request_id: Var<i32>,
     pub disconnect: Var<bool>,
+    pub full_buffer: Var<Ref<message_buffer::Object>>,
     pub has_fully_connected_clients: Var<bool>,
     pub host_token: Var<Str>,
     pub is_host_and_play: Var<bool>,
@@ -30,6 +31,7 @@ impl Statics {
         f("Terraria.Netplay.Connection", &self.connection);
         f("Terraria.Netplay._currentRequestId", &self.current_request_id);
         f("Terraria.Netplay.Disconnect", &self.disconnect);
+        f("Terraria.Netplay.fullBuffer", &self.full_buffer);
         f("Terraria.Netplay.HasFullyConnectedClients", &self.has_fully_connected_clients);
         f("Terraria.Netplay.HostToken", &self.host_token);
         f("Terraria.Netplay.IsHostAndPlay", &self.is_host_and_play);
@@ -59,10 +61,19 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Netplay.UseUPNP", || g.netplay.use_upnp.set(true));
     g.starting("Terraria.Netplay.SaveOnServerExit", || g.netplay.save_on_server_exit.set(true));
     g.starting("Terraria.Netplay.SpamCheck", || g.netplay.spam_check.set(false));
+    npc::class_start(g);
+    projectile::class_start(g);
+    g.starting("Terraria.Netplay.fullBuffer", || {
+        g.netplay.full_buffer.set({
+            let o_ = Ref::new(message_buffer::Object::default());
+            o_.temporary_projectile_ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+            o_.temporary_npcai.set(Arr::<f32>::new(g.npc.max_ai.get()));
+            o_
+        })
+    });
 }
 
 /// `Netplay.Initialize` (Netplay.cs:729).
-#[inline]
 pub fn initialize<'a>(g: &'a Gen) {
     {
         {
@@ -82,10 +93,24 @@ pub fn initialize<'a>(g: &'a Gen) {
                         o_
                     });
                 }
+                g.net_message.buffer.get().at((i) as usize).set({
+                    let o_ = Ref::new(message_buffer::Object::default());
+                    o_.temporary_projectile_ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                    o_.temporary_npcai.set(Arr::<f32>::new(g.npc.max_ai.get()));
+                    o_
+                });
+                unsafe { g.net_message.buffer.r() }.at((i) as usize).get().who_am_i.set(i);
                 i += 1;
             }
         }
     }
+    g.net_message.buffer.get().at((256i32) as usize).set({
+        let o_ = Ref::new(message_buffer::Object::default());
+        o_.temporary_projectile_ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+        o_.temporary_npcai.set(Arr::<f32>::new(g.npc.max_ai.get()));
+        o_
+    });
+    unsafe { g.net_message.buffer.r() }.at((256i32) as usize).get().who_am_i.set(256i32);
 }
 
 /// `Netplay.ResetSections` (Netplay.cs:124).

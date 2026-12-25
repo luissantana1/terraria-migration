@@ -31,7 +31,30 @@ pub fn class_start<'a>(g: &'a Gen) {
 #[inline]
 pub fn create_and_broadcast_by_chunk<'a>(g: &'a Gen, mut dirtied_packed_tile_coords: Set<i32>) {
     net_liquid_module::prepare_chunks(g, dirtied_packed_tile_coords.clone());
-    crate::sync::liquids(g);
+    net_liquid_module::prepare_and_send_to_each_player_separately(g);
+}
+
+/// `GameContent.NetModules.NetLiquidModule.Deserialize` (NetLiquidModule.cs:73).
+#[inline]
+pub fn deserialize<'a>(g: &'a Gen, this: &Ref<net_module::Object>, mut reader: Stream, mut user_id: i32) -> bool {
+    let mut num: i32 = (reader.read_u_int16() as i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut num2: i32 = reader.read_int32();
+            let mut liquid: u8 = reader.read_byte();
+            let mut liquid_type: u8 = reader.read_byte();
+            let mut num3: i32 = (num2.wrapping_shr(16i32 as u32) & 65535i32);
+            let mut num4: i32 = (num2 & 65535i32);
+            let mut tile: TileRef<'a> = g.grid.at(num3, num4);
+            if !tile.is_null() {
+                tile.liquid.set(liquid);
+                tile::liquid_type_i32(g, tile, (liquid_type as i32));
+            }
+            i += 1;
+        }
+    }
+    return true;
 }
 
 /// `GameContent.NetModules.NetLiquidModule.DistributeChangesIntoChunks` (NetLiquidModule.cs:132).
@@ -56,6 +79,20 @@ pub fn distribute_changes_into_chunks<'a>(g: &'a Gen, mut dirtied_packed_tile_co
     }
 }
 
+/// `GameContent.NetModules.NetLiquidModule.PrepareAndSendToEachPlayerSeparately` (NetLiquidModule.cs:99).
+#[inline]
+pub fn prepare_and_send_to_each_player_separately<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 256i32) {
+            if remote_client::is_connected(g, &unsafe { g.netplay.clients.r() }.at((i) as usize).get()) {
+                crate::net::send_to_client(g, net_liquid_module::serialize_for_player(g, i), i);
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.NetModules.NetLiquidModule.PrepareChunks` (NetLiquidModule.cs:118).
 #[inline]
 pub fn prepare_chunks<'a>(g: &'a Gen, mut dirtied_packed_tile_coords: Set<i32>) {
@@ -67,4 +104,32 @@ pub fn prepare_chunks<'a>(g: &'a Gen, mut dirtied_packed_tile_coords: Set<i32>) 
         }
     }
     net_liquid_module::distribute_changes_into_chunks(g, dirtied_packed_tile_coords.clone());
+}
+
+/// `GameContent.NetModules.NetLiquidModule.SerializeForPlayer` (NetLiquidModule.cs:50).
+pub fn serialize_for_player<'a>(g: &'a Gen, mut player_index: i32) -> Stream {
+    g.net_liquid_module.changes_for_player_cache.get().clear();
+    {
+        let s1_ = g.net_liquid_module.changes_by_chunk_coords.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut changes_by_chunk_coord: KeyValue<Point, Ref<net_liquid_module_chunk_changes::Object>> = s1_.get(i1_);
+            if net_liquid_module_chunk_changes::broadcasting_condition(g, &changes_by_chunk_coord.value.clone(), player_index) {
+                g.net_liquid_module.changes_for_player_cache.get().add_range(changes_by_chunk_coord.value.clone().dirtied_packed_tile_coords.get().to_list());
+            }
+        }
+    }
+    let mut result: Stream = crate::net::packet(0);
+    result.clone().write_u16((unsafe { g.net_liquid_module.changes_for_player_cache.r() }.count() as u16));
+    {
+        let s2_ = g.net_liquid_module.changes_for_player_cache.get();
+        for i2_ in 0..s2_.count() {
+            let mut item: i32 = s2_.get(i2_);
+            let mut num: i32 = (item.wrapping_shr(16i32 as u32) & 65535i32);
+            let mut num2: i32 = (item & 65535i32);
+            result.clone().write_i32(item);
+            result.clone().write_u8(g.grid.at(num, num2).liquid.get());
+            result.clone().write_u8(tile::liquid_type(g, g.grid.at(num, num2)));
+        }
+    }
+    return result.clone();
 }

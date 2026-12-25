@@ -67,6 +67,13 @@ pub fn get_pitch_variance2<'a>(g: &'a Gen, this: &Ref<sound_style::Object>) -> f
     return this.pitch_variance.get();
 }
 
+/// `Audio.SoundStyle.GetRandomPitch` (SoundStyle.cs:40).
+#[inline]
+pub fn get_random_pitch<'a>(g: &'a Gen, this: &Ref<sound_style::Object>) -> f32 {
+    return ((utils::next_float_unified_random(g, g.sound_style.random.get()) * sound_style::get_pitch_variance2(g, this))
+        - (sound_style::get_pitch_variance2(g, this) * 0.5f32));
+}
+
 /// `Audio.SoundStyle.get_Type` (SoundStyle.cs:20).
 #[inline]
 pub fn get_type_2<'a>(g: &'a Gen, this: &Ref<sound_style::Object>) -> i32 {

@@ -162,7 +162,8 @@ pub fn sacrifice_item_ref_item_ref_i32_bool_bool<'a>(
     if (only_sacrifice_if_it_would_finish_research && !flag) {
         return 0i32;
     }
-    ();
+    let mut packet: Stream = net_creative_unlocks_player_report_module::serialize_sacrifice_request(g, g.main.my_player.get(), (*item).type_.get(), num2);
+    crate::net::send_to_server(g, packet.clone());
     if !g.main.server_side_character.get() {
         items_sacrificed_unlocks_tracker::register_item_sacrifice(
             g,

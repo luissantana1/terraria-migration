@@ -263,6 +263,7 @@ pub fn start(g: &Gen) {
     mount::class_start(g);
     npc::class_start(g);
     npc_spawner::class_start(g);
+    net_message::class_start(g);
     netplay::class_start(g);
     tile_object_data::class_start(g);
     player::class_start(g);

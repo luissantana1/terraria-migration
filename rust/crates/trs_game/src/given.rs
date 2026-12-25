@@ -535,6 +535,13 @@ fn shown(s: &Str) -> &str {
 
 /// The text of a key, with the words put in: by their names, or by their numbers if they have none.
 pub fn text(g: &Game, key: &Str, words: Words) -> Str {
+    let t = text_in(g, key, words);
+    if words.iter().all(|w| w.0.is_empty()) {
+        crate::net::made(g, &t, 2, key, words.iter().map(|w| w.1.clone()).collect());
+    }
+    t
+}
+fn text_in(g: &Game, key: &Str, words: Words) -> Str {
     use trs_lang::format::Arg;
     if g.language.borrow().as_ref().is_some_and(|l| l.manager.find(shown(key)).is_some_and(|t| t.is_variable())) {
         set_globals(g);
@@ -673,10 +680,12 @@ pub fn text_with(g: &Game, key: &Str, words: crate::entity::Any) -> Str {
 }
 
 /// `string.Format`.
-pub fn format(_: &Game, pattern: &Str, words: Words) -> Str {
+pub fn format(g: &Game, pattern: &Str, words: Words) -> Str {
     use trs_lang::format::{string_format, Arg};
     let args: Vec<Arg> = words.iter().map(|w| Arg::Str(shown(&w.1).to_string())).collect();
-    Str::new(&string_format(shown(pattern), &args).unwrap_or_else(|_| shown(&keyed(shown(pattern), words)).to_string()))
+    let t = Str::new(&string_format(shown(pattern), &args).unwrap_or_else(|_| shown(&keyed(shown(pattern), words)).to_string()));
+    crate::net::made(g, &t, 1, pattern, words.iter().map(|w| w.1.clone()).collect());
+    t
 }
 
 /// The key of an entry of `Lang.misc`, `Lang.gen` and the other numbered tables.
@@ -706,10 +715,15 @@ pub fn item_name(g: &Game, id: i32) -> Str {
         return if id > 0 && id < VANILLA_ITEM_COUNT { join(&[&Str::new("ItemName."), &crate::state::item_id::search_name(id)]) } else { Str::new("") };
     };
     let t = l.lang.item_name(&l.manager, id);
-    Str::new(&l.manager.get_text_value(t.key()).unwrap_or_default())
+    let r = Str::new(&l.manager.get_text_value(t.key()).unwrap_or_default());
+    crate::net::made(g, &r, 2, &Str::new(t.key()), vec![]);
+    r
 }
 /// `Lang.GetNPCName`.
 pub fn npc_name(g: &Game, id: i32) -> Str {
+    if id == 0 {
+        return Str::new("");
+    }
     text(g, &npc_name_key(g, id, crate::state::npcid::search_name, crate::state::npcid::from_net_id), &[])
 }
 /// `Lang.GetProjectileName`.
@@ -980,18 +994,6 @@ pub fn text_if(g: &Game, key: &Str) -> (bool, Str) {
         Some(Ok(Some(t))) => (true, Str::new(&t)),
         Some(_) => (false, Str::default()),
         None => (true, key.clone()),
-    }
-}
-
-/// The packet of a Journey power that belongs to one player, back at its sender (`APerPlayerTogglePower` and `APerPlayerSliderPower.DeserializeNetMessage`).
-pub fn power_came_back(g: &Game, p: &Ref<crate::state::i_creative_power::Object>) {
-    use crate::state::creative_powers_a_per_player_toggle_power as toggle;
-    let me = g.main.my_player.get();
-    let values = p.creative_powers_a_per_player_slider_power_cache_per_player.get();
-    if values.is_null() {
-        toggle::set_enabled_state(g, p, me, !toggle::is_enabled_for_player(g, p, me));
-    } else {
-        values.at(me as usize).set(p.creative_powers_a_per_player_slider_power_slider_current_value_cache.get());
     }
 }
 

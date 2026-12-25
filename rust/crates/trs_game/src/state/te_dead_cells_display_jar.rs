@@ -41,7 +41,7 @@ pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
     if (g.main.net_mode.get() == 1i32) {
         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), x, y, 2i32, 2i32, 0u8);
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             87i32,
             (-1i32),
@@ -113,7 +113,7 @@ pub fn on_player_interaction<'a>(g: &'a Gen, mut player: Ref<player::Object>, mu
         player::gamepad_enable_grapple_cooldown(g, &player);
         world_gen::kill_tile(g, click_x, click_y, true, false, false);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num as f32), (num2 as f32), 1.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num as f32), (num2 as f32), 1.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -136,7 +136,7 @@ pub fn place_item_in_jar<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut x:
     if (result.te_dead_cells_display_jar_item.get().stack.get() > 0i32) {
         world_gen::kill_tile(g, x, y, true, false, false);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -153,7 +153,7 @@ pub fn place_item_in_jar<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut x:
         }
     }
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             149i32,
             (-1i32),
@@ -236,7 +236,7 @@ pub fn try_placing<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut p
     crate::given::item_set_defaults(g, &result.te_dead_cells_display_jar_item.get(), type_, Default::default());
     crate::given::item_prefix_i32(g, &result.te_dead_cells_display_jar_item.get(), prefix);
     result.te_dead_cells_display_jar_item.get().stack.set(stack);
-    crate::sync::send_data(g, 86i32, (-1i32), (-1i32), Default::default(), result.id.get(), (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 86i32, (-1i32), (-1i32), Default::default(), result.id.get(), (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
 }
 
 /// `GameContent.Tile_Entities.TEDeadCellsDisplayJar.ValidTile` (TEDeadCellsDisplayJar.cs:31).

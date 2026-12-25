@@ -123,7 +123,7 @@ pub fn toggle_manual_lanterns<'a>(g: &'a Gen) {
         g.lantern_night.manual_lanterns.set(!g.lantern_night.manual_lanterns.get());
     }
     if ((lanterns_up != lantern_night::get_lanterns_up(g)) && (g.main.net_mode.get() == 2i32)) {
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -140,7 +140,7 @@ pub fn update_time<'a>(g: &'a Gen) {
             } else {
             }
         } else {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     g.lantern_night.was_lantern_night.set(lantern_night::get_lanterns_up(g));

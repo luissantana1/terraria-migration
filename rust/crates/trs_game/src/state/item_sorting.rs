@@ -5587,7 +5587,7 @@ pub fn sort_inventory_chest_bool_bool<'a>(g: &'a Gen, mut chest: Ref<chest::Obje
                 unsafe { g.item_sorting.sort_inventory_post_stamps.r() }.at((k) as usize).get(),
                 unsafe { g.item_sorting.sort_inventory_pre_stamps.r() }.at((k) as usize).get(),
             ) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     32i32,
                     (-1i32),

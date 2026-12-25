@@ -38,7 +38,7 @@ pub fn add_claimable_banner<'a>(g: &'a Gen, mut banner: i32) {
         v_.set(t_);
     }
     if (g.main.net_mode.get() == 2i32) {
-        ();
+        crate::net::broadcast(g, banner_system_net_banners_module::write_claim_count_update(g, banner), (-1i32));
     }
 }
 
@@ -52,7 +52,7 @@ pub fn add_kill<'a>(g: &'a Gen, mut banner: i32) {
         v_.set(t_);
     }
     if (g.main.net_mode.get() == 2i32) {
-        ();
+        crate::net::broadcast(g, banner_system_net_banners_module::write_kill_count_update(g, banner), (-1i32));
     }
 }
 
@@ -492,7 +492,7 @@ pub fn handle_banner_claim_request<'a>(g: &'a Gen, mut banner: i32, mut amount: 
         }
         amount = (((amount as i32) - (num as i32)) as u16);
         if (g.main.net_mode.get() == 2i32) {
-            ();
+            crate::net::broadcast(g, banner_system_net_banners_module::write_claim_count_update(g, banner), (-1i32));
         }
         if ((unsafe { g.banner_system.claimable_banners.r() }.at((banner) as usize).get() as i32) == 0i32) {
             unsafe { g.banner_system.new_banner.r() }.at((banner) as usize).set(false);
@@ -500,12 +500,10 @@ pub fn handle_banner_claim_request<'a>(g: &'a Gen, mut banner: i32, mut amount: 
                 banner_system::refresh_any_new_claimable_banners(g);
             }
         }
-        if g.main.net_mode.get() != 2i32 {
-            banner_system::handle_banner_claim_response(g, (banner), (num as i32) as u16, (true));
-        };
+        crate::net::send_to_client_or_loopback(g, banner_system_net_banners_module::write_claim_response(g, banner, (num as i32), true), plr);
     }
     if ((amount as i32) > 0i32) {
-        ();
+        crate::net::send_to_client(g, banner_system_net_banners_module::write_claim_response(g, banner, (amount as i32), false), plr);
     }
 }
 

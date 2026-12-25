@@ -4,6 +4,10 @@ use super::*;
 /// `Player+Hooks.EnterWorld` (Player.cs:306).
 #[inline]
 pub fn enter_world<'a>(g: &'a Gen, mut player_index: i32) {
+    if ((g.main.net_mode.get() == 1i32) && (player_index == g.main.my_player.get())) {
+        host_write::world_loaded(g);
+        main::reset_game_counter(g);
+    }
     {
         {
             let e0_ = unsafe { g.main.player.r() }.at((player_index) as usize).get();
@@ -25,5 +29,11 @@ pub fn enter_world<'a>(g: &'a Gen, mut player_index: i32) {
 /// `Player+Hooks.PlayerConnect` (Player.cs:296).
 #[inline]
 pub fn player_connect<'a>(g: &'a Gen, mut player_index: i32) {
+    pressure_plate_helper::reset_player(g, player_index);
+}
+
+/// `Player+Hooks.PlayerDisconnect` (Player.cs:301).
+#[inline]
+pub fn player_disconnect<'a>(g: &'a Gen, mut player_index: i32) {
     pressure_plate_helper::reset_player(g, player_index);
 }

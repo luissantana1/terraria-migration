@@ -4366,7 +4366,7 @@ pub fn switch_tiles<'a>(
                                     (height as f32),
                                 )) {
                                     wiring::hit_switch(g, i, j);
-                                    crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                    net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                                     return true;
                                 }
                             }
@@ -4384,13 +4384,13 @@ pub fn switch_tiles<'a>(
                         match type_ {
                             210i32 => {
                                 wiring::hit_switch(g, i, j);
-                                crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                                 break 'c2;
                             }
                             443i32 => {
                                 if ((obj_type == 1i32) || (obj_type == 5i32)) {
                                     wiring::hit_switch(g, i, j);
-                                    crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                    net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                                 }
                                 break 'c2;
                             }
@@ -4408,7 +4408,7 @@ pub fn switch_tiles<'a>(
                             break 'c2;
                         }
                         if ((g.main.net_mode.get() == 1i32) && (obj_type == 5i32)) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 13i32,
                                 (-1i32),
@@ -4424,11 +4424,11 @@ pub fn switch_tiles<'a>(
                             );
                         }
                         wiring::hit_switch(g, i, j);
-                        crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                         if (num5 == 7i32) {
                             world_gen::kill_tile(g, i, j, false, false, false);
                             if (g.main.net_mode.get() == 1i32) {
-                                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                             }
                         }
                         return true;

@@ -2429,7 +2429,7 @@ impl Statics {
     }
 }
 
-/// `Player.AccumulateGolfingScore` (Player.cs:4924).
+/// `Player.AccumulateGolfingScore` (Player.cs:4929).
 #[inline]
 pub fn accumulate_golfing_score<'a>(g: &'a Gen, this: &Ref<player::Object>, mut score: i32) {
     let mut num: i32 = score;
@@ -2439,14 +2439,14 @@ pub fn accumulate_golfing_score<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     this.golfer_score_accumulated.set((this.golfer_score_accumulated.get() + num));
 }
 
-/// `Player.AddBuff` (Player.cs:5255).
+/// `Player.AddBuff` (Player.cs:5260).
 pub fn add_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut time: i32, mut from_net_pv_p: bool) {
     if unsafe { this.buff_immune.r() }.at((type_) as usize).get() {
         return;
     }
     if ((g.main.net_mode.get() == 1i32) && (g.main.my_player.get() != this.who_am_i.get())) {
         if unsafe { g.main.pvp_buff.r() }.at((type_) as usize).get() {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 55i32,
                 (-1i32),
@@ -2485,7 +2485,7 @@ pub fn add_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut 
     }
 }
 
-/// `Player.AddBuff_ActuallyTryToAddTheBuff` (Player.cs:5317).
+/// `Player.AddBuff_ActuallyTryToAddTheBuff` (Player.cs:5322).
 pub fn add_buff_actually_try_to_add_the_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut time: i32) -> bool {
     let mut num: i32 = (-1i32);
     while (num == (-1i32)) {
@@ -2522,7 +2522,7 @@ pub fn add_buff_actually_try_to_add_the_buff<'a>(g: &'a Gen, this: &Ref<player::
     return true;
 }
 
-/// `Player.AddBuff_DetermineBuffTimeToAdd` (Player.cs:5420).
+/// `Player.AddBuff_DetermineBuffTimeToAdd` (Player.cs:5425).
 #[inline]
 pub fn add_buff_determine_buff_time_to_add<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut time: i32) -> i32 {
     if (this.dead_cells_potion_station.get()
@@ -2550,7 +2550,7 @@ pub fn add_buff_determine_buff_time_to_add<'a>(g: &'a Gen, this: &Ref<player::Ob
     return time;
 }
 
-/// `Player.AddBuff_ReduceTimeOfRelatedBuffs` (Player.cs:5292).
+/// `Player.AddBuff_ReduceTimeOfRelatedBuffs` (Player.cs:5297).
 #[inline]
 pub fn add_buff_reduce_time_of_related_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
     if (type_ != 124i32) {
@@ -2575,7 +2575,7 @@ pub fn add_buff_reduce_time_of_related_buffs<'a>(g: &'a Gen, this: &Ref<player::
     }
 }
 
-/// `Player.AddBuff_RemoveOldMeleeBuffsOfMatchingType` (Player.cs:5353).
+/// `Player.AddBuff_RemoveOldMeleeBuffsOfMatchingType` (Player.cs:5358).
 #[inline]
 pub fn add_buff_remove_old_melee_buffs_of_matching_type<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
     if !unsafe { g.main.melee_buff.r() }.at((type_) as usize).get() {
@@ -2595,7 +2595,7 @@ pub fn add_buff_remove_old_melee_buffs_of_matching_type<'a>(g: &'a Gen, this: &R
     }
 }
 
-/// `Player.AddBuff_RemoveOldPetBuffsOfMatchingType` (Player.cs:5369).
+/// `Player.AddBuff_RemoveOldPetBuffsOfMatchingType` (Player.cs:5374).
 #[inline]
 pub fn add_buff_remove_old_pet_buffs_of_matching_type<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
     if unsafe { g.main.light_pet.r() }.at((type_) as usize).get() {
@@ -2623,7 +2623,7 @@ pub fn add_buff_remove_old_pet_buffs_of_matching_type<'a>(g: &'a Gen, this: &Ref
     }
 }
 
-/// `Player.AddBuff_TryUpdatingExistingBuffTime` (Player.cs:5394).
+/// `Player.AddBuff_TryUpdatingExistingBuffTime` (Player.cs:5399).
 pub fn add_buff_try_updating_existing_buff_time<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut time: i32) -> bool {
     {
         let mut i: i32 = 0i32;
@@ -2653,7 +2653,7 @@ pub fn add_buff_try_updating_existing_buff_time<'a>(g: &'a Gen, this: &Ref<playe
     return false;
 }
 
-/// `Player.AddCoinLuck` (Player.cs:18204).
+/// `Player.AddCoinLuck` (Player.cs:18209).
 #[inline]
 pub fn add_coin_luck<'a>(g: &'a Gen, this: &Ref<player::Object>, mut coin_position: Vector2, mut coin_amount: i32) {
     if (!this.dead.get() && (Vector2::distance_vector2_vector2(coin_position, player::entity_get_center(g, this)) < 1000.0f32)) {
@@ -2665,7 +2665,7 @@ pub fn add_coin_luck<'a>(g: &'a Gen, this: &Ref<player::Object>, mut coin_positi
     }
 }
 
-/// `Player.addDPS` (Player.cs:54999).
+/// `Player.addDPS` (Player.cs:55004).
 #[inline]
 pub fn add_dps<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dmg: i32) {
     if this.dps_started.get() {
@@ -2681,7 +2681,7 @@ pub fn add_dps<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dmg: i32) {
     }
 }
 
-/// `Player.AdjTiles` (Player.cs:36009).
+/// `Player.AdjTiles` (Player.cs:36014).
 pub fn adj_tiles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.adj_tile.get().clear_range(0i32, unsafe { this.adj_tile.r() }.len());
     this.old_adj_water_source.set(this.adj_water_source.get());
@@ -2729,7 +2729,7 @@ pub fn adj_tiles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.AdjustRemainingPotionSickness` (Player.cs:29189).
+/// `Player.AdjustRemainingPotionSickness` (Player.cs:29194).
 #[inline]
 pub fn adjust_remaining_potion_sickness<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.who_am_i.get() == g.main.my_player.get()) {
@@ -2743,7 +2743,7 @@ pub fn adjust_remaining_potion_sickness<'a>(g: &'a Gen, this: &Ref<player::Objec
     }
 }
 
-/// `Player.AdjustRespawnTimerForWorldJoining` (Player.cs:56555).
+/// `Player.AdjustRespawnTimerForWorldJoining` (Player.cs:56560).
 #[inline]
 pub fn adjust_respawn_timer_for_world_joining<'a>(g: &'a Gen, mut new_player: Ref<player::Object>) {
     if (((g.main.my_player.get() == new_player.who_am_i.get()) && new_player.dead.get()) && (new_player.last_time_player_was_saved.get() != 0i64)) {
@@ -2760,7 +2760,7 @@ pub fn adjust_respawn_timer_for_world_joining<'a>(g: &'a Gen, mut new_player: Re
     }
 }
 
-/// `Player.AllowShimmerDodge` (Player.cs:39135).
+/// `Player.AllowShimmerDodge` (Player.cs:39140).
 pub fn allow_shimmer_dodge<'a>(g: &'a Gen, mut damage_source: Ref<player_death_reason::Object>, mut cooldown_counter: i32, mut dodgeable: bool) -> bool {
     if !dodgeable {
         return false;
@@ -2814,7 +2814,7 @@ pub fn allow_shimmer_dodge<'a>(g: &'a Gen, mut damage_source: Ref<player_death_r
     return true;
 }
 
-/// `Player.AllowsRespawnTimerSkip` (Player.cs:39350).
+/// `Player.AllowsRespawnTimerSkip` (Player.cs:39355).
 #[inline]
 pub fn allows_respawn_timer_skip<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if this.ghost.get() {
@@ -2838,7 +2838,7 @@ pub fn allows_respawn_timer_skip<'a>(g: &'a Gen, this: &Ref<player::Object>) -> 
     return true;
 }
 
-/// `Player.AnimatePlayerAndGetItemFrame` (Player.cs:43790).
+/// `Player.AnimatePlayerAndGetItemFrame` (Player.cs:43795).
 #[inline]
 pub fn animate_player_and_get_item_frame<'a>(g: &'a Gen, this: &Ref<player::Object>, mut mount_offset: f32, mut s_item: Ref<item::Object>) -> Rectangle {
     let mut item: Ref<item::Object> = (if (this.item_animation.get() > 0i32) { this.last_visualized_selected_item.get() } else { s_item.clone() });
@@ -2865,7 +2865,7 @@ pub fn animate_player_and_get_item_frame<'a>(g: &'a Gen, this: &Ref<player::Obje
     return draw_hitbox;
 }
 
-/// `Player.AnyBossHindersRespawnTime` (Player.cs:39483).
+/// `Player.AnyBossHindersRespawnTime` (Player.cs:39488).
 #[inline]
 pub fn any_boss_hinders_respawn_time<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     {
@@ -2887,7 +2887,7 @@ pub fn any_boss_hinders_respawn_time<'a>(g: &'a Gen, this: &Ref<player::Object>)
     return false;
 }
 
-/// `Player.AnyoneToSpectate` (Player.cs:17276).
+/// `Player.AnyoneToSpectate` (Player.cs:17281).
 #[inline]
 pub fn anyone_to_spectate<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     {
@@ -2902,7 +2902,7 @@ pub fn anyone_to_spectate<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return false;
 }
 
-/// `Player.ApplyArmorSoundAndDustChanges` (Player.cs:38526).
+/// `Player.ApplyArmorSoundAndDustChanges` (Player.cs:38531).
 #[inline]
 pub fn apply_armor_sound_and_dust_changes<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = (if (player::get_effective_armor_i32(g, this, 10i32).head_slot.get() >= 0i32) {
@@ -2933,13 +2933,13 @@ pub fn apply_armor_sound_and_dust_changes<'a>(g: &'a Gen, this: &Ref<player::Obj
     }
 }
 
-/// `Player.ApplyAttackCooldown` (Player.cs:44879).
+/// `Player.ApplyAttackCooldown` (Player.cs:44884).
 #[inline]
 pub fn apply_attack_cooldown<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.attack_cd.set(math::max_i32(1i32, i32_f64(((this.item_animation_max.get() as f64) * 0.33f64))));
 }
 
-/// `Player.ApplyAttackCooldown` (Player.cs:44884).
+/// `Player.ApplyAttackCooldown` (Player.cs:44889).
 #[inline]
 pub fn apply_attack_cooldown_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut frames: i32) {
     if (this.attack_cd.get() < frames) {
@@ -2947,7 +2947,7 @@ pub fn apply_attack_cooldown_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     }
 }
 
-/// `Player.ApplyCoating` (Player.cs:42369).
+/// `Player.ApplyCoating` (Player.cs:42374).
 #[inline]
 pub fn apply_coating<'a>(
     g: &'a Gen,
@@ -2980,7 +2980,7 @@ pub fn apply_coating<'a>(
     }
 }
 
-/// `Player.ApplyDamageToNPC` (Player.cs:20595).
+/// `Player.ApplyDamageToNPC` (Player.cs:20600).
 #[inline]
 pub fn apply_damage_to_npc_npc_i32_f32_i32_bool_player_npc_hit_source<'a>(
     g: &'a Gen,
@@ -3013,7 +3013,7 @@ pub fn apply_damage_to_npc_npc_i32_f32_i32_bool_player_npc_hit_source<'a>(
     }
 }
 
-/// `Player.ApplyDamageToNPC` (Player.cs:20590).
+/// `Player.ApplyDamageToNPC` (Player.cs:20595).
 #[inline]
 pub fn apply_damage_to_npc_npc_i32_f32_i32_bool_string_i32_i32<'a>(
     g: &'a Gen,
@@ -3039,7 +3039,7 @@ pub fn apply_damage_to_npc_npc_i32_f32_i32_bool_string_i32_i32<'a>(
     );
 }
 
-/// `Player.ApplyEquipFunctional` (Player.cs:14473).
+/// `Player.ApplyEquipFunctional` (Player.cs:14478).
 pub fn apply_equip_functional<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_slot: i32, mut current_item: Ref<item::Object>) {
     if (current_item.expert_only.get() && !main::get_expert_mode(g)) {
         return;
@@ -4400,7 +4400,7 @@ pub fn apply_equip_functional<'a>(g: &'a Gen, this: &Ref<player::Object>, mut it
     }
 }
 
-/// `Player.ApplyEquipVanity` (Player.cs:14298).
+/// `Player.ApplyEquipVanity` (Player.cs:14303).
 pub fn apply_equip_vanity<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_slot: i32, mut current_item: Ref<item::Object>) {
     let mut type_: i32 = current_item.type_.get();
     player::refresh_info_accs_from_item_type(g, this, type_);
@@ -4449,7 +4449,7 @@ pub fn apply_equip_vanity<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_s
     }
 }
 
-/// `Player.ApplyHeadOffsetFromMount` (Player.cs:52264).
+/// `Player.ApplyHeadOffsetFromMount` (Player.cs:52269).
 pub fn apply_head_offset_from_mount<'a>(g: &'a Gen, this: &Ref<player::Object>, pos: &mut Vector2) {
     if !mount::get_active2(g, &this.mount.get()) {
         return;
@@ -4541,7 +4541,7 @@ pub fn apply_head_offset_from_mount<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     (*pos) = Vector2::op_addition((*pos), vector);
 }
 
-/// `Player.ApplyItemAnimation` (Player.cs:4448).
+/// `Player.ApplyItemAnimation` (Player.cs:4453).
 #[inline]
 pub fn apply_item_animation<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     let mut num: i32 = 0i32;
@@ -4570,7 +4570,7 @@ pub fn apply_item_animation<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_it
     this.reuse_delay.set(s_item.reuse_delay.get());
 }
 
-/// `Player.ApplyItemPositionOffsetFromMount` (Player.cs:52105).
+/// `Player.ApplyItemPositionOffsetFromMount` (Player.cs:52110).
 pub fn apply_item_position_offset_from_mount<'a>(g: &'a Gen, this: &Ref<player::Object>, pos: &mut Vector2) {
     if !mount::get_active2(g, &this.mount.get()) {
         return;
@@ -4719,13 +4719,13 @@ pub fn apply_item_position_offset_from_mount<'a>(g: &'a Gen, this: &Ref<player::
     (*pos) = Vector2::op_addition((*pos), zero);
 }
 
-/// `Player.ApplyItemTime` (Player.cs:4401).
+/// `Player.ApplyItemTime` (Player.cs:4406).
 #[inline]
 pub fn apply_item_time_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     player::set_item_time(g, this, s_item.use_time.get());
 }
 
-/// `Player.ApplyItemTime` (Player.cs:4406).
+/// `Player.ApplyItemTime` (Player.cs:4411).
 #[inline]
 pub fn apply_item_time_item_f32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut multiplier: f32) {
     let mut use_time: i32 = s_item.use_time.get();
@@ -4736,7 +4736,7 @@ pub fn apply_item_time_item_f32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     player::set_item_time(g, this, val);
 }
 
-/// `Player.ApplyLifeAndOrMana` (Player.cs:52610).
+/// `Player.ApplyLifeAndOrMana` (Player.cs:52615).
 pub fn apply_life_and_or_mana<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) {
     let mut num: i32 = item.heal_life.get();
     let mut heal_mana: i32 = item.heal_mana.get();
@@ -4785,7 +4785,7 @@ pub fn apply_life_and_or_mana<'a>(g: &'a Gen, this: &Ref<player::Object>, mut it
     }
 }
 
-/// `Player.ApplyManaRegenerationDelay` (Player.cs:19515).
+/// `Player.ApplyManaRegenerationDelay` (Player.cs:19520).
 #[inline]
 pub fn apply_mana_regeneration_delay<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: f32 = ((((1.0f32 - ((this.stat_mana.get() as f32) / (this.stat_mana_max2.get() as f32))) * 60.0f32) * 4.0f32) + 45.0f32);
@@ -4806,7 +4806,7 @@ pub fn apply_mana_regeneration_delay<'a>(g: &'a Gen, this: &Ref<player::Object>)
     }
 }
 
-/// `Player.ApplyMeleeScale` (Player.cs:42987).
+/// `Player.ApplyMeleeScale` (Player.cs:42992).
 #[inline]
 pub fn apply_melee_scale<'a>(g: &'a Gen, this: &Ref<player::Object>, scale: &mut f32) {
     if this.melee_scale_glove.get() {
@@ -4814,7 +4814,7 @@ pub fn apply_melee_scale<'a>(g: &'a Gen, this: &Ref<player::Object>, scale: &mut
     }
 }
 
-/// `Player.ApplyMusicBox` (Player.cs:16109).
+/// `Player.ApplyMusicBox` (Player.cs:16114).
 pub fn apply_music_box<'a>(g: &'a Gen, this: &Ref<player::Object>, mut current_item: Ref<item::Object>) {
     if ((current_item.type_.get() >= 562i32) && (current_item.type_.get() <= 574i32)) {
         this.music_box.set((current_item.type_.get() - 562i32));
@@ -5046,7 +5046,7 @@ pub fn apply_music_box<'a>(g: &'a Gen, this: &Ref<player::Object>, mut current_i
     }
 }
 
-/// `Player.ApplyNebulaBuffMana` (Player.cs:19690).
+/// `Player.ApplyNebulaBuffMana` (Player.cs:19695).
 #[inline]
 pub fn apply_nebula_buff_mana<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.nebula_level_mana.get() > 0i32) {
@@ -5064,7 +5064,7 @@ pub fn apply_nebula_buff_mana<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ApplyNPCOnHitEffects` (Player.cs:44892).
+/// `Player.ApplyNPCOnHitEffects` (Player.cs:44897).
 pub fn apply_npc_on_hit_effects<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -5135,7 +5135,7 @@ pub fn apply_npc_on_hit_effects<'a>(
     if (s_item.type_.get() == 3106i32) {
         this.stealth.set(1.0f32);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if (s_item.type_.get() == 5094i32) {
@@ -5274,7 +5274,7 @@ pub fn apply_npc_on_hit_effects<'a>(
     }
 }
 
-/// `Player.ApplyPaint` (Player.cs:42401).
+/// `Player.ApplyPaint` (Player.cs:42406).
 #[inline]
 pub fn apply_paint<'a>(
     g: &'a Gen,
@@ -5307,7 +5307,7 @@ pub fn apply_paint<'a>(
     }
 }
 
-/// `Player.ApplyPotionDelay` (Player.cs:52573).
+/// `Player.ApplyPotionDelay` (Player.cs:52578).
 #[inline]
 pub fn apply_potion_delay<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (s_item.type_.get() == 3001i32) {
@@ -5335,7 +5335,7 @@ pub fn apply_potion_delay<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item
     }
 }
 
-/// `Player.ApplyRangeCompensation` (Player.cs:42995).
+/// `Player.ApplyRangeCompensation` (Player.cs:43000).
 #[inline]
 pub fn apply_range_compensation<'a>(
     g: &'a Gen,
@@ -5354,7 +5354,7 @@ pub fn apply_range_compensation<'a>(
     return target_pos;
 }
 
-/// `Player.ApplyRapidAttackBonus` (Player.cs:18365).
+/// `Player.ApplyRapidAttackBonus` (Player.cs:18370).
 #[inline]
 pub fn apply_rapid_attack_bonus<'a>(g: &'a Gen, this: &Ref<player::Object>, mut damage: i32, mut item_type: i32, mut increase_bonus: bool) -> i32 {
     if !unsafe { g.item_id_sets.rapid_attack_bonus_damage.r() }.at((item_type) as usize).get() {
@@ -5375,7 +5375,7 @@ pub fn apply_rapid_attack_bonus<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     return i32_f64((((damage as f32) * (1.0f32 + num3)) as f64));
 }
 
-/// `Player.ApplyReuseDelay` (Player.cs:53563).
+/// `Player.ApplyReuseDelay` (Player.cs:53568).
 #[inline]
 pub fn apply_reuse_delay<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.item_animation.set(this.reuse_delay.get());
@@ -5383,7 +5383,7 @@ pub fn apply_reuse_delay<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.reuse_delay.set(0i32);
 }
 
-/// `Player.ApplySetBonus_BeetleDamage` (Player.cs:16643).
+/// `Player.ApplySetBonus_BeetleDamage` (Player.cs:16648).
 pub fn apply_set_bonus_beetle_damage<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = 0i32;
     this.beetle_offense.set(true);
@@ -5430,7 +5430,7 @@ pub fn apply_set_bonus_beetle_damage<'a>(g: &'a Gen, this: &Ref<player::Object>)
     }
 }
 
-/// `Player.ApplySetBonus_BeetleDefense` (Player.cs:16613).
+/// `Player.ApplySetBonus_BeetleDefense` (Player.cs:16618).
 #[inline]
 pub fn apply_set_bonus_beetle_defense<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.beetle_defense.set(true);
@@ -5458,7 +5458,7 @@ pub fn apply_set_bonus_beetle_defense<'a>(g: &'a Gen, this: &Ref<player::Object>
     }
 }
 
-/// `Player.ApplySetBonus_Solar` (Player.cs:16479).
+/// `Player.ApplySetBonus_Solar` (Player.cs:16484).
 pub fn apply_set_bonus_solar<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.endurance.set((this.endurance.get() + 0.12f32));
     this.set_solar.set(true);
@@ -5565,7 +5565,7 @@ pub fn apply_set_bonus_solar<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ApplySetBonus_Stardust` (Player.cs:16452).
+/// `Player.ApplySetBonus_Stardust` (Player.cs:16457).
 #[inline]
 pub fn apply_set_bonus_stardust<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.set_stardust.set(true);
@@ -5597,7 +5597,7 @@ pub fn apply_set_bonus_stardust<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ApplyShader` (Player.cs:14347).
+/// `Player.ApplyShader` (Player.cs:14352).
 pub fn apply_shader<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) {
     match item_type {
         3538i32 => {
@@ -5637,7 +5637,7 @@ pub fn apply_shader<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i
     }
 }
 
-/// `Player.ApplyTouchDamage` (Player.cs:29227).
+/// `Player.ApplyTouchDamage` (Player.cs:29232).
 pub fn apply_touch_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut tile_id: i32, mut x: i32, mut y: i32) {
     let mut flag: bool = false;
     let mut num: i32 = unsafe { g.tile_id_sets.touch_damage_immediate.r() }.at((tile_id) as usize).get();
@@ -5679,12 +5679,12 @@ pub fn apply_touch_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut tile_i
     if unsafe { g.tile_id_sets.touch_damage_destroy_tile.r() }.at((tile_id) as usize).get() {
         world_gen::kill_tile(g, x, y, false, false, false);
         if ((g.main.net_mode.get() == 1i32) && !tile::active(g, g.grid.at(x, y))) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 4i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 4i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
 
-/// `Player.ApplyWilsonBeard` (Player.cs:16093).
+/// `Player.ApplyWilsonBeard` (Player.cs:16098).
 #[inline]
 pub fn apply_wilson_beard<'a>(g: &'a Gen, this: &Ref<player::Object>, mut current_item: Ref<item::Object>) {
     this.beard_growth_timer.set(this.beard_growth_timer.get() + 1);
@@ -5699,7 +5699,7 @@ pub fn apply_wilson_beard<'a>(g: &'a Gen, this: &Ref<player::Object>, mut curren
     }
 }
 
-/// `Player.ArmorSetDye` (Player.cs:9845).
+/// `Player.ArmorSetDye` (Player.cs:9850).
 #[inline]
 pub fn armor_set_dye<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     return (match g.rand().next_i32(3i32) {
@@ -5710,7 +5710,7 @@ pub fn armor_set_dye<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     });
 }
 
-/// `Player.AutoFinchStaff` (Player.cs:37883).
+/// `Player.AutoFinchStaff` (Player.cs:37888).
 #[inline]
 pub fn auto_finch_staff<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = player::find_item_i32(g, this, 4281i32);
@@ -5720,7 +5720,7 @@ pub fn auto_finch_staff<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.BatBat_TryLifeLeeching` (Player.cs:44626).
+/// `Player.BatBat_TryLifeLeeching` (Player.cs:44631).
 #[inline]
 pub fn bat_bat_try_life_leeching<'a>(g: &'a Gen, this: &Ref<player::Object>, mut entity: Entity) {
     let mut n_pc: Ref<npc::Object> = Default::default();
@@ -5741,7 +5741,7 @@ pub fn bat_bat_try_life_leeching<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     }
 }
 
-/// `Player.beeDamage` (Player.cs:12516).
+/// `Player.beeDamage` (Player.cs:12521).
 #[inline]
 pub fn bee_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dmg: i32) -> i32 {
     if this.make_strong_bee.get() {
@@ -5750,7 +5750,7 @@ pub fn bee_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dmg: i32) -> i
     return (dmg + g.rand().next_i32(2i32));
 }
 
-/// `Player.beeKB` (Player.cs:12525).
+/// `Player.beeKB` (Player.cs:12530).
 #[inline]
 pub fn bee_kb<'a>(g: &'a Gen, this: &Ref<player::Object>, mut kb: f32) -> f32 {
     if this.make_strong_bee.get() {
@@ -5759,7 +5759,7 @@ pub fn bee_kb<'a>(g: &'a Gen, this: &Ref<player::Object>, mut kb: f32) -> f32 {
     return kb;
 }
 
-/// `Player.beeType` (Player.cs:12505).
+/// `Player.beeType` (Player.cs:12510).
 #[inline]
 pub fn bee_type<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     if (this.strong_bees.get() && (g.rand().next_i32(2i32) == 0i32)) {
@@ -5770,7 +5770,7 @@ pub fn bee_type<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     return 181i32;
 }
 
-/// `Player.BiomeCampfireHoldStyle` (Player.cs:40807).
+/// `Player.BiomeCampfireHoldStyle` (Player.cs:40812).
 pub fn biome_campfire_hold_style<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) -> i32 {
     if (!player::get_using_biome_torches(g, this) || (item_type != 966i32)) {
         return item_type;
@@ -5805,7 +5805,7 @@ pub fn biome_campfire_hold_style<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     return item_type;
 }
 
-/// `Player.BiomeCampfirePlaceStyle` (Player.cs:40752).
+/// `Player.BiomeCampfirePlaceStyle` (Player.cs:40757).
 pub fn biome_campfire_place_style<'a>(g: &'a Gen, this: &Ref<player::Object>, type_: &mut i32, style: &mut i32) {
     if (player::get_using_biome_torches(g, this) && ((*style) == 0i32)) {
         if player::get_zone_shimmer(g, this) {
@@ -5838,7 +5838,7 @@ pub fn biome_campfire_place_style<'a>(g: &'a Gen, this: &Ref<player::Object>, ty
     }
 }
 
-/// `Player.BiomeTorchHoldStyle` (Player.cs:40695).
+/// `Player.BiomeTorchHoldStyle` (Player.cs:40700).
 pub fn biome_torch_hold_style<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) -> i32 {
     if (!player::get_using_biome_torches(g, this) || (item_type != 8i32)) {
         return item_type;
@@ -5873,7 +5873,7 @@ pub fn biome_torch_hold_style<'a>(g: &'a Gen, this: &Ref<player::Object>, mut it
     return item_type;
 }
 
-/// `Player.BiomeTorchPlaceStyle` (Player.cs:40640).
+/// `Player.BiomeTorchPlaceStyle` (Player.cs:40645).
 pub fn biome_torch_place_style<'a>(g: &'a Gen, this: &Ref<player::Object>, type_: &mut i32, style: &mut i32, mut use_without_torch_gods_favor: bool) {
     if (use_without_torch_gods_favor || (player::get_using_biome_torches(g, this) && ((*style) == 0i32))) {
         if player::get_zone_shimmer(g, this) {
@@ -5906,7 +5906,7 @@ pub fn biome_torch_place_style<'a>(g: &'a Gen, this: &Ref<player::Object>, type_
     }
 }
 
-/// `Player.BloodButcherer_TryButchering` (Player.cs:44610).
+/// `Player.BloodButcherer_TryButchering` (Player.cs:44615).
 #[inline]
 pub fn blood_butcherer_try_butchering<'a>(
     g: &'a Gen,
@@ -5952,7 +5952,7 @@ pub fn blood_butcherer_try_butchering<'a>(
     }
 }
 
-/// `Player.BordersMovement` (Player.cs:24234).
+/// `Player.BordersMovement` (Player.cs:24239).
 pub fn borders_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = 640i32;
     let mut num2: f32 = (g.main.left_world.get() + (num as f32));
@@ -6088,18 +6088,18 @@ pub fn borders_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.BrainOfConfusionDodge` (Player.cs:38405).
+/// `Player.BrainOfConfusionDodge` (Player.cs:38410).
 #[inline]
 pub fn brain_of_confusion_dodge<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::set_immune_time_for_all_types(g, this, (if this.long_invince.get() { 120i32 } else { 80i32 }));
     this.brain_of_confusion_dodge_animation_counter.set(300i32);
     if (this.who_am_i.get() == g.main.my_player.get()) {
         player::add_buff(g, this, 321i32, 240i32, false);
-        crate::sync::send_data(g, 62i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 4.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 62i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 4.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.BuffHandle_SpawnPetIfNeeded` (Player.cs:12321).
+/// `Player.BuffHandle_SpawnPetIfNeeded` (Player.cs:12326).
 #[inline]
 pub fn buff_handle_spawn_pet_if_needed<'a>(g: &'a Gen, this: &Ref<player::Object>, pet_bool: &mut bool, mut pet_proj_id: i32, mut buff_index: i32) {
     (*pet_bool) = true;
@@ -6136,7 +6136,7 @@ pub fn buff_handle_spawn_pet_if_needed<'a>(g: &'a Gen, this: &Ref<player::Object
     }
 }
 
-/// `Player.BuffHandle_SpawnPetIfNeededAndSetTime` (Player.cs:12315).
+/// `Player.BuffHandle_SpawnPetIfNeededAndSetTime` (Player.cs:12320).
 #[inline]
 pub fn buff_handle_spawn_pet_if_needed_and_set_time<'a>(
     g: &'a Gen,
@@ -6150,7 +6150,7 @@ pub fn buff_handle_spawn_pet_if_needed_and_set_time<'a>(
     player::buff_handle_spawn_pet_if_needed(g, this, &mut (*pet_bool), pet_proj_id, buff_index);
 }
 
-/// `Player.BuyItem` (Player.cs:35748).
+/// `Player.BuyItem` (Player.cs:35753).
 pub fn buy_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut price: i64, mut custom_currency: i32) -> bool {
     if (custom_currency != (-1i32)) {
         return custom_currency_manager::buy_item(g, this.clone(), price, custom_currency);
@@ -6274,7 +6274,7 @@ pub fn buy_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut price: i64, mut 
     return true;
 }
 
-/// `Player.CalculateCoinLuck` (Player.cs:18229).
+/// `Player.CalculateCoinLuck` (Player.cs:18234).
 pub fn calculate_coin_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     if (this.coin_luck.get() == 0.0f32) {
         return 0.0f32;
@@ -6306,7 +6306,7 @@ pub fn calculate_coin_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return 0.025f32;
 }
 
-/// `Player.CanAcceptItemIntoInventory` (Player.cs:35239).
+/// `Player.CanAcceptItemIntoInventory` (Player.cs:35244).
 #[inline]
 pub fn can_accept_item_into_inventory_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
     if this.prevent_all_item_pickups.get() {
@@ -6315,13 +6315,13 @@ pub fn can_accept_item_into_inventory_item<'a>(g: &'a Gen, this: &Ref<player::Ob
     return true;
 }
 
-/// `Player.CanAcceptItemIntoInventory` (Player.cs:35234).
+/// `Player.CanAcceptItemIntoInventory` (Player.cs:35239).
 #[inline]
 pub fn can_accept_item_into_inventory_world_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<world_item::Object>) -> bool {
     return player::can_accept_item_into_inventory_item(g, this, item.inner.get());
 }
 
-/// `Player.CanBePushedByWind` (Player.cs:19876).
+/// `Player.CanBePushedByWind` (Player.cs:19881).
 #[inline]
 pub fn can_be_pushed_by_wind<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     let mut flag: bool = (this.control_left.get() || this.control_right.get());
@@ -6341,13 +6341,13 @@ pub fn can_be_pushed_by_wind<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool
     return true;
 }
 
-/// `Player.CanConsumeConsumableItem` (Player.cs:5488).
+/// `Player.CanConsumeConsumableItem` (Player.cs:5493).
 #[inline]
 pub fn can_consume_consumable_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
     return true;
 }
 
-/// `Player.CanDefendWithPaladinsShield` (Player.cs:38547).
+/// `Player.CanDefendWithPaladinsShield` (Player.cs:38552).
 #[inline]
 pub fn can_defend_with_paladins_shield<'a>(g: &'a Gen, this: &Ref<player::Object>, mut other_player_team: i32) -> bool {
     if ((((this.active.get() && !this.dead.get()) && this.has_paladin_shield.get()) && (this.team.get() > 0i32)) && (this.team.get() == other_player_team)) {
@@ -6356,7 +6356,7 @@ pub fn can_defend_with_paladins_shield<'a>(g: &'a Gen, this: &Ref<player::Object
     return false;
 }
 
-/// `Player.CanDoWireStuffHere` (Player.cs:47413).
+/// `Player.CanDoWireStuffHere` (Player.cs:47418).
 #[inline]
 pub fn can_do_wire_stuff_here<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) -> bool {
     if !world_gen::in_world_i32_i32_i32(g, x, y, 0i32) {
@@ -6379,7 +6379,7 @@ pub fn can_do_wire_stuff_here<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x:
     return true;
 }
 
-/// `Player.CanFitInSpaceWithSize` (Player.cs:6102).
+/// `Player.CanFitInSpaceWithSize` (Player.cs:6107).
 #[inline]
 pub fn can_fit_in_space_with_size<'a>(g: &'a Gen, this: &Ref<player::Object>, mut size: Vector2, mut offset: Vector2) -> bool {
     return collision::is_clear_spot_test(
@@ -6402,7 +6402,7 @@ pub fn can_fit_in_space_with_size<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     );
 }
 
-/// `Player.CanFitSpace` (Player.cs:6096).
+/// `Player.CanFitSpace` (Player.cs:6101).
 #[inline]
 pub fn can_fit_space<'a>(g: &'a Gen, this: &Ref<player::Object>, mut height_boost: i32) -> bool {
     let mut num: i32 = (42i32 + height_boost);
@@ -6420,7 +6420,7 @@ pub fn can_fit_space<'a>(g: &'a Gen, this: &Ref<player::Object>, mut height_boos
     );
 }
 
-/// `Player.CanGoIntoAmmoOnPickup` (Player.cs:39633).
+/// `Player.CanGoIntoAmmoOnPickup` (Player.cs:39638).
 #[inline]
 pub fn can_go_into_ammo_on_pickup<'a>(
     g: &'a Gen,
@@ -6434,7 +6434,7 @@ pub fn can_go_into_ammo_on_pickup<'a>(
     return player::can_item_slot_accept_pickup(g, this, the_slot.clone(), the_item_to_accept.clone());
 }
 
-/// `Player.CanHit` (Player.cs:42944).
+/// `Player.CanHit` (Player.cs:42949).
 #[inline]
 pub fn can_hit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ent: Entity) -> bool {
     if ((!collision::can_hit_vector2_i32_i32_vector2_i32_i32(
@@ -6481,13 +6481,13 @@ pub fn can_hit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ent: Entity) -> b
     return true;
 }
 
-/// `Player.CanHitNPCWithMeleeHit` (Player.cs:44669).
+/// `Player.CanHitNPCWithMeleeHit` (Player.cs:44674).
 #[inline]
 pub fn can_hit_npc_with_melee_hit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc_index: i32) -> bool {
     return (unsafe { this.melee_npc_hit_cooldown.r() }.at((npc_index) as usize).get() <= 0i32);
 }
 
-/// `Player.CanItemSlotAcceptPickup` (Player.cs:39616).
+/// `Player.CanItemSlotAcceptPickup` (Player.cs:39621).
 #[inline]
 pub fn can_item_slot_accept_pickup<'a>(
     g: &'a Gen,
@@ -6507,7 +6507,7 @@ pub fn can_item_slot_accept_pickup<'a>(
     return false;
 }
 
-/// `Player.CanMoveForwardOnRope` (Player.cs:24437).
+/// `Player.CanMoveForwardOnRope` (Player.cs:24442).
 #[inline]
 pub fn can_move_forward_on_rope<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dir: i32, mut x: i32, mut y: i32) -> bool {
     let mut num: i32 = (x + dir);
@@ -6532,7 +6532,7 @@ pub fn can_move_forward_on_rope<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     return false;
 }
 
-/// `Player.CanNPCBeHitByPlayerOrPlayerProjectile` (Player.cs:20671).
+/// `Player.CanNPCBeHitByPlayerOrPlayerProjectile` (Player.cs:20676).
 #[inline]
 pub fn can_npc_be_hit_by_player_or_player_projectile<'a>(
     g: &'a Gen,
@@ -6557,7 +6557,7 @@ pub fn can_npc_be_hit_by_player_or_player_projectile<'a>(
     return true;
 }
 
-/// `Player.CanParryAgainst` (Player.cs:31742).
+/// `Player.CanParryAgainst` (Player.cs:31747).
 #[inline]
 pub fn can_parry_against<'a>(
     g: &'a Gen,
@@ -6574,7 +6574,7 @@ pub fn can_parry_against<'a>(
     return false;
 }
 
-/// `Player.CanPlayerSmashWall` (Player.cs:46393).
+/// `Player.CanPlayerSmashWall` (Player.cs:46398).
 pub fn can_player_smash_wall<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     if ((g.grid.at(x, y).wall.get() as i32) == 350i32) {
         return false;
@@ -6604,7 +6604,7 @@ pub fn can_player_smash_wall<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     return result;
 }
 
-/// `Player.CanPullItem` (Player.cs:39535).
+/// `Player.CanPullItem` (Player.cs:39540).
 #[inline]
 pub fn can_pull_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<world_item::Object>, mut status: player_item_space_status::Struct) -> bool {
     if status.can_take_item {
@@ -6613,7 +6613,7 @@ pub fn can_pull_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<w
     return false;
 }
 
-/// `Player.CanShareArmor` (Player.cs:5706).
+/// `Player.CanShareArmor` (Player.cs:5711).
 pub fn can_share_armor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut share_item: Ref<item::Object>, mut slot: i32) -> bool {
     if !crate::given::can_equip_in_armor_slot(g, &this.clone(), &share_item.clone(), slot) {
         return false;
@@ -6641,7 +6641,7 @@ pub fn can_share_armor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut share_ite
     return true;
 }
 
-/// `Player.CanSnapToPosition` (Player.cs:33732).
+/// `Player.CanSnapToPosition` (Player.cs:33737).
 pub fn can_snap_to_position<'a>(g: &'a Gen, this: &Ref<player::Object>, mut offset: Vector2) -> bool {
     let mut flag: bool = !collision::solid_collision_vector2_i32_i32(g, Vector2::op_addition(this.position.get(), offset), this.width.get(), this.height.get());
     if (flag && mount::get_active2(g, &this.mount.get())) {
@@ -6688,13 +6688,13 @@ pub fn can_snap_to_position<'a>(g: &'a Gen, this: &Ref<player::Object>, mut offs
     return can_snap_to_position;
 }
 
-/// `Player.CanSpawnWalkingEffects` (Player.cs:36099).
+/// `Player.CanSpawnWalkingEffects` (Player.cs:36104).
 #[inline]
 pub fn can_spawn_walking_effects<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return ((math::abs_f32(this.velocity.get().x) + math::abs_f32(this.velocity.get().y)) > 1.0f32);
 }
 
-/// `Player.CanSpectate` (Player.cs:17245).
+/// `Player.CanSpectate` (Player.cs:17250).
 #[inline]
 pub fn can_spectate<'a>(g: &'a Gen, this: &Ref<player::Object>, mut who: i32) -> bool {
     if ((who < 0i32) || (who == this.who_am_i.get())) {
@@ -6713,7 +6713,7 @@ pub fn can_spectate<'a>(g: &'a Gen, this: &Ref<player::Object>, mut who: i32) ->
     return false;
 }
 
-/// `Player.CanTogglePanControlModeWithInteract` (Player.cs:6245).
+/// `Player.CanTogglePanControlModeWithInteract` (Player.cs:6250).
 #[inline]
 pub fn can_toggle_pan_control_mode_with_interact<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (player_input::get_using_gamepad(g) && (((this.control_left.get() || this.control_right.get()) || this.control_up.get()) || this.control_down.get())) {
@@ -6738,7 +6738,7 @@ pub fn can_toggle_pan_control_mode_with_interact<'a>(g: &'a Gen, this: &Ref<play
     return true;
 }
 
-/// `Player.CanUseStressBall` (Player.cs:14447).
+/// `Player.CanUseStressBall` (Player.cs:14452).
 #[inline]
 pub fn can_use_stress_ball<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if ((player::get_selected_item(g, this) >= (unsafe { this.inventory.r() }.len() - 1i32)) || !player::get_is_considered_standing_still(g, this)) {
@@ -6762,7 +6762,7 @@ pub fn can_use_stress_ball<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return false;
 }
 
-/// `Player.CanVisuallyHoldItem` (Player.cs:50887).
+/// `Player.CanVisuallyHoldItem` (Player.cs:50892).
 pub fn can_visually_hold_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
     if (mount::get_active2(g, &this.mount.get()) && !mount::can_visually_hold_item(g, &this.mount.get(), this.clone(), item.clone())) {
         return false;
@@ -6796,7 +6796,7 @@ pub fn can_visually_hold_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut it
     return true;
 }
 
-/// `Player.CanVoidVaultAccept` (Player.cs:39821).
+/// `Player.CanVoidVaultAccept` (Player.cs:39826).
 #[inline]
 pub fn can_void_vault_accept<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
     if item.quest_item.get() {
@@ -6809,7 +6809,7 @@ pub fn can_void_vault_accept<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
     return true;
 }
 
-/// `Player.CanWormholeToSpectating` (Player.cs:17267).
+/// `Player.CanWormholeToSpectating` (Player.cs:17272).
 #[inline]
 pub fn can_wormhole_to_spectating<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if ((((!this.dead.get() && (this.spectating.get() >= 0i32)) && (this.spectating.get() != this.who_am_i.get())) && (this.team.get() > 0i32))
@@ -6820,7 +6820,7 @@ pub fn can_wormhole_to_spectating<'a>(g: &'a Gen, this: &Ref<player::Object>) ->
     return false;
 }
 
-/// `Player.CancelAllBootRunVisualEffects` (Player.cs:37014).
+/// `Player.CancelAllBootRunVisualEffects` (Player.cs:37019).
 #[inline]
 pub fn cancel_all_boot_run_visual_effects<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.sail_dash.set(false);
@@ -6830,7 +6830,7 @@ pub fn cancel_all_boot_run_visual_effects<'a>(g: &'a Gen, this: &Ref<player::Obj
     this.hellfire_treads.set(false);
 }
 
-/// `Player.CancelAllJumpVisualEffects` (Player.cs:36999).
+/// `Player.CancelAllJumpVisualEffects` (Player.cs:37004).
 #[inline]
 pub fn cancel_all_jump_visual_effects<'a>(g: &'a Gen, this: &Ref<player::Object>, mut include_down_dash: bool) {
     if include_down_dash {
@@ -6845,7 +6845,7 @@ pub fn cancel_all_jump_visual_effects<'a>(g: &'a Gen, this: &Ref<player::Object>
     this.is_performing_jump_santank.set(false);
 }
 
-/// `Player.CapAttackSpeeds` (Player.cs:29275).
+/// `Player.CapAttackSpeeds` (Player.cs:29280).
 #[inline]
 pub fn cap_attack_speeds<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: f32 = this.melee_speed.get();
@@ -6853,7 +6853,7 @@ pub fn cap_attack_speeds<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.summoner_weapon_speed_bonus.set(player::turn_attack_speed_to_use_time_multiplier(g, this, (num + this.summoner_weapon_speed_bonus.get())));
 }
 
-/// `Player.CarpetMovement` (Player.cs:22020).
+/// `Player.CarpetMovement` (Player.cs:22025).
 pub fn carpet_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = false;
     if ((((((((((((((((unsafe { this.grappling.r() }.at((0i32) as usize).get() == (-1i32)) && this.carpet.get())
@@ -6918,7 +6918,7 @@ pub fn carpet_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ChangeDir` (Player.cs:42498).
+/// `Player.ChangeDir` (Player.cs:42503).
 pub fn change_dir<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dir: i32) {
     if (dir == this.direction.get()) {
         return;
@@ -6966,7 +6966,7 @@ pub fn change_dir<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dir: i32) {
     }
 }
 
-/// `Player.ChangeSpawn` (Player.cs:55423).
+/// `Player.ChangeSpawn` (Player.cs:55428).
 pub fn change_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) {
     {
         let mut i: i32 = 0i32;
@@ -7013,7 +7013,7 @@ pub fn change_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut 
     player::find_spawn(g, this);
 }
 
-/// `Player.CheckCrackedBrickBreak` (Player.cs:23503).
+/// `Player.CheckCrackedBrickBreak` (Player.cs:23508).
 pub fn check_cracked_brick_break<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.shimmering.get()
         || !world_gen::in_world_i32_i32_i32(
@@ -7076,7 +7076,7 @@ pub fn check_cracked_brick_break<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                                 v_.set(t_);
                             }
                         }
-                        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                     j += 1;
                 }
@@ -7100,7 +7100,7 @@ pub fn check_cracked_brick_break<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     {
                         world_gen::kill_tile(g, k, l, false, false, false);
                         if (g.main.net_mode.get() == 1i32) {
-                            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (k as f32), (l as f32), 0.0f32, 0i32, 0i32, 0i32);
+                            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (k as f32), (l as f32), 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
                     l += 1;
@@ -7111,7 +7111,7 @@ pub fn check_cracked_brick_break<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.CheckDD2CrystalPaymentLock` (Player.cs:42786).
+/// `Player.CheckDD2CrystalPaymentLock` (Player.cs:42791).
 #[inline]
 pub fn check_dd2_crystal_payment_lock<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
     if !g.dd2_event.ongoing.get() {
@@ -7121,7 +7121,7 @@ pub fn check_dd2_crystal_payment_lock<'a>(g: &'a Gen, this: &Ref<player::Object>
     return (player::count_item(g, this, 3822i32, required_dd2_crystals_to_use) >= required_dd2_crystals_to_use);
 }
 
-/// `Player.CheckDrowning` (Player.cs:23375).
+/// `Player.CheckDrowning` (Player.cs:23380).
 pub fn check_drowning<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = collision::drown_collision(g, this.position.get(), this.width.get(), this.height.get(), this.grav_dir.get(), false);
     let mut effective_armor: Ref<item::Object> = player::get_effective_armor_i32(g, this, 0i32);
@@ -7233,7 +7233,7 @@ pub fn check_drowning<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     crate::effects::new_dust(g, dust::new_dust, vector, (this.width.get() - 8i32), 8i32, 34i32, 0.0f32, 0.0f32, 0i32, Default::default(), 1.2f32);
 }
 
-/// `Player.CheckIceBreak` (Player.cs:23576).
+/// `Player.CheckIceBreak` (Player.cs:23581).
 pub fn check_ice_break<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !(this.velocity.get().y > 7.0f32) {
         return;
@@ -7253,7 +7253,7 @@ pub fn check_ice_break<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     {
                         world_gen::kill_tile(g, i, j, false, false, false);
                         if (g.main.net_mode.get() == 1i32) {
-                            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+                            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
                     j += 1;
@@ -7264,7 +7264,7 @@ pub fn check_ice_break<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.CheckMana` (Player.cs:53302).
+/// `Player.CheckMana` (Player.cs:53307).
 pub fn check_mana<'a>(g: &'a Gen, this: &Ref<player::Object>, mut amount: i32, mut pay: bool, mut block_quick_mana: bool) -> bool {
     this.slow_magic_use.set(false);
     let mut num: i32 = i32_f64((((amount as f32) * this.mana_cost.get()) as f64));
@@ -7297,7 +7297,7 @@ pub fn check_mana<'a>(g: &'a Gen, this: &Ref<player::Object>, mut amount: i32, m
     }
 }
 
-/// `Player.CheckManaPredictWithoutUse` (Player.cs:53275).
+/// `Player.CheckManaPredictWithoutUse` (Player.cs:53280).
 #[inline]
 pub fn check_mana_predict_without_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut amount_before_mana_cost: i32, mut allow_quick_mana: bool) -> bool {
     let mut num: i32 = i32_f64((((amount_before_mana_cost as f32) * this.mana_cost.get()) as f64));
@@ -7309,7 +7309,7 @@ pub fn check_mana_predict_without_use<'a>(g: &'a Gen, this: &Ref<player::Object>
     }
 }
 
-/// `Player.CheckSpawn` (Player.cs:55321).
+/// `Player.CheckSpawn` (Player.cs:55326).
 #[inline]
 pub fn check_spawn<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     let mut flag: bool = unsafe { g.main.tile_solid.r() }.at((379i32) as usize).get();
@@ -7319,7 +7319,7 @@ pub fn check_spawn<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     return result;
 }
 
-/// `Player.CheckSpawn_Internal` (Player.cs:55330).
+/// `Player.CheckSpawn_Internal` (Player.cs:55335).
 pub fn check_spawn_internal<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     if ((((x < 10i32) || (x > (g.main.max_tiles_x.get() - 10i32))) || (y < 10i32)) || (y > (g.main.max_tiles_x.get() - 10i32))) {
         return false;
@@ -7369,7 +7369,7 @@ pub fn check_spawn_internal<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     return true;
 }
 
-/// `Player.ChestChangeEvents` (Player.cs:29005).
+/// `Player.ChestChangeEvents` (Player.cs:29010).
 #[inline]
 pub fn chest_change_events<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (g.main.net_mode.get() != 1i32) {
@@ -7392,7 +7392,7 @@ pub fn chest_change_events<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ChickenBonesWingDust` (Player.cs:30828).
+/// `Player.ChickenBonesWingDust` (Player.cs:30833).
 pub fn chicken_bones_wing_dust<'a>(g: &'a Gen, this: &Ref<player::Object>, mut no_dust_light: bool, mut just_switched: bool) {
     if ((g.main.net_mode.get() == 2i32) || (this.wing_frame.get() == 0i32)) {
         return;
@@ -7528,7 +7528,7 @@ pub fn chicken_bones_wing_dust<'a>(g: &'a Gen, this: &Ref<player::Object>, mut n
     }
 }
 
-/// `Player.ClampHotbarOffset` (Player.cs:32201).
+/// `Player.ClampHotbarOffset` (Player.cs:32206).
 #[inline]
 pub fn clamp_hotbar_offset<'a>(g: &'a Gen, mut offset: i32) -> i32 {
     while (offset > 9i32) {
@@ -7616,7 +7616,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Player._visualCloneDummyData", || g.player.visual_clone_dummy_data.set(player_file_data::new(g)));
 }
 
-/// `Player.ClearBuff` (Player.cs:5464).
+/// `Player.ClearBuff` (Player.cs:5469).
 #[inline]
 pub fn clear_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
     {
@@ -7630,20 +7630,20 @@ pub fn clear_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
     }
 }
 
-/// `Player.ClearGrapplingBlacklist` (Player.cs:6195).
+/// `Player.ClearGrapplingBlacklist` (Player.cs:6200).
 #[inline]
 pub fn clear_grappling_blacklist<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.black_listed_tile_coords_for_grappling.get().clear();
 }
 
-/// `Player.ClearMiningCacheAt` (Player.cs:54579).
+/// `Player.ClearMiningCacheAt` (Player.cs:54584).
 #[inline]
 pub fn clear_mining_cache_at<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32, mut hit_tile_cache_type: i32) {
     hit_tile::try_clearing_and_pruning(g, &this.hit_replace.get(), x, y, 1i32);
     hit_tile::try_clearing_and_pruning(g, &this.hit_tile.get(), x, y, 1i32);
 }
 
-/// `Player.clientClone` (Player.cs:55249).
+/// `Player.clientClone` (Player.cs:55254).
 pub fn client_clone<'a>(g: &'a Gen, this: &Ref<player::Object>, mut clone_player: Ref<player::Object>) -> Ref<player::Object> {
     player::clone_synced_controls(g, this, clone_player.clone());
     clone_player.zone1.set(this.zone1.get());
@@ -7694,7 +7694,7 @@ pub fn client_clone<'a>(g: &'a Gen, this: &Ref<player::Object>, mut clone_player
     return clone_player.clone();
 }
 
-/// `Player.clientCloneItem` (Player.cs:55302).
+/// `Player.clientCloneItem` (Player.cs:55307).
 #[inline]
 pub fn client_clone_item<'a>(g: &'a Gen, mut from: Ref<item::Object>, mut to: Ref<item::Object>) {
     to.type_.set(from.type_.get());
@@ -7703,7 +7703,7 @@ pub fn client_clone_item<'a>(g: &'a Gen, mut from: Ref<item::Object>, mut to: Re
     to.favorited.set(from.favorited.get());
 }
 
-/// `Player.clientCloneItemArray` (Player.cs:55294).
+/// `Player.clientCloneItemArray` (Player.cs:55299).
 #[inline]
 pub fn client_clone_item_array<'a>(g: &'a Gen, mut from: Arr<Ref<item::Object>>, mut to: Arr<Ref<item::Object>>) {
     {
@@ -7715,7 +7715,7 @@ pub fn client_clone_item_array<'a>(g: &'a Gen, mut from: Arr<Ref<item::Object>>,
     }
 }
 
-/// `Player.clientCloneLoadouts` (Player.cs:55310).
+/// `Player.clientCloneLoadouts` (Player.cs:55315).
 #[inline]
 pub fn client_clone_loadouts<'a>(g: &'a Gen, this: &Ref<player::Object>, mut clone_player: Ref<player::Object>) {
     player::client_clone_item_array(g, this.armor.get(), clone_player.armor.get());
@@ -7738,7 +7738,7 @@ pub fn client_clone_loadouts<'a>(g: &'a Gen, this: &Ref<player::Object>, mut clo
     }
 }
 
-/// `Player.cloneSyncedControls` (Player.cs:55229).
+/// `Player.cloneSyncedControls` (Player.cs:55234).
 #[inline]
 pub fn clone_synced_controls<'a>(g: &'a Gen, this: &Ref<player::Object>, mut clone_player: Ref<player::Object>) {
     clone_player.direction.set(this.direction.get());
@@ -7759,7 +7759,7 @@ pub fn clone_synced_controls<'a>(g: &'a Gen, this: &Ref<player::Object>, mut clo
     player::set_acc_snapping_stone_light_up(g, &clone_player, player::get_acc_snapping_stone_light_up(g, this));
 }
 
-/// `Player.CloseSign` (Player.cs:33859).
+/// `Player.CloseSign` (Player.cs:33864).
 #[inline]
 pub fn close_sign<'a>(g: &'a Gen, this: &Ref<player::Object>, mut quiet: bool) {
     if (this.sign.get() > (-1i32)) {
@@ -7772,7 +7772,7 @@ pub fn close_sign<'a>(g: &'a Gen, this: &Ref<player::Object>, mut quiet: bool) {
     }
 }
 
-/// `Player.ClosestSpectatablePlayerTo` (Player.cs:17288).
+/// `Player.ClosestSpectatablePlayerTo` (Player.cs:17293).
 #[inline]
 pub fn closest_spectatable_player_to<'a>(g: &'a Gen, this: &Ref<player::Object>, mut pos: Vector2) -> i32 {
     let mut result: i32 = (-1i32);
@@ -7793,7 +7793,7 @@ pub fn closest_spectatable_player_to<'a>(g: &'a Gen, this: &Ref<player::Object>,
     return result;
 }
 
-/// `Player.CollectTaxes` (Player.cs:24318).
+/// `Player.CollectTaxes` (Player.cs:24323).
 #[inline]
 pub fn collect_taxes<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = item::buy_price(g, 0i32, 0i32, 0i32, 50i32);
@@ -7824,7 +7824,7 @@ pub fn collect_taxes<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.CollideWithNPCs` (Player.cs:20534).
+/// `Player.CollideWithNPCs` (Player.cs:20539).
 pub fn collide_with_np_cs<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -7893,7 +7893,7 @@ pub fn collide_with_np_cs<'a>(
     return num;
 }
 
-/// `Player.CommandForbiddenStorm` (Player.cs:57618).
+/// `Player.CommandForbiddenStorm` (Player.cs:57623).
 pub fn command_forbidden_storm<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut list: List<i32> = List::<i32>::new();
     {
@@ -8029,7 +8029,7 @@ pub fn command_forbidden_storm<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         .get();
 }
 
-/// `Player.ConsumeItem` (Player.cs:9355).
+/// `Player.ConsumeItem` (Player.cs:9360).
 pub fn consume_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut reverse_order: bool, mut include_void_bag: bool) -> bool {
     let mut num: i32 = 0i32;
     let mut num2: i32 = 58i32;
@@ -8069,7 +8069,7 @@ pub fn consume_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, 
     return false;
 }
 
-/// `Player.ConsumeSolarFlare` (Player.cs:57557).
+/// `Player.ConsumeSolarFlare` (Player.cs:57562).
 #[inline]
 pub fn consume_solar_flare<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (this.set_solar.get() && (this.solar_shields.get() > 0i32)) {
@@ -8092,7 +8092,7 @@ pub fn consume_solar_flare<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return false;
 }
 
-/// `Player.CountBuffs` (Player.cs:5475).
+/// `Player.CountBuffs` (Player.cs:5480).
 #[inline]
 pub fn count_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     let mut num: i32 = 0i32;
@@ -8108,7 +8108,7 @@ pub fn count_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     return num;
 }
 
-/// `Player.CountItem` (Player.cs:9338).
+/// `Player.CountItem` (Player.cs:9343).
 #[inline]
 pub fn count_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut stop_counting_at: i32) -> i32 {
     let mut num: i32 = 0i32;
@@ -8129,7 +8129,7 @@ pub fn count_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mu
     return num;
 }
 
-/// `Player.Counterweight` (Player.cs:12444).
+/// `Player.Counterweight` (Player.cs:12449).
 pub fn counterweight<'a>(g: &'a Gen, this: &Ref<player::Object>, mut hit_pos: Vector2, mut dmg: i32, mut kb: f32) {
     if (!this.yoyo_glove.get() && (this.counter_weight.get() <= 0i32)) {
         return;
@@ -8230,7 +8230,7 @@ pub fn counterweight<'a>(g: &'a Gen, this: &Ref<player::Object>, mut hit_pos: Ve
     }
 }
 
-/// `Player.DamageTileWithShovel` (Player.cs:46043).
+/// `Player.DamageTileWithShovel` (Player.cs:46048).
 #[inline]
 pub fn damage_tile_with_shovel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut user: Ref<player::Object>, mut item: Ref<item::Object>, mut x: i32, mut y: i32) {
     let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, x, y);
@@ -8248,7 +8248,7 @@ pub fn damage_tile_with_shovel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut u
     }
 }
 
-/// `Player.DashMovement` (Player.cs:21207).
+/// `Player.DashMovement` (Player.cs:21212).
 pub fn dash_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (mount::get_active2(g, &this.mount.get())
         && ((((mount::get_type_2(g, &this.mount.get()) == 62i32) || (mount::get_type_2(g, &this.mount.get()) == 63i32))
@@ -9447,7 +9447,7 @@ pub fn dash_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.DelBuff` (Player.cs:5443).
+/// `Player.DelBuff` (Player.cs:5448).
 #[inline]
 pub fn del_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut b: i32) {
     unsafe { this.buff_time.r() }.at((b) as usize).set(0i32);
@@ -9470,7 +9470,7 @@ pub fn del_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut b: i32) {
     }
 }
 
-/// `Player.DemonConch` (Player.cs:56974).
+/// `Player.DemonConch` (Player.cs:56979).
 pub fn demon_conch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut can_spawn: bool = false;
     let mut num: i32 = (g.main.max_tiles_x.get() / 2i32);
@@ -9528,7 +9528,7 @@ pub fn demon_conch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         this.velocity.set(Vector2::zero());
         if (g.main.net_mode.get() == 2i32) {
             remote_client::check_section(g, this.who_am_i.get(), this.position.get(), 1i32);
-            crate::sync::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, 7i32, 0i32, 0i32);
+            net_message::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, 7i32, 0i32, 0i32);
         }
     } else {
         let mut new_pos2: Vector2 = this.position.get();
@@ -9536,7 +9536,7 @@ pub fn demon_conch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         this.velocity.set(Vector2::new_f32_f32(0.0f32, 0.001f32));
         if (g.main.net_mode.get() == 2i32) {
             remote_client::check_section(g, this.who_am_i.get(), this.position.get(), 1i32);
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 65i32,
                 (-1i32),
@@ -9554,7 +9554,7 @@ pub fn demon_conch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.Deserialize` (Player.cs:55922).
+/// `Player.Deserialize` (Player.cs:55927).
 pub fn deserialize<'a>(
     g: &'a Gen,
     mut data: Ref<file_data::Object>,
@@ -10196,7 +10196,7 @@ pub fn deserialize<'a>(
     player::load_player_last_minute_fixes(g, new_player.clone());
 }
 
-/// `Player.DestroyOldestProximityMinesOverMinesCap` (Player.cs:47468).
+/// `Player.DestroyOldestProximityMinesOverMinesCap` (Player.cs:47473).
 pub fn destroy_oldest_proximity_mines_over_mines_cap<'a>(g: &'a Gen, this: &Ref<player::Object>, mut mines_cap: i32) {
     g.player.oldest_proj_check_list.get().clear();
     {
@@ -10231,7 +10231,7 @@ pub fn destroy_oldest_proximity_mines_over_mines_cap<'a>(g: &'a Gen, this: &Ref<
     g.player.oldest_proj_check_list.get().clear();
 }
 
-/// `Player.DoBootsEffect` (Player.cs:14178).
+/// `Player.DoBootsEffect` (Player.cs:14183).
 #[inline]
 pub fn do_boots_effect<'a>(g: &'a Gen, this: &Ref<player::Object>, mut the_effect_method: Fun<dyn for<'x> Fn(&'x Gen, i32, i32) -> bool>) {
     if (((((this.misc_counter.get() % 2i32) == 0i32) && (this.velocity.get().y == 0.0f32))
@@ -10244,7 +10244,7 @@ pub fn do_boots_effect<'a>(g: &'a Gen, this: &Ref<player::Object>, mut the_effec
     }
 }
 
-/// `Player.DoBootsEffect_PlaceFlamesOnTile` (Player.cs:14188).
+/// `Player.DoBootsEffect_PlaceFlamesOnTile` (Player.cs:14193).
 #[inline]
 pub fn do_boots_effect_place_flames_on_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) -> bool {
     let mut tile: TileRef<'a> = g.grid.at(x, (y + 1i32));
@@ -10265,7 +10265,7 @@ pub fn do_boots_effect_place_flames_on_tile<'a>(g: &'a Gen, this: &Ref<player::O
     return true;
 }
 
-/// `Player.DoBootsEffect_PlaceFlowersOnTile` (Player.cs:14202).
+/// `Player.DoBootsEffect_PlaceFlowersOnTile` (Player.cs:14207).
 pub fn do_boots_effect_place_flowers_on_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) -> bool {
     let mut tile: TileRef<'a> = g.grid.at(x, y);
     if tile.is_null() {
@@ -10344,7 +10344,7 @@ pub fn do_boots_effect_place_flowers_on_tile<'a>(g: &'a Gen, this: &Ref<player::
     return false;
 }
 
-/// `Player.DoCoins` (Player.cs:39642).
+/// `Player.DoCoins` (Player.cs:39647).
 #[inline]
 pub fn do_coins<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if ((unsafe { this.inventory.r() }.at((i) as usize).get().stack.get() != 100i32)
@@ -10376,7 +10376,7 @@ pub fn do_coins<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     }
 }
 
-/// `Player.DoCommonDashHandle` (Player.cs:21722).
+/// `Player.DoCommonDashHandle` (Player.cs:21727).
 pub fn do_common_dash_handle<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -10439,7 +10439,7 @@ pub fn do_common_dash_handle<'a>(
     }
 }
 
-/// `Player.DoDeadCellsBeheadedParticles` (Player.cs:24489).
+/// `Player.DoDeadCellsBeheadedParticles` (Player.cs:24494).
 #[inline]
 pub fn do_dead_cells_beheaded_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((((((((((g.main.net_mode.get() != 2i32) && !g.main.game_paused.get()) && !this.dead.get()) && !this.ghost.get()) && !this.stoned.get())
@@ -10486,7 +10486,7 @@ pub fn do_dead_cells_beheaded_particles<'a>(g: &'a Gen, this: &Ref<player::Objec
     }
 }
 
-/// `Player.DoDeadCellsGroundPoundEffect` (Player.cs:29026).
+/// `Player.DoDeadCellsGroundPoundEffect` (Player.cs:29031).
 pub fn do_dead_cells_ground_pound_effect<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.who_am_i.get() != g.main.my_player.get()) {
         return;
@@ -10546,7 +10546,7 @@ pub fn do_dead_cells_ground_pound_effect<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.DoEyebrellaRainEffect` (Player.cs:14409).
+/// `Player.DoEyebrellaRainEffect` (Player.cs:14414).
 #[inline]
 pub fn do_eyebrella_rain_effect<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
@@ -10554,7 +10554,7 @@ pub fn do_eyebrella_rain_effect<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.DoGlassSlipperSparkles` (Player.cs:14387).
+/// `Player.DoGlassSlipperSparkles` (Player.cs:14392).
 #[inline]
 pub fn do_glass_slipper_sparkles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (g.rand().next_i32(60i32) == 0i32) {
@@ -10607,7 +10607,7 @@ pub fn do_glass_slipper_sparkles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.DoMysticSashDodge` (Player.cs:38416).
+/// `Player.DoMysticSashDodge` (Player.cs:38421).
 pub fn do_mystic_sash_dodge<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::set_immune_time_for_all_types(g, this, (if this.long_invince.get() { 120i32 } else { 80i32 }));
     {
@@ -10839,11 +10839,11 @@ pub fn do_mystic_sash_dodge<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.gore.r() }.at((num) as usize).get().velocity.get(), 0.4f32));
     unsafe { g.main.gore.r() }.at((num) as usize).get().alpha.set(alpha);
     if (this.who_am_i.get() == g.main.my_player.get()) {
-        crate::sync::send_data(g, 62i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 5.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 62i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 5.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.DoPotionOfReturnTeleportationAndSetTheComebackPoint` (Player.cs:37856).
+/// `Player.DoPotionOfReturnTeleportationAndSetTheComebackPoint` (Player.cs:37861).
 #[inline]
 pub fn do_potion_of_return_teleportation_and_set_the_comeback_point<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::remove_all_grappling_hooks(g, this);
@@ -10853,12 +10853,12 @@ pub fn do_potion_of_return_teleportation_and_set_the_comeback_point<'a>(g: &'a G
     player::stop_vanity_actions(g, this, false);
     player::spawn(g, this, 2i32);
     this.potion_of_return_home_position.set(Some(player::entity_get_bottom(g, this)));
-    crate::sync::send_data(g, 13i32, (-1i32), this.who_am_i.get(), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 13i32, (-1i32), this.who_am_i.get(), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     this.immune.set(flag);
     this.immune_time.set(num);
 }
 
-/// `Player.DoQueenSlimeHookTeleport` (Player.cs:22922).
+/// `Player.DoQueenSlimeHookTeleport` (Player.cs:22927).
 #[inline]
 pub fn do_queen_slime_hook_teleport<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target_position: Vector2) {
     let mut num: i32 = 150i32;
@@ -10887,16 +10887,16 @@ pub fn do_queen_slime_hook_teleport<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     let mut num2: i32 = 10i32;
     let _ = Vector2::op_subtraction(vector, this.position.get());
     player::teleport(g, this, vector, num2, 0i32);
-    crate::sync::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), vector.x, vector.y, num2, 0i32, 0i32);
+    net_message::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), vector.x, vector.y, num2, 0i32, 0i32);
 }
 
-/// `Player.DoRunOutOfManaEffect` (Player.cs:53345).
+/// `Player.DoRunOutOfManaEffect` (Player.cs:53350).
 #[inline]
 pub fn do_run_out_of_mana_effect<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.slow_magic_use.set(true);
 }
 
-/// `Player.DoUnbreakableWallScan` (Player.cs:28848).
+/// `Player.DoUnbreakableWallScan` (Player.cs:28853).
 #[inline]
 pub fn do_unbreakable_wall_scan<'a>(g: &'a Gen, this: &Ref<player::Object>, mut force: bool) {
     if (!g.main.dual_dungeons_seed.get() || (g.main.net_mode.get() == 1i32)) {
@@ -10920,12 +10920,12 @@ pub fn do_unbreakable_wall_scan<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
         this.unbreakable_wall_scan_cooldown.set(g.player.unbreakable_wall_rescan_period.get());
         this.unbreakable_wall_scan_last_position.set(center);
         if ((this.inside_unbreakable_walls.get() != flag) && (g.main.net_mode.get() == 2i32)) {
-            ();
+            unbreakable_wall_scan_net_module::broadcast_change(g, this.clone());
         }
     }
 }
 
-/// `Player.DoesPickTargetTransformOnKill` (Player.cs:54827).
+/// `Player.DoesPickTargetTransformOnKill` (Player.cs:54832).
 #[inline]
 pub fn does_pick_target_transform_on_kill<'a>(
     g: &'a Gen,
@@ -10957,7 +10957,7 @@ pub fn does_pick_target_transform_on_kill<'a>(
     return false;
 }
 
-/// `Player.DoubleJumpVisuals` (Player.cs:22070).
+/// `Player.DoubleJumpVisuals` (Player.cs:22075).
 pub fn double_jump_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((((this.is_performing_jump_cloud.get() && this.has_jump_option_cloud.get()) && !this.can_jump_again_cloud.get())
         && (this.can_jump_again_sandstorm.get() || !this.has_jump_option_sandstorm.get()))
@@ -11288,7 +11288,7 @@ pub fn double_jump_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.DropAnglerAccByMissing` (Player.cs:57400).
+/// `Player.DropAnglerAccByMissing` (Player.cs:57405).
 pub fn drop_angler_acc_by_missing<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -11377,7 +11377,7 @@ pub fn drop_angler_acc_by_missing<'a>(
     return false;
 }
 
-/// `Player.DropCoins` (Player.cs:55049).
+/// `Player.DropCoins` (Player.cs:55054).
 pub fn drop_coins<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i64 {
     let mut item_source_death: Ref<i_entity_source::Object> = player::get_item_source_death(g, this);
     let mut num: i64 = 0i64;
@@ -11414,7 +11414,7 @@ pub fn drop_coins<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i64 {
     return num;
 }
 
-/// `Player.dropItemCheck` (Player.cs:5099).
+/// `Player.dropItemCheck` (Player.cs:5104).
 pub fn drop_item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !g.main.player_inventory.get() {
         this.no_throw.set(0i32);
@@ -11465,7 +11465,7 @@ pub fn drop_item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.DropItemFromExtractinator` (Player.cs:42488).
+/// `Player.DropItemFromExtractinator` (Player.cs:42493).
 #[inline]
 pub fn drop_item_from_extractinator<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32, mut stack: i32) {
     let mut center: Vector2 =
@@ -11486,7 +11486,7 @@ pub fn drop_item_from_extractinator<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     );
 }
 
-/// `Player.DropItems` (Player.cs:55090).
+/// `Player.DropItems` (Player.cs:55095).
 pub fn drop_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut gems_only: bool) {
     item::turn_to_air(g, &this.trash_item.get());
     let mut item_source_death: Ref<i_entity_source::Object> = player::get_item_source_death(g, this);
@@ -11564,7 +11564,7 @@ pub fn drop_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut gems_only: boo
     crate::given::item_prefix_i32(g, &unsafe { this.inventory.r() }.at((2i32) as usize).get(), (-1i32));
 }
 
-/// `Player.DropSelectedItem` (Player.cs:5150).
+/// `Player.DropSelectedItem` (Player.cs:5155).
 #[inline]
 pub fn drop_selected_item<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((!g.main.mouse_item.get().is_null() && (g.main.mouse_item.get().type_.get() > 0i32)) && (g.main.mouse_item.get().stack.get() > 0i32)) {
@@ -11586,7 +11586,7 @@ pub fn drop_selected_item<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.DropSelectedItem` (Player.cs:5162).
+/// `Player.DropSelectedItem` (Player.cs:5167).
 pub fn drop_selected_item_i32_ref_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut slot: i32, the_item_we_drop: &mut Ref<item::Object>) {
     let mut flag: bool = false;
     if (*the_item_we_drop).favorited.get() {
@@ -11638,7 +11638,7 @@ pub fn drop_selected_item_i32_ref_item<'a>(g: &'a Gen, this: &Ref<player::Object
     }
 }
 
-/// `Player.DropSelectedItem_InterruptActionsThatUseAnimations` (Player.cs:5219).
+/// `Player.DropSelectedItem_InterruptActionsThatUseAnimations` (Player.cs:5224).
 #[inline]
 pub fn drop_selected_item_interrupt_actions_that_use_animations<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.held_proj.get() >= 0i32) {
@@ -11661,7 +11661,7 @@ pub fn drop_selected_item_interrupt_actions_that_use_animations<'a>(g: &'a Gen, 
     }
 }
 
-/// `Player.DropTombstone` (Player.cs:39496).
+/// `Player.DropTombstone` (Player.cs:39501).
 pub fn drop_tombstone<'a>(g: &'a Gen, this: &Ref<player::Object>, mut coins_owned: i64, mut death_text: Str, mut hit_direction: i32) {
     if (g.main.net_mode.get() != 1i32) {
         let mut num: f32 = Default::default();
@@ -11731,7 +11731,7 @@ pub fn drop_tombstone<'a>(g: &'a Gen, this: &Ref<player::Object>, mut coins_owne
     }
 }
 
-/// `Player.DryCollision` (Player.cs:23684).
+/// `Player.DryCollision` (Player.cs:23689).
 pub fn dry_collision<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_through: bool, mut ignore_plats: bool) {
     let mut val: f32 = 16.0f32;
     val = math::min_f32(val, ((this.width.get() as f32) - 0.5f32));
@@ -11903,7 +11903,7 @@ pub fn dry_collision<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_throug
     this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
 }
 
-/// `Player.EmitMaxManaEffect` (Player.cs:50413).
+/// `Player.EmitMaxManaEffect` (Player.cs:50418).
 #[inline]
 pub fn emit_max_mana_effect<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     crate::effects::sound_of_near(g, 25i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
@@ -11935,14 +11935,14 @@ pub fn emit_max_mana_effect<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.EndOngoingTorchGodEvent` (Player.cs:17832).
+/// `Player.EndOngoingTorchGodEvent` (Player.cs:17837).
 #[inline]
 pub fn end_ongoing_torch_god_event<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.happy_fun_torch_time.get() {
         player::relight_torches(g, this);
         this.happy_fun_torch_time.set(false);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -12052,7 +12052,7 @@ pub fn entity_set_center<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: 
     this.position().set(Vector2::new_f32_f32((value.x - ((this.width().get() as f32) / 2.0f32)), (value.y - ((this.height().get() as f32) / 2.0f32))));
 }
 
-/// `Player.EverySomeYoyoHits` (Player.cs:4293).
+/// `Player.EverySomeYoyoHits` (Player.cs:4298).
 #[inline]
 pub fn every_some_yoyo_hits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut amount: i32, mut count_up: bool) -> bool {
     let mut result: bool = ((this.yoyo_hit_counter.get() % amount) == 0i32);
@@ -12062,7 +12062,7 @@ pub fn every_some_yoyo_hits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut amou
     return result;
 }
 
-/// `Player.ExtractinatorUse` (Player.cs:42479).
+/// `Player.ExtractinatorUse` (Player.cs:42484).
 #[inline]
 pub fn extractinator_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut extract_type: i32, mut extractinator_block_type: i32) {
     let mut item_type: i32 = Default::default();
@@ -12073,7 +12073,7 @@ pub fn extractinator_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut extract
     }
 }
 
-/// `Player.FigureOutWhatToPlace` (Player.cs:43835).
+/// `Player.FigureOutWhatToPlace` (Player.cs:43840).
 pub fn figure_out_what_to_place<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -12111,7 +12111,7 @@ pub fn figure_out_what_to_place<'a>(
     }
 }
 
-/// `Player.FillAmmo` (Player.cs:39660).
+/// `Player.FillAmmo` (Player.cs:39665).
 pub fn fill_ammo<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<item::Object>, mut settings: get_item_settings::Struct) -> Ref<item::Object> {
     {
         let mut i: i32 = 54i32;
@@ -12194,7 +12194,7 @@ pub fn fill_ammo<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<i
     return new_item.clone();
 }
 
-/// `Player.FindBuffIndex` (Player.cs:5239).
+/// `Player.FindBuffIndex` (Player.cs:5244).
 #[inline]
 pub fn find_buff_index<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) -> i32 {
     if unsafe { this.buff_immune.r() }.at((type_) as usize).get() {
@@ -12212,7 +12212,7 @@ pub fn find_buff_index<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i3
     return (-1i32);
 }
 
-/// `Player.FindClosest` (Player.cs:4934).
+/// `Player.FindClosest` (Player.cs:4939).
 pub fn find_closest<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut height: i32) -> u8 {
     let mut result: u8 = 0u8;
     {
@@ -12250,7 +12250,7 @@ pub fn find_closest<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut h
     return result;
 }
 
-/// `Player.FindItem` (Player.cs:56787).
+/// `Player.FindItem` (Player.cs:56792).
 #[inline]
 pub fn find_item_bools<'a>(g: &'a Gen, this: &Ref<player::Object>, mut validtypes: Arr<bool>) -> i32 {
     {
@@ -12267,7 +12267,7 @@ pub fn find_item_bools<'a>(g: &'a Gen, this: &Ref<player::Object>, mut validtype
     return (-1i32);
 }
 
-/// `Player.FindItem` (Player.cs:56763).
+/// `Player.FindItem` (Player.cs:56768).
 #[inline]
 pub fn find_item_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) -> i32 {
     {
@@ -12284,7 +12284,7 @@ pub fn find_item_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32)
     return (-1i32);
 }
 
-/// `Player.FindItem` (Player.cs:56799).
+/// `Player.FindItem` (Player.cs:56804).
 #[inline]
 pub fn find_item_i32_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut collection: Arr<Ref<item::Object>>) -> i32 {
     {
@@ -12299,7 +12299,7 @@ pub fn find_item_i32_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_
     return (-1i32);
 }
 
-/// `Player.FindItemInInventoryOrOpenVoidBag` (Player.cs:56811).
+/// `Player.FindItemInInventoryOrOpenVoidBag` (Player.cs:56816).
 #[inline]
 pub fn find_item_in_inventory_or_open_void_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, in_void_bag: &mut bool) -> i32 {
     (*in_void_bag) = false;
@@ -12314,7 +12314,7 @@ pub fn find_item_in_inventory_or_open_void_bag<'a>(g: &'a Gen, this: &Ref<player
     return num;
 }
 
-/// `Player.FindNewestAI_164Minion` (Player.cs:12348).
+/// `Player.FindNewestAI_164Minion` (Player.cs:12353).
 #[inline]
 pub fn find_newest_ai_164_minion<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) -> Ref<projectile::Object> {
     let mut projectile: Ref<projectile::Object> = Default::default();
@@ -12334,7 +12334,7 @@ pub fn find_newest_ai_164_minion<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     return projectile.clone();
 }
 
-/// `Player.FindPaintOrCoating` (Player.cs:42334).
+/// `Player.FindPaintOrCoating` (Player.cs:42339).
 #[inline]
 pub fn find_paint_or_coating<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     {
@@ -12362,7 +12362,7 @@ pub fn find_paint_or_coating<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<
     return Default::default();
 }
 
-/// `Player.FindPulley` (Player.cs:19769).
+/// `Player.FindPulley` (Player.cs:19774).
 pub fn find_pulley<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.portable_stool_info.get().is_in_use || (!this.control_up.get() && !this.control_down.get())) {
         return;
@@ -12511,7 +12511,7 @@ pub fn find_pulley<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.FindSentryRestingSpot` (Player.cs:53744).
+/// `Player.FindSentryRestingSpot` (Player.cs:53749).
 pub fn find_sentry_resting_spot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut check_proj: i32, world_x: &mut i32, world_y: &mut i32, push_y_up: &mut i32) {
     let mut flag: bool = false;
     let mut point_position: Vector2 = main::get_mouse_world(g);
@@ -12561,7 +12561,7 @@ pub fn find_sentry_resting_spot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     (*world_y) = (i * 16i32);
 }
 
-/// `Player.FindSharpTearsOpening` (Player.cs:50271).
+/// `Player.FindSharpTearsOpening` (Player.cs:50276).
 #[inline]
 pub fn find_sharp_tears_opening<'a>(
     g: &'a Gen,
@@ -12588,7 +12588,7 @@ pub fn find_sharp_tears_opening<'a>(
     return false;
 }
 
-/// `Player.FindSharpTearsSpot` (Player.cs:50211).
+/// `Player.FindSharpTearsSpot` (Player.cs:50216).
 pub fn find_sharp_tears_spot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target_spot: Vector2) -> Point {
     let mut point: Point = utils::to_tile_coordinates_vector2(g, target_spot);
     let mut center: Vector2 = player::entity_get_center(g, this);
@@ -12660,7 +12660,7 @@ pub fn find_sharp_tears_spot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut tar
     return list3.get(index);
 }
 
-/// `Player.FindSpawn` (Player.cs:55380).
+/// `Player.FindSpawn` (Player.cs:55385).
 #[inline]
 pub fn find_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
@@ -12683,7 +12683,7 @@ pub fn find_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.Fishing_GetBait` (Player.cs:42664).
+/// `Player.Fishing_GetBait` (Player.cs:42669).
 pub fn fishing_get_bait<'a>(g: &'a Gen, this: &Ref<player::Object>, bait_power: &mut i32, bait_type: &mut i32) {
     (*bait_power) = 0i32;
     (*bait_type) = 0i32;
@@ -12718,7 +12718,7 @@ pub fn fishing_get_bait<'a>(g: &'a Gen, this: &Ref<player::Object>, bait_power: 
     }
 }
 
-/// `Player.Fishing_GetBestFishingPole` (Player.cs:42692).
+/// `Player.Fishing_GetBestFishingPole` (Player.cs:42697).
 #[inline]
 pub fn fishing_get_best_fishing_pole<'a>(g: &'a Gen, this: &Ref<player::Object>, fishing_pole_power: &mut i32, fishing_pole_type: &mut i32) {
     (*fishing_pole_power) = this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().fishing_pole.get();
@@ -12738,7 +12738,7 @@ pub fn fishing_get_best_fishing_pole<'a>(g: &'a Gen, this: &Ref<player::Object>,
     }
 }
 
-/// `Player.Fishing_GetPowerMultiplier` (Player.cs:42618).
+/// `Player.Fishing_GetPowerMultiplier` (Player.cs:42623).
 pub fn fishing_get_power_multiplier<'a>(g: &'a Gen) -> f32 {
     let mut num: f32 = 1.0f32;
     if g.main.raining.get() {
@@ -12774,7 +12774,7 @@ pub fn fishing_get_power_multiplier<'a>(g: &'a Gen) -> f32 {
     return num;
 }
 
-/// `Player.FixLoadedData` (Player.cs:56569).
+/// `Player.FixLoadedData` (Player.cs:56574).
 #[inline]
 pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::fix_loaded_data_items(g, this, this.armor.get());
@@ -12797,7 +12797,7 @@ pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.FixLoadedData_EliminiateDuplicateAccessories` (Player.cs:56588).
+/// `Player.FixLoadedData_EliminiateDuplicateAccessories` (Player.cs:56593).
 #[inline]
 pub fn fix_loaded_data_eliminiate_duplicate_accessories<'a>(g: &'a Gen, mut armor_array: Arr<Ref<item::Object>>) {
     {
@@ -12824,7 +12824,7 @@ pub fn fix_loaded_data_eliminiate_duplicate_accessories<'a>(g: &'a Gen, mut armo
     }
 }
 
-/// `Player.FixLoadedData_Items` (Player.cs:56608).
+/// `Player.FixLoadedData_Items` (Player.cs:56613).
 #[inline]
 pub fn fix_loaded_data_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut items: Arr<Ref<item::Object>>) {
     {
@@ -12838,7 +12838,7 @@ pub fn fix_loaded_data_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
     }
 }
 
-/// `Player.FlipItemLocationAndRotationForGravity` (Player.cs:52367).
+/// `Player.FlipItemLocationAndRotationForGravity` (Player.cs:52372).
 #[inline]
 pub fn flip_item_location_and_rotation_for_gravity<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.grav_dir.get() == (-1.0f32)) {
@@ -12854,7 +12854,7 @@ pub fn flip_item_location_and_rotation_for_gravity<'a>(g: &'a Gen, this: &Ref<pl
     }
 }
 
-/// `Player.FloorVisuals` (Player.cs:23897).
+/// `Player.FloorVisuals` (Player.cs:23902).
 pub fn floor_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, mut falling: bool) {
     let mut num: i32 = i32_f64((((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) as f64));
     let mut num2: i32 = i32_f64((((this.position.get().y + (this.height.get() as f32)) / 16.0f32) as f64));
@@ -12900,7 +12900,7 @@ pub fn floor_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, mut falling: bo
     }
 }
 
-/// `Player.ForceForwardCursor` (Player.cs:32149).
+/// `Player.ForceForwardCursor` (Player.cs:32154).
 #[inline]
 pub fn force_forward_cursor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut state: bool) {
     if (state != this.force_forward_cursor.get()) {
@@ -12934,7 +12934,7 @@ pub fn force_forward_cursor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut stat
     }
 }
 
-/// `Player.ForceSmartSelectCursor` (Player.cs:32172).
+/// `Player.ForceSmartSelectCursor` (Player.cs:32177).
 pub fn force_smart_select_cursor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut state: bool) {
     if (state != this.force_smart_select_cursor.get()) {
         this.force_smart_select_cursor.set(state);
@@ -12967,7 +12967,7 @@ pub fn force_smart_select_cursor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     }
 }
 
-/// `Player.FreeUpPetsAndMinions` (Player.cs:52421).
+/// `Player.FreeUpPetsAndMinions` (Player.cs:52426).
 pub fn free_up_pets_and_minions<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((s_item.shoot.get() == 1093i32) || (s_item.shoot.get() == 1112i32)) {
         {
@@ -13149,19 +13149,19 @@ pub fn free_up_pets_and_minions<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     }
 }
 
-/// `Player.GamepadEnableGrappleCooldown` (Player.cs:24346).
+/// `Player.GamepadEnableGrappleCooldown` (Player.cs:24351).
 #[inline]
 pub fn gamepad_enable_grapple_cooldown<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.quick_grapple_cooldown.set(3i32);
 }
 
-/// `Player.get_accSnappingStoneLightUp` (Player.cs:3377).
+/// `Player.get_accSnappingStoneLightUp` (Player.cs:3382).
 #[inline]
 pub fn get_acc_snapping_stone_light_up<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return (this.acc_snapping_stone_cooldown.get() == 0i32);
 }
 
-/// `Player.GetAdjustedItemScale` (Player.cs:42977).
+/// `Player.GetAdjustedItemScale` (Player.cs:42982).
 #[inline]
 pub fn get_adjusted_item_scale<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> f32 {
     let mut scale: f32 = item.scale.get();
@@ -13171,7 +13171,7 @@ pub fn get_adjusted_item_scale<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i
     return scale;
 }
 
-/// `Player.GetAdvancedShadow` (Player.cs:4303).
+/// `Player.GetAdvancedShadow` (Player.cs:4308).
 #[inline]
 pub fn get_advanced_shadow<'a>(g: &'a Gen, this: &Ref<player::Object>, mut shadow_index: i32) -> entity_shadow_info::Struct {
     if (shadow_index > this.available_advanced_shadows_count.get()) {
@@ -13181,7 +13181,7 @@ pub fn get_advanced_shadow<'a>(g: &'a Gen, this: &Ref<player::Object>, mut shado
     return unsafe { this.advanced_shadows.r() }.at((num) as usize).get();
 }
 
-/// `Player.GetAnglerReward` (Player.cs:57097).
+/// `Player.GetAnglerReward` (Player.cs:57102).
 #[inline]
 pub fn get_angler_reward<'a>(g: &'a Gen, this: &Ref<player::Object>, mut angler: Ref<npc::Object>, mut quest_item_type: i32) {
     let mut source: Ref<i_entity_source::Object> = entity_source_gift::new(g, Entity::from(angler.clone()));
@@ -13194,7 +13194,7 @@ pub fn get_angler_reward<'a>(g: &'a Gen, this: &Ref<player::Object>, mut angler:
     player::get_angler_reward_bait(g, this, source.clone(), quests_done, angler_reward_rarity_multiplier);
 }
 
-/// `Player.GetAnglerReward_Bait` (Player.cs:57311).
+/// `Player.GetAnglerReward_Bait` (Player.cs:57316).
 pub fn get_angler_reward_bait<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -13233,7 +13233,7 @@ pub fn get_angler_reward_bait<'a>(
     }
 }
 
-/// `Player.GetAnglerReward_Decoration` (Player.cs:57276).
+/// `Player.GetAnglerReward_Decoration` (Player.cs:57281).
 pub fn get_angler_reward_decoration<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -13277,7 +13277,7 @@ pub fn get_angler_reward_decoration<'a>(
     }
 }
 
-/// `Player.GetAnglerReward_MainReward` (Player.cs:57127).
+/// `Player.GetAnglerReward_MainReward` (Player.cs:57132).
 pub fn get_angler_reward_main_reward<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -13432,7 +13432,7 @@ pub fn get_angler_reward_main_reward<'a>(
     }
 }
 
-/// `Player.GetAnglerReward_Money` (Player.cs:57356).
+/// `Player.GetAnglerReward_Money` (Player.cs:57361).
 pub fn get_angler_reward_money<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -13473,7 +13473,7 @@ pub fn get_angler_reward_money<'a>(
     player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item.clone(), g.get_item_settings.gift_recieved.get());
 }
 
-/// `Player.GetAnglerRewardRarityMultiplier` (Player.cs:57109).
+/// `Player.GetAnglerRewardRarityMultiplier` (Player.cs:57114).
 #[inline]
 pub fn get_angler_reward_rarity_multiplier<'a>(g: &'a Gen, mut quests_done: i32) -> f32 {
     let mut num: f32 = 1.0f32;
@@ -13487,7 +13487,7 @@ pub fn get_angler_reward_rarity_multiplier<'a>(g: &'a Gen, mut quests_done: i32)
     return (num * 0.9f32);
 }
 
-/// `Player.GetArmPosition` (Player.cs:51294).
+/// `Player.GetArmPosition` (Player.cs:51299).
 #[inline]
 pub fn get_arm_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     let mut vector: Vector2 =
@@ -13523,7 +13523,7 @@ pub fn get_arm_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     return player::rotated_relative_point(g, this, pos, false, true, 0i32);
 }
 
-/// `Player.GetArmorPenetration` (Player.cs:4350).
+/// `Player.GetArmorPenetration` (Player.cs:4355).
 #[inline]
 pub fn get_armor_penetration<'a>(g: &'a Gen, this: &Ref<player::Object>, mut melee: bool) -> i32 {
     let mut num: i32 = this.armor_penetration.get();
@@ -13533,7 +13533,7 @@ pub fn get_armor_penetration<'a>(g: &'a Gen, this: &Ref<player::Object>, mut mel
     return num;
 }
 
-/// `Player.GetAutoDoorVelocityContribution` (Player.cs:24532).
+/// `Player.GetAutoDoorVelocityContribution` (Player.cs:24537).
 #[inline]
 pub fn get_auto_door_velocity_contribution<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     let mut num: f32 = this.velocity.get().x;
@@ -13546,7 +13546,7 @@ pub fn get_auto_door_velocity_contribution<'a>(g: &'a Gen, this: &Ref<player::Ob
     return num;
 }
 
-/// `Player.GetBannerBuffEffect` (Player.cs:20641).
+/// `Player.GetBannerBuffEffect` (Player.cs:20646).
 #[inline]
 pub fn get_banner_buff_effect_i32_ref_banner_effect<'a>(
     g: &'a Gen,
@@ -13562,7 +13562,7 @@ pub fn get_banner_buff_effect_i32_ref_banner_effect<'a>(
     return true;
 }
 
-/// `Player.GetBannerBuffEffect` (Player.cs:20636).
+/// `Player.GetBannerBuffEffect` (Player.cs:20641).
 #[inline]
 pub fn get_banner_buff_effect_npc_ref_banner_effect<'a>(
     g: &'a Gen,
@@ -13573,13 +13573,13 @@ pub fn get_banner_buff_effect_npc_ref_banner_effect<'a>(
     return player::get_banner_buff_effect_i32_ref_banner_effect(g, this, banner_system::np_cto_banner(g, npc::banner_id(g, &npc)), &mut (*effect));
 }
 
-/// `Player.get_BaseHeight` (Player.cs:3319).
+/// `Player.get_BaseHeight` (Player.cs:3324).
 #[inline]
 pub fn get_base_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return ((this.height.get() - player::get_height_offset_boost(g, this)) as f32);
 }
 
-/// `Player.GetBestPickaxe` (Player.cs:40499).
+/// `Player.GetBestPickaxe` (Player.cs:40504).
 #[inline]
 pub fn get_best_pickaxe<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     let mut item: Ref<item::Object> = Default::default();
@@ -13598,20 +13598,20 @@ pub fn get_best_pickaxe<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item:
     return item.clone();
 }
 
-/// `Player.get_BlehOldPositionFixer` (Player.cs:3219).
+/// `Player.get_BlehOldPositionFixer` (Player.cs:3224).
 #[inline]
 pub fn get_bleh_old_position_fixer<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     return Vector2::op_unary_negation(Vector2::unit_y());
 }
 
-/// `Player.get_bowEffectiveDamage` (Player.cs:3966).
+/// `Player.get_bowEffectiveDamage` (Player.cs:3971).
 #[inline]
 pub fn get_bow_effective_damage<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return ((((this.ranged_damage.get() / this.ranged_mult_damage.get()) + this.arrow_damage_additive_stack.get()) * this.ranged_mult_damage.get())
         * this.arrow_damage.get());
 }
 
-/// `Player.get_breathCDMax` (Player.cs:3841).
+/// `Player.get_breathCDMax` (Player.cs:3846).
 #[inline]
 pub fn get_breath_cd_max<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     let mut num: i32 = 7i32;
@@ -13624,7 +13624,7 @@ pub fn get_breath_cd_max<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     return num;
 }
 
-/// `Player.get_CCed` (Player.cs:3363).
+/// `Player.get_CCed` (Player.cs:3368).
 #[inline]
 pub fn get_c_ced<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (!this.frozen.get() && !this.webbed.get()) {
@@ -13633,7 +13633,7 @@ pub fn get_c_ced<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return true;
 }
 
-/// `Player.get_CanBeTalkedTo` (Player.cs:3874).
+/// `Player.get_CanBeTalkedTo` (Player.cs:3879).
 #[inline]
 pub fn get_can_be_talked_to<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if ((this.active.get() && !this.dead.get()) && !player::get_should_not_draw(g, this)) {
@@ -13642,7 +13642,7 @@ pub fn get_can_be_talked_to<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool 
     return false;
 }
 
-/// `Player.get_CanDeathSpectate` (Player.cs:4081).
+/// `Player.get_CanDeathSpectate` (Player.cs:4086).
 #[inline]
 pub fn get_can_death_spectate<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (this.dead.get() && !this.ghost.get()) {
@@ -13651,13 +13651,13 @@ pub fn get_can_death_spectate<'a>(g: &'a Gen, this: &Ref<player::Object>) -> boo
     return false;
 }
 
-/// `Player.get_CanUseBootFlyingAbilities` (Player.cs:3972).
+/// `Player.get_CanUseBootFlyingAbilities` (Player.cs:3977).
 #[inline]
 pub fn get_can_use_boot_flying_abilities<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return !this.is_performing_jump_down_dash.get();
 }
 
-/// `Player.get_CanUseWingAbilities` (Player.cs:3976).
+/// `Player.get_CanUseWingAbilities` (Player.cs:3981).
 #[inline]
 pub fn get_can_use_wing_abilities<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if !this.merman.get() {
@@ -13666,7 +13666,7 @@ pub fn get_can_use_wing_abilities<'a>(g: &'a Gen, this: &Ref<player::Object>) ->
     return false;
 }
 
-/// `Player.GetClosestRollLuck` (Player.cs:18350).
+/// `Player.GetClosestRollLuck` (Player.cs:18355).
 #[inline]
 pub fn get_closest_roll_luck_i32_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut range: i32) -> f32 {
     return (player::roll_luck(
@@ -13676,7 +13676,7 @@ pub fn get_closest_roll_luck_i32_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32,
     ) as f32);
 }
 
-/// `Player.GetCurrentContainer` (Player.cs:33823).
+/// `Player.GetCurrentContainer` (Player.cs:33828).
 #[inline]
 pub fn get_current_container<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<chest::Object> {
     return (match this.chest.get() {
@@ -13689,13 +13689,13 @@ pub fn get_current_container<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<
     });
 }
 
-/// `Player.get_DefaultSize` (Player.cs:3932).
+/// `Player.get_DefaultSize` (Player.cs:3937).
 #[inline]
 pub fn get_default_size<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     return Vector2::new_f32_f32(20.0f32, 42.0f32);
 }
 
-/// `Player.GetDesiredStormTigerMinionRank` (Player.cs:12425).
+/// `Player.GetDesiredStormTigerMinionRank` (Player.cs:12430).
 #[inline]
 pub fn get_desired_storm_tiger_minion_rank<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     let mut result: i32 = 0i32;
@@ -13712,13 +13712,13 @@ pub fn get_desired_storm_tiger_minion_rank<'a>(g: &'a Gen, this: &Ref<player::Ob
     return result;
 }
 
-/// `Player.get_Directions` (Player.cs:3833).
+/// `Player.get_Directions` (Player.cs:3838).
 #[inline]
 pub fn get_directions<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     return Vector2::new_f32_f32((this.direction.get() as f32), this.grav_dir.get());
 }
 
-/// `Player.GetDyeTraderReward` (Player.cs:57500).
+/// `Player.GetDyeTraderReward` (Player.cs:57505).
 pub fn get_dye_trader_reward<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dye_trader: Ref<npc::Object>) {
     let mut num: i32 = (-1i32);
     let mut list: List<i32> = {
@@ -13781,14 +13781,14 @@ pub fn get_dye_trader_reward<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dye
     );
 }
 
-/// `Player.GetEffectiveArmor` (Player.cs:5678).
+/// `Player.GetEffectiveArmor` (Player.cs:5683).
 #[inline]
 pub fn get_effective_armor_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut slot: i32) -> Ref<item::Object> {
     let mut shared_from_loadout: Option<i32> = Default::default();
     return player::get_effective_armor_i32_ref_nullable_i32(g, this, slot, &mut shared_from_loadout);
 }
 
-/// `Player.GetEffectiveArmor` (Player.cs:5684).
+/// `Player.GetEffectiveArmor` (Player.cs:5689).
 #[inline]
 pub fn get_effective_armor_i32_ref_nullable_i32<'a>(
     g: &'a Gen,
@@ -13816,14 +13816,14 @@ pub fn get_effective_armor_i32_ref_nullable_i32<'a>(
     return unsafe { this.armor.r() }.at((slot) as usize).get();
 }
 
-/// `Player.GetEffectiveDye` (Player.cs:5736).
+/// `Player.GetEffectiveDye` (Player.cs:5741).
 #[inline]
 pub fn get_effective_dye_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut slot: i32) -> Ref<item::Object> {
     let mut shared_from_loadout: Option<i32> = Default::default();
     return player::get_effective_dye_i32_ref_nullable_i32(g, this, slot, &mut shared_from_loadout);
 }
 
-/// `Player.GetEffectiveDye` (Player.cs:5742).
+/// `Player.GetEffectiveDye` (Player.cs:5747).
 #[inline]
 pub fn get_effective_dye_i32_ref_nullable_i32<'a>(
     g: &'a Gen,
@@ -13848,7 +13848,7 @@ pub fn get_effective_dye_i32_ref_nullable_i32<'a>(
     return unsafe { this.dye.r() }.at((slot) as usize).get();
 }
 
-/// `Player.GetFarthestSpawnPositionOnLine` (Player.cs:50151).
+/// `Player.GetFarthestSpawnPositionOnLine` (Player.cs:50156).
 #[inline]
 pub fn get_farthest_spawn_position_on_line<'a>(g: &'a Gen, this: &Ref<player::Object>, mut start_pos: Vector2, mut speed_x: f32, mut speed_y: f32) -> Vector2 {
     let mut point_position: Vector2 =
@@ -13875,7 +13875,7 @@ pub fn get_farthest_spawn_position_on_line<'a>(g: &'a Gen, this: &Ref<player::Ob
     return start_pos;
 }
 
-/// `Player.GetFishingConditions` (Player.cs:42586).
+/// `Player.GetFishingConditions` (Player.cs:42591).
 #[inline]
 pub fn get_fishing_conditions<'a>(g: &'a Gen, this: &Ref<player::Object>) -> player_fishing_conditions::Struct {
     let mut result: player_fishing_conditions::Struct = Default::default();
@@ -13903,7 +13903,7 @@ pub fn get_fishing_conditions<'a>(g: &'a Gen, this: &Ref<player::Object>) -> pla
     return result;
 }
 
-/// `Player.GetFittingItemSlotContext` (Player.cs:39869).
+/// `Player.GetFittingItemSlotContext` (Player.cs:39874).
 #[inline]
 pub fn get_fitting_item_slot_context<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_slot: i32) -> i32 {
     if (item_slot >= 54i32) {
@@ -13915,7 +13915,7 @@ pub fn get_fitting_item_slot_context<'a>(g: &'a Gen, this: &Ref<player::Object>,
     return 0i32;
 }
 
-/// `Player.GetFloorTile` (Player.cs:23944).
+/// `Player.GetFloorTile` (Player.cs:23949).
 #[inline]
 pub fn get_floor_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> TileRef<'a> {
     let mut result: TileRef<'a> = Default::default();
@@ -13940,7 +13940,7 @@ pub fn get_floor_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> TileRef<'a> {
     return result;
 }
 
-/// `Player.GetFrontHandPosition` (Player.cs:51316).
+/// `Player.GetFrontHandPosition` (Player.cs:51321).
 pub fn get_front_hand_position<'a>(g: &'a Gen, this: &Ref<player::Object>, mut stretch: i32, mut rotation: f32) -> Vector2 {
     let mut num: f32 = (rotation + 1.5707964f32);
     let mut vector: Vector2 = Vector2::new_f32_f32((math::cos((num as f64)) as f32), (math::sin((num as f64)) as f32));
@@ -13975,7 +13975,7 @@ pub fn get_front_hand_position<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s
     return Vector2::op_addition(player::get_mounted_center(g, this), vector);
 }
 
-/// `Player.GetGrapplingForces` (Player.cs:22939).
+/// `Player.GetGrapplingForces` (Player.cs:22944).
 pub fn get_grappling_forces<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -14089,13 +14089,13 @@ pub fn get_grappling_forces<'a>(
     (*prefered_player_velocity_y) = ((*prefered_player_velocity_y) * num10);
 }
 
-/// `Player.get_gunEffectiveDamage` (Player.cs:3968).
+/// `Player.get_gunEffectiveDamage` (Player.cs:3973).
 #[inline]
 pub fn get_gun_effective_damage<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return (this.ranged_damage.get() * this.bullet_damage.get());
 }
 
-/// `Player.get_HandPosition` (Player.cs:4175).
+/// `Player.get_HandPosition` (Player.cs:4180).
 #[inline]
 pub fn get_hand_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Option<Vector2> {
     if mount::get_active2(g, &this.mount.get()) {
@@ -14128,7 +14128,7 @@ pub fn get_hand_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Option<V
     return Some(player::rotated_relative_point(g, this, pos, false, true, 0i32));
 }
 
-/// `Player.get_hasBreathingReed` (Player.cs:4122).
+/// `Player.get_hasBreathingReed` (Player.cs:4127).
 #[inline]
 pub fn get_has_breathing_reed<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().type_.get() == 186i32) {
@@ -14140,13 +14140,13 @@ pub fn get_has_breathing_reed<'a>(g: &'a Gen, this: &Ref<player::Object>) -> boo
     return false;
 }
 
-/// `Player.get_HasMinionRestTarget` (Player.cs:4044).
+/// `Player.get_HasMinionRestTarget` (Player.cs:4049).
 #[inline]
 pub fn get_has_minion_rest_target<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return Vector2::op_inequality(this.minion_rest_target_point.get(), Vector2::zero());
 }
 
-/// `Player.get_HeightOffsetBoost` (Player.cs:3267).
+/// `Player.get_HeightOffsetBoost` (Player.cs:3272).
 #[inline]
 pub fn get_height_offset_boost<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     if mount::get_active2(g, &this.mount.get()) {
@@ -14158,7 +14158,7 @@ pub fn get_height_offset_boost<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i3
     return 0i32;
 }
 
-/// `Player.get_HeightOffsetHitboxCenter` (Player.cs:3239).
+/// `Player.get_HeightOffsetHitboxCenter` (Player.cs:3244).
 #[inline]
 pub fn get_height_offset_hitbox_center<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     if mount::get_active2(g, &this.mount.get()) {
@@ -14170,7 +14170,7 @@ pub fn get_height_offset_hitbox_center<'a>(g: &'a Gen, this: &Ref<player::Object
     return 0.0f32;
 }
 
-/// `Player.get_HeightOffsetVisual` (Player.cs:3223).
+/// `Player.get_HeightOffsetVisual` (Player.cs:3228).
 #[inline]
 pub fn get_height_offset_visual<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     if mount::get_active2(g, &this.mount.get()) {
@@ -14182,13 +14182,13 @@ pub fn get_height_offset_visual<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f
     return 0.0f32;
 }
 
-/// `Player.get_HeldItem` (Player.cs:3837).
+/// `Player.get_HeldItem` (Player.cs:3842).
 #[inline]
 pub fn get_held_item<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     return this.inventory.get().at((player::get_selected_item(g, this)) as usize).get();
 }
 
-/// `Player.get_HitboxForBestiaryNearbyCheck` (Player.cs:3299).
+/// `Player.get_HitboxForBestiaryNearbyCheck` (Player.cs:3304).
 #[inline]
 pub fn get_hitbox_for_bestiary_nearby_check<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Rectangle {
     let mut result: Rectangle =
@@ -14197,7 +14197,7 @@ pub fn get_hitbox_for_bestiary_nearby_check<'a>(g: &'a Gen, this: &Ref<player::O
     return result;
 }
 
-/// `Player.GetHurtTile` (Player.cs:29204).
+/// `Player.GetHurtTile` (Player.cs:29209).
 #[inline]
 pub fn get_hurt_tile<'a>(g: &'a Gen, this: &Ref<player::Object>) -> collision_hurt_tile::Struct {
     let mut result: collision_hurt_tile::Struct = collision::hurt_tiles(
@@ -14232,7 +14232,7 @@ pub fn get_hurt_tile<'a>(g: &'a Gen, this: &Ref<player::Object>) -> collision_hu
     return result;
 }
 
-/// `Player.get_IsConsideredStandingStill` (Player.cs:3309).
+/// `Player.get_IsConsideredStandingStill` (Player.cs:3314).
 #[inline]
 pub fn get_is_considered_standing_still<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if ((math::abs_f32(this.velocity.get().x) as f64) < 0.05f64) {
@@ -14241,7 +14241,7 @@ pub fn get_is_considered_standing_still<'a>(g: &'a Gen, this: &Ref<player::Objec
     return false;
 }
 
-/// `Player.get_isLockedToATile` (Player.cs:4006).
+/// `Player.get_isLockedToATile` (Player.cs:4011).
 #[inline]
 pub fn get_is_locked_to_a_tile<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if !this.sitting.get().is_sitting {
@@ -14250,7 +14250,7 @@ pub fn get_is_locked_to_a_tile<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bo
     return true;
 }
 
-/// `Player.get_IsRidingTracks` (Player.cs:4138).
+/// `Player.get_IsRidingTracks` (Player.cs:4143).
 #[inline]
 pub fn get_is_riding_tracks<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if !mount::get_active2(g, &this.mount.get()) {
@@ -14265,13 +14265,13 @@ pub fn get_is_riding_tracks<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool 
     return false;
 }
 
-/// `Player.get_IsVoidVaultEnabled` (Player.cs:3886).
+/// `Player.get_IsVoidVaultEnabled` (Player.cs:3891).
 #[inline]
 pub fn get_is_void_vault_enabled<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.void_vault_info.get() }, 0i32);
 }
 
-/// `Player.GetItem` (Player.cs:39726).
+/// `Player.GetItem` (Player.cs:39731).
 pub fn get_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<item::Object>, mut settings: get_item_settings::Struct) -> Ref<item::Object> {
     let mut is_a_coin: bool = item::get_is_a_coin(g, &new_item);
     let mut item: Ref<item::Object> = new_item.clone();
@@ -14343,13 +14343,13 @@ pub fn get_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<it
     return item.clone();
 }
 
-/// `Player.get_ItemAnimationJustStarted` (Player.cs:4050).
+/// `Player.get_ItemAnimationJustStarted` (Player.cs:4055).
 #[inline]
 pub fn get_item_animation_just_started<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return (this.item_animation.get() == (this.item_animation_max.get() - 1i32));
 }
 
-/// `Player.GetItemExpectedPrice` (Player.cs:35707).
+/// `Player.GetItemExpectedPrice` (Player.cs:35712).
 pub fn get_item_expected_price<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>, calc_for_selling: &mut i64, calc_for_buying: &mut i64) {
     if (item.shop_special_currency.get() != (-1i32)) {
         custom_currency_manager::get_prices(g, item.clone(), &mut (*calc_for_selling), &mut (*calc_for_buying));
@@ -14381,7 +14381,7 @@ pub fn get_item_expected_price<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i
     }
 }
 
-/// `Player.GetItem_FillEmptyInventorySlot` (Player.cs:39948).
+/// `Player.GetItem_FillEmptyInventorySlot` (Player.cs:39953).
 #[inline]
 pub fn get_item_fill_empty_inventory_slot<'a>(
     g: &'a Gen,
@@ -14420,7 +14420,7 @@ pub fn get_item_fill_empty_inventory_slot<'a>(
     return true;
 }
 
-/// `Player.GetItem_FillEmptyInventorySlot_VoidBag` (Player.cs:39923).
+/// `Player.GetItem_FillEmptyInventorySlot_VoidBag` (Player.cs:39928).
 #[inline]
 pub fn get_item_fill_empty_inventory_slot_void_bag<'a>(
     g: &'a Gen,
@@ -14450,7 +14450,7 @@ pub fn get_item_fill_empty_inventory_slot_void_bag<'a>(
     return true;
 }
 
-/// `Player.GetItem_FillIntoOccupiedSlot` (Player.cs:39882).
+/// `Player.GetItem_FillIntoOccupiedSlot` (Player.cs:39887).
 pub fn get_item_fill_into_occupied_slot<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -14530,7 +14530,7 @@ pub fn get_item_fill_into_occupied_slot<'a>(
     return false;
 }
 
-/// `Player.GetItem_FillIntoOccupiedSlot_VoidBag` (Player.cs:39835).
+/// `Player.GetItem_FillIntoOccupiedSlot_VoidBag` (Player.cs:39840).
 pub fn get_item_fill_into_occupied_slot_void_bag<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -14577,7 +14577,7 @@ pub fn get_item_fill_into_occupied_slot_void_bag<'a>(
     return false;
 }
 
-/// `Player.GetItemGrabRange` (Player.cs:35478).
+/// `Player.GetItemGrabRange` (Player.cs:35483).
 pub fn get_item_grab_range_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> i32 {
     let mut num: i32 = g.player.default_item_grab_range.get();
     if (this.gold_ring.get() && item::get_is_a_coin(g, &item)) {
@@ -14613,13 +14613,13 @@ pub fn get_item_grab_range_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     return num;
 }
 
-/// `Player.GetItemGrabRange` (Player.cs:35473).
+/// `Player.GetItemGrabRange` (Player.cs:35478).
 #[inline]
 pub fn get_item_grab_range_world_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<world_item::Object>) -> i32 {
     return player::get_item_grab_range_item(g, this, item.inner.get());
 }
 
-/// `Player.GetItemManaUsageDetails` (Player.cs:53383).
+/// `Player.GetItemManaUsageDetails` (Player.cs:53388).
 #[inline]
 pub fn get_item_mana_usage_details<'a>(
     g: &'a Gen,
@@ -14635,43 +14635,43 @@ pub fn get_item_mana_usage_details<'a>(
     (*free_usage) = player::item_check_pay_mana_should_pay_mana_after_check(g, s_item.clone());
 }
 
-/// `Player.GetItemSource_Death` (Player.cs:9877).
+/// `Player.GetItemSource_Death` (Player.cs:9882).
 #[inline]
 pub fn get_item_source_death<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_by_item_source_id::new(g, Entity::from(this.clone()), g.item_source_id.player_death.get());
 }
 
-/// `Player.GetItemSource_InventoryOverflow` (Player.cs:9882).
+/// `Player.GetItemSource_InventoryOverflow` (Player.cs:9887).
 #[inline]
 pub fn get_item_source_inventory_overflow<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_by_item_source_id::new(g, Entity::from(this.clone()), g.item_source_id.inventory_overflow.get());
 }
 
-/// `Player.GetItemSource_Item` (Player.cs:9867).
+/// `Player.GetItemSource_Item` (Player.cs:9872).
 #[inline]
 pub fn get_item_source_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_item_use::new(g, Entity::from(this.clone()), item.clone());
 }
 
-/// `Player.GetItemSource_Misc` (Player.cs:9887).
+/// `Player.GetItemSource_Misc` (Player.cs:9892).
 #[inline]
 pub fn get_item_source_misc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_source_id: i32) -> Ref<i_entity_source::Object> {
     return entity_source_by_item_source_id::new(g, Entity::from(this.clone()), item_source_id);
 }
 
-/// `Player.GetItemSource_OnHit` (Player.cs:9937).
+/// `Player.GetItemSource_OnHit` (Player.cs:9942).
 #[inline]
 pub fn get_item_source_on_hit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut victim: Entity, mut item_source_id: i32) -> Ref<i_entity_source::Object> {
     return entity_source_on_hit_by_item_source_id::new(g, Entity::from(this.clone()), victim.clone(), item_source_id);
 }
 
-/// `Player.GetItemSource_OpenItem` (Player.cs:9872).
+/// `Player.GetItemSource_OpenItem` (Player.cs:9877).
 #[inline]
 pub fn get_item_source_open_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) -> Ref<i_entity_source::Object> {
     return entity_source_item_open::new(g, Entity::from(this.clone()), item_type);
 }
 
-/// `Player.GetItemSource_TileInteraction` (Player.cs:9927).
+/// `Player.GetItemSource_TileInteraction` (Player.cs:9932).
 #[inline]
 pub fn get_item_source_tile_interaction<'a>(
     g: &'a Gen,
@@ -14682,13 +14682,13 @@ pub fn get_item_source_tile_interaction<'a>(
     return entity_source_tile_interaction::new(g, Entity::from(this.clone()), tile_coords_x, tile_coords_y);
 }
 
-/// `Player.get_ItemTimeIsZero` (Player.cs:4048).
+/// `Player.get_ItemTimeIsZero` (Player.cs:4053).
 #[inline]
 pub fn get_item_time_is_zero<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return (this.item_time.get() == 0i32);
 }
 
-/// `Player.GetItem_VoidVault` (Player.cs:39798).
+/// `Player.GetItem_VoidVault` (Player.cs:39803).
 #[inline]
 pub fn get_item_void_vault<'a>(
     g: &'a Gen,
@@ -14722,7 +14722,7 @@ pub fn get_item_void_vault<'a>(
     return false;
 }
 
-/// `Player.GetLadyBugLuck` (Player.cs:18270).
+/// `Player.GetLadyBugLuck` (Player.cs:18275).
 #[inline]
 pub fn get_lady_bug_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     if (this.lady_bug_luck_time_left.get() > 0i32) {
@@ -14734,19 +14734,19 @@ pub fn get_lady_bug_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return 0.0f32;
 }
 
-/// `Player.GetListOfProjectilesToInteractWithHack` (Player.cs:32214).
+/// `Player.GetListOfProjectilesToInteractWithHack` (Player.cs:32219).
 #[inline]
 pub fn get_list_of_projectiles_to_interact_with_hack<'a>(g: &'a Gen, this: &Ref<player::Object>) -> List<i32> {
     return this.projectiles_to_interact_with.get();
 }
 
-/// `Player.get_Male` (Player.cs:3391).
+/// `Player.get_Male` (Player.cs:3396).
 #[inline]
 pub fn get_male<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return unsafe { g.player_variant_id_sets.male.r() }.at((this.skin_variant.get()) as usize).get();
 }
 
-/// `Player.GetMinecartDamage` (Player.cs:29496).
+/// `Player.GetMinecartDamage` (Player.cs:29501).
 #[inline]
 pub fn get_minecart_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut current_speed: f32, damage: &mut i32, knockback: &mut f32) {
     match mount::get_type_2(g, &this.mount.get()) {
@@ -14773,13 +14773,13 @@ pub fn get_minecart_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut curre
     }
 }
 
-/// `Player.get_miscCounterNormalized` (Player.cs:3373).
+/// `Player.get_miscCounterNormalized` (Player.cs:3378).
 #[inline]
 pub fn get_misc_counter_normalized<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return ((this.misc_counter.get() as f32) / 300.0f32);
 }
 
-/// `Player.get_MountFishronSpecial` (Player.cs:4030).
+/// `Player.get_MountFishronSpecial` (Player.cs:4035).
 #[inline]
 pub fn get_mount_fishron_special<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if ((((this.stat_life.get() >= (this.stat_life_max2.get() / 2i32)) && ((!this.wet.get() || this.lava_wet.get()) || this.honey_wet.get()))
@@ -14794,7 +14794,7 @@ pub fn get_mount_fishron_special<'a>(g: &'a Gen, this: &Ref<player::Object>) -> 
     return true;
 }
 
-/// `Player.get_MountXOffset` (Player.cs:3255).
+/// `Player.get_MountXOffset` (Player.cs:3260).
 #[inline]
 pub fn get_mount_x_offset<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     if mount::get_active2(g, &this.mount.get()) {
@@ -14803,7 +14803,7 @@ pub fn get_mount_x_offset<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return 0.0f32;
 }
 
-/// `Player.get_MountedCenter` (Player.cs:3323).
+/// `Player.get_MountedCenter` (Player.cs:3328).
 #[inline]
 pub fn get_mounted_center<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     return Vector2::new_f32_f32(
@@ -14812,7 +14812,7 @@ pub fn get_mounted_center<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2
     );
 }
 
-/// `Player.get_MountedTop` (Player.cs:3335).
+/// `Player.get_MountedTop` (Player.cs:3340).
 #[inline]
 pub fn get_mounted_top<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     let mut x: f32 = (this.position.get().x + ((this.width.get() / 2i32) as f32));
@@ -14823,7 +14823,7 @@ pub fn get_mounted_top<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     return Vector2::new_f32_f32(x, y);
 }
 
-/// `Player.get_MouthPosition` (Player.cs:4158).
+/// `Player.get_MouthPosition` (Player.cs:4163).
 #[inline]
 pub fn get_mouth_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Option<Vector2> {
     if mount::get_active2(g, &this.mount.get()) {
@@ -14841,13 +14841,13 @@ pub fn get_mouth_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Option<
     ));
 }
 
-/// `Player.GetNanoFlaskDamageBoost` (Player.cs:44874).
+/// `Player.GetNanoFlaskDamageBoost` (Player.cs:44879).
 #[inline]
 pub fn get_nano_flask_damage_boost<'a>(g: &'a Gen) -> f32 {
     return 1.05f32;
 }
 
-/// `Player.get_NormalizedLuck` (Player.cs:4093).
+/// `Player.get_NormalizedLuck` (Player.cs:4098).
 #[inline]
 pub fn get_normalized_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     let mut value: f32 = 0.0f32;
@@ -14859,7 +14859,7 @@ pub fn get_normalized_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return math_helper::clamp(value, (-1.0f32), 1.0f32);
 }
 
-/// `Player.GetNPCSource_TileInteraction` (Player.cs:9932).
+/// `Player.GetNPCSource_TileInteraction` (Player.cs:9937).
 #[inline]
 pub fn get_npc_source_tile_interaction<'a>(
     g: &'a Gen,
@@ -14870,7 +14870,7 @@ pub fn get_npc_source_tile_interaction<'a>(
     return entity_source_tile_interaction::new(g, Entity::from(this.clone()), tile_coords_x, tile_coords_y);
 }
 
-/// `Player.GetOrDropItem` (Player.cs:7197).
+/// `Player.GetOrDropItem` (Player.cs:7202).
 #[inline]
 pub fn get_or_drop_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>, mut settings: get_item_settings::Struct) {
     let mut item2: Ref<item::Object> = player::get_item(g, this, item.clone(), settings.clone());
@@ -14889,7 +14889,14 @@ pub fn get_or_drop_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Re
     }
 }
 
-/// `Player.GetPanControlValues` (Player.cs:6268).
+/// `Player.GetOtherPlayersPickTile` (Player.cs:54488).
+#[inline]
+pub fn get_other_players_pick_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32, mut pick_damage: i32) {
+    let mut tile_id: i32 = hit_tile::hit_object(g, &this.hit_tile.get(), x, y, 1i32);
+    hit_tile::add_damage(g, &this.hit_tile.get(), tile_id, pick_damage, true);
+}
+
+/// `Player.GetPanControlValues` (Player.cs:6273).
 #[inline]
 pub fn get_pan_control_values<'a>(g: &'a Gen, this: &Ref<player::Object>, pan_factor: &mut f32, needs_mouse_right: &mut bool) {
     (*pan_factor) = (-1.0f32);
@@ -14909,7 +14916,7 @@ pub fn get_pan_control_values<'a>(g: &'a Gen, this: &Ref<player::Object>, pan_fa
     }
 }
 
-/// `Player.GetPickaxeDamage` (Player.cs:54636).
+/// `Player.GetPickaxeDamage` (Player.cs:54641).
 pub fn get_pickaxe_damage<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -15067,7 +15074,7 @@ pub fn get_pickaxe_damage<'a>(
     return num;
 }
 
-/// `Player.GetPlayerWithHighestLuck` (Player.cs:18327).
+/// `Player.GetPlayerWithHighestLuck` (Player.cs:18332).
 #[inline]
 pub fn get_player_with_highest_luck<'a>(g: &'a Gen) -> Ref<player::Object> {
     let mut player: Ref<player::Object> = Default::default();
@@ -15087,7 +15094,7 @@ pub fn get_player_with_highest_luck<'a>(g: &'a Gen) -> Ref<player::Object> {
     return player.clone();
 }
 
-/// `Player.GetPointOnSwungItemPath` (Player.cs:45204).
+/// `Player.GetPointOnSwungItemPath` (Player.cs:45209).
 #[inline]
 pub fn get_point_on_swung_item_path<'a>(
     g: &'a Gen,
@@ -15122,7 +15129,7 @@ pub fn get_point_on_swung_item_path<'a>(
     );
 }
 
-/// `Player.get_PortalPhysicsEnabled` (Player.cs:4018).
+/// `Player.get_PortalPhysicsEnabled` (Player.cs:4023).
 #[inline]
 pub fn get_portal_physics_enabled<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (this.portal_physics_time.get() > 0i32) {
@@ -15131,7 +15138,7 @@ pub fn get_portal_physics_enabled<'a>(g: &'a Gen, this: &Ref<player::Object>) ->
     return false;
 }
 
-/// `Player.GetPreferredGolfBallToUse` (Player.cs:50354).
+/// `Player.GetPreferredGolfBallToUse` (Player.cs:50359).
 pub fn get_preferred_golf_ball_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>, proj_type: &mut i32) {
     (*proj_type) = 721i32;
     let mut item: Ref<item::Object> = this.inventory.get().at((player::get_selected_item(g, this)) as usize).get();
@@ -15171,26 +15178,26 @@ pub fn get_preferred_golf_ball_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>
     }
 }
 
-/// `Player.GetProjectileSource_Accessory` (Player.cs:9912).
+/// `Player.GetProjectileSource_Accessory` (Player.cs:9917).
 #[inline]
 pub fn get_projectile_source_accessory<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_item_use::new(g, Entity::from(this.clone()), item.clone());
 }
 
-/// `Player.GetProjectileSource_Buff` (Player.cs:9856).
+/// `Player.GetProjectileSource_Buff` (Player.cs:9861).
 #[inline]
 pub fn get_projectile_source_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut buff_index: i32) -> Ref<i_entity_source::Object> {
     let mut buff_id: i32 = unsafe { this.buff_type.r() }.at((buff_index) as usize).get();
     return entity_source_buff::new(g, Entity::from(this.clone()), buff_id, buff_index);
 }
 
-/// `Player.GetProjectileSource_Item` (Player.cs:9862).
+/// `Player.GetProjectileSource_Item` (Player.cs:9867).
 #[inline]
 pub fn get_projectile_source_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> Ref<i_entity_source::Object> {
     return entity_source_item_use::new(g, Entity::from(this.clone()), item.clone());
 }
 
-/// `Player.GetProjectileSource_Item_WithPotentialAmmo` (Player.cs:9892).
+/// `Player.GetProjectileSource_Item_WithPotentialAmmo` (Player.cs:9897).
 #[inline]
 pub fn get_projectile_source_item_with_potential_ammo<'a>(
     g: &'a Gen,
@@ -15201,13 +15208,13 @@ pub fn get_projectile_source_item_with_potential_ammo<'a>(
     return entity_source_item_use_with_ammo::new(g, Entity::from(this.clone()), item.clone(), ammo_item_id);
 }
 
-/// `Player.GetProjectileSource_Misc` (Player.cs:9917).
+/// `Player.GetProjectileSource_Misc` (Player.cs:9922).
 #[inline]
 pub fn get_projectile_source_misc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut projectile_source_id: i32) -> Ref<i_entity_source::Object> {
     return entity_source_by_projectile_source_id::new(g, projectile_source_id);
 }
 
-/// `Player.GetProjectileSource_OnHit` (Player.cs:9902).
+/// `Player.GetProjectileSource_OnHit` (Player.cs:9907).
 #[inline]
 pub fn get_projectile_source_on_hit<'a>(
     g: &'a Gen,
@@ -15218,7 +15225,7 @@ pub fn get_projectile_source_on_hit<'a>(
     return entity_source_on_hit_by_projectile_source_id::new(g, Entity::from(this.clone()), victim.clone(), projectile_source_id);
 }
 
-/// `Player.GetProjectileSource_OnHurt` (Player.cs:9907).
+/// `Player.GetProjectileSource_OnHurt` (Player.cs:9912).
 #[inline]
 pub fn get_projectile_source_on_hurt<'a>(
     g: &'a Gen,
@@ -15229,13 +15236,13 @@ pub fn get_projectile_source_on_hurt<'a>(
     return entity_source_on_hit_by_projectile_source_id::new(g, attacker.clone(), Entity::from(this.clone()), projectile_source_id);
 }
 
-/// `Player.GetProjectileSource_SetBonus` (Player.cs:9897).
+/// `Player.GetProjectileSource_SetBonus` (Player.cs:9902).
 #[inline]
 pub fn get_projectile_source_set_bonus<'a>(g: &'a Gen, this: &Ref<player::Object>, mut projectile_source_id: i32) -> Ref<i_entity_source::Object> {
     return entity_source_by_projectile_source_id::new(g, projectile_source_id);
 }
 
-/// `Player.GetProjectileSource_TileInteraction` (Player.cs:9922).
+/// `Player.GetProjectileSource_TileInteraction` (Player.cs:9927).
 #[inline]
 pub fn get_projectile_source_tile_interaction<'a>(
     g: &'a Gen,
@@ -15246,13 +15253,13 @@ pub fn get_projectile_source_tile_interaction<'a>(
     return entity_source_tile_interaction::new(g, Entity::from(this.clone()), tile_coords_x, tile_coords_y);
 }
 
-/// `Player.getRect` (Player.cs:42525).
+/// `Player.getRect` (Player.cs:42530).
 #[inline]
 pub fn get_rect<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Rectangle {
     return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
 }
 
-/// `Player.get_ReportedCameraPosition` (Player.cs:3898).
+/// `Player.get_ReportedCameraPosition` (Player.cs:3903).
 #[inline]
 pub fn get_reported_camera_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     if !this.net_camera_target.get().is_some() {
@@ -15261,7 +15268,7 @@ pub fn get_reported_camera_position<'a>(g: &'a Gen, this: &Ref<player::Object>) 
     return this.net_camera_target.get().expect("InvalidOperationException");
 }
 
-/// `Player.GetRequiredDD2CrystalsToUse` (Player.cs:42796).
+/// `Player.GetRequiredDD2CrystalsToUse` (Player.cs:42801).
 #[inline]
 pub fn get_required_dd2_crystals_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> i32 {
     match item.type_.get() {
@@ -15283,7 +15290,7 @@ pub fn get_required_dd2_crystals_to_use<'a>(g: &'a Gen, this: &Ref<player::Objec
     }
 }
 
-/// `Player.GetRespawnTime` (Player.cs:39448).
+/// `Player.GetRespawnTime` (Player.cs:39453).
 pub fn get_respawn_time<'a>(g: &'a Gen, this: &Ref<player::Object>, mut pvp: bool) -> i32 {
     let mut num: i32 = 600i32;
     let mut flag: bool = false;
@@ -15315,19 +15322,19 @@ pub fn get_respawn_time<'a>(g: &'a Gen, this: &Ref<player::Object>, mut pvp: boo
     return num;
 }
 
-/// `Player.get_SceneMetrics` (Player.cs:4064).
+/// `Player.get_SceneMetrics` (Player.cs:4069).
 #[inline]
 pub fn get_scene_metrics<'a>(g: &'a Gen) -> Ref<scene_metrics::Object> {
     return main::get_player_scene_metrics2(g);
 }
 
-/// `Player.get_selectedItem` (Player.cs:3835).
+/// `Player.get_selectedItem` (Player.cs:3840).
 #[inline]
 pub fn get_selected_item<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
     return player_selected_item_state::get_selected2(g, &mut { this.selected_item_state.get() });
 }
 
-/// `Player.get_ShoppingZone_AnyBiome` (Player.cs:3809).
+/// `Player.get_ShoppingZone_AnyBiome` (Player.cs:3814).
 #[inline]
 pub fn get_shopping_zone_any_biome<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (((((((!player::get_zone_dungeon(g, this) && !player::get_zone_corrupt(g, this)) && !player::get_zone_crimson(g, this))
@@ -15342,13 +15349,13 @@ pub fn get_shopping_zone_any_biome<'a>(g: &'a Gen, this: &Ref<player::Object>) -
     return true;
 }
 
-/// `Player.get_ShoppingZone_BelowSurface` (Player.cs:3819).
+/// `Player.get_ShoppingZone_BelowSurface` (Player.cs:3824).
 #[inline]
 pub fn get_shopping_zone_below_surface<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return ((utils::to_tile_coordinates_vector2(g, player::entity_get_center(g, this)).y as f64) > g.main.world_surface.get());
 }
 
-/// `Player.get_ShoppingZone_Forest` (Player.cs:3823).
+/// `Player.get_ShoppingZone_Forest` (Player.cs:3828).
 #[inline]
 pub fn get_shopping_zone_forest<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (player::get_shopping_zone_any_biome(g, this) || player::get_shopping_zone_below_surface(g, this)) {
@@ -15357,7 +15364,7 @@ pub fn get_shopping_zone_forest<'a>(g: &'a Gen, this: &Ref<player::Object>) -> b
     return true;
 }
 
-/// `Player.get_ShouldFloatInWater` (Player.cs:3858).
+/// `Player.get_ShouldFloatInWater` (Player.cs:3863).
 #[inline]
 pub fn get_should_float_in_water<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (this.can_float_in_water.get() && !this.control_down.get()) {
@@ -15369,7 +15376,7 @@ pub fn get_should_float_in_water<'a>(g: &'a Gen, this: &Ref<player::Object>) -> 
     return false;
 }
 
-/// `Player.get_ShouldNotDraw` (Player.cs:3988).
+/// `Player.get_ShouldNotDraw` (Player.cs:3993).
 #[inline]
 pub fn get_should_not_draw<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (this.invis.get() && (this.item_animation.get() == 0i32)) {
@@ -15381,7 +15388,7 @@ pub fn get_should_not_draw<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return false;
 }
 
-/// `Player.get_SlimeDontHyperJump` (Player.cs:4110).
+/// `Player.get_SlimeDontHyperJump` (Player.cs:4115).
 #[inline]
 pub fn get_slime_dont_hyper_jump<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if ((mount::get_active2(g, &this.mount.get()) && mount::get_is_considered_a_slime_mount(g, &this.mount.get())) && ((this.wet_slime.get() as i32) > 0i32)) {
@@ -15390,13 +15397,13 @@ pub fn get_slime_dont_hyper_jump<'a>(g: &'a Gen, this: &Ref<player::Object>) -> 
     return false;
 }
 
-/// `Player.GetSlowMagicMultiplier` (Player.cs:47539).
+/// `Player.GetSlowMagicMultiplier` (Player.cs:47544).
 #[inline]
 pub fn get_slow_magic_multiplier<'a>(g: &'a Gen) -> f32 {
     return 2.5f32;
 }
 
-/// `Player.GetSlowMagicScalar` (Player.cs:47530).
+/// `Player.GetSlowMagicScalar` (Player.cs:47535).
 #[inline]
 pub fn get_slow_magic_scalar<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     if !this.slow_magic_use.get() {
@@ -15405,7 +15412,7 @@ pub fn get_slow_magic_scalar<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 
     return player::get_slow_magic_multiplier(g);
 }
 
-/// `Player.GetSlowMagicUseRate` (Player.cs:47520).
+/// `Player.GetSlowMagicUseRate` (Player.cs:47525).
 #[inline]
 pub fn get_slow_magic_use_rate<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     if !this.slow_magic_use.get() {
@@ -15415,7 +15422,7 @@ pub fn get_slow_magic_use_rate<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f3
     return (1.0f32 / slow_magic_multiplier);
 }
 
-/// `Player.GetSlowMagicUseTime` (Player.cs:47511).
+/// `Player.GetSlowMagicUseTime` (Player.cs:47516).
 #[inline]
 pub fn get_slow_magic_use_time<'a>(g: &'a Gen, this: &Ref<player::Object>, mut original_time: i32) -> i32 {
     if !this.slow_magic_use.get() {
@@ -15424,7 +15431,7 @@ pub fn get_slow_magic_use_time<'a>(g: &'a Gen, this: &Ref<player::Object>, mut o
     return i32_f64(((player::get_slow_magic_multiplier(g) * (original_time as f32)) as f64));
 }
 
-/// `Player.GetSmartPlatformSlope` (Player.cs:41173).
+/// `Player.GetSmartPlatformSlope` (Player.cs:41178).
 pub fn get_smart_platform_slope<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> i32 {
     let mut num: i32 = 0i32;
     let mut num2: i32 = 0i32;
@@ -15482,7 +15489,7 @@ pub fn get_smart_platform_slope<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> i32 {
     return result;
 }
 
-/// `Player.GetSparkleGuitarTarget` (Player.cs:47116).
+/// `Player.GetSparkleGuitarTarget` (Player.cs:47121).
 #[inline]
 pub fn get_sparkle_guitar_target<'a>(g: &'a Gen, this: &Ref<player::Object>, valid_targets: &mut List<Ref<npc::Object>>) -> bool {
     (*valid_targets) = List::<Ref<npc::Object>>::new();
@@ -15504,13 +15511,13 @@ pub fn get_sparkle_guitar_target<'a>(g: &'a Gen, this: &Ref<player::Object>, val
     return true;
 }
 
-/// `Player.get_specialistEffectiveDamage` (Player.cs:3970).
+/// `Player.get_specialistEffectiveDamage` (Player.cs:3975).
 #[inline]
 pub fn get_specialist_effective_damage<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return (this.ranged_damage.get() * this.rocket_damage.get());
 }
 
-/// `Player.get_SpectatingCameraPosition` (Player.cs:4068).
+/// `Player.get_SpectatingCameraPosition` (Player.cs:4073).
 #[inline]
 pub fn get_spectating_camera_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     if (this.spectating.get() < 0i32) {
@@ -15523,7 +15530,7 @@ pub fn get_spectating_camera_position<'a>(g: &'a Gen, this: &Ref<player::Object>
     );
 }
 
-/// `Player.GetTargetTileWithReverseGravity` (Player.cs:53049).
+/// `Player.GetTargetTileWithReverseGravity` (Player.cs:53054).
 #[inline]
 pub fn get_target_tile_with_reverse_gravity<'a>(g: &'a Gen, this: &Ref<player::Object>, screen_target_tile_x: &mut i32, screen_target_tile_y: &mut i32) {
     (*screen_target_tile_x) = (i32_f64((((g.main.mouse_x.get() as f32) + g.main.screen_position.get().x) as f64)) / 16i32);
@@ -15534,7 +15541,7 @@ pub fn get_target_tile_with_reverse_gravity<'a>(g: &'a Gen, this: &Ref<player::O
     }
 }
 
-/// `Player.GetTileCutIgnorance` (Player.cs:45089).
+/// `Player.GetTileCutIgnorance` (Player.cs:45094).
 #[inline]
 pub fn get_tile_cut_ignorance<'a>(g: &'a Gen, this: &Ref<player::Object>, mut allow_regrowth: bool, mut from_trap: bool) -> Arr<bool> {
     let mut result: Arr<bool> = g.tile_id_sets_tile_cut_ignore.none.get();
@@ -15547,19 +15554,19 @@ pub fn get_tile_cut_ignorance<'a>(g: &'a Gen, this: &Ref<player::Object>, mut al
     return result.clone();
 }
 
-/// `Player.get_TileReplacementEnabled` (Player.cs:3357).
+/// `Player.get_TileReplacementEnabled` (Player.cs:3362).
 #[inline]
 pub fn get_tile_replacement_enabled<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return (unsafe { this.builder_acc_status.r() }.at((10i32) as usize).get() == 0i32);
 }
 
-/// `Player.get_timerCritChargeFull` (Player.cs:3387).
+/// `Player.get_timerCritChargeFull` (Player.cs:3392).
 #[inline]
 pub fn get_timer_crit_charge_full<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return (this.acc_timer_crit_charge.get() >= 1000.0f32);
 }
 
-/// `Player.get_TryingToHoverDown` (Player.cs:3922).
+/// `Player.get_TryingToHoverDown` (Player.cs:3927).
 #[inline]
 pub fn get_trying_to_hover_down<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if !this.control_down.get() {
@@ -15568,7 +15575,7 @@ pub fn get_trying_to_hover_down<'a>(g: &'a Gen, this: &Ref<player::Object>) -> b
     return true;
 }
 
-/// `Player.get_TryingToHoverUp` (Player.cs:3910).
+/// `Player.get_TryingToHoverUp` (Player.cs:3915).
 #[inline]
 pub fn get_trying_to_hover_up<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if !this.control_up.get() {
@@ -15577,7 +15584,7 @@ pub fn get_trying_to_hover_up<'a>(g: &'a Gen, this: &Ref<player::Object>) -> boo
     return true;
 }
 
-/// `Player.get_UsingBiomeTorches` (Player.cs:3936).
+/// `Player.get_UsingBiomeTorches` (Player.cs:3941).
 #[inline]
 pub fn get_using_biome_torches<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if !this.unlocked_biome_torches.get() {
@@ -15586,7 +15593,7 @@ pub fn get_using_biome_torches<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bo
     return (unsafe { this.builder_acc_status.r() }.at((11i32) as usize).get() == 0i32);
 }
 
-/// `Player.get_UsingOrReusingItem` (Player.cs:4054).
+/// `Player.get_UsingOrReusingItem` (Player.cs:4059).
 #[inline]
 pub fn get_using_or_reusing_item<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (((this.item_animation.get() <= 0i32) && (this.reuse_delay.get() <= 0i32)) && !this.channel.get()) {
@@ -15595,7 +15602,7 @@ pub fn get_using_or_reusing_item<'a>(g: &'a Gen, this: &Ref<player::Object>) -> 
     return true;
 }
 
-/// `Player.get_UsingSuperCart` (Player.cs:3952).
+/// `Player.get_UsingSuperCart` (Player.cs:3957).
 #[inline]
 pub fn get_using_super_cart<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if !this.unlocked_super_cart.get() {
@@ -15604,7 +15611,7 @@ pub fn get_using_super_cart<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool 
     return this.enabled_super_cart.get();
 }
 
-/// `Player.GetWeaponCrit` (Player.cs:54100).
+/// `Player.GetWeaponCrit` (Player.cs:54105).
 #[inline]
 pub fn get_weapon_crit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> i32 {
     if s_item.melee.get() {
@@ -15619,7 +15626,7 @@ pub fn get_weapon_crit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: R
     return 0i32;
 }
 
-/// `Player.GetWeaponDamage` (Player.cs:54150).
+/// `Player.GetWeaponDamage` (Player.cs:54155).
 #[inline]
 pub fn get_weapon_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> i32 {
     let mut damage: i32 = s_item.damage.get();
@@ -15629,7 +15636,7 @@ pub fn get_weapon_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item:
     return i32_f64(((((damage as f32) * player::get_weapon_damage_multiplier(g, this, s_item.clone())) + 5e-06f32) as f64));
 }
 
-/// `Player.GetWeaponDamageMultiplier` (Player.cs:54117).
+/// `Player.GetWeaponDamageMultiplier` (Player.cs:54122).
 #[inline]
 pub fn get_weapon_damage_multiplier<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> f32 {
     if item.melee.get() {
@@ -15663,7 +15670,7 @@ pub fn get_weapon_damage_multiplier<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     return 1.0f32;
 }
 
-/// `Player.GetWeaponKnockback` (Player.cs:54075).
+/// `Player.GetWeaponKnockback` (Player.cs:54080).
 #[inline]
 pub fn get_weapon_knockback<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut knock_back: f32) -> f32 {
     if s_item.summon.get() {
@@ -15684,7 +15691,7 @@ pub fn get_weapon_knockback<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_it
     return knock_back;
 }
 
-/// `Player.GetWingStats` (Player.cs:14438).
+/// `Player.GetWingStats` (Player.cs:14443).
 #[inline]
 pub fn get_wing_stats<'a>(g: &'a Gen, this: &Ref<player::Object>, mut wing_id: i32) -> wing_stats::Struct {
     if ((wing_id <= 0i32) || (wing_id >= unsafe { g.armor_i_ds_wing_sets.stats.r() }.len())) {
@@ -15693,7 +15700,7 @@ pub fn get_wing_stats<'a>(g: &'a Gen, this: &Ref<player::Object>, mut wing_id: i
     return unsafe { g.armor_i_ds_wing_sets.stats.r() }.at((wing_id) as usize).get();
 }
 
-/// `Player.GetWingsFunctionalityForVisuals` (Player.cs:29715).
+/// `Player.GetWingsFunctionalityForVisuals` (Player.cs:29720).
 #[inline]
 pub fn get_wings_functionality_for_visuals<'a>(
     g: &'a Gen,
@@ -15712,7 +15719,7 @@ pub fn get_wings_functionality_for_visuals<'a>(
     (*can_boost) = ((wings_to_use == 44i32) || (wings_to_use == 45i32));
 }
 
-/// `Player.GetZenithTarget` (Player.cs:47135).
+/// `Player.GetZenithTarget` (Player.cs:47140).
 #[inline]
 pub fn get_zenith_target<'a>(g: &'a Gen, this: &Ref<player::Object>, mut search_center: Vector2, mut max_distance: f32, npc_target_index: &mut i32) -> bool {
     (*npc_target_index) = 0i32;
@@ -15739,169 +15746,169 @@ pub fn get_zenith_target<'a>(g: &'a Gen, this: &Ref<player::Object>, mut search_
     return true;
 }
 
-/// `Player.get_ZoneBeach` (Player.cs:3665).
+/// `Player.get_ZoneBeach` (Player.cs:3670).
 #[inline]
 pub fn get_zone_beach<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone3.get() }, 5i32);
 }
 
-/// `Player.get_ZoneCorrupt` (Player.cs:3425).
+/// `Player.get_ZoneCorrupt` (Player.cs:3430).
 #[inline]
 pub fn get_zone_corrupt<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone1.get() }, 1i32);
 }
 
-/// `Player.get_ZoneCrimson` (Player.cs:3485).
+/// `Player.get_ZoneCrimson` (Player.cs:3490).
 #[inline]
 pub fn get_zone_crimson<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone1.get() }, 6i32);
 }
 
-/// `Player.get_ZoneDesert` (Player.cs:3569).
+/// `Player.get_ZoneDesert` (Player.cs:3574).
 #[inline]
 pub fn get_zone_desert<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone2.get() }, 5i32);
 }
 
-/// `Player.get_ZoneDungeon` (Player.cs:3413).
+/// `Player.get_ZoneDungeon` (Player.cs:3418).
 #[inline]
 pub fn get_zone_dungeon<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone1.get() }, 0i32);
 }
 
-/// `Player.get_ZoneGlowshroom` (Player.cs:3581).
+/// `Player.get_ZoneGlowshroom` (Player.cs:3586).
 #[inline]
 pub fn get_zone_glowshroom<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone2.get() }, 6i32);
 }
 
-/// `Player.get_ZoneGraveyard` (Player.cs:3773).
+/// `Player.get_ZoneGraveyard` (Player.cs:3778).
 #[inline]
 pub fn get_zone_graveyard<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone4.get() }, 6i32);
 }
 
-/// `Player.get_ZoneHallow` (Player.cs:3437).
+/// `Player.get_ZoneHallow` (Player.cs:3442).
 #[inline]
 pub fn get_zone_hallow<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone1.get() }, 2i32);
 }
 
-/// `Player.get_ZoneJungle` (Player.cs:3461).
+/// `Player.get_ZoneJungle` (Player.cs:3466).
 #[inline]
 pub fn get_zone_jungle<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone1.get() }, 4i32);
 }
 
-/// `Player.get_ZoneLihzhardTemple` (Player.cs:3761).
+/// `Player.get_ZoneLihzhardTemple` (Player.cs:3766).
 #[inline]
 pub fn get_zone_lihzhard_temple<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone4.get() }, 5i32);
 }
 
-/// `Player.get_ZoneMeteor` (Player.cs:3449).
+/// `Player.get_ZoneMeteor` (Player.cs:3454).
 #[inline]
 pub fn get_zone_meteor<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone1.get() }, 3i32);
 }
 
-/// `Player.get_ZoneOldOneArmy` (Player.cs:3701).
+/// `Player.get_ZoneOldOneArmy` (Player.cs:3706).
 #[inline]
 pub fn get_zone_old_one_army<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone4.get() }, 0i32);
 }
 
-/// `Player.get_ZoneOverworldHeight` (Player.cs:3617).
+/// `Player.get_ZoneOverworldHeight` (Player.cs:3622).
 #[inline]
 pub fn get_zone_overworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone3.get() }, 1i32);
 }
 
-/// `Player.get_ZonePeaceCandle` (Player.cs:3509).
+/// `Player.get_ZonePeaceCandle` (Player.cs:3514).
 #[inline]
 pub fn get_zone_peace_candle<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone2.get() }, 0i32);
 }
 
-/// `Player.get_ZoneRain` (Player.cs:3677).
+/// `Player.get_ZoneRain` (Player.cs:3682).
 #[inline]
 pub fn get_zone_rain<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone3.get() }, 6i32);
 }
 
-/// `Player.get_ZoneSandstorm` (Player.cs:3689).
+/// `Player.get_ZoneSandstorm` (Player.cs:3694).
 #[inline]
 pub fn get_zone_sandstorm<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone3.get() }, 7i32);
 }
 
-/// `Player.get_ZoneShadowCandle` (Player.cs:3785).
+/// `Player.get_ZoneShadowCandle` (Player.cs:3790).
 #[inline]
 pub fn get_zone_shadow_candle<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone4.get() }, 7i32);
 }
 
-/// `Player.get_ZoneShimmer` (Player.cs:3797).
+/// `Player.get_ZoneShimmer` (Player.cs:3802).
 #[inline]
 pub fn get_zone_shimmer<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone5.get() }, 0i32);
 }
 
-/// `Player.get_ZoneSkyHeight` (Player.cs:3605).
+/// `Player.get_ZoneSkyHeight` (Player.cs:3610).
 #[inline]
 pub fn get_zone_sky_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone3.get() }, 0i32);
 }
 
-/// `Player.get_ZoneSnow` (Player.cs:3473).
+/// `Player.get_ZoneSnow` (Player.cs:3478).
 #[inline]
 pub fn get_zone_snow<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone1.get() }, 5i32);
 }
 
-/// `Player.get_ZoneTowerNebula` (Player.cs:3545).
+/// `Player.get_ZoneTowerNebula` (Player.cs:3550).
 #[inline]
 pub fn get_zone_tower_nebula<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone2.get() }, 3i32);
 }
 
-/// `Player.get_ZoneTowerSolar` (Player.cs:3521).
+/// `Player.get_ZoneTowerSolar` (Player.cs:3526).
 #[inline]
 pub fn get_zone_tower_solar<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone2.get() }, 1i32);
 }
 
-/// `Player.get_ZoneTowerStardust` (Player.cs:3557).
+/// `Player.get_ZoneTowerStardust` (Player.cs:3562).
 #[inline]
 pub fn get_zone_tower_stardust<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone2.get() }, 4i32);
 }
 
-/// `Player.get_ZoneTowerVortex` (Player.cs:3533).
+/// `Player.get_ZoneTowerVortex` (Player.cs:3538).
 #[inline]
 pub fn get_zone_tower_vortex<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone2.get() }, 2i32);
 }
 
-/// `Player.get_ZoneUndergroundDesert` (Player.cs:3593).
+/// `Player.get_ZoneUndergroundDesert` (Player.cs:3598).
 #[inline]
 pub fn get_zone_underground_desert<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone2.get() }, 7i32);
 }
 
-/// `Player.get_ZoneUnderworldHeight` (Player.cs:3653).
+/// `Player.get_ZoneUnderworldHeight` (Player.cs:3658).
 #[inline]
 pub fn get_zone_underworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone3.get() }, 4i32);
 }
 
-/// `Player.get_ZoneWaterCandle` (Player.cs:3497).
+/// `Player.get_ZoneWaterCandle` (Player.cs:3502).
 #[inline]
 pub fn get_zone_water_candle<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone1.get() }, 7i32);
 }
 
-/// `Player.Ghost` (Player.cs:6714).
+/// `Player.Ghost` (Player.cs:6719).
 pub fn ghost<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.spectating.set((-1i32));
     this.immune.set(false);
@@ -16148,7 +16155,7 @@ pub fn ghost<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::update_net_offset(g, this, true, true);
 }
 
-/// `Player.GiveImmuneTimeForCollisionAttack` (Player.cs:20652).
+/// `Player.GiveImmuneTimeForCollisionAttack` (Player.cs:20657).
 #[inline]
 pub fn give_immune_time_for_collision_attack<'a>(g: &'a Gen, this: &Ref<player::Object>, mut time: i32) {
     if (this.time_since_last_immune_get.get() <= 20i32) {
@@ -16164,7 +16171,7 @@ pub fn give_immune_time_for_collision_attack<'a>(g: &'a Gen, this: &Ref<player::
     }
 }
 
-/// `Player.GrabItems` (Player.cs:35248).
+/// `Player.GrabItems` (Player.cs:35253).
 pub fn grab_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     {
         let mut j: i32 = 0i32;
@@ -16245,7 +16252,7 @@ pub fn grab_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     }
 }
 
-/// `Player.GrantArmorBenefits` (Player.cs:13201).
+/// `Player.GrantArmorBenefits` (Player.cs:13206).
 pub fn grant_armor_benefits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut armor_piece: Ref<item::Object>) {
     let mut type_: i32 = armor_piece.type_.get();
     player::refresh_info_accs_from_item_type(g, this, type_);
@@ -16974,7 +16981,7 @@ pub fn grant_armor_benefits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut armo
     }
 }
 
-/// `Player.GrantPrefixBenefits` (Player.cs:14052).
+/// `Player.GrantPrefixBenefits` (Player.cs:14057).
 pub fn grant_prefix_benefits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) {
     if ((item.prefix.get() as i32) == 62i32) {
         this.stat_defense.set(this.stat_defense.get() + 1);
@@ -17051,7 +17058,7 @@ pub fn grant_prefix_benefits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
     }
 }
 
-/// `Player.GrappleMovement` (Player.cs:22793).
+/// `Player.GrappleMovement` (Player.cs:22798).
 pub fn grapple_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (unsafe { this.grappling.r() }.at((0i32) as usize).get() < 0i32) {
         return;
@@ -17213,7 +17220,7 @@ pub fn grapple_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.HandleBeingInChestRange` (Player.cs:31314).
+/// `Player.HandleBeingInChestRange` (Player.cs:31319).
 pub fn handle_being_in_chest_range<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.chest.get() != (-1i32)) {
         if (this.chest.get() != (-2i32)) {
@@ -17309,7 +17316,7 @@ pub fn handle_being_in_chest_range<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.HandleHotbarControls` (Player.cs:32072).
+/// `Player.HandleHotbarControls` (Player.cs:32077).
 pub fn handle_hotbar_controls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = 0i32;
     let mut num2: i32 = (utils::to_int(g, triggers_set::get_hotbar_plus(g, &g.player_input.triggers.get().current.get()))
@@ -17349,7 +17356,7 @@ pub fn handle_hotbar_controls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.HandleSpectatingControls` (Player.cs:17196).
+/// `Player.HandleSpectatingControls` (Player.cs:17201).
 pub fn handle_spectating_controls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((((((((((((((((((((((((triggers_set::get_jump(g, &g.player_input.triggers.get().just_released.get()) || this.control_inv.get())
         || this.control_throw.get())
@@ -17422,7 +17429,7 @@ pub fn handle_spectating_controls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.HardcoreDeathPenalty` (Player.cs:39161).
+/// `Player.HardcoreDeathPenalty` (Player.cs:39166).
 #[inline]
 pub fn hardcore_death_penalty<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if main::get_survive_hardcore_death(g) {
@@ -17435,7 +17442,7 @@ pub fn hardcore_death_penalty<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::kill_me_for_good(g, this);
 }
 
-/// `Player.HarpyCharmEffect` (Player.cs:28675).
+/// `Player.HarpyCharmEffect` (Player.cs:28680).
 pub fn harpy_charm_effect<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (!this.acc_harpy_charm.get() || (this.acc_harpy_charm_cooldown.get() > 0i32)) {
         return;
@@ -17489,7 +17496,7 @@ pub fn harpy_charm_effect<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.HasAmmo` (Player.cs:54160).
+/// `Player.HasAmmo` (Player.cs:54165).
 #[inline]
 pub fn has_ammo<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut can_use: bool) -> bool {
     if (s_item.use_ammo.get() > 0i32) {
@@ -17510,7 +17517,7 @@ pub fn has_ammo<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item
     return can_use;
 }
 
-/// `Player.HasEnoughPickPowerToHurtTile` (Player.cs:54619).
+/// `Player.HasEnoughPickPowerToHurtTile` (Player.cs:54624).
 #[inline]
 pub fn has_enough_pick_power_to_hurt_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) -> bool {
     let mut best_pickaxe: Ref<item::Object> = player::get_best_pickaxe(g, this);
@@ -17526,7 +17533,7 @@ pub fn has_enough_pick_power_to_hurt_tile<'a>(g: &'a Gen, this: &Ref<player::Obj
     return true;
 }
 
-/// `Player.HasItem` (Player.cs:56685).
+/// `Player.HasItem` (Player.cs:56690).
 #[inline]
 pub fn has_item_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) -> bool {
     {
@@ -17543,7 +17550,7 @@ pub fn has_item_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) 
     return false;
 }
 
-/// `Player.HasItem` (Player.cs:56697).
+/// `Player.HasItem` (Player.cs:56702).
 #[inline]
 pub fn has_item_i32_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut collection: Arr<Ref<item::Object>>) -> bool {
     {
@@ -17558,7 +17565,7 @@ pub fn has_item_i32_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_:
     return false;
 }
 
-/// `Player.HasItemInAnyInventory` (Player.cs:56722).
+/// `Player.HasItemInAnyInventory` (Player.cs:56727).
 pub fn has_item_in_any_inventory<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) -> bool {
     if player::has_item_i32_items(g, this, type_, this.inventory.get()) {
         return true;
@@ -17590,7 +17597,7 @@ pub fn has_item_in_any_inventory<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     return false;
 }
 
-/// `Player.HasItemInInventoryOrOpenVoidBag` (Player.cs:56709).
+/// `Player.HasItemInInventoryOrOpenVoidBag` (Player.cs:56714).
 #[inline]
 pub fn has_item_in_inventory_or_open_void_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) -> bool {
     if !player::has_item_i32(g, this, type_) {
@@ -17602,7 +17609,7 @@ pub fn has_item_in_inventory_or_open_void_bag<'a>(g: &'a Gen, this: &Ref<player:
     return true;
 }
 
-/// `Player.HasLockedInventory` (Player.cs:23271).
+/// `Player.HasLockedInventory` (Player.cs:23276).
 #[inline]
 pub fn has_locked_inventory<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if !player::is_stacking_items(g, this) {
@@ -17611,13 +17618,13 @@ pub fn has_locked_inventory<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool 
     return true;
 }
 
-/// `Player.HasNPCBannerBuff` (Player.cs:44635).
+/// `Player.HasNPCBannerBuff` (Player.cs:44640).
 #[inline]
 pub fn has_npc_banner_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut banner_type: i32) -> bool {
     return unsafe { player::get_scene_metrics(g).npc_banner_buff.r() }.at((banner_type) as usize).get();
 }
 
-/// `Player.HasUnityPotion` (Player.cs:42710).
+/// `Player.HasUnityPotion` (Player.cs:42715).
 #[inline]
 pub fn has_unity_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     {
@@ -17647,7 +17654,7 @@ pub fn has_unity_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return false;
 }
 
-/// `Player.Heal` (Player.cs:35460).
+/// `Player.Heal` (Player.cs:35465).
 #[inline]
 pub fn heal<'a>(g: &'a Gen, this: &Ref<player::Object>, mut amount: i32) {
     this.stat_life.set((this.stat_life.get() + amount));
@@ -17659,7 +17666,7 @@ pub fn heal<'a>(g: &'a Gen, this: &Ref<player::Object>, mut amount: i32) {
     }
 }
 
-/// `Player.HealEffect` (Player.cs:4508).
+/// `Player.HealEffect` (Player.cs:4513).
 #[inline]
 pub fn heal_effect<'a>(g: &'a Gen, this: &Ref<player::Object>, mut heal_amount: i32, mut broadcast: bool) {
     crate::effects::combat_text(
@@ -17671,11 +17678,11 @@ pub fn heal_effect<'a>(g: &'a Gen, this: &Ref<player::Object>, mut heal_amount: 
         false,
     );
     if ((broadcast && (g.main.net_mode.get() == 1i32)) && (this.who_am_i.get() == g.main.my_player.get())) {
-        crate::sync::send_data(g, 35i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (heal_amount as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 35i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (heal_amount as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.HeroicisWingDust` (Player.cs:30908).
+/// `Player.HeroicisWingDust` (Player.cs:30913).
 pub fn heroicis_wing_dust<'a>(g: &'a Gen, this: &Ref<player::Object>, mut no_dust_light: bool, mut just_switched: bool) {
     if ((g.main.net_mode.get() == 2i32) || (this.wing_frame.get() == 0i32)) {
         return;
@@ -17818,7 +17825,7 @@ pub fn heroicis_wing_dust<'a>(g: &'a Gen, this: &Ref<player::Object>, mut no_dus
     }
 }
 
-/// `Player.HorizontalMovement` (Player.cs:19897).
+/// `Player.HorizontalMovement` (Player.cs:19902).
 pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.chilled.get() && this.old_style_parkour.get()) {
         this.acc_run_speed.set(this.max_run_speed.get());
@@ -18493,7 +18500,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.HorsemansBlade_SpawnPumpkin` (Player.cs:42530).
+/// `Player.HorsemansBlade_SpawnPumpkin` (Player.cs:42535).
 #[inline]
 pub fn horsemans_blade_spawn_pumpkin<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc_index: i32, mut dmg: i32, mut kb: f32) {
     let mut center: Vector2 = npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((npc_index) as usize).get());
@@ -18530,7 +18537,7 @@ pub fn horsemans_blade_spawn_pumpkin<'a>(g: &'a Gen, this: &Ref<player::Object>,
     );
 }
 
-/// `Player.Hurt` (Player.cs:38556).
+/// `Player.Hurt` (Player.cs:38561).
 pub fn hurt<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -18771,24 +18778,10 @@ pub fn hurt<'a>(
     }
     if (((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) && !quiet) {
         if ((!this.no_knockback.get() && (hit_direction != 0i32)) && (!mount::get_active2(g, &this.mount.get()) || !mount::get_cart(g, &this.mount.get()))) {
-            crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
-        crate::sync::send_data(g, 16i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        {
-            let n6_: i32 = this.who_am_i.get();
-            let n7_: i32 = damage;
-            let n8_: i32 = hit_direction;
-            let n9_: bool = crit;
-            let n10_: bool = pvp;
-            let n11_: i32 = cooldown_counter;
-            let n12_: i32 = (-1i32);
-            let n13_: i32 = (-1i32);
-            crate::given::note(
-                g,
-                "NetMessage.SendPlayerHurt",
-                &[n6_ as f64, n7_ as f64, n8_ as f64, n9_ as u8 as f64, n10_ as u8 as f64, n11_ as f64, n12_ as f64, n13_ as f64],
-            );
-        };
+        net_message::send_data(g, 16i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_player_hurt(g, this.who_am_i.get(), damage_source.clone(), damage, hit_direction, crit, pvp, cooldown_counter, (-1i32), (-1i32));
     }
     if (num2 < 1.0f64) {
         num2 = 1.0f64;
@@ -18836,9 +18829,9 @@ pub fn hurt<'a>(
             {
                 let mut n: i32 = 0i32;
                 while (n < g.main.max_np_cs.get()) {
-                    'c14: {
+                    'c6: {
                         if (!unsafe { g.main.npc.r() }.at((n) as usize).get().active.get() || unsafe { g.main.npc.r() }.at((n) as usize).get().friendly.get()) {
-                            break 'c14;
+                            break 'c6;
                         }
                         let mut num11: i32 = 300i32;
                         num11 = (num11 + (i32_f64(num2) * 2i32));
@@ -19106,7 +19099,7 @@ pub fn hurt<'a>(
     return num2;
 }
 
-/// `Player.HurtLifeRegen` (Player.cs:19507).
+/// `Player.HurtLifeRegen` (Player.cs:19512).
 #[inline]
 pub fn hurt_life_regen<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dmg: i32) {
     player_damage_tracker::add_damage(g, &this.damage_tracker.get(), g.player.debuffs_damage_tracker_source.get(), dmg);
@@ -19122,7 +19115,7 @@ pub fn hurt_life_regen<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dmg: i32)
     player::set_or_request_spectating(g, this, (-1i32));
 }
 
-/// `Player.InOpposingTeam` (Player.cs:4490).
+/// `Player.InOpposingTeam` (Player.cs:4495).
 #[inline]
 pub fn in_opposing_team<'a>(g: &'a Gen, this: &Ref<player::Object>, mut other_player: Ref<player::Object>) -> bool {
     if (this.hostile.get() && other_player.hostile.get()) {
@@ -19134,7 +19127,7 @@ pub fn in_opposing_team<'a>(g: &'a Gen, this: &Ref<player::Object>, mut other_pl
     return false;
 }
 
-/// `Player.InTileEntityInteractionRange` (Player.cs:32321).
+/// `Player.InTileEntityInteractionRange` (Player.cs:32326).
 #[inline]
 pub fn in_tile_entity_interaction_range<'a>(
     g: &'a Gen,
@@ -19153,7 +19146,7 @@ pub fn in_tile_entity_interaction_range<'a>(
     return player::is_in_tile_interaction_range(g, this, interact_x, interact_y, settings, 0i32);
 }
 
-/// `Player.InterruptItemUsageIfOverTile` (Player.cs:4526).
+/// `Player.InterruptItemUsageIfOverTile` (Player.cs:4531).
 #[inline]
 pub fn interrupt_item_usage_if_over_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut tile_type_to_be_over: i32) {
     let mut tile: TileRef<'a> = g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get());
@@ -19162,7 +19155,7 @@ pub fn interrupt_item_usage_if_over_tile<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.IsAHammerTarget` (Player.cs:46009).
+/// `Player.IsAHammerTarget` (Player.cs:46014).
 #[inline]
 pub fn is_a_hammer_target<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target_tile: TileRef<'a>) -> bool {
     if !unsafe { g.main.tile_hammer.r() }.at((target_tile.type_.get() as i32) as usize).get() {
@@ -19171,13 +19164,13 @@ pub fn is_a_hammer_target<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target
     return true;
 }
 
-/// `Player.IsBlacklistedForGrappling` (Player.cs:6200).
+/// `Player.IsBlacklistedForGrappling` (Player.cs:6205).
 #[inline]
 pub fn is_blacklisted_for_grappling<'a>(g: &'a Gen, this: &Ref<player::Object>, mut p: Point) -> bool {
     return this.black_listed_tile_coords_for_grappling.get().contains(&p);
 }
 
-/// `Player.IsBottomOfTreeTrunkNoRoots` (Player.cs:46258).
+/// `Player.IsBottomOfTreeTrunkNoRoots` (Player.cs:46263).
 #[inline]
 pub fn is_bottom_of_tree_trunk_no_roots<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) -> bool {
     let mut tile: TileRef<'a> = g.grid.at(x, y);
@@ -19198,7 +19191,7 @@ pub fn is_bottom_of_tree_trunk_no_roots<'a>(g: &'a Gen, this: &Ref<player::Objec
     return true;
 }
 
-/// `Player.IsHoveringOverABottomSideOfABed` (Player.cs:33656).
+/// `Player.IsHoveringOverABottomSideOfABed` (Player.cs:33661).
 #[inline]
 pub fn is_hovering_over_a_bottom_side_of_a_bed<'a>(g: &'a Gen, mut my_x: i32, mut my_y: i32) -> bool {
     let mut frame_x: i16 = g.grid.at(my_x, my_y).frame_x.get();
@@ -19210,7 +19203,7 @@ pub fn is_hovering_over_a_bottom_side_of_a_bed<'a>(g: &'a Gen, mut my_x: i32, mu
     return flag2;
 }
 
-/// `Player.IsInInteractionRangeToMultiTileHitbox` (Player.cs:31398).
+/// `Player.IsInInteractionRangeToMultiTileHitbox` (Player.cs:31403).
 #[inline]
 pub fn is_in_interaction_range_to_multi_tile_hitbox<'a>(g: &'a Gen, this: &Ref<player::Object>, mut chest_point_x: i32, mut chest_point_y: i32) -> bool {
     let mut r: Rectangle = Rectangle::empty();
@@ -19234,7 +19227,7 @@ pub fn is_in_interaction_range_to_multi_tile_hitbox<'a>(g: &'a Gen, this: &Ref<p
     return player::is_in_tile_interaction_range(g, this, chest_point_x, chest_point_y, g.tile_reach_check_settings.simple.get(), 0i32);
 }
 
-/// `Player.IsInTileInteractionRange` (Player.cs:32331).
+/// `Player.IsInTileInteractionRange` (Player.cs:32336).
 #[inline]
 pub fn is_in_tile_interaction_range<'a>(
     g: &'a Gen,
@@ -19261,7 +19254,7 @@ pub fn is_in_tile_interaction_range<'a>(
     return collision::in_tile_bounds(g, target_x, target_y, lx, ly, hx, hy);
 }
 
-/// `Player.IsItemSlotUnlockedAndUsable` (Player.cs:12668).
+/// `Player.IsItemSlotUnlockedAndUsable` (Player.cs:12673).
 #[inline]
 pub fn is_item_slot_unlocked_and_usable<'a>(g: &'a Gen, this: &Ref<player::Object>, mut slot: i32) -> bool {
     match slot {
@@ -19286,7 +19279,7 @@ pub fn is_item_slot_unlocked_and_usable<'a>(g: &'a Gen, this: &Ref<player::Objec
     }
 }
 
-/// `Player.isNearFairy` (Player.cs:54585).
+/// `Player.isNearFairy` (Player.cs:54590).
 #[inline]
 pub fn is_near_fairy<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if ((unsafe { g.npc.npcs_found_for_check_active.r() }.at((583i32) as usize).get()
@@ -19314,7 +19307,7 @@ pub fn is_near_fairy<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return false;
 }
 
-/// `Player.isNearNPC` (Player.cs:54600).
+/// `Player.isNearNPC` (Player.cs:54605).
 #[inline]
 pub fn is_near_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut range: f32) -> bool {
     if (range == (-1.0f32)) {
@@ -19339,7 +19332,7 @@ pub fn is_near_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, m
     return false;
 }
 
-/// `Player.IsProjectileInteractableAndInInteractionRange` (Player.cs:23336).
+/// `Player.IsProjectileInteractableAndInInteractionRange` (Player.cs:23341).
 #[inline]
 pub fn is_projectile_interactable_and_in_interaction_range<'a>(
     g: &'a Gen,
@@ -19360,7 +19353,7 @@ pub fn is_projectile_interactable_and_in_interaction_range<'a>(
     return true;
 }
 
-/// `Player.IsStackingItems` (Player.cs:23285).
+/// `Player.IsStackingItems` (Player.cs:23290).
 #[inline]
 pub fn is_stacking_items<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     {
@@ -19383,7 +19376,7 @@ pub fn is_stacking_items<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return false;
 }
 
-/// `Player.IsTargetTileInItemRange` (Player.cs:46789).
+/// `Player.IsTargetTileInItemRange` (Player.cs:46794).
 #[inline]
 pub fn is_target_tile_in_item_range<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> bool {
     return player::is_in_tile_interaction_range(
@@ -19396,7 +19389,7 @@ pub fn is_target_tile_in_item_range<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     );
 }
 
-/// `Player.IsThisCenx` (Player.cs:18293).
+/// `Player.IsThisCenx` (Player.cs:18298).
 #[inline]
 pub fn is_this_cenx<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if ((((crate::given::to_lower(&this.name.get()) == Str::new("cenx")) || (crate::given::to_lower(&this.name.get()) == Str::new("cblox")))
@@ -19408,7 +19401,7 @@ pub fn is_this_cenx<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return false;
 }
 
-/// `Player.IsTilePoundable` (Player.cs:46018).
+/// `Player.IsTilePoundable` (Player.cs:46023).
 #[inline]
 pub fn is_tile_poundable<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target_tile: TileRef<'a>) -> bool {
     if unsafe { g.main.tile_hammer.r() }.at((target_tile.type_.get() as i32) as usize).get() {
@@ -19425,7 +19418,7 @@ pub fn is_tile_poundable<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target_
     return true;
 }
 
-/// `Player.IsTileTypeInInteractionRange` (Player.cs:36050).
+/// `Player.IsTileTypeInInteractionRange` (Player.cs:36055).
 pub fn is_tile_type_in_interaction_range<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -19470,7 +19463,7 @@ pub fn is_tile_type_in_interaction_range<'a>(
     return false;
 }
 
-/// `Player.IsWithinSnappngRangeToTile` (Player.cs:17479).
+/// `Player.IsWithinSnappngRangeToTile` (Player.cs:17484).
 #[inline]
 pub fn is_within_snappng_range_to_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32, mut distance_in_pixels: i32) -> bool {
     if (Vector2::op_subtraction(
@@ -19485,7 +19478,7 @@ pub fn is_within_snappng_range_to_tile<'a>(g: &'a Gen, this: &Ref<player::Object
     return false;
 }
 
-/// `Player.ItemCheck` (Player.cs:43007).
+/// `Player.ItemCheck` (Player.cs:43012).
 pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.pending_item_reuse.set(false);
     if player::get_c_ced(g, this) {
@@ -19655,7 +19648,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         if (this.who_am_i.get() == g.main.my_player.get()) {
             if (flag2 != this.last_item_use_attempt_success.get()) {
                 this.last_item_use_attempt_success.set(flag2);
-                crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         } else {
             flag2 = (flag2 & this.last_item_use_attempt_success.get());
@@ -19756,7 +19749,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 player::apply_item_time_item(g, this, item.clone());
                 if (this.who_am_i.get() == g.main.my_player.get()) {
                     this.hair_dye.set((item.hair_dye.get() as u8));
-                    crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             if ((item.heal_life.get() > 0i32) || (item.heal_mana.get() > 0i32)) {
@@ -19982,7 +19975,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 if (g.main.net_mode.get() == 0i32) {
                     player::magic_conch(g, this);
                 } else if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
-                    crate::sync::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 1i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 1i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
@@ -20044,7 +20037,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 if (g.main.net_mode.get() == 0i32) {
                     player::demon_conch(g, this);
                 } else if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
-                    crate::sync::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 2i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 2i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
@@ -20084,7 +20077,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 if (g.main.net_mode.get() == 0i32) {
                     player::shellphone_spawn(g, this);
                 } else if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
-                    crate::sync::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 3i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 3i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
@@ -20300,7 +20293,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 if (g.main.net_mode.get() == 0i32) {
                     player::teleportation_potion(g, this);
                 } else if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
-                    crate::sync::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
                 if (item.stack.get() > 0i32) {
                     item.stack.set(item.stack.get() - 1);
@@ -20323,7 +20316,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         _ => {}
                     }
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 if (item.stack.get() > 0i32) {
@@ -20446,7 +20439,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ItemCheck_ActuallyPayMana` (Player.cs:53364).
+/// `Player.ItemCheck_ActuallyPayMana` (Player.cs:53369).
 #[inline]
 pub fn item_check_actually_pay_mana<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> bool {
     if (s_item.mana.get() == 0i32) {
@@ -20466,7 +20459,7 @@ pub fn item_check_actually_pay_mana<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     return true;
 }
 
-/// `Player.ItemCheck_ApplyHoldStyle` (Player.cs:50931).
+/// `Player.ItemCheck_ApplyHoldStyle` (Player.cs:50936).
 pub fn item_check_apply_hold_style<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -21067,7 +21060,7 @@ pub fn item_check_apply_hold_style<'a>(
     }
 }
 
-/// `Player.ItemCheck_ApplyManaRegenDelay` (Player.cs:51286).
+/// `Player.ItemCheck_ApplyManaRegenDelay` (Player.cs:51291).
 #[inline]
 pub fn item_check_apply_mana_regen_delay<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (!this.space_gun.get()
@@ -21077,7 +21070,7 @@ pub fn item_check_apply_mana_regen_delay<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.ItemCheck_ApplyPetBuffs` (Player.cs:53820).
+/// `Player.ItemCheck_ApplyPetBuffs` (Player.cs:53825).
 pub fn item_check_apply_pet_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((this.who_am_i.get() == g.main.my_player.get()) && (s_item.type_.get() == 603i32)) && g.main.running_collectors_edition.get()) {
         player::add_buff(g, this, s_item.buff_type.get(), 3600i32, false);
@@ -21225,7 +21218,7 @@ pub fn item_check_apply_pet_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     }
 }
 
-/// `Player.ItemCheck_ApplyUseStyle` (Player.cs:51378).
+/// `Player.ItemCheck_ApplyUseStyle` (Player.cs:51383).
 pub fn item_check_apply_use_style<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -22296,7 +22289,7 @@ pub fn item_check_apply_use_style<'a>(
     }
 }
 
-/// `Player.ItemCheck_AutoReuseLogic` (Player.cs:53605).
+/// `Player.ItemCheck_AutoReuseLogic` (Player.cs:53610).
 #[inline]
 pub fn item_check_auto_reuse_logic<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (item::get_is_air(g, &s_item)
@@ -22325,13 +22318,13 @@ pub fn item_check_auto_reuse_logic<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     player::try_allowing_item_reuse(g, this, s_item.clone());
 }
 
-/// `Player.ItemCheck_CanUse` (Player.cs:52741).
+/// `Player.ItemCheck_CanUse` (Player.cs:52746).
 #[inline]
 pub fn item_check_can_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut ignore_cursed: bool) -> bool {
     return player::item_check_check_can_use_inner(g, this, s_item.clone(), ignore_cursed);
 }
 
-/// `Player.ItemCheck_CatchCritters` (Player.cs:45169).
+/// `Player.ItemCheck_CatchCritters` (Player.cs:45174).
 pub fn item_check_catch_critters<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut item_rectangle: Rectangle) {
     let mut flag: bool = ((s_item.type_.get() == 3183i32) || (s_item.type_.get() == 4821i32));
     {
@@ -22392,7 +22385,7 @@ pub fn item_check_catch_critters<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     }
 }
 
-/// `Player.ItemCheck_CheckCanUse_CanPayMana` (Player.cs:53350).
+/// `Player.ItemCheck_CheckCanUse_CanPayMana` (Player.cs:53355).
 #[inline]
 pub fn item_check_check_can_use_can_pay_mana<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut can_use: bool) -> bool {
     let mut skip_usage_check: bool = Default::default();
@@ -22407,7 +22400,7 @@ pub fn item_check_check_can_use_can_pay_mana<'a>(g: &'a Gen, this: &Ref<player::
     return can_use;
 }
 
-/// `Player.ItemCheck_CheckCanUse_Inner` (Player.cs:52767).
+/// `Player.ItemCheck_CheckCanUse_Inner` (Player.cs:52772).
 pub fn item_check_check_can_use_inner<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut ignore_cursed: bool) -> bool {
     if ((this.who_am_i.get() == g.main.my_player.get()) && main::local_player_has_pending_inventory_actions(g)) {
         return false;
@@ -22697,7 +22690,7 @@ pub fn item_check_check_can_use_inner<'a>(g: &'a Gen, this: &Ref<player::Object>
     return flag;
 }
 
-/// `Player.ItemCheck_CheckCanUse_KillDirtBlock` (Player.cs:53059).
+/// `Player.ItemCheck_CheckCanUse_KillDirtBlock` (Player.cs:53064).
 #[inline]
 pub fn item_check_check_can_use_kill_dirt_block<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> bool {
     if ((s_item.shoot.get() == 17i32) && (this.who_am_i.get() == g.main.my_player.get())) {
@@ -22708,7 +22701,7 @@ pub fn item_check_check_can_use_kill_dirt_block<'a>(g: &'a Gen, this: &Ref<playe
             world_gen::kill_tile(g, screen_target_tile_x, screen_target_tile_y, false, false, true);
             if !tile::active(g, g.grid.at(screen_target_tile_x, screen_target_tile_y)) {
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         17i32,
                         (-1i32),
@@ -22731,7 +22724,7 @@ pub fn item_check_check_can_use_kill_dirt_block<'a>(g: &'a Gen, this: &Ref<playe
     return true;
 }
 
-/// `Player.ItemCheck_CheckFishingBobber_ConsumeBait` (Player.cs:53175).
+/// `Player.ItemCheck_CheckFishingBobber_ConsumeBait` (Player.cs:53180).
 pub fn item_check_check_fishing_bobber_consume_bait<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -22810,13 +22803,13 @@ pub fn item_check_check_fishing_bobber_consume_bait<'a>(
     return true;
 }
 
-/// `Player.ItemCheck_CheckFishingBobber_PullBobber` (Player.cs:53127).
+/// `Player.ItemCheck_CheckFishingBobber_PullBobber` (Player.cs:53132).
 pub fn item_check_check_fishing_bobber_pull_bobber<'a>(g: &'a Gen, this: &Ref<player::Object>, mut bobber: Ref<projectile::Object>, mut bait_type_used: i32) {
     if (bait_type_used == 2673i32) {
         if (g.main.net_mode.get() != 1i32) {
             npc::spawn_on_player(g, this.who_am_i.get(), 370i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 370.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 370.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         unsafe { bobber.ai.r() }.at((0i32) as usize).set(2.0f32);
     } else if (unsafe { bobber.local_ai.r() }.at((1i32) as usize).get() < 0.0f32) {
@@ -22826,7 +22819,7 @@ pub fn item_check_check_fishing_bobber_pull_bobber<'a>(g: &'a Gen, this: &Ref<pl
             point.y = (point.y + 64i32);
         }
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 130i32,
                 (-1i32),
@@ -22856,7 +22849,7 @@ pub fn item_check_check_fishing_bobber_pull_bobber<'a>(g: &'a Gen, this: &Ref<pl
     bobber.net_update.set(true);
 }
 
-/// `Player.ItemCheck_CheckUsabilityOfProjectiles` (Player.cs:53081).
+/// `Player.ItemCheck_CheckUsabilityOfProjectiles` (Player.cs:53086).
 #[inline]
 pub fn item_check_check_usability_of_projectiles<'a>(g: &'a Gen, this: &Ref<player::Object>, mut can_use: bool) -> bool {
     {
@@ -22872,7 +22865,7 @@ pub fn item_check_check_usability_of_projectiles<'a>(g: &'a Gen, this: &Ref<play
     return can_use;
 }
 
-/// `Player.ItemCheck_CutTiles` (Player.cs:45103).
+/// `Player.ItemCheck_CutTiles` (Player.cs:45108).
 pub fn item_check_cut_tiles<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -22934,12 +22927,12 @@ pub fn item_check_cut_tiles<'a>(
                                 }
                             }
                             if (g.main.net_mode.get() == 1i32) {
-                                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                             }
                         } else {
                             world_gen::kill_tile(g, i, j, false, false, false);
                             if (g.main.net_mode.get() == 1i32) {
-                                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                             }
                         }
                     }
@@ -22952,7 +22945,7 @@ pub fn item_check_cut_tiles<'a>(
     this.staff_of_regrowth_bonus.set(false);
 }
 
-/// `Player.ItemCheck_EmitDrinkParticles` (Player.cs:44160).
+/// `Player.ItemCheck_EmitDrinkParticles` (Player.cs:44165).
 #[inline]
 pub fn item_check_emit_drink_particles<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (this.item_animation.get() < 1i32) {
@@ -22988,7 +22981,7 @@ pub fn item_check_emit_drink_particles<'a>(g: &'a Gen, this: &Ref<player::Object
     }
 }
 
-/// `Player.ItemCheck_EmitFoodParticles` (Player.cs:44141).
+/// `Player.ItemCheck_EmitFoodParticles` (Player.cs:44146).
 #[inline]
 pub fn item_check_emit_food_particles<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (this.item_animation.get() < 1i32) {
@@ -23024,7 +23017,7 @@ pub fn item_check_emit_food_particles<'a>(g: &'a Gen, this: &Ref<player::Object>
     }
 }
 
-/// `Player.ItemCheck_EmitHammushProjectiles` (Player.cs:45009).
+/// `Player.ItemCheck_EmitHammushProjectiles` (Player.cs:45014).
 pub fn item_check_emit_hammush_projectiles<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -23106,7 +23099,7 @@ pub fn item_check_emit_hammush_projectiles<'a>(
     );
 }
 
-/// `Player.ItemCheck_EmitHeldItemLight` (Player.cs:50425).
+/// `Player.ItemCheck_EmitHeldItemLight` (Player.cs:50430).
 pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     let mut num: f32 = 1.0f32;
     let mut flag: bool = (this.stealth.get() >= 1.0f32);
@@ -23877,7 +23870,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
     }
 }
 
-/// `Player.ItemCheck_EmitUseVisuals` (Player.cs:45216).
+/// `Player.ItemCheck_EmitUseVisuals` (Player.cs:45221).
 pub fn item_check_emit_use_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut item_rectangle: Rectangle) {
     if ((s_item.type_.get() == 989i32) && (g.rand().next_i32(5i32) == 0i32)) {
         let mut num: i32 = g.rand().next_i32(3i32);
@@ -24867,7 +24860,7 @@ pub fn item_check_emit_use_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     }
 }
 
-/// `Player.ItemCheck_GetMeleeHitbox` (Player.cs:45570).
+/// `Player.ItemCheck_GetMeleeHitbox` (Player.cs:45575).
 pub fn item_check_get_melee_hitbox<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -24952,7 +24945,7 @@ pub fn item_check_get_melee_hitbox<'a>(
     }
 }
 
-/// `Player.ItemCheck_GetMeleeHitboxParticles` (Player.cs:45519).
+/// `Player.ItemCheck_GetMeleeHitboxParticles` (Player.cs:45524).
 pub fn item_check_get_melee_hitbox_particles<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut held_item_frame: Rectangle) {
     if ((s_item.type_.get() == 1450i32) && (g.rand().next_i32(3i32) == 0i32)) {
         let mut item_rectangle: Rectangle = Default::default();
@@ -25065,7 +25058,7 @@ pub fn item_check_get_melee_hitbox_particles<'a>(g: &'a Gen, this: &Ref<player::
     }
 }
 
-/// `Player.ItemCheck_GetTileCutIgnoreList` (Player.cs:45078).
+/// `Player.ItemCheck_GetTileCutIgnoreList` (Player.cs:45083).
 #[inline]
 pub fn item_check_get_tile_cut_ignore_list<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> Arr<bool> {
     let mut allow_regrowth: bool = false;
@@ -25076,7 +25069,7 @@ pub fn item_check_get_tile_cut_ignore_list<'a>(g: &'a Gen, this: &Ref<player::Ob
     return player::get_tile_cut_ignorance(g, this, allow_regrowth, false);
 }
 
-/// `Player.ItemCheck_HackHoldStyles` (Player.cs:53570).
+/// `Player.ItemCheck_HackHoldStyles` (Player.cs:53575).
 pub fn item_check_hack_hold_styles<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (s_item.fishing_pole.get() > 0i32) {
         s_item.hold_style.set(0i32);
@@ -25127,7 +25120,7 @@ pub fn item_check_hack_hold_styles<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     }
 }
 
-/// `Player.ItemCheck_HandleMount` (Player.cs:53651).
+/// `Player.ItemCheck_HandleMount` (Player.cs:53656).
 #[inline]
 pub fn item_check_handle_mount<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !mount::get_active2(g, &this.mount.get()) {
@@ -25151,7 +25144,7 @@ pub fn item_check_handle_mount<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ItemCheck_IsValidDirtRodTarget` (Player.cs:53254).
+/// `Player.ItemCheck_IsValidDirtRodTarget` (Player.cs:53259).
 #[inline]
 pub fn item_check_is_valid_dirt_rod_target<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
     if !tile::active(g, t) {
@@ -25167,7 +25160,7 @@ pub fn item_check_is_valid_dirt_rod_target<'a>(g: &'a Gen, mut t: TileRef<'a>) -
     }
 }
 
-/// `Player.ItemCheck_ManageRightClickFeatures` (Player.cs:31831).
+/// `Player.ItemCheck_ManageRightClickFeatures` (Player.cs:31836).
 pub fn item_check_manage_right_click_features<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = ((((((((((player::get_selected_item(g, this) != 58i32) && this.control_use_tile.get())
         && (g.main.my_player.get() == this.who_am_i.get()))
@@ -25391,7 +25384,7 @@ pub fn item_check_manage_right_click_features<'a>(g: &'a Gen, this: &Ref<player:
     player::item_check_manage_right_click_features_shield_raise(g, this, flag);
 }
 
-/// `Player.ItemCheck_ManageRightClickFeatures_ShieldRaise` (Player.cs:32011).
+/// `Player.ItemCheck_ManageRightClickFeatures_ShieldRaise` (Player.cs:32016).
 pub fn item_check_manage_right_click_features_shield_raise<'a>(g: &'a Gen, this: &Ref<player::Object>, mut the_general_check: bool) {
     let mut mouse_right: bool = triggers_set::get_mouse_right(g, &g.player_input.triggers.get().just_pressed.get());
     if (this.who_am_i.get() != g.main.my_player.get()) {
@@ -25459,7 +25452,7 @@ pub fn item_check_manage_right_click_features_shield_raise<'a>(g: &'a Gen, this:
     player::try_toggling_shield(g, this, should_guard);
 }
 
-/// `Player.ItemCheck_MeleeHitNPCs` (Player.cs:44679).
+/// `Player.ItemCheck_MeleeHitNPCs` (Player.cs:44684).
 #[inline]
 pub fn item_check_melee_hit_np_cs<'a>(
     g: &'a Gen,
@@ -25486,7 +25479,7 @@ pub fn item_check_melee_hit_np_cs<'a>(
     }
 }
 
-/// `Player.ItemCheck_MeleeHitPVP` (Player.cs:44506).
+/// `Player.ItemCheck_MeleeHitPVP` (Player.cs:44511).
 pub fn item_check_melee_hit_pvp<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -25612,25 +25605,22 @@ pub fn item_check_melee_hit_pvp<'a>(
                 if (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().type_.get() == 3106i32) {
                     this.stealth.set(1.0f32);
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 if (g.main.net_mode.get() != 0i32) {
-                    {
-                        let n3_: i32 = i;
-                        let n4_: i32 = num;
-                        let n5_: i32 = this.direction.get();
-                        let n6_: bool = flag;
-                        let n7_: bool = true;
-                        let n8_: i32 = g.immunity_cooldown_id.general.get();
-                        let n9_: i32 = (-1i32);
-                        let n10_: i32 = (-1i32);
-                        crate::given::note(
-                            g,
-                            "NetMessage.SendPlayerHurt",
-                            &[n3_ as f64, n4_ as f64, n5_ as f64, n6_ as u8 as f64, n7_ as u8 as f64, n8_ as f64, n9_ as f64, n10_ as f64],
-                        );
-                    };
+                    net_message::send_player_hurt(
+                        g,
+                        i,
+                        player_death_reason.clone(),
+                        num,
+                        this.direction.get(),
+                        flag,
+                        true,
+                        g.immunity_cooldown_id.general.get(),
+                        (-1i32),
+                        (-1i32),
+                    );
                 }
                 player::apply_attack_cooldown(g, this);
             }
@@ -25639,7 +25629,7 @@ pub fn item_check_melee_hit_pvp<'a>(
     }
 }
 
-/// `Player.ItemCheck_MinionAltFeatureUse` (Player.cs:50387).
+/// `Player.ItemCheck_MinionAltFeatureUse` (Player.cs:50392).
 #[inline]
 pub fn item_check_minion_alt_feature_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut c_shoot: bool) {
     if (((((s_item.shoot.get() > 0i32) && unsafe { g.projectile_id_sets.minion_targeting_feature.r() }.at((s_item.shoot.get()) as usize).get())
@@ -25652,7 +25642,7 @@ pub fn item_check_minion_alt_feature_use<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.ItemCheck_OwnerOnlyCode` (Player.cs:43871).
+/// `Player.ItemCheck_OwnerOnlyCode` (Player.cs:43876).
 pub fn item_check_owner_only_code<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -25923,8 +25913,8 @@ pub fn item_check_owner_only_code<'a>(
         let mut vector3: Vector2 = Vector2::op_subtraction(main::get_mouse_world(g), player::get_mounted_center(g, this));
         player::change_dir(g, this, (if (vector3.x > 0.0f32) { 1i32 } else { (-1i32) }));
         this.item_rotation.set(utils::to_rotation_vector2_(g, Vector2::op_multiply_vector2_f32(vector3, (this.direction.get() as f32))));
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(g, 41i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 41i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((s_item.type_.get() != 5644i32) || !player::get_item_animation_just_started(g, this)) {
         return;
@@ -25943,7 +25933,7 @@ pub fn item_check_owner_only_code<'a>(
     }
 }
 
-/// `Player.ItemCheck_PayMana_GetManaCostToPay` (Player.cs:53405).
+/// `Player.ItemCheck_PayMana_GetManaCostToPay` (Player.cs:53410).
 #[inline]
 pub fn item_check_pay_mana_get_mana_cost_to_pay<'a>(g: &'a Gen, mut s_item: Ref<item::Object>, mut alt_fire: bool) -> i32 {
     let mut num: i32 = s_item.mana.get();
@@ -25953,7 +25943,7 @@ pub fn item_check_pay_mana_get_mana_cost_to_pay<'a>(g: &'a Gen, mut s_item: Ref<
     return num;
 }
 
-/// `Player.ItemCheck_PayMana_ShouldPayManaAfterCheck` (Player.cs:53391).
+/// `Player.ItemCheck_PayMana_ShouldPayManaAfterCheck` (Player.cs:53396).
 #[inline]
 pub fn item_check_pay_mana_should_pay_mana_after_check<'a>(g: &'a Gen, mut s_item: Ref<item::Object>) -> bool {
     let mut result: bool = false;
@@ -25966,7 +25956,7 @@ pub fn item_check_pay_mana_should_pay_mana_after_check<'a>(g: &'a Gen, mut s_ite
     return result;
 }
 
-/// `Player.ItemCheck_PayMana_ShouldSkipManaUse` (Player.cs:53415).
+/// `Player.ItemCheck_PayMana_ShouldSkipManaUse` (Player.cs:53420).
 #[inline]
 pub fn item_check_pay_mana_should_skip_mana_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut alt_fire: bool) -> bool {
     if (s_item.type_.get() == 3269i32) {
@@ -25986,7 +25976,7 @@ pub fn item_check_pay_mana_should_skip_mana_use<'a>(g: &'a Gen, this: &Ref<playe
     return false;
 }
 
-/// `Player.ItemCheck_PlayInstruments` (Player.cs:46982).
+/// `Player.ItemCheck_PlayInstruments` (Player.cs:46987).
 pub fn item_check_play_instruments<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     let mut vector: Vector2 =
         Vector2::new_f32_f32((this.position.get().x + ((this.width.get() as f32) * 0.5f32)), (this.position.get().y + ((this.height.get() as f32) * 0.5f32)));
@@ -26031,7 +26021,7 @@ pub fn item_check_play_instruments<'a>(g: &'a Gen, this: &Ref<player::Object>, m
             type_ = g.sound_id.item35.get();
         }
         crate::effects::sound_at(g, &type_.clone(), this.position.get(), 0.0f32, 1.0f32);
-        crate::sync::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num6, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num6, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((this.item_animation.get() <= 0i32) || this.mouse_interface.get()) {
         return;
@@ -26064,7 +26054,7 @@ pub fn item_check_play_instruments<'a>(g: &'a Gen, this: &Ref<player::Object>, m
                 x_
             };
             crate::effects::sound_at(g, &g.sound_id.item47.get(), this.position.get(), 0.0f32, 1.0f32);
-            crate::sync::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num9, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num9, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             achievements_helper::notify_progression_event(g, 37i32);
         } else if ((s_item.type_.get() == 4057i32) || (s_item.type_.get() == 4372i32)) {
             let mut vector4: Vector2 = Vector2::new_f32_f32(
@@ -26080,7 +26070,7 @@ pub fn item_check_play_instruments<'a>(g: &'a Gen, this: &Ref<player::Object>, m
                 num12 = 1.0f32;
             }
             player::play_guitar_chord(g, this, num12);
-            crate::sync::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num12, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num12, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             achievements_helper::notify_progression_event(g, 37i32);
         }
     }
@@ -26098,7 +26088,7 @@ pub fn item_check_play_instruments<'a>(g: &'a Gen, this: &Ref<player::Object>, m
             num15 = 1.0f32;
         }
         player::play_guitar_chord(g, this, num15);
-        crate::sync::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num15, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num15, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         achievements_helper::notify_progression_event(g, 37i32);
     }
     if (s_item.type_.get() != 4673i32) {
@@ -26123,11 +26113,11 @@ pub fn item_check_play_instruments<'a>(g: &'a Gen, this: &Ref<player::Object>, m
             num20 = 1.0f32;
         }
         player::play_drums(g, this, num20);
-        crate::sync::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num20, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 58i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), num20, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.ItemCheck_PullFishingBobbers` (Player.cs:53094).
+/// `Player.ItemCheck_PullFishingBobbers` (Player.cs:53099).
 pub fn item_check_pull_fishing_bobbers<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> bool {
     if (s_item.fishing_pole.get() <= 0i32) {
         return true;
@@ -26170,7 +26160,7 @@ pub fn item_check_pull_fishing_bobbers<'a>(g: &'a Gen, this: &Ref<player::Object
     return result;
 }
 
-/// `Player.ItemCheck_ReleaseCritter` (Player.cs:44485).
+/// `Player.ItemCheck_ReleaseCritter` (Player.cs:44490).
 #[inline]
 pub fn item_check_release_critter<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((s_item.make_npc.get() as i32) == 614i32) {
@@ -26202,7 +26192,7 @@ pub fn item_check_release_critter<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     }
 }
 
-/// `Player.ItemCheck_Shoot` (Player.cs:47549).
+/// `Player.ItemCheck_Shoot` (Player.cs:47554).
 pub fn item_check_shoot<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -26532,15 +26522,15 @@ pub fn item_check_shoot<'a>(
                     - this.full_rotation.get()),
             );
         }
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(g, 41i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 41i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (s_item.use_style.get() == 13i32) {
         this.item_rotation.set(
             ((math::atan2(((num5 * (this.direction.get() as f32)) as f64), ((num4 * (this.direction.get() as f32)) as f64)) as f32) - this.full_rotation.get()),
         );
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(g, 41i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 41i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (proj_to_shoot == 17i32) {
         point_position.x = ((g.main.mouse_x.get() as f32) + g.main.screen_position.get().x);
@@ -26593,7 +26583,7 @@ pub fn item_check_shoot<'a>(
             num7 = 1.0f32;
         }
         unsafe { unsafe { g.main.projectile.r() }.at((num13) as usize).get().ai.r() }.at((0i32) as usize).set(num7);
-        crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num13, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num13, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 3029i32) {
@@ -29678,7 +29668,7 @@ pub fn item_check_shoot<'a>(
             0.0f32,
             Default::default(),
         );
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 273i32) {
@@ -29711,7 +29701,7 @@ pub fn item_check_shoot<'a>(
             adjusted_item_scale,
             Default::default(),
         );
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 5462i32) {
@@ -29732,7 +29722,7 @@ pub fn item_check_shoot<'a>(
             Default::default(),
         );
         this.item_animation.set((s_item.use_animation.get() - 10i32));
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 368i32) {
@@ -29751,7 +29741,7 @@ pub fn item_check_shoot<'a>(
             adjusted_item_scale2,
             Default::default(),
         );
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 1826i32) {
@@ -29770,7 +29760,7 @@ pub fn item_check_shoot<'a>(
             adjusted_item_scale3,
             Default::default(),
         );
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 1226i32) {
@@ -29797,7 +29787,7 @@ pub fn item_check_shoot<'a>(
         if flag11 {
             this.chlorophyte_blade_counter.set((this.chlorophyte_blade_counter.get() + (this.item_animation.get() * 3i32)));
         }
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 675i32) {
@@ -29830,7 +29820,7 @@ pub fn item_check_shoot<'a>(
             adjusted_item_scale5,
             Default::default(),
         );
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 674i32) {
@@ -29863,7 +29853,7 @@ pub fn item_check_shoot<'a>(
             adjusted_item_scale6,
             Default::default(),
         );
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 757i32) {
@@ -29896,7 +29886,7 @@ pub fn item_check_shoot<'a>(
             adjusted_item_scale7,
             Default::default(),
         );
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 190i32) {
@@ -29978,7 +29968,7 @@ pub fn item_check_shoot<'a>(
             0.0f32,
             Default::default(),
         );
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     if (s_item.type_.get() == 3475i32) {
@@ -30795,7 +30785,7 @@ pub fn item_check_shoot<'a>(
                 );
             }
         }
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     let mut ai12: f32 = 0.0f32;
@@ -30909,10 +30899,10 @@ pub fn item_check_shoot<'a>(
         player::set_item_time(g, this, this.item_animation.get());
         this.item_animation.set(0i32);
     }
-    crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
-/// `Player.ItemCheck_StartActualUse` (Player.cs:52377).
+/// `Player.ItemCheck_StartActualUse` (Player.cs:52382).
 pub fn item_check_start_actual_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     let mut flag: bool = (s_item.type_.get() == 4711i32);
     if ((((s_item.pick.get() > 0i32) || (s_item.axe.get() > 0i32)) || (s_item.hammer.get() > 0i32)) | flag) {
@@ -30939,7 +30929,7 @@ pub fn item_check_start_actual_use<'a>(g: &'a Gen, this: &Ref<player::Object>, m
             flag3 = flag4.expect("InvalidOperationException");
         }
         if (((this.who_am_i.get() == g.main.my_player.get()) && (g.main.net_mode.get() == 1i32)) & flag3) {
-            crate::sync::send_data(g, 152i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 152i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         if ((this.who_am_i.get() == g.main.my_player.get()) || !flag3) {
             crate::effects::sound_at(g, &s_item.use_sound.get(), player::entity_get_center(g, this), s_item.use_sound_pitch.get(), 1.0f32);
@@ -30947,7 +30937,7 @@ pub fn item_check_start_actual_use<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     }
 }
 
-/// `Player.ItemCheck_TryDestroyingDrones` (Player.cs:45716).
+/// `Player.ItemCheck_TryDestroyingDrones` (Player.cs:45721).
 pub fn item_check_try_destroying_drones<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((((s_item.type_.get() == 5451i32) && (unsafe { this.owned_projectile_counts.r() }.at((1020i32) as usize).get() > 0i32))
         && this.control_use_item.get())
@@ -30986,7 +30976,7 @@ pub fn item_check_try_destroying_drones<'a>(g: &'a Gen, this: &Ref<player::Objec
     this.release_use_item.set(false);
 }
 
-/// `Player.ItemCheck_TryStartUse` (Player.cs:52746).
+/// `Player.ItemCheck_TryStartUse` (Player.cs:52751).
 #[inline]
 pub fn item_check_try_start_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut ignore_cursed: bool) -> bool {
     let mut flag: bool = player::item_check_check_can_use_inner(g, this, s_item.clone(), ignore_cursed);
@@ -31004,7 +30994,7 @@ pub fn item_check_try_start_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     return flag;
 }
 
-/// `Player.ItemCheck_TurretAltFeatureUse` (Player.cs:50396).
+/// `Player.ItemCheck_TurretAltFeatureUse` (Player.cs:50401).
 #[inline]
 pub fn item_check_turret_alt_feature_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut c_shoot: bool) {
     if (((((s_item.shoot.get() <= 0i32) || !unsafe { g.projectile_id_sets.turret_feature.r() }.at((s_item.shoot.get()) as usize).get())
@@ -31029,17 +31019,17 @@ pub fn item_check_turret_alt_feature_use<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.ItemCheck_UseArtisanLoaf` (Player.cs:45687).
+/// `Player.ItemCheck_UseArtisanLoaf` (Player.cs:45692).
 #[inline]
 pub fn item_check_use_artisan_loaf<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((((s_item.type_.get() == 5326i32) && (this.item_animation.get() > 0i32)) && !this.ate_artisan_bread.get()) && player::get_item_time_is_zero(g, this)) {
         player::apply_item_time_item(g, this, s_item.clone());
         this.ate_artisan_bread.set(true);
-        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.ItemCheck_UseBossSpawners` (Player.cs:44179).
+/// `Player.ItemCheck_UseBossSpawners` (Player.cs:44184).
 pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, mut on_which_player: i32, mut s_item: Ref<item::Object>) {
     if (((!player::get_item_time_is_zero(g, this) || (this.item_animation.get() <= 0i32))
         || (((((((((((s_item.type_.get() != 43i32) && (s_item.type_.get() != 70i32)) && (s_item.type_.get() != 544i32))
@@ -31061,7 +31051,7 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
         if (g.main.net_mode.get() != 1i32) {
             npc::spawn_on_player(g, on_which_player, 50i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 50.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 50.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else if (s_item.type_.get() == 43i32) {
         if !main::is_it_day(g) {
@@ -31070,7 +31060,7 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
             if (g.main.net_mode.get() != 1i32) {
                 npc::spawn_on_player(g, on_which_player, 4i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
             } else {
-                crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 4.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 4.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             g.world_gen.spawn_eye.set(false);
         }
@@ -31081,7 +31071,7 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
             if (g.main.net_mode.get() != 1i32) {
                 npc::spawn_on_player(g, on_which_player, 13i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
             } else {
-                crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 13.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 13.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     } else if (s_item.type_.get() == 544i32) {
@@ -31092,8 +31082,8 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
                 npc::spawn_on_player(g, on_which_player, 125i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
                 npc::spawn_on_player(g, on_which_player, 126i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
             } else {
-                crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 125.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-                crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 126.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 125.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 126.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     } else if (s_item.type_.get() == 556i32) {
@@ -31103,7 +31093,7 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
             if (g.main.net_mode.get() != 1i32) {
                 npc::spawn_on_player(g, on_which_player, 134i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
             } else {
-                crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 134.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 134.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     } else if (s_item.type_.get() == 557i32) {
@@ -31113,7 +31103,7 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
             if (g.main.net_mode.get() != 1i32) {
                 npc::spawn_on_player(g, on_which_player, 127i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
             } else {
-                crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 127.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 127.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     } else if (s_item.type_.get() == 5334i32) {
@@ -31134,7 +31124,7 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
         if (g.main.net_mode.get() != 1i32) {
             npc::spawn_on_player(g, on_which_player, 222i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 222.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 222.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else if (s_item.type_.get() == 1331i32) {
         if player::get_zone_crimson(g, this) {
@@ -31143,7 +31133,7 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
             if (g.main.net_mode.get() != 1i32) {
                 npc::spawn_on_player(g, on_which_player, 266i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
             } else {
-                crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 266.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 266.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     } else if (s_item.type_.get() == 4988i32) {
@@ -31153,7 +31143,7 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
             if (g.main.net_mode.get() != 1i32) {
                 npc::spawn_on_player(g, on_which_player, 657i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
             } else {
-                crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 657.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 657.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     } else if ((s_item.type_.get() == 5120i32) && player::get_zone_snow(g, this)) {
@@ -31162,12 +31152,12 @@ pub fn item_check_use_boss_spawners<'a>(g: &'a Gen, this: &Ref<player::Object>, 
         if (g.main.net_mode.get() != 1i32) {
             npc::spawn_on_player(g, on_which_player, 668i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 668.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 668.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
 
-/// `Player.ItemCheck_UseBuckets` (Player.cs:46794).
+/// `Player.ItemCheck_UseBuckets` (Player.cs:46799).
 pub fn item_check_use_buckets<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((((((((((((s_item.type_.get() < 205i32) || (s_item.type_.get() > 207i32)) && (s_item.type_.get() != 1128i32))
         && (s_item.type_.get() != 3031i32))
@@ -31252,11 +31242,7 @@ pub fn item_check_use_buckets<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_
         tile::honey_bool(g, g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get()), false);
         world_gen::square_tile_frame(g, g.player.tile_target_x.get(), g.player.tile_target_y.get(), false);
         if (g.main.net_mode.get() == 1i32) {
-            {
-                let n3_: i32 = g.player.tile_target_x.get();
-                let n4_: i32 = g.player.tile_target_y.get();
-                crate::given::note(g, "NetMessage.sendWater", &[n3_ as f64, n4_ as f64]);
-            };
+            net_message::send_water(g, g.player.tile_target_x.get(), g.player.tile_target_y.get());
         } else {
             liquid::add_water(g, g.player.tile_target_x.get(), g.player.tile_target_y.get());
         }
@@ -31285,11 +31271,7 @@ pub fn item_check_use_buckets<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_
                             }
                             world_gen::square_tile_frame(g, k, l, false);
                             if (g.main.net_mode.get() == 1i32) {
-                                {
-                                    let n7_: i32 = k;
-                                    let n8_: i32 = l;
-                                    crate::given::note(g, "NetMessage.sendWater", &[n7_ as f64, n8_ as f64]);
-                                };
+                                net_message::send_water(g, k, l);
                             } else {
                                 liquid::add_water(g, k, l);
                             }
@@ -31327,11 +31309,7 @@ pub fn item_check_use_buckets<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_
                 }
                 player::apply_item_time_item(g, this, s_item.clone());
                 if (g.main.net_mode.get() == 1i32) {
-                    {
-                        let n9_: i32 = g.player.tile_target_x.get();
-                        let n10_: i32 = g.player.tile_target_y.get();
-                        crate::given::note(g, "NetMessage.sendWater", &[n9_ as f64, n10_ as f64]);
-                    };
+                    net_message::send_water(g, g.player.tile_target_x.get(), g.player.tile_target_y.get());
                 }
             }
         } else if ((s_item.type_.get() == 206i32) || (s_item.type_.get() == 3031i32)) {
@@ -31348,11 +31326,7 @@ pub fn item_check_use_buckets<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_
                 }
                 player::apply_item_time_item(g, this, s_item.clone());
                 if (g.main.net_mode.get() == 1i32) {
-                    {
-                        let n11_: i32 = g.player.tile_target_x.get();
-                        let n12_: i32 = g.player.tile_target_y.get();
-                        crate::given::note(g, "NetMessage.sendWater", &[n11_ as f64, n12_ as f64]);
-                    };
+                    net_message::send_water(g, g.player.tile_target_x.get(), g.player.tile_target_y.get());
                 }
             }
         } else if ((s_item.type_.get() == 1128i32) || (s_item.type_.get() == 5302i32)) {
@@ -31369,11 +31343,7 @@ pub fn item_check_use_buckets<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_
                 }
                 player::apply_item_time_item(g, this, s_item.clone());
                 if (g.main.net_mode.get() == 1i32) {
-                    {
-                        let n13_: i32 = g.player.tile_target_x.get();
-                        let n14_: i32 = g.player.tile_target_y.get();
-                        crate::given::note(g, "NetMessage.sendWater", &[n13_ as f64, n14_ as f64]);
-                    };
+                    net_message::send_water(g, g.player.tile_target_x.get(), g.player.tile_target_y.get());
                 }
             }
         } else if ((s_item.type_.get() == 5364i32)
@@ -31386,17 +31356,13 @@ pub fn item_check_use_buckets<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_
             world_gen::square_tile_frame(g, g.player.tile_target_x.get(), g.player.tile_target_y.get(), true);
             player::apply_item_time_item(g, this, s_item.clone());
             if (g.main.net_mode.get() == 1i32) {
-                {
-                    let n15_: i32 = g.player.tile_target_x.get();
-                    let n16_: i32 = g.player.tile_target_y.get();
-                    crate::given::note(g, "NetMessage.sendWater", &[n15_ as f64, n16_ as f64]);
-                };
+                net_message::send_water(g, g.player.tile_target_x.get(), g.player.tile_target_y.get());
             }
         }
     }
 }
 
-/// `Player.ItemCheck_UseCombatBook` (Player.cs:45793).
+/// `Player.ItemCheck_UseCombatBook` (Player.cs:45798).
 #[inline]
 pub fn item_check_use_combat_book<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((!g.npc.combat_book_was_used.get() && (s_item.type_.get() == 4382i32)) && (this.item_animation.get() > 0i32))
@@ -31407,7 +31373,7 @@ pub fn item_check_use_combat_book<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
             g.npc.combat_book_was_used.set(true);
             crate::sync::new_text_in(g, crate::given::text(g, &Str::new("Misc.CombatBookUsed"), &[]), g.chat_colors.world.get());
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-11.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-11.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if (((!g.npc.combat_book_volume_two_was_used.get() && (s_item.type_.get() == 5336i32)) && (this.item_animation.get() > 0i32))
@@ -31418,12 +31384,12 @@ pub fn item_check_use_combat_book<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
             g.npc.combat_book_volume_two_was_used.set(true);
             crate::sync::new_text_in(g, crate::given::text(g, &Str::new("Misc.CombatBookVolumeTwoUsed"), &[]), g.chat_colors.world.get());
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-17.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-17.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
 
-/// `Player.ItemCheck_UseDemonHeart` (Player.cs:45663).
+/// `Player.ItemCheck_UseDemonHeart` (Player.cs:45668).
 #[inline]
 pub fn item_check_use_demon_heart<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((((s_item.type_.get() == 3335i32) && (this.item_animation.get() > 0i32)) && !this.extra_accessory.get()) && main::get_expert_mode(g))
@@ -31431,11 +31397,11 @@ pub fn item_check_use_demon_heart<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     {
         player::apply_item_time_item(g, this, s_item.clone());
         this.extra_accessory.set(true);
-        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.ItemCheck_UseEventItems` (Player.cs:44349).
+/// `Player.ItemCheck_UseEventItems` (Player.cs:44354).
 pub fn item_check_use_event_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((player::get_item_time_is_zero(g, this) && (this.item_animation.get() > 0i32)) && (s_item.type_.get() == 361i32))
         && main::can_start_invasion(g, 1i32, true))
@@ -31448,7 +31414,7 @@ pub fn item_check_use_event_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
                 main::start_invasion(g, 1i32);
             }
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-1.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if (((player::get_item_time_is_zero(g, this) && (this.item_animation.get() > 0i32)) && (s_item.type_.get() == 602i32))
@@ -31462,7 +31428,7 @@ pub fn item_check_use_event_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
                 main::start_invasion(g, 2i32);
             }
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-2.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-2.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if (((player::get_item_time_is_zero(g, this) && (this.item_animation.get() > 0i32)) && (s_item.type_.get() == 1315i32))
@@ -31476,7 +31442,7 @@ pub fn item_check_use_event_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
                 main::start_invasion(g, 3i32);
             }
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-3.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-3.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if ((((((player::get_item_time_is_zero(g, this) && (this.item_animation.get() > 0i32)) && (s_item.type_.get() == 1844i32)) && !g.main.day_time.get())
@@ -31490,7 +31456,7 @@ pub fn item_check_use_event_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
             crate::sync::new_text_in(g, crate::given::lang(g, "misc", 31i32), g.chat_colors.world.get());
             main::start_pumpkin_moon(g);
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-4.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-4.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if ((((player::get_item_time_is_zero(g, this) && (this.item_animation.get() > 0i32)) && (s_item.type_.get() == 2767i32)) && g.main.day_time.get())
@@ -31506,7 +31472,7 @@ pub fn item_check_use_event_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
                 crate::sync::new_text_in(g, crate::given::lang(g, "misc", 20i32), g.chat_colors.world.get());
             }
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-6.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-6.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if ((((player::get_item_time_is_zero(g, this) && (this.item_animation.get() > 0i32)) && (s_item.type_.get() == 4271i32)) && !g.main.day_time.get())
@@ -31522,7 +31488,7 @@ pub fn item_check_use_event_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
             }
             crate::sync::new_text_in(g, crate::given::lang(g, "misc", 8i32), g.chat_colors.world.get());
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-10.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-10.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if ((((((player::get_item_time_is_zero(g, this) && (this.item_animation.get() > 0i32)) && (s_item.type_.get() == 3601i32))
@@ -31536,7 +31502,7 @@ pub fn item_check_use_event_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
         if (g.main.net_mode.get() == 0i32) {
             world_gen::start_impending_doom(g, 720i32);
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-8.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-8.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if ((((((player::get_item_time_is_zero(g, this) && (this.item_animation.get() > 0i32)) && (s_item.type_.get() == 1958i32)) && !g.main.day_time.get())
@@ -31550,12 +31516,12 @@ pub fn item_check_use_event_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
             crate::sync::new_text_in(g, crate::given::lang(g, "misc", 34i32), g.chat_colors.world.get());
             main::start_snow_moon(g);
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-5.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-5.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
 
-/// `Player.ItemCheck_UseLawnMower` (Player.cs:47459).
+/// `Player.ItemCheck_UseLawnMower` (Player.cs:47464).
 #[inline]
 pub fn item_check_use_lawn_mower<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((((s_item.type_.get() == 4049i32)
@@ -31580,7 +31546,7 @@ pub fn item_check_use_lawn_mower<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     }
 }
 
-/// `Player.ItemCheck_UseLifeCrystal` (Player.cs:45777).
+/// `Player.ItemCheck_UseLifeCrystal` (Player.cs:45782).
 #[inline]
 pub fn item_check_use_life_crystal<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((((s_item.type_.get() == 29i32) && (this.item_animation.get() > 0i32)) && (this.stat_life_max.get() < 400i32))
@@ -31597,7 +31563,7 @@ pub fn item_check_use_life_crystal<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     }
 }
 
-/// `Player.ItemCheck_UseLifeFruit` (Player.cs:45761).
+/// `Player.ItemCheck_UseLifeFruit` (Player.cs:45766).
 #[inline]
 pub fn item_check_use_life_fruit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((((s_item.type_.get() == 1291i32) && (this.item_animation.get() > 0i32)) && (this.stat_life_max.get() >= 400i32))
@@ -31615,7 +31581,7 @@ pub fn item_check_use_life_fruit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     }
 }
 
-/// `Player.ItemCheck_UseManaCrystal` (Player.cs:45745).
+/// `Player.ItemCheck_UseManaCrystal` (Player.cs:45750).
 #[inline]
 pub fn item_check_use_mana_crystal<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((((s_item.type_.get() == 109i32) && (this.item_animation.get() > 0i32)) && (this.stat_mana_max.get() < 200i32))
@@ -31632,20 +31598,20 @@ pub fn item_check_use_mana_crystal<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     }
 }
 
-/// `Player.ItemCheck_UseMinecartPowerUp` (Player.cs:45673).
+/// `Player.ItemCheck_UseMinecartPowerUp` (Player.cs:45678).
 #[inline]
 pub fn item_check_use_minecart_power_up<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((s_item.type_.get() == 5289i32) && (this.item_animation.get() > 0i32)) && player::get_item_time_is_zero(g, this)) {
         player::apply_item_time_item(g, this, s_item.clone());
         if !this.unlocked_super_cart.get() {
             this.unlocked_super_cart.set(true);
-            crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         player::quick_spawn_item_i_entity_source_i32_i32(g, this, player::get_item_source_open_item(g, this, 5289i32), 3353i32, 1i32);
     }
 }
 
-/// `Player.ItemCheck_UseMiningTools` (Player.cs:46057).
+/// `Player.ItemCheck_UseMiningTools` (Player.cs:46062).
 pub fn item_check_use_mining_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     let mut special_tool_usage_settings: player_special_tool_usage_settings::Struct = Default::default();
     if (s_item.type_.get() == 4711i32) {
@@ -31710,7 +31676,7 @@ pub fn item_check_use_mining_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     }
 }
 
-/// `Player.ItemCheck_UseMiningTools_ActuallyUseMiningTool` (Player.cs:46119).
+/// `Player.ItemCheck_UseMiningTools_ActuallyUseMiningTool` (Player.cs:46124).
 pub fn item_check_use_mining_tools_actually_use_mining_tool<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -31764,12 +31730,12 @@ pub fn item_check_use_mining_tools_actually_use_mining_tool<'a>(
                 player::clear_mining_cache_at(g, this, x, y, 1i32);
                 world_gen::kill_tile(g, x, y, false, false, false);
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             } else {
                 world_gen::kill_tile(g, x, y, true, false, false);
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
                 }
             }
             if (num2 != 0i32) {
@@ -31839,7 +31805,7 @@ pub fn item_check_use_mining_tools_actually_use_mining_tool<'a>(
                 let mut flag: bool = player::is_bottom_of_tree_trunk_no_roots(g, this, x, y);
                 world_gen::kill_tile(g, x, y, false, false, false);
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
                 if ((s_item.type_.get() == 5295i32) & flag) {
                     player::try_replanting_tree(g, this);
@@ -31848,7 +31814,7 @@ pub fn item_check_use_mining_tools_actually_use_mining_tool<'a>(
             } else {
                 world_gen::kill_tile(g, x, y, true, false, false);
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
                 }
             }
             if (num2 != 0i32) {
@@ -31867,7 +31833,7 @@ pub fn item_check_use_mining_tools_actually_use_mining_tool<'a>(
     player::item_check_use_mining_tools_try_pounding_tile(g, this, s_item.clone(), num, &mut (*can_hit_walls), x, y);
 }
 
-/// `Player.ItemCheck_UseMiningTools_TryFindingWallToHammer` (Player.cs:46307).
+/// `Player.ItemCheck_UseMiningTools_TryFindingWallToHammer` (Player.cs:46312).
 pub fn item_check_use_mining_tools_try_finding_wall_to_hammer<'a>(g: &'a Gen, w_x: &mut i32, w_y: &mut i32) {
     (*w_x) = g.player.tile_target_x.get();
     (*w_y) = g.player.tile_target_y.get();
@@ -31953,7 +31919,7 @@ pub fn item_check_use_mining_tools_try_finding_wall_to_hammer<'a>(g: &'a Gen, w_
     }
 }
 
-/// `Player.ItemCheck_UseMiningTools_TryHittingWall` (Player.cs:46383).
+/// `Player.ItemCheck_UseMiningTools_TryHittingWall` (Player.cs:46388).
 #[inline]
 pub fn item_check_use_mining_tools_try_hitting_wall<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut w_x: i32, mut w_y: i32) {
     if ((((((((g.grid.at(w_x, w_y).wall.get() as i32) > 0i32)
@@ -31971,7 +31937,7 @@ pub fn item_check_use_mining_tools_try_hitting_wall<'a>(g: &'a Gen, this: &Ref<p
     }
 }
 
-/// `Player.ItemCheck_UseMiningTools_TryPoundingTile` (Player.cs:46445).
+/// `Player.ItemCheck_UseMiningTools_TryPoundingTile` (Player.cs:46450).
 pub fn item_check_use_mining_tools_try_pounding_tile<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -32014,7 +31980,7 @@ pub fn item_check_use_mining_tools_try_pounding_tile<'a>(
         if tile::half_brick(g, tile) {
             world_gen::pound_tile(g, x, y);
             if (g.main.net_mode.get() == 1i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 7i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 7i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
             }
         } else {
             let mut num: i32 = 1i32;
@@ -32030,25 +31996,25 @@ pub fn item_check_use_mining_tools_try_pounding_tile<'a>(
                 world_gen::slope_tile(g, x, y, num, false, true);
                 let mut num2: i32 = (tile::slope(g, g.grid.at(x, y)) as i32);
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (y as f32), (num2 as f32), 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (y as f32), (num2 as f32), 0i32, 0i32, 0i32);
                 }
             } else if ((tile::slope(g, g.grid.at(x, y)) as i32) == num) {
                 world_gen::slope_tile(g, x, y, slope, false, true);
                 let mut num3: i32 = (tile::slope(g, g.grid.at(x, y)) as i32);
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (y as f32), (num3 as f32), 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (y as f32), (num3 as f32), 0i32, 0i32, 0i32);
                 }
             } else if world_gen::can_pound_tile(g, x, y) {
                 tile::slope_u8(g, g.grid.at(x, y), 0u8);
                 world_gen::pound_tile(g, x, y);
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 23i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 23i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
     } else if ((g.grid.at(x, y).type_.get() as i32) == 314i32) {
         if (minecart::frame_track(g, x, y, true, false) && (g.main.net_mode.get() == 1i32)) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 15i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 15i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
         }
     } else if ((g.grid.at(x, y).type_.get() as i32) == 137i32) {
         let mut num4: i32 = 0i32;
@@ -32250,18 +32216,18 @@ pub fn item_check_use_mining_tools_try_pounding_tile<'a>(
         }
         let mut num14: i32 = (tile::slope(g, g.grid.at(x, y)) as i32);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (y as f32), (num14 as f32), 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (y as f32), (num14 as f32), 0i32, 0i32, 0i32);
         }
     } else {
         world_gen::pound_tile(g, x, y);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 7i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 7i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
         }
     }
     this.pound_release.set(false);
 }
 
-/// `Player.ItemCheck_UsePeddlersSatchel` (Player.cs:45839).
+/// `Player.ItemCheck_UsePeddlersSatchel` (Player.cs:45844).
 #[inline]
 pub fn item_check_use_peddlers_satchel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((!g.npc.peddlers_satchel_was_used.get() && (s_item.type_.get() == 5343i32)) && (this.item_animation.get() > 0i32))
@@ -32272,12 +32238,12 @@ pub fn item_check_use_peddlers_satchel<'a>(g: &'a Gen, this: &Ref<player::Object
             g.npc.peddlers_satchel_was_used.set(true);
             crate::sync::new_text_in(g, crate::given::text(g, &Str::new("Misc.PeddlersSatchelUsed"), &[]), g.chat_colors.world.get());
         } else {
-            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-18.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (-18.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
 
-/// `Player.ItemCheck_UsePetLicenses` (Player.cs:45823).
+/// `Player.ItemCheck_UsePetLicenses` (Player.cs:45828).
 pub fn item_check_use_pet_licenses<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((s_item.type_.get() == 4829i32) && (this.item_animation.get() > 0i32)) {
         {
@@ -32305,7 +32271,7 @@ pub fn item_check_use_pet_licenses<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     }
 }
 
-/// `Player.ItemCheck_UsePlayerSoundOverrideAccessory` (Player.cs:45896).
+/// `Player.ItemCheck_UsePlayerSoundOverrideAccessory` (Player.cs:45901).
 #[inline]
 pub fn item_check_use_player_sound_override_accessory<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((player::get_item_time_is_zero(g, this) && (this.item_animation.get() != 0i32)) && ((s_item.voice_slot.get() as i32) != 0i32)) {
@@ -32325,42 +32291,42 @@ pub fn item_check_use_player_sound_override_accessory<'a>(g: &'a Gen, this: &Ref
     }
 }
 
-/// `Player.ItemCheck_UseShimmerPermanentItems` (Player.cs:45856).
+/// `Player.ItemCheck_UseShimmerPermanentItems` (Player.cs:45861).
 pub fn item_check_use_shimmer_permanent_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((((s_item.type_.get() == 5337i32) && (this.item_animation.get() > 0i32)) && !this.used_aegis_crystal.get()) && player::get_item_time_is_zero(g, this)) {
         player::apply_item_time_item(g, this, s_item.clone());
         this.used_aegis_crystal.set(true);
-        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((((s_item.type_.get() == 5338i32) && (this.item_animation.get() > 0i32)) && !this.used_aegis_fruit.get()) && player::get_item_time_is_zero(g, this)) {
         player::apply_item_time_item(g, this, s_item.clone());
         this.used_aegis_fruit.set(true);
-        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((((s_item.type_.get() == 5339i32) && (this.item_animation.get() > 0i32)) && !this.used_arcane_crystal.get()) && player::get_item_time_is_zero(g, this))
     {
         player::apply_item_time_item(g, this, s_item.clone());
         this.used_arcane_crystal.set(true);
-        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((((s_item.type_.get() == 5340i32) && (this.item_animation.get() > 0i32)) && !this.used_galaxy_pearl.get()) && player::get_item_time_is_zero(g, this)) {
         player::apply_item_time_item(g, this, s_item.clone());
         this.used_galaxy_pearl.set(true);
-        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((((s_item.type_.get() == 5341i32) && (this.item_animation.get() > 0i32)) && !this.used_gummy_worm.get()) && player::get_item_time_is_zero(g, this)) {
         player::apply_item_time_item(g, this, s_item.clone());
         this.used_gummy_worm.set(true);
-        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((((s_item.type_.get() == 5342i32) && (this.item_animation.get() > 0i32)) && !this.used_ambrosia.get()) && player::get_item_time_is_zero(g, this)) {
         player::apply_item_time_item(g, this, s_item.clone());
         this.used_ambrosia.set(true);
-        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.ItemCheck_UseTeleportRod` (Player.cs:45949).
+/// `Player.ItemCheck_UseTeleportRod` (Player.cs:45954).
 pub fn item_check_use_teleport_rod<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((((g.main.my_player.get() != this.who_am_i.get()) || ((s_item.type_.get() != 1326i32) && (s_item.type_.get() != 5335i32)))
         || (this.item_animation.get() <= 0i32))
@@ -32401,7 +32367,7 @@ pub fn item_check_use_teleport_rod<'a>(g: &'a Gen, this: &Ref<player::Object>, m
         return;
     }
     player::teleport(g, this, point_position, 1i32, 0i32);
-    crate::sync::send_data(
+    net_message::send_data(
         g,
         65i32,
         (-1i32),
@@ -32433,7 +32399,7 @@ pub fn item_check_use_teleport_rod<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     player::add_buff(g, this, 88i32, 360i32, false);
 }
 
-/// `Player.ItemCheck_UseTorchGodsFavor` (Player.cs:45697).
+/// `Player.ItemCheck_UseTorchGodsFavor` (Player.cs:45702).
 #[inline]
 pub fn item_check_use_torch_gods_favor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if ((((s_item.type_.get() == 5043i32) && (this.item_animation.get() > 0i32)) && !this.unlocked_biome_torches.get())
@@ -32448,12 +32414,12 @@ pub fn item_check_use_torch_gods_favor<'a>(g: &'a Gen, this: &Ref<player::Object
             npc::set_defaults(g, &n_pc, 664i32, Default::default());
             npc_kills_tracker::register_kill(g, &g.main.bestiary_tracker.get().kills.get(), n_pc.clone());
         }
-        crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 5.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 5.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.ItemCheck_UseWiringTools` (Player.cs:47242).
+/// `Player.ItemCheck_UseWiringTools` (Player.cs:47247).
 pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((((((((s_item.type_.get() != 509i32) && (s_item.type_.get() != 510i32)) && (s_item.type_.get() != 849i32)) && (s_item.type_.get() != 850i32))
         && (s_item.type_.get() != 851i32))
@@ -32503,7 +32469,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
                 crate::given::item_set_defaults(g, &unsafe { this.inventory.r() }.at((num3) as usize).get(), 0i32, Default::default());
             }
             player::apply_item_time_item(g, this, s_item.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -32538,7 +32504,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
                 crate::given::item_set_defaults(g, &unsafe { this.inventory.r() }.at((num4) as usize).get(), 0i32, Default::default());
             }
             player::apply_item_time_item(g, this, s_item.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -32574,7 +32540,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
                 crate::given::item_set_defaults(g, &unsafe { this.inventory.r() }.at((num5) as usize).get(), 0i32, Default::default());
             }
             player::apply_item_time_item(g, this, s_item.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -32610,7 +32576,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
                 crate::given::item_set_defaults(g, &unsafe { this.inventory.r() }.at((num6) as usize).get(), 0i32, Default::default());
             }
             player::apply_item_time_item(g, this, s_item.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -32628,7 +32594,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     } else if (s_item.type_.get() == 510i32) {
         if world_gen::kill_actuator(g, num, num2) {
             player::apply_item_time_item(g, this, s_item.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -32644,7 +32610,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
             );
         } else if world_gen::kill_wire4(g, num, num2) {
             player::apply_item_time_item(g, this, s_item.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -32660,7 +32626,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
             );
         } else if world_gen::kill_wire3(g, num, num2) {
             player::apply_item_time_item(g, this, s_item.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -32676,7 +32642,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
             );
         } else if world_gen::kill_wire2(g, num, num2) {
             player::apply_item_time_item(g, this, s_item.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -32692,7 +32658,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
             );
         } else if world_gen::kill_wire(g, num, num2) {
             player::apply_item_time_item(g, this, s_item.clone());
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -32709,7 +32675,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
         }
     } else if (((s_item.type_.get() == 849i32) && (s_item.stack.get() > 0i32)) && world_gen::place_actuator(g, num, num2)) {
         player::apply_item_time_item(g, this, s_item.clone());
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             17i32,
             (-1i32),
@@ -32734,7 +32700,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
                 this.actuation_rod_lock.set(true);
                 this.actuation_rod_lock_setting.set(!tile::in_active(g, tile));
                 player::apply_item_time_item(g, this, s_item.clone());
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     17i32,
                     (-1i32),
@@ -32757,7 +32723,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
         let mut tool_mode: i32 = g.wires_ui_settings.tool_mode.get();
         g.wires_ui_settings.tool_mode.set((g.wires_ui_settings.tool_mode.get() & (-17i32)));
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 109i32,
                 (-1i32),
@@ -32778,7 +32744,7 @@ pub fn item_check_use_wiring_tools<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     }
 }
 
-/// `Player.ItemCheckWrapped` (Player.cs:32104).
+/// `Player.ItemCheckWrapped` (Player.cs:32109).
 pub fn item_check_wrapped<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     let mut num: i32 = Default::default();
     if (((((!this.control_left.get() && !this.control_right.get()) && !this.control_up.get()) && !this.control_down.get())
@@ -32819,7 +32785,7 @@ pub fn item_check_wrapped<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32
     }
 }
 
-/// `Player.ItemFitsWeaponRack` (Player.cs:54836).
+/// `Player.ItemFitsWeaponRack` (Player.cs:54841).
 #[inline]
 pub fn item_fits_weapon_rack<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: Ref<item::Object>) -> bool {
     let mut flag: bool = false;
@@ -32836,7 +32802,7 @@ pub fn item_fits_weapon_rack<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: 
     return false;
 }
 
-/// `Player.ItemIsVisuallyIncompatible` (Player.cs:37186).
+/// `Player.ItemIsVisuallyIncompatible` (Player.cs:37191).
 #[inline]
 pub fn item_is_visually_incompatible<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
     if (this.composite_back_arm.get().enabled && ((item.shield_slot.get() as i32) > 0i32)) {
@@ -32861,7 +32827,7 @@ pub fn item_is_visually_incompatible<'a>(g: &'a Gen, this: &Ref<player::Object>,
     return false;
 }
 
-/// `Player.ItemSpaceForCofveve` (Player.cs:39595).
+/// `Player.ItemSpaceForCofveve` (Player.cs:39600).
 #[inline]
 pub fn item_space_for_cofveve<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<item::Object>) -> bool {
     if !player::get_is_void_vault_enabled(g, this) {
@@ -32883,7 +32849,7 @@ pub fn item_space_for_cofveve<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ne
     return false;
 }
 
-/// `Player.ItemSpace` (Player.cs:39549).
+/// `Player.ItemSpace` (Player.cs:39554).
 pub fn item_space_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<item::Object>) -> player_item_space_status::Struct {
     if unsafe { g.item_id_sets.is_a_pickup.r() }.at((new_item.type_.get()) as usize).get() {
         return player_item_space_status::new(g, true, false);
@@ -32933,13 +32899,13 @@ pub fn item_space_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item:
     return player_item_space_status::new(g, false, false);
 }
 
-/// `Player.ItemSpace` (Player.cs:39544).
+/// `Player.ItemSpace` (Player.cs:39549).
 #[inline]
 pub fn item_space_world_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<world_item::Object>) -> player_item_space_status::Struct {
     return player::item_space_item(g, this, new_item.inner.get());
 }
 
-/// `Player.JumpMovement` (Player.cs:20689).
+/// `Player.JumpMovement` (Player.cs:20694).
 pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((mount::get_active2(g, &this.mount.get()) && mount::get_is_considered_a_slime_mount(g, &this.mount.get())) && ((this.wet_slime.get() as i32) == 0i32))
         && (this.velocity.get().y > 0.0f32))
@@ -33977,7 +33943,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.KazzymodusWingDust` (Player.cs:30993).
+/// `Player.KazzymodusWingDust` (Player.cs:30998).
 pub fn kazzymodus_wing_dust<'a>(g: &'a Gen, this: &Ref<player::Object>, mut no_dust_light: bool, mut just_switched: bool) {
     if ((g.main.net_mode.get() == 2i32) || (this.wing_frame.get() == 0i32)) {
         return;
@@ -34050,7 +34016,7 @@ pub fn kazzymodus_wing_dust<'a>(g: &'a Gen, this: &Ref<player::Object>, mut no_d
     }
 }
 
-/// `Player.KeyDoubleTap` (Player.cs:57579).
+/// `Player.KeyDoubleTap` (Player.cs:57584).
 #[inline]
 pub fn key_double_tap<'a>(g: &'a Gen, this: &Ref<player::Object>, mut key_dir: i32) {
     let mut num: i32 = 0i32;
@@ -34071,7 +34037,7 @@ pub fn key_double_tap<'a>(g: &'a Gen, this: &Ref<player::Object>, mut key_dir: i
     }
 }
 
-/// `Player.KeyHoldDown` (Player.cs:57712).
+/// `Player.KeyHoldDown` (Player.cs:57717).
 #[inline]
 pub fn key_hold_down<'a>(g: &'a Gen, this: &Ref<player::Object>, mut key_dir: i32, mut hold_time: i32) {
     let mut num: i32 = 0i32;
@@ -34088,7 +34054,7 @@ pub fn key_hold_down<'a>(g: &'a Gen, this: &Ref<player::Object>, mut key_dir: i3
     }
 }
 
-/// `Player.KillMe` (Player.cs:39193).
+/// `Player.KillMe` (Player.cs:39198).
 pub fn kill_me<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -34344,15 +34310,7 @@ pub fn kill_me<'a>(
     let mut death_text: Str = player_death_reason::get_death_text(g, &damage_source, this.name.get());
     crate::sync::broadcast_chat_message(g, death_text.clone(), Color::new_i32_i32_i32(225i32, 25i32, 25i32), (-1i32));
     if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
-        {
-            let n3_: i32 = this.who_am_i.get();
-            let n4_: i32 = i32_f64(dmg);
-            let n5_: i32 = hit_direction;
-            let n6_: bool = pvp;
-            let n7_: i32 = (-1i32);
-            let n8_: i32 = (-1i32);
-            crate::given::note(g, "NetMessage.SendPlayerDeath", &[n3_ as f64, n4_ as f64, n5_ as f64, n6_ as u8 as f64, n7_ as f64, n8_ as f64]);
-        };
+        net_message::send_player_death(g, this.who_am_i.get(), damage_source.clone(), i32_f64(dmg), hit_direction, pvp, (-1i32), (-1i32));
     }
     if (((this.difficulty.get() as i32) == 0i32) || ((this.difficulty.get() as i32) == 3i32)) {
         if pvp {
@@ -34385,7 +34343,7 @@ pub fn kill_me<'a>(
     }
 }
 
-/// `Player.KillMe_DustExplosion` (Player.cs:39416).
+/// `Player.KillMe_DustExplosion` (Player.cs:39421).
 pub fn kill_me_dust_explosion<'a>(g: &'a Gen, this: &Ref<player::Object>, mut damage_source: Ref<player_death_reason::Object>, mut hit_direction: i32) {
     let mut num: i32 = 100i32;
     let mut num2: f32 = 1.0f32;
@@ -34481,7 +34439,7 @@ pub fn kill_me_dust_explosion<'a>(g: &'a Gen, this: &Ref<player::Object>, mut da
     }
 }
 
-/// `Player.KillMeForGood` (Player.cs:39175).
+/// `Player.KillMeForGood` (Player.cs:39180).
 #[inline]
 pub fn kill_me_for_good<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut active_player_file_data: Ref<file_data::Object> = g.main.active_player_file_data.get();
@@ -34507,7 +34465,7 @@ pub fn kill_me_for_good<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.LaunchMinecartHook` (Player.cs:33884).
+/// `Player.LaunchMinecartHook` (Player.cs:33889).
 #[inline]
 pub fn launch_minecart_hook<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
     let mut vector: Vector2 = Vector2::new_f32_f32(
@@ -34535,7 +34493,7 @@ pub fn launch_minecart_hook<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x
     this.release_hook.set(false);
 }
 
-/// `Player.LicenseOrExchangePet` (Player.cs:45909).
+/// `Player.LicenseOrExchangePet` (Player.cs:45914).
 #[inline]
 pub fn license_or_exchange_pet<'a>(
     g: &'a Gen,
@@ -34552,7 +34510,7 @@ pub fn license_or_exchange_pet<'a>(
     }
 }
 
-/// `Player.LimitPointToPlayerReachableArea` (Player.cs:45918).
+/// `Player.LimitPointToPlayerReachableArea` (Player.cs:45923).
 #[inline]
 pub fn limit_point_to_player_reachable_area<'a>(g: &'a Gen, this: &Ref<player::Object>, point_position: &mut Vector2) {
     let mut world_rect: Rectangle =
@@ -34581,7 +34539,7 @@ pub fn limit_point_to_player_reachable_area<'a>(g: &'a Gen, this: &Ref<player::O
     (*point_position) = Vector2::op_addition(vector, vector3);
 }
 
-/// `Player.LoadPlayer_LastMinuteFixes` (Player.cs:56619).
+/// `Player.LoadPlayer_LastMinuteFixes` (Player.cs:56624).
 pub fn load_player_last_minute_fixes<'a>(g: &'a Gen, mut new_player: Ref<player::Object>) {
     new_player
         .skin_variant
@@ -34615,7 +34573,7 @@ pub fn load_player_last_minute_fixes<'a>(g: &'a Gen, mut new_player: Ref<player:
     player::fix_loaded_data(g, &new_player);
 }
 
-/// `Player.LoadTemporaryItemSlotContents` (Player.cs:55751).
+/// `Player.LoadTemporaryItemSlotContents` (Player.cs:55756).
 #[inline]
 pub fn load_temporary_item_slot_contents<'a>(g: &'a Gen, this: &Ref<player::Object>, mut reader: Stream) {
     let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, reader.read_byte());
@@ -34637,7 +34595,7 @@ pub fn load_temporary_item_slot_contents<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.LockGamepadTileInteractions` (Player.cs:32219).
+/// `Player.LockGamepadTileInteractions` (Player.cs:32224).
 #[inline]
 pub fn lock_gamepad_tile_interactions<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.release_use_tile.set(false);
@@ -34645,7 +34603,7 @@ pub fn lock_gamepad_tile_interactions<'a>(g: &'a Gen, this: &Ref<player::Object>
     g.player_input.lock_gamepad_tile_use_button.set(true);
 }
 
-/// `Player.LockNetSlot` (Player.cs:23305).
+/// `Player.LockNetSlot` (Player.cs:23310).
 #[inline]
 pub fn lock_net_slot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut slot: i32) {
     if (slot >= g.player_item_slot_id.bank4_0.get()) {
@@ -34655,7 +34613,7 @@ pub fn lock_net_slot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut slot: i32) 
     }
 }
 
-/// `Player.LookForTileInteractions` (Player.cs:32226).
+/// `Player.LookForTileInteractions` (Player.cs:32231).
 pub fn look_for_tile_interactions<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.hovered_chest_index.set((-1i32));
     this.extractinate_hover.set(false);
@@ -34694,7 +34652,7 @@ pub fn look_for_tile_interactions<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::try_interacting_with_minecart_track_in_nearby_area(g, this, smart_interact_x, smart_interact_y);
 }
 
-/// `Player.MagicConch` (Player.cs:56889).
+/// `Player.MagicConch` (Player.cs:56894).
 pub fn magic_conch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = ((this.position.get().x / 16.0f32) < ((g.main.max_tiles_x.get() / 2i32) as f32));
     let mut flag2: bool = false;
@@ -34741,7 +34699,7 @@ pub fn magic_conch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         this.velocity.set(Vector2::zero());
         if (g.main.net_mode.get() == 2i32) {
             remote_client::check_section(g, this.who_am_i.get(), this.position.get(), 1i32);
-            crate::sync::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, 5i32, 0i32, 0i32);
+            net_message::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, 5i32, 0i32, 0i32);
         }
     } else {
         let mut new_pos2: Vector2 = this.position.get();
@@ -34749,7 +34707,7 @@ pub fn magic_conch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         this.velocity.set(Vector2::new_f32_f32(0.0f32, 0.001f32));
         if (g.main.net_mode.get() == 2i32) {
             remote_client::check_section(g, this.who_am_i.get(), this.position.get(), 1i32);
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 65i32,
                 (-1i32),
@@ -34767,7 +34725,7 @@ pub fn magic_conch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.MakeFloorDust` (Player.cs:23979).
+/// `Player.MakeFloorDust` (Player.cs:23984).
 pub fn make_floor_dust<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -35128,7 +35086,7 @@ pub fn make_floor_dust<'a>(
     }
 }
 
-/// `Player.ManaEffect` (Player.cs:4517).
+/// `Player.ManaEffect` (Player.cs:4522).
 #[inline]
 pub fn mana_effect<'a>(g: &'a Gen, this: &Ref<player::Object>, mut mana_amount: i32) {
     crate::effects::combat_text(
@@ -35140,17 +35098,17 @@ pub fn mana_effect<'a>(g: &'a Gen, this: &Ref<player::Object>, mut mana_amount: 
         false,
     );
     if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
-        crate::sync::send_data(g, 43i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (mana_amount as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 43i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (mana_amount as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.MatchItemTimeToItemAnimation` (Player.cs:4485).
+/// `Player.MatchItemTimeToItemAnimation` (Player.cs:4490).
 #[inline]
 pub fn match_item_time_to_item_animation<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.item_time.set(this.item_animation.get());
 }
 
-/// `Player.MinionNPCTargetAim` (Player.cs:57732).
+/// `Player.MinionNPCTargetAim` (Player.cs:57737).
 #[inline]
 pub fn minion_npc_target_aim<'a>(g: &'a Gen, this: &Ref<player::Object>, mut do_not_disable_if_the_target_is_the_same: bool) {
     let mut mouse_world: Vector2 = main::get_mouse_world(g);
@@ -35175,7 +35133,7 @@ pub fn minion_npc_target_aim<'a>(g: &'a Gen, this: &Ref<player::Object>, mut do_
     }
 }
 
-/// `Player.MinionRestTargetAim` (Player.cs:57753).
+/// `Player.MinionRestTargetAim` (Player.cs:57758).
 pub fn minion_rest_target_aim<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut mouse_world: Vector2 = main::get_mouse_world(g);
     let mut y: f32 = mouse_world.y;
@@ -35249,7 +35207,7 @@ pub fn minion_rest_target_aim<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ModifyFlexibleWandPlacementInfo` (Player.cs:40191).
+/// `Player.ModifyFlexibleWandPlacementInfo` (Player.cs:40196).
 #[inline]
 pub fn modify_flexible_wand_placement_info<'a>(
     g: &'a Gen,
@@ -35287,7 +35245,7 @@ pub fn modify_flexible_wand_placement_info<'a>(
     return false;
 }
 
-/// `Player.MowGrassTile` (Player.cs:20501).
+/// `Player.MowGrassTile` (Player.cs:20506).
 pub fn mow_grass_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut the_pos: Vector2) {
     let mut point: Point = utils::to_tile_coordinates_vector2(g, the_pos);
     let mut tile: TileRef<'a> = g.grid.at(point.x, point.y);
@@ -35320,7 +35278,7 @@ pub fn mow_grass_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut the_pos: V
     }
 }
 
-/// `Player.MowTheLawn` (Player.cs:20445).
+/// `Player.MowTheLawn` (Player.cs:20450).
 pub fn mow_the_lawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((((this.misc_counter.get() % 2i32) != 0i32) || (this.velocity.get().y != 0.0f32))
         || (unsafe { this.grappling.r() }.at((0i32) as usize).get() != (-1i32)))
@@ -35393,7 +35351,7 @@ pub fn mow_the_lawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.NearAnyNPCsThatBlockRespawn` (Player.cs:39379).
+/// `Player.NearAnyNPCsThatBlockRespawn` (Player.cs:39384).
 pub fn near_any_np_cs_that_block_respawn<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     let mut rectangle: Rectangle =
         utils::centered_rectangle_vector2_vector2(g, player::entity_get_center(g, this), utils::to_vector2_point(g, g.main.max_world_view_size.get()));
@@ -35427,7 +35385,7 @@ pub fn near_any_np_cs_that_block_respawn<'a>(g: &'a Gen, this: &Ref<player::Obje
     return false;
 }
 
-/// `Player.NebulaLevelup` (Player.cs:57848).
+/// `Player.NebulaLevelup` (Player.cs:57853).
 pub fn nebula_levelup<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
     if (this.who_am_i.get() != g.main.my_player.get()) {
         return;
@@ -35463,7 +35421,7 @@ pub fn nebula_levelup<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32
     }
 }
 
-/// `Player..ctor` (Player.cs:56827).
+/// `Player..ctor` (Player.cs:56832).
 pub fn new<'a>(g: &'a Gen) -> Ref<player::Object> {
     let this_ = {
         let o_ = Ref::new(player::Object::default());
@@ -35784,7 +35742,7 @@ pub fn new<'a>(g: &'a Gen) -> Ref<player::Object> {
     this_.clone()
 }
 
-/// `Player.NinjaDodge` (Player.cs:38478).
+/// `Player.NinjaDodge` (Player.cs:38483).
 pub fn ninja_dodge<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::set_immune_time_for_all_types(g, this, (if this.long_invince.get() { 120i32 } else { 80i32 }));
     {
@@ -36007,11 +35965,18 @@ pub fn ninja_dodge<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         .velocity
         .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.gore.r() }.at((num2) as usize).get().velocity.get(), 0.4f32));
     if (this.who_am_i.get() == g.main.my_player.get()) {
-        crate::sync::send_data(g, 62i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 62i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.OnHit` (Player.cs:6912).
+/// `Player.OnControlsSynced` (Player.cs:55228).
+#[inline]
+pub fn on_controls_synced<'a>(g: &'a Gen, this: &Ref<player::Object>, mut clone_player: Ref<player::Object>) {
+    this.last_synced_net_camera_target.set(this.net_camera_target.get());
+    player::clone_synced_controls(g, this, clone_player.clone());
+}
+
+/// `Player.OnHit` (Player.cs:6917).
 pub fn on_hit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: f32, mut y: f32, mut victim: Entity) {
     if (g.main.my_player.get() != this.who_am_i.get()) {
         return;
@@ -36207,7 +36172,7 @@ pub fn on_hit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: f32, mut y: f32
     }
 }
 
-/// `Player.OnKillNPC` (Player.cs:20621).
+/// `Player.OnKillNPC` (Player.cs:20626).
 pub fn on_kill_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, attempt: &mut npc_kill_attempt::Struct, mut external_killing_blow_source: Any) {
     if (g.main.my_player.get() == this.who_am_i.get()) {
         if {
@@ -36242,7 +36207,7 @@ pub fn on_kill_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, attempt: &mut npc
     }
 }
 
-/// `Player.OpenBossBag` (Player.cs:7206).
+/// `Player.OpenBossBag` (Player.cs:7211).
 pub fn open_boss_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
     let mut master_mode: bool = main::get_master_mode(g);
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, type_);
@@ -36846,7 +36811,7 @@ pub fn open_boss_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32)
     }
 }
 
-/// `Player.OpenCanofWorms` (Player.cs:9529).
+/// `Player.OpenCanofWorms` (Player.cs:9534).
 #[inline]
 pub fn open_canof_worms<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_item_type: i32) {
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, source_item_type);
@@ -36859,7 +36824,7 @@ pub fn open_canof_worms<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_i
     }
 }
 
-/// `Player.OpenChest` (Player.cs:33836).
+/// `Player.OpenChest` (Player.cs:33841).
 #[inline]
 pub fn open_chest<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32, mut new_chest: i32) {
     this.chest.set(new_chest);
@@ -36887,7 +36852,7 @@ pub fn open_chest<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y:
     this.chest_y.set(y);
 }
 
-/// `Player.OpenChilletEgg` (Player.cs:9577).
+/// `Player.OpenChilletEgg` (Player.cs:9582).
 #[inline]
 pub fn open_chillet_egg<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) {
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, item_type);
@@ -36898,7 +36863,7 @@ pub fn open_chillet_egg<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_typ
     player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), (item as i32), 1i32);
 }
 
-/// `Player.OpenFishingCrate` (Player.cs:8052).
+/// `Player.OpenFishingCrate` (Player.cs:8057).
 pub fn open_fishing_crate<'a>(g: &'a Gen, this: &Ref<player::Object>, mut crate_item_id: i32) {
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, crate_item_id);
     let mut flag: bool = unsafe { g.item_id_sets.is_fishing_crate_hardmode.r() }.at((crate_item_id) as usize).get();
@@ -38096,7 +38061,7 @@ pub fn open_fishing_crate<'a>(g: &'a Gen, this: &Ref<player::Object>, mut crate_
     }
 }
 
-/// `Player.OpenGoodieBag` (Player.cs:9588).
+/// `Player.OpenGoodieBag` (Player.cs:9593).
 pub fn open_goodie_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) {
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, item_type);
     if (g.rand().next_i32(150i32) == 0i32) {
@@ -38177,7 +38142,7 @@ pub fn open_goodie_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type
     }
 }
 
-/// `Player.OpenHerbBag` (Player.cs:9453).
+/// `Player.OpenHerbBag` (Player.cs:9458).
 pub fn open_herb_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut bag_type: i32) {
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, bag_type);
     let mut num: i32 = g.rand().next_i32_i32(2i32, 5i32);
@@ -38240,7 +38205,7 @@ pub fn open_herb_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut bag_type: i
     }
 }
 
-/// `Player.OpenInventory` (Player.cs:5071).
+/// `Player.OpenInventory` (Player.cs:5076).
 #[inline]
 pub fn open_inventory<'a>(g: &'a Gen, mut quiet: bool) {
     g.main.player_inventory.set(true);
@@ -38252,7 +38217,7 @@ pub fn open_inventory<'a>(g: &'a Gen, mut quiet: bool) {
     }
 }
 
-/// `Player.OpenLegacyPresent` (Player.cs:7156).
+/// `Player.OpenLegacyPresent` (Player.cs:7161).
 #[inline]
 pub fn open_legacy_present<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) {
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, item_type);
@@ -38266,7 +38231,7 @@ pub fn open_legacy_present<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_
     }
 }
 
-/// `Player.OpenLockBox` (Player.cs:9416).
+/// `Player.OpenLockBox` (Player.cs:9421).
 pub fn open_lock_box<'a>(g: &'a Gen, this: &Ref<player::Object>, mut lockbox_item_type: i32) {
     let mut flag: bool = true;
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, lockbox_item_type);
@@ -38303,7 +38268,7 @@ pub fn open_lock_box<'a>(g: &'a Gen, this: &Ref<player::Object>, mut lockbox_ite
     }
 }
 
-/// `Player.OpenOyster` (Player.cs:9543).
+/// `Player.OpenOyster` (Player.cs:9548).
 #[inline]
 pub fn open_oyster<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_item_type: i32) {
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, source_item_type);
@@ -38319,7 +38284,7 @@ pub fn open_oyster<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_item_t
     player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4411i32, 1i32);
 }
 
-/// `Player.OpenPresent` (Player.cs:7035).
+/// `Player.OpenPresent` (Player.cs:7040).
 pub fn open_present<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) {
     let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, item_type);
     if ((g.rand().next_i32(15i32) == 0i32) && g.main.hard_mode.get()) {
@@ -38403,7 +38368,7 @@ pub fn open_present<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i
     }
 }
 
-/// `Player.OpenShadowLockbox` (Player.cs:9396).
+/// `Player.OpenShadowLockbox` (Player.cs:9401).
 #[inline]
 pub fn open_shadow_lockbox<'a>(g: &'a Gen, this: &Ref<player::Object>, mut box_type: i32) {
     let mut flag: bool = true;
@@ -38421,7 +38386,7 @@ pub fn open_shadow_lockbox<'a>(g: &'a Gen, this: &Ref<player::Object>, mut box_t
     }
 }
 
-/// `Player.OpenSign` (Player.cs:33873).
+/// `Player.OpenSign` (Player.cs:33878).
 #[inline]
 pub fn open_sign<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s: i32) {
     ingame_ui_windows::close_all(g, true);
@@ -38432,7 +38397,7 @@ pub fn open_sign<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s: i32) {
     }
 }
 
-/// `Player.PackGemStaffFeatures` (Player.cs:50076).
+/// `Player.PackGemStaffFeatures` (Player.cs:50081).
 #[inline]
 pub fn pack_gem_staff_features<'a>(g: &'a Gen, this: &Ref<player::Object>, mut shoot: i32) -> f32 {
     let mut type_: i32 = player::get_effective_armor_i32(g, this, 1i32).type_.get();
@@ -38462,7 +38427,7 @@ pub fn pack_gem_staff_features<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s
     return float_int_union::op_implicit_to_f32_float_int_union(g, gem_staff_features.bits);
 }
 
-/// `Player.PayDD2CrystalsBeforeUse` (Player.cs:42777).
+/// `Player.PayDD2CrystalsBeforeUse` (Player.cs:42782).
 #[inline]
 pub fn pay_dd2_crystals_before_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) {
     let mut required_dd2_crystals_to_use: i32 = player::get_required_dd2_crystals_to_use(g, this, item.clone());
@@ -38475,7 +38440,7 @@ pub fn pay_dd2_crystals_before_use<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     }
 }
 
-/// `Player.PetAnimal` (Player.cs:33688).
+/// `Player.PetAnimal` (Player.cs:33693).
 pub fn pet_animal<'a>(g: &'a Gen, this: &Ref<player::Object>, mut info: player_petting_info::Struct) {
     let mut target: Entity = Default::default();
     if !player_petting_info::try_get_target(g, &mut info, &mut target) {
@@ -38521,7 +38486,7 @@ pub fn pet_animal<'a>(g: &'a Gen, this: &Ref<player::Object>, mut info: player_p
     }
 }
 
-/// `Player.PickAmmo` (Player.cs:54187).
+/// `Player.PickAmmo` (Player.cs:54192).
 pub fn pick_ammo<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -38707,7 +38672,7 @@ pub fn pick_ammo<'a>(
     }
 }
 
-/// `Player.PickAmmo_IterateRange` (Player.cs:54417).
+/// `Player.PickAmmo_IterateRange` (Player.cs:54422).
 pub fn pick_ammo_iterate_range<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -38756,7 +38721,7 @@ pub fn pick_ammo_iterate_range<'a>(
     return Default::default();
 }
 
-/// `Player.PickAmmo_PickAmmoItem` (Player.cs:54459).
+/// `Player.PickAmmo_PickAmmoItem` (Player.cs:54464).
 #[inline]
 pub fn pick_ammo_pick_ammo_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> Ref<item::Object> {
     if (this.ammo_cycling_mode.get() == 1i32) {
@@ -38784,7 +38749,7 @@ pub fn pick_ammo_pick_ammo_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     );
 }
 
-/// `Player.PickAmmo_TryFindingSpecificMatches` (Player.cs:54177).
+/// `Player.PickAmmo_TryFindingSpecificMatches` (Player.cs:54182).
 #[inline]
 pub fn pick_ammo_try_finding_specific_matches<'a>(
     g: &'a Gen,
@@ -38803,7 +38768,7 @@ pub fn pick_ammo_try_finding_specific_matches<'a>(
     return false;
 }
 
-/// `Player.PickItemSelectionOverride` (Player.cs:17524).
+/// `Player.PickItemSelectionOverride` (Player.cs:17529).
 #[inline]
 pub fn pick_item_selection_override<'a>(g: &'a Gen, this: &Ref<player::Object>, selected_slot: &mut i32) -> bool {
     if !item::get_is_air(g, &g.main.mouse_item.get()) {
@@ -38832,7 +38797,7 @@ pub fn pick_item_selection_override<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     return false;
 }
 
-/// `Player.PickSentryLandingSpot` (Player.cs:50131).
+/// `Player.PickSentryLandingSpot` (Player.cs:50136).
 #[inline]
 pub fn pick_sentry_landing_spot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, spawn_x: &mut f32, spawn_y: &mut f32) {
     let mut num: bool = (((s_item.type_.get() == 3571i32) || (s_item.type_.get() == 3569i32)) || (s_item.type_.get() == 5463i32));
@@ -38858,7 +38823,7 @@ pub fn pick_sentry_landing_spot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     (*spawn_y) = (((i as f32) * 16.0f32) - 24.0f32);
 }
 
-/// `Player.PickTile` (Player.cs:54489).
+/// `Player.PickTile` (Player.cs:54494).
 pub fn pick_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32, mut pick_power: i32, mut deal_damage_as_if_base_number_is: i32) {
     let mut tile: TileRef<'a> = g.grid.at(x, y);
     if ((tile.type_.get() as i32) == 504i32) {
@@ -38877,19 +38842,19 @@ pub fn pick_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: 
         player::clear_mining_cache_at(g, this, x, y, 1i32);
         if ((g.main.net_mode.get() == 1i32) && unsafe { g.main.tile_container.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()) {
             if (((g.grid.at(x, y).type_.get() as i32) == 470i32) || ((g.grid.at(x, y).type_.get() as i32) == 475i32)) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
             } else {
                 world_gen::kill_tile(g, x, y, true, false, false);
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
             }
             if ((g.grid.at(x, y).type_.get() as i32) == 21i32) {
-                crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
             if ((g.grid.at(x, y).type_.get() as i32) == 467i32) {
-                crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 5i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 5i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
             if ((g.grid.at(x, y).type_.get() as i32) == 88i32) {
-                crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 3i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 3i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         } else {
             let mut flag: bool = tile::active(g, g.grid.at(x, y));
@@ -38898,15 +38863,15 @@ pub fn pick_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: 
                 achievements_helper::handle_mining(g);
             }
             if (g.main.net_mode.get() == 1i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         achievements_helper::set_currently_mining(g, false);
     } else {
         world_gen::kill_tile(g, x, y, true, false, false);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
-            crate::sync::send_data(
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(
                 g,
                 125i32,
                 (-1i32),
@@ -38927,7 +38892,7 @@ pub fn pick_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: 
     }
 }
 
-/// `Player.PickTile_DetermineDamage` (Player.cs:54561).
+/// `Player.PickTile_DetermineDamage` (Player.cs:54566).
 #[inline]
 pub fn pick_tile_determine_damage<'a>(
     g: &'a Gen,
@@ -38955,7 +38920,7 @@ pub fn pick_tile_determine_damage<'a>(
     }
 }
 
-/// `Player.PickWall` (Player.cs:46418).
+/// `Player.PickWall` (Player.cs:46423).
 #[inline]
 pub fn pick_wall<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32, mut damage: i32) {
     let mut tile_id: i32 = hit_tile::hit_object(g, &this.hit_tile.get(), x, y, 2i32);
@@ -38964,12 +38929,12 @@ pub fn pick_wall<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: 
         player::clear_mining_cache_at(g, this, x, y, 2i32);
         world_gen::kill_wall(g, x, y, false);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     } else {
         world_gen::kill_wall(g, x, y, true);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
         }
     }
     if (damage != 0i32) {
@@ -38977,14 +38942,14 @@ pub fn pick_wall<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: 
     }
 }
 
-/// `Player.PickupItem` (Player.cs:35387).
+/// `Player.PickupItem` (Player.cs:35392).
 pub fn pickup_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_pick_up: Ref<world_item::Object>) {
     if g.item_id_sets.nebula_pickup.get().at((world_item::get_type(g, &item_to_pick_up)) as usize).get() {
         crate::effects::sound_of_near(g, 7i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
         let mut num: i32 = item_to_pick_up.inner.get().buff_type.get();
         world_item::turn_to_air(g, &item_to_pick_up);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 102i32,
                 (-1i32),
@@ -39049,7 +39014,7 @@ pub fn pickup_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_pick_
     world_item::sync_item(g, &item_to_pick_up);
 }
 
-/// `Player.PlaceThing` (Player.cs:39977).
+/// `Player.PlaceThing` (Player.cs:39982).
 #[inline]
 pub fn place_thing<'a>(g: &'a Gen, this: &Ref<player::Object>, mut do_placement_action: bool, context: &mut player_item_check_context::Struct) {
     if (this.item_time.get() == 0i32) {
@@ -39068,7 +39033,7 @@ pub fn place_thing<'a>(g: &'a Gen, this: &Ref<player::Object>, mut do_placement_
     }
 }
 
-/// `Player.PlaceThing_CannonBall` (Player.cs:42201).
+/// `Player.PlaceThing_CannonBall` (Player.cs:42206).
 #[inline]
 pub fn place_thing_cannon_ball<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (g.item_id_sets.torches.get().at((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().type_.get()) as usize).get()
@@ -39090,7 +39055,7 @@ pub fn place_thing_cannon_ball<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PlaceThing_CheckPlatformSolidityForBlockSwap` (Player.cs:40449).
+/// `Player.PlaceThing_CheckPlatformSolidityForBlockSwap` (Player.cs:40454).
 #[inline]
 pub fn place_thing_check_platform_solidity_for_block_swap<'a>(
     g: &'a Gen,
@@ -39112,7 +39077,7 @@ pub fn place_thing_check_platform_solidity_for_block_swap<'a>(
     return true;
 }
 
-/// `Player.PlaceThing_CheckSpecificValidtyCaseForBlockSwap` (Player.cs:40462).
+/// `Player.PlaceThing_CheckSpecificValidtyCaseForBlockSwap` (Player.cs:40467).
 pub fn place_thing_check_specific_validty_case_for_block_swap<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -39149,7 +39114,7 @@ pub fn place_thing_check_specific_validty_case_for_block_swap<'a>(
     return true;
 }
 
-/// `Player.PlaceThing_IsReplaceableBlock` (Player.cs:40154).
+/// `Player.PlaceThing_IsReplaceableBlock` (Player.cs:40159).
 #[inline]
 pub fn place_thing_is_replaceable_block<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target_tile: TileRef<'a>) -> bool {
     if (((((!unsafe { g.main.tile_cut.r() }.at((target_tile.type_.get() as i32) as usize).get() || ((target_tile.type_.get() as i32) == 484i32))
@@ -39163,7 +39128,7 @@ pub fn place_thing_is_replaceable_block<'a>(g: &'a Gen, this: &Ref<player::Objec
     return true;
 }
 
-/// `Player.PlaceThing_ItemInExtractinator` (Player.cs:42071).
+/// `Player.PlaceThing_ItemInExtractinator` (Player.cs:42076).
 pub fn place_thing_item_in_extractinator<'a>(g: &'a Gen, this: &Ref<player::Object>, context: &mut player_item_check_context::Struct) {
     let mut tile: TileRef<'a> = g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get());
     let mut item: Ref<item::Object> = this.inventory.get().at((player::get_selected_item(g, this)) as usize).get();
@@ -39207,7 +39172,7 @@ pub fn place_thing_item_in_extractinator<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.PlaceThing_LockChest` (Player.cs:42009).
+/// `Player.PlaceThing_LockChest` (Player.cs:42014).
 pub fn place_thing_lock_chest<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut tile: TileRef<'a> = g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get());
     let mut item: Ref<item::Object> = this.inventory.get().at((player::get_selected_item(g, this)) as usize).get();
@@ -39269,12 +39234,12 @@ pub fn place_thing_lock_chest<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             this.inventory.get().at((player::get_selected_item(g, this)) as usize).set(item::new(g));
         }
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 52i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 3.0f32, (num2 as f32), (num3 as f32), 0i32, 0i32, 0i32);
+            net_message::send_data(g, 52i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 3.0f32, (num2 as f32), (num3 as f32), 0i32, 0i32, 0i32);
         }
     }
 }
 
-/// `Player.PlaceThing_PaintRoller` (Player.cs:42298).
+/// `Player.PlaceThing_PaintRoller` (Player.cs:42303).
 #[inline]
 pub fn place_thing_paint_roller<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().type_.get() != 1072i32)
@@ -39300,7 +39265,7 @@ pub fn place_thing_paint_roller<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PlaceThing_PaintScraper` (Player.cs:42215).
+/// `Player.PlaceThing_PaintScraper` (Player.cs:42220).
 #[inline]
 pub fn place_thing_paint_scraper<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (g.item_id_sets.is_paint_scraper.get().at((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().type_.get()) as usize).get()
@@ -39322,7 +39287,7 @@ pub fn place_thing_paint_scraper<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PlaceThing_PaintScraper_LongMoss` (Player.cs:42229).
+/// `Player.PlaceThing_PaintScraper_LongMoss` (Player.cs:42234).
 pub fn place_thing_paint_scraper_long_moss<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) {
     if ((g.grid.at(x, y).type_.get() as i32) != 184i32) {
         return;
@@ -39339,7 +39304,7 @@ pub fn place_thing_paint_scraper_long_moss<'a>(g: &'a Gen, this: &Ref<player::Ob
     }
     player::apply_item_time_item(g, this, this.inventory.get().at((player::get_selected_item(g, this)) as usize).get());
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
     }
     if (g.rand().next_i32(9i32) == 0i32) {
         let mut type_: i32 = (4349i32 + (frame_x / 22i32));
@@ -39375,7 +39340,7 @@ pub fn place_thing_paint_scraper_long_moss<'a>(g: &'a Gen, this: &Ref<player::Ob
     }
 }
 
-/// `Player.PlaceThing_PaintScraper_TryScraping` (Player.cs:42277).
+/// `Player.PlaceThing_PaintScraper_TryScraping` (Player.cs:42282).
 #[inline]
 pub fn place_thing_paint_scraper_try_scraping<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) {
     let mut tile: TileRef<'a> = g.grid.at(x, y);
@@ -39406,7 +39371,7 @@ pub fn place_thing_paint_scraper_try_scraping<'a>(g: &'a Gen, this: &Ref<player:
     }
 }
 
-/// `Player.PlaceThing_Paintbrush` (Player.cs:42316).
+/// `Player.PlaceThing_Paintbrush` (Player.cs:42321).
 #[inline]
 pub fn place_thing_paintbrush<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().type_.get() != 1071i32)
@@ -39432,7 +39397,7 @@ pub fn place_thing_paintbrush<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PlaceThing_Tiles` (Player.cs:40114).
+/// `Player.PlaceThing_Tiles` (Player.cs:40119).
 pub fn place_thing_tiles<'a>(g: &'a Gen, this: &Ref<player::Object>, mut do_placement_action: bool) {
     let mut item: Ref<item::Object> = this.inventory.get().at((player::get_selected_item(g, this)) as usize).get();
     let mut tile_to_create: i32 = item.create_tile.get();
@@ -39503,7 +39468,7 @@ pub fn place_thing_tiles<'a>(g: &'a Gen, this: &Ref<player::Object>, mut do_plac
     }
 }
 
-/// `Player.PlaceThing_Tiles_BlockPlacementForAssortedThings` (Player.cs:41442).
+/// `Player.PlaceThing_Tiles_BlockPlacementForAssortedThings` (Player.cs:41447).
 pub fn place_thing_tiles_block_placement_for_assorted_things<'a>(g: &'a Gen, this: &Ref<player::Object>, mut can_place: bool) -> bool {
     if ((player::get_held_item(g, this).type_.get() == 213i32) || (player::get_held_item(g, this).type_.get() == 5295i32)) {
         this.staff_of_regrowth_bonus.set(true);
@@ -39593,7 +39558,7 @@ pub fn place_thing_tiles_block_placement_for_assorted_things<'a>(g: &'a Gen, thi
                     {
                         world_gen::slope_tile(g, g.player.tile_target_x.get(), (g.player.tile_target_y.get() + 1i32), 0i32, false, true);
                         if (g.main.net_mode.get() == 1i32) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 17i32,
                                 (-1i32),
@@ -39620,7 +39585,7 @@ pub fn place_thing_tiles_block_placement_for_assorted_things<'a>(g: &'a Gen, thi
                     {
                         world_gen::slope_tile(g, (g.player.tile_target_x.get() - 1i32), g.player.tile_target_y.get(), 0i32, false, true);
                         if (g.main.net_mode.get() == 1i32) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 17i32,
                                 (-1i32),
@@ -39646,7 +39611,7 @@ pub fn place_thing_tiles_block_placement_for_assorted_things<'a>(g: &'a Gen, thi
                 {
                     world_gen::slope_tile(g, (g.player.tile_target_x.get() + 1i32), g.player.tile_target_y.get(), 0i32, false, true);
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             17i32,
                             (-1i32),
@@ -39847,7 +39812,7 @@ pub fn place_thing_tiles_block_placement_for_assorted_things<'a>(g: &'a Gen, thi
             world_gen::kill_tile(g, g.player.tile_target_x.get(), g.player.tile_target_y.get(), false, false, false);
             if !tile::active(g, g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get())) {
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         17i32,
                         (-1i32),
@@ -39870,7 +39835,7 @@ pub fn place_thing_tiles_block_placement_for_assorted_things<'a>(g: &'a Gen, thi
             let mut num8: i32 = ((g.grid.at(num6, num7).frame_x.get() as i32) / 18i32);
             if world_gen::is_alchemy_plant_harvestable(g, num8, num7) {
                 world_gen::kill_tile(g, g.player.tile_target_x.get(), g.player.tile_target_y.get(), false, false, false);
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     17i32,
                     (-1i32),
@@ -39932,7 +39897,7 @@ pub fn place_thing_tiles_block_placement_for_assorted_things<'a>(g: &'a Gen, thi
             if (num9 || (((((flag3 | flag4) | flag5) | flag6) | flag7) & flag8)) {
                 world_gen::kill_tile(g, g.player.tile_target_x.get(), g.player.tile_target_y.get(), false, false, false);
                 if (!tile::active(g, g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get())) && (g.main.net_mode.get() == 1i32)) {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         17i32,
                         (-1i32),
@@ -39979,7 +39944,7 @@ pub fn place_thing_tiles_block_placement_for_assorted_things<'a>(g: &'a Gen, thi
         if can_place {
             world_gen::kill_tile(g, g.player.tile_target_x.get(), g.player.tile_target_y.get(), false, false, false);
             if ((g.main.net_mode.get() == 1i32) && !tile::active(g, g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get()))) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     17i32,
                     (-1i32),
@@ -40000,7 +39965,7 @@ pub fn place_thing_tiles_block_placement_for_assorted_things<'a>(g: &'a Gen, thi
     return can_place;
 }
 
-/// `Player.PlaceThing_Tiles_BlockPlacementForRepeatedCoralAndBeachPiles` (Player.cs:41805).
+/// `Player.PlaceThing_Tiles_BlockPlacementForRepeatedCoralAndBeachPiles` (Player.cs:41810).
 #[inline]
 pub fn place_thing_tiles_block_placement_for_repeated_coral_and_beach_piles<'a>(g: &'a Gen, can_place: &mut bool, data: &mut tile_object::Struct) {
     if (((*data).type_ == 81i32) || ((*data).type_ == 324i32)) {
@@ -40015,7 +39980,7 @@ pub fn place_thing_tiles_block_placement_for_repeated_coral_and_beach_piles<'a>(
     }
 }
 
-/// `Player.PlaceThing_Tiles_BlockPlacementForRepeatedPigronatas` (Player.cs:41817).
+/// `Player.PlaceThing_Tiles_BlockPlacementForRepeatedPigronatas` (Player.cs:41822).
 #[inline]
 pub fn place_thing_tiles_block_placement_for_repeated_pigronatas<'a>(g: &'a Gen, can_place: &mut bool, data: &mut tile_object::Struct) {
     if ((*data).type_ != 454i32) {
@@ -40033,7 +39998,7 @@ pub fn place_thing_tiles_block_placement_for_repeated_pigronatas<'a>(g: &'a Gen,
     }
 }
 
-/// `Player.PlaceThing_Tiles_BlockPlacementForRepeatedPumpkins` (Player.cs:41768).
+/// `Player.PlaceThing_Tiles_BlockPlacementForRepeatedPumpkins` (Player.cs:41773).
 #[inline]
 pub fn place_thing_tiles_block_placement_for_repeated_pumpkins<'a>(g: &'a Gen, can_place: &mut bool, data: &mut tile_object::Struct) {
     if ((*data).type_ != 254i32) {
@@ -40056,7 +40021,7 @@ pub fn place_thing_tiles_block_placement_for_repeated_pumpkins<'a>(g: &'a Gen, c
     }
 }
 
-/// `Player.PlaceThing_Tiles_BlockPlacementForRepeatedRainbowBoulders` (Player.cs:41786).
+/// `Player.PlaceThing_Tiles_BlockPlacementForRepeatedRainbowBoulders` (Player.cs:41791).
 #[inline]
 pub fn place_thing_tiles_block_placement_for_repeated_rainbow_boulders<'a>(g: &'a Gen, can_place: &mut bool, data: &mut tile_object::Struct) {
     if ((*data).type_ != 711i32) {
@@ -40080,7 +40045,7 @@ pub fn place_thing_tiles_block_placement_for_repeated_rainbow_boulders<'a>(g: &'
     }
 }
 
-/// `Player.PlaceThing_Tiles_BlockPlacementIfOverPlayers` (Player.cs:41833).
+/// `Player.PlaceThing_Tiles_BlockPlacementIfOverPlayers` (Player.cs:41838).
 pub fn place_thing_tiles_block_placement_if_over_players<'a>(g: &'a Gen, can_place: &mut bool, data: &mut tile_object::Struct) {
     let mut num: i32 = 0i32;
     let mut num2: i32 = 0i32;
@@ -40136,7 +40101,7 @@ pub fn place_thing_tiles_block_placement_if_over_players<'a>(g: &'a Gen, can_pla
     }
 }
 
-/// `Player.PlaceThing_Tiles_CheckFlexibleWand` (Player.cs:41954).
+/// `Player.PlaceThing_Tiles_CheckFlexibleWand` (Player.cs:41959).
 #[inline]
 pub fn place_thing_tiles_check_flexible_wand<'a>(g: &'a Gen, this: &Ref<player::Object>, mut can_use: bool) -> bool {
     let mut option: Ref<flexible_tile_wand_placement_option::Object> = Default::default();
@@ -40162,7 +40127,7 @@ pub fn place_thing_tiles_check_flexible_wand<'a>(g: &'a Gen, this: &Ref<player::
     });
 }
 
-/// `Player.PlaceThing_Tiles_CheckGamepadTorchUsability` (Player.cs:41999).
+/// `Player.PlaceThing_Tiles_CheckGamepadTorchUsability` (Player.cs:42004).
 #[inline]
 pub fn place_thing_tiles_check_gamepad_torch_usability<'a>(g: &'a Gen, this: &Ref<player::Object>, mut can_use: bool) -> bool {
     let mut create_tile: i32 = this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get();
@@ -40175,7 +40140,7 @@ pub fn place_thing_tiles_check_gamepad_torch_usability<'a>(g: &'a Gen, this: &Re
     return can_use;
 }
 
-/// `Player.PlaceThing_Tiles_CheckRopeUsability` (Player.cs:41912).
+/// `Player.PlaceThing_Tiles_CheckRopeUsability` (Player.cs:41917).
 pub fn place_thing_tiles_check_rope_usability<'a>(g: &'a Gen, this: &Ref<player::Object>, mut can_use: bool) -> bool {
     let mut num: i32 = 5i32;
     if (((g.main.tile_rope.get().at((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get()) as usize).get()
@@ -40209,7 +40174,7 @@ pub fn place_thing_tiles_check_rope_usability<'a>(g: &'a Gen, this: &Ref<player:
             num3 += 1;
             if !world_gen::is_tile_loaded(g, num4, (num3 + 1i32)) {
                 if this.control_use_item.get() {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         159i32,
                         (-1i32),
@@ -40239,7 +40204,7 @@ pub fn place_thing_tiles_check_rope_usability<'a>(g: &'a Gen, this: &Ref<player:
     return can_use;
 }
 
-/// `Player.PlaceThing_Tiles_CheckWandUsability` (Player.cs:41981).
+/// `Player.PlaceThing_Tiles_CheckWandUsability` (Player.cs:41986).
 #[inline]
 pub fn place_thing_tiles_check_wand_usability<'a>(g: &'a Gen, this: &Ref<player::Object>, mut can_use: bool) -> bool {
     if (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().tile_wand.get() > 0i32) {
@@ -40261,7 +40226,7 @@ pub fn place_thing_tiles_check_wand_usability<'a>(g: &'a Gen, this: &Ref<player:
     return can_use;
 }
 
-/// `Player.PlaceThing_Tiles_GetAutoAccessoryCache` (Player.cs:40864).
+/// `Player.PlaceThing_Tiles_GetAutoAccessoryCache` (Player.cs:40869).
 pub fn place_thing_tiles_get_auto_accessory_cache<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Arr2<Vector3> {
     let mut array: Arr2<Vector3> = Default::default();
     if (this.auto_paint.get() || this.auto_actuator.get()) {
@@ -40296,7 +40261,7 @@ pub fn place_thing_tiles_get_auto_accessory_cache<'a>(g: &'a Gen, this: &Ref<pla
     return array.clone();
 }
 
-/// `Player.PlaceThing_Tiles_IsBlockedByLava` (Player.cs:41895).
+/// `Player.PlaceThing_Tiles_IsBlockedByLava` (Player.cs:41900).
 #[inline]
 pub fn place_thing_tiles_is_blocked_by_lava<'a>(
     g: &'a Gen,
@@ -40316,7 +40281,7 @@ pub fn place_thing_tiles_is_blocked_by_lava<'a>(
     return result;
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt` (Player.cs:40512).
+/// `Player.PlaceThing_Tiles_PlaceIt` (Player.cs:40517).
 pub fn place_thing_tiles_place_it<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -40373,7 +40338,7 @@ pub fn place_thing_tiles_place_it<'a>(
                 );
             }
         } else {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -40413,7 +40378,7 @@ pub fn place_thing_tiles_place_it<'a>(
     return data;
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_AdjustPlants` (Player.cs:41287).
+/// `Player.PlaceThing_Tiles_PlaceIt_AdjustPlants` (Player.cs:41292).
 #[inline]
 pub fn place_thing_tiles_place_it_adjust_plants<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get() != 3i32) {
@@ -40434,7 +40399,7 @@ pub fn place_thing_tiles_place_it_adjust_plants<'a>(g: &'a Gen, this: &Ref<playe
     }
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_AutoPaintAndActuate` (Player.cs:40998).
+/// `Player.PlaceThing_Tiles_PlaceIt_AutoPaintAndActuate` (Player.cs:41003).
 pub fn place_thing_tiles_place_it_auto_paint_and_actuate<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -40518,7 +40483,7 @@ pub fn place_thing_tiles_place_it_auto_paint_and_actuate<'a>(
                         }
                         let mut num10: i32 = player::find_item_i32(g, this, 849i32);
                         if ((num10 > (-1i32)) && world_gen::place_actuator(g, num5, num6)) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 17i32,
                                 (-1i32),
@@ -40550,7 +40515,7 @@ pub fn place_thing_tiles_place_it_auto_paint_and_actuate<'a>(
     }
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_ConsumeFlexibleWandMaterial` (Player.cs:40576).
+/// `Player.PlaceThing_Tiles_PlaceIt_ConsumeFlexibleWandMaterial` (Player.cs:40581).
 #[inline]
 pub fn place_thing_tiles_place_it_consume_flexible_wand_material<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flexible_tile_wand: Ref<flexible_tile_wand::Object> =
@@ -40574,7 +40539,7 @@ pub fn place_thing_tiles_place_it_consume_flexible_wand_material<'a>(g: &'a Gen,
     }
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_GetLegacyTileStyle` (Player.cs:40894).
+/// `Player.PlaceThing_Tiles_PlaceIt_GetLegacyTileStyle` (Player.cs:40899).
 pub fn place_thing_tiles_place_it_get_legacy_tile_style<'a>(g: &'a Gen, this: &Ref<player::Object>, mut style: i32) -> i32 {
     let mut create_tile: i32 = this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get();
     if (create_tile == 36i32) {
@@ -40604,7 +40569,7 @@ pub fn place_thing_tiles_place_it_get_legacy_tile_style<'a>(g: &'a Gen, this: &R
     return style;
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_KillGrassForSolids` (Player.cs:40960).
+/// `Player.PlaceThing_Tiles_PlaceIt_KillGrassForSolids` (Player.cs:40965).
 pub fn place_thing_tiles_place_it_kill_grass_for_solids<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get() < 0i32)
         || !g.main.tile_solid.get().at((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get()) as usize).get())
@@ -40651,7 +40616,7 @@ pub fn place_thing_tiles_place_it_kill_grass_for_solids<'a>(g: &'a Gen, this: &R
                         if flag {
                             world_gen::kill_tile(g, i, j, true, false, false);
                             if (g.main.net_mode.get() == 1i32) {
-                                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 1.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 1.0f32, 0i32, 0i32, 0i32);
                             }
                         }
                     }
@@ -40663,7 +40628,7 @@ pub fn place_thing_tiles_place_it_kill_grass_for_solids<'a>(g: &'a Gen, this: &R
     }
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_SpinBedsAndBaths` (Player.cs:41248).
+/// `Player.PlaceThing_Tiles_PlaceIt_SpinBedsAndBaths` (Player.cs:41253).
 #[inline]
 pub fn place_thing_tiles_place_it_spin_beds_and_baths<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get() == 79i32)
@@ -40674,7 +40639,7 @@ pub fn place_thing_tiles_place_it_spin_beds_and_baths<'a>(g: &'a Gen, this: &Ref
     }
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_SpinChairs` (Player.cs:41256).
+/// `Player.PlaceThing_Tiles_PlaceIt_SpinChairs` (Player.cs:41261).
 #[inline]
 pub fn place_thing_tiles_place_it_spin_chairs<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get() == 15i32) {
@@ -40701,7 +40666,7 @@ pub fn place_thing_tiles_place_it_spin_chairs<'a>(g: &'a Gen, this: &Ref<player:
     }
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_SpinSmartPlatform` (Player.cs:41075).
+/// `Player.PlaceThing_Tiles_PlaceIt_SpinSmartPlatform` (Player.cs:41080).
 pub fn place_thing_tiles_place_it_spin_smart_platform<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get() < 0i32)
         || !g.tile_id_sets.platforms.get().at((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get()) as usize).get())
@@ -40812,7 +40777,7 @@ pub fn place_thing_tiles_place_it_spin_smart_platform<'a>(g: &'a Gen, this: &Ref
     }
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_SpinTraps` (Player.cs:41272).
+/// `Player.PlaceThing_Tiles_PlaceIt_SpinTraps` (Player.cs:41277).
 #[inline]
 pub fn place_thing_tiles_place_it_spin_traps<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get() == 137i32) {
@@ -40828,12 +40793,12 @@ pub fn place_thing_tiles_place_it_spin_traps<'a>(g: &'a Gen, this: &Ref<player::
     }
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_TriggerLogicLamp` (Player.cs:41233).
+/// `Player.PlaceThing_Tiles_PlaceIt_TriggerLogicLamp` (Player.cs:41238).
 #[inline]
 pub fn place_thing_tiles_place_it_trigger_logic_lamp<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get() == 419i32) {
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -40853,7 +40818,7 @@ pub fn place_thing_tiles_place_it_trigger_logic_lamp<'a>(g: &'a Gen, this: &Ref<
     }
 }
 
-/// `Player.PlaceThing_Tiles_PlaceIt_UnslopeForSolids` (Player.cs:40932).
+/// `Player.PlaceThing_Tiles_PlaceIt_UnslopeForSolids` (Player.cs:40937).
 #[inline]
 pub fn place_thing_tiles_place_it_unslope_for_solids<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_tile.get() < 0i32)
@@ -40869,7 +40834,7 @@ pub fn place_thing_tiles_place_it_unslope_for_solids<'a>(g: &'a Gen, this: &Ref<
     {
         world_gen::slope_tile(g, num, num2, 0i32, false, true);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (num as f32), (num2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (num as f32), (num2 as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     num = g.player.tile_target_x.get();
@@ -40879,12 +40844,12 @@ pub fn place_thing_tiles_place_it_unslope_for_solids<'a>(g: &'a Gen, this: &Ref<
     {
         world_gen::slope_tile(g, num, num2, 0i32, false, true);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (num as f32), (num2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (num as f32), (num2 as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
 
-/// `Player.PlaceThing_Tiles_TryPlacing` (Player.cs:40163).
+/// `Player.PlaceThing_Tiles_TryPlacing` (Player.cs:40168).
 #[inline]
 pub fn place_thing_tiles_try_placing<'a>(
     g: &'a Gen,
@@ -40927,7 +40892,7 @@ pub fn place_thing_tiles_try_placing<'a>(
     }
 }
 
-/// `Player.PlaceThing_TryReplacingTiles` (Player.cs:40242).
+/// `Player.PlaceThing_TryReplacingTiles` (Player.cs:40247).
 pub fn place_thing_try_replacing_tiles<'a>(g: &'a Gen, this: &Ref<player::Object>, mut can_use: bool) -> bool {
     let mut flag: bool = player::place_thing_valid_tile_for_replacement(g, this);
     if flag {
@@ -40992,7 +40957,7 @@ pub fn place_thing_try_replacing_tiles<'a>(g: &'a Gen, this: &Ref<player::Object
         }
         if world_gen::replace_tile(g, g.player.tile_target_x.get(), g.player.tile_target_y.get(), type_, style) {
             can_use = false;
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -41016,7 +40981,7 @@ pub fn place_thing_try_replacing_tiles<'a>(g: &'a Gen, this: &Ref<player::Object
     return can_use;
 }
 
-/// `Player.PlaceThing_TryReplacingWalls` (Player.cs:40217).
+/// `Player.PlaceThing_TryReplacingWalls` (Player.cs:40222).
 #[inline]
 pub fn place_thing_try_replacing_walls<'a>(g: &'a Gen, this: &Ref<player::Object>, mut can_use: bool) -> bool {
     if ((((((can_use && (this.item_animation.get() > 0i32)) && player::get_item_time_is_zero(g, this)) && this.control_use_item.get())
@@ -41026,7 +40991,7 @@ pub fn place_thing_try_replacing_walls<'a>(g: &'a Gen, this: &Ref<player::Object
     {
         can_use = false;
         player::apply_item_time_item_f32(g, this, player::get_held_item(g, this), this.wall_speed.get());
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             17i32,
             (-1i32),
@@ -41047,7 +41012,7 @@ pub fn place_thing_try_replacing_walls<'a>(g: &'a Gen, this: &Ref<player::Object
     return can_use;
 }
 
-/// `Player.PlaceThing_ValidTileForReplacement` (Player.cs:40318).
+/// `Player.PlaceThing_ValidTileForReplacement` (Player.cs:40323).
 pub fn place_thing_valid_tile_for_replacement<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     let mut type_: i32 = player::get_held_item(g, this).create_tile.get();
     let mut style: i32 = player::get_held_item(g, this).place_style.get();
@@ -41178,7 +41143,7 @@ pub fn place_thing_valid_tile_for_replacement<'a>(g: &'a Gen, this: &Ref<player:
     return true;
 }
 
-/// `Player.PlaceThing_ValidWallForReplacement` (Player.cs:40232).
+/// `Player.PlaceThing_ValidWallForReplacement` (Player.cs:40237).
 #[inline]
 pub fn place_thing_valid_wall_for_replacement<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     let _ = g.grid.at(g.player.tile_target_x.get(), g.player.tile_target_y.get());
@@ -41188,7 +41153,7 @@ pub fn place_thing_valid_wall_for_replacement<'a>(g: &'a Gen, this: &Ref<player:
     return false;
 }
 
-/// `Player.PlaceThing_Walls` (Player.cs:39997).
+/// `Player.PlaceThing_Walls` (Player.cs:40002).
 pub fn place_thing_walls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().create_wall.get() < 0i32)
         || !player::is_in_tile_interaction_range(
@@ -41236,7 +41201,7 @@ pub fn place_thing_walls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
         player::apply_item_time_item_f32(g, this, this.inventory.get().at((player::get_selected_item(g, this)) as usize).get(), this.wall_speed.get());
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 17i32,
                 (-1i32),
@@ -41258,7 +41223,7 @@ pub fn place_thing_walls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PlaceThing_Walls_FillEmptySpace` (Player.cs:40033).
+/// `Player.PlaceThing_Walls_FillEmptySpace` (Player.cs:40038).
 pub fn place_thing_walls_fill_empty_space<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().stack.get() <= 1i32) {
         return;
@@ -41330,7 +41295,7 @@ pub fn place_thing_walls_fill_empty_space<'a>(g: &'a Gen, this: &Ref<player::Obj
                         );
                     }
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             17i32,
                             (-1i32),
@@ -41355,7 +41320,7 @@ pub fn place_thing_walls_fill_empty_space<'a>(g: &'a Gen, this: &Ref<player::Obj
     }
 }
 
-/// `Player.PlaceThing_XMasTreeTops` (Player.cs:42116).
+/// `Player.PlaceThing_XMasTreeTops` (Player.cs:42121).
 pub fn place_thing_x_mas_tree_tops<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((((((((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().type_.get() < 1874i32)
         || (this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().type_.get() > 1905i32))
@@ -41438,7 +41403,7 @@ pub fn place_thing_x_mas_tree_tops<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PlaceWeapon` (Player.cs:54855).
+/// `Player.PlaceWeapon` (Player.cs:54860).
 pub fn place_weapon<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) {
     if (tile::active(g, g.grid.at(x, y)) && ((g.grid.at(x, y).type_.get() as i32) == 334i32)) {
         let mut frame_y: i32 = (g.grid.at(x, y).frame_y.get() as i32);
@@ -41472,10 +41437,10 @@ pub fn place_weapon<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut 
         let mut num4: i32 = (g.grid.at(x, y).frame_x.get() as i32);
         world_gen::kill_tile(g, x, y, true, false, false);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
         }
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, ((x + 1i32) as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, ((x + 1i32) as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
         }
         while (num4 >= 5000i32) {
             num4 = (num4 - 5000i32);
@@ -41517,7 +41482,7 @@ pub fn place_weapon<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut 
     }
 }
 
-/// `Player.PlayDeathSound` (Player.cs:39101).
+/// `Player.PlayDeathSound` (Player.cs:39106).
 pub fn play_death_sound<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     match this.voice_override.get() {
         1i8 | 2i8 => {
@@ -41559,7 +41524,7 @@ pub fn play_death_sound<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PlayDroppedItemAnimation` (Player.cs:5211).
+/// `Player.PlayDroppedItemAnimation` (Player.cs:5216).
 #[inline]
 pub fn play_dropped_item_animation<'a>(g: &'a Gen, this: &Ref<player::Object>, mut time: i32) {
     this.just_dropped_an_item.set(true);
@@ -41568,7 +41533,7 @@ pub fn play_dropped_item_animation<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     player::drop_selected_item_interrupt_actions_that_use_animations(g, this);
 }
 
-/// `Player.PlayDrums` (Player.cs:47196).
+/// `Player.PlayDrums` (Player.cs:47201).
 #[inline]
 pub fn play_drums<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: f32) {
     let mut num: i32 = 10i32;
@@ -41596,7 +41561,7 @@ pub fn play_drums<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: f32) {
     }
 }
 
-/// `Player.PlayGuitarChord` (Player.cs:47161).
+/// `Player.PlayGuitarChord` (Player.cs:47166).
 #[inline]
 pub fn play_guitar_chord<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: f32) {
     let mut num: i32 = 6i32;
@@ -41620,7 +41585,7 @@ pub fn play_guitar_chord<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: 
     }
 }
 
-/// `Player.PlayHurtSound` (Player.cs:38955).
+/// `Player.PlayHurtSound` (Player.cs:38960).
 pub fn play_hurt_sound<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut vector: Vector2 = this.position.get();
     if (this.who_am_i.get() == g.main.my_player.get()) {
@@ -41777,7 +41742,7 @@ pub fn play_hurt_sound<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PlayerFrame` (Player.cs:36104).
+/// `Player.PlayerFrame` (Player.cs:36109).
 pub fn player_frame<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.swim_time.get() > 0i32) {
         this.swim_time.set(this.swim_time.get() - 1);
@@ -43386,7 +43351,7 @@ pub fn player_frame<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PlayerNoSpaceTeleport` (Player.cs:6013).
+/// `Player.PlayerNoSpaceTeleport` (Player.cs:6018).
 #[inline]
 pub fn player_no_space_teleport<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.failed_no_space_count.set(0i32);
@@ -43395,7 +43360,7 @@ pub fn player_no_space_teleport<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         player::teleport(g, this, result_position, 11i32, 0i32);
         if (g.main.net_mode.get() == 2i32) {
             remote_client::check_section(g, this.who_am_i.get(), result_position, 1i32);
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 65i32,
                 (-1i32),
@@ -43415,7 +43380,7 @@ pub fn player_no_space_teleport<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ProcessHitAgainstNPC` (Player.cs:44701).
+/// `Player.ProcessHitAgainstNPC` (Player.cs:44706).
 pub fn process_hit_against_npc<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -43640,7 +43605,7 @@ pub fn process_hit_against_npc<'a>(
     }
 }
 
-/// `Player.ProcessPendingRefunds` (Player.cs:55805).
+/// `Player.ProcessPendingRefunds` (Player.cs:55810).
 #[inline]
 pub fn process_pending_refunds<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut pending_refunds: Arr<Ref<item::Object>> = this.pending_refunds.get();
@@ -43654,7 +43619,7 @@ pub fn process_pending_refunds<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.pending_refunds.set(Arr::<Ref<item::Object>>::new(0i32));
 }
 
-/// `Player.PullItem_Common` (Player.cs:35326).
+/// `Player.PullItem_Common` (Player.cs:35331).
 pub fn pull_item_common<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_pick_up: Ref<world_item::Object>, mut x_pull_speed: f32) {
     if (((this.position.get().x as f64) + ((this.width.get() as f64) * 0.5f64))
         > ((item_to_pick_up.position.get().x as f64) + ((item_to_pick_up.width.get() as f64) * 0.5f64)))
@@ -43740,7 +43705,7 @@ pub fn pull_item_common<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_
     }
 }
 
-/// `Player.PullItem_Pickup` (Player.cs:35374).
+/// `Player.PullItem_Pickup` (Player.cs:35379).
 #[inline]
 pub fn pull_item_pickup<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_pick_up: Ref<world_item::Object>, mut speed: f32, mut acc: i32) {
     let mut vector: Vector2 = Vector2::new_f32_f32(
@@ -43769,13 +43734,13 @@ pub fn pull_item_pickup<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_
     }
 }
 
-/// `Player.PullItem_ToVoidVault` (Player.cs:35321).
+/// `Player.PullItem_ToVoidVault` (Player.cs:35326).
 #[inline]
 pub fn pull_item_to_void_vault<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_pick_up: Ref<world_item::Object>) {
     player::pull_item_pickup(g, this, item_to_pick_up.clone(), 12.0f32, 5i32);
 }
 
-/// `Player.PurgeDD2EnergyCrystals` (Player.cs:31751).
+/// `Player.PurgeDD2EnergyCrystals` (Player.cs:31756).
 pub fn purge_dd2_energy_crystals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.trash_item.get().type_.get() == 3822i32) {
         item::turn_to_air(g, &this.trash_item.get());
@@ -43861,7 +43826,7 @@ pub fn purge_dd2_energy_crystals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             {
                 item::turn_to_air(g, &unsafe { chest5.item.r() }.at((n) as usize).get());
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), this.chest.get(), (n as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), this.chest.get(), (n as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             n += 1;
@@ -43869,13 +43834,13 @@ pub fn purge_dd2_energy_crystals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.PutHallowedArmorSetBonusOnCooldown` (Player.cs:38400).
+/// `Player.PutHallowedArmorSetBonusOnCooldown` (Player.cs:38405).
 #[inline]
 pub fn put_hallowed_armor_set_bonus_on_cooldown<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.shadow_dodge_timer.set(1800i32);
 }
 
-/// `Player.PutItemInInventoryFromItemUsage` (Player.cs:42551).
+/// `Player.PutItemInInventoryFromItemUsage` (Player.cs:42556).
 #[inline]
 pub fn put_item_in_inventory_from_item_usage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
     {
@@ -43898,7 +43863,7 @@ pub fn put_item_in_inventory_from_item_usage<'a>(g: &'a Gen, this: &Ref<player::
     player::get_or_drop_item(g, this, item2.clone(), g.get_item_settings.item_created_from_item_usage.get());
 }
 
-/// `Player.QuickBuff` (Player.cs:5760).
+/// `Player.QuickBuff` (Player.cs:5765).
 pub fn quick_buff<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((((main::local_player_has_pending_inventory_actions(g) || this.cursed.get()) || player::get_c_ced(g, this)) || this.dead.get())
         || (this.spectating.get() >= 0i32))
@@ -43974,7 +43939,7 @@ pub fn quick_buff<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.QuickBuff_FindFoodPriority` (Player.cs:5959).
+/// `Player.QuickBuff_FindFoodPriority` (Player.cs:5964).
 #[inline]
 pub fn quick_buff_find_food_priority<'a>(g: &'a Gen, this: &Ref<player::Object>, mut buff_type: i32) -> i32 {
     return (match buff_type {
@@ -43985,7 +43950,7 @@ pub fn quick_buff_find_food_priority<'a>(g: &'a Gen, this: &Ref<player::Object>,
     });
 }
 
-/// `Player.QuickBuff_PickBestFoodItem` (Player.cs:5912).
+/// `Player.QuickBuff_PickBestFoodItem` (Player.cs:5917).
 pub fn quick_buff_pick_best_food_item<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     let mut num: i32 = 0i32;
     let mut item: Ref<item::Object> = Default::default();
@@ -44034,7 +43999,7 @@ pub fn quick_buff_pick_best_food_item<'a>(g: &'a Gen, this: &Ref<player::Object>
     return item.clone();
 }
 
-/// `Player.QuickBuff_ShouldBotherUsingThisBuff` (Player.cs:5970).
+/// `Player.QuickBuff_ShouldBotherUsingThisBuff` (Player.cs:5975).
 pub fn quick_buff_should_bother_using_this_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut attempted_type: i32) -> bool {
     let mut result: bool = true;
     {
@@ -44087,7 +44052,7 @@ pub fn quick_buff_should_bother_using_this_buff<'a>(g: &'a Gen, this: &Ref<playe
     return result;
 }
 
-/// `Player.QuickBuff_ShouldUseItem` (Player.cs:5860).
+/// `Player.QuickBuff_ShouldUseItem` (Player.cs:5865).
 pub fn quick_buff_should_use_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>, btype: &mut i32) -> bool {
     (*btype) = 0i32;
     if ((((item.stack.get() <= 0i32) || (item.type_.get() <= 0i32)) || (item.buff_type.get() <= 0i32)) || item.summon.get()) {
@@ -44127,7 +44092,7 @@ pub fn quick_buff_should_use_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     return flag;
 }
 
-/// `Player.QuickBuff_UseItemForBuff` (Player.cs:5842).
+/// `Player.QuickBuff_UseItemForBuff` (Player.cs:5847).
 #[inline]
 pub fn quick_buff_use_item_for_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>, mut btype: i32) {
     let mut num: i32 = item.buff_time.get();
@@ -44143,7 +44108,7 @@ pub fn quick_buff_use_item_for_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     }
 }
 
-/// `Player.QuickGrapple` (Player.cs:6291).
+/// `Player.QuickGrapple` (Player.cs:6296).
 pub fn quick_grapple<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((player::get_c_ced(g, this) || this.tongued.get()) || this.dead.get()) {
         return;
@@ -44244,7 +44209,7 @@ pub fn quick_grapple<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::update_blacklisted_tiles_for_grappling(g, this);
     crate::effects::sound_at(g, &item.use_sound.get(), this.position.get(), 0.0f32, 1.0f32);
     if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
-        crate::sync::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 2.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 2.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     let mut shoot_speed: f32 = item.shoot_speed.get();
     let mut damage: i32 = item.damage.get();
@@ -44334,7 +44299,7 @@ pub fn quick_grapple<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     );
 }
 
-/// `Player.QuickGrapple_GetItemToUse` (Player.cs:6479).
+/// `Player.QuickGrapple_GetItemToUse` (Player.cs:6484).
 #[inline]
 pub fn quick_grapple_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     let mut item: Ref<item::Object> = Default::default();
@@ -44356,7 +44321,7 @@ pub fn quick_grapple_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>)
     return item.clone();
 }
 
-/// `Player.QuickHeal` (Player.cs:5493).
+/// `Player.QuickHeal` (Player.cs:5498).
 pub fn quick_heal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((((main::local_player_has_pending_inventory_actions(g) || this.cursed.get()) || player::get_c_ced(g, this)) || this.dead.get())
         || (this.stat_life.get() == this.stat_life_max2.get()))
@@ -44397,7 +44362,7 @@ pub fn quick_heal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.QuickHeal_GetItemToUse` (Player.cs:5541).
+/// `Player.QuickHeal_GetItemToUse` (Player.cs:5546).
 #[inline]
 pub fn quick_heal_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     let mut life_difference: i32 = (this.stat_life_max2.get() - this.stat_life.get());
@@ -44434,7 +44399,7 @@ pub fn quick_heal_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) ->
     return best_item.clone();
 }
 
-/// `Player.QuickHeal_GetItemToUse_TryChoosingItem` (Player.cs:5560).
+/// `Player.QuickHeal_GetItemToUse_TryChoosingItem` (Player.cs:5565).
 #[inline]
 pub fn quick_heal_get_item_to_use_try_choosing_item<'a>(
     g: &'a Gen,
@@ -44464,7 +44429,7 @@ pub fn quick_heal_get_item_to_use_try_choosing_item<'a>(
     }
 }
 
-/// `Player.QuickMana` (Player.cs:5590).
+/// `Player.QuickMana` (Player.cs:5595).
 #[inline]
 pub fn quick_mana<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((((main::local_player_has_pending_inventory_actions(g) || this.cursed.get()) || player::get_c_ced(g, this)) || this.dead.get())
@@ -44492,7 +44457,7 @@ pub fn quick_mana<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.QuickMana_GetItemToUse` (Player.cs:5621).
+/// `Player.QuickMana_GetItemToUse` (Player.cs:5626).
 #[inline]
 pub fn quick_mana_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     {
@@ -44526,7 +44491,7 @@ pub fn quick_mana_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) ->
     return Default::default();
 }
 
-/// `Player.QuickMinecart` (Player.cs:6107).
+/// `Player.QuickMinecart` (Player.cs:6112).
 pub fn quick_minecart<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut lx: i32 = Default::default();
     let mut ly: i32 = Default::default();
@@ -44592,7 +44557,7 @@ pub fn quick_minecart<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.QuickMinecartSnap` (Player.cs:6140).
+/// `Player.QuickMinecartSnap` (Player.cs:6145).
 pub fn quick_minecart_snap<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     let mut result: bool = false;
     let mut tiles_in: List<Point> = collision::get_tiles_in(
@@ -44640,7 +44605,7 @@ pub fn quick_minecart_snap<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return result;
 }
 
-/// `Player.QuickMount` (Player.cs:6039).
+/// `Player.QuickMount` (Player.cs:6044).
 pub fn quick_mount<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if mount::get_active2(g, &this.mount.get()) {
         if (mount::try_dismount_with_result(g, &this.mount.get(), this.clone()) != 2i32) {
@@ -44658,7 +44623,7 @@ pub fn quick_mount<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         if (g.main.net_mode.get() == 0i32) {
             player::player_no_space_teleport(g, this);
         } else if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
-            crate::sync::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 4i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 73i32, (-1i32), (-1i32), Default::default(), 4i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else {
         if ((((player::get_c_ced(g, this) || this.tongued.get()) || (this.grav_dir.get() == (-1.0f32))) || this.dead.get()) || this.no_items.get()) {
@@ -44684,7 +44649,7 @@ pub fn quick_mount<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.QuickMount_GetItemToUse` (Player.cs:6174).
+/// `Player.QuickMount_GetItemToUse` (Player.cs:6179).
 #[inline]
 pub fn quick_mount_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
     let mut item: Ref<item::Object> = Default::default();
@@ -44710,7 +44675,7 @@ pub fn quick_mount_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) -
     return item.clone();
 }
 
-/// `Player.QuickSpawnItem_CostumeSet` (Player.cs:9571).
+/// `Player.QuickSpawnItem_CostumeSet` (Player.cs:9576).
 #[inline]
 pub fn quick_spawn_item_costume_set_i_entity_source_i32_i32<'a>(
     g: &'a Gen,
@@ -44723,7 +44688,7 @@ pub fn quick_spawn_item_costume_set_i_entity_source_i32_i32<'a>(
     player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), item2, 1i32);
 }
 
-/// `Player.QuickSpawnItem_CostumeSet` (Player.cs:9564).
+/// `Player.QuickSpawnItem_CostumeSet` (Player.cs:9569).
 #[inline]
 pub fn quick_spawn_item_costume_set_i_entity_source_i32_i32_i32<'a>(
     g: &'a Gen,
@@ -44738,7 +44703,7 @@ pub fn quick_spawn_item_costume_set_i_entity_source_i32_i32_i32<'a>(
     player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), item3, 1i32);
 }
 
-/// `Player.QuickSpawnItem` (Player.cs:7174).
+/// `Player.QuickSpawnItem` (Player.cs:7179).
 #[inline]
 pub fn quick_spawn_item_i_entity_source_i32_i32<'a>(
     g: &'a Gen,
@@ -44756,7 +44721,7 @@ pub fn quick_spawn_item_i_entity_source_i32_i32<'a>(
     }
 }
 
-/// `Player.QuickSpawnItem` (Player.cs:7186).
+/// `Player.QuickSpawnItem` (Player.cs:7191).
 #[inline]
 pub fn quick_spawn_item_i_entity_source_item<'a>(
     g: &'a Gen,
@@ -44767,7 +44732,7 @@ pub fn quick_spawn_item_i_entity_source_item<'a>(
     player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item.clone(), g.get_item_settings.pickup_item_from_world.get());
 }
 
-/// `Player.QuickSpawnItem` (Player.cs:7191).
+/// `Player.QuickSpawnItem` (Player.cs:7196).
 #[inline]
 pub fn quick_spawn_item_i_entity_source_item_get_item_settings<'a>(
     g: &'a Gen,
@@ -44780,7 +44745,7 @@ pub fn quick_spawn_item_i_entity_source_item_get_item_settings<'a>(
     player::get_or_drop_item(g, this, item.clone(), settings.clone());
 }
 
-/// `Player.QuickStackAllChests` (Player.cs:23366).
+/// `Player.QuickStackAllChests` (Player.cs:23371).
 #[inline]
 pub fn quick_stack_all_chests<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !player::has_locked_inventory(g, this) {
@@ -44789,7 +44754,7 @@ pub fn quick_stack_all_chests<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.RecalculateLuck` (Player.cs:29391).
+/// `Player.RecalculateLuck` (Player.cs:29396).
 #[inline]
 pub fn recalculate_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.luck.set(((player::get_lady_bug_luck(g, this) * 0.2f32) + (this.torch_luck.get() * 0.2f32)));
@@ -44814,7 +44779,7 @@ pub fn recalculate_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.RefreshAutoKitingFromItemTypeAndSlot` (Player.cs:12938).
+/// `Player.RefreshAutoKitingFromItemTypeAndSlot` (Player.cs:12943).
 #[inline]
 pub fn refresh_auto_kiting_from_item_type_and_slot<'a>(g: &'a Gen, this: &Ref<player::Object>, mut acc_type: i32, mut slot: i32) {
     if ((this.selected_kite.get() <= (-1i32)) && unsafe { g.item_id_sets.is_a_kite.r() }.at((acc_type) as usize).get()) {
@@ -44822,7 +44787,7 @@ pub fn refresh_auto_kiting_from_item_type_and_slot<'a>(g: &'a Gen, this: &Ref<pl
     }
 }
 
-/// `Player.RefreshDoubleJumps` (Player.cs:23051).
+/// `Player.RefreshDoubleJumps` (Player.cs:23056).
 pub fn refresh_double_jumps<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.is_performing_jump_down_dash.set(false);
     if this.has_jump_option_cloud.get() {
@@ -44854,7 +44819,7 @@ pub fn refresh_double_jumps<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.RefreshInfoAccsFromItemType` (Player.cs:12816).
+/// `Player.RefreshInfoAccsFromItemType` (Player.cs:12821).
 pub fn refresh_info_accs_from_item_type<'a>(g: &'a Gen, this: &Ref<player::Object>, mut acc_type: i32) {
     if (acc_type == 5574i32) {
         this.has_luck_lucky_clover.set(true);
@@ -44953,7 +44918,7 @@ pub fn refresh_info_accs_from_item_type<'a>(g: &'a Gen, this: &Ref<player::Objec
     }
 }
 
-/// `Player.RefreshInfoAccsFromTeamPlayers` (Player.cs:12741).
+/// `Player.RefreshInfoAccsFromTeamPlayers` (Player.cs:12746).
 pub fn refresh_info_accs_from_team_players<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((g.main.net_mode.get() != 1i32) || (this.who_am_i.get() != g.main.my_player.get())) {
         return;
@@ -45026,7 +44991,7 @@ pub fn refresh_info_accs_from_team_players<'a>(g: &'a Gen, this: &Ref<player::Ob
     }
 }
 
-/// `Player.RefreshItems` (Player.cs:35680).
+/// `Player.RefreshItems` (Player.cs:35685).
 #[inline]
 pub fn refresh_items_bool<'a>(g: &'a Gen, this: &Ref<player::Object>, mut only_if_variant_changed: bool) {
     if (only_if_variant_changed && (this.who_am_i.get() == g.main.my_player.get())) {
@@ -45045,7 +45010,7 @@ pub fn refresh_items_bool<'a>(g: &'a Gen, this: &Ref<player::Object>, mut only_i
     player::refresh_items_items_bool(g, this, this.pending_refunds.get(), only_if_variant_changed);
 }
 
-/// `Player.RefreshItems` (Player.cs:35699).
+/// `Player.RefreshItems` (Player.cs:35704).
 #[inline]
 pub fn refresh_items_items_bool<'a>(g: &'a Gen, this: &Ref<player::Object>, mut array: Arr<Ref<item::Object>>, mut only_if_variant_changed: bool) {
     {
@@ -45062,7 +45027,7 @@ pub fn refresh_items_items_bool<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     }
 }
 
-/// `Player.RefreshMechanicalAccsFromItemType` (Player.cs:12894).
+/// `Player.RefreshMechanicalAccsFromItemType` (Player.cs:12899).
 pub fn refresh_mechanical_accs_from_item_type<'a>(g: &'a Gen, this: &Ref<player::Object>, mut acc_type: i32) {
     if ((acc_type == 3619i32) || (acc_type == 3611i32)) {
         this.info_acc_mech_show_wires.set(true);
@@ -45096,7 +45061,7 @@ pub fn refresh_mechanical_accs_from_item_type<'a>(g: &'a Gen, this: &Ref<player:
     }
 }
 
-/// `Player.RefreshMovementAbilities` (Player.cs:23040).
+/// `Player.RefreshMovementAbilities` (Player.cs:23045).
 #[inline]
 pub fn refresh_movement_abilities<'a>(g: &'a Gen, this: &Ref<player::Object>, mut double_jumps: bool) {
     this.wing_time.set((this.wing_time_max.get() as f32));
@@ -45107,7 +45072,7 @@ pub fn refresh_movement_abilities<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     }
 }
 
-/// `Player.RelightTorches` (Player.cs:17911).
+/// `Player.RelightTorches` (Player.cs:17916).
 #[inline]
 pub fn relight_torches<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.torch_god_cooldown.set(3600i32);
@@ -45128,7 +45093,7 @@ pub fn relight_torches<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.RemoveAllFishingBobbers` (Player.cs:33907).
+/// `Player.RemoveAllFishingBobbers` (Player.cs:33912).
 #[inline]
 pub fn remove_all_fishing_bobbers<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
@@ -45145,7 +45110,7 @@ pub fn remove_all_fishing_bobbers<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.RemoveAllGrapplingHooks` (Player.cs:33893).
+/// `Player.RemoveAllGrapplingHooks` (Player.cs:33898).
 #[inline]
 pub fn remove_all_grappling_hooks<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::clear_grappling_blacklist(g, this);
@@ -45165,7 +45130,7 @@ pub fn remove_all_grappling_hooks<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.RemoveAnglerAccOptionsFromRewardPool` (Player.cs:57461).
+/// `Player.RemoveAnglerAccOptionsFromRewardPool` (Player.cs:57466).
 #[inline]
 pub fn remove_angler_acc_options_from_reward_pool<'a>(
     g: &'a Gen,
@@ -45195,7 +45160,7 @@ pub fn remove_angler_acc_options_from_reward_pool<'a>(
     }
 }
 
-/// `Player.RemoveSpawn` (Player.cs:55399).
+/// `Player.RemoveSpawn` (Player.cs:55404).
 pub fn remove_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.spawn_x.set((-1i32));
     this.spawn_y.set((-1i32));
@@ -45226,13 +45191,13 @@ pub fn remove_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ResetAdvancedShadows` (Player.cs:4327).
+/// `Player.ResetAdvancedShadows` (Player.cs:4332).
 #[inline]
 pub fn reset_advanced_shadows<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.available_advanced_shadows_count.set(0i32);
 }
 
-/// `Player.ResetControls` (Player.cs:29306).
+/// `Player.ResetControls` (Player.cs:29311).
 pub fn reset_controls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.control_up.set(false);
     this.control_left.set(false);
@@ -45260,7 +45225,7 @@ pub fn reset_controls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.map_zoom_out.set(false);
 }
 
-/// `Player.ResetEffects` (Player.cs:18389).
+/// `Player.ResetEffects` (Player.cs:18394).
 pub fn reset_effects<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.is_allowed_to_hold_items.set(true);
     if (this.rapid_attack_bonus.get() > 0.0f32) {
@@ -45828,14 +45793,14 @@ pub fn reset_effects<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ResetFallDamage` (Player.cs:38071).
+/// `Player.ResetFallDamage` (Player.cs:38076).
 #[inline]
 pub fn reset_fall_damage<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.fall_start.set(i32_f64(((this.position.get().y / 16.0f32) as f64)));
     this.fall_start2.set(this.fall_start.get());
 }
 
-/// `Player.ResetFloorFlags` (Player.cs:23935).
+/// `Player.ResetFloorFlags` (Player.cs:23940).
 #[inline]
 pub fn reset_floor_flags<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.slippy.set(false);
@@ -45845,7 +45810,7 @@ pub fn reset_floor_flags<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.running_on_sand.set(false);
 }
 
-/// `Player.ResetMeleeHitCooldowns` (Player.cs:44650).
+/// `Player.ResetMeleeHitCooldowns` (Player.cs:44655).
 #[inline]
 pub fn reset_melee_hit_cooldowns<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (g.main.my_player.get() == this.who_am_i.get()) {
@@ -45853,7 +45818,7 @@ pub fn reset_melee_hit_cooldowns<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ResetNetOffsets` (Player.cs:28997).
+/// `Player.ResetNetOffsets` (Player.cs:29002).
 #[inline]
 pub fn reset_net_offsets<'a>(g: &'a Gen) {
     {
@@ -45865,7 +45830,7 @@ pub fn reset_net_offsets<'a>(g: &'a Gen) {
     }
 }
 
-/// `Player.ResetNPCSlotData` (Player.cs:44640).
+/// `Player.ResetNPCSlotData` (Player.cs:44645).
 #[inline]
 pub fn reset_npc_slot_data<'a>(g: &'a Gen, mut npc_index: i32) {
     {
@@ -45879,7 +45844,7 @@ pub fn reset_npc_slot_data<'a>(g: &'a Gen, mut npc_index: i32) {
     }
 }
 
-/// `Player.ResetProjectileCaches` (Player.cs:12305).
+/// `Player.ResetProjectileCaches` (Player.cs:12310).
 #[inline]
 pub fn reset_projectile_caches<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.highest_storm_tiger_gem_original_damage.set(0i32);
@@ -45893,7 +45858,7 @@ pub fn reset_projectile_caches<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ResetVisibleAccessories` (Player.cs:31425).
+/// `Player.ResetVisibleAccessories` (Player.cs:31430).
 #[inline]
 pub fn reset_visible_accessories<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.handon.set((-1i8));
@@ -45917,7 +45882,7 @@ pub fn reset_visible_accessories<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.voice_override.set(0i8);
 }
 
-/// `Player.ResizeHitbox` (Player.cs:29461).
+/// `Player.ResizeHitbox` (Player.cs:29466).
 pub fn resize_hitbox<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
         let v_ = &this.position;
@@ -45946,7 +45911,7 @@ pub fn resize_hitbox<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.RocketBootVisuals` (Player.cs:29584).
+/// `Player.RocketBootVisuals` (Player.cs:29589).
 pub fn rocket_boot_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.vanity_rocket_boots.get() == 0i32) {
         return;
@@ -46092,31 +46057,31 @@ pub fn rocket_boot_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.RollBadLuck` (Player.cs:18307).
+/// `Player.RollBadLuck` (Player.cs:18312).
 #[inline]
 pub fn roll_bad_luck<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: i32) -> i32 {
     return luck::roll_bad_luck(g, this.luck.get(), range);
 }
 
-/// `Player.RollLuck` (Player.cs:18302).
+/// `Player.RollLuck` (Player.cs:18307).
 #[inline]
 pub fn roll_luck<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: i32) -> i32 {
     return luck::roll_luck(g, this.luck.get(), range);
 }
 
-/// `Player.RollOnlyBadLuck` (Player.cs:18312).
+/// `Player.RollOnlyBadLuck` (Player.cs:18317).
 #[inline]
 pub fn roll_only_bad_luck<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: i32) -> i32 {
     return luck::roll_only_bad_luck(g, this.luck.get(), range);
 }
 
-/// `Player.RollOnlyBadLuckExtreme` (Player.cs:18322).
+/// `Player.RollOnlyBadLuckExtreme` (Player.cs:18327).
 #[inline]
 pub fn roll_only_bad_luck_extreme<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: i32) -> i32 {
     return luck::roll_only_bad_luck_extreme(g, this.luck.get(), range);
 }
 
-/// `Player.RollerSkateMovement` (Player.cs:28760).
+/// `Player.RollerSkateMovement` (Player.cs:28765).
 pub fn roller_skate_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = (unsafe { this.grappling.r() }.at((0i32) as usize).get() >= 0i32);
     if (((utils::to_int(g, this.control_right.get()) - utils::to_int(g, this.control_left.get())) == 0i32) && !flag) {
@@ -46171,7 +46136,7 @@ pub fn roller_skate_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.RotateRelativePoint` (Player.cs:4202).
+/// `Player.RotateRelativePoint` (Player.cs:4207).
 #[inline]
 pub fn rotate_relative_point<'a>(g: &'a Gen, this: &Ref<player::Object>, x: &mut f32, y: &mut f32) {
     let mut vector: Vector2 = player::rotated_relative_point(g, this, Vector2::new_f32_f32((*x), (*y)), false, true, 0i32);
@@ -46179,7 +46144,7 @@ pub fn rotate_relative_point<'a>(g: &'a Gen, this: &Ref<player::Object>, x: &mut
     (*y) = vector.y;
 }
 
-/// `Player.RotatedRelativePoint` (Player.cs:4209).
+/// `Player.RotatedRelativePoint` (Player.cs:4214).
 pub fn rotated_relative_point<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -46220,7 +46185,7 @@ pub fn rotated_relative_point<'a>(
     return pos;
 }
 
-/// `Player.SaveTemporaryItemSlotContents` (Player.cs:55724).
+/// `Player.SaveTemporaryItemSlotContents` (Player.cs:55729).
 #[inline]
 pub fn save_temporary_item_slot_contents<'a>(g: &'a Gen, this: &Ref<player::Object>, mut writer: Stream) {
     let mut item_by_index: Ref<item::Object> = creative_ui::get_item_by_index(g, &g.main.creative_menu.get(), 0i32);
@@ -46244,7 +46209,7 @@ pub fn save_temporary_item_slot_contents<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.SellItem` (Player.cs:35516).
+/// `Player.SellItem` (Player.cs:35521).
 pub fn sell_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>, mut stack: i32) -> bool {
     let mut calc_for_selling: i64 = Default::default();
     let mut calc_for_buying: i64 = Default::default();
@@ -46431,7 +46396,7 @@ pub fn sell_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item:
     return true;
 }
 
-/// `Player.Serialize` (Player.cs:55538).
+/// `Player.Serialize` (Player.cs:55543).
 pub fn serialize<'a>(g: &'a Gen, mut player_file: Ref<file_data::Object>, mut new_player: Ref<player::Object>, mut file_io: Stream) {
     file_io.write_str(new_player.name.get());
     file_io.write_u8(new_player.difficulty.get());
@@ -46664,13 +46629,13 @@ pub fn serialize<'a>(g: &'a Gen, mut player_file: Ref<file_data::Object>, mut ne
     }
 }
 
-/// `Player.set_accSnappingStoneLightUp` (Player.cs:3381).
+/// `Player.set_accSnappingStoneLightUp` (Player.cs:3386).
 #[inline]
 pub fn set_acc_snapping_stone_light_up<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     this.acc_snapping_stone_cooldown.set((if !value { 60i32 } else { 0i32 }));
 }
 
-/// `Player.SetAdjTile` (Player.cs:35991).
+/// `Player.SetAdjTile` (Player.cs:35996).
 #[inline]
 pub fn set_adj_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut tile_type: i32) {
     unsafe { this.adj_tile.r() }.at((tile_type) as usize).set(true);
@@ -46690,7 +46655,7 @@ pub fn set_adj_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut tile_type: i
     }
 }
 
-/// `Player.SetArmorEffectVisuals` (Player.cs:37354).
+/// `Player.SetArmorEffectVisuals` (Player.cs:37359).
 pub fn set_armor_effect_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, mut draw_player: Ref<player::Object>) {
     if (((draw_player.head.get() == 111i32) && (draw_player.body.get() == 73i32)) && (draw_player.legs.get() == 62i32)) {
         this.armor_effect_draw_shadow_subtle.set(true);
@@ -46861,7 +46826,7 @@ pub fn set_armor_effect_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     }
 }
 
-/// `Player.SetCompositeArmBack` (Player.cs:4341).
+/// `Player.SetCompositeArmBack` (Player.cs:4346).
 #[inline]
 pub fn set_composite_arm_back<'a>(g: &'a Gen, this: &Ref<player::Object>, mut enabled: bool, mut stretch: i32, mut rotation: f32) {
     if (this.grav_dir.get() == (-1.0f32)) {
@@ -46870,7 +46835,7 @@ pub fn set_composite_arm_back<'a>(g: &'a Gen, this: &Ref<player::Object>, mut en
     this.composite_back_arm.set(player_composite_arm_data::new(g, enabled, stretch, rotation));
 }
 
-/// `Player.SetCompositeArmFront` (Player.cs:4332).
+/// `Player.SetCompositeArmFront` (Player.cs:4337).
 #[inline]
 pub fn set_composite_arm_front<'a>(g: &'a Gen, this: &Ref<player::Object>, mut enabled: bool, mut stretch: i32, mut rotation: f32) {
     if (this.grav_dir.get() == (-1.0f32)) {
@@ -46879,7 +46844,7 @@ pub fn set_composite_arm_front<'a>(g: &'a Gen, this: &Ref<player::Object>, mut e
     this.composite_front_arm.set(player_composite_arm_data::new(g, enabled, stretch, rotation));
 }
 
-/// `Player.SetDummyItemTime` (Player.cs:4417).
+/// `Player.SetDummyItemTime` (Player.cs:4422).
 #[inline]
 pub fn set_dummy_item_time<'a>(g: &'a Gen, this: &Ref<player::Object>, mut frames: i32) {
     this.item_animation.set(frames);
@@ -46887,7 +46852,7 @@ pub fn set_dummy_item_time<'a>(g: &'a Gen, this: &Ref<player::Object>, mut frame
     this.item_time_max.set((frames + 1i32));
 }
 
-/// `Player.SetImmuneTimeForAllTypes` (Player.cs:38372).
+/// `Player.SetImmuneTimeForAllTypes` (Player.cs:38377).
 #[inline]
 pub fn set_immune_time_for_all_types<'a>(g: &'a Gen, this: &Ref<player::Object>, mut time: i32) {
     this.immune.set(true);
@@ -46901,7 +46866,7 @@ pub fn set_immune_time_for_all_types<'a>(g: &'a Gen, this: &Ref<player::Object>,
     }
 }
 
-/// `Player.set_IsVoidVaultEnabled` (Player.cs:3890).
+/// `Player.set_IsVoidVaultEnabled` (Player.cs:3895).
 #[inline]
 pub fn set_is_void_vault_enabled<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -46912,14 +46877,14 @@ pub fn set_is_void_vault_enabled<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     };
 }
 
-/// `Player.SetItemAnimation` (Player.cs:4428).
+/// `Player.SetItemAnimation` (Player.cs:4433).
 #[inline]
 pub fn set_item_animation_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut frames: i32) {
     this.item_animation.set(frames);
     this.item_animation_max.set(frames);
 }
 
-/// `Player.SetItemAnimation` (Player.cs:4438).
+/// `Player.SetItemAnimation` (Player.cs:4443).
 #[inline]
 pub fn set_item_animation_i32_f32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut base_frames: i32, mut multiplier: f32) {
     let mut val: i32 = i32_f64((((base_frames as f32) * multiplier) as f64));
@@ -46929,14 +46894,14 @@ pub fn set_item_animation_i32_f32<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     player::set_item_animation_i32(g, this, val);
 }
 
-/// `Player.SetItemTime` (Player.cs:4391).
+/// `Player.SetItemTime` (Player.cs:4396).
 #[inline]
 pub fn set_item_time<'a>(g: &'a Gen, this: &Ref<player::Object>, mut frames: i32) {
     this.item_time.set(frames);
     this.item_time_max.set(frames);
 }
 
-/// `Player.set_Male` (Player.cs:3395).
+/// `Player.set_Male` (Player.cs:3400).
 #[inline]
 pub fn set_male<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     if value {
@@ -46948,7 +46913,7 @@ pub fn set_male<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     }
 }
 
-/// `Player.SetMatch` (Player.cs:37527).
+/// `Player.SetMatch` (Player.cs:37532).
 pub fn set_match<'a>(g: &'a Gen, mut request: player_set_match_request::Struct, something_special: &mut bool) -> i32 {
     let mut armor_slot_requested: i32 = request.armor_slot_requested;
     let mut num: i32 = (-1i32);
@@ -47168,13 +47133,13 @@ pub fn set_match<'a>(g: &'a Gen, mut request: player_set_match_request::Struct, 
     return num2;
 }
 
-/// `Player.SetMeleeHitCooldown` (Player.cs:44674).
+/// `Player.SetMeleeHitCooldown` (Player.cs:44679).
 #[inline]
 pub fn set_melee_hit_cooldown<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc_index: i32, mut time_in_frames: i32) {
     unsafe { this.melee_npc_hit_cooldown.r() }.at((npc_index) as usize).set(time_in_frames);
 }
 
-/// `Player.SetOrRequestSpectating` (Player.cs:17344).
+/// `Player.SetOrRequestSpectating` (Player.cs:17349).
 pub fn set_or_request_spectating<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target: i32) {
     if (target == this.who_am_i.get()) {
         target = (-1i32);
@@ -47189,7 +47154,7 @@ pub fn set_or_request_spectating<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
             } else if (this.spectating.get() < 0i32) {
                 this.spectating.set(this.who_am_i.get());
             }
-            crate::sync::send_data(g, 150i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (target as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 150i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (target as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else {
         if (g.main.net_mode.get() != 2i32) {
@@ -47203,11 +47168,11 @@ pub fn set_or_request_spectating<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
         if (this.spectating.get() >= 0i32) {
             remote_client::check_section(g, this.who_am_i.get(), unsafe { g.main.player.r() }.at((this.spectating.get()) as usize).get().position.get(), 1i32);
         }
-        crate::sync::send_data(g, 150i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (target as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 150i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (target as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.SetPlayerDataToOutOfClassFields` (Player.cs:55776).
+/// `Player.SetPlayerDataToOutOfClassFields` (Player.cs:55781).
 #[inline]
 pub fn set_player_data_to_out_of_class_fields<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut mouse_item: Ref<item::Object> = item::new(g);
@@ -47233,7 +47198,7 @@ pub fn set_player_data_to_out_of_class_fields<'a>(g: &'a Gen, this: &Ref<player:
     creative_power_manager::apply_loaded_data_to_player(g, &g.creative_power_manager.instance.get(), this.clone());
 }
 
-/// `Player.SetTalkNPC` (Player.cs:4360).
+/// `Player.SetTalkNPC` (Player.cs:4365).
 #[inline]
 pub fn set_talk_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc_index: i32) {
     this.talk_npc.set(npc_index);
@@ -47268,13 +47233,13 @@ pub fn set_talk_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc_index: i
     }
 }
 
-/// `Player.set_UsingBiomeTorches` (Player.cs:3944).
+/// `Player.set_UsingBiomeTorches` (Player.cs:3949).
 #[inline]
 pub fn set_using_biome_torches<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     unsafe { this.builder_acc_status.r() }.at((11i32) as usize).set((if !value { 1i32 } else { 0i32 }));
 }
 
-/// `Player.set_ZoneBeach` (Player.cs:3669).
+/// `Player.set_ZoneBeach` (Player.cs:3674).
 #[inline]
 pub fn set_zone_beach<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47285,7 +47250,7 @@ pub fn set_zone_beach<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: boo
     };
 }
 
-/// `Player.set_ZoneCorrupt` (Player.cs:3429).
+/// `Player.set_ZoneCorrupt` (Player.cs:3434).
 #[inline]
 pub fn set_zone_corrupt<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47296,7 +47261,7 @@ pub fn set_zone_corrupt<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: b
     };
 }
 
-/// `Player.set_ZoneCrimson` (Player.cs:3489).
+/// `Player.set_ZoneCrimson` (Player.cs:3494).
 #[inline]
 pub fn set_zone_crimson<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47307,7 +47272,7 @@ pub fn set_zone_crimson<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: b
     };
 }
 
-/// `Player.set_ZoneDesert` (Player.cs:3573).
+/// `Player.set_ZoneDesert` (Player.cs:3578).
 #[inline]
 pub fn set_zone_desert<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47318,7 +47283,7 @@ pub fn set_zone_desert<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bo
     };
 }
 
-/// `Player.set_ZoneDirtLayerHeight` (Player.cs:3633).
+/// `Player.set_ZoneDirtLayerHeight` (Player.cs:3638).
 #[inline]
 pub fn set_zone_dirt_layer_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47329,7 +47294,7 @@ pub fn set_zone_dirt_layer_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     };
 }
 
-/// `Player.set_ZoneDungeon` (Player.cs:3417).
+/// `Player.set_ZoneDungeon` (Player.cs:3422).
 #[inline]
 pub fn set_zone_dungeon<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47340,7 +47305,7 @@ pub fn set_zone_dungeon<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: b
     };
 }
 
-/// `Player.set_ZoneGemCave` (Player.cs:3753).
+/// `Player.set_ZoneGemCave` (Player.cs:3758).
 #[inline]
 pub fn set_zone_gem_cave<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47351,7 +47316,7 @@ pub fn set_zone_gem_cave<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: 
     };
 }
 
-/// `Player.set_ZoneGlowshroom` (Player.cs:3585).
+/// `Player.set_ZoneGlowshroom` (Player.cs:3590).
 #[inline]
 pub fn set_zone_glowshroom<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47362,7 +47327,7 @@ pub fn set_zone_glowshroom<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value
     };
 }
 
-/// `Player.set_ZoneGranite` (Player.cs:3717).
+/// `Player.set_ZoneGranite` (Player.cs:3722).
 #[inline]
 pub fn set_zone_granite<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47373,7 +47338,7 @@ pub fn set_zone_granite<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: b
     };
 }
 
-/// `Player.set_ZoneGraveyard` (Player.cs:3777).
+/// `Player.set_ZoneGraveyard` (Player.cs:3782).
 #[inline]
 pub fn set_zone_graveyard<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47384,7 +47349,7 @@ pub fn set_zone_graveyard<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value:
     };
 }
 
-/// `Player.set_ZoneHallow` (Player.cs:3441).
+/// `Player.set_ZoneHallow` (Player.cs:3446).
 #[inline]
 pub fn set_zone_hallow<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47395,7 +47360,7 @@ pub fn set_zone_hallow<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bo
     };
 }
 
-/// `Player.set_ZoneHive` (Player.cs:3741).
+/// `Player.set_ZoneHive` (Player.cs:3746).
 #[inline]
 pub fn set_zone_hive<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47406,7 +47371,7 @@ pub fn set_zone_hive<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool
     };
 }
 
-/// `Player.set_ZoneJungle` (Player.cs:3465).
+/// `Player.set_ZoneJungle` (Player.cs:3470).
 #[inline]
 pub fn set_zone_jungle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47417,7 +47382,7 @@ pub fn set_zone_jungle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bo
     };
 }
 
-/// `Player.set_ZoneLihzhardTemple` (Player.cs:3765).
+/// `Player.set_ZoneLihzhardTemple` (Player.cs:3770).
 #[inline]
 pub fn set_zone_lihzhard_temple<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47428,7 +47393,7 @@ pub fn set_zone_lihzhard_temple<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     };
 }
 
-/// `Player.set_ZoneMarble` (Player.cs:3729).
+/// `Player.set_ZoneMarble` (Player.cs:3734).
 #[inline]
 pub fn set_zone_marble<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47439,7 +47404,7 @@ pub fn set_zone_marble<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bo
     };
 }
 
-/// `Player.set_ZoneMeteor` (Player.cs:3453).
+/// `Player.set_ZoneMeteor` (Player.cs:3458).
 #[inline]
 pub fn set_zone_meteor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47450,7 +47415,7 @@ pub fn set_zone_meteor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bo
     };
 }
 
-/// `Player.set_ZoneOldOneArmy` (Player.cs:3705).
+/// `Player.set_ZoneOldOneArmy` (Player.cs:3710).
 #[inline]
 pub fn set_zone_old_one_army<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47461,7 +47426,7 @@ pub fn set_zone_old_one_army<'a>(g: &'a Gen, this: &Ref<player::Object>, mut val
     };
 }
 
-/// `Player.set_ZoneOverworldHeight` (Player.cs:3621).
+/// `Player.set_ZoneOverworldHeight` (Player.cs:3626).
 #[inline]
 pub fn set_zone_overworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47472,7 +47437,7 @@ pub fn set_zone_overworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
     };
 }
 
-/// `Player.set_ZonePeaceCandle` (Player.cs:3513).
+/// `Player.set_ZonePeaceCandle` (Player.cs:3518).
 #[inline]
 pub fn set_zone_peace_candle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47483,7 +47448,7 @@ pub fn set_zone_peace_candle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut val
     };
 }
 
-/// `Player.set_ZoneRain` (Player.cs:3681).
+/// `Player.set_ZoneRain` (Player.cs:3686).
 #[inline]
 pub fn set_zone_rain<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47494,7 +47459,7 @@ pub fn set_zone_rain<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool
     };
 }
 
-/// `Player.set_ZoneRockLayerHeight` (Player.cs:3645).
+/// `Player.set_ZoneRockLayerHeight` (Player.cs:3650).
 #[inline]
 pub fn set_zone_rock_layer_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47505,7 +47470,7 @@ pub fn set_zone_rock_layer_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     };
 }
 
-/// `Player.set_ZoneSandstorm` (Player.cs:3693).
+/// `Player.set_ZoneSandstorm` (Player.cs:3698).
 #[inline]
 pub fn set_zone_sandstorm<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47516,7 +47481,7 @@ pub fn set_zone_sandstorm<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value:
     };
 }
 
-/// `Player.set_ZoneShadowCandle` (Player.cs:3789).
+/// `Player.set_ZoneShadowCandle` (Player.cs:3794).
 #[inline]
 pub fn set_zone_shadow_candle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47527,7 +47492,7 @@ pub fn set_zone_shadow_candle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut va
     };
 }
 
-/// `Player.set_ZoneShimmer` (Player.cs:3801).
+/// `Player.set_ZoneShimmer` (Player.cs:3806).
 #[inline]
 pub fn set_zone_shimmer<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47538,7 +47503,7 @@ pub fn set_zone_shimmer<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: b
     };
 }
 
-/// `Player.set_ZoneSkyHeight` (Player.cs:3609).
+/// `Player.set_ZoneSkyHeight` (Player.cs:3614).
 #[inline]
 pub fn set_zone_sky_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47549,7 +47514,7 @@ pub fn set_zone_sky_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value
     };
 }
 
-/// `Player.set_ZoneSnow` (Player.cs:3477).
+/// `Player.set_ZoneSnow` (Player.cs:3482).
 #[inline]
 pub fn set_zone_snow<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47560,7 +47525,7 @@ pub fn set_zone_snow<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool
     };
 }
 
-/// `Player.set_ZoneTowerNebula` (Player.cs:3549).
+/// `Player.set_ZoneTowerNebula` (Player.cs:3554).
 #[inline]
 pub fn set_zone_tower_nebula<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47571,7 +47536,7 @@ pub fn set_zone_tower_nebula<'a>(g: &'a Gen, this: &Ref<player::Object>, mut val
     };
 }
 
-/// `Player.set_ZoneTowerSolar` (Player.cs:3525).
+/// `Player.set_ZoneTowerSolar` (Player.cs:3530).
 #[inline]
 pub fn set_zone_tower_solar<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47582,7 +47547,7 @@ pub fn set_zone_tower_solar<'a>(g: &'a Gen, this: &Ref<player::Object>, mut valu
     };
 }
 
-/// `Player.set_ZoneTowerStardust` (Player.cs:3561).
+/// `Player.set_ZoneTowerStardust` (Player.cs:3566).
 #[inline]
 pub fn set_zone_tower_stardust<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47593,7 +47558,7 @@ pub fn set_zone_tower_stardust<'a>(g: &'a Gen, this: &Ref<player::Object>, mut v
     };
 }
 
-/// `Player.set_ZoneTowerVortex` (Player.cs:3537).
+/// `Player.set_ZoneTowerVortex` (Player.cs:3542).
 #[inline]
 pub fn set_zone_tower_vortex<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47604,7 +47569,7 @@ pub fn set_zone_tower_vortex<'a>(g: &'a Gen, this: &Ref<player::Object>, mut val
     };
 }
 
-/// `Player.set_ZoneUndergroundDesert` (Player.cs:3597).
+/// `Player.set_ZoneUndergroundDesert` (Player.cs:3602).
 #[inline]
 pub fn set_zone_underground_desert<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47615,7 +47580,7 @@ pub fn set_zone_underground_desert<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     };
 }
 
-/// `Player.set_ZoneUnderworldHeight` (Player.cs:3657).
+/// `Player.set_ZoneUnderworldHeight` (Player.cs:3662).
 #[inline]
 pub fn set_zone_underworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47626,7 +47591,7 @@ pub fn set_zone_underworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     };
 }
 
-/// `Player.set_ZoneWaterCandle` (Player.cs:3501).
+/// `Player.set_ZoneWaterCandle` (Player.cs:3506).
 #[inline]
 pub fn set_zone_water_candle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
     {
@@ -47637,7 +47602,7 @@ pub fn set_zone_water_candle<'a>(g: &'a Gen, this: &Ref<player::Object>, mut val
     };
 }
 
-/// `Player.ShadowDodge` (Player.cs:38382).
+/// `Player.ShadowDodge` (Player.cs:38387).
 #[inline]
 pub fn shadow_dodge<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::set_immune_time_for_all_types(g, this, (if this.long_invince.get() { 120i32 } else { 80i32 }));
@@ -47654,10 +47619,10 @@ pub fn shadow_dodge<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
     }
     player::put_hallowed_armor_set_bonus_on_cooldown(g, this);
-    crate::sync::send_data(g, 62i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 2.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 62i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 2.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
-/// `Player.Shellphone_Spawn` (Player.cs:56955).
+/// `Player.Shellphone_Spawn` (Player.cs:56960).
 #[inline]
 pub fn shellphone_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut floor_x: i32 = g.main.spawn_tile_x.get();
@@ -47674,11 +47639,11 @@ pub fn shellphone_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.velocity.set(Vector2::zero());
     if (g.main.net_mode.get() == 2i32) {
         remote_client::check_section(g, this.who_am_i.get(), this.position.get(), 1i32);
-        crate::sync::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, 11i32, 0i32, 0i32);
+        net_message::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, 11i32, 0i32, 0i32);
     }
 }
 
-/// `Player.ShimmerUnstuck` (Player.cs:29110).
+/// `Player.ShimmerUnstuck` (Player.cs:29115).
 pub fn shimmer_unstuck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.time_shimmering.set(0i32);
     let mut vector: Option<Vector2> = player::try_finding_shimmer_free_spot(g, this);
@@ -47724,7 +47689,7 @@ pub fn shimmer_unstuck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ShootFromCannon` (Player.cs:42433).
+/// `Player.ShootFromCannon` (Player.cs:42438).
 pub fn shoot_from_cannon<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32) {
     if ((this.cannon_cooldown.get() as i32) > 0i32) {
         return;
@@ -47767,7 +47732,7 @@ pub fn shoot_from_cannon<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32,
     }
 }
 
-/// `Player.ShouldDrawFootball` (Player.cs:36089).
+/// `Player.ShouldDrawFootball` (Player.cs:36094).
 #[inline]
 pub fn should_draw_football<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     let mut result: bool = ((this.has_football.get() && !this.pulley.get()) && !this.composite_back_arm.get().enabled);
@@ -47777,7 +47742,7 @@ pub fn should_draw_football<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool 
     return result;
 }
 
-/// `Player.ShouldDrawWingsThatAreAlwaysAnimated` (Player.cs:31036).
+/// `Player.ShouldDrawWingsThatAreAlwaysAnimated` (Player.cs:31041).
 #[inline]
 pub fn should_draw_wings_that_are_always_animated<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ignore_mounts: bool) -> bool {
     if (((this.velocity.get().y != 0.0f32) && (unsafe { this.grappling.r() }.at((0i32) as usize).get() <= (-1i32)))
@@ -47791,19 +47756,19 @@ pub fn should_draw_wings_that_are_always_animated<'a>(g: &'a Gen, this: &Ref<pla
     return false;
 }
 
-/// `Player.SilentlyShootItem` (Player.cs:47544).
+/// `Player.SilentlyShootItem` (Player.cs:47549).
 #[inline]
 pub fn silently_shoot_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     player::item_check_shoot(g, this, this.who_am_i.get(), s_item.clone(), 0i32, false);
 }
 
-/// `Player.SkipRespawnTime` (Player.cs:39411).
+/// `Player.SkipRespawnTime` (Player.cs:39416).
 #[inline]
 pub fn skip_respawn_time<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.respawn_timer.set(1i32);
 }
 
-/// `Player.SlopeDownMovement` (Player.cs:23602).
+/// `Player.SlopeDownMovement` (Player.cs:23607).
 pub fn slope_down_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.sloping.set(false);
     if (!mount::get_active2(g, &this.mount.get()) || (mount::get_type_2(g, &this.mount.get()) != 48i32)) {
@@ -47850,7 +47815,7 @@ pub fn slope_down_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.SlopingCollision` (Player.cs:23866).
+/// `Player.SlopingCollision` (Player.cs:23871).
 pub fn sloping_collision<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_through: bool, mut ignore_plats: bool) {
     if (((ignore_plats || this.control_down.get()) || (unsafe { this.grappling.r() }.at((0i32) as usize).get() >= 0i32)) || (this.grav_dir.get() == (-1.0f32)))
     {
@@ -47915,7 +47880,7 @@ pub fn sloping_collision<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_th
     }
 }
 
-/// `Player.SmartInteractLookup` (Player.cs:17488).
+/// `Player.SmartInteractLookup` (Player.cs:17493).
 pub fn smart_interact_lookup<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     main::clear_smart_interact(g);
     if (false || (player_input::get_using_gamepad(g) && g.main.hovering_over_an_npc.get())) {
@@ -47945,7 +47910,7 @@ pub fn smart_interact_lookup<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     });
 }
 
-/// `Player.SmartInteractLookup_PrepareCommonlyUsedInfo` (Player.cs:17514).
+/// `Player.SmartInteractLookup_PrepareCommonlyUsedInfo` (Player.cs:17519).
 #[inline]
 pub fn smart_interact_lookup_prepare_commonly_used_info<'a>(
     g: &'a Gen,
@@ -47978,7 +47943,7 @@ pub fn smart_interact_lookup_prepare_commonly_used_info<'a>(
     (*hy) = math::clamp((*hy), 10i32, (g.main.max_tiles_y.get() - 10i32));
 }
 
-/// `Player.SmartSelect_GetAvailableToolRanges` (Player.cs:17795).
+/// `Player.SmartSelect_GetAvailableToolRanges` (Player.cs:17800).
 pub fn smart_select_get_available_tool_ranges<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -48028,7 +47993,7 @@ pub fn smart_select_get_available_tool_ranges<'a>(
     }
 }
 
-/// `Player.SmartSelect_GetToolStrategy` (Player.cs:17737).
+/// `Player.SmartSelect_GetToolStrategy` (Player.cs:17742).
 pub fn smart_select_get_tool_strategy<'a>(g: &'a Gen, this: &Ref<player::Object>, mut t_x: i32, mut t_y: i32, tool_strategy: &mut i32, wet_tile: &mut bool) {
     (*tool_strategy) = 0i32;
     let mut flag: bool = false;
@@ -48096,7 +48061,7 @@ pub fn smart_select_get_tool_strategy<'a>(g: &'a Gen, this: &Ref<player::Object>
     }
 }
 
-/// `Player.SmartSelectLookup` (Player.cs:17548).
+/// `Player.SmartSelectLookup` (Player.cs:17553).
 pub fn smart_select_lookup<'a>(g: &'a Gen, this: &Ref<player::Object>, selected_slot: &mut i32) -> bool {
     if !this.control_torch.get() {
         (*selected_slot) = (-1i32);
@@ -48127,7 +48092,7 @@ pub fn smart_select_lookup<'a>(g: &'a Gen, this: &Ref<player::Object>, selected_
     return true;
 }
 
-/// `Player.SmartSelect_PickToolForStrategy` (Player.cs:17586).
+/// `Player.SmartSelect_PickToolForStrategy` (Player.cs:17591).
 pub fn smart_select_pick_tool_for_strategy<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -48301,14 +48266,14 @@ pub fn smart_select_pick_tool_for_strategy<'a>(
     return result;
 }
 
-/// `Player.SolarDashStart` (Player.cs:21716).
+/// `Player.SolarDashStart` (Player.cs:21721).
 #[inline]
 pub fn solar_dash_start<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dash_direction: i32) {
     this.solar_dashing.set(true);
     this.solar_dash_consumed_flare.set(false);
 }
 
-/// `Player.Spawn` (Player.cs:37893).
+/// `Player.Spawn` (Player.cs:37898).
 pub fn spawn<'a>(g: &'a Gen, this: &Ref<player::Object>, mut context: i32) {
     main::get_local_player(g).creative_interface.set(false);
     this.funkytown_achievement_check_cooldown.set(100i32);
@@ -48345,7 +48310,7 @@ pub fn spawn<'a>(g: &'a Gen, this: &Ref<player::Object>, mut context: i32) {
         g.main.max_q.set(true);
     }
     if ((g.main.net_mode.get() == 1i32) && (this.who_am_i.get() == g.main.my_player.get())) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             12i32,
             (-1i32),
@@ -48486,7 +48451,7 @@ pub fn spawn<'a>(g: &'a Gen, this: &Ref<player::Object>, mut context: i32) {
     }
 }
 
-/// `Player.Spawn_DescendFromDefaultSpace` (Player.cs:38177).
+/// `Player.Spawn_DescendFromDefaultSpace` (Player.cs:38182).
 #[inline]
 pub fn spawn_descend_from_default_space<'a>(g: &'a Gen, mut x: i32, mut y: i32, valid_space: &mut bool) -> Point {
     (*valid_space) = false;
@@ -48499,7 +48464,7 @@ pub fn spawn_descend_from_default_space<'a>(g: &'a Gen, mut x: i32, mut y: i32, 
     return result;
 }
 
-/// `Player.Spawn_DescendFromDefaultSpace_Inner` (Player.cs:38190).
+/// `Player.Spawn_DescendFromDefaultSpace_Inner` (Player.cs:38195).
 pub fn spawn_descend_from_default_space_inner<'a>(g: &'a Gen, mut x: i32, mut y: i32, valid_space: &mut bool, mut single_block_allowed: bool) -> Point {
     (*valid_space) = false;
     {
@@ -48569,7 +48534,7 @@ pub fn spawn_descend_from_default_space_inner<'a>(g: &'a Gen, mut x: i32, mut y:
     return Point::new(x, y);
 }
 
-/// `Player.SpawnDigtoiseOnCursor` (Player.cs:50097).
+/// `Player.SpawnDigtoiseOnCursor` (Player.cs:50102).
 #[inline]
 pub fn spawn_digtoise_on_cursor<'a>(
     g: &'a Gen,
@@ -48590,7 +48555,7 @@ pub fn spawn_digtoise_on_cursor<'a>(
     }
 }
 
-/// `Player.SpawnFastRunParticles` (Player.cs:20349).
+/// `Player.SpawnFastRunParticles` (Player.cs:20354).
 pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = 0i32;
     if (this.grav_dir.get() == (-1.0f32)) {
@@ -48881,7 +48846,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.Spawn_ForceClearArea` (Player.cs:38273).
+/// `Player.Spawn_ForceClearArea` (Player.cs:38278).
 #[inline]
 pub fn spawn_force_clear_area<'a>(g: &'a Gen, mut floor_x: i32, mut floor_y: i32) {
     {
@@ -48910,7 +48875,7 @@ pub fn spawn_force_clear_area<'a>(g: &'a Gen, mut floor_x: i32, mut floor_y: i32
     }
 }
 
-/// `Player.Spawn_GetPositionAtSpawn` (Player.cs:38082).
+/// `Player.Spawn_GetPositionAtSpawn` (Player.cs:38087).
 pub fn spawn_get_position_at_spawn<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -48994,13 +48959,13 @@ pub fn spawn_get_position_at_spawn<'a>(
     return false;
 }
 
-/// `Player.Spawn_GetPositionAtWorldSpawn` (Player.cs:38077).
+/// `Player.Spawn_GetPositionAtWorldSpawn` (Player.cs:38082).
 #[inline]
 pub fn spawn_get_position_at_world_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>, floor_x: &mut i32, floor_y: &mut i32) -> bool {
     return player::spawn_get_position_at_spawn(g, this, g.main.spawn_tile_x.get(), g.main.spawn_tile_y.get(), &mut (*floor_x), &mut (*floor_y));
 }
 
-/// `Player.SpawnHallucination` (Player.cs:14148).
+/// `Player.SpawnHallucination` (Player.cs:14153).
 pub fn spawn_hallucination<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) {
     if (this.who_am_i.get() != g.main.my_player.get()) {
         return;
@@ -49068,7 +49033,7 @@ pub fn spawn_hallucination<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item:
     }
 }
 
-/// `Player.Spawn_IsAreaValidSpawn` (Player.cs:38296).
+/// `Player.Spawn_IsAreaValidSpawn` (Player.cs:38301).
 pub fn spawn_is_area_valid_spawn<'a>(g: &'a Gen, mut floor_x: i32, mut floor_y: i32, mut generating_spawn: bool) -> bool {
     {
         let mut i: i32 = (floor_x - 1i32);
@@ -49121,7 +49086,7 @@ pub fn spawn_is_area_valid_spawn<'a>(g: &'a Gen, mut floor_x: i32, mut floor_y: 
     return true;
 }
 
-/// `Player.SpawnMinionOnCursor` (Player.cs:50179).
+/// `Player.SpawnMinionOnCursor` (Player.cs:50184).
 pub fn spawn_minion_on_cursor<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -49177,7 +49142,7 @@ pub fn spawn_minion_on_cursor<'a>(
     return num;
 }
 
-/// `Player.Spawn_SetPosition` (Player.cs:38346).
+/// `Player.Spawn_SetPosition` (Player.cs:38351).
 #[inline]
 pub fn spawn_set_position<'a>(g: &'a Gen, this: &Ref<player::Object>, mut floor_x: i32, mut floor_y: i32) {
     {
@@ -49196,7 +49161,7 @@ pub fn spawn_set_position<'a>(g: &'a Gen, this: &Ref<player::Object>, mut floor_
     }
 }
 
-/// `Player.Spawn_SetPositionAtTeamSpawn` (Player.cs:38352).
+/// `Player.Spawn_SetPositionAtTeamSpawn` (Player.cs:38357).
 #[inline]
 pub fn spawn_set_position_at_team_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>, mut context: i32) {
     if !g.main.team_based_spawns_seed.get() {
@@ -49214,7 +49179,7 @@ pub fn spawn_set_position_at_team_spawn<'a>(g: &'a Gen, this: &Ref<player::Objec
     }
 }
 
-/// `Player.Spawn_SetPositionAtWorldSpawn` (Player.cs:38165).
+/// `Player.Spawn_SetPositionAtWorldSpawn` (Player.cs:38170).
 #[inline]
 pub fn spawn_set_position_at_world_spawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut floor_x: i32 = g.main.spawn_tile_x.get();
@@ -49226,7 +49191,7 @@ pub fn spawn_set_position_at_world_spawn<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.Spawn_ValidSpawnFloor` (Player.cs:38255).
+/// `Player.Spawn_ValidSpawnFloor` (Player.cs:38260).
 #[inline]
 pub fn spawn_valid_spawn_floor<'a>(g: &'a Gen, mut t_x: i32, mut t_y: i32) -> bool {
     let mut tile: TileRef<'a> = g.grid.at(t_x, t_y);
@@ -49247,13 +49212,13 @@ pub fn spawn_valid_spawn_floor<'a>(g: &'a Gen, mut t_x: i32, mut t_y: i32) -> bo
     return false;
 }
 
-/// `Player.SpectateNextClosestPlayer` (Player.cs:17339).
+/// `Player.SpectateNextClosestPlayer` (Player.cs:17344).
 #[inline]
 pub fn spectate_next_closest_player<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::set_or_request_spectating(g, this, player::closest_spectatable_player_to(g, this, player::get_spectating_camera_position(g, this)));
 }
 
-/// `Player.SpectateNextPlayer` (Player.cs:17307).
+/// `Player.SpectateNextPlayer` (Player.cs:17312).
 #[inline]
 pub fn spectate_next_player<'a>(g: &'a Gen, this: &Ref<player::Object>, mut step: i32, mut include_self: bool) -> bool {
     if (g.main.net_mode.get() == 0i32) {
@@ -49280,7 +49245,7 @@ pub fn spectate_next_player<'a>(g: &'a Gen, this: &Ref<player::Object>, mut step
     return false;
 }
 
-/// `Player.SporeSac` (Player.cs:42821).
+/// `Player.SporeSac` (Player.cs:42826).
 pub fn spore_sac<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_item: Ref<item::Object>) {
     if (g.main.my_player.get() != this.who_am_i.get()) {
         return;
@@ -49404,14 +49369,14 @@ pub fn spore_sac<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_item: Re
     }
 }
 
-/// `Player.StartChanneling` (Player.cs:53681).
+/// `Player.StartChanneling` (Player.cs:53686).
 #[inline]
 pub fn start_channeling<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.channel.set(true);
     this.channel_shot_cache.set(Default::default());
 }
 
-/// `Player.StartChanneling` (Player.cs:53687).
+/// `Player.StartChanneling` (Player.cs:53692).
 #[inline]
 pub fn start_channeling_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) {
     if item.channel.get() {
@@ -49424,7 +49389,7 @@ pub fn start_channeling_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
     }
 }
 
-/// `Player.StatusFromNPC` (Player.cs:22513).
+/// `Player.StatusFromNPC` (Player.cs:22518).
 pub fn status_from_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc: Ref<npc::Object>) {
     if (main::get_expert_mode(g) && (((npc.type_.get() == 266i32) && (g.rand().next_i32(3i32) == 0i32)) || (npc.type_.get() == 267i32))) {
         let mut num: i32 = g.rand().next_i32(9i32);
@@ -49651,7 +49616,7 @@ pub fn status_from_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc: Ref<
     }
 }
 
-/// `Player.StatusToNPC` (Player.cs:6500).
+/// `Player.StatusToNPC` (Player.cs:6505).
 pub fn status_to_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut i: i32) {
     if ((this.melee_enchant.get() as i32) > 0i32) {
         if ((this.melee_enchant.get() as i32) == 1i32) {
@@ -49743,7 +49708,7 @@ pub fn status_to_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32,
     }
 }
 
-/// `Player.StatusToPlayerPvP` (Player.cs:6618).
+/// `Player.StatusToPlayerPvP` (Player.cs:6623).
 pub fn status_to_player_pv_p<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut i: i32) {
     if ((this.melee_enchant.get() as i32) > 0i32) {
         if ((this.melee_enchant.get() as i32) == 1i32) {
@@ -49818,7 +49783,7 @@ pub fn status_to_player_pv_p<'a>(g: &'a Gen, this: &Ref<player::Object>, mut typ
     }
 }
 
-/// `Player.StickyMovement` (Player.cs:23092).
+/// `Player.StickyMovement` (Player.cs:23097).
 pub fn sticky_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.shimmering.get() {
         return;
@@ -49860,7 +49825,7 @@ pub fn sticky_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 this.sticky_break.set(0i32);
                 world_gen::kill_tile(g, num3, num4, false, false, false);
                 if (((g.main.net_mode.get() == 1i32) && !tile::active(g, g.grid.at(num3, num4))) && (g.main.net_mode.get() == 1i32)) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num3 as f32), (num4 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num3 as f32), (num4 as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
@@ -50155,7 +50120,7 @@ pub fn sticky_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.StopPettingAnimal` (Player.cs:33796).
+/// `Player.StopPettingAnimal` (Player.cs:33801).
 #[inline]
 pub fn stop_petting_animal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
@@ -50167,7 +50132,7 @@ pub fn stop_petting_animal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.StopVanityActions` (Player.cs:33789).
+/// `Player.StopVanityActions` (Player.cs:33794).
 #[inline]
 pub fn stop_vanity_actions<'a>(g: &'a Gen, this: &Ref<player::Object>, mut multiplayer_broadcast: bool) {
     player::stop_petting_animal(g, this);
@@ -50185,7 +50150,7 @@ pub fn stop_vanity_actions<'a>(g: &'a Gen, this: &Ref<player::Object>, mut multi
     };
 }
 
-/// `Player.SummonItemCheck` (Player.cs:42572).
+/// `Player.SummonItemCheck` (Player.cs:42577).
 #[inline]
 pub fn summon_item_check<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
     let mut type_: i32 = item.type_.get();
@@ -50213,7 +50178,7 @@ pub fn summon_item_check<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: R
     return true;
 }
 
-/// `Player.TakeDamageFromJellyfish` (Player.cs:44693).
+/// `Player.TakeDamageFromJellyfish` (Player.cs:44698).
 #[inline]
 pub fn take_damage_from_jellyfish<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc_index: i32) {
     let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((npc_index) as usize).get();
@@ -50233,7 +50198,7 @@ pub fn take_damage_from_jellyfish<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     player::apply_attack_cooldown(g, this);
 }
 
-/// `Player.TakeUnityPotion` (Player.cs:42732).
+/// `Player.TakeUnityPotion` (Player.cs:42737).
 pub fn take_unity_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
         let mut i: i32 = 0i32;
@@ -50274,7 +50239,7 @@ pub fn take_unity_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.Teleport` (Player.cs:37772).
+/// `Player.Teleport` (Player.cs:37777).
 pub fn teleport<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_pos: Vector2, mut style: i32, mut extra_info: i32) {
     match attempt(|| -> Flow<()> {
         this.funkytown_achievement_check_cooldown.set(100i32);
@@ -50351,7 +50316,7 @@ pub fn teleport<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_pos: Vector2
     }
 }
 
-/// `Player.TeleportationPotion` (Player.cs:57056).
+/// `Player.TeleportationPotion` (Player.cs:57061).
 pub fn teleportation_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut can_spawn: bool = false;
     let mut teleport_start_x: i32 = 100i32;
@@ -50376,7 +50341,7 @@ pub fn teleportation_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         this.velocity.set(Vector2::zero());
         if (g.main.net_mode.get() == 2i32) {
             remote_client::check_section(g, this.who_am_i.get(), this.position.get(), 1i32);
-            crate::sync::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, 2i32, 0i32, 0i32);
+            net_message::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 0i32, (this.who_am_i.get() as f32), new_pos.x, new_pos.y, 2i32, 0i32, 0i32);
         }
     } else {
         let mut new_pos2: Vector2 = this.position.get();
@@ -50384,7 +50349,7 @@ pub fn teleportation_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         this.velocity.set(Vector2::zero());
         if (g.main.net_mode.get() == 2i32) {
             remote_client::check_section(g, this.who_am_i.get(), this.position.get(), 1i32);
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 65i32,
                 (-1i32),
@@ -50402,7 +50367,7 @@ pub fn teleportation_potion<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TentacleSpike_TrySpiking` (Player.cs:44595).
+/// `Player.TentacleSpike_TrySpiking` (Player.cs:44600).
 #[inline]
 pub fn tentacle_spike_try_spiking<'a>(
     g: &'a Gen,
@@ -50442,7 +50407,7 @@ pub fn tentacle_spike_try_spiking<'a>(
     }
 }
 
-/// `Player.TileCollision` (Player.cs:23781).
+/// `Player.TileCollision` (Player.cs:23786).
 #[inline]
 pub fn tile_collision<'a>(
     g: &'a Gen,
@@ -50472,7 +50437,7 @@ pub fn tile_collision<'a>(
     );
 }
 
-/// `Player.TileInteractionsCheck` (Player.cs:32337).
+/// `Player.TileInteractionsCheck` (Player.cs:32342).
 #[inline]
 pub fn tile_interactions_check<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
     if g.grid.at(my_x, my_y).is_null() {
@@ -50484,7 +50449,7 @@ pub fn tile_interactions_check<'a>(g: &'a Gen, this: &Ref<player::Object>, mut m
     }
 }
 
-/// `Player.TileInteractionsCheckLongDistance` (Player.cs:32350).
+/// `Player.TileInteractionsCheckLongDistance` (Player.cs:32355).
 pub fn tile_interactions_check_long_distance<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
     if ((!world_gen::in_world_i32_i32_i32(g, my_x, my_y, 10i32) || g.grid.at(my_x, my_y).is_null()) || !tile::active(g, g.grid.at(my_x, my_y))) {
         return;
@@ -50547,7 +50512,7 @@ pub fn tile_interactions_check_long_distance<'a>(g: &'a Gen, this: &Ref<player::
     }
 }
 
-/// `Player.TileInteractionsMouseOver` (Player.cs:33918).
+/// `Player.TileInteractionsMouseOver` (Player.cs:33923).
 pub fn tile_interactions_mouse_over<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
     if ((my_x != g.player.tile_target_x.get()) || (my_y != g.player.tile_target_y.get())) {
         return;
@@ -51507,7 +51472,7 @@ pub fn tile_interactions_mouse_over<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     }
 }
 
-/// `Player.TileInteractionsMouseOver_Containers` (Player.cs:35095).
+/// `Player.TileInteractionsMouseOver_Containers` (Player.cs:35100).
 pub fn tile_interactions_mouse_over_containers<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
     let mut array: Arr<Str> = crate::given::lang_table(g, "chestType");
     let mut tile: TileRef<'a> = g.grid.at(my_x, my_y);
@@ -51555,7 +51520,7 @@ pub fn tile_interactions_mouse_over_containers<'a>(g: &'a Gen, this: &Ref<player
     this.hovered_chest_index.set(num3);
 }
 
-/// `Player.TileInteractionsUse` (Player.cs:32425).
+/// `Player.TileInteractionsUse` (Player.cs:32430).
 pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
     if (unsafe { this.owned_projectile_counts.r() }.at((651i32) as usize).get() > 0i32) {
         return;
@@ -51629,7 +51594,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
         {
             flag2 = true;
             wiring::hit_switch(g, my_x, my_y);
-            crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         } else if ((g.grid.at(my_x, my_y).type_.get() as i32) == 597i32) {
             flag2 = true;
             player::try_opening_fullscreen_map(g, this);
@@ -51690,7 +51655,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
             animation::new_temporary_animation(g, 2i32, g.grid.at(my_x, my_y).type_.get(), num15, num16);
             net_message::send_temporary_animation(g, (-1i32), 2i32, (g.grid.at(my_x, my_y).type_.get() as i32), num15, num16);
             wiring::hit_switch(g, my_x, my_y);
-            crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         } else if ((g.grid.at(my_x, my_y).type_.get() as i32) == 139i32) {
             flag2 = true;
             crate::effects::sound_of_near(g, 28i32, (my_x * 16i32), (my_y * 16i32), 0i32, 1.0f32, 0.0f32);
@@ -51762,7 +51727,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                     (-utils::to_int(g, world_gen::shift_trapdoor(g, my_x, my_y, (((my_y * 16i32) as f32) <= player::entity_get_center(g, this).y), (-1i32))));
             }
             if (num24 != 0i32) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     19i32,
                     (-1i32),
@@ -51781,7 +51746,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
             flag2 = true;
             let mut flag4: bool = ((g.grid.at(my_x, my_y).type_.get() as i32) == 389i32);
             if world_gen::shift_tall_gate(g, my_x, my_y, flag4, false) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     19i32,
                     (-1i32),
@@ -51826,7 +51791,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
         } else if (((g.grid.at(my_x, my_y).type_.get() as i32) == 411i32) && ((g.grid.at(my_x, my_y).frame_x.get() as i32) < 36i32)) {
             flag2 = true;
             wiring::hit_switch(g, my_x, my_y);
-            crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         } else if ((g.grid.at(my_x, my_y).type_.get() as i32) == 494i32) {
             flag2 = true;
             {
@@ -51919,7 +51884,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
         {
             world_gen::kill_tile(g, my_x, my_y, false, false, false);
             if (g.main.net_mode.get() == 1i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (my_x as f32), (my_y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (my_x as f32), (my_y as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
             flag2 = true;
             player::gamepad_enable_grapple_cooldown(g, this);
@@ -51994,7 +51959,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                     player::gamepad_enable_grapple_cooldown(g, this);
                     world_gen::kill_tile(g, my_x, num30, true, false, false);
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (my_x as f32), (num30 as f32), 1.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (my_x as f32), (num30 as f32), 1.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -52037,14 +52002,14 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                         world_gen::toggle_gem_lock(g, my_x, my_y, true);
                     } else {
                         player::consume_item(g, this, num35, false, false);
-                        crate::sync::send_data(g, 105i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 1.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 105i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 1.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (num34 == 1i32) {
                     player::gamepad_enable_grapple_cooldown(g, this);
                     if (g.main.net_mode.get() != 1i32) {
                         world_gen::toggle_gem_lock(g, my_x, my_y, false);
                     } else {
-                        crate::sync::send_data(g, 105i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 105i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -52165,7 +52130,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                     let mut num42: i32 = (my_x - num40);
                     let mut num43: i32 = (my_y - num41);
                     if unsafe { g.main.tile_sign.r() }.at((g.grid.at(num42, num43).type_.get() as i32) as usize).get() {
-                        crate::sync::send_data(g, 46i32, (-1i32), (-1i32), Default::default(), num42, (num43 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 46i32, (-1i32), (-1i32), Default::default(), num42, (num43 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -52243,7 +52208,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                 if (g.main.net_mode.get() != 1i32) {
                     npc::spawn_on_player(g, this.who_am_i.get(), 245i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
                 } else {
-                    crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 245.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 245.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         } else if ((g.grid.at(my_x, my_y).type_.get() as i32) == 10i32) {
@@ -52268,7 +52233,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                             }
                             world_gen::unlock_door(g, my_x, my_y);
                             if (g.main.net_mode.get() == 1i32) {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     52i32,
                                     (-1i32),
@@ -52305,7 +52270,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                                 }
                                 world_gen::unlock_door(g, my_x, my_y);
                                 if (g.main.net_mode.get() == 1i32) {
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         52i32,
                                         (-1i32),
@@ -52329,7 +52294,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
             } else {
                 world_gen::open_door(g, my_x, my_y, this.direction.get());
                 if ((g.grid.at(my_x, my_y).type_.get() as i32) != 10i32) {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         19i32,
                         (-1i32),
@@ -52346,7 +52311,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                 } else {
                     world_gen::open_door(g, my_x, my_y, (-this.direction.get()));
                     if ((g.grid.at(my_x, my_y).type_.get() as i32) != 10i32) {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             19i32,
                             (-1i32),
@@ -52366,7 +52331,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
         } else if ((g.grid.at(my_x, my_y).type_.get() as i32) == 11i32) {
             flag2 = true;
             if world_gen::close_door(g, my_x, my_y, false) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     19i32,
                     (-1i32),
@@ -52400,7 +52365,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                     g.main.npc_chat_text.set(Str::new(""));
                 }
                 if this.edited_chest_name.get() {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         33i32,
                         (-1i32),
@@ -52421,7 +52386,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                         this.chest.set((-1i32));
                         crate::effects::sound_of_near(g, 11i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
                     } else {
-                        crate::sync::send_data(g, 31i32, (-1i32), (-1i32), Default::default(), num51, (num52 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 31i32, (-1i32), (-1i32), Default::default(), num51, (num52 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                         g.main.stack_split.set(600i32);
                     }
                 } else {
@@ -52617,7 +52582,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                 g.main.npc_chat_text.set(Str::new(""));
             }
             if this.edited_chest_name.get() {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     33i32,
                     (-1i32),
@@ -52642,7 +52607,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                     if world_gen::is_chest_rigged(g, num75, num76) {
                         this.frames_left_eligible_for_deadmans_chest_death_achievement.set(600i32);
                     }
-                    crate::sync::send_data(g, 31i32, (-1i32), (-1i32), Default::default(), num75, (num76 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 31i32, (-1i32), (-1i32), Default::default(), num75, (num76 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     g.main.stack_split.set(600i32);
                 }
             } else {
@@ -52723,7 +52688,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                                             }
                                         }
                                         if (g.main.net_mode.get() == 1i32) {
-                                            crate::sync::send_data(
+                                            net_message::send_data(
                                                 g,
                                                 52i32,
                                                 (-1i32),
@@ -52764,7 +52729,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                                                 }
                                             }
                                             if (g.main.net_mode.get() == 1i32) {
-                                                crate::sync::send_data(
+                                                net_message::send_data(
                                                     g,
                                                     52i32,
                                                     (-1i32),
@@ -52808,7 +52773,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
                     }
                     if flag17 {
                         wiring::hit_switch(g, my_x, my_y);
-                        crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), my_x, (my_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                         this.frames_left_eligible_for_deadmans_chest_death_achievement.set(600i32);
                     }
                 }
@@ -52838,7 +52803,7 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
     }
 }
 
-/// `Player.ToggleCreativeMenu` (Player.cs:5083).
+/// `Player.ToggleCreativeMenu` (Player.cs:5088).
 #[inline]
 pub fn toggle_creative_menu<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (!this.dead.get() && ((this.difficulty.get() as i32) == 3i32)) {
@@ -52853,7 +52818,7 @@ pub fn toggle_creative_menu<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ToggleInv` (Player.cs:4961).
+/// `Player.ToggleInv` (Player.cs:4966).
 pub fn toggle_inv<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut grapple_and_interact_are_shared: bool = g.player_input.grapple_and_interact_are_shared.get();
     if g.main.map_fullscreen.get() {
@@ -52948,7 +52913,7 @@ pub fn toggle_inv<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.ToggleLight` (Player.cs:17465).
+/// `Player.ToggleLight` (Player.cs:17470).
 #[inline]
 pub fn toggle_light<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
@@ -52966,7 +52931,7 @@ pub fn toggle_light<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TogglePet` (Player.cs:17456).
+/// `Player.TogglePet` (Player.cs:17461).
 #[inline]
 pub fn toggle_pet<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
@@ -52980,7 +52945,7 @@ pub fn toggle_pet<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TorchAttack` (Player.cs:17927).
+/// `Player.TorchAttack` (Player.cs:17932).
 pub fn torch_attack<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.who_am_i.get() != g.main.my_player.get()) {
         return;
@@ -53033,7 +52998,7 @@ pub fn torch_attack<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         player::relight_torches(g, this);
         this.happy_fun_torch_time.set(false);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         if (this.number_of_torch_attacks_made.get() >= 95i32) {
             item::request_new_item(
@@ -53106,7 +53071,7 @@ pub fn torch_attack<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TorchGodsFlavor` (Player.cs:40589).
+/// `Player.TorchGodsFlavor` (Player.cs:40594).
 pub fn torch_gods_flavor<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.who_am_i.get() != g.main.my_player.get()) || (g.rand().next_i32(10i32) != 0i32)) {
         return;
@@ -53182,7 +53147,7 @@ pub fn torch_gods_flavor<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TryAllowingItemReuse` (Player.cs:53633).
+/// `Player.TryAllowingItemReuse` (Player.cs:53638).
 #[inline]
 pub fn try_allowing_item_reuse<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     let mut flag: bool = false;
@@ -53199,7 +53164,7 @@ pub fn try_allowing_item_reuse<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s
     }
 }
 
-/// `Player.TryAllowingSnappingToPosition` (Player.cs:33771).
+/// `Player.TryAllowingSnappingToPosition` (Player.cs:33776).
 #[inline]
 pub fn try_allowing_snapping_to_position<'a>(g: &'a Gen, this: &Ref<player::Object>, can_snap_to_position: &mut bool, mut pos1: Vector2, mut pos2: Vector2) {
     let mut vector: Vector2 = Vector2::new_f32_f32(((this.width.get() - 2i32) as f32), 0.0f32);
@@ -53225,7 +53190,7 @@ pub fn try_allowing_snapping_to_position<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.TryApplyManaHeat` (Player.cs:52731).
+/// `Player.TryApplyManaHeat` (Player.cs:52736).
 #[inline]
 pub fn try_apply_mana_heat<'a>(g: &'a Gen, this: &Ref<player::Object>, mut power: f32, mut time: f32) {
     this.latest_mana_potion_damage_bonus.set(power);
@@ -53235,7 +53200,7 @@ pub fn try_apply_mana_heat<'a>(g: &'a Gen, this: &Ref<player::Object>, mut power
     }
 }
 
-/// `Player.TryBouncingBlocks` (Player.cs:35169).
+/// `Player.TryBouncingBlocks` (Player.cs:35174).
 pub fn try_bouncing_blocks<'a>(g: &'a Gen, this: &Ref<player::Object>, mut falling: bool) {
     let mut num: bool = ((!this.wet.get() && !this.shimmering.get()) && ((this.velocity.get().y >= 5.0f32) || (this.velocity.get().y <= (-5.0f32))));
     let mut flag: bool = false;
@@ -53331,7 +53296,7 @@ pub fn try_bouncing_blocks<'a>(g: &'a Gen, this: &Ref<player::Object>, mut falli
     }
 }
 
-/// `Player.TryCancelChannel` (Player.cs:53704).
+/// `Player.TryCancelChannel` (Player.cs:53709).
 #[inline]
 pub fn try_cancel_channel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut projectile: Ref<projectile::Object>) {
     if player_channel_cancel_key::matches(g, &mut { this.channel_shot_cache.get() }, projectile.clone()) {
@@ -53339,7 +53304,7 @@ pub fn try_cancel_channel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut projec
     }
 }
 
-/// `Player.TryConsumingTimerCrit` (Player.cs:28578).
+/// `Player.TryConsumingTimerCrit` (Player.cs:28583).
 pub fn try_consuming_timer_crit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut hitbox: Rectangle, crit: &mut bool) {
     if (this.acc_timer_crit.get() && (player::get_timer_crit_charge_full(g, this) || (this.acc_timer_crit_charge.get() < 0.0f32))) {
         if (this.acc_timer_crit_charge.get() > 0.0f32) {
@@ -53404,7 +53369,7 @@ pub fn try_consuming_timer_crit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     }
 }
 
-/// `Player.TryDroppingSingleItem` (Player.cs:55152).
+/// `Player.TryDroppingSingleItem` (Player.cs:55157).
 #[inline]
 pub fn try_dropping_single_item_i_entity_source_item<'a>(
     g: &'a Gen,
@@ -53415,7 +53380,7 @@ pub fn try_dropping_single_item_i_entity_source_item<'a>(
     player::try_dropping_single_item_i_entity_source_item_i32(g, this, source.clone(), the_item.clone(), the_item.stack.get());
 }
 
-/// `Player.TryDroppingSingleItem` (Player.cs:55157).
+/// `Player.TryDroppingSingleItem` (Player.cs:55162).
 #[inline]
 pub fn try_dropping_single_item_i_entity_source_item_i32<'a>(
     g: &'a Gen,
@@ -53452,7 +53417,7 @@ pub fn try_dropping_single_item_i_entity_source_item_i32<'a>(
     }
 }
 
-/// `Player.TryFindingShimmerFreeSpot` (Player.cs:29141).
+/// `Player.TryFindingShimmerFreeSpot` (Player.cs:29146).
 pub fn try_finding_shimmer_free_spot<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Option<Vector2> {
     let mut point: Point = utils::to_tile_coordinates_vector2(g, player::entity_get_top(g, this));
     let mut num: i32 = 60i32;
@@ -53511,7 +53476,7 @@ pub fn try_finding_shimmer_free_spot<'a>(g: &'a Gen, this: &Ref<player::Object>)
     return result;
 }
 
-/// `Player.TryFloatingInFluid` (Player.cs:23637).
+/// `Player.TryFloatingInFluid` (Player.cs:23642).
 pub fn try_floating_in_fluid<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (!player::get_should_float_in_water(g, this) || (this.shimmer_wet.get() && !this.shimmer_immune.get())) {
         return;
@@ -53589,7 +53554,7 @@ pub fn try_floating_in_fluid<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TryGetFlexibleWandAvailableUsageCount` (Player.cs:41961).
+/// `Player.TryGetFlexibleWandAvailableUsageCount` (Player.cs:41966).
 #[inline]
 pub fn try_get_flexible_wand_available_usage_count<'a>(g: &'a Gen, this: &Ref<player::Object>, mut wand_item: Ref<item::Object>, amount: &mut i32) -> bool {
     (*amount) = 0i32;
@@ -53616,7 +53581,7 @@ pub fn try_get_flexible_wand_available_usage_count<'a>(g: &'a Gen, this: &Ref<pl
     return true;
 }
 
-/// `Player.TryGettingDevArmor` (Player.cs:7909).
+/// `Player.TryGettingDevArmor` (Player.cs:7914).
 pub fn try_getting_dev_armor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source: Ref<i_entity_source::Object>) {
     if (g.rand().next_i32((if g.main.tenth_anniversary_world.get() { 8i32 } else { 16i32 })) == 0i32) {
         match g.rand().next_i32(21i32) {
@@ -53758,7 +53723,7 @@ pub fn try_getting_dev_armor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut sou
     }
 }
 
-/// `Player.TryGettingItemTraderFromBlock` (Player.cs:42106).
+/// `Player.TryGettingItemTraderFromBlock` (Player.cs:42111).
 #[inline]
 pub fn try_getting_item_trader_from_block<'a>(g: &'a Gen, mut target_block: TileRef<'a>) -> Ref<item_trader::Object> {
     let mut result: Ref<item_trader::Object> = Default::default();
@@ -53768,7 +53733,7 @@ pub fn try_getting_item_trader_from_block<'a>(g: &'a Gen, mut target_block: Tile
     return result.clone();
 }
 
-/// `Player.TryHittingNPC` (Player.cs:20569).
+/// `Player.TryHittingNPC` (Player.cs:20574).
 #[inline]
 pub fn try_hitting_npc<'a>(
     g: &'a Gen,
@@ -53810,7 +53775,7 @@ pub fn try_hitting_npc<'a>(
     }
 }
 
-/// `Player.TryInteractingWithMinecartTrackInNearbyArea` (Player.cs:32280).
+/// `Player.TryInteractingWithMinecartTrackInNearbyArea` (Player.cs:32285).
 pub fn try_interacting_with_minecart_track_in_nearby_area<'a>(g: &'a Gen, this: &Ref<player::Object>, mut selected_target_x: i32, mut selected_target_y: i32) {
     if ((((((!this.bother_with_unaimed_minecart_tracks.get() || this.tile_interaction_happened.get()) || g.main.smart_interact_showing_genuine.get())
         || (g.main.smart_interact_npc.get() != (-1i32)))
@@ -53857,7 +53822,7 @@ pub fn try_interacting_with_minecart_track_in_nearby_area<'a>(g: &'a Gen, this: 
     }
 }
 
-/// `Player.TryLandingOnDetonator` (Player.cs:35155).
+/// `Player.TryLandingOnDetonator` (Player.cs:35160).
 #[inline]
 pub fn try_landing_on_detonator<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.who_am_i.get() == g.main.my_player.get()) && (this.velocity.get().y >= 3.0f32)) {
@@ -53868,12 +53833,12 @@ pub fn try_landing_on_detonator<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             && ((tile_safely.frame_x.get() as i32) < 36i32))
         {
             wiring::hit_switch(g, point.x, point.y);
-            crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), point.x, (point.y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), point.x, (point.y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
 
-/// `Player.TryOpeningFullscreenMap` (Player.cs:29357).
+/// `Player.TryOpeningFullscreenMap` (Player.cs:29362).
 #[inline]
 pub fn try_opening_fullscreen_map<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if g.main.map_enabled.get() {
@@ -53891,7 +53856,7 @@ pub fn try_opening_fullscreen_map<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TryOpeningInGameOptionsBasedOnInput` (Player.cs:17389).
+/// `Player.TryOpeningInGameOptionsBasedOnInput` (Player.cs:17394).
 #[inline]
 pub fn try_opening_in_game_options_based_on_input<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.control_inv.get() {
@@ -53908,7 +53873,7 @@ pub fn try_opening_in_game_options_based_on_input<'a>(g: &'a Gen, this: &Ref<pla
     }
 }
 
-/// `Player.TryPainting` (Player.cs:42353).
+/// `Player.TryPainting` (Player.cs:42358).
 #[inline]
 pub fn try_painting<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32, mut painting_a_wall: bool, mut apply_item_animation: bool) {
     let mut item: Ref<item::Object> = player::find_paint_or_coating(g, this);
@@ -53922,7 +53887,7 @@ pub fn try_painting<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut 
     }
 }
 
-/// `Player.TryPlacingAGolfBallNearANearbyTee` (Player.cs:50292).
+/// `Player.TryPlacingAGolfBallNearANearbyTee` (Player.cs:50297).
 pub fn try_placing_a_golf_ball_near_a_nearby_tee<'a>(g: &'a Gen, this: &Ref<player::Object>, mut place_position: Vector2) -> bool {
     let mut lx: i32 = Default::default();
     let mut ly: i32 = Default::default();
@@ -54034,7 +53999,7 @@ pub fn try_placing_a_golf_ball_near_a_nearby_tee<'a>(g: &'a Gen, this: &Ref<play
     return result;
 }
 
-/// `Player.TryPortalJumping` (Player.cs:57549).
+/// `Player.TryPortalJumping` (Player.cs:57554).
 #[inline]
 pub fn try_portal_jumping<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((!mount::get_active2(g, &this.mount.get()) && !this.dead.get()) && !player::get_is_locked_to_a_tile(g, this)) {
@@ -54042,7 +54007,7 @@ pub fn try_portal_jumping<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TryPurchasing` (Player.cs:35838).
+/// `Player.TryPurchasing` (Player.cs:35843).
 pub fn try_purchasing<'a>(
     g: &'a Gen,
     mut price: i64,
@@ -54280,7 +54245,7 @@ pub fn try_purchasing<'a>(
     return result;
 }
 
-/// `Player.TryRecalculatingTorchLuck` (Player.cs:17845).
+/// `Player.TryRecalculatingTorchLuck` (Player.cs:17850).
 pub fn try_recalculating_torch_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.happy_fun_torch_time.get() {
         this.lucky_torch_counter.set(0i32);
@@ -54351,7 +54316,7 @@ pub fn try_recalculating_torch_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) 
     this.lucky_torch_counter.set(this.lucky_torch_counter.get() + 1);
 }
 
-/// `Player.TryReplantingHerbs` (Player.cs:46299).
+/// `Player.TryReplantingHerbs` (Player.cs:46304).
 #[inline]
 pub fn try_replanting_herbs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut herb_style: i32) {
     if ((tile::active(g, g.grid.at(g.player.tile_target_x.get(), (g.player.tile_target_y.get() + 1i32)))
@@ -54360,7 +54325,7 @@ pub fn try_replanting_herbs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut herb
             || ((g.grid.at(g.player.tile_target_x.get(), (g.player.tile_target_y.get() + 1i32)).type_.get() as i32) == 579i32)))
         && world_gen::place_tile(g, g.player.tile_target_x.get(), g.player.tile_target_y.get(), 82i32, false, false, this.who_am_i.get(), herb_style))
     {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             17i32,
             (-1i32),
@@ -54377,7 +54342,7 @@ pub fn try_replanting_herbs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut herb
     }
 }
 
-/// `Player.TryReplantingTree` (Player.cs:46279).
+/// `Player.TryReplantingTree` (Player.cs:46284).
 #[inline]
 pub fn try_replanting_tree<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut type_: u16 = 20u16;
@@ -54425,7 +54390,7 @@ pub fn try_replanting_tree<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TrySpawnDigtoiseAt` (Player.cs:50111).
+/// `Player.TrySpawnDigtoiseAt` (Player.cs:50116).
 #[inline]
 pub fn try_spawn_digtoise_at<'a>(
     g: &'a Gen,
@@ -54475,7 +54440,7 @@ pub fn try_spawn_digtoise_at<'a>(
     return true;
 }
 
-/// `Player.TrySpawningFaelings` (Player.cs:16893).
+/// `Player.TrySpawningFaelings` (Player.cs:16898).
 #[inline]
 pub fn try_spawning_faelings<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((!this.was_in_shimmer_zone.get() && player::get_zone_shimmer(g, this)) && (g.main.net_mode.get() != 1i32)) {
@@ -54484,7 +54449,7 @@ pub fn try_spawning_faelings<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.was_in_shimmer_zone.set(player::get_zone_shimmer(g, this));
 }
 
-/// `Player.TrySwitchingLoadout` (Player.cs:5655).
+/// `Player.TrySwitchingLoadout` (Player.cs:5660).
 #[inline]
 pub fn try_switching_loadout<'a>(g: &'a Gen, this: &Ref<player::Object>, mut loadout_index: i32) {
     if (((((this.who_am_i.get() != g.main.my_player.get())
@@ -54501,7 +54466,7 @@ pub fn try_switching_loadout<'a>(g: &'a Gen, this: &Ref<player::Object>, mut loa
             g.main.mouse_left_release.set(false);
             item_slot::record_loadout_change(g);
             crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
-            crate::sync::send_data(
+            net_message::try_send_data(
                 g,
                 147i32,
                 (-1i32),
@@ -54531,21 +54496,21 @@ pub fn try_switching_loadout<'a>(g: &'a Gen, this: &Ref<player::Object>, mut loa
     }
 }
 
-/// `Player.TrySwitchingToNextLoadout` (Player.cs:5643).
+/// `Player.TrySwitchingToNextLoadout` (Player.cs:5648).
 #[inline]
 pub fn try_switching_to_next_loadout<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut loadout_index: i32 = ((this.current_loadout_index.get() + 1i32) % unsafe { this.loadouts.r() }.len());
     player::try_switching_loadout(g, this, loadout_index);
 }
 
-/// `Player.TrySwitchingToPreviousLoadout` (Player.cs:5649).
+/// `Player.TrySwitchingToPreviousLoadout` (Player.cs:5654).
 #[inline]
 pub fn try_switching_to_previous_loadout<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut loadout_index: i32 = (((this.current_loadout_index.get() - 1i32) + unsafe { this.loadouts.r() }.len()) % unsafe { this.loadouts.r() }.len());
     player::try_switching_loadout(g, this, loadout_index);
 }
 
-/// `Player.TrySyncingInput` (Player.cs:6851).
+/// `Player.TrySyncingInput` (Player.cs:6856).
 pub fn try_syncing_input<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (g.main.net_mode.get() == 1i32) {
         let mut flag: bool = false;
@@ -54587,12 +54552,12 @@ pub fn try_syncing_input<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             flag = true;
         }
         if flag {
-            crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
 
-/// `Player.TryToPoop` (Player.cs:19010).
+/// `Player.TryToPoop` (Player.cs:19015).
 pub fn try_to_poop<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.who_am_i.get() != g.main.my_player.get()) || !this.well_fed.get()) {
         return;
@@ -54648,7 +54613,7 @@ pub fn try_to_poop<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TryToResetHungerToNeutral` (Player.cs:12169).
+/// `Player.TryToResetHungerToNeutral` (Player.cs:12174).
 #[inline]
 pub fn try_to_reset_hunger_to_neutral<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = false;
@@ -54670,7 +54635,7 @@ pub fn try_to_reset_hunger_to_neutral<'a>(g: &'a Gen, this: &Ref<player::Object>
     }
 }
 
-/// `Player.TryToShimmerUnstuck` (Player.cs:29096).
+/// `Player.TryToShimmerUnstuck` (Player.cs:29101).
 #[inline]
 pub fn try_to_shimmer_unstuck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.time_shimmering.set(math::clamp((this.time_shimmering.get() + (if this.shimmering.get() { 1i32 } else { (-10i32) })), 0i32, 7200i32));
@@ -54683,7 +54648,7 @@ pub fn try_to_shimmer_unstuck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TryToToggleSmartCursor` (Player.cs:29064).
+/// `Player.TryToToggleSmartCursor` (Player.cs:29069).
 #[inline]
 pub fn try_to_toggle_smart_cursor<'a>(g: &'a Gen, this: &Ref<player::Object>, smart_cursor_wanted: &mut bool) {
     if g.main.c_smart_cursor_mode_is_toggle_and_not_hold.get() {
@@ -54707,7 +54672,7 @@ pub fn try_to_toggle_smart_cursor<'a>(g: &'a Gen, this: &Ref<player::Object>, sm
     }
 }
 
-/// `Player.TryTogglingShield` (Player.cs:32047).
+/// `Player.TryTogglingShield` (Player.cs:32052).
 #[inline]
 pub fn try_toggling_shield<'a>(g: &'a Gen, this: &Ref<player::Object>, mut should_guard: bool) {
     if (should_guard == this.shield_raised.get()) {
@@ -54728,7 +54693,7 @@ pub fn try_toggling_shield<'a>(g: &'a Gen, this: &Ref<player::Object>, mut shoul
     }
 }
 
-/// `Player.TryUpdateChannel` (Player.cs:53699).
+/// `Player.TryUpdateChannel` (Player.cs:53704).
 #[inline]
 pub fn try_update_channel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut projectile: Ref<projectile::Object>) {
     {
@@ -54739,7 +54704,7 @@ pub fn try_update_channel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut projec
     };
 }
 
-/// `Player.TryUsingDiggerCart` (Player.cs:20326).
+/// `Player.TryUsingDiggerCart` (Player.cs:20331).
 #[inline]
 pub fn try_using_digger_cart<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((((this.who_am_i.get() == g.main.my_player.get()) && mount::get_active2(g, &this.mount.get())) && (mount::get_type_2(g, &this.mount.get()) == 39i32))
@@ -54792,7 +54757,7 @@ pub fn try_using_digger_cart<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.TryUsingFoxsparksAbility` (Player.cs:43765).
+/// `Player.TryUsingFoxsparksAbility` (Player.cs:43770).
 #[inline]
 pub fn try_using_foxsparks_ability<'a>(g: &'a Gen, this: &Ref<player::Object>, mut normal_foxparks: bool) -> bool {
     {
@@ -54821,7 +54786,7 @@ pub fn try_using_foxsparks_ability<'a>(g: &'a Gen, this: &Ref<player::Object>, m
     return false;
 }
 
-/// `Player.TryingToUseItem` (Player.cs:24511).
+/// `Player.TryingToUseItem` (Player.cs:24516).
 #[inline]
 pub fn trying_to_use_item<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     if (this.who_am_i.get() != g.main.my_player.get()) {
@@ -54839,7 +54804,7 @@ pub fn trying_to_use_item<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return player::item_check_can_use(g, this, player::get_held_item(g, this), true);
 }
 
-/// `Player.TurnAttackSpeedToUseTimeMultiplier` (Player.cs:29282).
+/// `Player.TurnAttackSpeedToUseTimeMultiplier` (Player.cs:29287).
 #[inline]
 pub fn turn_attack_speed_to_use_time_multiplier<'a>(g: &'a Gen, this: &Ref<player::Object>, mut speed: f32) -> f32 {
     if (speed > 3.0f32) {
@@ -54851,7 +54816,7 @@ pub fn turn_attack_speed_to_use_time_multiplier<'a>(g: &'a Gen, this: &Ref<playe
     return speed;
 }
 
-/// `Player.UndoSlowMagicUse` (Player.cs:52679).
+/// `Player.UndoSlowMagicUse` (Player.cs:52684).
 #[inline]
 pub fn undo_slow_magic_use<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.item_animation.get() != 0i32) && (this.item_time.get() != 0i32)) {
@@ -54865,18 +54830,18 @@ pub fn undo_slow_magic_use<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UnityTeleport` (Player.cs:42764).
+/// `Player.UnityTeleport` (Player.cs:42769).
 #[inline]
 pub fn unity_teleport<'a>(g: &'a Gen, this: &Ref<player::Object>, mut tele_pos: Vector2) {
     let mut num: i32 = 3i32;
     if (g.main.net_mode.get() == 0i32) {
         player::teleport(g, this, tele_pos, num, 0i32);
     } else {
-        crate::sync::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 2i32, (this.who_am_i.get() as f32), tele_pos.x, tele_pos.y, num, 0i32, 0i32);
+        net_message::send_data(g, 65i32, (-1i32), (-1i32), Default::default(), 2i32, (this.who_am_i.get() as f32), tele_pos.x, tele_pos.y, num, 0i32, 0i32);
     }
 }
 
-/// `Player.Update` (Player.cs:24542).
+/// `Player.Update` (Player.cs:24547).
 pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if ((i == g.main.my_player.get()) && (g.main.net_mode.get() != 2i32)) {
         {
@@ -56211,7 +56176,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                 if ((this.stealth.get() as f64) <= 0.0f64) {
                     this.stealth.set(0.0f32);
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -56248,7 +56213,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                 if ((this.stealth.get() as f64) <= 0.0f64) {
                     this.stealth.set(0.0f32);
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -56280,7 +56245,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                 flag11 = true;
             }
             if (((this.stealth.get() == 0.0f32) && (num27 != this.stealth.get())) && (g.main.net_mode.get() == 1i32)) {
-                crate::sync::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             this.ranged_damage.set((this.ranged_damage.get() + ((1.0f32 - this.stealth.get()) * 0.8f32)));
             this.ranged_crit.set((this.ranged_crit.get() + i32_f64((((1.0f32 - this.stealth.get()) * 20.0f32) as f64))));
@@ -56299,7 +56264,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                 flag11 = true;
             }
             if (((this.stealth.get() == 1.0f32) && (num28 != this.stealth.get())) && (g.main.net_mode.get() == 1i32)) {
-                crate::sync::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 84i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         if flag11 {
@@ -59595,7 +59560,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         achievements_helper::handle_running(g, math::abs_f32((this.position.get().x - vector7.x)));
     }
     if flag33 {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         minecart::hit_track_switch(
             g,
             Vector2::new_f32_f32(this.position.get().x, this.position.get().y),
@@ -59665,7 +59630,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     player::update_advanced_shadows(g, this);
 }
 
-/// `Player.UpdateAbigailStatus` (Player.cs:12362).
+/// `Player.UpdateAbigailStatus` (Player.cs:12367).
 #[inline]
 pub fn update_abigail_status<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = 963i32;
@@ -59699,7 +59664,7 @@ pub fn update_abigail_status<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.Update_AdjustTileTargetForDisplayJars` (Player.cs:28728).
+/// `Player.Update_AdjustTileTargetForDisplayJars` (Player.cs:28733).
 pub fn update_adjust_tile_target_for_display_jars<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if ((((i != g.main.my_player.get())
         || !te_dead_cells_display_jar::fits_jar(g, this.inventory.get().at((player::get_selected_item(g, this)) as usize).get()))
@@ -59737,7 +59702,7 @@ pub fn update_adjust_tile_target_for_display_jars<'a>(g: &'a Gen, this: &Ref<pla
     }
 }
 
-/// `Player.UpdateAdvancedShadows` (Player.cs:4313).
+/// `Player.UpdateAdvancedShadows` (Player.cs:4318).
 #[inline]
 pub fn update_advanced_shadows<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.available_advanced_shadows_count.set(this.available_advanced_shadows_count.get() + 1);
@@ -59763,7 +59728,7 @@ pub fn update_advanced_shadows<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     };
 }
 
-/// `Player.Update_AmmoCycler` (Player.cs:28646).
+/// `Player.Update_AmmoCycler` (Player.cs:28651).
 #[inline]
 pub fn update_ammo_cycler<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.ammo_cycling_cooldown.get() > 0i32)
@@ -59780,7 +59745,7 @@ pub fn update_ammo_cycler<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateArmorLights` (Player.cs:31448).
+/// `Player.UpdateArmorLights` (Player.cs:31453).
 pub fn update_armor_lights<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.vortex_stealth_active.get() {
         return;
@@ -59944,7 +59909,7 @@ pub fn update_armor_lights<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateArmorSets` (Player.cs:16417).
+/// `Player.UpdateArmorSets` (Player.cs:16422).
 #[inline]
 pub fn update_armor_sets<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     {
@@ -59961,7 +59926,7 @@ pub fn update_armor_sets<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32)
     player::apply_armor_sound_and_dust_changes(g, this);
 }
 
-/// `Player.UpdateArmorSets_Always_Beetle` (Player.cs:16554).
+/// `Player.UpdateArmorSets_Always_Beetle` (Player.cs:16559).
 pub fn update_armor_sets_always_beetle<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (!this.beetle_defense.get() && !this.beetle_offense.get()) {
         this.beetle_counter.set(0.0f32);
@@ -60079,7 +60044,7 @@ pub fn update_armor_sets_always_beetle<'a>(g: &'a Gen, this: &Ref<player::Object
     }
 }
 
-/// `Player.UpdateArmorSets_Always_Chlorophyte` (Player.cs:16436).
+/// `Player.UpdateArmorSets_Always_Chlorophyte` (Player.cs:16441).
 #[inline]
 pub fn update_armor_sets_always_chlorophyte<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !this.set_chlorophyte.get() {
@@ -60087,7 +60052,7 @@ pub fn update_armor_sets_always_chlorophyte<'a>(g: &'a Gen, this: &Ref<player::O
     }
 }
 
-/// `Player.UpdateArmorSets_Always_Solar` (Player.cs:16471).
+/// `Player.UpdateArmorSets_Always_Solar` (Player.cs:16476).
 #[inline]
 pub fn update_armor_sets_always_solar<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !this.set_solar.get() {
@@ -60095,7 +60060,7 @@ pub fn update_armor_sets_always_solar<'a>(g: &'a Gen, this: &Ref<player::Object>
     }
 }
 
-/// `Player.UpdateArmorSets_Always_Stardust` (Player.cs:16444).
+/// `Player.UpdateArmorSets_Always_Stardust` (Player.cs:16449).
 #[inline]
 pub fn update_armor_sets_always_stardust<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (!this.set_stardust.get() && (player::find_buff_index(g, this, 187i32) != (-1i32))) {
@@ -60103,7 +60068,7 @@ pub fn update_armor_sets_always_stardust<'a>(g: &'a Gen, this: &Ref<player::Obje
     }
 }
 
-/// `Player.UpdateArmorSets_Always_Vortex` (Player.cs:16428).
+/// `Player.UpdateArmorSets_Always_Vortex` (Player.cs:16433).
 #[inline]
 pub fn update_armor_sets_always_vortex<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !this.set_vortex.get() {
@@ -60111,7 +60076,7 @@ pub fn update_armor_sets_always_vortex<'a>(g: &'a Gen, this: &Ref<player::Object
     }
 }
 
-/// `Player.UpdateBiomes` (Player.cs:16804).
+/// `Player.UpdateBiomes` (Player.cs:16809).
 pub fn update_biomes<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.town_np_cs.set(player::get_scene_metrics(g).town_npc_count.get());
     player::set_zone_dungeon(g, this, player::get_scene_metrics(g).zone_dungeon.get());
@@ -60189,7 +60154,7 @@ pub fn update_biomes<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateBiomesIfMovedEnoughForBlackFade` (Player.cs:16786).
+/// `Player.UpdateBiomesIfMovedEnoughForBlackFade` (Player.cs:16791).
 #[inline]
 pub fn update_biomes_if_moved_enough_for_black_fade<'a>(g: &'a Gen, this: &Ref<player::Object>, mut old_pos: Vector2) {
     if (Vector2::distance_vector2_vector2(old_pos, this.position.get()) > crate::given::black_fade(g)) {
@@ -60198,7 +60163,7 @@ pub fn update_biomes_if_moved_enough_for_black_fade<'a>(g: &'a Gen, this: &Ref<p
     }
 }
 
-/// `Player.UpdateBlacklistedTilesForGrappling` (Player.cs:6205).
+/// `Player.UpdateBlacklistedTilesForGrappling` (Player.cs:6210).
 pub fn update_blacklisted_tiles_for_grappling<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::clear_grappling_blacklist(g, this);
     {
@@ -60260,7 +60225,7 @@ pub fn update_blacklisted_tiles_for_grappling<'a>(g: &'a Gen, this: &Ref<player:
     }
 }
 
-/// `Player.UpdateBootVisualEffects` (Player.cs:37054).
+/// `Player.UpdateBootVisualEffects` (Player.cs:37059).
 pub fn update_boot_visual_effects<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) {
     match item.type_.get() {
         128i32 => {
@@ -60307,7 +60272,7 @@ pub fn update_boot_visual_effects<'a>(g: &'a Gen, this: &Ref<player::Object>, mu
     }
 }
 
-/// `Player.UpdateBrokenMirrorLuck` (Player.cs:29420).
+/// `Player.UpdateBrokenMirrorLuck` (Player.cs:29425).
 #[inline]
 pub fn update_broken_mirror_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = this.broken_mirror_bad_luck.get();
@@ -60325,7 +60290,7 @@ pub fn update_broken_mirror_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateBuffs` (Player.cs:9942).
+/// `Player.UpdateBuffs` (Player.cs:9947).
 pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if ((this.soul_drain.get() > 0i32) && (this.who_am_i.get() == g.main.my_player.get())) {
         player::add_buff(g, this, 151i32, 2i32, false);
@@ -60618,21 +60583,18 @@ pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                                     let mut player_death_reason: Ref<player_death_reason::Object> = player_death_reason::by_other(g, 16i32);
                                     player::hurt(g, &player, player_death_reason.clone(), damage, 0i32, true, false, false, (-1i32), true);
                                     if (g.main.net_mode.get() != 0i32) {
-                                        {
-                                            let n4_: i32 = l;
-                                            let n5_: i32 = damage;
-                                            let n6_: i32 = 0i32;
-                                            let n7_: bool = false;
-                                            let n8_: bool = true;
-                                            let n9_: i32 = g.immunity_cooldown_id.general.get();
-                                            let n10_: i32 = (-1i32);
-                                            let n11_: i32 = (-1i32);
-                                            crate::given::note(
-                                                g,
-                                                "NetMessage.SendPlayerHurt",
-                                                &[n4_ as f64, n5_ as f64, n6_ as f64, n7_ as u8 as f64, n8_ as u8 as f64, n9_ as f64, n10_ as f64, n11_ as f64],
-                                            );
-                                        };
+                                        net_message::send_player_hurt(
+                                            g,
+                                            l,
+                                            player_death_reason.clone(),
+                                            damage,
+                                            0i32,
+                                            false,
+                                            true,
+                                            g.immunity_cooldown_id.general.get(),
+                                            (-1i32),
+                                            (-1i32),
+                                        );
                                     }
                                 }
                             }
@@ -60787,27 +60749,27 @@ pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                 } else if ((unsafe { this.buff_type.r() }.at((j) as usize).get() >= 176i32) && (unsafe { this.buff_type.r() }.at((j) as usize).get() <= 178i32))
                 {
                     {
-                        let f15_ = &this.nebula_level_mana;
-                        let mut m15_ = f15_.get();
-                        player::update_buffs_nebula_buffs(g, this, &mut m15_, 176i32, j);
-                        f15_.set(m15_);
+                        let f7_ = &this.nebula_level_mana;
+                        let mut m7_ = f7_.get();
+                        player::update_buffs_nebula_buffs(g, this, &mut m7_, 176i32, j);
+                        f7_.set(m7_);
                     };
                 } else if ((unsafe { this.buff_type.r() }.at((j) as usize).get() >= 173i32) && (unsafe { this.buff_type.r() }.at((j) as usize).get() <= 175i32))
                 {
                     {
-                        let f16_ = &this.nebula_level_life;
-                        let mut m16_ = f16_.get();
-                        player::update_buffs_nebula_buffs(g, this, &mut m16_, 173i32, j);
-                        f16_.set(m16_);
+                        let f8_ = &this.nebula_level_life;
+                        let mut m8_ = f8_.get();
+                        player::update_buffs_nebula_buffs(g, this, &mut m8_, 173i32, j);
+                        f8_.set(m8_);
                     };
                     this.life_regen.set((this.life_regen.get() + (6i32 * this.nebula_level_life.get())));
                 } else if ((unsafe { this.buff_type.r() }.at((j) as usize).get() >= 179i32) && (unsafe { this.buff_type.r() }.at((j) as usize).get() <= 181i32))
                 {
                     {
-                        let f17_ = &this.nebula_level_damage;
-                        let mut m17_ = f17_.get();
-                        player::update_buffs_nebula_buffs(g, this, &mut m17_, 179i32, j);
-                        f17_.set(m17_);
+                        let f9_ = &this.nebula_level_damage;
+                        let mut m9_ = f9_.get();
+                        player::update_buffs_nebula_buffs(g, this, &mut m9_, 179i32, j);
+                        f9_.set(m9_);
                     };
                     let mut num12: f32 = (0.15f32 * (this.nebula_level_damage.get() as f32));
                     this.melee_damage.set((this.melee_damage.get() + num12));
@@ -61246,394 +61208,394 @@ pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                     }
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 191i32) {
                     {
-                        let f19_ = &this.companion_cube;
-                        let mut m19_ = f19_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m19_, 653i32, 18000i32);
-                        f19_.set(m19_);
+                        let f11_ = &this.companion_cube;
+                        let mut m11_ = f11_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m11_, 653i32, 18000i32);
+                        f11_.set(m11_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 202i32) {
                     {
-                        let f20_ = &this.pet_flag_dd2_dragon;
-                        let mut m20_ = f20_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m20_, 701i32, 18000i32);
-                        f20_.set(m20_);
+                        let f12_ = &this.pet_flag_dd2_dragon;
+                        let mut m12_ = f12_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m12_, 701i32, 18000i32);
+                        f12_.set(m12_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 217i32) {
                     {
-                        let f21_ = &this.pet_flag_upbeat_star;
-                        let mut m21_ = f21_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m21_, 764i32, 18000i32);
-                        f21_.set(m21_);
+                        let f13_ = &this.pet_flag_upbeat_star;
+                        let mut m13_ = f13_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m13_, 764i32, 18000i32);
+                        f13_.set(m13_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 219i32) {
                     {
-                        let f22_ = &this.pet_flag_baby_shark;
-                        let mut m22_ = f22_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m22_, 774i32, 18000i32);
-                        f22_.set(m22_);
+                        let f14_ = &this.pet_flag_baby_shark;
+                        let mut m14_ = f14_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m14_, 774i32, 18000i32);
+                        f14_.set(m14_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 258i32) {
                     {
-                        let f23_ = &this.pet_flag_lil_harpy;
-                        let mut m23_ = f23_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m23_, 815i32, 18000i32);
-                        f23_.set(m23_);
+                        let f15_ = &this.pet_flag_lil_harpy;
+                        let mut m15_ = f15_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m15_, 815i32, 18000i32);
+                        f15_.set(m15_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 259i32) {
                     {
-                        let f24_ = &this.pet_flag_fennec_fox;
-                        let mut m24_ = f24_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m24_, 816i32, 18000i32);
-                        f24_.set(m24_);
+                        let f16_ = &this.pet_flag_fennec_fox;
+                        let mut m16_ = f16_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m16_, 816i32, 18000i32);
+                        f16_.set(m16_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 260i32) {
                     {
-                        let f25_ = &this.pet_flag_glittery_butterfly;
-                        let mut m25_ = f25_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m25_, 817i32, 18000i32);
-                        f25_.set(m25_);
+                        let f17_ = &this.pet_flag_glittery_butterfly;
+                        let mut m17_ = f17_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m17_, 817i32, 18000i32);
+                        f17_.set(m17_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 261i32) {
                     {
-                        let f26_ = &this.pet_flag_baby_imp;
-                        let mut m26_ = f26_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m26_, 821i32, 18000i32);
-                        f26_.set(m26_);
+                        let f18_ = &this.pet_flag_baby_imp;
+                        let mut m18_ = f18_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m18_, 821i32, 18000i32);
+                        f18_.set(m18_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 262i32) {
                     {
-                        let f27_ = &this.pet_flag_baby_red_panda;
-                        let mut m27_ = f27_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m27_, 825i32, 18000i32);
-                        f27_.set(m27_);
+                        let f19_ = &this.pet_flag_baby_red_panda;
+                        let mut m19_ = f19_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m19_, 825i32, 18000i32);
+                        f19_.set(m19_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 264i32) {
                     {
-                        let f28_ = &this.pet_flag_plantero;
-                        let mut m28_ = f28_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m28_, 854i32, 18000i32);
-                        f28_.set(m28_);
+                        let f20_ = &this.pet_flag_plantero;
+                        let mut m20_ = f20_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m20_, 854i32, 18000i32);
+                        f20_.set(m20_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 266i32) {
                     {
-                        let f29_ = &this.pet_flag_dynamite_kitten;
-                        let mut m29_ = f29_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m29_, 858i32, 18000i32);
-                        f29_.set(m29_);
+                        let f21_ = &this.pet_flag_dynamite_kitten;
+                        let mut m21_ = f21_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m21_, 858i32, 18000i32);
+                        f21_.set(m21_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 267i32) {
                     {
-                        let f30_ = &this.pet_flag_baby_werewolf;
-                        let mut m30_ = f30_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m30_, 859i32, 18000i32);
-                        f30_.set(m30_);
+                        let f22_ = &this.pet_flag_baby_werewolf;
+                        let mut m22_ = f22_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m22_, 859i32, 18000i32);
+                        f22_.set(m22_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 268i32) {
                     {
-                        let f31_ = &this.pet_flag_shadow_mimic;
-                        let mut m31_ = f31_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m31_, 860i32, 18000i32);
-                        f31_.set(m31_);
+                        let f23_ = &this.pet_flag_shadow_mimic;
+                        let mut m23_ = f23_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m23_, 860i32, 18000i32);
+                        f23_.set(m23_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 274i32) {
                     {
-                        let f32_ = &this.pet_flag_volt_bunny;
-                        let mut m32_ = f32_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m32_, 875i32, 18000i32);
-                        f32_.set(m32_);
+                        let f24_ = &this.pet_flag_volt_bunny;
+                        let mut m24_ = f24_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m24_, 875i32, 18000i32);
+                        f24_.set(m24_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 284i32) {
                     {
-                        let f33_ = &this.pet_flag_king_slime_pet;
-                        let mut m33_ = f33_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m33_, 881i32, 18000i32);
-                        f33_.set(m33_);
+                        let f25_ = &this.pet_flag_king_slime_pet;
+                        let mut m25_ = f25_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m25_, 881i32, 18000i32);
+                        f25_.set(m25_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 285i32) {
                     {
-                        let f34_ = &this.pet_flag_eye_of_cthulhu_pet;
-                        let mut m34_ = f34_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m34_, 882i32, 18000i32);
-                        f34_.set(m34_);
+                        let f26_ = &this.pet_flag_eye_of_cthulhu_pet;
+                        let mut m26_ = f26_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m26_, 882i32, 18000i32);
+                        f26_.set(m26_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 286i32) {
                     {
-                        let f35_ = &this.pet_flag_eater_of_worlds_pet;
-                        let mut m35_ = f35_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m35_, 883i32, 18000i32);
-                        f35_.set(m35_);
+                        let f27_ = &this.pet_flag_eater_of_worlds_pet;
+                        let mut m27_ = f27_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m27_, 883i32, 18000i32);
+                        f27_.set(m27_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 287i32) {
                     {
-                        let f36_ = &this.pet_flag_brain_of_cthulhu_pet;
-                        let mut m36_ = f36_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m36_, 884i32, 18000i32);
-                        f36_.set(m36_);
+                        let f28_ = &this.pet_flag_brain_of_cthulhu_pet;
+                        let mut m28_ = f28_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m28_, 884i32, 18000i32);
+                        f28_.set(m28_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 288i32) {
                     {
-                        let f37_ = &this.pet_flag_skeletron_pet;
-                        let mut m37_ = f37_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m37_, 885i32, 18000i32);
-                        f37_.set(m37_);
+                        let f29_ = &this.pet_flag_skeletron_pet;
+                        let mut m29_ = f29_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m29_, 885i32, 18000i32);
+                        f29_.set(m29_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 289i32) {
                     {
-                        let f38_ = &this.pet_flag_queen_bee_pet;
-                        let mut m38_ = f38_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m38_, 886i32, 18000i32);
-                        f38_.set(m38_);
+                        let f30_ = &this.pet_flag_queen_bee_pet;
+                        let mut m30_ = f30_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m30_, 886i32, 18000i32);
+                        f30_.set(m30_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 290i32) {
                     {
-                        let f39_ = &this.pet_flag_destroyer_pet;
-                        let mut m39_ = f39_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m39_, 887i32, 18000i32);
-                        f39_.set(m39_);
+                        let f31_ = &this.pet_flag_destroyer_pet;
+                        let mut m31_ = f31_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m31_, 887i32, 18000i32);
+                        f31_.set(m31_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 291i32) {
                     {
-                        let f40_ = &this.pet_flag_twins_pet;
-                        let mut m40_ = f40_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m40_, 888i32, 18000i32);
-                        f40_.set(m40_);
+                        let f32_ = &this.pet_flag_twins_pet;
+                        let mut m32_ = f32_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m32_, 888i32, 18000i32);
+                        f32_.set(m32_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 292i32) {
                     {
-                        let f41_ = &this.pet_flag_skeletron_prime_pet;
-                        let mut m41_ = f41_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m41_, 889i32, 18000i32);
-                        f41_.set(m41_);
+                        let f33_ = &this.pet_flag_skeletron_prime_pet;
+                        let mut m33_ = f33_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m33_, 889i32, 18000i32);
+                        f33_.set(m33_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 293i32) {
                     {
-                        let f42_ = &this.pet_flag_plantera_pet;
-                        let mut m42_ = f42_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m42_, 890i32, 18000i32);
-                        f42_.set(m42_);
+                        let f34_ = &this.pet_flag_plantera_pet;
+                        let mut m34_ = f34_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m34_, 890i32, 18000i32);
+                        f34_.set(m34_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 294i32) {
                     {
-                        let f43_ = &this.pet_flag_golem_pet;
-                        let mut m43_ = f43_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m43_, 891i32, 18000i32);
-                        f43_.set(m43_);
+                        let f35_ = &this.pet_flag_golem_pet;
+                        let mut m35_ = f35_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m35_, 891i32, 18000i32);
+                        f35_.set(m35_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 295i32) {
                     {
-                        let f44_ = &this.pet_flag_duke_fishron_pet;
-                        let mut m44_ = f44_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m44_, 892i32, 18000i32);
-                        f44_.set(m44_);
+                        let f36_ = &this.pet_flag_duke_fishron_pet;
+                        let mut m36_ = f36_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m36_, 892i32, 18000i32);
+                        f36_.set(m36_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 296i32) {
                     {
-                        let f45_ = &this.pet_flag_lunatic_cultist_pet;
-                        let mut m45_ = f45_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m45_, 893i32, 18000i32);
-                        f45_.set(m45_);
+                        let f37_ = &this.pet_flag_lunatic_cultist_pet;
+                        let mut m37_ = f37_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m37_, 893i32, 18000i32);
+                        f37_.set(m37_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 297i32) {
                     {
-                        let f46_ = &this.pet_flag_moon_lord_pet;
-                        let mut m46_ = f46_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m46_, 894i32, 18000i32);
-                        f46_.set(m46_);
+                        let f38_ = &this.pet_flag_moon_lord_pet;
+                        let mut m38_ = f38_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m38_, 894i32, 18000i32);
+                        f38_.set(m38_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 298i32) {
                     {
-                        let f47_ = &this.pet_flag_fairy_queen_pet;
-                        let mut m47_ = f47_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m47_, 895i32, 18000i32);
-                        f47_.set(m47_);
+                        let f39_ = &this.pet_flag_fairy_queen_pet;
+                        let mut m39_ = f39_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m39_, 895i32, 18000i32);
+                        f39_.set(m39_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 299i32) {
                     {
-                        let f48_ = &this.pet_flag_pumpking_pet;
-                        let mut m48_ = f48_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m48_, 896i32, 18000i32);
-                        f48_.set(m48_);
+                        let f40_ = &this.pet_flag_pumpking_pet;
+                        let mut m40_ = f40_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m40_, 896i32, 18000i32);
+                        f40_.set(m40_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 300i32) {
                     {
-                        let f49_ = &this.pet_flag_everscream_pet;
-                        let mut m49_ = f49_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m49_, 897i32, 18000i32);
-                        f49_.set(m49_);
+                        let f41_ = &this.pet_flag_everscream_pet;
+                        let mut m41_ = f41_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m41_, 897i32, 18000i32);
+                        f41_.set(m41_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 301i32) {
                     {
-                        let f50_ = &this.pet_flag_ice_queen_pet;
-                        let mut m50_ = f50_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m50_, 898i32, 18000i32);
-                        f50_.set(m50_);
+                        let f42_ = &this.pet_flag_ice_queen_pet;
+                        let mut m42_ = f42_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m42_, 898i32, 18000i32);
+                        f42_.set(m42_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 302i32) {
                     {
-                        let f51_ = &this.pet_flag_martian_pet;
-                        let mut m51_ = f51_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m51_, 899i32, 18000i32);
-                        f51_.set(m51_);
+                        let f43_ = &this.pet_flag_martian_pet;
+                        let mut m43_ = f43_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m43_, 899i32, 18000i32);
+                        f43_.set(m43_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 303i32) {
                     {
-                        let f52_ = &this.pet_flag_dd2_ogre_pet;
-                        let mut m52_ = f52_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m52_, 900i32, 18000i32);
-                        f52_.set(m52_);
+                        let f44_ = &this.pet_flag_dd2_ogre_pet;
+                        let mut m44_ = f44_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m44_, 900i32, 18000i32);
+                        f44_.set(m44_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 304i32) {
                     {
-                        let f53_ = &this.pet_flag_dd2_betsy_pet;
-                        let mut m53_ = f53_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m53_, 901i32, 18000i32);
-                        f53_.set(m53_);
+                        let f45_ = &this.pet_flag_dd2_betsy_pet;
+                        let mut m45_ = f45_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m45_, 901i32, 18000i32);
+                        f45_.set(m45_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 317i32) {
                     {
-                        let f54_ = &this.pet_flag_queen_slime_pet;
-                        let mut m54_ = f54_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m54_, 934i32, 18000i32);
-                        f54_.set(m54_);
+                        let f46_ = &this.pet_flag_queen_slime_pet;
+                        let mut m46_ = f46_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m46_, 934i32, 18000i32);
+                        f46_.set(m46_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 327i32) {
                     {
-                        let f55_ = &this.pet_flag_bernie_pet;
-                        let mut m55_ = f55_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m55_, 956i32, 18000i32);
-                        f55_.set(m55_);
+                        let f47_ = &this.pet_flag_bernie_pet;
+                        let mut m47_ = f47_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m47_, 956i32, 18000i32);
+                        f47_.set(m47_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 328i32) {
                     {
-                        let f56_ = &this.pet_flag_glommer_pet;
-                        let mut m56_ = f56_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m56_, 957i32, 18000i32);
-                        f56_.set(m56_);
+                        let f48_ = &this.pet_flag_glommer_pet;
+                        let mut m48_ = f48_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m48_, 957i32, 18000i32);
+                        f48_.set(m48_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 329i32) {
                     {
-                        let f57_ = &this.pet_flag_deerclops_pet;
-                        let mut m57_ = f57_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m57_, 958i32, 18000i32);
-                        f57_.set(m57_);
+                        let f49_ = &this.pet_flag_deerclops_pet;
+                        let mut m49_ = f49_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m49_, 958i32, 18000i32);
+                        f49_.set(m49_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 330i32) {
                     {
-                        let f58_ = &this.pet_flag_pig_pet;
-                        let mut m58_ = f58_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m58_, 959i32, 18000i32);
-                        f58_.set(m58_);
+                        let f50_ = &this.pet_flag_pig_pet;
+                        let mut m50_ = f50_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m50_, 959i32, 18000i32);
+                        f50_.set(m50_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 331i32) {
                     {
-                        let f59_ = &this.pet_flag_chester_pet;
-                        let mut m59_ = f59_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m59_, 960i32, 18000i32);
-                        f59_.set(m59_);
+                        let f51_ = &this.pet_flag_chester_pet;
+                        let mut m51_ = f51_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m51_, 960i32, 18000i32);
+                        f51_.set(m51_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 341i32) {
                     {
-                        let f60_ = &this.pet_flag_king_slime_pet;
-                        let mut m60_ = f60_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m60_, 881i32, 18000i32);
-                        f60_.set(m60_);
+                        let f52_ = &this.pet_flag_king_slime_pet;
+                        let mut m52_ = f52_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m52_, 881i32, 18000i32);
+                        f52_.set(m52_);
                     };
                     {
-                        let f61_ = &this.pet_flag_queen_slime_pet;
-                        let mut m61_ = f61_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m61_, 934i32, 18000i32);
-                        f61_.set(m61_);
+                        let f53_ = &this.pet_flag_queen_slime_pet;
+                        let mut m53_ = f53_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m53_, 934i32, 18000i32);
+                        f53_.set(m53_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 345i32) {
                     {
-                        let f62_ = &this.pet_flag_junimo_pet;
-                        let mut m62_ = f62_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m62_, 994i32, 18000i32);
-                        f62_.set(m62_);
+                        let f54_ = &this.pet_flag_junimo_pet;
+                        let mut m54_ = f54_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m54_, 994i32, 18000i32);
+                        f54_.set(m54_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 349i32) {
                     {
-                        let f63_ = &this.pet_flag_blue_chicken_pet;
-                        let mut m63_ = f63_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m63_, 998i32, 18000i32);
-                        f63_.set(m63_);
+                        let f55_ = &this.pet_flag_blue_chicken_pet;
+                        let mut m55_ = f55_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m55_, 998i32, 18000i32);
+                        f55_.set(m55_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 351i32) {
                     {
-                        let f64_ = &this.pet_flag_spiffo;
-                        let mut m64_ = f64_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m64_, 1003i32, 18000i32);
-                        f64_.set(m64_);
+                        let f56_ = &this.pet_flag_spiffo;
+                        let mut m56_ = f56_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m56_, 1003i32, 18000i32);
+                        f56_.set(m56_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 352i32) {
                     {
-                        let f65_ = &this.pet_flag_caveling;
-                        let mut m65_ = f65_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m65_, 1004i32, 18000i32);
-                        f65_.set(m65_);
+                        let f57_ = &this.pet_flag_caveling;
+                        let mut m57_ = f57_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m57_, 1004i32, 18000i32);
+                        f57_.set(m57_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 354i32) {
                     {
-                        let f66_ = &this.pet_flag_dirtiest_block;
-                        let mut m66_ = f66_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m66_, 1018i32, 18000i32);
-                        f66_.set(m66_);
+                        let f58_ = &this.pet_flag_dirtiest_block;
+                        let mut m58_ = f58_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m58_, 1018i32, 18000i32);
+                        f58_.set(m58_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 373i32) {
                     {
-                        let f67_ = &this.pet_flag_boulder_pet;
-                        let mut m67_ = f67_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m67_, 1056i32, 18000i32);
-                        f67_.set(m67_);
+                        let f59_ = &this.pet_flag_boulder_pet;
+                        let mut m59_ = f59_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m59_, 1056i32, 18000i32);
+                        f59_.set(m59_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 382i32) {
                     {
-                        let f68_ = &this.pet_flag_rainbow_boulder_pet;
-                        let mut m68_ = f68_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m68_, 1090i32, 18000i32);
-                        f68_.set(m68_);
+                        let f60_ = &this.pet_flag_rainbow_boulder_pet;
+                        let mut m60_ = f60_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m60_, 1090i32, 18000i32);
+                        f60_.set(m60_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 356i32) {
                     {
-                        let f69_ = &this.pet_flag_dead_cells_swarm_biter;
-                        let mut m69_ = f69_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m69_, 1027i32, 18000i32);
-                        f69_.set(m69_);
+                        let f61_ = &this.pet_flag_dead_cells_swarm_biter;
+                        let mut m61_ = f61_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m61_, 1027i32, 18000i32);
+                        f61_.set(m61_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 371i32) {
                     {
-                        let f70_ = &this.pet_flag_pufferfish;
-                        let mut m70_ = f70_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m70_, 1046i32, 18000i32);
-                        f70_.set(m70_);
+                        let f62_ = &this.pet_flag_pufferfish;
+                        let mut m62_ = f62_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m62_, 1046i32, 18000i32);
+                        f62_.set(m62_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 372i32) {
                     {
-                        let f71_ = &this.pet_flag_axe_fairy_pet;
-                        let mut m71_ = f71_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m71_, 1050i32, 18000i32);
-                        f71_.set(m71_);
+                        let f63_ = &this.pet_flag_axe_fairy_pet;
+                        let mut m63_ = f63_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m63_, 1050i32, 18000i32);
+                        f63_.set(m63_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 200i32) {
                     {
-                        let f72_ = &this.pet_flag_dd2_gato;
-                        let mut m72_ = f72_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m72_, 703i32, 18000i32);
-                        f72_.set(m72_);
+                        let f64_ = &this.pet_flag_dd2_gato;
+                        let mut m64_ = f64_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m64_, 703i32, 18000i32);
+                        f64_.set(m64_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 201i32) {
                     {
-                        let f73_ = &this.pet_flag_dd2_ghost;
-                        let mut m73_ = f73_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m73_, 702i32, 18000i32);
-                        f73_.set(m73_);
+                        let f65_ = &this.pet_flag_dd2_ghost;
+                        let mut m65_ = f65_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m65_, 702i32, 18000i32);
+                        f65_.set(m65_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 218i32) {
                     {
-                        let f74_ = &this.pet_flag_sugar_glider;
-                        let mut m74_ = f74_.get();
-                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m74_, 765i32, 18000i32);
-                        f74_.set(m74_);
+                        let f66_ = &this.pet_flag_sugar_glider;
+                        let mut m66_ = f66_.get();
+                        player::buff_handle_spawn_pet_if_needed_and_set_time(g, this, j, &mut m66_, 765i32, 18000i32);
+                        f66_.set(m66_);
                     };
                 } else if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 190i32) {
                     unsafe { this.buff_time.r() }.at((j) as usize).set(18000i32);
@@ -62658,7 +62620,7 @@ pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     }
 }
 
-/// `Player.UpdateBuffs_NebulaBuffs` (Player.cs:12157).
+/// `Player.UpdateBuffs_NebulaBuffs` (Player.cs:12162).
 #[inline]
 pub fn update_buffs_nebula_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, nebula_level: &mut i32, mut base_buff_id: i32, mut b: i32) {
     let mut num: i32 = ((1i32 + unsafe { this.buff_type.r() }.at((b) as usize).get()) - base_buff_id);
@@ -62675,7 +62637,7 @@ pub fn update_buffs_nebula_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, neb
     }
 }
 
-/// `Player.UpdateCoinLuck` (Player.cs:18217).
+/// `Player.UpdateCoinLuck` (Player.cs:18222).
 #[inline]
 pub fn update_coin_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !(this.coin_luck.get() <= 0.0f32) {
@@ -62686,7 +62648,7 @@ pub fn update_coin_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateControlHolds` (Player.cs:29334).
+/// `Player.UpdateControlHolds` (Player.cs:29339).
 #[inline]
 pub fn update_control_holds<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.who_am_i.get() == g.main.my_player.get()) && !item::get_flexible_tile_wand(g, &player::get_held_item(g, this)).is_null()) {
@@ -62704,7 +62666,7 @@ pub fn update_control_holds<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateDead` (Player.cs:17035).
+/// `Player.UpdateDead` (Player.cs:17040).
 pub fn update_dead<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.dead_time.set(this.dead_time.get() + 1);
     this.is_performing_jump_down_dash.set(false);
@@ -62928,7 +62890,7 @@ pub fn update_dead<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::update_sun_scorch_values(g, this);
 }
 
-/// `Player.UpdateDyes` (Player.cs:9673).
+/// `Player.UpdateDyes` (Player.cs:9678).
 pub fn update_dyes<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.c_shield_fallback.set((-1i32));
     this.c_head.set({
@@ -63101,7 +63063,7 @@ pub fn update_dyes<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.c_yorai.set(this.c_pet.get());
 }
 
-/// `Player.UpdateEquips` (Player.cs:12987).
+/// `Player.UpdateEquips` (Player.cs:12992).
 pub fn update_equips<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if ((this.inventory.get().at((player::get_selected_item(g, this)) as usize).get().type_.get() == 277i32)
         && (!mount::get_active2(g, &this.mount.get()) || !mount::get_cart(g, &this.mount.get())))
@@ -63297,7 +63259,7 @@ pub fn update_equips<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     }
 }
 
-/// `Player.UpdateEquips_CanItemGrantBenefits` (Player.cs:12964).
+/// `Player.UpdateEquips_CanItemGrantBenefits` (Player.cs:12969).
 #[inline]
 pub fn update_equips_can_item_grant_benefits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_slot: i32, mut item: Ref<item::Object>) -> bool {
     match item_slot {
@@ -63319,7 +63281,7 @@ pub fn update_equips_can_item_grant_benefits<'a>(g: &'a Gen, this: &Ref<player::
     }
 }
 
-/// `Player.UpdateFailedDismount` (Player.cs:6031).
+/// `Player.UpdateFailedDismount` (Player.cs:6036).
 #[inline]
 pub fn update_failed_dismount<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.failed_no_space_count.get() > 0i32)
@@ -63330,7 +63292,7 @@ pub fn update_failed_dismount<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateFishingBobber` (Player.cs:37023).
+/// `Player.UpdateFishingBobber` (Player.cs:37028).
 pub fn update_fishing_bobber<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) {
     match item.type_.get() {
         5139i32 => {
@@ -63361,7 +63323,7 @@ pub fn update_fishing_bobber<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
     }
 }
 
-/// `Player.UpdateForbiddenSetLock` (Player.cs:57604).
+/// `Player.UpdateForbiddenSetLock` (Player.cs:57609).
 #[inline]
 pub fn update_forbidden_set_lock<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut list: List<i32> = List::<i32>::new();
@@ -63378,7 +63340,7 @@ pub fn update_forbidden_set_lock<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.set_forbidden_cooldown_locked.set((list.count() > 1i32));
 }
 
-/// `Player.UpdateHairDyeDust` (Player.cs:24458).
+/// `Player.UpdateHairDyeDust` (Player.cs:24463).
 pub fn update_hair_dye_dust<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((((((g.main.net_mode.get() != 2i32) && !g.main.game_paused.get()) && !this.dead.get()) && !this.ghost.get()) && !this.stoned.get())
         && !this.frozen.get())
@@ -63509,7 +63471,7 @@ pub fn update_hair_dye_dust<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.Update_HarpyCharm` (Player.cs:28662).
+/// `Player.Update_HarpyCharm` (Player.cs:28667).
 #[inline]
 pub fn update_harpy_charm<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.acc_harpy_charm_cooldown.get() > 0i32) {
@@ -63520,7 +63482,7 @@ pub fn update_harpy_charm<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateHungerBuffs` (Player.cs:12186).
+/// `Player.UpdateHungerBuffs` (Player.cs:12191).
 pub fn update_hunger_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
         let mut i: i32 = 0i32;
@@ -63563,7 +63525,7 @@ pub fn update_hunger_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateImmunity` (Player.cs:18970).
+/// `Player.UpdateImmunity` (Player.cs:18975).
 pub fn update_immunity<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.immune.get() {
         this.immune_time.set(this.immune_time.get() - 1);
@@ -63600,7 +63562,7 @@ pub fn update_immunity<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateItemDye` (Player.cs:9702).
+/// `Player.UpdateItemDye` (Player.cs:9707).
 pub fn update_item_dye<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
@@ -63712,7 +63674,7 @@ pub fn update_item_dye<'a>(
     }
 }
 
-/// `Player.UpdateJumpHeight` (Player.cs:19712).
+/// `Player.UpdateJumpHeight` (Player.cs:19717).
 pub fn update_jump_height<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.jump_boost.get() {
         g.player.jump_height.set(math::max_i32(g.player.jump_height.get(), 20i32));
@@ -63757,7 +63719,7 @@ pub fn update_jump_height<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateLadyBugLuckTime` (Player.cs:18950).
+/// `Player.UpdateLadyBugLuckTime` (Player.cs:18955).
 #[inline]
 pub fn update_lady_bug_luck_time<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.lady_bug_luck_time_left.get() > 0i32) {
@@ -63773,7 +63735,7 @@ pub fn update_lady_bug_luck_time<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateLifeRegen` (Player.cs:19056).
+/// `Player.UpdateLifeRegen` (Player.cs:19061).
 pub fn update_life_regen<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = false;
     if ((this.shiny_stone.get() && player::get_is_considered_standing_still(g, this)) && (this.item_animation.get() == 0i32)) {
@@ -64186,18 +64148,18 @@ pub fn update_life_regen<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateLuck` (Player.cs:29295).
+/// `Player.UpdateLuck` (Player.cs:29300).
 #[inline]
 pub fn update_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::update_luck_factors(g, this);
     player::recalculate_luck(g, this);
     if (this.luck_needs_sync.get() && (this.who_am_i.get() == g.main.my_player.get())) {
         this.luck_needs_sync.set(false);
-        crate::sync::send_data(g, 134i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 134i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
-/// `Player.UpdateLuckFactors` (Player.cs:29375).
+/// `Player.UpdateLuckFactors` (Player.cs:29380).
 #[inline]
 pub fn update_luck_factors<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::update_lady_bug_luck_time(g, this);
@@ -64212,7 +64174,7 @@ pub fn update_luck_factors<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateManaRegen` (Player.cs:19539).
+/// `Player.UpdateManaRegen` (Player.cs:19544).
 pub fn update_mana_regen<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = ((this.item_animation.get() > 0i32) || (this.reuse_delay.get() > 0i32));
     player::apply_nebula_buff_mana(g, this);
@@ -64363,7 +64325,7 @@ pub fn update_mana_regen<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateMaxTurrets` (Player.cs:53790).
+/// `Player.UpdateMaxTurrets` (Player.cs:53795).
 pub fn update_max_turrets<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (g.main.my_player.get() != this.who_am_i.get()) {
         return;
@@ -64401,7 +64363,7 @@ pub fn update_max_turrets<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateMeleeHitCooldowns` (Player.cs:44658).
+/// `Player.UpdateMeleeHitCooldowns` (Player.cs:44663).
 #[inline]
 pub fn update_melee_hit_cooldowns<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (g.main.my_player.get() == this.who_am_i.get()) {
@@ -64420,7 +64382,7 @@ pub fn update_melee_hit_cooldowns<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateMinionTarget` (Player.cs:57817).
+/// `Player.UpdateMinionTarget` (Player.cs:57822).
 pub fn update_minion_target<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.who_am_i.get() != g.main.my_player.get()) {
         return;
@@ -64476,7 +64438,7 @@ pub fn update_minion_target<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateMiscCounter` (Player.cs:29549).
+/// `Player.UpdateMiscCounter` (Player.cs:29554).
 #[inline]
 pub fn update_misc_counter<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.misc_counter.set(this.misc_counter.get() + 1);
@@ -64485,7 +64447,7 @@ pub fn update_misc_counter<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateNearbyCraftingTiles` (Player.cs:28752).
+/// `Player.UpdateNearbyCraftingTiles` (Player.cs:28757).
 #[inline]
 pub fn update_nearby_crafting_tiles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if g.main.player_inventory.get() {
@@ -64493,7 +64455,7 @@ pub fn update_nearby_crafting_tiles<'a>(g: &'a Gen, this: &Ref<player::Object>) 
     }
 }
 
-/// `Player.UpdateNearbyInteractableProjectilesList` (Player.cs:23317).
+/// `Player.UpdateNearbyInteractableProjectilesList` (Player.cs:23322).
 #[inline]
 pub fn update_nearby_interactable_projectiles_list<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut projectiles_to_interact_with: List<i32> = this.projectiles_to_interact_with.get();
@@ -64514,7 +64476,7 @@ pub fn update_nearby_interactable_projectiles_list<'a>(g: &'a Gen, this: &Ref<pl
     }
 }
 
-/// `Player.UpdateNetOffset` (Player.cs:28964).
+/// `Player.UpdateNetOffset` (Player.cs:28969).
 pub fn update_net_offset<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_through: bool, mut ignore_plats: bool) {
     if Vector2::op_inequality(Vector2::default(), Vector2::zero()) {
         this.net_offset.set(Vector2::default());
@@ -64543,7 +64505,7 @@ pub fn update_net_offset<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_th
     this.net_offset.set(utils::move_towards_vector2_vector2_f32(g, this.net_offset.get(), Vector2::zero(), max_amount_allowed_to_move));
 }
 
-/// `Player.Update_NPCCollision` (Player.cs:31624).
+/// `Player.Update_NPCCollision` (Player.cs:31629).
 pub fn update_npc_collision<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.creative_god_mode.get() {
         return;
@@ -64714,7 +64676,7 @@ pub fn update_npc_collision<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateParticles` (Player.cs:28805).
+/// `Player.UpdateParticles` (Player.cs:28810).
 #[inline]
 pub fn update_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !Vector2::op_equality(this.velocity.get(), Vector2::zero()) {
@@ -64731,7 +64693,7 @@ pub fn update_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdatePermanentBoosters` (Player.cs:12946).
+/// `Player.UpdatePermanentBoosters` (Player.cs:12951).
 #[inline]
 pub fn update_permanent_boosters<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.used_aegis_fruit.get() {
@@ -64747,7 +64709,7 @@ pub fn update_permanent_boosters<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdatePet` (Player.cs:17412).
+/// `Player.UpdatePet` (Player.cs:17417).
 #[inline]
 pub fn update_pet<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if (((i == g.main.my_player.get()) && (unsafe { this.misc_equips.r() }.at((0i32) as usize).get().buff_type.get() >= 1i32))
@@ -64765,7 +64727,7 @@ pub fn update_pet<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     }
 }
 
-/// `Player.UpdatePetLight` (Player.cs:17425).
+/// `Player.UpdatePetLight` (Player.cs:17430).
 #[inline]
 pub fn update_pet_light<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if (((i != g.main.my_player.get()) || (unsafe { this.misc_equips.r() }.at((1i32) as usize).get().buff_type.get() < 1i32))
@@ -64796,7 +64758,7 @@ pub fn update_pet_light<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) 
     }
 }
 
-/// `Player.UpdatePettingAnimal` (Player.cs:33801).
+/// `Player.UpdatePettingAnimal` (Player.cs:33806).
 #[inline]
 pub fn update_petting_animal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !this.petting.get().is_petting {
@@ -64828,7 +64790,7 @@ pub fn update_petting_animal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdatePlacementPreview` (Player.cs:43820).
+/// `Player.UpdatePlacementPreview` (Player.cs:43825).
 #[inline]
 pub fn update_placement_preview<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) {
     if (((g.main.my_player.get() == this.who_am_i.get()) && (this.item_animation.get() == 0i32)) && !item::get_is_air(g, &s_item)) {
@@ -64867,7 +64829,7 @@ pub fn update_placement_preview<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     }
 }
 
-/// `Player.UpdatePortableStoolUsage` (Player.cs:29447).
+/// `Player.UpdatePortableStoolUsage` (Player.cs:29452).
 #[inline]
 pub fn update_portable_stool_usage<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = (((((((this.portable_stool_info.get().has_a_stool && this.control_up.get()) && !this.grav_control.get())
@@ -64891,7 +64853,7 @@ pub fn update_portable_stool_usage<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateProjectileCaches` (Player.cs:12272).
+/// `Player.UpdateProjectileCaches` (Player.cs:12277).
 pub fn update_projectile_caches<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     {
         let mut j: i32 = 0i32;
@@ -64929,7 +64891,7 @@ pub fn update_projectile_caches<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     }
 }
 
-/// `Player.UpdateReleaseUseTile` (Player.cs:29478).
+/// `Player.UpdateReleaseUseTile` (Player.cs:29483).
 #[inline]
 pub fn update_release_use_tile<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = !this.tile_interact_attempted.get();
@@ -64945,7 +64907,7 @@ pub fn update_release_use_tile<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateSceneMetrics` (Player.cs:16795).
+/// `Player.UpdateSceneMetrics` (Player.cs:16800).
 #[inline]
 pub fn update_scene_metrics<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     scene_metrics::scan(g, &player::get_scene_metrics(g), {
@@ -64956,7 +64918,7 @@ pub fn update_scene_metrics<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     });
 }
 
-/// `Player.Update_SentryBackpack` (Player.cs:28654).
+/// `Player.Update_SentryBackpack` (Player.cs:28659).
 #[inline]
 pub fn update_sentry_backpack<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.acc_sentry_backpack_grab_cooldown.get() > 0i32) {
@@ -64964,7 +64926,7 @@ pub fn update_sentry_backpack<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.Update_SnakeBand` (Player.cs:28638).
+/// `Player.Update_SnakeBand` (Player.cs:28643).
 #[inline]
 pub fn update_snake_band<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.repeat_whips_reset_cooldown.get() > 0i32)
@@ -64981,7 +64943,7 @@ pub fn update_snake_band<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.Update_SnappingStone` (Player.cs:28611).
+/// `Player.Update_SnappingStone` (Player.cs:28616).
 #[inline]
 pub fn update_snapping_stone<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.acc_snapping_stone_cooldown.get() <= 0i32) {
@@ -65002,7 +64964,7 @@ pub fn update_snapping_stone<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateSocialShadow` (Player.cs:16697).
+/// `Player.UpdateSocialShadow` (Player.cs:16702).
 pub fn update_social_shadow<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
         let mut num: i32 = 2i32;
@@ -65036,7 +64998,7 @@ pub fn update_social_shadow<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateStarvingState` (Player.cs:12240).
+/// `Player.UpdateStarvingState` (Player.cs:12245).
 pub fn update_starving_state<'a>(g: &'a Gen, this: &Ref<player::Object>, mut with_emote: bool) {
     if (this.who_am_i.get() != g.main.my_player.get()) {
         return;
@@ -65066,7 +65028,7 @@ pub fn update_starving_state<'a>(g: &'a Gen, this: &Ref<player::Object>, mut wit
     }
 }
 
-/// `Player.UpdateStormTigerStatus` (Player.cs:12383).
+/// `Player.UpdateStormTigerStatus` (Player.cs:12388).
 pub fn update_storm_tiger_status<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = (match player::get_desired_storm_tiger_minion_rank(g, this) {
         1i32 => 833i32,
@@ -65122,7 +65084,7 @@ pub fn update_storm_tiger_status<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateSunScorch` (Player.cs:28868).
+/// `Player.UpdateSunScorch` (Player.cs:28873).
 pub fn update_sun_scorch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.who_am_i.get() != g.main.my_player.get()) {
         return;
@@ -65164,7 +65126,7 @@ pub fn update_sun_scorch<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.rocket_boots.set(0i32);
 }
 
-/// `Player.UpdateSunScorchValues` (Player.cs:28818).
+/// `Player.UpdateSunScorchValues` (Player.cs:28823).
 #[inline]
 pub fn update_sun_scorch_values<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = 6i32;
@@ -65191,7 +65153,7 @@ pub fn update_sun_scorch_values<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateTeleportVisuals` (Player.cs:16727).
+/// `Player.UpdateTeleportVisuals` (Player.cs:16732).
 pub fn update_teleport_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if !(this.teleport_time.get() > 0.0f32) {
         return;
@@ -65283,7 +65245,7 @@ pub fn update_teleport_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.teleport_time.set((this.teleport_time.get() - 0.005f32));
 }
 
-/// `Player.Update_TimerCrit` (Player.cs:28535).
+/// `Player.Update_TimerCrit` (Player.cs:28540).
 pub fn update_timer_crit<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: f32 = 1000.0f32;
     if !(this.acc_timer_crit_charge.get() < num) {
@@ -65352,7 +65314,7 @@ pub fn update_timer_crit<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateTorchLuck_ConsumeCountersAndCalculate` (Player.cs:18026).
+/// `Player.UpdateTorchLuck_ConsumeCountersAndCalculate` (Player.cs:18031).
 pub fn update_torch_luck_consume_counters_and_calculate<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.lucky_torch_counter.set(0i32);
     this.torch_luck.set(0.0f32);
@@ -65491,14 +65453,14 @@ pub fn update_torch_luck_consume_counters_and_calculate<'a>(g: &'a Gen, this: &R
             this.happy_fun_torch_time.set(true);
             this.number_of_torch_attacks_made.set(0i32);
             if (g.main.net_mode.get() == 1i32) {
-                crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     }
     this.nearby_torches.set(0i32);
 }
 
-/// `Player.UpdateTouchingTiles` (Player.cs:57879).
+/// `Player.UpdateTouchingTiles` (Player.cs:57884).
 pub fn update_touching_tiles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.touched_tiles.get().clear();
     let mut list: List<Point> = Default::default();
@@ -65574,7 +65536,7 @@ pub fn update_touching_tiles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateVisibleAccessories` (Player.cs:37103).
+/// `Player.UpdateVisibleAccessories` (Player.cs:37108).
 pub fn update_visible_accessories<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     {
         let mut i: i32 = 3i32;
@@ -65654,7 +65616,7 @@ pub fn update_visible_accessories<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.UpdateVisibleAccessory` (Player.cs:37220).
+/// `Player.UpdateVisibleAccessory` (Player.cs:37225).
 pub fn update_visible_accessory<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_slot: i32, mut item: Ref<item::Object>) {
     if ((item.type_.get() == 5540i32) || (item.type_.get() == 5541i32)) {
         this.string_color.set(29i32);
@@ -65749,7 +65711,7 @@ pub fn update_visible_accessory<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     }
 }
 
-/// `Player.UseShovel` (Player.cs:46031).
+/// `Player.UseShovel` (Player.cs:46036).
 #[inline]
 pub fn use_shovel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut user: Ref<player::Object>, mut item: Ref<item::Object>, mut s_x: i32, mut s_y: i32) {
     {
@@ -65768,7 +65730,7 @@ pub fn use_shovel<'a>(g: &'a Gen, this: &Ref<player::Object>, mut user: Ref<play
     this.item_time.set(i32_f64((((item.use_time.get() as f32) * this.pick_speed.get()) as f64)));
 }
 
-/// `Player.useVoidBag` (Player.cs:23354).
+/// `Player.useVoidBag` (Player.cs:23359).
 #[inline]
 pub fn use_void_bag<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     {
@@ -65785,7 +65747,7 @@ pub fn use_void_bag<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return false;
 }
 
-/// `Player.VampireSeedSunlightExposure` (Player.cs:28915).
+/// `Player.VampireSeedSunlightExposure` (Player.cs:28920).
 pub fn vampire_seed_sunlight_exposure<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = (i32_f64((player::entity_get_center(g, this).x as f64)) / 16i32);
     let mut num2: i32 = (i32_f64(((player::entity_get_bottom(g, this).y - 1.0f32) as f64)) / 16i32);
@@ -65835,7 +65797,7 @@ pub fn vampire_seed_sunlight_exposure<'a>(g: &'a Gen, this: &Ref<player::Object>
     }
 }
 
-/// `Player.VolatileGelatin` (Player.cs:42906).
+/// `Player.VolatileGelatin` (Player.cs:42911).
 pub fn volatile_gelatin<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_item: Ref<item::Object>) {
     if (g.main.my_player.get() != this.who_am_i.get()) {
         return;
@@ -65888,7 +65850,7 @@ pub fn volatile_gelatin<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_i
     }
 }
 
-/// `Player.Volcano_TrySpawningVolcano` (Player.cs:44584).
+/// `Player.Volcano_TrySpawningVolcano` (Player.cs:44589).
 #[inline]
 pub fn volcano_try_spawning_volcano<'a>(
     g: &'a Gen,
@@ -65923,7 +65885,7 @@ pub fn volcano_try_spawning_volcano<'a>(
     }
 }
 
-/// `Player.WallClimbMovement` (Player.cs:21783).
+/// `Player.WallClimbMovement` (Player.cs:21788).
 pub fn wall_climb_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut flag: bool = (mount::get_active2(g, &this.mount.get()) && (mount::get_type_2(g, &this.mount.get()) == 55i32));
     if !flag {
@@ -66228,7 +66190,7 @@ pub fn wall_climb_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.WallslideMovement` (Player.cs:21928).
+/// `Player.WallslideMovement` (Player.cs:21933).
 pub fn wallslide_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.sliding.set(false);
     if ((((this.slide_dir.get() == 0i32) || (this.spiked_boots.get() <= 0i32)) || mount::get_active2(g, &this.mount.get()))
@@ -66408,7 +66370,7 @@ pub fn wallslide_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.WetCollision` (Player.cs:23620).
+/// `Player.WetCollision` (Player.cs:23625).
 #[inline]
 pub fn wet_collision<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_through: bool, mut ignore_plats: bool, mut movement_speed: f32) {
     let mut vector: Vector2 = this.velocity.get();
@@ -66424,7 +66386,7 @@ pub fn wet_collision<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_throug
     player::try_floating_in_fluid(g, this);
 }
 
-/// `Player.WingAirLogicTweaks` (Player.cs:29558).
+/// `Player.WingAirLogicTweaks` (Player.cs:29563).
 #[inline]
 pub fn wing_air_logic_tweaks<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut wing_stats: wing_stats::Struct = player::get_wing_stats(g, this, this.wings_logic.get());
@@ -66446,7 +66408,7 @@ pub fn wing_air_logic_tweaks<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.WingAirVisuals` (Player.cs:31049).
+/// `Player.WingAirVisuals` (Player.cs:31054).
 pub fn wing_air_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut no_light_emittance: bool = (this.wings_logic.get() != this.wings.get());
     if ((this.wings.get() == 10i32) && (g.rand().next_i32(2i32) == 0i32)) {
@@ -66930,7 +66892,7 @@ pub fn wing_air_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.WingFrame` (Player.cs:29722).
+/// `Player.WingFrame` (Player.cs:29727).
 pub fn wing_frame<'a>(g: &'a Gen, this: &Ref<player::Object>, mut wing_flap: bool) {
     let mut flag: bool = (this.wings_logic.get() != this.wings.get());
     if (this.wings.get() == 4i32) {
@@ -68032,7 +67994,7 @@ pub fn wing_frame<'a>(g: &'a Gen, this: &Ref<player::Object>, mut wing_flap: boo
     }
 }
 
-/// `Player.WingMovement` (Player.cs:22201).
+/// `Player.WingMovement` (Player.cs:22206).
 pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if ((this.wings_logic.get() == 4i32) && player::get_trying_to_hover_up(g, this)) {
         {
@@ -68376,7 +68338,7 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.WOFTongue` (Player.cs:22447).
+/// `Player.WOFTongue` (Player.cs:22452).
 pub fn wof_tongue<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (((g.main.wof_npc_index.get() < 0i32) || !unsafe { g.main.npc.r() }.at((g.main.wof_npc_index.get()) as usize).get().active.get())
         || (unsafe { g.main.npc.r() }.at((g.main.wof_npc_index.get()) as usize).get().type_.get() != 113i32))
@@ -68472,7 +68434,7 @@ pub fn wof_tongue<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
-/// `Player.WouldSpotOverlapWithSentry` (Player.cs:53712).
+/// `Player.WouldSpotOverlapWithSentry` (Player.cs:53717).
 pub fn would_spot_overlap_with_sentry<'a>(g: &'a Gen, mut world_x: i32, mut world_y: i32, mut lightning_aura: bool) -> bool {
     let mut value: Point = Point::new(world_x, (world_y - 8i32));
     let mut value2: Point = Point::new((world_x + 16i32), (world_y - 8i32));
@@ -68502,7 +68464,7 @@ pub fn would_spot_overlap_with_sentry<'a>(g: &'a Gen, mut world_x: i32, mut worl
     return result;
 }
 
-/// `Player.Yoraiz0rEye` (Player.cs:12534).
+/// `Player.Yoraiz0rEye` (Player.cs:12539).
 pub fn yoraiz0r_eye<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     let mut num: i32 = 0i32;
     num = (num + (this.body_frame.get().y / 56i32));

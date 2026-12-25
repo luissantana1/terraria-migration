@@ -160,6 +160,44 @@ pub fn by_projectile<'a>(g: &'a Gen, mut player_index: i32, mut projectile_index
     return player_death_reason.clone();
 }
 
+/// `DataStructures.PlayerDeathReason.FromReader` (PlayerDeathReason.cs:184).
+pub fn from_reader<'a>(g: &'a Gen, mut reader: Stream) -> Ref<player_death_reason::Object> {
+    let mut player_death_reason: Ref<player_death_reason::Object> = {
+        let o_ = Ref::new(player_death_reason::Object::default());
+        o_.source_player_index.set((-1i32));
+        o_.source_npc_index.set((-1i32));
+        o_.source_projectile_local_index.set((-1i32));
+        o_.source_other_index.set((-1i32));
+        o_
+    };
+    let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, reader.read_byte());
+    if bits_byte::get_item(g, &mut bits_byte, 0i32) {
+        player_death_reason.source_player_index.set((reader.read_int16() as i32));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 1i32) {
+        player_death_reason.source_npc_index.set((reader.read_int16() as i32));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 2i32) {
+        player_death_reason.source_projectile_local_index.set((reader.read_int16() as i32));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 3i32) {
+        player_death_reason.source_other_index.set((reader.read_byte() as i32));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 4i32) {
+        player_death_reason.source_projectile_type.set((reader.read_int16() as i32));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 5i32) {
+        player_death_reason.source_item_type.set((reader.read_int16() as i32));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 6i32) {
+        player_death_reason.source_item_prefix.set((reader.read_byte() as i32));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 7i32) {
+        player_death_reason.source_custom_reason.set(reader.read_string());
+    }
+    return player_death_reason.clone();
+}
+
 /// `DataStructures.PlayerDeathReason.GetDeathText` (PlayerDeathReason.cs:129).
 #[inline]
 pub fn get_death_text<'a>(g: &'a Gen, this: &Ref<player_death_reason::Object>, mut dead_player_name: Str) -> Str {
@@ -230,4 +268,42 @@ pub fn try_get_causing_entity<'a>(g: &'a Gen, this: &Ref<player_death_reason::Ob
         return true;
     }
     return false;
+}
+
+/// `DataStructures.PlayerDeathReason.WriteSelfTo` (PlayerDeathReason.cs:138).
+pub fn write_self_to<'a>(g: &'a Gen, this: &Ref<player_death_reason::Object>, mut writer: Stream) {
+    let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, 0u8);
+    bits_byte::set_item(g, &mut bits_byte, 0i32, (this.source_player_index.get() != (-1i32)));
+    bits_byte::set_item(g, &mut bits_byte, 1i32, (this.source_npc_index.get() != (-1i32)));
+    bits_byte::set_item(g, &mut bits_byte, 2i32, (this.source_projectile_local_index.get() != (-1i32)));
+    bits_byte::set_item(g, &mut bits_byte, 3i32, (this.source_other_index.get() != (-1i32)));
+    bits_byte::set_item(g, &mut bits_byte, 4i32, (this.source_projectile_type.get() != 0i32));
+    bits_byte::set_item(g, &mut bits_byte, 5i32, (this.source_item_type.get() != 0i32));
+    bits_byte::set_item(g, &mut bits_byte, 6i32, (this.source_item_prefix.get() != 0i32));
+    bits_byte::set_item(g, &mut bits_byte, 7i32, !this.source_custom_reason.get().is_null());
+    writer.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte));
+    if bits_byte::get_item(g, &mut bits_byte, 0i32) {
+        writer.write_i16((this.source_player_index.get() as i16));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 1i32) {
+        writer.write_i16((this.source_npc_index.get() as i16));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 2i32) {
+        writer.write_i16((this.source_projectile_local_index.get() as i16));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 3i32) {
+        writer.write_u8((this.source_other_index.get() as u8));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 4i32) {
+        writer.write_i16((this.source_projectile_type.get() as i16));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 5i32) {
+        writer.write_i16((this.source_item_type.get() as i16));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 6i32) {
+        writer.write_u8((this.source_item_prefix.get() as u8));
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 7i32) {
+        writer.write_str(this.source_custom_reason.get());
+    }
 }

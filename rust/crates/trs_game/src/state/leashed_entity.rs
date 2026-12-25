@@ -836,7 +836,7 @@ pub fn add_new_entity_leashed_entity_point16_i32<'a>(g: &'a Gen, mut e: Ref<leas
         leashed_entity::v_spawn(g, &e, true);
     }
     if (g.main.net_mode.get() == 2i32) {
-        ();
+        leashed_entity_net_module::sync(g, e.clone(), true, (-1i32));
     }
 }
 
@@ -936,6 +936,14 @@ pub fn nearby_sections_missing<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object
     }
     return true;
 }
+
+/// `GameContent.LeashedEntity.NetReceive` (LeashedEntity.cs:559).
+#[inline]
+pub fn net_receive<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut reader: Stream, mut full: bool) {}
+
+/// `GameContent.LeashedEntity.NetSend` (LeashedEntity.cs:555).
+#[inline]
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {}
 
 /// `GameContent.LeashedEntity.NewInstance` (LeashedEntity.cs:532).
 pub fn new_instance<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Ref<leashed_entity::Object> {
@@ -1077,7 +1085,7 @@ pub fn remove<'a>(g: &'a Gen, mut e: Ref<leashed_entity::Object>) {
     }
     leashed_entity_section_entity_list::remove(g, &leashed_entity::get_section(g, leashed_entity::get_section_coordinates(g, &e)), e.clone());
     if (g.main.net_mode.get() == 2i32) {
-        ();
+        leashed_entity_net_module::remove(g, e.who_am_i.get());
     }
 }
 
@@ -1113,7 +1121,7 @@ pub fn static_new<'a>(g: &'a Gen) {
 #[inline]
 pub fn stream_net_updates<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     if ((g.main.net_mode.get() == 2i32) && ((((main::get_game_update_count2(g) as i64) + (this.who_am_i.get() as i64)) & 1023i64) == 0i64)) {
-        ();
+        leashed_entity_net_module::sync(g, this.clone(), false, (-1i32));
     }
 }
 
@@ -1121,6 +1129,17 @@ pub fn stream_net_updates<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
 #[inline]
 pub fn sync_entities_in_section<'a>(g: &'a Gen, mut to_client: i32, mut section_coordinates: Point) {
     leashed_entity_section_entity_list::sync(g, &leashed_entity::get_section(g, section_coordinates), to_client);
+}
+
+/// `GameContent.LeashedEntity.TryGet` (LeashedEntity.cs:434).
+#[inline]
+pub fn try_get<'a>(g: &'a Gen, mut slot: i32, entity: &mut Ref<leashed_entity::Object>) -> bool {
+    (*entity) = Default::default();
+    if ((slot < 0i32) || (slot >= unsafe { g.leashed_entity.by_who_am_i.r() }.count())) {
+        return false;
+    }
+    (*entity) = unsafe { g.leashed_entity.by_who_am_i.r() }.get(slot);
+    return !(*entity).is_null();
 }
 
 /// `GameContent.LeashedEntity.Update` (LeashedEntity.cs:547).
@@ -1193,6 +1212,64 @@ pub fn v_despawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
         leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => leashed_entity::despawn(g, this),
         leashed_entity::KIND_LEASHED_ENTITY => leashed_entity::despawn(g, this),
         _ => cut("LeashedEntity.Despawn of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.LeashedEntity.NetReceive`.
+pub fn v_net_receive<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, reader: Stream, full: bool) {
+    match this.kind.get() {
+        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => shimmer_fly_leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_LEASHED_KITE => leashed_kite::net_receive(g, this, reader, full),
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => normal_butterfly_leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => leashed_critter::net_receive(g, this, reader, full),
+        leashed_entity::KIND_LEASHED_ENTITY => leashed_entity::net_receive(g, this, reader, full),
+        _ => cut("LeashedEntity.NetReceive of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.LeashedEntity.NetSend`.
+pub fn v_net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, writer: Stream, full: bool) {
+    match this.kind.get() {
+        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => shimmer_fly_leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_LEASHED_KITE => leashed_kite::net_send(g, this, writer, full),
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => normal_butterfly_leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
+        leashed_entity::KIND_LEASHED_ENTITY => leashed_entity::net_send(g, this, writer, full),
+        _ => cut("LeashedEntity.NetSend of a class the generator does not make"),
     }
 }
 

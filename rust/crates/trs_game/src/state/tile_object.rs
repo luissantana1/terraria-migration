@@ -806,7 +806,7 @@ pub fn place<'a>(g: &'a Gen, mut to_be_placed: tile_object::Struct) -> bool {
                         {
                             world_gen::kill_tile(g, (num6 + i), (num7 + j), false, false, false);
                             if (!tile::active(g, g.grid.at((num6 + i), (num7 + j))) && (g.main.net_mode.get() != 0i32)) {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     17i32,
                                     (-1i32),

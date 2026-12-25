@@ -39,3 +39,17 @@ pub fn is_tracking<'a>(g: &'a Gen, this: &mut tracked_projectile_reference::Stru
 pub fn op_inequality<'a>(g: &'a Gen, mut c1: tracked_projectile_reference::Struct, mut c2: tracked_projectile_reference::Struct) -> bool {
     return !tracked_projectile_reference::equals_tracked_projectile_reference(g, &mut c1, c2);
 }
+
+/// `DataStructures.TrackedProjectileReference.Read` (TrackedProjectileReference.cs:33).
+#[inline]
+pub fn read<'a>(g: &'a Gen, this: &mut tracked_projectile_reference::Struct, mut reader: Stream) {
+    this.key = projectile_key::op_explicit_i32(g, reader.read_int32());
+    this.projectile_type = (reader.read_int16() as i32);
+}
+
+/// `DataStructures.TrackedProjectileReference.Write` (TrackedProjectileReference.cs:22).
+#[inline]
+pub fn write<'a>(g: &'a Gen, this: &mut tracked_projectile_reference::Struct, mut writer: Stream) {
+    writer.write_i32(projectile_key::op_implicit_to_i32_projectile_key(g, this.key));
+    writer.write_i16((this.projectile_type as i16));
+}

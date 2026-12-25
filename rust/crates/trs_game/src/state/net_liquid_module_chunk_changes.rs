@@ -16,6 +16,14 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.NetModules.NetLiquidModule+ChunkChanges.BroadcastingCondition` (NetLiquidModule.cs:25).
+#[inline]
+pub fn broadcasting_condition<'a>(g: &'a Gen, this: &Ref<net_liquid_module_chunk_changes::Object>, mut client_index: i32) -> bool {
+    return unsafe { unsafe { g.netplay.clients.r() }.at((client_index) as usize).get().tile_sections.r() }
+        .at((this.chunk_x.get()) as i32, (this.chunk_y.get()) as i32)
+        .get();
+}
+
 /// `GameContent.NetModules.NetLiquidModule+ChunkChanges..ctor` (NetLiquidModule.cs:18).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<net_liquid_module_chunk_changes::Object> {

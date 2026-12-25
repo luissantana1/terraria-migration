@@ -134,6 +134,8 @@ internal static class StateDump
 		var l = new List<FieldInfo>();
 		for (Type b = t; b != null && b != typeof(object) && b != typeof(ValueType); b = b.BaseType)
 			l.AddRange(b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly));
+		// The bytes on their way are not part of the state (Keep in Translate.cs).
+		if (t == typeof(MessageBuffer)) l.RemoveAll(f => f.Name is not ("broadcast" or "whoAmI" or "spamCount" or "maxSpam" or "_temporaryProjectileAI" or "_temporaryNPCAI"));
 		l.RemoveAll(f => f.Name is "PortPlayerId" or "PortBankOwner" or "__tileGridBinding");
 		// The host has properties in place of vanilla's fields (rewriter modes for chests, items and entities): the state is what they say, under
 		// vanilla's name. A chest's contents can live on the native side.

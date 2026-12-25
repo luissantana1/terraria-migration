@@ -515,7 +515,7 @@ pub fn notify_npc_killed<'a>(g: &'a Gen, mut npc: Ref<npc::Object>) {
         let mut i: i32 = 0i32;
         while (i < 255i32) {
             if unsafe { npc.player_interaction.r() }.at((i) as usize).get() {
-                crate::sync::send_data(g, 97i32, i, (-1i32), Default::default(), npc.net_id.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 97i32, i, (-1i32), Default::default(), npc.net_id.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             i += 1;
         }
@@ -538,7 +538,7 @@ pub fn notify_npc_killed_direct<'a>(g: &'a Gen, mut player: Ref<player::Object>,
 #[inline]
 pub fn notify_progression_event<'a>(g: &'a Gen, mut event_id: i32) {
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 98i32, (-1i32), (-1i32), Default::default(), event_id, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 98i32, (-1i32), (-1i32), Default::default(), event_id, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     } else {
         {
             let e0_ = event_id;

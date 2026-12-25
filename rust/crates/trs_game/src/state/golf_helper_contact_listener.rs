@@ -328,9 +328,9 @@ pub fn put_ball_in_cup<'a>(
         golf_helper_contact_listener::put_ball_in_cup_text_and_effects(g, hit_location, owner, num, type_);
         golf_state::reset_score_time(g, &g.main.local_golf_state.get());
         wiring::hit_switch(g, hit_location.x, hit_location.y);
-        crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), hit_location.x, (hit_location.y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), hit_location.x, (hit_location.y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 128i32,
                 (-1i32),

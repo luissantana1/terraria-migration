@@ -41,7 +41,7 @@ pub fn activate<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     unsafe { g.main.npc.r() }.at((num) as usize).get().net_update.set(true);
     this.te_training_dummy_npc.set(num);
     if (g.main.net_mode.get() != 1i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             86i32,
             (-1i32),
@@ -82,7 +82,7 @@ pub fn deactivate<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     }
     this.te_training_dummy_npc.set((-1i32));
     if (g.main.net_mode.get() != 1i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             86i32,
             (-1i32),
@@ -122,7 +122,7 @@ pub fn fill_player_hitboxes<'a>(g: &'a Gen) {
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
     if (g.main.net_mode.get() == 1i32) {
         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), (x - 1i32), (y - 2i32), 2i32, 3i32, 0u8);
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             87i32,
             (-1i32),
@@ -150,6 +150,12 @@ pub fn is(o: &Ref<tile_entity::Object>) -> bool {
 #[inline]
 pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
     return te_training_dummy::valid_tile(g, x, y);
+}
+
+/// `GameContent.Tile_Entities.TETrainingDummy.NetPlaceEntityAttempt` (TETrainingDummy.cs:26).
+#[inline]
+pub fn net_place_entity_attempt<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) {
+    tile_entity::place(g, x, y, crate::given::entity_id::TE_TRAINING_DUMMY);
 }
 
 /// `GameContent.Tile_Entities.TETrainingDummy..ctor` (TETrainingDummy.cs:102).

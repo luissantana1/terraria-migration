@@ -81,7 +81,7 @@ pub fn deposit_all<'a>(g: &'a Gen) {
                                     crate::given::item_set_defaults(g, &unsafe { player.inventory.r() }.at((num) as usize).get(), 0i32, Default::default());
                                     ();
                                     if (g.main.net_mode.get() == 1i32) {
-                                        crate::sync::send_data(
+                                        net_message::send_data(
                                             g,
                                             32i32,
                                             (-1i32),
@@ -230,7 +230,7 @@ pub fn deposit_all_into_world_chest<'a>(g: &'a Gen, mut player: Ref<player::Obje
                 if (unsafe { player.inventory.r() }.at((player_inventory_slot) as usize).get().stack.get() <= 0i32) {
                     crate::given::item_set_defaults(g, &unsafe { player.inventory.r() }.at((player_inventory_slot) as usize).get(), 0i32, Default::default());
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             32i32,
                             (-1i32),
@@ -252,7 +252,7 @@ pub fn deposit_all_into_world_chest<'a>(g: &'a Gen, mut player: Ref<player::Obje
                     crate::given::item_set_defaults(g, &unsafe { player.inventory.r() }.at((player_inventory_slot) as usize).get(), 0i32, Default::default());
                 }
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (i as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (i as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             i += 1;
@@ -290,7 +290,7 @@ pub fn loot_all<'a>(g: &'a Gen) {
                     player_get_item_logger::stop(g, &g.player.get_item_logger.get());
                     ();
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             32i32,
                             (-1i32),
@@ -528,7 +528,7 @@ pub fn move_coins_items_items_i32<'a>(g: &'a Gen, mut p_inv: Arr<Ref<item::Objec
                     array2.at((l) as usize).set((-1i32));
                 }
                 if ((g.main.net_mode.get() == 1i32) && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32))) {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         32i32,
                         (-1i32),
@@ -577,7 +577,7 @@ pub fn move_coins_items_items_i32<'a>(g: &'a Gen, mut p_inv: Arr<Ref<item::Objec
                     }
                 }
                 if ((g.main.net_mode.get() == 1i32) && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32))) {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         32i32,
                         (-1i32),
@@ -619,7 +619,7 @@ pub fn move_coins_items_items_i32<'a>(g: &'a Gen, mut p_inv: Arr<Ref<item::Objec
             }
         }
         if ((g.main.net_mode.get() == 1i32) && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32))) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 32i32,
                 (-1i32),
@@ -824,7 +824,7 @@ pub fn quick_stack<'a>(g: &'a Gen, mut void_stack: bool) {
         {
             let mut m: i32 = 0i32;
             while (m < array2.len()) {
-                crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (m as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (m as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 m += 1;
             }
         }
@@ -908,7 +908,7 @@ pub fn restock<'a>(g: &'a Gen) {
                                 if ((g.main.net_mode.get() == 1i32)
                                     && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32)))
                                 {
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         32i32,
                                         (-1i32),
@@ -932,7 +932,7 @@ pub fn restock<'a>(g: &'a Gen) {
                                 if ((g.main.net_mode.get() == 1i32)
                                     && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32)))
                                 {
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         32i32,
                                         (-1i32),
@@ -973,7 +973,7 @@ pub fn restock<'a>(g: &'a Gen) {
                             if ((g.main.net_mode.get() == 1i32)
                                 && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32)))
                             {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     32i32,
                                     (-1i32),
@@ -1040,7 +1040,7 @@ pub fn try_placing_in_chest<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut
                     if (item.stack.get() <= 0i32) {
                         crate::given::item_set_defaults(g, &item, 0i32, Default::default());
                         if flag {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 32i32,
                                 (-1i32),
@@ -1062,7 +1062,7 @@ pub fn try_placing_in_chest<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut
                         crate::given::item_set_defaults(g, &item, 0i32, Default::default());
                     }
                     if flag {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             32i32,
                             (-1i32),
@@ -1101,7 +1101,7 @@ pub fn try_placing_in_chest<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut
                     item_slot::announce_transfer(g, item_slot_item_transfer_info::new(g, item2.at((j) as usize).get(), item_slot_context, to_context, 0i32));
                     ();
                     if flag {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             32i32,
                             (-1i32),

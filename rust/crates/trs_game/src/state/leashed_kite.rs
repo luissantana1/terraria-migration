@@ -86,6 +86,15 @@ pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     g.leashed_kite.dummy.get().correct_slope_collision.set(true);
 }
 
+/// `GameContent.LeashedEntities.LeashedKite.FixFirstTimeAppearance` (LeashedKite.cs:100).
+#[inline]
+pub fn fix_first_time_appearance<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    if !world_gen::in_a_place_with_wind_vector2_i32_i32(g, this.position.get(), this.width.get(), this.height.get()) {
+        this.leashed_kite_projectile_local_ai0.set(300.0f32);
+        this.leashed_kite_projectile_local_ai1.set(1.0f32);
+    }
+}
+
 /// `GameContent.LeashedEntities.LeashedKite.get_AnchorWorldPosition` (LeashedKite.cs:49).
 #[inline]
 pub fn get_anchor_world_position<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
@@ -219,6 +228,44 @@ pub fn move_kite<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut fast_fo
         }
     }
     leashed_kite::copy_from_dummy(g, this);
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.NetReceive` (LeashedKite.cs:72).
+#[inline]
+pub fn net_receive<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut reader: Stream, mut full: bool) {
+    if full {
+        leashed_kite::set_defaults(g, this, utils::read7_bit_encoded_int(g, reader.clone()));
+    }
+    let mut vector: Vector2 = this.position.get();
+    this.position.set(utils::read_vector2(g, reader.clone()));
+    this.velocity.set(crate::net::read_packed(&reader.clone()));
+    this.leashed_kite_rotation.set(((((((reader.read_byte() as i32) as f64) * 3.141592653589793f64) * 2.0f64) / 256.0f64) as f32));
+    this.leashed_kite_wind_target.set(reader.read_single());
+    this.leashed_kite_cloud_alpha.set(reader.read_single());
+    this.leashed_kite_time_counter.set(reader.read_single());
+    if full {
+        this.leashed_kite_net_offset.set(Vector2::zero());
+    } else {
+        this.leashed_kite_net_offset.set(Vector2::op_addition(this.leashed_kite_net_offset.get(), Vector2::op_subtraction(vector, this.position.get())));
+    }
+    if full {
+        leashed_entity::v_update(g, this);
+        leashed_kite::fix_first_time_appearance(g, this);
+    }
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.NetSend` (LeashedKite.cs:58).
+#[inline]
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
+    if full {
+        utils::write7_bit_encoded_int(g, writer.clone(), this.leashed_kite_proj_type.get());
+    }
+    utils::write_vector2(g, writer.clone(), this.position.get());
+    crate::net::write_packed(&writer.clone(), this.velocity.get());
+    writer.write_u8((i32_f64((((this.leashed_kite_rotation.get() * 256.0f32) as f64) / 6.283185307179586f64)) as u8));
+    writer.write_f32(this.leashed_kite_wind_target.get());
+    writer.write_f32(this.leashed_kite_cloud_alpha.get());
+    writer.write_f32(this.leashed_kite_time_counter.get());
 }
 
 /// `GameContent.LeashedEntities.LeashedKite.SetDefaults` (LeashedKite.cs:51).

@@ -538,7 +538,7 @@ pub fn dismount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: R
     }
     mount::reset(g, this);
     if (!mounted_player.is_display_doll_or_inanimate.get() && (mounted_player.who_am_i.get() == g.main.my_player.get())) {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), mounted_player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), mounted_player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     let mut changed_hitbox: Rectangle = Default::default();
     if collision::try_changing_size_from_bottom_center(g, player::entity_get_hitbox(g, &mounted_player), 20i32, 42i32, &mut changed_hitbox) {
@@ -4659,7 +4659,7 @@ pub fn set_mount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut m: i32, mut moun
     this.data.set(unsafe { g.mount.mounts.r() }.at((m) as usize).get());
     this.fatigue_max.set((this.data.get().fatigue_max.get() as f32));
     if (!mounted_player.is_display_doll_or_inanimate.get() && (mounted_player.who_am_i.get() == g.main.my_player.get())) {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), mounted_player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), mounted_player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     player::add_buff(g, &mounted_player, this.data.get().buff.get(), 3600i32, false);
     this.flip_draw.set(false);

@@ -139,7 +139,7 @@ pub fn cut_tiles<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     if world_gen::can_cut_tile(g, x, y, g.delegate_methods.tilecut_0.get()) {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() != 0i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     return true;
@@ -349,17 +349,13 @@ pub fn spread_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_type: i32, m
             tile::clear(g, g.grid.at(x, y), 16i32);
             world_gen::square_tile_frame(g, x, y, false);
             if (g.main.net_mode.get() != 0i32) {
-                {
-                    let n1_: i32 = x;
-                    let n2_: i32 = y;
-                    crate::given::note(g, "NetMessage.sendWater", &[n1_ as f64, n2_ as f64]);
-                };
+                net_message::send_water(g, x, y);
             } else {
                 liquid::add_water(g, x, y);
             }
         }
         if (g.main.net_mode.get() != 0i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), (tile_type as f32), 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), (tile_type as f32), 0i32, 0i32, 0i32);
         }
         let mut position: Vector2 = Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32));
         {
@@ -395,7 +391,7 @@ pub fn spread_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_type: i32, m
         {
             world_gen::slope_tile(g, x, num5, 0i32, false, true);
             if (g.main.net_mode.get() != 0i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (num5 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (num5 as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         num5 = (y - 1i32);
@@ -404,7 +400,7 @@ pub fn spread_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_type: i32, m
         {
             world_gen::slope_tile(g, x, num5, 0i32, false, true);
             if (g.main.net_mode.get() != 0i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (num5 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (num5 as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         {
@@ -413,7 +409,7 @@ pub fn spread_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_type: i32, m
                 {
                     let mut k: i32 = (y - 1i32);
                     while (k <= (y + 1i32)) {
-                        'c5: {
+                        'c3: {
                             let mut tile: TileRef<'a> = g.grid.at(j, k);
                             if ((!tile::active(g, tile) || (tile_type == (tile.type_.get() as i32)))
                                 || (((((((((tile.type_.get() as i32) != 2i32) && ((tile.type_.get() as i32) != 23i32))
@@ -424,7 +420,7 @@ pub fn spread_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_type: i32, m
                                     && ((tile.type_.get() as i32) != 477i32))
                                     && ((tile.type_.get() as i32) != 492i32)))
                             {
-                                break 'c5;
+                                break 'c3;
                             }
                             let mut flag: bool = true;
                             {
@@ -445,7 +441,7 @@ pub fn spread_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_type: i32, m
                             if flag {
                                 world_gen::kill_tile(g, j, k, true, false, false);
                                 if (g.main.net_mode.get() != 0i32) {
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         17i32,
                                         (-1i32),

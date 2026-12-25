@@ -179,7 +179,7 @@ pub fn try_spawning_fairies<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event:
                 255i32,
             );
             if ((g.main.net_mode.get() == 2i32) && (num3 < g.main.max_np_cs.get())) {
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num3, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num3, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             j += 1;
         }

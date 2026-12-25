@@ -158,6 +158,18 @@ pub fn save<'a>(g: &'a Gen, this: &Ref<items_sacrificed_unlocks_tracker::Object>
     }
 }
 
+/// `GameContent.Creative.ItemsSacrificedUnlocksTracker.SetSacrificeCountDirectly` (ItemsSacrificedUnlocksTracker.cs:146).
+#[inline]
+pub fn set_sacrifice_count_directly<'a>(g: &'a Gen, this: &Ref<items_sacrificed_unlocks_tracker::Object>, mut persistent_id: Str, mut sacrifice_count: i32) {
+    let mut value: i32 = math::clamp(sacrifice_count, 0i32, 9999i32);
+    this.sacrifice_count_by_item_persistent_id.get().set(persistent_id.clone(), value);
+    let mut value2: i32 = Default::default();
+    if g.content_samples.item_net_ids_by_persistent_ids.get().try_get_value(&persistent_id.clone(), &mut value2) {
+        this.sacrifices_count_by_item_id_cache.get().set(value2, value);
+        items_sacrificed_unlocks_tracker::mark_contents_dirty(g, this);
+    }
+}
+
 /// `GameContent.Creative.ItemsSacrificedUnlocksTracker.TryGetSacrificeNumbers` (ItemsSacrificedUnlocksTracker.cs:77).
 #[inline]
 pub fn try_get_sacrifice_numbers<'a>(

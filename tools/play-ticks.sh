@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Plan 75, 15b-5: vanilla plays with a controlled character (reference/recorder/StatePlay.cs), the native code repeats every
 # tick and must end in the same state, random stream included. About a minute; the worlds run side by side, at most 3 hosts at a time.
-#   tools/play-ticks.sh [--compare] NAME WORLD.wld PLAYER.plr [NAME WORLD PLAYER ...]      --compare: only compare with what was recorded last
-# SEED=N: other choices. PARTS=move,items,wear,npcs  SIZE=groups of each  MODE=0 single player, 1 the player on a server, 2 the server  STOP=N: the state before and after line N. Output: ${STATE_DIR:-~/.cache/trs-state}/play/NAME (1-2 GB each; delete them when done). Worlds and characters are copied, never written.
+#   tools/play-ticks.sh [--compare] NAME WORLD.wld PLAYER.plr [NAME WORLD PLAYER ...]      --compare: only compare with what was recorded last (RECORD=1: only record)
+# SEED=N: other choices. PARTS=move,items,wear,npcs  SIZE=groups of each  MODE=0 single player, 1 the player on a server, 2 the server  PACKETS=FILE with PARTS=receive: what another scene sent (its sent.bin) arrives.  STOP=N: the state before and after line N. Output: ${STATE_DIR:-~/.cache/trs-state}/play/NAME (1-2 GB each; delete them when done). Worlds and characters are copied, never written.
 # Needs tools/build-recorder.sh and `cargo build --release -p trs_game`.
 set -euo pipefail
 M="$(cd "$(dirname "$0")/.." && pwd)"; OUT="${STATE_DIR:-$HOME/.cache/trs-state}/play"; ONLY=0
@@ -14,13 +14,14 @@ one() {
   if [ $ONLY = 0 ]; then
     rm -rf "$D"; mkdir -p "$SB/Worlds" "$SB/Players" "$RT"; cp "$2" "$SB/Worlds/world.wld"; cp "$3" "$SB/Players/player.plr"
     recorder_slot "$RT"
-    ( cd "$RT"; env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all STATE_DUMP="$D" STATE_DUMP_TICKS=load STATE_SCENE=playing STATE_PARTS="${PARTS:-move,items,wear}" STATE_SIZE="${SIZE:-6}" STATE_MODE="${MODE:-0}" STATE_SEED="${SEED:-12345}" STATE_STOP="${STOP:--1}" STATE_TRACE="${TRACE:-}" \
+    ( cd "$RT"; env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all STATE_DUMP="$D" STATE_DUMP_TICKS=load STATE_SCENE=playing STATE_PARTS="${PARTS:-move,items,wear}" STATE_SIZE="${SIZE:-6}" STATE_MODE="${MODE:-0}" STATE_SEED="${SEED:-12345}" STATE_STOP="${STOP:--1}" STATE_TRACE="${TRACE:-}" STATE_PACKETS="${PACKETS:-}" STATE_LINES="${LINES_EACH:-1500}" \
       STATE_DUMP_RULES="$M/tools/worldgen-translate/state.txt" STATE_WORLD="$SB/Worlds/world.wld" STATE_PLAYER="$SB/Players/player.plr" \
       timeout "${LIMIT:-400}" "$RT/Recorder.bin.x86_64" -savedirectory "$SB" < /dev/null > "$D/host.log" 2>&1 ) || R=$?
     rm -rf "$RT" "$SB"
     [ "$R" = 0 ] && [ -f "$D/calls.txt" ] || { echo "$1: the host ended with $R at: $(cat "$D/at.txt" 2>/dev/null); see $D/host.log" >&2; return 1; }
     grep -a '\[SCENE\]' "$D/host.log" | sed "s/^/$1: /" | tail -1 || true
   fi
+  [ -z "${RECORD:-}" ] || return 0
   timeout 400 "$M/rust/target/release/game_play_check" "$D" > "$D/check.txt" 2>&1 || R=$?
   sed "s/^/$1: /" "$D/check.txt" | grep -a 'group\|ticks the same\|outside a tick' || true
   if [ $R = 0 ] && timeout 400 "$M/rust/target/release/game_play_check" "$D" --mistake > /dev/null 2>&1; then echo "$1: a wrong place was NOT noticed" >&2; return 1; fi

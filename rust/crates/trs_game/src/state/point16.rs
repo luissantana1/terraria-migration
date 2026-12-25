@@ -78,3 +78,12 @@ pub fn op_equality<'a>(g: &'a Gen, mut first: point16::Struct, mut second: point
 pub fn op_implicit<'a>(g: &'a Gen, mut p: point16::Struct) -> Point {
     return Point::new((p.x as i32), (p.y as i32));
 }
+
+/// `DataStructures.Point16.op_Inequality` (Point16.cs:57).
+#[inline]
+pub fn op_inequality<'a>(g: &'a Gen, mut first: point16::Struct, mut second: point16::Struct) -> bool {
+    if ((first.x as i32) == (second.x as i32)) {
+        return ((first.y as i32) != (second.y as i32));
+    }
+    return true;
+}

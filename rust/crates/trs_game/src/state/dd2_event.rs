@@ -116,7 +116,7 @@ pub fn check_progress<'a>(g: &'a Gen, mut slain_monster_id: i32) {
                     main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
                 }
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         78i32,
                         (-1i32),
@@ -185,14 +185,14 @@ pub fn check_progress<'a>(g: &'a Gen, mut slain_monster_id: i32) {
             main::report_invasion_progress(g, num4, num5, 3i32, num2);
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 78i32, (-1i32), (-1i32), Default::default(), num4, (num5 as f32), 3.0f32, (num2 as f32), 0i32, 0i32, 0i32);
+            net_message::send_data(g, 78i32, (-1i32), (-1i32), Default::default(), num4, (num5 as f32), 3.0f32, (num2 as f32), 0i32, 0i32, 0i32);
         }
     } else {
         if (g.main.net_mode.get() != 1i32) {
             main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 78i32,
                 (-1i32),
@@ -249,7 +249,7 @@ pub fn clear_all_dd2_energy_crystals_in_chests<'a>(g: &'a Gen) {
                         {
                             item::turn_to_air(g, &unsafe { chest.item.r() }.at((j) as usize).get());
                             if (g.main.net_mode.get() != 0i32) {
-                                crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                             }
                         }
                         j += 1;
@@ -274,7 +274,7 @@ pub fn clear_all_dd2_hostiles_in_game<'a>(g: &'a Gen) {
             {
                 unsafe { g.main.npc.r() }.at((i) as usize).get().active.set(false);
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             i += 1;
@@ -478,7 +478,7 @@ pub fn difficulty_1_spawn_monster_from_gate<'a>(g: &'a Gen, mut gate_bottom: Vec
         }
     }
     if ((g.main.net_mode.get() == 2i32) && (num4 < g.main.max_np_cs.get())) {
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num4, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num4, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -741,10 +741,10 @@ pub fn difficulty_2_spawn_monster_from_gate<'a>(g: &'a Gen, mut gate_bottom: Vec
         }
     }
     if ((g.main.net_mode.get() == 2i32) && (num7 < g.main.max_np_cs.get())) {
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num7, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num7, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((g.main.net_mode.get() == 2i32) && (num8 < g.main.max_np_cs.get())) {
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -1023,10 +1023,10 @@ pub fn difficulty_3_spawn_monster_from_gate<'a>(g: &'a Gen, mut gate_bottom: Vec
         }
     }
     if ((g.main.net_mode.get() == 2i32) && (num8 < g.main.max_np_cs.get())) {
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((g.main.net_mode.get() == 2i32) && (num9 < g.main.max_np_cs.get())) {
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num9, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num9, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -1460,7 +1460,7 @@ pub fn request_to_skip_wait_time<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         if (g.main.net_mode.get() == 0i32) {
             dd2_event::attempt_to_skip_wait_time(g);
         } else if (g.main.net_mode.get() != 2i32) {
-            crate::sync::send_data(g, 143i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 143i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -1497,7 +1497,7 @@ pub fn save<'a>(g: &'a Gen, mut writer: Stream) {
 pub fn set_enemy_spawning_on_hold<'a>(g: &'a Gen, mut for_how_long: i32) {
     g.dd2_event.time_left_until_spawning_begins.set(for_how_long);
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             116i32,
             (-1i32),
@@ -1512,6 +1512,12 @@ pub fn set_enemy_spawning_on_hold<'a>(g: &'a Gen, mut for_how_long: i32) {
             0i32,
         );
     }
+}
+
+/// `GameContent.Events.DD2Event.set_TimeLeftBetweenWaves` (DD2Event.cs:107).
+#[inline]
+pub fn set_time_left_between_waves<'a>(g: &'a Gen, mut value: i32) {
+    g.dd2_event.time_left_until_spawning_begins.set(value);
 }
 
 /// `GameContent.Events.DD2Event.ShouldBlockBuilding` (DD2Event.cs:798).
@@ -1668,12 +1674,12 @@ pub fn start_invasion<'a>(g: &'a Gen, mut difficulty_override: i32) {
             crate::given::text(g, &Str::new("DungeonDefenders2.InvasionStart"), &[]),
             g.dd2_event.info_start_invasion_color.get(),
         );
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         if (g.main.net_mode.get() != 1i32) {
             main::report_invasion_progress(g, 0i32, 1i32, 3i32, 1i32);
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 78i32, (-1i32), (-1i32), Default::default(), 0i32, 1.0f32, 3.0f32, 1.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 78i32, (-1i32), (-1i32), Default::default(), 0i32, 1.0f32, 3.0f32, 1.0f32, 0i32, 0i32, 0i32);
         }
         dd2_event::set_enemy_spawning_on_hold(g, 300i32);
         dd2_event::wipe_entities(g);
@@ -1723,7 +1729,7 @@ pub fn stop_invasion<'a>(g: &'a Gen, mut win: bool) {
             g.npc.wave_kills.set(0.0f32);
             g.npc.wave_number.set(0i32);
             dd2_event::wipe_entities(g);
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -1746,7 +1752,7 @@ pub fn summon_betsy<'a>(g: &'a Gen) {
 #[inline]
 pub fn summon_crystal<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut who_asks: i32) {
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 113i32, (-1i32), (-1i32), Default::default(), x, (y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 113i32, (-1i32), (-1i32), Default::default(), x, (y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     } else {
         dd2_event::summon_crystal_direct(g, x, y, who_asks);
     }
@@ -1780,6 +1786,29 @@ pub fn summon_crystal_direct<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut who_ask
             dd2_event::drop_starter_crystals(g);
         }
     }
+}
+
+/// `GameContent.Events.DD2Event.SyncInvasionProgress` (DD2Event.cs:188).
+#[inline]
+pub fn sync_invasion_progress<'a>(g: &'a Gen, mut to_who: i32) {
+    let mut current_wave: i32 = Default::default();
+    let mut required_kill_count: i32 = Default::default();
+    let mut current_kill_count: i32 = Default::default();
+    dd2_event::get_invasion_status(g, &mut current_wave, &mut required_kill_count, &mut current_kill_count, false);
+    net_message::send_data(
+        g,
+        78i32,
+        to_who,
+        (-1i32),
+        Default::default(),
+        current_kill_count,
+        (required_kill_count as f32),
+        3.0f32,
+        (current_wave as f32),
+        0i32,
+        0i32,
+        0i32,
+    );
 }
 
 /// `GameContent.Events.DD2Event.UpdateTime` (DD2Event.cs:194).
@@ -1819,7 +1848,7 @@ pub fn update_time<'a>(g: &'a Gen) {
                 main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
             }
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     78i32,
                     (-1i32),
@@ -1877,7 +1906,7 @@ pub fn wipe_entities<'a>(g: &'a Gen) {
     dd2_event::clear_all_dd2_hostiles_in_game(g);
     dd2_event::clear_all_dd2_energy_crystals_in_chests(g);
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 114i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 114i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

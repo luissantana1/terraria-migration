@@ -29,7 +29,7 @@ pub fn change_severity_intentions<'a>(g: &'a Gen) {
         g.sandstorm.intended_severity.set((utils::next_float_unified_random(g, g.rand().clone()) * 0.3f32));
     }
     if (g.main.net_mode.get() != 1i32) {
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

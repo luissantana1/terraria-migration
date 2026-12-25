@@ -114,7 +114,7 @@ pub fn calculate<'a>(g: &'a Gen) {
         g.main.dungeon_y.set((-1i32));
     }
     if (g.world_gen_skyblock.low_tiles.get() != flag) {
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

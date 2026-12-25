@@ -556,7 +556,7 @@ pub fn left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: 
                 crate::effects::sound_of_near(g, 7i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
             }
             if ((context == 3i32) && (g.main.net_mode.get() == 1i32)) {
-                crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (slot as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (slot as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             ();
         }
@@ -635,7 +635,7 @@ pub fn left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: 
                 }
             }
             if ((((context == 23i32) || (context == 24i32)) || (context == 39i32)) && (g.main.net_mode.get() == 1i32)) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     121i32,
                     (-1i32),
@@ -651,7 +651,7 @@ pub fn left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: 
                 );
             }
             if ((context == 38i32) && (g.main.net_mode.get() == 1i32)) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     121i32,
                     (-1i32),
@@ -667,7 +667,7 @@ pub fn left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: 
                 );
             }
             if ((context == 26i32) && (g.main.net_mode.get() == 1i32)) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     124i32,
                     (-1i32),
@@ -758,7 +758,7 @@ pub fn left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: 
                 }
             }
             if ((context == 25i32) && (g.main.net_mode.get() == 1i32)) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     121i32,
                     (-1i32),
@@ -774,7 +774,7 @@ pub fn left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: 
                 );
             }
             if ((context == 27i32) && (g.main.net_mode.get() == 1i32)) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     124i32,
                     (-1i32),
@@ -897,7 +897,7 @@ pub fn override_left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut 
         item_slot::announce_transfer(g, item_slot_item_transfer_info::new(g, main::get_local_player(g).trash_item.get(), context, 6i32, 0i32));
         item::turn_to_air(g, &item);
         if ((context == 3i32) && (g.main.net_mode.get() == 1i32)) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 32i32,
                 (-1i32),
@@ -956,7 +956,7 @@ pub fn override_left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut 
         player_get_item_logger::stop(g, &g.player.get_item_logger.get());
         ();
         if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32)) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 32i32,
                 (-1i32),
@@ -1214,10 +1214,10 @@ pub fn pickup_item_into_mouse<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, m
     }
     ();
     if ((context == 3i32) && (g.main.net_mode.get() == 1i32)) {
-        crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (slot as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (slot as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((((context == 23i32) || (context == 24i32)) || (context == 39i32)) && (g.main.net_mode.get() == 1i32)) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             121i32,
             (-1i32),
@@ -1233,7 +1233,7 @@ pub fn pickup_item_into_mouse<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, m
         );
     }
     if ((context == 25i32) && (g.main.net_mode.get() == 1i32)) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             121i32,
             (-1i32),
@@ -1249,7 +1249,7 @@ pub fn pickup_item_into_mouse<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, m
         );
     }
     if ((context == 38i32) && (g.main.net_mode.get() == 1i32)) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             121i32,
             (-1i32),
@@ -1265,7 +1265,7 @@ pub fn pickup_item_into_mouse<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, m
         );
     }
     if ((context == 26i32) && (g.main.net_mode.get() == 1i32)) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             124i32,
             (-1i32),
@@ -1281,7 +1281,7 @@ pub fn pickup_item_into_mouse<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, m
         );
     }
     if ((context == 27i32) && (g.main.net_mode.get() == 1i32)) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             124i32,
             (-1i32),
@@ -1642,7 +1642,7 @@ pub fn swap_equip_items_i32_i32<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>,
         }
     }
     if ((context == 3i32) && (g.main.net_mode.get() == 1i32)) {
-        crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (slot as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (slot as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

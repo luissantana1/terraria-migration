@@ -130,9 +130,6 @@ skip Terraria.Main.UpdateParticleSystems_World
 skip Terraria.GameContent.Drawing.TileDrawing.Update
 skip Terraria.GameContent.Drawing.WallDrawing.Update
 skip Terraria.GameContent.AmbientWindSystem.Update
-skip Terraria.GameContent.LeashedEntity.NetModule.Sync
-skip Terraria.GameContent.LeashedEntity.NetModule.Remove
-skip Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange
 skip Terraria.IO.PlayerFileData.StartPlayTimer
 skip Terraria.IO.PlayerFileData.StopPlayTimer
 
@@ -232,7 +229,7 @@ open Mount.cs DrillBeam DrillMountData ExtraFrameMountData _frameExtra _idleTime
 open ItemSlot.cs playerSlotPulseEffects
 open CoinLossRevengeSystem.cs _markers _location _coinsValue
 open TownRoomManager.cs _roomLocationPairs
-open Main.cs UpdateOldNPCShop UpdateWindyDayState DoUpdateInWorld DoUpdate_AnimateCursorColors DoUpdate_AnimateTileGlows DoUpdate_AnimateDiscoRGB DoUpdate_AnimateVisualPlayerAura CycleClothingStyle reforgeCooldown oldHairStyle oldHairColor _itemIconCacheSelectedItemID _itemIconCacheTime
+open Main.cs ResetGameCounter UpdateOldNPCShop UpdateWindyDayState DoUpdateInWorld DoUpdate_AnimateCursorColors DoUpdate_AnimateTileGlows DoUpdate_AnimateDiscoRGB DoUpdate_AnimateVisualPlayerAura CycleClothingStyle reforgeCooldown oldHairStyle oldHairColor _itemIconCacheSelectedItemID _itemIconCacheTime
 open Recipe.cs CollectItemsToCraftWithFrom
 root Terraria.Host.HostWrite.CanCraft
 root Terraria.Host.HostWrite.Tick
@@ -288,3 +285,25 @@ root Terraria.GameContent.LeashedEntity.SyncEntitiesInSection
 skip Terraria.Netplay.AddCurrentServerToRecentList
 # What a player tells the server about himself, before every tick.
 root Terraria.Main.TrySyncingMyPlayer
+
+# 13-2: the messages. crate::net calls these.
+root Terraria.NetMessage.SendData
+root Terraria.NetMessage.SyncConnectedPlayer
+root Terraria.NetMessage.SyncDisconnectedPlayer
+root Terraria.NetMessage.greetPlayer
+root Terraria.NetMessage.CompressTileBlock_Inner
+root Terraria.NetMessage.DecompressTileBlock_Inner
+root Terraria.MessageBuffer.GetData
+root Terraria.GameContent.NetModules.NetLiquidModule.Deserialize
+root Terraria.GameContent.NetModules.NetPingModule.Serialize
+root Terraria.GameContent.NetModules.NetBestiaryModule.Deserialize
+root Terraria.GameContent.NetModules.NetCreativeUnlocksModule.Deserialize
+root Terraria.GameContent.NetModules.NetCreativePowersModule.Deserialize
+root Terraria.GameContent.NetModules.NetCreativeUnlocksPlayerReportModule.*
+root Terraria.GameContent.NetModules.NetTeleportPylonModule.Deserialize
+root Terraria.GameContent.NetModules.NetParticlesModule.*
+root Terraria.GameContent.NetModules.NetCreativePowerPermissionsModule.Deserialize
+root Terraria.GameContent.BannerSystem+NetBannersModule.Deserialize
+root Terraria.GameContent.CraftingRequests+NetCraftingRequestsModule.Deserialize
+root Terraria.GameContent.LeashedEntity+NetModule.Deserialize
+root Terraria.GameContent.UnbreakableWallScan+NetModule.Deserialize

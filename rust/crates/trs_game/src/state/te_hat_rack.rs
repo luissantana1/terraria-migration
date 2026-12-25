@@ -138,7 +138,7 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
     if (g.main.net_mode.get() == 1i32) {
         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), (x - 1i32), (y - 3i32), 3i32, 4i32, 0u8);
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             87i32,
             (-1i32),
@@ -283,7 +283,7 @@ pub fn perform_shift_click_action<'a>(g: &'a Gen, this: &Ref<tile_entity::Object
             g.get_item_settings.quick_transfer_from_slot.get(),
         ));
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 124i32,
                 (-1i32),
@@ -334,6 +334,21 @@ pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut read
     }
 }
 
+/// `GameContent.Tile_Entities.TEHatRack.ReadItem` (TEHatRack.cs:392).
+#[inline]
+pub fn read_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item_index: i32, mut reader: Stream, mut dye: bool) {
+    let mut num: i32 = (reader.read_u_int16() as i32);
+    let mut stack: i32 = (reader.read_u_int16() as i32);
+    let mut prefix_we_want: i32 = (reader.read_byte() as i32);
+    let mut item: Ref<item::Object> = unsafe { this.te_hat_rack_items.r() }.at((item_index) as usize).get();
+    if dye {
+        item = unsafe { this.te_hat_rack_dyes.r() }.at((item_index) as usize).get();
+    }
+    crate::given::item_set_defaults(g, &item, num, Default::default());
+    item.stack.set(stack);
+    crate::given::item_prefix_i32(g, &item, prefix_we_want);
+}
+
 /// `GameContent.Tile_Entities.TEHatRack.TryFitting` (TEHatRack.cs:336).
 pub fn try_fitting<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr<Ref<item::Object>>, mut slot: i32) -> bool {
     let mut item: Ref<item::Object> = inv.at((slot) as usize).get();
@@ -369,7 +384,7 @@ pub fn try_fitting<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr
         };
     }
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             124i32,
             (-1i32),
@@ -423,4 +438,16 @@ pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut wri
             j += 1;
         }
     }
+}
+
+/// `GameContent.Tile_Entities.TEHatRack.WriteItem` (TEHatRack.cs:380).
+#[inline]
+pub fn write_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item_index: i32, mut writer: Stream, mut dye: bool) {
+    let mut item: Ref<item::Object> = unsafe { this.te_hat_rack_items.r() }.at((item_index) as usize).get();
+    if dye {
+        item = unsafe { this.te_hat_rack_dyes.r() }.at((item_index) as usize).get();
+    }
+    writer.write_u16((item.type_.get() as u16));
+    writer.write_u16((item.stack.get() as u16));
+    writer.write_u8(item.prefix.get());
 }

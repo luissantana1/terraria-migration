@@ -86,6 +86,37 @@ pub fn clear<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut tile_id: i32) {
     }
 }
 
+/// `HitTile.ClearAllTilesAtThisLocation` (HitTile.cs:88).
+#[inline]
+pub fn clear_all_tiles_at_this_location<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if unsafe { g.main.player.r() }.at((i) as usize).get().active.get() {
+                hit_tile::clear_this_tile(g, &unsafe { g.main.player.r() }.at((i) as usize).get().hit_tile.get(), x, y);
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `HitTile.ClearThisTile` (HitTile.cs:99).
+#[inline]
+pub fn clear_this_tile<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut x: i32, mut y: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i <= 500i32) {
+            let mut num: i32 = unsafe { this.order.r() }.at((i) as usize).get();
+            let mut hit_tile_object: hit_tile_hit_tile_object::Struct = unsafe { this.data.r() }.at((num) as usize).get();
+            if ((hit_tile_object.x == x) && (hit_tile_object.y == y)) {
+                hit_tile::clear(g, this, i);
+                hit_tile::prune(g, this);
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `HitTile.HitObject` (HitTile.cs:157).
 #[inline]
 pub fn hit_object<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut x: i32, mut y: i32, mut hit_type: i32) -> i32 {

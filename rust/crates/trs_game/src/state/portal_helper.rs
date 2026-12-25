@@ -268,7 +268,7 @@ pub fn remove_intersecting_portals<'a>(g: &'a Gen, mut position: Vector2, mut an
                 );
                 if (collision::check_linev_line(g, start, end, start2, end2).len() != 0i32) {
                     if ((projectile.owner.get() != g.main.my_player.get()) && (g.main.net_mode.get() != 2i32)) {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             95i32,
                             (-1i32),
@@ -490,6 +490,46 @@ pub fn sync_portal_sections<'a>(g: &'a Gen, mut portal_position: Vector2, mut fl
     }
 }
 
+/// `GameContent.PortalHelper.SyncPortalsOnPlayerJoin` (PortalHelper.cs:435).
+pub fn sync_portals_on_player_join<'a>(g: &'a Gen, mut plr: i32, mut fluff: i32, mut dont_include: List<Point>, portal_sections: &mut List<Point>) {
+    (*portal_sections) = List::<Point>::new();
+    {
+        let mut i: i32 = 0i32;
+        while (i < 1000i32) {
+            'c1: {
+                let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((i) as usize).get();
+                if (!projectile.active.get() || ((projectile.type_.get() != 602i32) && (projectile.type_.get() != 601i32))) {
+                    break 'c1;
+                }
+                let mut center: Vector2 = projectile::entity_get_center(g, &projectile);
+                let mut section_x: i32 = (i32_f64(((center.x / 16.0f32) as f64)) / 200i32);
+                let mut section_y: i32 = (i32_f64(((center.y / 16.0f32) as f64)) / 150i32);
+                {
+                    let mut j: i32 = (section_x - fluff);
+                    while (j < ((section_x + fluff) + 1i32)) {
+                        {
+                            let mut k: i32 = (section_y - fluff);
+                            while (k < ((section_y + fluff) + 1i32)) {
+                                if ((((((j >= 0i32) && (j < g.main.max_sections_x.get())) && (k >= 0i32)) && (k < g.main.max_sections_y.get()))
+                                    && !unsafe { unsafe { g.netplay.clients.r() }.at((plr) as usize).get().tile_sections.r() }
+                                        .at((j) as i32, (k) as i32)
+                                        .get())
+                                    && !dont_include.contains(&Point::new(j, k)))
+                                {
+                                    (*portal_sections).add(Point::new(j, k));
+                                }
+                                k += 1;
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.PortalHelper.TryGoingThroughPortals` (PortalHelper.cs:105).
 pub fn try_going_through_portals<'a>(g: &'a Gen, mut ent: Entity) {
     if !g.portal_helper.any_portal_at_all.get() {
@@ -681,7 +721,7 @@ pub fn try_going_through_portals<'a>(g: &'a Gen, mut ent: Entity) {
                                 player.last_portal_color_index.set(last_portal_color_index);
                                 player::teleport(g, &player, vector, 4i32, num4);
                                 if (g.main.net_mode.get() == 1i32) {
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         96i32,
                                         (-1i32),
@@ -695,7 +735,7 @@ pub fn try_going_through_portals<'a>(g: &'a Gen, mut ent: Entity) {
                                         0i32,
                                         0i32,
                                     );
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         13i32,
                                         (-1i32),
@@ -716,7 +756,7 @@ pub fn try_going_through_portals<'a>(g: &'a Gen, mut ent: Entity) {
                                 n_pc.last_portal_color_index.set(last_portal_color_index);
                                 npc::teleport(g, &n_pc, vector, 4i32, num4);
                                 if (g.main.net_mode.get() == 2i32) {
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         100i32,
                                         (-1i32),
@@ -730,7 +770,7 @@ pub fn try_going_through_portals<'a>(g: &'a Gen, mut ent: Entity) {
                                         0i32,
                                         0i32,
                                     );
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         23i32,
                                         (-1i32),

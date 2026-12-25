@@ -60,6 +60,12 @@ pub fn op_explicit_f32<'a>(g: &'a Gen, mut f: f32) -> projectile_key::Struct {
     return projectile_key::new_f32(g, f);
 }
 
+/// `DataStructures.ProjectileKey.op_Explicit` (ProjectileKey.cs:66).
+#[inline]
+pub fn op_explicit_i32<'a>(g: &'a Gen, mut i: i32) -> projectile_key::Struct {
+    return projectile_key::new_u32(g, (i as u32));
+}
+
 /// `DataStructures.ProjectileKey.op_Implicit` (ProjectileKey.cs:61).
 #[inline]
 pub fn op_implicit_to_f32_projectile_key<'a>(g: &'a Gen, mut p: projectile_key::Struct) -> f32 {

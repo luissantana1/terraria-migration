@@ -12,6 +12,19 @@ impl Statics {
     }
 }
 
+/// `GameContent.CraftingRequests.CanCraftFromChest` (CraftingRequests.cs:294).
+#[inline]
+pub fn can_craft_from_chest<'a>(g: &'a Gen, mut chest: Ref<chest::Object>, mut who_am_i: i32) -> bool {
+    if chest::is_locked_i32_i32(g, chest.x.get(), chest.y.get()) {
+        return false;
+    }
+    let mut num: i32 = chest::using_chest(g, chest.index.get());
+    if ((num >= 0i32) && (num != who_am_i)) {
+        return false;
+    }
+    return true;
+}
+
 /// `GameContent.CraftingRequests.CanCraftLocally` (CraftingRequests.cs:184).
 #[inline]
 pub fn can_craft_locally<'a>(g: &'a Gen, mut req: recipe_required_item_entry::Struct, mut chests: List<Ref<chest::Object>>) -> bool {
@@ -140,7 +153,7 @@ pub fn consume_items_from_items_i32_required_item_entry_ref_i32_list_item_i32<'a
                     inventory.at((i) as usize).set(item::new(g));
                 }
                 if (chest_index >= 0i32) {
-                    crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), chest_index, (i as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), chest_index, (i as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
                 if ((*to_consume) <= 0i32) {
                     break 'l1;
@@ -168,6 +181,20 @@ pub fn count_matches_required_item_entry_items_i32<'a>(
                 num = (num + item.stack.get());
             }
             i += 1;
+        }
+    }
+    return num;
+}
+
+/// `GameContent.CraftingRequests.CountMatches` (CraftingRequests.cs:199).
+#[inline]
+pub fn count_matches_required_item_entry_list_chest<'a>(g: &'a Gen, mut req: recipe_required_item_entry::Struct, mut chests: List<Ref<chest::Object>>) -> i32 {
+    let mut num: i32 = 0i32;
+    {
+        let s1_ = chests.clone();
+        for i1_ in 0..s1_.count() {
+            let mut chest: Ref<chest::Object> = s1_.get(i1_);
+            num = (num + crafting_requests::count_matches_required_item_entry_items_i32(g, req, chest.item.get(), chest.max_items.get()));
         }
     }
     return num;
@@ -270,7 +297,7 @@ pub fn craft_via_request<'a>(
         o_.quick_craft = quick_craft;
         o_
     });
-    ();
+    crate::net::send_to_server(g, crafting_requests_net_crafting_requests_module::write_request(g, list2.clone(), chests.clone()));
 }
 
 /// `GameContent.CraftingRequests.CreateResult` (CraftingRequests.cs:122).
@@ -288,6 +315,59 @@ pub fn create_result<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>) -> Ref<ite
 #[inline]
 pub fn get_has_pending_requests<'a>(g: &'a Gen) -> bool {
     return (unsafe { g.crafting_requests.pending_crafts.r() }.count() > 0i32);
+}
+
+/// `GameContent.CraftingRequests.HandleRequest` (CraftingRequests.cs:308).
+pub fn handle_request<'a>(g: &'a Gen, mut who_am_i: i32, mut items: List<recipe_required_item_entry::Struct>, mut chests: List<Ref<chest::Object>>) {
+    {
+        let q1_ = chests.clone();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<chest::Object>) -> bool> = {
+            let who_am_i = who_am_i.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut chest: Ref<chest::Object>| -> bool {
+                return (chest.is_null() || !crafting_requests::can_craft_from_chest(g, chest.clone(), who_am_i));
+            }))
+        };
+        q1_.remove_all(|x_| f1_.f()(g, x_))
+    };
+    if !{
+        let q2_ = items.clone();
+        let f2_: Fun<dyn for<'x> Fn(&'x Gen, recipe_required_item_entry::Struct) -> bool> = {
+            let chests = chests.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut req: recipe_required_item_entry::Struct| -> bool {
+                return (crafting_requests::count_matches_required_item_entry_list_chest(g, req, chests.clone()) >= req.stack);
+            }))
+        };
+        q2_.all_where(|x_| f2_.f()(g, x_))
+    } {
+        crate::net::send_to_client(g, crafting_requests_net_crafting_requests_module::write_response(g, false), who_am_i);
+        return;
+    }
+    {
+        let s3_ = items.clone();
+        for i3_ in 0..s3_.count() {
+            let mut item: recipe_required_item_entry::Struct = s3_.get(i3_);
+            crafting_requests::consume(g, item, chests.clone(), Default::default(), true);
+        }
+    }
+    crate::net::send_to_client(g, crafting_requests_net_crafting_requests_module::write_response(g, true), who_am_i);
+}
+
+/// `GameContent.CraftingRequests.HandleResponse` (CraftingRequests.cs:323).
+#[inline]
+pub fn handle_response<'a>(g: &'a Gen, mut approved: bool) {
+    let mut remote_craft_request: crafting_requests_remote_craft_request::Struct = g.crafting_requests.pending_crafts.get().dequeue();
+    fake_cursor_item::remove(g, remote_craft_request.result.type_.get(), remote_craft_request.result.stack.get());
+    if approved {
+        main::craft_item_grant_item(g, remote_craft_request.recipe.clone(), remote_craft_request.result.clone(), remote_craft_request.quick_craft);
+        return;
+    }
+    {
+        let s1_ = remote_craft_request.consumed.clone();
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<item::Object> = s1_.get(i1_);
+            crafting_requests::refund(g, item.clone());
+        }
+    }
 }
 
 /// `GameContent.CraftingRequests.IsLocallyAccessible` (CraftingRequests.cs:175).

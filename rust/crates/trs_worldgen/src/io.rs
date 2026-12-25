@@ -10,6 +10,8 @@ use std::rc::Rc;
 struct Bytes {
     data: RefCell<Vec<u8>>,
     at: Cell<usize>,
+    /// The bytes come from another computer.
+    foreign: bool,
 }
 
 /// A `MemoryStream`, and the readers and writers on it: they have no state of their own.
@@ -32,7 +34,12 @@ impl Stream {
         Stream(Some(Default::default()))
     }
     pub fn from_vec(data: Vec<u8>) -> Self {
-        Stream(Some(Rc::new(Bytes { data: RefCell::new(data), at: Cell::new(0) })))
+        Stream(Some(Rc::new(Bytes { data: RefCell::new(data), at: Cell::new(0), foreign: false })))
+    }
+    /// Bytes of another computer: a number that nothing in a game can have (infinite, or so large that adding 1 changes nothing) is refused. Loops
+    /// such as `while (x > 1f) x -= 1f` would never end with it. What is no number is allowed: vanilla sends it for "no place".
+    pub fn foreign(data: Vec<u8>) -> Self {
+        Stream(Some(Rc::new(Bytes { data: RefCell::new(data), at: Cell::new(0), foreign: true })))
     }
     fn s(&self) -> &Bytes {
         self.0.as_deref().unwrap_or_else(|| throw("NullReferenceException"))
@@ -84,8 +91,15 @@ impl Stream {
         read_u_int32 write_u32 u32;
         read_int64 write_i64 i64;
         read_u_int64 write_u64 u64;
-        read_single write_f32 f32;
+        read_any_single write_f32 f32;
         read_double write_f64 f64;
+    }
+    pub fn read_single(&self) -> f32 {
+        let v = self.read_any_single();
+        if self.s().foreign && v.abs() >= 16_777_216.0 {
+            throw("a number too large for the game");
+        }
+        v
     }
     pub fn read_boolean(&self) -> bool {
         self.read_byte() != 0

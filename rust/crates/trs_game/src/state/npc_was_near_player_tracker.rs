@@ -56,6 +56,21 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_near_player_tracker::Object> {
     this_.clone()
 }
 
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.OnPlayerJoining` (NPCWasNearPlayerTracker.cs:134).
+#[inline]
+pub fn on_player_joining<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut player_index: i32) {
+    {
+        let s1_ = this.was_near_player.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: Str = s1_.get(i1_);
+            let mut value: i32 = Default::default();
+            if g.content_samples.npc_net_ids_by_persistent_ids.get().try_get_value(&item.clone(), &mut value) {
+                crate::net::send_to_client(g, net_bestiary_module::serialize_sight(g, value), player_index);
+            }
+        }
+    }
+}
+
 /// `GameContent.Bestiary.NPCWasNearPlayerTracker.RegisterWasNearby` (NPCWasNearPlayerTracker.cs:32).
 #[inline]
 pub fn register_was_nearby<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut npc: Ref<npc::Object>) {
@@ -63,7 +78,7 @@ pub fn register_was_nearby<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracke
     let mut flag: bool = !this.was_near_player.get().contains(&bestiary_credit_id.clone());
     npc_was_near_player_tracker::set_was_seen_directly(g, this, bestiary_credit_id.clone());
     if ((g.main.net_mode.get() == 2i32) & flag) {
-        ();
+        crate::net::broadcast(g, net_bestiary_module::serialize_sight(g, npc.net_id.get()), (-1i32));
     }
 }
 

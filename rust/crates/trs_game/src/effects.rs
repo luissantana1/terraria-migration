@@ -149,8 +149,20 @@ pub fn sonar_text(g: &Game, _: i32) {
     note(g, "the last popup is the sonar's", &[]);
 }
 /// `ParticleOrchestrator`: `own` ones only the player at this computer sees.
-pub fn particles(g: &Game, own: bool, kind: u8, s: particle_orchestra_settings::Struct, who: Option<i32>) {
-    let who = who.unwrap_or(g.main.my_player.get());
+pub fn particles(g: &Game, own: bool, kind: u8, mut s: particle_orchestra_settings::Struct, who: Option<i32>) {
+    s.index_of_player_who_invoked_this = who.unwrap_or(g.main.my_player.get()) as u8;
+    show_particles(g, own, kind, &s);
+    if !own && g.main.net_mode.get() != 0 {
+        let p = crate::state::net_particles_module::serialize(g, kind, s);
+        crate::net::send_to_server_or_broadcast(g, p);
+    }
+}
+/// `ParticleOrchestrator.SpawnParticlesDirect`: they were asked for at another computer.
+pub fn particles_here(g: &Game, kind: u8, s: particle_orchestra_settings::Struct) {
+    show_particles(g, true, kind, &s);
+}
+fn show_particles(g: &Game, own: bool, kind: u8, s: &particle_orchestra_settings::Struct) {
+    let who = s.index_of_player_who_invoked_this;
     note(g, "particles", &[own as i32 as f64, kind as f64, s.position_in_world.x as f64, s.position_in_world.y as f64, s.movement_vector.x as f64, s.movement_vector.y as f64, s.unique_info_piece as f64, who as f64]);
 }
 

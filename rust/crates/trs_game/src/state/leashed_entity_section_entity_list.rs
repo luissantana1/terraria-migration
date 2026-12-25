@@ -145,7 +145,7 @@ pub fn sync<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Objec
         for i1_ in 0..s1_.len() {
             let mut leashed_entity: Ref<leashed_entity::Object> = s1_.at(i1_ as usize).get();
             if !leashed_entity.is_null() {
-                ();
+                leashed_entity_net_module::sync(g, leashed_entity.clone(), true, to_client);
             }
         }
     }

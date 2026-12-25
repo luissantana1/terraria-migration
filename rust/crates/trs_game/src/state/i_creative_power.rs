@@ -370,6 +370,48 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// The virtual `GameContent.Creative.ICreativePower.DeserializeNetMessage`.
+pub fn v_deserialize_net_message<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, reader: Stream, user_id: i32) {
+    match this.kind.get() {
+        i_creative_power::KIND_CREATIVE_POWERS_GODMODE_POWER => creative_powers_a_per_player_toggle_power::deserialize_net_message(g, this, reader, user_id),
+        i_creative_power::KIND_CREATIVE_POWERS_FAR_PLACEMENT_RANGE_POWER => {
+            creative_powers_a_per_player_toggle_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_START_DAY_IMMEDIATELY => {
+            creative_powers_a_shared_button_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_START_NIGHT_IMMEDIATELY => {
+            creative_powers_a_shared_button_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_START_NOON_IMMEDIATELY => {
+            creative_powers_a_shared_button_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_START_MIDNIGHT_IMMEDIATELY => {
+            creative_powers_a_shared_button_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_MODIFY_TIME_RATE => creative_powers_a_shared_slider_power::deserialize_net_message(g, this, reader, user_id),
+        i_creative_power::KIND_CREATIVE_POWERS_DIFFICULTY_SLIDER_POWER => {
+            creative_powers_a_shared_slider_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_MODIFY_WIND_DIRECTION_AND_STRENGTH => {
+            creative_powers_a_shared_slider_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_MODIFY_RAIN_POWER => creative_powers_a_shared_slider_power::deserialize_net_message(g, this, reader, user_id),
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_TIME => creative_powers_a_shared_toggle_power::deserialize_net_message(g, this, reader, user_id),
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_WIND_DIRECTION_AND_STRENGTH => {
+            creative_powers_a_shared_toggle_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_RAIN_POWER => creative_powers_a_shared_toggle_power::deserialize_net_message(g, this, reader, user_id),
+        i_creative_power::KIND_CREATIVE_POWERS_STOP_BIOME_SPREAD_POWER => {
+            creative_powers_a_shared_toggle_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_SPAWN_RATE_SLIDER_PER_PLAYER_POWER => {
+            creative_powers_a_per_player_slider_power::deserialize_net_message(g, this, reader, user_id)
+        }
+        _ => cut("ICreativePower.DeserializeNetMessage of a class the generator does not make"),
+    }
+}
+
 /// The virtual `GameContent.Creative.ICreativePower.get_CurrentPermissionLevel`.
 pub fn v_get_current_permission_level<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> i32 {
     match this.kind.get() {

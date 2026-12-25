@@ -32,6 +32,25 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.LeashedEntities.ShimmerFlyLeashedCritter.NetReceive` (ShimmerFlyLeashedCritter.cs:33).
+#[inline]
+pub fn net_receive<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut reader: Stream, mut full: bool) {
+    leashed_critter::net_receive(g, this, reader.clone(), full);
+    if full {
+        this.shimmer_fly_leashed_critter_old_positions_length.set(reader.read_byte());
+        this.shimmer_fly_leashed_critter_old_positions.set(Arr::<Vector2>::new((this.shimmer_fly_leashed_critter_old_positions_length.get() as i32)));
+    }
+}
+
+/// `GameContent.LeashedEntities.ShimmerFlyLeashedCritter.NetSend` (ShimmerFlyLeashedCritter.cs:24).
+#[inline]
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
+    leashed_critter::net_send(g, this, writer.clone(), full);
+    if full {
+        writer.write_u8(this.shimmer_fly_leashed_critter_old_positions_length.get());
+    }
+}
+
 /// `GameContent.LeashedEntities.ShimmerFlyLeashedCritter.SetDefaults` (ShimmerFlyLeashedCritter.cs:14).
 #[inline]
 pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut sample: Ref<item::Object>) {

@@ -233,7 +233,7 @@ pub fn get_accessory_target_slot<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
     if (g.main.net_mode.get() == 1i32) {
         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), x, (y - 2i32), 2i32, 3i32, 0u8);
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             87i32,
             (-1i32),
@@ -409,7 +409,7 @@ pub fn perform_shift_click_action<'a>(g: &'a Gen, this: &Ref<tile_entity::Object
     {
         inv.at((slot) as usize).set(player::get_item(g, &main::get_local_player(g), item.clone(), g.get_item_settings.quick_transfer_from_slot.get()));
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 121i32,
                 (-1i32),
@@ -431,6 +431,37 @@ pub fn perform_shift_click_action<'a>(g: &'a Gen, this: &Ref<tile_entity::Object
         return true;
     }
     return false;
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.ReadData` (TEDisplayDoll.cs:814).
+#[inline]
+pub fn read_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item_index: i32, mut command: i32, mut reader: Stream) {
+    let mut flag: bool = (command == 1i32);
+    let mut flag2: bool = (command == 2i32);
+    let mut flag3: bool = (command == 3i32);
+    if flag2 {
+        te_display_doll::read_pose(g, this, reader.clone());
+        return;
+    }
+    let mut collection: Arr<Ref<item::Object>> = this.te_display_doll_equip.get();
+    if flag {
+        collection = this.te_display_doll_dyes.get();
+    }
+    if flag3 {
+        collection = this.te_display_doll_misc.get();
+    }
+    te_display_doll::read_item(g, this, item_index, reader.clone(), collection.clone());
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.ReadDummySync` (TEDisplayDoll.cs:847).
+#[inline]
+pub fn read_dummy_sync<'a>(g: &'a Gen, mut item_index: i32, mut command: i32, mut reader: Stream) {
+    if (command == 2i32) {
+        reader.read_byte();
+        return;
+    }
+    reader.read_int32();
+    reader.read_byte();
 }
 
 /// `GameContent.Tile_Entities.TEDisplayDoll.ReadExtraData` (TEDisplayDoll.cs:217).
@@ -497,6 +528,26 @@ pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut read
         crate::given::item_prefix_i32(g, &obj, (reader.read_byte() as i32));
         obj.stack.set((reader.read_int16() as i32));
     }
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.ReadItem` (TEDisplayDoll.cs:778).
+#[inline]
+pub fn read_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item_index: i32, mut reader: Stream, mut collection: Arr<Ref<item::Object>>) {
+    let mut num: i32 = (reader.read_u_int16() as i32);
+    let mut stack: i32 = (reader.read_u_int16() as i32);
+    let mut prefix_we_want: i32 = (reader.read_byte() as i32);
+    if (item_index < collection.len()) {
+        let mut obj: Ref<item::Object> = collection.at((item_index) as usize).get();
+        crate::given::item_set_defaults(g, &obj, num, Default::default());
+        obj.stack.set(stack);
+        crate::given::item_prefix_i32(g, &obj, prefix_we_want);
+    }
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.ReadPose` (TEDisplayDoll.cs:858).
+#[inline]
+pub fn read_pose<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream) {
+    this.te_display_doll_pose.set(reader.read_byte());
 }
 
 /// `GameContent.Tile_Entities.TEDisplayDoll.RegisterUsePose` (TEDisplayDoll.cs:86).
@@ -620,7 +671,7 @@ pub fn try_change_pose<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bo
     if crate::given::tile_entity_at(g, num, num2, &mut result, te_display_doll::is) {
         te_display_doll::change_pose(g, &result);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 121i32,
                 (-1i32),
@@ -681,7 +732,7 @@ pub fn try_fitting<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr
         };
     }
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             121i32,
             (-1i32),
@@ -697,6 +748,37 @@ pub fn try_fitting<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr
         );
     }
     return true;
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.WriteData` (TEDisplayDoll.cs:792).
+#[inline]
+pub fn write_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item_index: i32, mut command: i32, mut writer: Stream) {
+    let mut flag: bool = (command == 1i32);
+    let mut flag2: bool = (command == 2i32);
+    let mut flag3: bool = (command == 3i32);
+    if flag2 {
+        writer.write_u8(this.te_display_doll_pose.get());
+        return;
+    }
+    let mut collection: Arr<Ref<item::Object>> = this.te_display_doll_equip.get();
+    if flag {
+        collection = this.te_display_doll_dyes.get();
+    }
+    if flag3 {
+        collection = this.te_display_doll_misc.get();
+    }
+    te_display_doll::write_item(g, this, item_index, writer.clone(), collection.clone());
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.WriteDummySync` (TEDisplayDoll.cs:836).
+#[inline]
+pub fn write_dummy_sync<'a>(g: &'a Gen, mut item_index: i32, mut command: i32, mut writer: Stream) {
+    if (command == 2i32) {
+        writer.write_u8(0u8);
+        return;
+    }
+    writer.write_i32(0i32);
+    writer.write_u8(0u8);
 }
 
 /// `GameContent.Tile_Entities.TEDisplayDoll.WriteExtraData` (TEDisplayDoll.cs:157).
@@ -763,4 +845,13 @@ pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut wri
             }
         }
     }
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.WriteItem` (TEDisplayDoll.cs:770).
+#[inline]
+pub fn write_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item_index: i32, mut writer: Stream, mut collection: Arr<Ref<item::Object>>) {
+    let mut item: Ref<item::Object> = collection.at((item_index) as usize).get();
+    writer.write_u16((item.type_.get() as u16));
+    writer.write_u16((item.stack.get() as u16));
+    writer.write_u8(item.prefix.get());
 }

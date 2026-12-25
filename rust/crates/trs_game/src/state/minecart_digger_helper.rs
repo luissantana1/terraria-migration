@@ -200,7 +200,7 @@ pub fn mine_the_tile_if_necessary<'a>(g: &'a Gen, this: &Ref<minecart_digger_hel
     achievements_helper::set_currently_mining(g, true);
     if tile::active(g, g.grid.at(x, y)) {
         world_gen::kill_tile(g, x, y, false, false, false);
-        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
     }
     achievements_helper::set_currently_mining(g, false);
 }
@@ -211,7 +211,7 @@ pub fn place_a_track<'a>(g: &'a Gen, this: &Ref<minecart_digger_helper::Object>,
     let mut num: i32 = 314i32;
     let mut num2: i32 = 0i32;
     if world_gen::place_tile(g, x, y, num, false, false, g.main.my_player.get(), num2) {
-        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), (num as f32), num2, 0i32, 0i32);
+        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), (num as f32), num2, 0i32, 0i32);
     }
 }
 

@@ -48,8 +48,8 @@ pub fn try_close_door<'a>(
         return 0i32;
     }
     if world_gen::close_door(g, tile_coords_for_toggling.x, tile_coords_for_toggling.y, false) {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        crate::sync::send_data(
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(
             g,
             19i32,
             (-1i32),
@@ -96,7 +96,7 @@ pub fn try_open_door<'a>(
     }
     world_gen::open_door(g, tile_coords_for_toggling.x, tile_coords_for_toggling.y, intended_opening_direction);
     if ((g.grid.at(tile_coords_for_toggling.x, tile_coords_for_toggling.y).type_.get() as i32) != 10i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             19i32,
             (-1i32),
@@ -114,7 +114,7 @@ pub fn try_open_door<'a>(
     }
     world_gen::open_door(g, tile_coords_for_toggling.x, tile_coords_for_toggling.y, (-intended_opening_direction));
     if ((g.grid.at(tile_coords_for_toggling.x, tile_coords_for_toggling.y).type_.get() as i32) != 10i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             19i32,
             (-1i32),

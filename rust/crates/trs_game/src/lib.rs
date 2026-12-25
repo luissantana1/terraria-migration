@@ -12,6 +12,7 @@ pub mod given;
 pub mod host;
 pub mod input;
 pub mod link;
+pub mod net;
 pub mod state;
 pub mod scene;
 pub mod sync;

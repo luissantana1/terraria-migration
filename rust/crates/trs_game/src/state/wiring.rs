@@ -191,7 +191,7 @@ pub fn check_logic_gate<'a>(g: &'a Gen, mut lamp_x: i32, mut lamp_y: i32) {
                         Vector2::new_f32(10.0f32),
                     );
                     utils::poof_of_smoke(g, position);
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         106i32,
                         (-1i32),
@@ -916,7 +916,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 if (g.main.net_mode.get() == 0i32) {
                     crate::sync::new_text_in(g, unsafe { g.main.sign.r() }.at((num9) as usize).get().text.get(), pink);
                 } else if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(
+                    net_message::send_data(
                         g,
                         107i32,
                         (-1i32),
@@ -954,7 +954,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                                 Vector2::new_f32_f32((((num7 * 16i32) + 16i32) as f32), (((num8 * 16i32) + 16i32) as f32)),
                             ) <= (g.main.announcement_box_range.get() as f32)))
                         {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 107i32,
                                 num10,
@@ -1200,7 +1200,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             num66 = (-utils::to_int(g, world_gen::shift_trapdoor(g, i, j, false, (-1i32))));
         }
         if (num66 != 0i32) {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 19i32,
                 (-1i32),
@@ -1220,7 +1220,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     if ((type_ == 389i32) || (type_ == 388i32)) {
         let mut flag4: bool = (type_ == 389i32);
         world_gen::shift_tall_gate(g, i, j, flag4, false);
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             19i32,
             (-1i32),
@@ -1238,7 +1238,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     }
     if (type_ == 11i32) {
         if world_gen::close_door(g, i, j, true) {
-            crate::sync::send_data(g, 19i32, (-1i32), (-1i32), Default::default(), 1i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 19i32, (-1i32), (-1i32), Default::default(), 1i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         return;
     }
@@ -1249,10 +1249,10 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         }
         if !world_gen::open_door(g, i, j, num67) {
             if world_gen::open_door(g, i, j, (-num67)) {
-                crate::sync::send_data(g, 19i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), ((-num67) as f32), 0i32, 0i32, 0i32);
+                net_message::send_data(g, 19i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), ((-num67) as f32), 0i32, 0i32, 0i32);
             }
         } else {
-            crate::sync::send_data(g, 19i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), (num67 as f32), 0i32, 0i32, 0i32);
+            net_message::send_data(g, 19i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), (num67 as f32), 0i32, 0i32, 0i32);
         }
         return;
     }
@@ -2206,7 +2206,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                         let mut position: Vector2 =
                             Vector2::op_subtraction(Vector2::new_f32_f32(((num142 - 4i32) as f32), ((num143 - 22i32) as f32)), Vector2::new_f32(10.0f32));
                         utils::poof_of_smoke(g, position);
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             106i32,
                             (-1i32),
@@ -2337,7 +2337,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                                         Vector2::new_f32(10.0f32),
                                     );
                                     utils::poof_of_smoke(g, position3);
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         106i32,
                                         (-1i32),
@@ -2505,7 +2505,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                                         Vector2::new_f32(10.0f32),
                                     );
                                     utils::poof_of_smoke(g, position2);
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         106i32,
                                         (-1i32),
@@ -2946,7 +2946,7 @@ pub fn mass_wire_operation<'a>(g: &'a Gen, mut ps: Point, mut pe: Point, mut mas
     let mut num3: i32 = (num - wire_count);
     let mut num4: i32 = (num2 - actuator_count);
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             110i32,
             master.who_am_i.get(),
@@ -2960,7 +2960,7 @@ pub fn mass_wire_operation<'a>(g: &'a Gen, mut ps: Point, mut pe: Point, mut mas
             0i32,
             0i32,
         );
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             110i32,
             master.who_am_i.get(),
@@ -3111,7 +3111,7 @@ pub fn mass_wire_operation_step<'a>(
             }
             (*wires_left_to_consume) -= 1;
             world_gen::place_wire(g, pt.x, pt.y);
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 5i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 5i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         if (((mode & 2i32) != 0i32) && !tile::wire3(g, tile)) {
             if ((*wires_left_to_consume) <= 0i32) {
@@ -3119,7 +3119,7 @@ pub fn mass_wire_operation_step<'a>(
             }
             (*wires_left_to_consume) -= 1;
             world_gen::place_wire3(g, pt.x, pt.y);
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 12i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 12i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         if (((mode & 4i32) != 0i32) && !tile::wire2(g, tile)) {
             if ((*wires_left_to_consume) <= 0i32) {
@@ -3127,7 +3127,7 @@ pub fn mass_wire_operation_step<'a>(
             }
             (*wires_left_to_consume) -= 1;
             world_gen::place_wire2(g, pt.x, pt.y);
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 10i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 10i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         if (((mode & 8i32) != 0i32) && !tile::wire4(g, tile)) {
             if ((*wires_left_to_consume) <= 0i32) {
@@ -3135,7 +3135,7 @@ pub fn mass_wire_operation_step<'a>(
             }
             (*wires_left_to_consume) -= 1;
             world_gen::place_wire4(g, pt.x, pt.y);
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 16i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 16i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         if (((mode & 16i32) != 0i32) && !tile::actuator(g, tile)) {
             if ((*actuators_left_to_consume) <= 0i32) {
@@ -3143,24 +3143,24 @@ pub fn mass_wire_operation_step<'a>(
             }
             (*actuators_left_to_consume) -= 1;
             world_gen::place_actuator(g, pt.x, pt.y);
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 8i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 8i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if ((mode & 32i32) != 0i32) {
         if ((((mode & 1i32) != 0i32) && tile::wire(g, tile)) && world_gen::kill_wire(g, pt.x, pt.y)) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 6i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 6i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         if ((((mode & 2i32) != 0i32) && tile::wire3(g, tile)) && world_gen::kill_wire3(g, pt.x, pt.y)) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 13i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 13i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         if ((((mode & 4i32) != 0i32) && tile::wire2(g, tile)) && world_gen::kill_wire2(g, pt.x, pt.y)) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 11i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 11i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         if ((((mode & 8i32) != 0i32) && tile::wire4(g, tile)) && world_gen::kill_wire4(g, pt.x, pt.y)) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 17i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 17i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         if ((((mode & 16i32) != 0i32) && tile::actuator(g, tile)) && world_gen::kill_actuator(g, pt.x, pt.y)) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 9i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 9i32, (pt.x as f32), (pt.y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     return Some(true);
@@ -3331,7 +3331,7 @@ pub fn teleport<'a>(g: &'a Gen) {
                             }
                             player::teleport(g, &unsafe { g.main.player.r() }.at((j) as usize).get(), vector2, 0i32, 0i32);
                             if (g.main.net_mode.get() == 2i32) {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     65i32,
                                     (-1i32),

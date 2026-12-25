@@ -8,3 +8,12 @@ pub struct Struct {
     pub type_of_pylon: u8,
 }
 trs_worldgen::struct_val!(Struct { position_in_tiles = "PositionInTiles", type_of_pylon = "TypeOfPylon" });
+
+/// `GameContent.TeleportPylonInfo.Equals` (TeleportPylonInfo.cs:12).
+#[inline]
+pub fn equals<'a>(g: &'a Gen, this: &mut teleport_pylon_info::Struct, mut other: teleport_pylon_info::Struct) -> bool {
+    if point16::op_equality(g, this.position_in_tiles, other.position_in_tiles) {
+        return (this.type_of_pylon == other.type_of_pylon);
+    }
+    return false;
+}

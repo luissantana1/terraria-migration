@@ -497,7 +497,7 @@ pub fn hit_track_switch<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, m
     let mut num: i32 = i32_f64(((magnet_position.x / 16.0f32) as f64));
     let mut num2: i32 = i32_f64(((magnet_position.y / 16.0f32) as f64));
     wiring::hit_switch(g, num, num2);
-    crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), num, (num2 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), num, (num2 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
 /// `Minecart.Initialize` (Minecart.cs:103).

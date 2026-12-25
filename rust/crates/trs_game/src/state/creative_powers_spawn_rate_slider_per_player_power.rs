@@ -89,3 +89,7 @@ pub fn save<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut player: Re
     let mut slider_current_value_cache: f32 = this.creative_powers_a_per_player_slider_power_slider_current_value_cache.get();
     writer.write_f32(slider_current_value_cache);
 }
+
+/// `GameContent.Creative.CreativePowers+SpawnRateSliderPerPlayerPower.UpdateInfoFromSliderValueCache` (CreativePowers.cs:1620).
+#[inline]
+pub fn update_info_from_slider_value_cache<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {}

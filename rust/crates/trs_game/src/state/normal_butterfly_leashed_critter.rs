@@ -39,6 +39,24 @@ pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     unsafe { g.leashed_critter.dummy.get().ai.r() }.at((2i32) as usize).set(((this.normal_butterfly_leashed_critter_variant.get() as i32) as f32));
 }
 
+/// `GameContent.LeashedEntities.NormalButterflyLeashedCritter.NetReceive` (NormalButterflyLeashedCritter.cs:32).
+#[inline]
+pub fn net_receive<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut reader: Stream, mut full: bool) {
+    leashed_critter::net_receive(g, this, reader.clone(), full);
+    if full {
+        this.normal_butterfly_leashed_critter_variant.set(reader.read_byte());
+    }
+}
+
+/// `GameContent.LeashedEntities.NormalButterflyLeashedCritter.NetSend` (NormalButterflyLeashedCritter.cs:23).
+#[inline]
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
+    leashed_critter::net_send(g, this, writer.clone(), full);
+    if full {
+        writer.write_u8(this.normal_butterfly_leashed_critter_variant.get());
+    }
+}
+
 /// `GameContent.LeashedEntities.NormalButterflyLeashedCritter.SetDefaults` (NormalButterflyLeashedCritter.cs:11).
 #[inline]
 pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut sample: Ref<item::Object>) {

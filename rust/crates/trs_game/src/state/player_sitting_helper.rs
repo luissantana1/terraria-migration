@@ -258,7 +258,7 @@ pub fn sit_down<'a>(g: &'a Gen, this: &mut player_sitting_helper::Struct, mut pl
     player.velocity.set(Vector2::zero());
     player.grav_dir.set(1.0f32);
     if (g.main.my_player.get() == player.who_am_i.get()) {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -271,7 +271,7 @@ pub fn sit_up<'a>(g: &'a Gen, this: &mut player_sitting_helper::Struct, mut play
         this.sitting_index = (-1i32);
         this.details = Default::default();
         if (multiplayer_broadcast && (g.main.my_player.get() == player.who_am_i.get())) {
-            crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }

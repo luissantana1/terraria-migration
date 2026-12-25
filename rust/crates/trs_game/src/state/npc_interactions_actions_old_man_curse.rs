@@ -22,7 +22,7 @@ pub fn interact<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) {
     if (g.main.net_mode.get() == 0i32) {
         npc::spawn_skeletron(g, g.main.my_player.get(), false);
     } else {
-        crate::sync::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     g.main.npc_chat_text.set(Str::new(""));
 }

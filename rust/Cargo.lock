@@ -526,6 +526,7 @@ dependencies = [
 name = "trs_game"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "terraria_rs",
  "trs_input",
  "trs_lang",

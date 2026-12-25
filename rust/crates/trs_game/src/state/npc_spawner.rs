@@ -12613,7 +12613,7 @@ pub fn spawn_faelings<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
                                 255i32,
                             );
                             if ((g.main.net_mode.get() == 2i32) && (num5 < g.main.max_np_cs.get())) {
-                                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num5, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num5, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                             }
                             break 'l2;
                         }
@@ -13199,7 +13199,7 @@ pub fn sync_newly_spawned_np_cs<'a>(g: &'a Gen) {
         while (i < g.main.max_np_cs.get()) {
             let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
             if (n_pc.active.get() && n_pc.spawn_needs_syncing.get()) {
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             i += 1;
         }

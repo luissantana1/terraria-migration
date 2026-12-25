@@ -1,7 +1,7 @@
-//! What the player types: vanilla's chat commands (Terraria/Chat/ChatCommandProcessor.cs, Commands/), in single player, and the lines of the chat.
+//! What the player types: vanilla's chat commands (Terraria/Chat/ChatCommandProcessor.cs, Commands/), and the lines of the chat.
 
-use crate::given::text;
-use crate::state::{emote_bubble, world_ui_anchor};
+use crate::given::{format, text};
+use crate::state::{emote_bubble, net_message, world_ui_anchor};
 use crate::{entity::Entity, game::Game, sync};
 use trs_worldgen::rt::{Arr, Str};
 use trs_worldgen::vals::Color;
@@ -47,46 +47,33 @@ fn alias(g: &Game, line: &str) -> Option<i32> {
 }
 
 fn emote(g: &Game, id: i32) {
-    let p = g.main.player.get().at(g.main.my_player.get() as usize).get();
-    if p.dead.get() {
-        return;
+    let me = g.main.my_player.get();
+    let p = g.main.player.get().at(me as usize).get();
+    if g.main.net_mode.get() != 0 {
+        return net_message::send_data(g, 120, -1, -1, Str::default(), me, id as f32, 0.0, 0.0, 0, 0, 0);
     }
     emote_bubble::new_bubble(g, id, world_ui_anchor::new_entity(g, Entity::Player(p.clone())), 360);
     emote_bubble::check_for_np_cs_to_react_to_emote_bubble(g, id, p);
 }
 
-/// A line of the player (`Main.DoUpdate_HandleChat`).
+/// A line of the player (`Main.DoUpdate_HandleChat`, `ChatCommandProcessor.CreateOutgoingMessage`): emotes are his own computer's, the rest is the server's.
 pub fn say(g: &Game, line: &str) {
     if line.is_empty() {
         return;
     }
     let me = g.main.my_player.get();
-    let p = g.main.player.get().at(me as usize).get();
-    let tell = |text: Str, c: Color| sync::broadcast_chat_message(g, text, c, -1);
-    let (server, death) = (g.chat_colors.server_message.get(), g.chat_colors.death.get());
-    let (orange, name) = (Color::new_i32_i32_i32(200, 100, 0), p.name.get());
-    let deaths = |many: &str, one: &str, n: i32| text(g, &Str::new(if n == 1 { one } else { many }), &[("0", name.clone()), ("1", Str::new(&n.to_string()))]);
-    let Some((command, rest)) = find(g, line) else {
-        if let Some(id) = alias(g, line) {
-            return emote(g, id);
-        }
-        // `Player.ChatColor`.
-        let color = match p.difficulty.get() {
-            1 => g.main.mc_color.get(),
-            2 => g.main.hc_color.get(),
-            _ => Color::white(),
-        };
-        return sync::display_message(g, Str::new(line), color, me as u8);
+    let dead = g.main.player.get().at(me as usize).get().dead.get();
+    let (command, rest) = match find(g, line) {
+        Some(c) => c,
+        None => match alias(g, line) {
+            Some(_) if dead => return,
+            Some(id) => return emote(g, id),
+            None => ("Say", line.to_string()),
+        },
     };
     match command {
-        "Party" => tell(text(g, &Str::new("LegacyMultiplayer.10"), &[]), server),
-        "Roll" => {
-            let n = g.rand().next_i32_i32(1, 101);
-            tell(Str::new(&format!("*{} {} {n}", name.0.as_deref().unwrap_or(""), word(g, "LegacyMultiplayer.9"))), g.chat_colors.server_message.get());
-        }
-        "Emote" if !rest.is_empty() => tell(Str::new(&format!("*{} {rest}", name.0.as_deref().unwrap_or(""))), orange),
-        "Playing" => tell(name.clone(), server),
-        "RPS" if !p.dead.get() => emote(g, g.rand().next_from_list(&Arr::from_vec(vec![37, 38, 36]))),
+        "RPS" | "Emoji" if dead => {}
+        "RPS" => emote(g, g.rand().next_from_list(&Arr::from_vec(vec![37, 38, 36]))),
         "Emoji" => {
             let all = emotes(g);
             let id = match rest.trim().parse::<i32>() {
@@ -95,13 +82,67 @@ pub fn say(g: &Game, line: &str) {
             };
             id.into_iter().for_each(|id| emote(g, id));
         }
-        "Help" => {
-            let lines: Vec<String> = COMMANDS.iter().map(|c| format!("ChatCommandDescription.{c}")).filter(|k| known(g, k)).map(|k| word(g, &k)).collect();
-            tell(Str::new(&(lines.join("\n") + "\n")), server);
+        _ if g.main.net_mode.get() == 1 => crate::net::send_line_from_client(g, command, &rest),
+        _ => incoming(g, me, command, &rest),
+    }
+}
+
+/// `ChatCommandProcessor.ProcessIncomingMessage`: a line of a player at the server, or of the only player.
+pub fn incoming(g: &Game, who: i32, command: &str, rest: &str) {
+    let players = g.main.player.get();
+    let p = players.at(who as usize).get();
+    let all = || (0..255).map(|i| (i as i32, players.at(i).get())).filter(|(_, p)| p.active.get());
+    let tell = |text: Str, c: Color| sync::broadcast_chat_message(g, text, c, -1);
+    let answer = |text: Str, c: Color| sync::send_chat_message_to_client(g, text, c, who);
+    let (server, death) = (g.chat_colors.server_message.get(), g.chat_colors.death.get());
+    let (orange, name) = (Color::new_i32_i32_i32(200, 100, 0), p.name.get());
+    let deaths = |many: &str, one: &str, name: Str, n: i32| tell(text(g, &Str::new(if n == 1 { one } else { many }), &[("", name), ("", Str::new(&n.to_string()))]), death);
+    match command {
+        "Party" => {
+            let team = p.team.get();
+            if team == 0 || g.main.net_mode.get() == 0 {
+                answer(text(g, &Str::new("LegacyMultiplayer.10"), &[]), server);
+            } else if !rest.is_empty() {
+                let c = g.main.team_color.get().at(team as usize).get();
+                (0..255).filter(|i| players.at(*i as usize).get().team.get() == team).for_each(|i| sync::send_chat_message_to_client_as(g, who as u8, Str::new(rest), c, i));
+            }
         }
-        "Death" | "AllDeath" => tell(deaths("LegacyMultiplayer.23", "LegacyMultiplayer.25", p.number_of_deaths_pve.get()), death),
-        "PVPDeath" | "AllPVPDeath" => tell(deaths("LegacyMultiplayer.24", "LegacyMultiplayer.26", p.number_of_deaths_pvp.get()), death),
-        _ => {}
+        "Roll" => {
+            let n = g.rand().next_i32_i32(1, 101);
+            tell(format(g, &Str::new("*{0} {1} {2}"), &[("", name), ("", text(g, &Str::new("LegacyMultiplayer.9"), &[])), ("", Str::new(&n.to_string()))]), server);
+        }
+        "Emote" => {
+            if !rest.is_empty() {
+                tell(Str::new(&format!("*{} {rest}", name.0.as_deref().unwrap_or(""))), orange);
+            }
+        }
+        "Playing" => answer(Str::new(&all().map(|(_, p)| p.name.get().0.as_deref().unwrap_or("").to_string()).collect::<Vec<_>>().join(", ")), server),
+        "RPS" | "Emoji" => {}
+        "Help" => {
+            let keys: Vec<Str> = COMMANDS.iter().map(|c| format!("ChatCommandDescription.{c}")).filter(|k| known(g, k)).map(|k| text(g, &Str::new(&k), &[])).collect();
+            let pattern: String = (0..keys.len()).map(|i| format!("{{{i}}}\n")).collect();
+            answer(format(g, &Str::new(&pattern), &keys.into_iter().map(|k| ("", k)).collect::<Vec<_>>()), server);
+        }
+        "Death" => deaths("LegacyMultiplayer.23", "LegacyMultiplayer.25", name, p.number_of_deaths_pve.get()),
+        "PVPDeath" => deaths("LegacyMultiplayer.24", "LegacyMultiplayer.26", name, p.number_of_deaths_pvp.get()),
+        "AllDeath" | "AllPVPDeath" => {
+            let pvp = command == "AllPVPDeath";
+            let mut list: Vec<(Str, i32)> = all().map(|(_, p)| (p.name.get(), if pvp { p.number_of_deaths_pvp.get() } else { p.number_of_deaths_pve.get() })).collect();
+            list.sort_by_key(|l| -l.1);
+            let (many, one) = if pvp { ("LegacyMultiplayer.24", "LegacyMultiplayer.26") } else { ("LegacyMultiplayer.23", "LegacyMultiplayer.25") };
+            list.into_iter().for_each(|(name, n)| deaths(many, one, name, n));
+        }
+        // The report of the last boss fights is not in the port yet; nothing is answered, as before.
+        "BossDamage" => {}
+        _ => {
+            // `Player.ChatColor`.
+            let color = match p.difficulty.get() {
+                1 => g.main.mc_color.get(),
+                2 => g.main.hc_color.get(),
+                _ => Color::white(),
+            };
+            sync::broadcast_chat_message_as(g, who as u8, Str::new(rest), color, -1);
+        }
     }
 }
 

@@ -253,6 +253,17 @@ Terraria.Main.wallTarget	outside: Terraria.Graphics.WorldSceneLayerTarget	client
 Terraria.Main.waterTarget	outside: Terraria.Graphics.WorldSceneLayerTarget	client
 Terraria.MapRenderer.mapSectionTexture	outside: Microsoft.Xna.Framework.Graphics.RenderTarget2D	client
 Terraria.MapRenderer.mapTarget	outside: Microsoft.Xna.Framework.Graphics.RenderTarget2D[*,*]	client
+Terraria.MessageBuffer.History	the bytes on their way	done: crate::net packs and reads
+Terraria.MessageBuffer.OnTileChangeReceived	an event	done: its one listener is called (NetSource.cs)
+Terraria.MessageBuffer.checkBytes	the bytes on their way	done: crate::net packs and reads
+Terraria.MessageBuffer.messageLength	the bytes on their way	done: crate::net packs and reads
+Terraria.MessageBuffer.readBuffer	the bytes on their way	done: crate::net packs and reads
+Terraria.MessageBuffer.readerStream	the bytes on their way	done: crate::net packs and reads
+Terraria.MessageBuffer.totalData	the bytes on their way	done: crate::net packs and reads
+Terraria.MessageBuffer.writeBuffer	the bytes on their way	done: crate::net packs and reads
+Terraria.MessageBuffer.writeLocked	the bytes on their way	done: crate::net packs and reads
+Terraria.MessageBuffer.writer	the bytes on their way	done: crate::net packs and reads
+Terraria.MessageBuffer.writerStream	the bytes on their way	done: crate::net packs and reads
 Terraria.Mount+MountData.backTexture	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
 Terraria.Mount+MountData.backTextureExtra	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
 Terraria.Mount+MountData.backTextureExtraGlow	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
@@ -267,7 +278,6 @@ Terraria.Netplay.TcpListener	outside: Terraria.Net.Sockets.ISocket	13-4
 Terraria.Netplay._serverIP	the type System.Net.IPAddress	13-4
 Terraria.Netplay._serverThread	outside: System.Threading.Thread	13-4
 Terraria.Netplay.broadcastThread	outside: System.Threading.Thread	13-4
-Terraria.Netplay.fullBuffer	outside: Terraria.MessageBuffer	13-2
 Terraria.Player+Hooks.OnEnterWorld	an event	15b-5
 Terraria.Player+OverheadMessage.snippets	outside: Terraria.UI.Chat.TextSnippet[]	client
 Terraria.Player.IOLock	outside: object	never: a lock between threads

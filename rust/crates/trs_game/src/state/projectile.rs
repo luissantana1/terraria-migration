@@ -1375,7 +1375,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 unsafe { unsafe { g.main.projectile.r() }.at((num31) as usize).get().ai.r() }
                     .at((1i32) as usize)
                     .set((unsafe { this.ai.r() }.at((1i32) as usize).get() + 1.0f32));
-                crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num31, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num31, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             } else if ((this.type_.get() == 494i32) && (g.main.my_player.get() == this.owner.get())) {
                 let mut num32: i32 = this.type_.get();
                 if (unsafe { this.ai.r() }.at((1i32) as usize).get() >= ((7i32 + g.rand().next_i32(2i32)) as f32)) {
@@ -1403,7 +1403,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                     0.0f32,
                     Default::default(),
                 );
-                crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), number, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), number, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             } else if (((this.type_.get() == 150i32) || (this.type_.get() == 151i32)) && (g.main.my_player.get() == this.owner.get())) {
                 let mut num35: i32 = this.type_.get();
                 if (this.type_.get() == 150i32) {
@@ -1434,7 +1434,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 unsafe { unsafe { g.main.projectile.r() }.at((num36) as usize).get().ai.r() }
                     .at((1i32) as usize)
                     .set((unsafe { this.ai.r() }.at((1i32) as usize).get() + 1.0f32));
-                crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num36, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), num36, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             return;
         }
@@ -4140,7 +4140,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             let mut num150: i32 = sign::read_sign(g, num148, num149, true);
             if (num150 >= 0i32) {
                 sign::text_sign(g, num150, this.misc_text.get());
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     47i32,
                     (-1i32),
@@ -4707,7 +4707,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             {
                 world_gen::kill_tile(g, num176, num177, false, false, false);
                 if (g.main.net_mode.get() == 1i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num176 as f32), (num177 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num176 as f32), (num177 as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
                 projectile::kill(g, this);
             }
@@ -4871,7 +4871,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
         if world_gen::place_tile(g, num189, num190, 127i32, false, false, this.owner.get(), 0i32) {
             if (g.main.net_mode.get() == 1i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 1i32, (num189 as f32), (num190 as f32), 127.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 1i32, (num189 as f32), (num190 as f32), 127.0f32, 0i32, 0i32, 0i32);
             }
             this.damage.set(0i32);
             unsafe { this.ai.r() }.at((0i32) as usize).set((-1.0f32));
@@ -7270,14 +7270,14 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 {
                     flag15 = false;
                     world_gen::kill_tile(g, num275, num276, false, false, false);
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num275 as f32), (num276 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num275 as f32), (num276 as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             if !tile::active(g, g.grid.at(num275, num276)) {
                 flag15 = false;
                 flag16 = true;
                 world_gen::place_tile(g, num275, num276, num274, false, false, (-1i32), 0i32);
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     17i32,
                     (-1i32),
@@ -9168,7 +9168,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                         .stat_life
                         .set(unsafe { g.main.player.r() }.at((num389) as usize).get().stat_life_max2.get());
                 }
-                crate::sync::send_data(g, 66i32, (-1i32), (-1i32), Default::default(), num389, (num395 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 66i32, (-1i32), (-1i32), Default::default(), num389, (num395 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             projectile::kill(g, this);
         }
@@ -29675,7 +29675,7 @@ pub fn ai_007_grappling_hooks<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         {
             world_gen::kill_tile(g, num6, num7, false, false, false);
             if (g.main.net_mode.get() != 0i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (num6 as f32), (num7 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (num6 as f32), (num7 as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     }
@@ -29943,7 +29943,7 @@ pub fn ai_007_grappling_hooks<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                                         projectile::entity_get_center(g, this),
                                     );
                                 }
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     13i32,
                                     (-1i32),
@@ -31252,7 +31252,7 @@ pub fn ai_010<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                             {
                                 world_gen::kill_tile(g, i, j, false, false, false);
                                 if (g.main.net_mode.get() != 0i32) {
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         17i32,
                                         (-1i32),
@@ -31270,7 +31270,7 @@ pub fn ai_010<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                             } else if (tile::top_slope(g, tile) && !unsafe { g.tile_id_sets.platforms.r() }.at((tile.type_.get() as i32) as usize).get()) {
                                 world_gen::slope_tile(g, i, j, 0i32, false, true);
                                 if (g.main.net_mode.get() != 0i32) {
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         17i32,
                                         (-1i32),
@@ -58322,7 +58322,7 @@ pub fn ai_150_golf_club_helper<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                             golf_helper::calculate_shot_strength_projectile_entity(g, this.clone(), Entity::from(projectile2.clone()));
                         let mut vector: Vector2 = Vector2::op_multiply_vector2_f32(Vector2::normalize_vector2(shot_vector), shot_strength.absolute_strength);
                         golf_helper::hit_golf_ball(g, Entity::from(projectile2.clone()), vector, shot_strength.rough_land_resistance);
-                        crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), j, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), j, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 j += 1;
@@ -58991,7 +58991,7 @@ pub fn ai_155_mystic_snake_coil<'a>(g: &'a Gen, this: &Ref<projectile::Object>) 
                         {
                             num8 += 1;
                             if (g.main.net_mode.get() == 1i32) {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     17i32,
                                     (-1i32),
@@ -59110,7 +59110,7 @@ pub fn ai_155_remove_rope<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut st
             if (tile::active(g, tile) && ((tile.type_.get() as i32) == 504i32)) {
                 world_gen::kill_tile(g, x, num, false, false, false);
                 if (g.main.net_mode.get() != 0i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (num as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (num as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             num -= 1;
@@ -69323,7 +69323,7 @@ pub fn apply_harpy_charm<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut npc
     if (this.time_left.get() > 300i32) {
         this.time_left.set(300i32);
     }
-    crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     let mut particle_orchestra_type: u8 = Default::default();
     if flag2 {
         particle_orchestra_type = 78u8;
@@ -72128,7 +72128,7 @@ pub fn cut_tiles_at<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut box_posi
                         if (flag && world_gen::can_cut_tile(g, i, j, 2i32)) {
                             world_gen::kill_tile(g, i, j, false, false, false);
                             if (g.main.net_mode.get() != 0i32) {
-                                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                             }
                         }
                     }
@@ -75063,21 +75063,18 @@ pub fn damage_pvp<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut proj_recta
                     );
                 }
                 if (g.main.net_mode.get() != 0i32) {
-                    {
-                        let n2_: i32 = i;
-                        let n3_: i32 = num;
-                        let n4_: i32 = this.direction.get();
-                        let n5_: bool = flag2;
-                        let n6_: bool = true;
-                        let n7_: i32 = g.immunity_cooldown_id.general.get();
-                        let n8_: i32 = (-1i32);
-                        let n9_: i32 = (-1i32);
-                        crate::given::note(
-                            g,
-                            "NetMessage.SendPlayerHurt",
-                            &[n2_ as f64, n3_ as f64, n4_ as f64, n5_ as u8 as f64, n6_ as u8 as f64, n7_ as f64, n8_ as f64, n9_ as f64],
-                        );
-                    };
+                    net_message::send_player_hurt(
+                        g,
+                        i,
+                        player_death_reason.clone(),
+                        num,
+                        this.direction.get(),
+                        flag2,
+                        true,
+                        g.immunity_cooldown_id.general.get(),
+                        (-1i32),
+                        (-1i32),
+                    );
                 }
                 unsafe { this.player_immune.r() }.at((i) as usize).set(40i32);
                 if (this.penetrate.get() > 0i32) {
@@ -75138,7 +75135,7 @@ pub fn damage_try_using_powders<'a>(g: &'a Gen, this: &Ref<projectile::Object>, 
                         let mut vector: Vector2 = Vector2::op_subtraction(npc::entity_get_center(g, &n_pc), Vector2::new_f32(20.0f32));
                         utils::poof_of_smoke(g, vector);
                         if (g.main.net_mode.get() == 2i32) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 106i32,
                                 (-1i32),
@@ -75156,7 +75153,7 @@ pub fn damage_try_using_powders<'a>(g: &'a Gen, this: &Ref<projectile::Object>, 
                         if !g.npc.unlocked_slime_yellow_spawn.get() {
                             g.npc.unlocked_slime_yellow_spawn.set(true);
                             if (g.main.net_mode.get() == 2i32) {
-                                crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                             }
                         }
                     }
@@ -76086,7 +76083,7 @@ pub fn explode_cracked_tiles<'a>(
                     {
                         world_gen::kill_tile(g, i, j, false, false, false);
                         if (!tile::active(g, g.grid.at(i, j)) && (g.main.net_mode.get() != 0i32)) {
-                            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+                            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
                     j += 1;
@@ -76131,7 +76128,7 @@ pub fn explode_tiles<'a>(
                             if flag {
                                 world_gen::kill_tile(g, i, j, false, false, false);
                                 if (!tile::active(g, g.grid.at(i, j)) && (g.main.net_mode.get() != 0i32)) {
-                                    crate::sync::send_data(
+                                    net_message::send_data(
                                         g,
                                         17i32,
                                         (-1i32),
@@ -76161,7 +76158,7 @@ pub fn explode_tiles<'a>(
                                         if ((!tile2.is_null() && ((tile2.wall.get() as i32) != 0i32)) && ((tile2.wall.get() as i32) != 350i32)) {
                                             world_gen::kill_wall(g, k, l, false);
                                             if (((tile2.wall.get() as i32) == 0i32) && (g.main.net_mode.get() != 0i32)) {
-                                                crate::sync::send_data(
+                                                net_message::send_data(
                                                     g,
                                                     17i32,
                                                     (-1i32),
@@ -78811,7 +78808,7 @@ pub fn handle_movement<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut wet_v
                                 {
                                     world_gen::kill_tile(g, i, j, false, false, false);
                                     if (g.main.net_mode.get() != 0i32) {
-                                        crate::sync::send_data(
+                                        net_message::send_data(
                                             g,
                                             17i32,
                                             (-1i32),
@@ -78870,7 +78867,7 @@ pub fn handle_movement<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut wet_v
                                 {
                                     world_gen::kill_tile(g, k, l, false, false, false);
                                     if (g.main.net_mode.get() != 0i32) {
-                                        crate::sync::send_data(
+                                        net_message::send_data(
                                             g,
                                             17i32,
                                             (-1i32),
@@ -85207,7 +85204,7 @@ pub fn kill<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             );
             let mut pe: Point = utils::to_tile_coordinates_vector2(g, projectile::entity_get_center(g, this));
             if (g.main.net_mode.get() == 1i32) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     109i32,
                     (-1i32),
@@ -87737,7 +87734,7 @@ pub fn kill<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             _ => {}
         }
         unsafe { g.main.npc.r() }.at((i32_f64((unsafe { this.ai.r() }.at((0i32) as usize).get() as f64))) as usize).get().net_update.set(true);
-        crate::sync::send_data(g, 101i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 101i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if ((((this.type_.get() == 567i32) || (this.type_.get() == 568i32)) && (this.owner.get() == g.main.my_player.get()))
         && (unsafe { this.ai.r() }.at((1i32) as usize).get() == 0.0f32))
@@ -90106,7 +90103,7 @@ pub fn kill<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                 }
                 _ => {}
             }
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else if (this.type_.get() == 836i32) {
         {
@@ -90491,7 +90488,7 @@ pub fn kill<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
     } else if ((this.type_.get() == 1037i32) || (this.type_.get() == 1049i32)) {
         if ((this.owner.get() == g.main.my_player.get()) && (g.main.net_mode.get() != 0i32)) {
-            crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         crate::effects::sound_at(g, &g.sound_id.item89.get(), this.position.get(), 0.0f32, 1.0f32);
         {
@@ -92900,7 +92897,7 @@ pub fn kill<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             || (this.type_.get() == 1057i32))
         {
             if ((this.owner.get() == g.main.my_player.get()) && (g.main.net_mode.get() != 0i32)) {
-                crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             let mut num623: i16 = 1i16;
             num623 = (match this.type_.get() {
@@ -99328,7 +99325,7 @@ pub fn kill<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
         }
     }
     if ((this.owner.get() == g.main.my_player.get()) && (g.main.net_mode.get() != 0i32)) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             29i32,
             (-1i32),
@@ -101923,7 +101920,7 @@ pub fn kill_bombs_do_usual_kill_code<'a>(g: &'a Gen, this: &Ref<projectile::Obje
             world_gen::place_tile(g, plant_point.x, plant_point.y, 20i32, true, false, this.owner.get(), 0i32);
             let mut tile: TileRef<'a> = g.grid.at(plant_point.x, plant_point.y);
             if ((tile::active(g, tile) && ((tile.type_.get() as i32) == 20i32)) && (g.main.net_mode.get() != 0i32)) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     17i32,
                     (-1i32),
@@ -102129,7 +102126,7 @@ pub fn kill_explode_tiles<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             {
                 world_gen::kill_tile(g, num13, num14, false, false, false);
                 if (g.main.net_mode.get() != 0i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (num13 as f32), (num14 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (num13 as f32), (num14 as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         } else if (this.ai_style.get() == 10i32) {
@@ -102268,7 +102265,7 @@ pub fn kill_explode_tiles<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                     if (tile::half_brick(g, g.grid.at(num15, (num16 + 1i32))) || ((tile::slope(g, g.grid.at(num15, (num16 + 1i32))) as i32) != 0i32)) {
                         world_gen::slope_tile(g, num15, (num16 + 1i32), 0i32, false, true);
                         if (g.main.net_mode.get() != 0i32) {
-                            crate::sync::send_data(
+                            net_message::send_data(
                                 g,
                                 17i32,
                                 (-1i32),
@@ -102285,7 +102282,7 @@ pub fn kill_explode_tiles<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
                         }
                     }
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             17i32,
                             (-1i32),
@@ -102565,7 +102562,7 @@ pub fn kill_spider_boulder_spawn_spider<'a>(g: &'a Gen, this: &Ref<projectile::O
         });
         if (num3 >= 0i32) {
             unsafe { g.main.npc.r() }.at((num3) as usize).get().net_update.set(true);
-            crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num3, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num3, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -103288,7 +103285,7 @@ pub fn new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f3
             a6_.f()(g, projectile.clone());
         }
     };
-    crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), projectile.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), projectile.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     if (owner == g.main.my_player.get()) {
         player::try_update_channel(g, &unsafe { g.main.player.r() }.at((owner) as usize).get(), projectile.clone());
     }
@@ -104424,7 +104421,7 @@ pub fn recheck_sections_for_skipped_updates<'a>(g: &'a Gen, this: &Ref<projectil
                     projectile::get_net_section_coordinates(g, this),
                 ))
             {
-                crate::sync::send_data(g, 27i32, i, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 27i32, i, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             i += 1;
         }
@@ -113129,7 +113126,7 @@ pub fn shimmer<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
             }
             if (g.main.net_mode.get() != 1i32) {
                 g.npc.unlocked_slime_rainbow_spawn.set(true);
-                crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 let mut num5: i32 = npc::new_npc(
                     g,
                     projectile::get_npc_source_from_this(g, this),
@@ -115227,7 +115224,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut i: i32) {
                 }
             }
             this.active.set(false);
-            crate::sync::send_data(
+            net_message::try_send_data(
                 g,
                 29i32,
                 (-1i32),
@@ -116196,7 +116193,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut i: i32) {
         if this.net_update.get() {
             if (this.net_spam.get() < 60i32) {
                 this.net_spam.set((this.net_spam.get() + 5i32));
-                crate::sync::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 27i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 this.net_update2.set(false);
             } else {
                 this.net_update2.set(true);
@@ -116365,7 +116362,7 @@ pub fn use_gas_trap_in_chest<'a>(
                     flag = true;
                     item.stack.set(item.stack.get() + 1);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), chest_index, (i as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), chest_index, (i as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                     break 'l1;
                 }
@@ -116387,13 +116384,13 @@ pub fn use_gas_trap_in_chest<'a>(
         }
     }
     if (g.main.net_mode.get() != 0i32) {
-        crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), chest_index, (gas_trap_index as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), chest_index, (gas_trap_index as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (!flag && (num > (-1i32))) {
         flag = true;
         crate::given::item_set_defaults(g, &unsafe { the_chest.item.r() }.at((num) as usize).get(), 5356i32, Default::default());
         if (g.main.net_mode.get() != 0i32) {
-            crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), chest_index, (num as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), chest_index, (num as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if !flag {

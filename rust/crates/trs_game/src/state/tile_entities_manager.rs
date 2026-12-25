@@ -54,6 +54,14 @@ pub fn invalid_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Objec
     return true;
 }
 
+/// `DataStructures.TileEntitiesManager.NetPlaceEntity` (TileEntitiesManager.cs:57).
+#[inline]
+pub fn net_place_entity<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>, mut id: i32, mut x: i32, mut y: i32) {
+    if (!tile_entities_manager::invalid_entity_id(g, this, id) && tile_entity::v_is_tile_valid_for_entity(g, &this.types.get().get(&id), x, y)) {
+        tile_entity::v_net_place_entity_attempt(g, &this.types.get().get(&id), x, y);
+    }
+}
+
 /// `DataStructures.TileEntitiesManager.Register` (TileEntitiesManager.cs:41).
 #[inline]
 pub fn register<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>, mut entity: Ref<tile_entity::Object>) {

@@ -105,7 +105,7 @@ pub fn randomize_tree_style<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, 
     }
     if (num != unsafe { this.variations.r() }.at((area_id) as usize).get()) {
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         } else {
             tree_tops_info::do_tree_fx(g, this, area_id);
         }
@@ -161,6 +161,34 @@ pub fn save<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut writer: Stre
         let mut i: i32 = 0i32;
         while (i < unsafe { this.variations.r() }.len()) {
             writer.write_i32(unsafe { this.variations.r() }.at((i) as usize).get());
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.TreeTopsInfo.SyncReceive` (TreeTopsInfo.cs:73).
+#[inline]
+pub fn sync_receive<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut reader: Stream) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.variations.r() }.len()) {
+            let mut num: i32 = unsafe { this.variations.r() }.at((i) as usize).get();
+            this.variations.get().at((i) as usize).set((reader.read_byte() as i32));
+            if (unsafe { this.variations.r() }.at((i) as usize).get() != num) {
+                tree_tops_info::do_tree_fx(g, this, i);
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.TreeTopsInfo.SyncSend` (TreeTopsInfo.cs:65).
+#[inline]
+pub fn sync_send<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut writer: Stream) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.variations.r() }.len()) {
+            writer.write_u8((unsafe { this.variations.r() }.at((i) as usize).get() as u8));
             i += 1;
         }
     }

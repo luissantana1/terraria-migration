@@ -54,7 +54,7 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// `RemoteClient.CheckSection` (RemoteClient.cs:126).
+/// `RemoteClient.CheckSection` (RemoteClient.cs:122).
 #[inline]
 pub fn check_section<'a>(g: &'a Gen, mut player_index: i32, mut position: Vector2, mut fluff: i32) {
     let mut remote_client: Ref<remote_client::Object> = unsafe { g.netplay.clients.r() }.at((player_index) as usize).get();
@@ -80,7 +80,7 @@ pub fn check_section<'a>(g: &'a Gen, mut player_index: i32, mut position: Vector
     }
 }
 
-/// `RemoteClient.CheckSection_ForClient` (RemoteClient.cs:152).
+/// `RemoteClient.CheckSection_ForClient` (RemoteClient.cs:148).
 pub fn check_section_for_client<'a>(g: &'a Gen, mut client: Ref<remote_client::Object>, mut position: Vector2, mut fluff: i32) {
     active_sections::check_section(g, position, fluff);
     let mut section_x: i32 = (i32_f64(((position.x / 16.0f32) as f64)) / 200i32);
@@ -112,14 +112,14 @@ pub fn check_section_for_client<'a>(g: &'a Gen, mut client: Ref<remote_client::O
         return;
     }
     let mut number: i32 = num;
-    crate::sync::send_data(g, 9i32, client.id.get(), (-1i32), crate::given::lang(g, "inter", 44i32), number, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 9i32, client.id.get(), (-1i32), crate::given::lang(g, "inter", 44i32), number, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     {
         let mut k: i32 = (section_x - fluff);
         while (k < ((section_x + fluff) + 1i32)) {
             {
                 let mut l: i32 = (section_y - fluff);
                 while (l < ((section_y + fluff) + 1i32)) {
-                    crate::sync::send_section(g, client.id.get(), k, l);
+                    net_message::send_section(g, client.id.get(), k, l);
                     l += 1;
                 }
             }
@@ -128,7 +128,13 @@ pub fn check_section_for_client<'a>(g: &'a Gen, mut client: Ref<remote_client::O
     }
 }
 
-/// `RemoteClient.IsSectionActive` (RemoteClient.cs:221).
+/// `RemoteClient.IsConnected` (RemoteClient.cs:61).
+#[inline]
+pub fn is_connected<'a>(g: &'a Gen, this: &Ref<remote_client::Object>) -> bool {
+    return crate::net::is_connected(g, this.id.get());
+}
+
+/// `RemoteClient.IsSectionActive` (RemoteClient.cs:217).
 #[inline]
 pub fn is_section_active<'a>(g: &'a Gen, this: &Ref<remote_client::Object>, mut section_coords: Point) -> bool {
     section_coords = active_sections::clamp_section_coords(g, section_coords);
@@ -137,7 +143,35 @@ pub fn is_section_active<'a>(g: &'a Gen, this: &Ref<remote_client::Object>, mut 
         >= main::get_game_update_count2(g));
 }
 
-/// `RemoteClient.SpamUpdate` (RemoteClient.cs:70).
+/// `RemoteClient.SectionRange` (RemoteClient.cs:188).
+pub fn section_range<'a>(g: &'a Gen, this: &Ref<remote_client::Object>, mut size: i32, mut first_x: i32, mut first_y: i32) -> bool {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 4i32) {
+            let mut num: i32 = first_x;
+            let mut num2: i32 = first_y;
+            if (i == 1i32) {
+                num = (num + size);
+            }
+            if (i == 2i32) {
+                num2 = (num2 + size);
+            }
+            if (i == 3i32) {
+                num = (num + size);
+                num2 = (num2 + size);
+            }
+            let mut section_x: i32 = (num / 200i32);
+            let mut section_y: i32 = (num2 / 150i32);
+            if unsafe { this.tile_sections.r() }.at((section_x) as i32, (section_y) as i32).get() {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `RemoteClient.SpamUpdate` (RemoteClient.cs:66).
 pub fn spam_update<'a>(g: &'a Gen, this: &Ref<remote_client::Object>) {
     if !g.netplay.spam_check.get() {
         this.spam_projectile.set(0.0f32);
@@ -147,16 +181,16 @@ pub fn spam_update<'a>(g: &'a Gen, this: &Ref<remote_client::Object>) {
         return;
     }
     if (this.spam_projectile.get() > this.spam_projectile_max.get()) {
-        crate::sync::boot_player(g, this.id.get(), crate::given::text(g, &Str::new("Net.CheatingProjectileSpam"), &[]));
+        net_message::boot_player(g, this.id.get(), crate::given::text(g, &Str::new("Net.CheatingProjectileSpam"), &[]));
     }
     if (this.spam_add_block.get() > this.spam_add_block_max.get()) {
-        crate::sync::boot_player(g, this.id.get(), crate::given::text(g, &Str::new("Net.CheatingTileSpam"), &[]));
+        net_message::boot_player(g, this.id.get(), crate::given::text(g, &Str::new("Net.CheatingTileSpam"), &[]));
     }
     if (this.spam_delete_block.get() > this.spam_delete_block_max.get()) {
-        crate::sync::boot_player(g, this.id.get(), crate::given::text(g, &Str::new("Net.CheatingTileRemovalSpam"), &[]));
+        net_message::boot_player(g, this.id.get(), crate::given::text(g, &Str::new("Net.CheatingTileRemovalSpam"), &[]));
     }
     if (this.spam_water.get() > this.spam_water_max.get()) {
-        crate::sync::boot_player(g, this.id.get(), crate::given::text(g, &Str::new("Net.CheatingLiquidSpam"), &[]));
+        net_message::boot_player(g, this.id.get(), crate::given::text(g, &Str::new("Net.CheatingLiquidSpam"), &[]));
     }
     this.spam_projectile.set((this.spam_projectile.get() - 0.4f32));
     if (this.spam_projectile.get() < 0.0f32) {

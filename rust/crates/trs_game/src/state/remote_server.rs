@@ -29,3 +29,12 @@ impl trs_worldgen::check::Fields for Object {
         f("TimeOutTimer", &self.time_out_timer);
     }
 }
+
+/// `RemoteServer.IsConnected` (RemoteServer.cs:42).
+#[inline]
+pub fn is_connected<'a>(g: &'a Gen, this: &Ref<remote_server::Object>) -> bool {
+    if !this.pending_termination.get() {
+        return crate::net::is_connected(g, 256i32);
+    }
+    return false;
+}

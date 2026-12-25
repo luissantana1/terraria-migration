@@ -135,9 +135,9 @@ pub fn create_death_message<'a>(
     if (plr_item_type >= 0i32) {
         network_text4 = crate::given::item_name(g, plr_item_type);
     }
-    let mut flag: bool = !network_text.same(&Str::new(""));
+    let mut flag: bool = (proj >= 0i32);
     let mut flag2: bool = ((plr >= 0i32) && (plr < 255i32));
-    let mut flag3: bool = !network_text2.same(&Str::new(""));
+    let mut flag3: bool = (npc >= 0i32);
     let mut result: Str = Str::new("");
     let mut empty: Str = Str::new("");
     empty = crate::given::random_from(g, Str::new("DeathTextGeneric"), &[("", dead_player_name.clone()), ("", g.main.world_name.get())]);

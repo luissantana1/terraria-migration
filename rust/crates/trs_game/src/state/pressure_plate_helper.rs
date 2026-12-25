@@ -89,7 +89,7 @@ pub fn poke_location<'a>(g: &'a Gen, mut location: Point) {
     if (g.main.net_mode.get() != 1i32) {
         g.wiring.block_player_teleportation_for_one_iteration.set(true);
         wiring::hit_switch(g, location.x, location.y);
-        crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), location.x, (location.y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), location.x, (location.y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

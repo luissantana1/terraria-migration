@@ -120,7 +120,7 @@ pub fn add_water<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     if flag {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -590,7 +590,7 @@ pub fn liquid_check<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut this_liquid_type
         if ((this_liquid_type != 0i32) && unsafe { g.main.tile_cut.r() }.at((tile4.type_.get() as i32) as usize).get()) {
             world_gen::kill_tile(g, x, (y + 1i32), false, false, false);
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), ((y + 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), ((y + 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         if !((!tile::active(g, tile4) || unsafe { g.main.tile_obsidian_kill.r() }.at((tile4.type_.get() as i32) as usize).get()) | flag) {

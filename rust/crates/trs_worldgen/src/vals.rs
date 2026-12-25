@@ -354,6 +354,10 @@ pub mod math {
         a.min(b)
     }
     #[inline(always)]
+    pub fn max_u16(a: u16, b: u16) -> u16 {
+        a.max(b)
+    }
+    #[inline(always)]
     pub fn min_i32(a: i32, b: i32) -> i32 {
         a.min(b)
     }

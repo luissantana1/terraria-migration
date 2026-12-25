@@ -25,6 +25,27 @@ pub fn reset<'a>(g: &'a Gen) {
     g.credits_roll_event.credits_roll_remaining_time.set(0i32);
 }
 
+/// `GameContent.Events.CreditsRollEvent.SendCreditsRollRemainingTimeToPlayer` (CreditsRollEvent.cs:27).
+#[inline]
+pub fn send_credits_roll_remaining_time_to_player<'a>(g: &'a Gen, mut player_index: i32) {
+    if ((g.credits_roll_event.credits_roll_remaining_time.get() != 0i32) && (g.main.net_mode.get() == 2i32)) {
+        net_message::send_data(
+            g,
+            140i32,
+            player_index,
+            (-1i32),
+            Default::default(),
+            0i32,
+            (g.credits_roll_event.credits_roll_remaining_time.get() as f32),
+            0.0f32,
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+}
+
 /// `GameContent.Events.CreditsRollEvent.SetRemainingTimeDirect` (CreditsRollEvent.cs:45).
 #[inline]
 pub fn set_remaining_time_direct<'a>(g: &'a Gen, mut time: i32) {
@@ -39,7 +60,7 @@ pub fn try_starting_credits_roll<'a>(g: &'a Gen) {
         g.credits_roll_event.credits_roll_remaining_time.set(crate::given::CREDITS_TIME);
     }
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             140i32,
             (-1i32),

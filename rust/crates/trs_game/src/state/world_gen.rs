@@ -527,7 +527,7 @@ pub fn attempt_fossil_shattering<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut til
                     {
                         world_gen::kill_tile(g, k, l, false, false, true);
                         if (g.main.net_mode.get() == 2i32) {
-                            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (k as f32), (l as f32), 0.0f32, 0i32, 0i32, 0i32);
+                            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (k as f32), (l as f32), 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
                     l += 1;
@@ -10656,7 +10656,7 @@ pub fn check_bamboo<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     if (!tile::active(g, tile) || (((tile.type_.get() as i32) != 60i32) && ((tile.type_.get() as i32) != 571i32))) {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         world_gen::square_tile_frame(g, x, y, true);
         return;
@@ -11454,7 +11454,7 @@ pub fn check_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
                 if ((!g.grid.at(x, i).is_null() && tile::active(g, g.grid.at(x, i))) && ((g.grid.at(x, i).type_.get() as i32) == 519i32)) {
                     world_gen::kill_tile(g, x, i, false, false, false);
                     if (g.main.net_mode.get() == 2i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (i as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (i as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                     world_gen::square_tile_frame(g, x, i, true);
                 }
@@ -12446,7 +12446,7 @@ pub fn check_lily_pad<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     if ((tile::liquid_type(g, g.grid.at(x, y)) as i32) != 0i32) {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         return;
     }
@@ -12517,14 +12517,14 @@ pub fn check_lily_pad<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             {
                 world_gen::kill_tile(g, x, y, false, false, false);
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
     } else {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -14027,7 +14027,7 @@ pub fn check_sea_oat<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     if !world_gen::sea_oat_water_check(g, x, y) {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         return false;
     }
@@ -15041,11 +15041,11 @@ pub fn check_super<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) {
                     .velocity
                     .set(Vector2::new_f32_f32(((unsafe { g.main.npc.r() }.at((num15) as usize).get().direction.get() as f32) * 1.5f32), (-5.0f32)));
                 unsafe { g.main.npc.r() }.at((num15) as usize).get().can_be_replaced_by_other_np_cs.set(true);
-                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num15, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num15, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 let mut num16: i32 = 20i32;
                 let mut num17: i32 = (-1i32);
                 npc::get_immune_time(g, &unsafe { g.main.npc.r() }.at((num15) as usize).get(), num17, num16);
-                crate::sync::send_data(g, 131i32, (-1i32), (-1i32), Default::default(), num15, 1.0f32, (num17 as f32), (num16 as f32), 0i32, 0i32, 0i32);
+                net_message::send_data(g, 131i32, (-1i32), (-1i32), Default::default(), num15, 1.0f32, (num17 as f32), (num16 as f32), 0i32, 0i32, 0i32);
                 num14 += 1;
             }
         }
@@ -15944,7 +15944,7 @@ pub fn check_underwater_plant<'a>(g: &'a Gen, mut type_: u16, mut x: i32, mut y:
     if !world_gen::can_underwater_plant_grow_here(g, type_, x, y, true) {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         world_gen::square_tile_frame(g, x, y, true);
         return;
@@ -17212,7 +17212,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 if (((type_ as i32) == 59i32)
@@ -17282,7 +17282,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -17334,7 +17334,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if (unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -17381,7 +17381,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if (unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -17454,7 +17454,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if ((tiles && unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get()) && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -17546,7 +17546,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if (((the_tile.type_.get() as i32) == 32i32) || ((g.grid.at(i2, j2).type_.get() as i32) == 352i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -17581,7 +17581,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     24u16 | 32u16 | 201u16 | 205u16 | 352u16 | 636u16 => {
                         world_gen::kill_tile(g, i2, j2, false, false, false);
                         if (g.main.net_mode.get() != 0i32) {
-                            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
                     _ => {}
@@ -17610,7 +17610,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     24u16 | 32u16 | 201u16 | 205u16 | 352u16 | 636u16 => {
                         world_gen::kill_tile(g, i2, j2, false, false, false);
                         if (g.main.net_mode.get() != 0i32) {
-                            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
                     _ => {}
@@ -17762,7 +17762,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (((type_ as i32) != 117i32) && !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get()) {
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 117i32);
@@ -17780,7 +17780,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 if !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get() {
@@ -17824,7 +17824,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if (unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (((type_ as i32) != 396i32) && !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get()) {
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 396i32);
@@ -17862,7 +17862,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if (unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (((type_ as i32) != 161i32) && !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get()) {
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 161i32);
@@ -17913,7 +17913,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (((type_ as i32) != 1i32) && !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get()) {
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 1i32);
@@ -17997,7 +17997,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
                     if (g.main.net_mode.get() != 0i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 if !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get() {
@@ -18061,7 +18061,7 @@ pub fn convert_tree_and_ground<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut new_f
     if (world_gen::is_tile_a_tree_branch(g, x, y, &mut offset_to_trunk) || world_gen::is_tile_a_tree_root(g, x, y, &mut offset_to_trunk)) {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         return;
     }
@@ -18334,7 +18334,7 @@ pub fn count_tiles_i32<'a>(g: &'a Gen, mut x: i32) {
             g.world_gen.t_blood.set(1u8);
         }
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 57i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 57i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         g.world_gen.total_evil2.set(0i32);
         g.world_gen.total_solid2.set(0i32);
@@ -18463,7 +18463,7 @@ pub fn dont_starve_try_watering_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
@@ -18750,11 +18750,7 @@ pub fn empty_liquid<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     tile::clear(g, tile, 16i32);
     world_gen::square_tile_frame(g, x, y, false);
     if (g.main.net_mode.get() != 0i32) {
-        {
-            let n1_: i32 = x;
-            let n2_: i32 = y;
-            crate::given::note(g, "NetMessage.sendWater", &[n1_ as f64, n2_ as f64]);
-        };
+        net_message::send_water(g, x, y);
     } else {
         liquid::add_water(g, x, y);
     }
@@ -23669,7 +23665,7 @@ pub fn get_rid_of_cultists<'a>(g: &'a Gen) {
             {
                 unsafe { g.main.npc.r() }.at((i) as usize).get().active.set(false);
                 if (g.main.net_mode.get() != 1i32) {
-                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             i += 1;
@@ -23776,6 +23772,43 @@ pub fn get_sandfall_proj_data<'a>(g: &'a Gen, mut type_: i32, proj_type: &mut i3
         _ => {
             (*proj_type) = 31i32;
         }
+    }
+}
+
+/// `WorldGen.GetSectionBounds` (WorldGen.cs:81892).
+#[inline]
+pub fn get_section_bounds<'a>(
+    g: &'a Gen,
+    mut section_start_x: i32,
+    mut section_start_y: i32,
+    mut section_end_x_inclusive: i32,
+    mut section_end_y_inclusive: i32,
+    tile_start_x: &mut i32,
+    tile_end_x: &mut i32,
+    tile_start_y: &mut i32,
+    tile_end_y: &mut i32,
+) {
+    (*tile_start_x) = (section_start_x * 200i32);
+    (*tile_end_x) = ((section_end_x_inclusive + 1i32) * 200i32);
+    (*tile_start_y) = (section_start_y * 150i32);
+    (*tile_end_y) = ((section_end_y_inclusive + 1i32) * 150i32);
+    if ((*tile_start_x) < 1i32) {
+        (*tile_start_x) = 1i32;
+    }
+    if ((*tile_start_y) < 1i32) {
+        (*tile_start_y) = 1i32;
+    }
+    if ((*tile_start_x) > (g.main.max_tiles_x.get() - 2i32)) {
+        (*tile_start_x) = (g.main.max_tiles_x.get() - 2i32);
+    }
+    if ((*tile_start_y) > (g.main.max_tiles_y.get() - 2i32)) {
+        (*tile_start_y) = (g.main.max_tiles_y.get() - 2i32);
+    }
+    if ((*tile_end_x) > (g.main.max_tiles_x.get() - 2i32)) {
+        (*tile_end_x) = (g.main.max_tiles_x.get() - 2i32);
+    }
+    if ((*tile_end_y) > (g.main.max_tiles_y.get() - 2i32)) {
+        (*tile_end_y) = (g.main.max_tiles_y.get() - 2i32);
     }
 }
 
@@ -24711,7 +24744,7 @@ pub fn grow_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
     {
         world_gen::kill_tile(g, x, (num - 1i32), false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), ((num - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), ((num - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if tile::active(g, g.grid.at(x, (num - 1i32))) {
@@ -24794,7 +24827,7 @@ pub fn grow_check_seaweed<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         if ((tile::active(g, g.grid.at(x, y)) && ((g.grid.at(x, y).type_.get() as i32) == 549i32)) && (g.rand().next_i32(2i32) == 0i32)) {
             world_gen::kill_tile(g, x, y, false, false, false);
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         }
     } else {
@@ -27238,7 +27271,7 @@ pub fn is_tree_type<'a>(g: &'a Gen, mut tree: i32) -> bool {
 #[inline]
 pub fn kick_out<'a>(g: &'a Gen, mut n: i32) {
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 60i32, (-1i32), (-1i32), Default::default(), n, 0.0f32, 0.0f32, 1.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 60i32, (-1i32), (-1i32), Default::default(), n, 0.0f32, 0.0f32, 1.0f32, 0i32, 0i32, 0i32);
         return;
     }
     unsafe { g.main.npc.r() }.at((n) as usize).get().homeless.set(true);
@@ -27620,7 +27653,20 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
                 {
                     world_gen::kill_tile(g, num13, num14, false, false, true);
                     if (g.main.net_mode.get() == 2i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (num13 as f32), (num14 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::try_send_data(
+                            g,
+                            17i32,
+                            (-1i32),
+                            (-1i32),
+                            Default::default(),
+                            20i32,
+                            (num13 as f32),
+                            (num14 as f32),
+                            0.0f32,
+                            0i32,
+                            0i32,
+                            0i32,
+                        );
                     }
                     let mut num15: i32 = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
                         g,
@@ -27690,7 +27736,20 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
                     tile::active_bool(g, tile, false);
                     world_gen::kill_tile(g, num17, num18, false, false, true);
                     if (g.main.net_mode.get() == 2i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (num17 as f32), (num18 as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::try_send_data(
+                            g,
+                            17i32,
+                            (-1i32),
+                            (-1i32),
+                            Default::default(),
+                            20i32,
+                            (num17 as f32),
+                            (num18 as f32),
+                            0.0f32,
+                            0i32,
+                            0i32,
+                            0i32,
+                        );
                     }
                 }
                 m += 1;
@@ -34554,7 +34613,7 @@ pub fn move_replace_tile_anchor<'a>(g: &'a Gen, x: &mut i32, y: &mut i32, mut ta
 #[inline]
 pub fn move_room<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut n: i32) {
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 60i32, (-1i32), (-1i32), Default::default(), n, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 60i32, (-1i32), (-1i32), Default::default(), n, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     g.world_gen.prioritized_town_npc_type.set(unsafe { g.main.npc.r() }.at((n) as usize).get().type_.get());
@@ -35221,7 +35280,7 @@ pub fn paint_coat_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut paint_coat_id
         }
     }
     if broadcast {
-        crate::sync::send_data(g, 63i32, (-1i32), (-1i32), Default::default(), x, (y as f32), ((paint_coat_id as i32) as f32), 1.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 63i32, (-1i32), (-1i32), Default::default(), x, (y as f32), ((paint_coat_id as i32) as f32), 1.0f32, 0i32, 0i32, 0i32);
     }
     if coating_effects {
         world_gen::paint_coat_effect(g, x, y, paint_coat_id, old_colors.clone());
@@ -35263,7 +35322,7 @@ pub fn paint_coat_wall<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut paint_coat_id
         }
     }
     if broadcast {
-        crate::sync::send_data(g, 64i32, (-1i32), (-1i32), Default::default(), x, (y as f32), ((paint_coat_id as i32) as f32), 1.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 64i32, (-1i32), (-1i32), Default::default(), x, (y as f32), ((paint_coat_id as i32) as f32), 1.0f32, 0i32, 0i32, 0i32);
     }
     if coating_effects {
         world_gen::paint_coat_effect(g, x, y, paint_coat_id, old_colors.clone());
@@ -35639,7 +35698,7 @@ pub fn paint_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut color: u8, mut bro
     }
     tile::color_u8(g, tile, color);
     if broad_cast {
-        crate::sync::send_data(g, 63i32, (-1i32), (-1i32), Default::default(), x, (y as f32), ((color as i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 63i32, (-1i32), (-1i32), Default::default(), x, (y as f32), ((color as i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
     }
     return true;
 }
@@ -35657,7 +35716,7 @@ pub fn paint_wall<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut color: u8, mut bro
     }
     tile::wall_color_u8(g, tile, color);
     if broad_cast {
-        crate::sync::send_data(g, 64i32, (-1i32), (-1i32), Default::default(), x, (y as f32), ((color as i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 64i32, (-1i32), (-1i32), Default::default(), x, (y as f32), ((color as i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
     }
     if paint_effects {
         world_gen::paint_effect(g, x, y, color, b);
@@ -36295,7 +36354,7 @@ pub fn place3x2<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
         if (chest::create_chest(g, (x - 1i32), (y - 1i32), (-1i32)) == (-1i32)) {
             flag2 = false;
         } else if (g.main.net_mode.get() == 1i32) {
-            crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+            net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
         }
     }
     if flag2 {
@@ -37395,12 +37454,52 @@ pub fn place_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut n
         num = (-1i32);
     }
     if (((num != (-1i32)) && (g.main.net_mode.get() == 1i32)) && ((type_ as i32) == 21i32)) {
-        crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+        net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
     }
     if (((num != (-1i32)) && (g.main.net_mode.get() == 1i32)) && ((type_ as i32) == 467i32)) {
-        crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 4i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+        net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 4i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
     }
     return num;
+}
+
+/// `WorldGen.PlaceChestDirect` (WorldGen.cs:58450).
+pub fn place_chest_direct<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut style: i32, mut id: i32) {
+    chest::create_chest(g, x, (y - 1i32), id);
+    {
+        let mut i: i32 = 0i32;
+        while (i <= 1i32) {
+            {
+                let mut j: i32 = (-1i32);
+                while (j <= 0i32) {
+                    if g.grid.at((x + i), (y + j)).is_null() {
+                        g.grid.make((x + i), (y + j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    tile::active_bool(g, g.grid.at(x, (y - 1i32)), true);
+    g.grid.at(x, (y - 1i32)).frame_y.set(0i16);
+    g.grid.at(x, (y - 1i32)).frame_x.set(((36i32 * style) as i16));
+    g.grid.at(x, (y - 1i32)).type_.set(type_);
+    tile::half_brick_bool(g, g.grid.at(x, (y - 1i32)), false);
+    tile::active_bool(g, g.grid.at((x + 1i32), (y - 1i32)), true);
+    g.grid.at((x + 1i32), (y - 1i32)).frame_y.set(0i16);
+    g.grid.at((x + 1i32), (y - 1i32)).frame_x.set(((18i32 + (36i32 * style)) as i16));
+    g.grid.at((x + 1i32), (y - 1i32)).type_.set(type_);
+    tile::half_brick_bool(g, g.grid.at((x + 1i32), (y - 1i32)), false);
+    tile::active_bool(g, g.grid.at(x, y), true);
+    g.grid.at(x, y).frame_y.set(18i16);
+    g.grid.at(x, y).frame_x.set(((36i32 * style) as i16));
+    g.grid.at(x, y).type_.set(type_);
+    tile::half_brick_bool(g, g.grid.at(x, y), false);
+    tile::active_bool(g, g.grid.at((x + 1i32), y), true);
+    g.grid.at((x + 1i32), y).frame_y.set(18i16);
+    g.grid.at((x + 1i32), y).frame_x.set(((18i32 + (36i32 * style)) as i16));
+    g.grid.at((x + 1i32), y).type_.set(type_);
+    tile::half_brick_bool(g, g.grid.at((x + 1i32), y), false);
 }
 
 /// `WorldGen.PlaceDoor` (WorldGen.cs:32096).
@@ -37438,6 +37537,51 @@ pub fn place_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut st
             return false;
         }
     }
+}
+
+/// `WorldGen.PlaceDresserDirect` (WorldGen.cs:58485).
+pub fn place_dresser_direct<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut style: i32, mut id: i32) {
+    chest::create_chest(g, (x - 1i32), (y - 1i32), id);
+    {
+        let mut i: i32 = (-1i32);
+        while (i <= 1i32) {
+            {
+                let mut j: i32 = (-1i32);
+                while (j <= 0i32) {
+                    if g.grid.at((x + i), (y + j)).is_null() {
+                        g.grid.make((x + i), (y + j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    let mut num: i16 = ((style * 54i32) as i16);
+    tile::active_bool(g, g.grid.at((x - 1i32), (y - 1i32)), true);
+    g.grid.at((x - 1i32), (y - 1i32)).frame_y.set(0i16);
+    g.grid.at((x - 1i32), (y - 1i32)).frame_x.set(num);
+    g.grid.at((x - 1i32), (y - 1i32)).type_.set(type_);
+    tile::active_bool(g, g.grid.at(x, (y - 1i32)), true);
+    g.grid.at(x, (y - 1i32)).frame_y.set(0i16);
+    g.grid.at(x, (y - 1i32)).frame_x.set((((num as i32) + 18i32) as i16));
+    g.grid.at(x, (y - 1i32)).type_.set(type_);
+    tile::active_bool(g, g.grid.at((x + 1i32), (y - 1i32)), true);
+    g.grid.at((x + 1i32), (y - 1i32)).frame_y.set(0i16);
+    g.grid.at((x + 1i32), (y - 1i32)).frame_x.set((((num as i32) + 36i32) as i16));
+    g.grid.at((x + 1i32), (y - 1i32)).type_.set(type_);
+    tile::active_bool(g, g.grid.at((x - 1i32), y), true);
+    g.grid.at((x - 1i32), y).frame_y.set(18i16);
+    g.grid.at((x - 1i32), y).frame_x.set(num);
+    g.grid.at((x - 1i32), y).type_.set(type_);
+    tile::active_bool(g, g.grid.at(x, y), true);
+    g.grid.at(x, y).frame_y.set(18i16);
+    g.grid.at(x, y).frame_x.set((((num as i32) + 18i32) as i16));
+    g.grid.at(x, y).type_.set(type_);
+    tile::active_bool(g, g.grid.at((x + 1i32), y), true);
+    g.grid.at((x + 1i32), y).frame_y.set(18i16);
+    g.grid.at((x + 1i32), y).frame_x.set((((num as i32) + 36i32) as i16));
+    g.grid.at((x + 1i32), y).type_.set(type_);
 }
 
 /// `WorldGen.PlaceDye` (WorldGen.cs:54543).
@@ -37841,11 +37985,7 @@ pub fn place_liquid<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut liquid_type: u8,
         tile.liquid.set((((tile.liquid.get() as i32) + (amount as i32)) as u8));
         world_gen::square_tile_frame(g, x, y, true);
         if (g.main.net_mode.get() != 0i32) {
-            {
-                let n1_: i32 = x;
-                let n2_: i32 = y;
-                crate::given::note(g, "NetMessage.sendWater", &[n1_ as f64, n2_ as f64]);
-            };
+            net_message::send_water(g, x, y);
         }
         return true;
     }
@@ -40853,6 +40993,15 @@ pub fn range_frame<'a>(g: &'a Gen, mut start_x: i32, mut start_y: i32, mut end_x
     }
 }
 
+/// `WorldGen.Reframe` (WorldGen.cs:81854).
+#[inline]
+pub fn reframe<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut reset_frame: bool) {
+    {
+        world_gen::tile_frame(g, x, y, reset_frame, true);
+    }
+    framing::wall_frame(g, x, y, reset_frame);
+}
+
 /// `WorldGen.ReplaceTile` (WorldGen.cs:63181).
 #[inline]
 pub fn replace_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut target_type: i32, mut target_style: i32) -> bool {
@@ -40892,7 +41041,7 @@ pub fn replace_tile_do_actual_replacement<'a>(
     if unsafe { g.tile_id_sets.basic_chest.r() }.at((target_type) as usize).get() {
         if (world_gen::is_chest_rigged(g, top_left_x, top_left_y) && (g.main.net_mode.get() != 1i32)) {
             wiring::hit_switch(g, top_left_x, top_left_y);
-            crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), top_left_x, (top_left_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), top_left_x, (top_left_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         world_gen::replace_tile_do_actual_replacement_area(g, target_type, target_style, top_left_x, top_left_y, 2i32, 2i32, 0i32, 0i32);
     } else if unsafe { g.tile_id_sets.basic_dresser.r() }.at((target_type) as usize).get() {
@@ -41475,6 +41624,65 @@ pub fn sea_oat_water_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
         return true;
     }
     return false;
+}
+
+/// `WorldGen.SectionTileFrame` (WorldGen.cs:81867).
+pub fn section_tile_frame<'a>(
+    g: &'a Gen,
+    mut section_start_x: i32,
+    mut section_start_y: i32,
+    mut section_end_x_inclusive: i32,
+    mut section_end_y_inclusive: i32,
+) {
+    g.main.map_time.set((g.main.map_time_max.get() + 10i32));
+    let mut tile_start_x: i32 = Default::default();
+    let mut tile_end_x: i32 = Default::default();
+    let mut tile_start_y: i32 = Default::default();
+    let mut tile_end_y: i32 = Default::default();
+    world_gen::get_section_bounds(
+        g,
+        section_start_x,
+        section_start_y,
+        section_end_x_inclusive,
+        section_end_y_inclusive,
+        &mut tile_start_x,
+        &mut tile_end_x,
+        &mut tile_start_y,
+        &mut tile_end_y,
+    );
+    {
+        let _ = Rectangle::new((tile_start_x - 2i32), (tile_start_y - 2i32), ((tile_end_x - tile_start_x) + 4i32), ((tile_end_y - tile_start_y) + 4i32));
+        crate::given::note(g, "Map.MapUpdateQueue.Add", &[]);
+    };
+    {
+        let mut i: i32 = (tile_start_x - 1i32);
+        while (i < (tile_end_x + 1i32)) {
+            {
+                let mut j: i32 = (tile_start_y - 1i32);
+                while (j < (tile_end_y + 1i32)) {
+                    if g.grid.at(i, j).is_null() {
+                        g.grid.make(i, j);
+                    }
+                    world_gen::reframe(g, i, j, true);
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut k: i32 = section_start_x;
+        while (k <= section_end_x_inclusive) {
+            {
+                let mut l: i32 = section_start_y;
+                while (l <= section_end_y_inclusive) {
+                    world_sections::set_section_framed(g, &g.main.section_manager.get(), k, l);
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
 }
 
 /// `WorldGen.setBG` (WorldGen.cs:7176).
@@ -42930,7 +43138,7 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     world_gen::get_tree_leaf(g, bottom_x, g.grid.at(bottom_x, bottom_y), g.grid.at(bottom_x, num), &mut tree_height, &mut tree_frame, &mut pass_style);
     if (pass_style != (-1i32)) {
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 112i32, (-1i32), (-1i32), Default::default(), 1i32, (bottom_x as f32), (bottom_y as f32), 1.0f32, pass_style, 1i32, 0i32);
+            net_message::send_data(g, 112i32, (-1i32), (-1i32), Default::default(), 1i32, (bottom_x as f32), (bottom_y as f32), 1.0f32, pass_style, 1i32, 0i32);
         }
         if (g.main.net_mode.get() == 0i32) {
             world_gen::tree_grow_fx(g, bottom_x, bottom_y, 1i32, pass_style, true);
@@ -43296,7 +43504,7 @@ pub fn shoot_from_cannon<'a>(
     num6 = (num6 * num8);
     num7 = (num7 * num8);
     if (((g.main.my_player.get() != owner) && (g.main.net_mode.get() == 2i32)) && ((ammo == 4i32) || (ammo == 5i32))) {
-        crate::sync::send_data(g, 108i32, owner, (-1i32), Default::default(), damage, knock_back, (x as f32), (y as f32), angle, ammo, owner);
+        net_message::send_data(g, 108i32, owner, (-1i32), Default::default(), damage, knock_back, (x as f32), (y as f32), angle, ammo, owner);
         return;
     }
     if ((g.main.net_mode.get() == 2i32) & from_wire) {
@@ -43369,7 +43577,7 @@ pub fn slope_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut slope: i32, mut no
         }
     }
     if !quiet {
-        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (i as f32), (j as f32), (slope as f32), 0i32, 0i32, 0i32);
+        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (i as f32), (j as f32), (slope as f32), 0i32, 0i32, 0i32);
     }
     return true;
 }
@@ -43460,7 +43668,7 @@ pub fn smash_altar<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         }
     }
     if flag {
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     {
         let mut k: i32 = 0i32;
@@ -46608,7 +46816,7 @@ pub fn spawn_town_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut can_spawn_new_
             160i32 => {
                 achievements_helper::notify_progression_event(g, 18i32);
                 g.npc.unlocked_truffle_spawn.set(true);
-                crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             17i32 => {
                 g.npc.unlocked_merchant_spawn.set(true);
@@ -47297,7 +47505,7 @@ pub fn start_impending_doom<'a>(g: &'a Gen, mut countdown_time: i32) {
     g.npc.lunar_apocalypse_is_up.set(false);
     g.npc.max_moon_lord_countdown.set(countdown_time);
     g.npc.moon_lord_countdown.set(g.npc.max_moon_lord_countdown.get());
-    crate::sync::send_data(g, 103i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 103i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     world_gen::broadcast_text_network_text_color(g, crate::given::text(g, &crate::given::lang_key("misc", 52i32), &[]), g.chat_colors.world.get());
     if (g.main.net_mode.get() != 1i32) {
         world_gen::get_rid_of_cultists(g);
@@ -53613,7 +53821,7 @@ pub fn toggle_gem_lock<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut on: bool) {
     world_gen::square_tile_frame(g, i, j, true);
     net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), (i - num3), (j - num4), 3i32, 3i32, 0u8);
     wiring::hit_switch(g, (i - num3), (j - num4));
-    crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), (i - num3), ((j - num4) as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), (i - num3), ((j - num4) as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
 /// `WorldGen.TooManyJunglePlantsNearby` (WorldGen.cs:73999).
@@ -53951,7 +54159,7 @@ pub fn tree_grow_fx_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     }
     if ((tree_height > 0i32) && (pass_style > 0i32)) {
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 112i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), (tree_height as f32), pass_style, 0i32, 0i32);
+            net_message::send_data(g, 112i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), (tree_height as f32), pass_style, 0i32, 0i32);
         }
         if (g.main.net_mode.get() == 0i32) {
             world_gen::tree_grow_fx(g, x, y, tree_height, pass_style, false);
@@ -54026,7 +54234,7 @@ pub fn trigger_lunar_apocalypse<'a>(g: &'a Gen) {
                                     255i32,
                                 );
                                 if ((g.main.net_mode.get() == 2i32) && (num6 < g.main.max_np_cs.get())) {
-                                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num6, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                    net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num6, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                                 }
                                 flag = true;
                                 break 'l3;
@@ -54065,7 +54273,7 @@ pub fn trigger_lunar_apocalypse<'a>(g: &'a Gen) {
                                         255i32,
                                     );
                                     if ((g.main.net_mode.get() == 2i32) && (num8 < g.main.max_np_cs.get())) {
-                                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                                     }
                                     flag = true;
                                     break 'l4;
@@ -54129,7 +54337,7 @@ pub fn trigger_lunar_apocalypse<'a>(g: &'a Gen) {
         g.npc.shield_strength_tower_vortex.set(x_);
         x_
     });
-    crate::sync::send_data(g, 101i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 101i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     world_gen::message_lunar_apocalypse(g);
 }
 
@@ -54190,7 +54398,7 @@ pub fn try_converting_or_killing_trees_above_if_they_would_become_invalid<'a>(g:
                     }
                     world_gen::kill_tile(g, i, (j - 1i32), false, false, false);
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 5u16 => {
@@ -54200,7 +54408,7 @@ pub fn try_converting_or_killing_trees_above_if_they_would_become_invalid<'a>(g:
                     }
                     world_gen::kill_tile(g, i, (j - 1i32), false, false, false);
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 323u16 => {
@@ -54214,13 +54422,13 @@ pub fn try_converting_or_killing_trees_above_if_they_would_become_invalid<'a>(g:
                     }
                     world_gen::kill_tile(g, i, (j - 1i32), false, false, false);
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
                 _ => {
                     world_gen::kill_tile(g, i, (j - 1i32), false, false, false);
                     if (g.main.net_mode.get() == 1i32) {
-                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -54401,7 +54609,7 @@ pub fn try_killing_replaceable_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut 
             if (num || ((flag | flag2) & flag3)) {
                 world_gen::kill_tile(g, x, y, false, false, false);
                 if (!tile::active(g, g.grid.at(x, y)) && (g.main.net_mode.get() != 0i32)) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
                 return true;
             }
@@ -54692,7 +54900,7 @@ pub fn unspawn_homeless_npc<'a>(g: &'a Gen) {
         );
         unsafe { g.main.npc.r() }.at((num) as usize).get().active.set(false);
         unsafe { g.main.npc.r() }.at((num) as usize).get().life.set(0i32);
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -54752,7 +54960,7 @@ pub fn unspawn_travel_npc<'a>(g: &'a Gen) {
         );
         unsafe { g.main.npc.r() }.at((num) as usize).get().active.set(false);
         unsafe { g.main.npc.r() }.at((num) as usize).get().life.set(0i32);
-        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -55668,7 +55876,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
     if (((g.grid.at(i, j).type_.get() as i32) == 655i32) && !npc::any_np_cs(g, 262i32)) {
         world_gen::kill_tile(g, i, j, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if ((g.grid.at(i, j).type_.get() as i32) == 85i32) {
@@ -55775,7 +55983,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
         {
             world_gen::kill_tile(g, i, j, false, false, false);
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         } else {
             world_gen::check_lily_pad(g, i, j);
@@ -55791,7 +55999,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
             if unsafe { g.tile_id_sets.slowly_dies_in_water.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get() {
                 world_gen::kill_tile(g, i, j, false, false, false);
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             } else if (((g.grid.at(i, j).type_.get() as i32) == 60i32) || ((g.grid.at(i, j).type_.get() as i32) == 226i32)) {
                 world_gen::update_world_grass_growth(g, i, j, num, num2, num3, num4, false);
@@ -55878,7 +56086,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
             if !world_gen::oasis_plant_water_check(g, i, j, true) {
                 world_gen::kill_tile(g, i, j, false, false, false);
                 if (g.main.net_mode.get() == 2i32) {
-                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         } else if ((((((g.grid.at(i, j).type_.get() as i32) == 147i32) || ((g.grid.at(i, j).type_.get() as i32) == 161i32))
@@ -56394,7 +56602,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
     if (((g.grid.at(i, j).type_.get() as i32) == 655i32) && !npc::any_np_cs(g, 262i32)) {
         world_gen::kill_tile(g, i, j, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if unsafe { g.main.tile_alch.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get() {
@@ -57185,7 +57393,7 @@ pub fn validate_tile_square_is_active_and_of_type<'a>(
                         if ((!tile2.is_null() && tile::active(g, tile2)) && ((tile2.type_.get() as i32) == type_)) {
                             world_gen::kill_tile(g, num3, num4, false, false, false);
                             if (g.main.net_mode.get() != 0i32) {
-                                crate::sync::send_data(
+                                net_message::send_data(
                                     g,
                                     17i32,
                                     (-1i32),

@@ -245,7 +245,7 @@ pub fn indicate_blocked_chests<'a>(g: &'a Gen, mut player: Ref<player::Object>, 
         return;
     }
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 85i32, player.who_am_i.get(), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 85i32, player.who_am_i.get(), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     {
@@ -355,6 +355,41 @@ pub fn quick_stack_to_nearby_inventories<'a>(g: &'a Gen, mut player: Ref<player:
     quick_stacking::quick_stack_to_nearby_chests_player_bool(g, player.clone(), smart_stack);
 }
 
+/// `GameContent.QuickStacking.ReadBlockedChestList` (QuickStacking.cs:334).
+#[inline]
+pub fn read_blocked_chest_list<'a>(g: &'a Gen, mut reader: Stream) -> List<i32> {
+    g.quick_stacking.blocked_chests.get().clear();
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            g.quick_stacking.blocked_chests.get().add((reader.read_u_int16() as i32));
+            i += 1;
+        }
+    }
+    return g.quick_stacking.blocked_chests.get();
+}
+
+/// `GameContent.QuickStacking.ReadNetInventory` (QuickStacking.cs:310).
+#[inline]
+pub fn read_net_inventory<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut reader: Stream) -> quick_stacking_source_inventory::Struct {
+    let mut scratch_inventory: quick_stacking_source_inventory::Struct = quick_stacking::get_scratch_inventory(g, player.clone());
+    scratch_inventory.transfer_blocked.clear_range(0i32, scratch_inventory.transfer_blocked.len());
+    scratch_inventory.num_items = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < scratch_inventory.num_items) {
+            let mut slot_reference: player_item_slot_id_slot_reference::Struct =
+                player_item_slot_id_slot_reference::new(g, player.clone(), (reader.read_int16() as i32));
+            scratch_inventory.slots.at((i) as usize).set(slot_reference.clone());
+            let mut item: Ref<item::Object> = player_item_slot_id_slot_reference::get_item(g, &mut slot_reference);
+            scratch_inventory.items.at((i) as usize).set(item.clone());
+            i += 1;
+        }
+    }
+    return scratch_inventory.clone();
+}
+
 /// `GameContent.QuickStacking.RestoreToPlayer` (QuickStacking.cs:345).
 #[inline]
 pub fn restore_to_player<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut inventory: quick_stacking_source_inventory::Struct) {
@@ -368,7 +403,7 @@ pub fn restore_to_player<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut in
                 player_item_slot_id_slot_reference::set_item(g, &mut slot, item.clone());
             }
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     5i32,
                     (-1i32),
@@ -404,11 +439,11 @@ pub fn send_quick_stack_to_nearby_chests<'a>(
         while (i < inventory.num_items) {
             let mut slot_id: i32 = inventory.slots.at((i) as usize).get().slot_id;
             player::lock_net_slot(g, &player, slot_id);
-            crate::sync::send_data(g, 5i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), (slot_id as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 5i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), (slot_id as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             i += 1;
         }
     }
-    crate::sync::send_data(g, 85i32, (-1i32), (-1i32), Default::default(), (if smart_stack { 1i32 } else { 0i32 }), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 85i32, (-1i32), (-1i32), Default::default(), (if smart_stack { 1i32 } else { 0i32 }), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
 /// `GameContent.QuickStacking.Transfer` (QuickStacking.cs:406).
@@ -525,4 +560,30 @@ pub fn try_get_best_destination_for_category<'a>(
         }
     }
     return !(*dest).is_null();
+}
+
+/// `GameContent.QuickStacking.WriteBlockedChestList` (QuickStacking.cs:325).
+#[inline]
+pub fn write_blocked_chest_list<'a>(g: &'a Gen, mut writer: Stream) {
+    writer.write_i32(unsafe { g.quick_stacking.blocked_chests.r() }.count());
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.quick_stacking.blocked_chests.r() }.count()) {
+            writer.write_u16((unsafe { g.quick_stacking.blocked_chests.r() }.get(i) as u16));
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.QuickStacking.WriteNetInventorySlots` (QuickStacking.cs:301).
+#[inline]
+pub fn write_net_inventory_slots<'a>(g: &'a Gen, mut writer: Stream) {
+    writer.write_i32(g.quick_stacking.net_inv.get().num_items);
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.quick_stacking.net_inv.get().num_items) {
+            writer.write_i16((g.quick_stacking.net_inv.get().slots.at((i) as usize).get().slot_id as i16));
+            i += 1;
+        }
+    }
 }

@@ -102,6 +102,7 @@ public static class HostWrite
 	/// `WorldGen.Hooks.OnWorldLoad`: everybody who listens. (`Player.Hooks.EnterWorld` is part of `Player.Spawn`.)
 	public static void WorldLoaded()
 	{
+		Main.AmbienceServer = new Terraria.GameContent.Ambience.AmbienceServer();
 		Main.LocalGolfState = new Terraria.GameContent.Golf.GolfState();
 		WorldGen.mysticLogsEvent.StartWorld();
 		Main.checkHalloween();

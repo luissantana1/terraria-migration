@@ -16,8 +16,10 @@ use trs_worldgen::tile::Grid;
 pub struct Game {
     pub grid: Grid,
     pub statics: Statics,
-    /// What step 13 will tell other players.
+    /// The lines of the chat at this computer.
     pub sync: crate::sync::SyncEvents,
+    /// The messages to and from other computers.
+    pub net: crate::net::Net,
     /// Sounds, dust and the like, for the client that draws them.
     pub effects: crate::given::Effects,
     /// What the client is told of the tick.
@@ -69,7 +71,7 @@ impl Game {
 
     /// An empty world; every static field is zero or null.
     pub fn new(width: i32, height: i32) -> Game {
-        Game { grid: Grid::new(width, height), statics: Statics::default(), disco_style: Default::default(), research_menu: Default::default(), shift_key: Default::default(), control_key: Default::default(), spelunker: Default::default(), sync: Default::default(), effects: Default::default(), tell: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), language: Default::default(), chum: Var::new(Ref::new(Default::default())), shop: Var::new(Arr::new(100)), achievements: Var::new(Ref::new(Default::default())), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
+        Game { grid: Grid::new(width, height), statics: Statics::default(), disco_style: Default::default(), research_menu: Default::default(), shift_key: Default::default(), control_key: Default::default(), spelunker: Default::default(), sync: Default::default(), net: Default::default(), effects: Default::default(), tell: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), language: Default::default(), chum: Var::new(Ref::new(Default::default())), shop: Var::new(Arr::new(100)), achievements: Var::new(Ref::new(Default::default())), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
     }
 
     /// The game without a world: every class has started (plan 75, 15b-2a).

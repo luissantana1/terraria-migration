@@ -22,6 +22,12 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.LeashedEntity+Registry.Get` (LeashedEntity.cs:160).
+#[inline]
+pub fn get<'a>(g: &'a Gen, mut type_: i32) -> Ref<leashed_entity::Object> {
+    return unsafe { g.leashed_entity_registry.prototypes.r() }.get(type_);
+}
+
 /// `GameContent.LeashedEntity+Registry.RegisterAll` (LeashedEntity.cs:118).
 pub fn register_all<'a>(g: &'a Gen) {
     g.leashed_entity_registry.prototypes.get().add(Default::default());

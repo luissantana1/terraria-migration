@@ -66,7 +66,7 @@ pub fn place_from_player_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, 
         item::turn_to_air(g, &held_item);
     }
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 156i32, (-1i32), (-1i32), Default::default(), x, (y as f32), (num2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 156i32, (-1i32), (-1i32), Default::default(), x, (y as f32), (num2 as f32), 0.0f32, 0i32, 0i32, 0i32);
     } else {
         te_leashed_entity_anchor_with_item::insert_item(
             g,

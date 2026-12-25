@@ -141,3 +141,38 @@ of the client: 19 pictures, no exception.
 
 **For 13-2, from the user's question about mods (2026-12-25):** look at the width of every item, NPC, tile, projectile and buff number in the messages and make room for modded ones; leave a place for
 a mod's own data in the player, NPC, projectile and item messages.
+
+## 13-2 status (2026-12-25)
+
+**The messages are in the native game: what it sends are the original's bytes, and what arrives does what it does in the original.** Nothing is connected yet (13-3, 13-4).
+
+- **Translated** (`tools/worldgen-translate`): `NetMessage.SendData`, `MessageBuffer.GetData`, joining and leaving (`SyncConnectedPlayer`, `greetPlayer`, `SyncDisconnectedPlayer`), the parts of
+  the world (`Compress`/`DecompressTileBlock_Inner`) and the net modules. `NetSource.cs` changes the few places that belong to sockets, buffers, Steam or the console before the translation; every
+  rule says how often it must fit, so a rule that no longer fits stops the translation. `NetWire.cs` names what is written by hand.
+- **By hand:** `rust/crates/trs_game/src/net.rs`. `Game::net` holds the packets; a message is packed once, at the call, and everybody shares the bytes. `Net::connect` says who has a
+  connection (0-255 players, 256 the server), `Net::take` gives the packets, `net::receive` takes one message. The stand-ins of `sync.rs` are gone; it only keeps the lines of the chat at this computer
+  and the listeners of `NetSectionActivated`. `chat.rs`: a client sends its line, the server answers the commands (`incoming`), alone it does both.
+- **Texts** are plain strings in the port. `given::text` and `format` leave behind how a text was made (`net::made`), so it goes out as key and words and each player reads it in their own language.
+- **Parts of the world** (message 10) are packed by another compressor (`flate2`); unpacked they are the original's bytes.
+- **Checks:** `reference/recorder/StateWire.cs` gives the original a connection that writes down every packet (`sent.bin`). `game_play_check` compares them call by call. `PARTS=wire`: every message by
+  itself with 15 choices of numbers, and joining and leaving. `PARTS=receive PACKETS=<sent.bin of another scene>`: those packets arrive in the original and here, the state is compared after every tick.
+  `--broken=N`: N damaged or invented messages; `--more-bytes`: bytes behind every message.
+
+**Numbers for mods:** item, NPC and projectile kinds travel as 16 bits with a sign (up to 32,767), tiles, walls, buffs and mounts as 16 bits (up to 65,535): room enough. One byte only: the item's prefix, hair,
+hair dye, moon and invasion kind. They are one byte in the original's state too, so step 14 widens state and message together; both sides always run the same version, so the change breaks nothing.
+**A mod's own data** goes behind the message: `receive` leaves what the original does not read (checked with `--more-bytes`).
+
+**Bad data:** a message that ends too early, names something that does not exist or fails otherwise is dropped where it stopped, as in the original (`receive` gives the reason). Beyond the original,
+numbers that are infinite or so large that adding 1 changes nothing are refused (`Stream::foreign`): with them some loops of the game never ended. An NPC, item or player that fails in a tick because of such data is
+taken out of the world and the game goes on (`Main.ignoreErrors`, vanilla's own way).
+
+**Found on the way:** entering a world as a client now runs what listens to `WorldGen.Hooks.OnWorldLoad` (it was only called by the host for a world of one's own), the time of the next bird is drawn when a world is
+loaded, and a `throw` as the last arm of a `switch` expression throws (it gave an empty value).
+
+**Known differences:** the report of the last boss fights
+(`/bossdamage`) is not in the port. `Main.statusText` is not kept. The pings on the map and the birds of `NetAmbienceModule` arrive as notes for the client.
+
+**Checked against the original program (final code):** eleven scenes, 258,479 ticks, the whole state after every tick and group; 142,848 messages sent (3.5 MB), the same bytes for the same players in the same calls; 14,582
+messages arrived, the same state after them (every message kind by itself too). 60,000 damaged messages at the client on the final code, and 60,000 at the server just before the last change: nothing stopped or crashed, the slowest took 0.6 s
+(message 11 with a range as large as the world, only a server can send it). Single player: one scene of 983 ticks. Unit tests of the changed crates: 2,820 passed. One smoke run of the client: 19 pictures.
+The scenes were short (a minute each) and fought no full boss fights on the server side; 13-3 plays both sides together.

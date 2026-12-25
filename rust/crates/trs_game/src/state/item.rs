@@ -1546,6 +1546,52 @@ pub fn new<'a>(g: &'a Gen) -> Ref<item::Object> {
     this_.clone()
 }
 
+/// `Item..ctor` (Item.cs:48668).
+pub fn new_i32_item_variant<'a>(g: &'a Gen, mut type_: i32, mut variant: Ref<item_variant::Object>) -> Ref<item::Object> {
+    let this_ = {
+        let o_ = Ref::new(item::Object::default());
+        o_.shadow_orb_price.set(item::sell_price(g, 0i32, 1i32, 50i32, 0i32));
+        o_.dungeon_price.set(item::sell_price(g, 0i32, 1i32, 75i32, 0i32));
+        o_.queen_bee_price.set(item::sell_price(g, 0i32, 2i32, 0i32, 0i32));
+        o_.hell_price.set(item::sell_price(g, 0i32, 2i32, 50i32, 0i32));
+        o_.eclipse_price.set(item::sell_price(g, 0i32, 7i32, 50i32, 0i32));
+        o_.eclipse_post_plantera_price.set(item::sell_price(g, 0i32, 10i32, 0i32, 0i32));
+        o_.eclipse_mothron_price.set(item::sell_price(g, 0i32, 12i32, 50i32, 0i32));
+        o_.tile_wand.set((-1i32));
+        o_.tooltip_context.set((-1i32));
+        o_.tooltip_slot.set((-1i32));
+        o_.hair_dye.set((-1i16));
+        o_.create_tile.set((-1i32));
+        o_.create_wall.set((-1i32));
+        o_.scale.set(1.0f32);
+        o_.head_slot.set((-1i32));
+        o_.body_slot.set((-1i32));
+        o_.leg_slot.set((-1i32));
+        o_.hand_on_slot.set((-1i8));
+        o_.hand_off_slot.set((-1i8));
+        o_.back_slot.set((-1i8));
+        o_.front_slot.set((-1i8));
+        o_.shoe_slot.set((-1i8));
+        o_.waist_slot.set((-1i8));
+        o_.wing_slot.set((-1i8));
+        o_.shield_slot.set((-1i8));
+        o_.neck_slot.set((-1i8));
+        o_.face_slot.set((-1i8));
+        o_.balloon_slot.set((-1i8));
+        o_.beard_slot.set((-1i8));
+        o_.ammo.set(g.ammo_id.none.get());
+        o_.use_ammo.set(g.ammo_id.none.get());
+        o_.mount_type.set((-1i32));
+        o_.shop_special_currency.set((-1i32));
+        o_
+    };
+    let this = &this_;
+
+    crate::given::item_set_defaults(g, this, type_, variant.clone());
+
+    this_.clone()
+}
+
 /// `Item.NewItem` (Item.cs:49660).
 #[inline]
 pub fn new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier<'a>(
@@ -1638,7 +1684,7 @@ pub fn new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_
     }
     let mut num: i32 = (if (g.main.net_mode.get() == 1i32) { 400i32 } else { item::pick_an_item_slot_to_spawn_item_on(g) });
     if ((world_item::get_active(g, &unsafe { g.main.item.r() }.at((num) as usize).get()) && (num != 400i32)) && (g.main.net_mode.get() == 2i32)) {
-        crate::sync::send_data(g, 151i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 151i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((num) as usize).set(0i32);
     emergency_stacking::clear_pending_transfers_involving(g, unsafe { g.main.item.r() }.at((num) as usize).get());
@@ -1711,7 +1757,7 @@ pub fn new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_
             }),
         );
     } else if ((g.main.net_mode.get() == 2i32) && !no_broadcast) {
-        crate::sync::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), num, (ownership as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), num, (ownership as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         world_item::apply_spawn_ownership(
             g,
             &world_item,
@@ -1861,7 +1907,7 @@ pub fn request_new_item<'a>(
         false,
     );
     if (g.main.net_mode.get() == 1i32) {
-        crate::sync::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), number, (ownership as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), number, (ownership as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

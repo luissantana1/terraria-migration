@@ -169,7 +169,6 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
     chat_colors::class_start(g);
-    chest::class_start(g);
     active_sections::class_start(g);
     tile_entity::class_start(g);
     focus_helper::class_start(g);
@@ -189,11 +188,11 @@ pub fn class_start<'a>(g: &'a Gen) {
     npcid_sets::class_start(g);
     player_item_slot_id::class_start(g);
     sound_id::class_start(g);
-    tile_id_sets::class_start(g);
     item::class_start(g);
     lang::class_start(g);
     main::class_start(g);
     npc::class_start(g);
+    net_message::class_start(g);
     netplay::class_start(g);
     player::class_start(g);
     projectile::class_start(g);
@@ -474,7 +473,7 @@ pub fn find_owner<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut force_assi
     }
     if (g.main.net_mode.get() == 1i32) {
         this.player_index_the_item_is_reserved_for.set(255i32);
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             39i32,
             (-1i32),
@@ -492,7 +491,7 @@ pub fn find_owner<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut force_assi
         this.player_index_the_item_is_reserved_for.set(num);
         if (this.time_since_the_item_has_been_reserved_for_someone.get() >= 0i32) {
             this.time_since_the_item_has_been_reserved_for_someone.set((-1i32));
-            crate::sync::send_data(g, 39i32, num, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 39i32, num, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     } else {
         world_item::reserve_for(g, this, num2, 15i32);
@@ -610,7 +609,7 @@ pub fn get_picked_up_by_monsters_money<'a>(g: &'a Gen, this: &Ref<world_item::Ob
                     if (g.main.net_mode.get() == 0i32) {
                         npc::money_ping(g, &n_pc2, this.position.get());
                     } else {
-                        crate::sync::send_data(
+                        net_message::send_data(
                             g,
                             92i32,
                             (-1i32),
@@ -704,7 +703,7 @@ pub fn get_shimmered<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
             world_item::entity_get_center(g, this),
             world_item::get_stack(g, this),
         );
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             146i32,
             (-1i32),
@@ -730,7 +729,7 @@ pub fn get_shimmered<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
             return;
         }
         g.npc.unlocked_slime_rainbow_spawn.set(true);
-        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         let mut num2: i32 = npc::new_npc(
             g,
             world_item::get_npc_source_from_this(g, this),
@@ -924,7 +923,7 @@ pub fn make_instanced<'a>(
             if (unsafe { g.main.player.r() }.at((i) as usize).get().active.get()
                 && should_spawn_for_player.f()(g, unsafe { g.main.player.r() }.at((i) as usize).get()))
             {
-                crate::sync::send_data(g, 90i32, i, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 90i32, i, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             i += 1;
         }
@@ -1701,6 +1700,12 @@ pub fn new_item<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> Ref<world_item::
     o_
 }
 
+/// `WorldItem.Prefix` (WorldItem.cs:147).
+#[inline]
+pub fn prefix<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut prefix: i32) {
+    crate::given::item_prefix_i32(g, &this.inner.get(), prefix);
+}
+
 /// `WorldItem.ReplaceWith` (WorldItem.cs:119).
 #[inline]
 pub fn replace_with<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut item: Ref<item::Object>) {
@@ -1721,7 +1726,7 @@ pub fn reserve_for<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut player: i
     }
     this.player_index_the_item_is_reserved_for.set(player);
     this.time_since_the_item_has_been_reserved_for_someone.set(0i32);
-    crate::sync::send_data(
+    net_message::send_data(
         g,
         22i32,
         (-1i32),
@@ -1758,7 +1763,7 @@ pub fn set_type<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: i32) 
 /// `WorldItem.ShimmerEffect` (WorldItem.cs:1689).
 pub fn shimmer_effect<'a>(g: &'a Gen, mut shimmer_positon: Vector2) {
     if (g.main.net_mode.get() == 2i32) {
-        crate::sync::send_data(g, 146i32, (-1i32), (-1i32), Default::default(), 0i32, shimmer_positon.x, shimmer_positon.y, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 146i32, (-1i32), (-1i32), Default::default(), 0i32, shimmer_positon.x, shimmer_positon.y, 0.0f32, 0i32, 0i32, 0i32);
         return;
     }
     crate::effects::sound_near(g, &g.sound_id.item176.get(), i32_f64((shimmer_positon.x as f64)), i32_f64((shimmer_positon.y as f64)), 0.0f32, 1.0f32);
@@ -1831,7 +1836,7 @@ pub fn static_new<'a>(g: &'a Gen) {
 /// `WorldItem.SyncItem` (WorldItem.cs:618).
 #[inline]
 pub fn sync_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
-    crate::sync::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
 /// `WorldItem.SyncItemsInSection` (WorldItem.cs:1884).
@@ -1844,7 +1849,7 @@ pub fn sync_items_in_section<'a>(g: &'a Gen, mut to_client: i32, mut section_coo
         while (i < 400i32) {
             let mut world_item: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((i) as usize).get();
             if (world_item::get_active(g, &world_item) && rectangle.contains_point(utils::to_point_vector2(g, world_item::entity_get_center(g, &world_item)))) {
-                crate::sync::send_data(g, 160i32, to_client, (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 160i32, to_client, (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             i += 1;
         }
@@ -2025,7 +2030,7 @@ pub fn update_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut i: i32) {
             v_.set(t_);
         }
         if (unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((i) as usize).get() == 0i32) {
-            crate::sync::send_data(g, 151i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 151i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
     if !world_item::get_active(g, this) {
@@ -2043,7 +2048,7 @@ pub fn update_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut i: i32) {
             gravity = 0.0f32;
             this.velocity.set(Vector2::zero());
             if (this.instanced.get() && ((main::get_game_update_count2(g) % 10u32) == 0u32)) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     159i32,
                     (-1i32),

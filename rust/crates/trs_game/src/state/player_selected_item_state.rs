@@ -12,7 +12,7 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { player = "player", selected = "selected", hotbar = "hotbar", buffered = "buffered", overridden = "overridden" });
 
-/// `Player+SelectedItemState.get_CanChangeSelectedItemImmediately` (Player.cs:413).
+/// `Player+SelectedItemState.get_CanChangeSelectedItemImmediately` (Player.cs:418).
 #[inline]
 pub fn get_can_change_selected_item_immediately<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> bool {
     if !player::get_using_or_reusing_item(g, &this.player) {
@@ -21,25 +21,25 @@ pub fn get_can_change_selected_item_immediately<'a>(g: &'a Gen, this: &mut playe
     return false;
 }
 
-/// `Player+SelectedItemState.get_HasActiveOverride` (Player.cs:427).
+/// `Player+SelectedItemState.get_HasActiveOverride` (Player.cs:432).
 #[inline]
 pub fn get_has_active_override<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> bool {
     return (this.overridden >= 0i32);
 }
 
-/// `Player+SelectedItemState.get_HasBufferedChange` (Player.cs:429).
+/// `Player+SelectedItemState.get_HasBufferedChange` (Player.cs:434).
 #[inline]
 pub fn get_has_buffered_change<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> bool {
     return (this.buffered >= 0i32);
 }
 
-/// `Player+SelectedItemState.get_Hotbar` (Player.cs:425).
+/// `Player+SelectedItemState.get_Hotbar` (Player.cs:430).
 #[inline]
 pub fn get_hotbar2<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> i32 {
     return this.hotbar;
 }
 
-/// `Player+SelectedItemState.get_LastNonOverridenSelection` (Player.cs:433).
+/// `Player+SelectedItemState.get_LastNonOverridenSelection` (Player.cs:438).
 #[inline]
 pub fn get_last_non_overriden_selection<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> i32 {
     if !player_selected_item_state::get_has_buffered_change(g, this) {
@@ -51,13 +51,13 @@ pub fn get_last_non_overriden_selection<'a>(g: &'a Gen, this: &mut player_select
     return this.buffered;
 }
 
-/// `Player+SelectedItemState.get_Selected` (Player.cs:423).
+/// `Player+SelectedItemState.get_Selected` (Player.cs:428).
 #[inline]
 pub fn get_selected2<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> i32 {
     return this.selected;
 }
 
-/// `Player+SelectedItemState..ctor` (Player.cs:399).
+/// `Player+SelectedItemState..ctor` (Player.cs:404).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> player_selected_item_state::Struct {
     let mut this = Struct::default();
@@ -71,7 +71,7 @@ pub fn new<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> player_selected_i
     this
 }
 
-/// `Player+SelectedItemState.OnSelectionChanged` (Player.cs:534).
+/// `Player+SelectedItemState.OnSelectionChanged` (Player.cs:539).
 #[inline]
 pub fn on_selection_changed<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct, mut continue_auto_reuse_with_new_item: bool) {
     this.player.item_time.set({
@@ -90,7 +90,7 @@ pub fn on_selection_changed<'a>(g: &'a Gen, this: &mut player_selected_item_stat
     }
 }
 
-/// `Player+SelectedItemState.OverrideSelection` (Player.cs:447).
+/// `Player+SelectedItemState.OverrideSelection` (Player.cs:452).
 #[inline]
 pub fn override_selection<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct, mut item: i32) {
     if !player_selected_item_state::get_can_change_selected_item_immediately(g, this) {
@@ -107,7 +107,7 @@ pub fn override_selection<'a>(g: &'a Gen, this: &mut player_selected_item_state:
     }
 }
 
-/// `Player+SelectedItemState.Select` (Player.cs:469).
+/// `Player+SelectedItemState.Select` (Player.cs:474).
 #[inline]
 pub fn select<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct, mut item: i32) {
     if (item < 10i32) {
@@ -133,7 +133,7 @@ pub fn select<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct, mut
     }
 }
 
-/// `Player+SelectedItemState.Update` (Player.cs:503).
+/// `Player+SelectedItemState.Update` (Player.cs:508).
 pub fn update<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) {
     if (player_selected_item_state::get_can_change_selected_item_immediately(g, this) && this.player.same(&main::get_local_player(g))) {
         let mut num: i32 = this.selected;

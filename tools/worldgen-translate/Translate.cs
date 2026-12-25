@@ -32,9 +32,10 @@ static class Program
 		var opt = new CSharpParseOptions(LanguageVersion.Latest);
 		// The game reads two more things: what the host tells the client (HostWrite.cs), and the fields of vanilla it looks at (`open FILE NAME...` in play.txt).
 		bool state = a.Length > 4 && a[3] == "state";
-		if (state) src.Add(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(a[1])), "HostWrite.cs"));
+		if (state) foreach (string own in new[] { "HostWrite.cs", "NetWire.cs" }) src.Add(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(a[1])), own));
 		var opened = state ? File.ReadLines(a[4]).Where(l => l.StartsWith("open ")).Select(l => l.Split(' ')).ToDictionary(l => l[1], l => string.Join("|", l.Skip(2))) : new Dictionary<string, string>();
-		string Source(string p) => opened.TryGetValue(Path.GetFileName(p), out string names) ? System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(p), @"\b(private|protected)(?=[^\n;=()]*\b(" + names + @")\b\s*($|[;=:(\r\n]))", "internal", System.Text.RegularExpressions.RegexOptions.Multiline) : File.ReadAllText(p);
+		string Source(string p) => NetSource.Fit(p, Opened(p), state);
+		string Opened(string p) => opened.TryGetValue(Path.GetFileName(p), out string names) ? System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(p), @"\b(private|protected)(?=[^\n;=()]*\b(" + names + @")\b\s*($|[;=:(\r\n]))", "internal", System.Text.RegularExpressions.RegexOptions.Multiline) : File.ReadAllText(p);
 		var trees = src.AsParallel().AsOrdered().Select(p => CSharpSyntaxTree.ParseText(Source(p), opt, p)).ToList();
 		var c = CSharpCompilation.Create("x", trees, refs.Where(File.Exists).Distinct().Select(r => MetadataReference.CreateFromFile(r)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
 		var passes = File.ReadLines(a[1]).Select(l => l.Split('#')[0].Trim()).Where(l => l.Length > 0).ToList();
@@ -103,7 +104,7 @@ static class Facts
 	/// Who is told how the check of a room went: only whether its reason is shown as a text counts (the pictures over the room are the client's).
 	public static bool RoomFeedback(ITypeSymbol t) => Outside != null && t.ToDisplayString().StartsWith("Terraria.DataStructures.IRoomCheckFeedback");
 	/// A stream in memory, and what reads from it and writes to it: one Rust type (trs_worldgen's io.rs). The files themselves are native code.
-	public static bool IsStream(ITypeSymbol t) => Outside != null && t.ToDisplayString() is "System.IO.BinaryReader" or "System.IO.BinaryWriter" or "System.IO.Stream" or "System.IO.MemoryStream";
+	public static bool IsStream(ITypeSymbol t) => Outside != null && t.ToDisplayString() is "System.IO.BinaryReader" or "System.IO.BinaryWriter" or "System.IO.Stream" or "System.IO.MemoryStream" or "Terraria.Net.NetPacket";
 	/// What a room check writes on: every use starts by clearing it.
 	public static bool Scribble(ITypeSymbol t) => Outside != null && t.ToDisplayString() is "Terraria.Utilities.BitSet2D" or "System.Collections.Generic.Stack<Microsoft.Xna.Framework.Point>";
 	/// Set while the state of the running game is written: what is outside it (state.txt), in place of `CutTypes`.
@@ -594,6 +595,7 @@ sealed class Translator
 	{
 		string name = CsName(f.ContainingType) + "." + (f.AssociatedSymbol ?? f).Name;
 		if (f.Name != "specializedConditions" && !Hooks(f.ContainingType) && HoldsDelegate(f.Type) && !Hooks(f.Type) || f.Type is INamedTypeSymbol { IsGenericType: true } g && g.TypeArguments.Any(HoldsDelegate)) { Left[name] = "a delegate"; return; }
+		if (f.ContainingType.Name == "MessageBuffer" && f.Name is not ("broadcast" or "whoAmI" or "spamCount" or "maxSpam" or "_temporaryProjectileAI" or "_temporaryNPCAI")) { Left[name] = "the bytes on their way"; return; }
 		if (f.Name == "_nextTimeWeCanPush") { Left[name] = "the clock: when a client sends its slider again"; return; }
 		if (f.Type.ToDisplayString() == "System.Exception") { Left[name] = "the type System.Exception"; return; }
 		if (name is "Terraria.Mount._mountSpecificData" or "Terraria.Dust.customData" or "Terraria.Projectile.customHitbox") { Facts.KeepingAny = true; try { keep(); } finally { Facts.KeepingAny = false; } return; }
@@ -1531,11 +1533,8 @@ sealed class Emit
 			case IExpressionStatementOperation { Operation: IConditionalAccessOperation { Operation: { Type: { Name: "StateSnapshot" } } } }: return "";
 			case IBlockOperation b: return Block(b) + "\n";
 			case IEmptyOperation: return "";
-			// A packet: what the server tells the clients is sync.rs's business, and the values it holds are read from the state.
 			// The boss of several parts is registered; its text is asked for when it is shown.
 			case IExpressionStatementOperation { Operation: ISimpleAssignmentOperation { Target: IMemberReferenceOperation { Member: { Name: "Name" }, Instance: IInvocationOperation { TargetMethod: { Name: "RegisterCompositeTypeBoss" } } boss } } }: return Expr(boss) + ";\n";
-			case IVariableDeclarationGroupOperation pk when Facts.Play && pk.Declarations.All(d => d.Declarators.All(v => v.Symbol.Type.Name == "NetPacket")): return "";
-			case IExpressionStatementOperation { Operation: IInvocationOperation { TargetMethod: { Name: "Write" }, Instance: { } pw } pwi } when Facts.Play && pw.DescendantsAndSelf().Any(o => o.Type?.Name == "NetPacket") && pwi.Arguments.All(a => Pure(a.Value)): return "";
 			case IVariableDeclarationGroupOperation g: return string.Concat(g.Declarations.SelectMany(d => d.Declarators.Select(v => Declare(v, v.Initializer ?? d.Initializer))));
 			case IExpressionStatementOperation e: return Effect(e.Operation);
 			case IReturnOperation r: return _ret(r.ReturnedValue == null ? null : Expr(r.ReturnedValue)) + ";\n";
@@ -1741,8 +1740,6 @@ sealed class Emit
 			case IEventAssignmentOperation { EventReference: IEventReferenceOperation { Event: { ContainingNamespace: { Name: "Achievements" } } } } when Facts.Play: return "";
 			// The server forgets what each player has of the world, and sends it again: an event.
 			case ISimpleAssignmentOperation a when Facts.Play && SelfSet(a): return "";
-			// The bytes of each connection are the network's (`Netplay.Initialize`).
-			case ISimpleAssignmentOperation nb when Facts.Play && nb.Target.Syntax.ToString().StartsWith("NetMessage.buffer["): return "";
 			case IEventAssignmentOperation { Adds: true, EventReference: IEventReferenceOperation er } ea when Facts.Play && Translator.KeptEvent(er.Event): return "{\nlet e_: " + _t.Type(er.Event.Type, op.Syntax) + " = " + Expr(ea.HandlerValue) + ";\nlet at_ = &" + PlaceOf(er).Text + ";\nif !at_.get().is_null() {\ncut::<()>(\"an event with two subscribers\");\n}\nat_.set(e_);\n}\n";
 			case ISimpleAssignmentOperation { Target: IFieldReferenceOperation { Field: var icon }, Value: var v } when Facts.Play && Icon(v) && _t.Left.ContainsKey(Translator.CsName(icon.ContainingType) + "." + icon.Name): return "";
 			case ISimpleAssignmentOperation a: return Assign(a, false);
@@ -2261,14 +2258,12 @@ sealed class Emit
 				if (n == "Terraria.Lang.GetNPCName") return "crate::given::npc_name(g, " + Expr(i.Arguments[0].Value) + ")";
 				if (n == "Terraria.Lang.GetProjectileName") return "crate::given::projectile_name(g, " + Expr(i.Arguments[0].Value) + ")";
 				// What somebody reads: the client shows it (sync.rs, effects.rs).
-				if (n is "Terraria.Chat.ChatHelper.BroadcastChatMessage" or "Terraria.Chat.ChatHelper.SendChatMessageToClient" or "Terraria.Chat.ChatHelper.DisplayMessage") return "crate::sync::" + Translator.Snake(i.TargetMethod.Name) + "(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
+				if (n is "Terraria.Chat.ChatHelper.BroadcastChatMessage" or "Terraria.Chat.ChatHelper.SendChatMessageToClient" or "Terraria.Chat.ChatHelper.DisplayMessage") return InOrder(i, l => "crate::sync::" + Translator.Snake(i.TargetMethod.Name) + "(g, " + string.Join(", ", l) + ")");
 				if (n == "Terraria.Main.NewText" && i.TargetMethod.Parameters[0].Type.SpecialType == SpecialType.System_String) return "crate::sync::new_text" + (i.TargetMethod.Parameters.Length == 2 ? "_in" : "") + "(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
 				if (n == "Terraria.CombatText.NewText") return "crate::effects::combat_text(g, " + string.Join(", ", i.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => a.Parameter.Name is "text" or "amount" ? Word(a.Value) : Expr(a.Value))) + ")";
+				if (n == "Terraria.GameContent.Drawing.ParticleOrchestrator.SpawnParticlesDirect") return "crate::effects::particles_here(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
 				if (n == "Terraria.GameContent.Drawing.ParticleOrchestrator.RequestParticleSpawn" || n is "Terraria.GameContent.Drawing.ParticleOrchestrator.BroadcastOrRequestParticleSpawn" or "Terraria.GameContent.Drawing.ParticleOrchestrator.BroadcastParticleSpawn") return "crate::effects::particles(g, " + (i.TargetMethod.Name[0] == 'R' ? "" : "false, ") + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + (i.TargetMethod.Name[0] == 'R' ? ")" : ", None)");
 				if (Facts.Play && n is "Terraria.Item.GetDrawHitbox" or "Terraria.Player.GetItemDrawFrame") return "crate::given::item_frame(g, " + Expr(i.Arguments[0].Value) + ")";
-				// A Journey power of one player: in single player the packet comes back at once.
-				if (Facts.Play && n == "Terraria.Net.NetManager.SendToServerOrLoopback" && op.Syntax.FirstAncestorOrSelf<ClassDeclarationSyntax>()?.Identifier.Text is "APerPlayerTogglePower" or "APerPlayerSliderPower") return "crate::given::power_came_back(g, this)";
-				if (n == "Terraria.Net.NetManager.BroadcastOrLoopback" || n == "Terraria.Net.NetManager.Broadcast" || n == "Terraria.Net.NetManager.SendToClient") return "()";
 				return null;
 		}
 		return null;
@@ -2314,6 +2309,7 @@ sealed class Emit
 			// The record of the passes stays the text it is in the file.
 			case IInvocationOperation ms when ms.TargetMethod.ContainingType.ToDisplayString() + "." + ms.TargetMethod.Name == "Terraria.WorldBuilding.WorldManifest.Serialize" && ms.Instance is IFieldReferenceOperation { Field: { Name: "Manifest" } }: return "g.manifest()";
 			case IPropertyReferenceOperation { Property: { Name: "BaseStream" } } b when Facts.IsStream(b.Type): return Expr(b.Instance);
+			case IPropertyReferenceOperation { Property: { Name: "Writer" or "Reader" } } b when b.Property.ContainingType.Name == "NetPacket": return Expr(b.Instance);
 			case IPropertyReferenceOperation { Property: { Name: "Position" or "Length" } } p when Facts.IsStream(p.Property.ContainingType): return Receiver(p.Instance) + "." + Translator.Snake(p.Property.Name) + "()";
 			case IPropertyReferenceOperation { Property: { Name: "Now" or "UtcNow" or "Ticks" or "Day" or "Month" } } d when d.Property.ContainingType.ToDisplayString() == "System.DateTime" && !(d.Property.Name == "Ticks" && d.Instance is IPropertyReferenceOperation):
 				return d.Instance == null ? "DateTime::" + Translator.Snake(d.Property.Name) + "()" : Expr(d.Instance) + "." + Translator.Snake(d.Property.Name) + "()";
@@ -2423,11 +2419,15 @@ sealed class Emit
 			return "crate::given::" + (name.EndsWith("FindAll") ? "find_texts" : "select_text") + "(g, &" + Expr(df.Arguments.Single(a => a.Parameter.Ordinal == 0).Value) + ", " + Expr(df.Arguments.Single(a => a.Parameter.Ordinal == 1).Value) + ")";
 		if (name == "Terraria.Localization.Language.GetCategorySize") return "crate::given::category_size(g, &" + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.Localization.Language.RandomFromCategory") return "crate::given::random_from(g, " + Expr(i.Arguments[0].Value) + ", &[])";
-		// The one who hears an answer in a single player's game is the one who asked.
-		if (name == "Terraria.Net.NetManager.SendToClientOrLoopback" && Bare(i.Arguments[0].Value) is IInvocationOperation { TargetMethod: { Name: "WriteClaimResponse" } } cr)
-			// A server's answer goes to the client (step 13); alone the player answers themself.
-			return "if g.main.net_mode.get() != 2i32 {\n" + _t.Method(cr.TargetMethod.ContainingType.ContainingType.GetMembers("HandleBannerClaimResponse").OfType<IMethodSymbol>().Single(), i.Syntax) + "(g, " + string.Join(", ", cr.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => "(" + Expr(a.Value) + ")" + (a.Parameter.Name == "amount" || a.Parameter.Type.SpecialType == SpecialType.System_Int32 && a.Value.Type.SpecialType != SpecialType.System_Int32 ? " as u16" : ""))) + ");\n}";
-		if (name == "Terraria.Net.NetManager.SendToServer") return "()";
+		// The connection (crate::net): packets of the net modules, and what NetWire.cs names.
+		if (i.TargetMethod.IsExtern && i.TargetMethod.ContainingType.Name == "Wire") return "crate::net::" + Translator.Snake(i.TargetMethod.Name) + "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2).Prepend("g")) + ")";
+		if (name == "Terraria.Net.NetModule.CreatePacket") return "crate::net::packet(" + Module(i.TargetMethod.TypeArguments[0]) + ")";
+		if (i.TargetMethod.ContainingType.ToDisplayString() == "Terraria.Net.NetManager") return InOrder(i, l => "crate::net::" + Translator.Snake(i.TargetMethod.Name) + (i.TargetMethod.Name == "Broadcast" && i.TargetMethod.Parameters.Length == 3 ? "_if" : "") + "(g, " + string.Join(", ", l) + ")");
+		if (name == "Terraria.Localization.NetworkText.Serialize") return "crate::net::write_text(g, &" + Expr(i.Instance) + ", &" + Expr(i.Arguments[0].Value) + ")";
+		if (name is "Terraria.Localization.NetworkText.Deserialize" or "Terraria.Localization.NetworkText.DeserializeLiteral") return "crate::net::read_text(g, &" + Expr(i.Arguments[0].Value) + ")";
+		if (name is "Terraria.Utils.WritePackedVector2") return "crate::net::write_packed(&" + Expr(i.Arguments[0].Value) + ", " + Expr(i.Arguments[1].Value) + ")";
+		if (name is "Terraria.Utils.ReadPackedVector2") return "crate::net::read_packed(&" + Expr(i.Arguments[0].Value) + ")";
+		if (name == "Terraria.NetMessage.DecompressTileBlock") return "crate::net::read_tile_block(g, " + Expr(i.Arguments[0].Value) + ")";
 		// Alt and a click names an item in the chat box, which is the client's.
 		if (name == "Terraria.UI.Chat.ChatManager.AddChatText") return "false";
 		if (name == "Terraria.GameContent.QuickStacking.AddToListyArray") return "crate::given::add_to_listy_array(" + string.Join(", ", i.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => a.Parameter.RefKind == RefKind.Ref ? "&" + PlaceOf(a.Value).Text : Expr(a.Value))) + ")";
@@ -2475,7 +2475,6 @@ sealed class Emit
 		if (name is "Terraria.Netplay.GetSectionX" or "Terraria.Netplay.GetSectionY") return "(" + Expr(i.Arguments[0].Value) + " / " + (m.Name == "GetSectionX" ? "200" : "150") + "i32)";
 		// The texts are the client's: a name is its category and number, as the names of town NPCs.
 		if (name == "Terraria.Lang.GetNPCNameValue") return "crate::given::npc_name(g, " + Expr(i.Arguments[0].Value) + ")";
-		if (name == "Terraria.GameContent.NetModules.NetLiquidModule.PrepareAndSendToEachPlayerSeparately") return "crate::sync::liquids(g)";
 		// Dust and gore are made for whoever draws them, and only if somebody does (effects.rs).
 		if (name is "Terraria.Dust.NewDust" or "Terraria.Gore.NewGore") return InOrder(i, l => "crate::effects::" + Translator.Snake(m.Name) + "(g, " + string.Join(", ", l.Prepend(_t.Method(m, i.Syntax))) + ")");
 		if (name == "Terraria.Rain.GetRainFallVelocity") return "crate::given::rain_velocity(g)";
@@ -2521,7 +2520,6 @@ sealed class Emit
 		if (name == "Terraria.Player.InteractWithCraftingStation") return "crate::given::open_crafting(g, " + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.Main.NewTextMultiline") return "crate::sync::new_text_in(g, " + Expr(i.Arguments.First(a => a.Parameter.Ordinal == 0).Value) + ", " + Expr(i.Arguments.First(a => a.Parameter.Ordinal == 2).Value) + ")";
 		if (Facts.Play && m.MethodKind == MethodKind.DelegateInvoke && i.Instance is IEventReferenceOperation { Event: { Name: "NetSectionActivated" } }) return "crate::sync::net_section_activated(g, " + string.Join(", ", i.Arguments.Select(a => Expr(a.Value))) + ")";
-		if (Facts.Play && name is "Terraria.NetMessage.SendSection" or "Terraria.NetMessage.BootPlayer") return "crate::sync::" + (m.Name == "SendSection" ? "send_section" : "boot_player") + "(g, " + string.Join(", ", i.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => Expr(a.Value))) + ")";
 		if (name == "Terraria.PopupText.NewText") return "crate::effects::popup_" + (m.Parameters[1].Type.Name == "Item" ? "item" : m.Parameters.Length == 2 ? "text" : "npc") + "(g, " + string.Join(", ", i.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => (a.Parameter.Type.Name == "Item" ? "&" : "") + Expr(a.Value))) + ")";
 		if (name == "Terraria.PopupText.AssignAsSonarText") return "crate::effects::sonar_text(g, " + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.Graphics.FinalFractalHelper.GetRandomProfileIndex") return "crate::given::fractal_sword(g)";
@@ -2533,7 +2531,7 @@ sealed class Emit
 		if (name == "Terraria.Initializers.DyeInitializer.Load") return "crate::given::load_dyes(g)";
 		if (!Facts.Play && name == "Terraria.GameContent.UI.CustomCurrencyManager.Initialize") return "g.custom_currency_id.defender_medals.set(0)";
 		if (name == "Terraria.NPC.GiveTownUniqueDataToNPCsThatNeedIt") return "crate::given::town_npc_data(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
-		if (name is "Terraria.NetMessage.SendData" or "Terraria.NetMessage.TrySendData")
+		if (!Facts.Play && name is "Terraria.NetMessage.SendData" or "Terraria.NetMessage.TrySendData" && !Facts.Play)
 		{
 			var a = Args(i.Arguments);
 			if (a.Zip(a.Skip(1)).Any(z => z.First.Item1.Ordinal > z.Second.Item1.Ordinal)) throw No(i, "a message with its arguments in another order");
@@ -2572,7 +2570,7 @@ sealed class Emit
 		foreach (var a in s.Arms)
 		{
 			string pat = Pattern(a.Pattern, s.Value.Type);
-			b += pat + (a.Guard == null ? "" : " if " + Expr(a.Guard)) + " => " + Expr(a.Value) + ",\n";
+			b += pat + (a.Guard == null ? "" : " if " + Expr(a.Guard)) + " => " + (a.Value.Syntax is ThrowExpressionSyntax { Expression: ObjectCreationExpressionSyntax thrown } ? "throw(\"" + thrown.Type + "\")" : Expr(a.Value)) + ",\n";
 			all |= pat == "_" && a.Guard == null;
 		}
 		return b + (all ? "" : "_ => throw(\"SwitchExpressionException\"),\n") + "})";
@@ -3044,6 +3042,13 @@ sealed class Emit
 		for (int k = 0; late && k < r.Count; k++) if (!r[k].Item3) { string b = "b" + ++_n + "_"; pre += "let " + b + " = " + r[k].Item2 + ";\n"; r[k] = (r[k].Item1, b, true); }
 		pre += then;
 		return r;
+	}
+	/// The number of a net module: its place in `NetworkInitializer.Load`.
+	int Module(ITypeSymbol kind)
+	{
+		var all = kind.ContainingAssembly.GetTypeByMetadataName("Terraria.Initializers.NetworkInitializer").GetMembers("Load").Single().DeclaringSyntaxReferences[0].GetSyntax().DescendantNodes().OfType<InvocationExpressionSyntax>().ToList();
+		int n = all.FindIndex(x => x.ToString().Contains("<" + (kind.ContainingType == null ? "" : kind.ContainingType.Name + ".") + kind.Name + ">"));
+		return n >= 0 ? n : throw new Exception("no net module " + kind);
 	}
 	/// The arguments in the order of the parameters, computed in the order they are written in.
 	string InOrder(IInvocationOperation i, Func<IEnumerable<string>, string> call)

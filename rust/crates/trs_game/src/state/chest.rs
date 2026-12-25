@@ -109,13 +109,13 @@ pub fn after_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i
     } else {
         match type_ {
             21i32 => {
-                crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+                net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
             }
             467i32 => {
-                crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 4i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+                net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 4i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
             }
             _ => {
-                crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+                net_message::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
             }
         }
     }
@@ -246,6 +246,27 @@ pub fn destroy_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
         unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.set((-1i32));
     }
     return true;
+}
+
+/// `Chest.DestroyChestDirect` (Chest.cs:641).
+#[inline]
+pub fn destroy_chest_direct<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut id: i32) {
+    if ((id < 0i32) || (id >= unsafe { g.main.chest.r() }.len())) {
+        return;
+    }
+    match attempt(|| -> Flow<()> {
+        let mut chest: Ref<chest::Object> = unsafe { g.main.chest.r() }.at((id) as usize).get();
+        if ((!chest.is_null() && (chest.x.get() == x)) && (chest.y.get() == y)) {
+            chest::remove_chest(g, id);
+            if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() == id) {
+                unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.set((-1i32));
+            }
+        }
+        Flow::Next
+    }) {
+        Some(_) => {}
+        None => {}
+    }
 }
 
 /// `Chest.DidDiscoverBestiaryEntry` (Chest.cs:3564).

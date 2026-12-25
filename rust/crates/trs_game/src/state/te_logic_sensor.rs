@@ -224,7 +224,7 @@ pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i
     te_logic_sensor::get_frame(g, x, y, logic_check_type, on);
     if (g.main.net_mode.get() == 1i32) {
         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), x, y, 0u8);
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             87i32,
             (-1i32),
@@ -273,7 +273,7 @@ pub fn kill<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         }
         if flag {
             wiring::hit_switch(g, (result.position.get().x as i32), (result.position.get().y as i32));
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 59i32,
                 (-1i32),
@@ -386,7 +386,7 @@ pub fn update_end_internal<'a>(g: &'a Gen) {
             g.wiring.block_player_teleportation_for_one_iteration.set(trip_point.item2.get());
             wiring::hit_switch(g, (trip_point.item1.get().x as i32), (trip_point.item1.get().y as i32));
             if (g.main.net_mode.get() == 2i32) {
-                crate::sync::send_data(
+                net_message::send_data(
                     g,
                     59i32,
                     (-1i32),

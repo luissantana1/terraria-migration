@@ -126,29 +126,29 @@ pub fn modify_item_drop_from_npc<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, mut 
                 && (npc.net_id.get() != (-6i32)))
             {
                 world_item::set_color(g, &world_item, npc.color.get());
-                crate::sync::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             if (g.main.remix_world.get() && (npc.type_.get() == 59i32)) {
                 world_item::set_color(g, &world_item, Color::new_i32_i32_i32(255i32, 127i32, 0i32));
-                crate::sync::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
         }
         319i32 => match npc.net_id.get() {
             542i32 => {
                 world_item::set_color(g, &world_item, Color::new_i32_i32_i32_i32(189i32, 148i32, 96i32, 255i32));
-                crate::sync::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             543i32 => {
                 world_item::set_color(g, &world_item, Color::new_i32_i32_i32_i32(112i32, 85i32, 89i32, 255i32));
-                crate::sync::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             544i32 => {
                 world_item::set_color(g, &world_item, Color::new_i32_i32_i32_i32(145i32, 27i32, 40i32, 255i32));
-                crate::sync::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             545i32 => {
                 world_item::set_color(g, &world_item, Color::new_i32_i32_i32_i32(158i32, 113i32, 164i32, 255i32));
-                crate::sync::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                net_message::send_data(g, 88i32, (-1i32), (-1i32), Default::default(), item_index, 1.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
             }
             _ => {}
         },

@@ -102,6 +102,17 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.UI.EmoteBubble.DeserializeNetAnchor` (EmoteBubble.cs:100).
+#[inline]
+pub fn deserialize_net_anchor<'a>(g: &'a Gen, mut type_: i32, mut meta: i32) -> Ref<world_ui_anchor::Object> {
+    return (match type_ {
+        0i32 => world_ui_anchor::new_entity(g, Entity::from(unsafe { g.main.npc.r() }.at((meta) as usize).get())),
+        1i32 => world_ui_anchor::new_entity(g, Entity::from(unsafe { g.main.player.r() }.at((meta) as usize).get())),
+        2i32 => world_ui_anchor::new_entity(g, Entity::from(unsafe { g.main.projectile.r() }.at((meta) as usize).get())),
+        _ => throw("Exception"),
+    });
+}
+
 /// `GameContent.UI.EmoteBubble.MakeLocalPlayerEmote` (EmoteBubble.cs:279).
 #[inline]
 pub fn make_local_player_emote<'a>(g: &'a Gen, mut emote_id: i32) {
@@ -110,7 +121,7 @@ pub fn make_local_player_emote<'a>(g: &'a Gen, mut emote_id: i32) {
             emote_bubble::new_bubble(g, emote_id, world_ui_anchor::new_entity(g, Entity::from(main::get_local_player(g))), 360i32);
             emote_bubble::check_for_np_cs_to_react_to_emote_bubble(g, emote_id, main::get_local_player(g));
         } else {
-            crate::sync::send_data(
+            net_message::send_data(
                 g,
                 120i32,
                 (-1i32),
@@ -153,7 +164,7 @@ pub fn new_bubble<'a>(g: &'a Gen, mut emoticon: i32, mut bubble_anchor: Ref<worl
     g.emote_bubble.by_id.get().set(emote_bubble.id.get(), emote_bubble.clone());
     if (g.main.net_mode.get() == 2i32) {
         let mut tuple: Ref<Pair<i32, i32>> = emote_bubble::serialize_net_anchor(g, bubble_anchor.clone());
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             91i32,
             (-1i32),
@@ -184,7 +195,7 @@ pub fn new_bubble_npc<'a>(g: &'a Gen, mut bubble_anchor: Ref<world_ui_anchor::Ob
     emote_bubble::pick_npc_emote(g, &emote_bubble, other.clone());
     if (g.main.net_mode.get() == 2i32) {
         let mut tuple: Ref<Pair<i32, i32>> = emote_bubble::serialize_net_anchor(g, bubble_anchor.clone());
-        crate::sync::send_data(
+        net_message::send_data(
             g,
             91i32,
             (-1i32),

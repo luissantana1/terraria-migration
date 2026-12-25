@@ -53,6 +53,21 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc_kills_tracker::Object> {
     this_.clone()
 }
 
+/// `GameContent.Bestiary.NPCKillsTracker.OnPlayerJoining` (NPCKillsTracker.cs:99).
+#[inline]
+pub fn on_player_joining<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut player_index: i32) {
+    {
+        let s1_ = this.kill_counts_by_npc_id.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<Str, i32> = s1_.get(i1_);
+            let mut value: i32 = Default::default();
+            if g.content_samples.npc_net_ids_by_persistent_ids.get().try_get_value(&item.key.clone(), &mut value) {
+                crate::net::send_to_client(g, net_bestiary_module::serialize_kill_count(g, value, item.value.clone()), player_index);
+            }
+        }
+    }
+}
+
 /// `GameContent.Bestiary.NPCKillsTracker.RegisterKill` (NPCKillsTracker.cs:23).
 #[inline]
 pub fn register_kill<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut npc: Ref<npc::Object>) {
@@ -62,7 +77,7 @@ pub fn register_kill<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut 
     value += 1;
     npc_kills_tracker::set_kill_count_directly(g, this, bestiary_credit_id.clone(), value);
     if (g.main.net_mode.get() == 2i32) {
-        ();
+        crate::net::broadcast(g, net_bestiary_module::serialize_kill_count(g, npc.net_id.get(), value), (-1i32));
     }
 }
 

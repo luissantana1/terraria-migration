@@ -5,7 +5,7 @@ use super::*;
 #[inline]
 pub fn get_chat_and_clear_condition<'a>(g: &'a Gen, this: &Ref<conditional_dialogue::Object>, mut npc: Ref<npc::Object>) -> Str {
     g.npc.free_cake.set(false);
-    crate::sync::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 10.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    net_message::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 10.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     let mut item: Ref<item::Object> = item::new(g);
     crate::given::item_set_defaults(g, &item, 3750i32, Default::default());
     player::quick_spawn_item_i_entity_source_item_get_item_settings(

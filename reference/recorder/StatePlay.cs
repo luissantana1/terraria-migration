@@ -7,7 +7,7 @@ using Terraria.GameContent.Events;
 //        then hashes: every random stream by name, players, NPCs, projectiles, items in the world
 //   g slot type stack prefix  an item in the inventory     a slot type prefix  armour, accessories     q slot type  hooks, mounts, pets     s slot  the slot in hand
 //   b type time  a buff     n type dx dy  an NPC beside the player     t x y  the player stands on this tile     z  everything around is cleared, the player is well
-//   u kind a b c  a click (StateClicks.cs)
+//   u kind a b c  a click (StateClicks.cs)     r first count  messages arrive (StateWire.cs)     m type seed shape text  one message goes
 //   v what value  a value of Main or of the player     W  the state is written
 using System;
 using System.Collections.Generic;
@@ -55,9 +55,9 @@ internal static class StatePlay
 	{
 		_write = write; _dir = dir; StateScene.Begin(dir);
 		Main.gameMenu = false; Main.netMode = int.Parse(Environment.GetEnvironmentVariable("STATE_MODE") ?? "0"); Main.myPlayer = Remote ? 255 : 0; Main.ignoreErrors = false;
-		// As `Netplay.InitializeServer` leaves them, and a player who has joined. There is no socket: what is sent goes nowhere.
+		// As `Netplay.InitializeServer` leaves them, and a player who has joined. StateWire.cs writes down what is sent.
 		for (int k = 0; k < 256; k++) { Netplay.Clients[k].Reset(); Netplay.Clients[k].Id = k; }
-		if (Remote) { Netplay.Clients[0].IsActive = true; Netplay.Clients[0].State = 10; }
+		StateWire.Begin(dir);
 		Main.screenWidth = 1920; Main.screenHeight = 1080;
 		Main.GameViewMatrix = new Graphics.SpriteViewMatrix(null); Main.GameViewMatrix.SetViewportOverride(new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, 1920, 1080));
 		typeof(Lighting).GetField("_activeEngine", All).SetValue(null, new Bright());
@@ -89,12 +89,34 @@ internal static class StatePlay
 			{
 				Written(); _group++;
 				Call('z');
-				switch (part) { case "move": Move(p); break; case "items": Items(p); break; case "wear": Wear(p); break; case "npcs": Npcs(p, n, size); break; case "sets": Sets(p, n, size); break; case "fights": Fights(p, n, size); break; case "shots": Shots(p, n, size); break; case "events": Events(p, n, size); break; case "all": Everything(p, n, size); break; case "clicks": Place(false); StateClicks.Scene(p, n, size, Dice, (k, a, b, c, d) => Call(k, a, b, c, d), t => { for (int k = 0; k < t; k++) Input(0, 40, 0); }); break; default: throw new Exception("no part " + part); }
+				switch (part) { case "move": Move(p); break; case "items": Items(p); break; case "wear": Wear(p); break; case "npcs": Npcs(p, n, size); break; case "sets": Sets(p, n, size); break; case "receive": Receive(n, size); break; case "wire": Messages(n, size); break; case "fights": Fights(p, n, size); break; case "shots": Shots(p, n, size); break; case "events": Events(p, n, size); break; case "all": Everything(p, n, size); break; case "clicks": Place(false); StateClicks.Scene(p, n, size, Dice, (k, a, b, c, d) => Call(k, a, b, c, d), t => { for (int k = 0; k < t; k++) Input(0, 40, 0); }); break; default: throw new Exception("no part " + part); }
 			}
 		Written();
 		// The achievements' file as vanilla writes it, for the native reader and writer.
 		AchievementsFile(Path.Combine(dir, "achievements.dat"));
 		Console.WriteLine("[SCENE] " + StateScene.Lines.Count + " lines, " + _group + " groups");
+	}
+
+	/// Every message by itself, with numbers that name players, items, chests or tiles, and a player who joins and leaves.
+	private static void Messages(int n, int size)
+	{
+		Call('z'); Place(n % 2 == 1); Call('g', 0, 757, 1); Call('g', 1, 3507, 1, 81); Call('b', 1, 600); Call('b', 24, 300);
+		foreach (int k in new[] { 1, 21, 17, 50, 113 }) Call('n', k, Dice.Next(-300, 300), -100);
+		foreach (int k in new[] { 1, 954, 504, 226 }) Call('p', k, Dice.Next(-60, 60), -40, 10);
+		for (int k = 0; k < 40; k++) Input(k % 2 == 0 ? Use : 0, 100, 0);
+		for (int type = 1; type <= MessageID.Count; type++)
+		{
+			for (int shape = 0; shape < 5; shape++) for (int k = 0; k < 3; k++) if (type is not (2 or 82)) Call('m', type, Dice.Next(1 << 30), shape, Dice.Next(4));
+			if (type % 10 == 0) Input(0, 40, 0);
+		}
+		for (int k = 0; k < 6; k++) { Call('m', 1000 + k % 3, Dice.Next(1 << 30), 0, 0); Input(0, 40, 0); }
+	}
+
+	/// What another recording sent (StateWire.cs) arrives here: `size` stretches of it, STATE_LINES calls each, with a tick after every one.
+	private static void Receive(int n, int size)
+	{
+		int all = StateWire.Batches.Count, many = Math.Min(all / size, int.Parse(Environment.GetEnvironmentVariable("STATE_LINES") ?? "1500"));
+		for (int k = 0; k < many; k++) { var b = StateWire.Batches[n * (all / size) + k]; Call('r', b.first, b.count); Input(0, 40, 0); }
 	}
 
 	/// Walking, jumping, digging and building with the usual tools, near the start and in caves.
@@ -320,6 +342,8 @@ internal static class StatePlay
 				case 'n': NPC.NewNPC(new EntitySource_Wiring(0, 0), (int)p.Center.X + b, (int)p.Center.Y + c, a); break;
 				case 'p': Projectile.NewProjectile(new EntitySource_Wiring(0, 0), p.Center.X, p.Center.Y - 30f, b / 10f, c / 10f, a, d, 2f, 0); break;
 				case 'e': Event(p, a, b); break;
+				case 'r': end = StateWire.Arrive(a, b); break;
+				case 'm': StateWire.Message(a, b, c, d); break;
 				case 'u': StateClicks.Run(p, a, b, c, d); if (Traced) Console.WriteLine($"[SCENE] said {StateScene.Lines.Count}: {Main.npcChatText}"); break;
 				case 'c': foreach (NPC x in Main.npc) x.active = false; foreach (Projectile x in Main.projectile) x.active = false; break;
 				case 't': p.position = new Vector2(a * 16 + 8 - p.width / 2, b * 16 - p.height); p.velocity = Vector2.Zero; p.fallStart = b - 2; p.oldPosition = p.position; break;
@@ -332,7 +356,8 @@ internal static class StatePlay
 		}
 		catch (Exception e) { end = " throws " + e.GetType().Name; if (Traced) Console.WriteLine($"[SCENE] {StateScene.Lines.Count}: {kind} {a} {b} {c} {d}: {e}"); }
 		Main.netMode = mode;
-		StateScene.Lines.Add($"{kind} {a} {b} {c} {d}" + (kind == 'I' ? " " + Hashes() : kind == 'u' ? " " + Holding() : "") + end);
+		StateWire.Sent(StateScene.Lines.Count);
+		StateScene.Lines.Add($"{kind} {a} {b} {c} {d}" + (kind is 'I' or 'r' ? " " + Hashes() : kind == 'u' ? " " + Holding() : "") + end);
 		if (Stop < 0 || StateScene.Lines.Count < Stop + 2) return;
 		Written();
 		Console.Out.Flush();

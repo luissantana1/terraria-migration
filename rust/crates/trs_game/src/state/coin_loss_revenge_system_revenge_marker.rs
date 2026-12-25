@@ -306,8 +306,8 @@ pub fn spawn_enemy<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_m
         if (g.main.net_mode.get() == 0i32) {
             npc::money_ping(g, &n_pc, this.location.get());
         } else {
-            crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-            crate::sync::send_data(
+            net_message::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(
                 g,
                 92i32,
                 (-1i32),
@@ -371,4 +371,18 @@ pub fn would_npc_be_discouraged<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_sys
             });
         }
     }
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.WriteSelfTo` (CoinLossRevengeSystem.cs:299).
+#[inline]
+pub fn write_self_to<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>, mut writer: Stream) {
+    writer.write_i32(this.unique_id.get());
+    utils::write_vector2(g, writer.clone(), this.location.get());
+    writer.write_i32(this.npc_net_id.get());
+    writer.write_f32(this.npc_hp_percent.get());
+    writer.write_i32(this.npc_type_against_discouragement.get());
+    writer.write_i32(this.npc_ai_style_against_discouragement.get());
+    writer.write_i32(this.coins_value.get());
+    writer.write_f32(this.base_value.get());
+    writer.write_bool(this.spawned_from_statue.get());
 }

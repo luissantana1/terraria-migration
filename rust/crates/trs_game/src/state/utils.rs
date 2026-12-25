@@ -1254,6 +1254,29 @@ pub fn random_vector2<'a>(g: &'a Gen, mut random: Ref<Rand>, mut min: f32, mut m
     return Vector2::new_f32_f32((((max - min) * (random.next_double() as f32)) + min), (((max - min) * (random.next_double() as f32)) + min));
 }
 
+/// `Utils.Read7BitEncodedInt` (Utils.cs:1461).
+#[inline]
+pub fn read7_bit_encoded_int<'a>(g: &'a Gen, mut reader: Stream) -> i32 {
+    let mut num: u32 = 0u32;
+    let mut b: u8 = Default::default();
+    {
+        let mut i: i32 = 0i32;
+        while (i < 28i32) {
+            b = reader.read_byte();
+            num = (num | (((b as i32) & 127i32).wrapping_shl(i as u32) as u32));
+            if ((b as u32) <= 127u32) {
+                return (num as i32);
+            }
+            i = (i + 7i32);
+        }
+    }
+    b = reader.read_byte();
+    if ((b as i32) > 15i32) {
+        throw("FormatException");
+    }
+    return ((num as i32) | (b as i32).wrapping_shl(28i32 as u32));
+}
+
 /// `Utils.ReadRGB` (Utils.cs:1432).
 #[inline]
 pub fn read_rgb<'a>(g: &'a Gen, mut bb: Stream) -> Color {
@@ -1522,6 +1545,28 @@ pub fn wrapped_lerp<'a>(g: &'a Gen, mut value1: f32, mut value2: f32, mut percen
         num = (2.0f32 - num);
     }
     return math_helper::lerp(value1, value2, num);
+}
+
+/// `Utils.Write7BitEncodedInt` (Utils.cs:1451).
+#[inline]
+pub fn write7_bit_encoded_int<'a>(g: &'a Gen, mut writer: Stream, mut value: i32) {
+    let mut num: u32 = Default::default();
+    {
+        num = (value as u32);
+        while (num > 127u32) {
+            writer.write_u8(((num | 4294967168u32) as u8));
+            num = num.wrapping_shr(7i32 as u32);
+        }
+    }
+    writer.write_u8((num as u8));
+}
+
+/// `Utils.WriteRGB` (Utils.cs:1414).
+#[inline]
+pub fn write_rgb<'a>(g: &'a Gen, mut bb: Stream, mut c: Color) {
+    bb.write_u8(c.r());
+    bb.write_u8(c.g_());
+    bb.write_u8(c.b());
 }
 
 /// `Utils.WriteVector2` (Utils.cs:1421).

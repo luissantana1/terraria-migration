@@ -10,3 +10,21 @@ pub struct Struct {
     pub index_of_player_who_invoked_this: u8,
 }
 trs_worldgen::struct_val!(Struct { position_in_world = "PositionInWorld", movement_vector = "MovementVector", unique_info_piece = "UniqueInfoPiece", index_of_player_who_invoked_this = "IndexOfPlayerWhoInvokedThis" });
+
+/// `GameContent.Drawing.ParticleOrchestraSettings.DeserializeFrom` (ParticleOrchestraSettings.cs:24).
+#[inline]
+pub fn deserialize_from<'a>(g: &'a Gen, this: &mut particle_orchestra_settings::Struct, mut reader: Stream) {
+    this.position_in_world = utils::read_vector2(g, reader.clone());
+    this.movement_vector = utils::read_vector2(g, reader.clone());
+    this.unique_info_piece = reader.read_int32();
+    this.index_of_player_who_invoked_this = reader.read_byte();
+}
+
+/// `GameContent.Drawing.ParticleOrchestraSettings.Serialize` (ParticleOrchestraSettings.cs:16).
+#[inline]
+pub fn serialize<'a>(g: &'a Gen, this: &mut particle_orchestra_settings::Struct, mut writer: Stream) {
+    utils::write_vector2(g, writer.clone(), this.position_in_world);
+    utils::write_vector2(g, writer.clone(), this.movement_vector);
+    writer.write_i32(this.unique_info_piece);
+    writer.write_u8(this.index_of_player_who_invoked_this);
+}

@@ -615,11 +615,11 @@ pub fn smooth_slope<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut apply_to_neighbo
         let mut flag7: bool = (flag6 != tile::half_brick(g, tile));
         let mut flag8: bool = (num2 != num3);
         if (flag7 & flag8) {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 23i32, (x as f32), (y as f32), (num3 as f32), 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 23i32, (x as f32), (y as f32), (num3 as f32), 0i32, 0i32, 0i32);
         } else if flag7 {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 7i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 7i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
         } else if flag8 {
-            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (y as f32), (num3 as f32), 0i32, 0i32, 0i32);
+            net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (y as f32), (num3 as f32), 0i32, 0i32, 0i32);
         }
     }
 }

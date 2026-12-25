@@ -41,7 +41,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Player+Settings.ShowLoadoutShareHint", || g.player_settings.show_loadout_share_hint.set(true));
 }
 
-/// `Player+Settings.DisableLoadoutShareHint` (Player.cs:389).
+/// `Player+Settings.DisableLoadoutShareHint` (Player.cs:394).
 #[inline]
 pub fn disable_loadout_share_hint<'a>(g: &'a Gen) {
     if g.player_settings.show_loadout_share_hint.get() {

@@ -218,7 +218,7 @@ pub fn start_sleeping<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct,
     player_sleeping_helper::set_is_sleeping_and_adjust_player_rotation(g, this, player.clone(), true);
     this.visual_offset_of_bed_base = visualoffset;
     if (g.main.my_player.get() == player.who_am_i.get()) {
-        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -231,7 +231,7 @@ pub fn stop_sleeping<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, 
         this.sleeping_index = (-1i32);
         this.visual_offset_of_bed_base = Default::default();
         if (multiplayer_broadcast && (g.main.my_player.get() == player.who_am_i.get())) {
-            crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
 }
