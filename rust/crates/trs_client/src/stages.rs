@@ -47,13 +47,17 @@ impl Stages {
     }
     pub fn report(&self) {
         for (what, _, all) in &self.parts {
-            // The first frames load textures.
-            let mut v = all.get(all.len().min(120)..).unwrap_or(&[]).to_vec();
-            if v.is_empty() {
-                continue;
-            }
-            v.sort_by(f64::total_cmp);
-            println!("[STAGE] {what:24} mean {:6.3} p50 {:6.3} p99 {:6.3} max {:7.3} ms over {} frames", v.iter().sum::<f64>() / v.len() as f64, v[v.len() / 2], v[v.len() * 99 / 100], v[v.len() - 1], v.len());
+            line(what, all);
         }
     }
+}
+
+/// One line of the report. The first frames load textures and are left out.
+pub fn line(what: &str, all: &[f64]) {
+    let mut v = all.get(all.len().min(120)..).unwrap_or(&[]).to_vec();
+    if v.is_empty() {
+        return;
+    }
+    v.sort_by(f64::total_cmp);
+    println!("[STAGE] {what:24} mean {:6.3} p50 {:6.3} p99 {:6.3} max {:7.3} ms over {} frames", v.iter().sum::<f64>() / v.len() as f64, v[v.len() / 2], v[v.len() * 99 / 100], v[v.len() - 1], v.len());
 }

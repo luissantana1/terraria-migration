@@ -42,17 +42,41 @@ pub fn why(e: Box<dyn Any + Send>) -> String {
 struct Times {
     tick: Vec<f64>,
     pack: Vec<f64>,
+    /// The parts of the packing, only without a client.
+    parts: std::cell::RefCell<Parts>,
+}
+#[derive(Default)]
+struct Parts {
+    on: bool,
+    last: Option<Instant>,
+    all: Vec<(&'static str, Vec<f64>)>,
 }
 impl Times {
+    /// What ran since the last call was this; an empty name: only the clock is set.
+    fn lap(&self, what: &'static str) {
+        let mut p = self.parts.borrow_mut();
+        if !p.on {
+            return;
+        }
+        let now = Instant::now();
+        let ms = p.last.replace(now).map_or(0.0, |l| (now - l).as_secs_f64() * 1e3);
+        match p.all.iter_mut().find(|a| a.0 == what) {
+            _ if what.is_empty() => {}
+            Some(a) => a.1.push(ms),
+            None => p.all.push((what, vec![ms])),
+        }
+    }
+
     fn line(&self) -> String {
-        let of = |v: &[f64]| {
-            let mut s = v.to_vec();
-            s.sort_by(f64::total_cmp);
-            let at = |p: f64| s.get(((s.len() as f64 * p) as usize).min(s.len().saturating_sub(1))).copied().unwrap_or(0.0);
-            format!("mean {:.2} p99 {:.2} max {:.2}", s.iter().sum::<f64>() / s.len().max(1) as f64, at(0.99), at(1.0))
-        };
         format!("[HOST] {} ticks; tick ms {}; packing ms {}", self.tick.len(), of(&self.tick), of(&self.pack))
     }
+}
+
+fn of(v: &[f64]) -> String {
+    let mut s = v.to_vec();
+    s.sort_by(f64::total_cmp);
+    let at = |p: f64| s.get(((s.len() as f64 * p) as usize).min(s.len().saturating_sub(1))).copied().unwrap_or(0.0);
+    format!("mean {:.2} p99 {:.2} max {:.2}", s.iter().sum::<f64>() / s.len().max(1) as f64, at(0.99), at(1.0))
 }
 
 pub struct Host {
@@ -69,7 +93,11 @@ pub struct Host {
     nearby: Vec<u8>,
     bestiary: Vec<u8>,
     research: Vec<u8>,
+    /// What the research was packed from: how many of which item were given.
+    researched: Vec<(i32, i32)>,
     sent_first: bool,
+    /// How many bytes the last tick's frames had.
+    sent: usize,
     complained: HashSet<String>,
     scene: scene::Scene,
     /// A button was held at the last input.
@@ -135,7 +163,7 @@ impl Host {
         achievements::load(&g);
         achievements::load_file(&g);
         g.tell.on.set(true);
-        Ok(Host { g, chat: Default::default(), ticks: 0, adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], sent_first: false, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
+        Ok(Host { g, chat: Default::default(), ticks: 0, adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], sent_first: false, sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
     }
 
     /// The character joins the server at `address`; the client hears how it goes until the world is there. Err: the client has been told why, or is gone.
@@ -523,6 +551,7 @@ impl Host {
     pub fn frames(&mut self) -> Vec<u8> {
         let first = !self.sent_first;
         self.sent_first = true;
+        self.times.lap("");
         let (mut texts, mut pings, mut sky) = (Vec::new(), Vec::new(), Vec::new());
         for e in self.g.effects.take() {
             match e.what {
@@ -546,7 +575,7 @@ impl Host {
         self.chat.take(&self.g, events);
         self.lists();
         let g = &self.g;
-        let mut out = Vec::new();
+        let mut out = Vec::with_capacity(self.sent + self.sent / 8);
         let mut frame = |b: &[u8]| {
             out.extend((b.len() as u32).to_le_bytes());
             out.extend_from_slice(b);
@@ -557,41 +586,60 @@ impl Host {
             l.to_vec()
         };
         let rows = |all: &[u8]| if all.is_empty() { Arr::default() } else { Arr::from_vec(all.to_vec()) };
+        self.times.lap("what happened");
         // The bestiary changes with a kill or a meeting: a look every eighth tick is soon enough for its page.
         let bestiary = if first || self.ticks % 8 == 0 { bytes(&|b| host_write::bestiary(g, b)) } else { vec![] };
         let new_bestiary = !bestiary.is_empty() && bestiary != self.bestiary;
-        let research = bytes(&|b| host_write::research(g, b));
-        let new_research = first || research != self.research;
+        self.times.lap("bestiary");
+        // What an item needs never changes: the page is as it was while as many of each were given.
+        let researched = main::get_local_player_creative_tracker(g).item_sacrifices.get().sacrifices_count_by_item_id_cache.get().to_vec();
+        let looked = first || researched != self.researched;
+        let research = if looked { bytes(&|b| host_write::research(g, b)) } else { vec![] };
+        let new_research = first || (looked && research != self.research);
+        self.times.lap("research");
         frame(&bytes(&|b| host_write::side(g, b)));
+        self.times.lap("side");
         frame(&bytes(&|b| host_write::banners(g, b)));
+        self.times.lap("banners");
         frame(&ui_feed(g, &self.chat));
         frame(&bytes(&|b| host_write::bosses(g, b)));
         frame(&bytes(&|b| host_write::choices(g, b)));
+        self.times.lap("ui, bosses, choices");
         frame(&g.tell.popup_frame());
         frame(&tell::hit_frame(g, &texts));
+        self.times.lap("hits and dust");
         frame(&bytes(&|b| host_write::hair(g, b)));
         frame(&bytes(&|b| host_write::dresser(g, b)));
         frame(&bytes(&|b| host_write::visual(g, b)));
         frame(&bytes(&|b| host_write::progress(g, b, first, if new_bestiary { rows(&bestiary) } else { Arr::default() })));
         frame(&bytes(&|b| host_write::creative(g, b, if new_research { rows(&research) } else { Arr::default() })));
+        self.times.lap("hair to creative");
         frame(&bytes(&|b| host_write::extras(g, b)));
         frame(&bytes(&|b| host_write::hover(g, b, first)));
         frame(&bytes(&|b| host_write::interact(g, b)));
         frame(&bytes(&|b| host_write::town(g, b, self.accepted)));
         frame(&self.list_frame);
+        self.times.lap("extras to town");
         let nearby = bytes(&|b| host_write::nearby(g, b));
         if nearby != self.nearby || first {
             frame(&nearby);
         }
+        self.times.lap("nearby");
         if let Some(b) = others(g, &pings, &sky) {
             frame(&b);
         }
         frame(&self.snapshot());
-        (self.nearby, self.research) = (nearby, research);
+        self.nearby = nearby;
+        if looked {
+            (self.research, self.researched) = (research, researched);
+        }
+        self.sent = out.len();
         if new_bestiary {
             self.bestiary = bestiary;
         }
+        self.times.lap("snapshot: rest");
         effects::sweep(&self.g);
+        self.times.lap("sweep");
         out
     }
 
@@ -607,6 +655,7 @@ impl Host {
         let at = b.count();
         add(&[0; 4]);
         host_write::world(g, b.clone());
+        self.times.lap("snapshot: world");
         // Others are drawn a little beside where they are after news of them, and glide there (`Player.netOffset`, `LegacyPlayerRenderer`).
         let beside: Vec<_> = (0..255).map(|i| g.main.player.get().at(i).get()).filter(|p| p.active.get() && p.net_offset.get() != Vector2::zero()).map(|p| (p.clone(), p.position.get(), p.item_location.get())).collect();
         for (p, at, item) in &beside {
@@ -616,14 +665,18 @@ impl Host {
         }
         let n = host_write::entities(g, b.clone(), g.tell.ran.clone(), g.tell.emote.clone(), g.tell.frame.clone());
         host_write::set_i32(g, b.clone(), at, n);
+        self.times.lap("snapshot: entities");
         host_write::trails(g, b.clone());
+        self.times.lap("snapshot: trails");
         host_write::players(g, b.clone());
+        self.times.lap("snapshot: players");
         for (p, at, item) in beside {
             p.position.set(at);
             p.item_location.set(item);
         }
         add(&g.tell.light_rows());
         host_write::items_list_u8_i32s(g, b.clone(), Arr::from_vec(terraria_rs::sim::snapshot::STATION_TILES.to_vec()));
+        self.times.lap("snapshot: stations");
         // `ReportInvasionProgress` sets it to 160; it was counted down before the world's update.
         let reported = g.main.invasion_progress_display_left.get() == 160;
         REPORTS.with(|r| r.set(r.get() + reported as i32));
@@ -785,6 +838,9 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
         up.actions.push(a);
     }
     let mut bad = 0;
+    h.times.parts.borrow_mut().on = true;
+    // What was sent, as one number: the same before and after a change that must not change it.
+    let mut print = 0xcbf29ce484222325u64;
     for i in 0..n {
         crowd(&h.g, &h.me(), npcs, shots);
         let t = Instant::now();
@@ -793,6 +849,7 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
         let t = Instant::now();
         let b = h.frames();
         h.times.pack.push(t.elapsed().as_secs_f64() * 1e3);
+        print = b.iter().fold(print, |p, v| (p ^ *v as u64).wrapping_mul(0x100000001b3));
         let (mut at, mut last) = (0, &b[..0]);
         while at < b.len() {
             let len = link::i32_at(&b, at) as usize;
@@ -816,6 +873,8 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
         up.actions.clear();
     }
     println!("{}", h.times.line());
+    h.times.parts.borrow().all.iter().for_each(|(what, v)| println!("[PART] {what:20} {}", of(v)));
+    println!("[PRINT] {print:016x}");
     let p = h.me();
     println!("{} stands at {:?}, life {}", path(&p.name.get()), p.position.get(), p.stat_life.get());
     (bad > 0 || !h.complained.is_empty()) as i32
@@ -838,9 +897,11 @@ pub fn main() -> i32 {
         return 2;
     };
     // Without a client: so many ticks, each snapshot read back.
+    // The same run every time.
     if let Some(n) = after("--ticks").and_then(|n| n.parse::<u64>().ok()) {
         let mut crowd = after("--crowd").unwrap_or_default().split(',').map(|v| v.parse().unwrap_or(0)).collect::<Vec<_>>();
         crowd.resize(2, 0);
+        given::FIXED.store(1, std::sync::atomic::Ordering::Relaxed);
         return alone(&world, &saves, after("--character"), n, [crowd[0], crowd[1]]);
     }
     let Some(port) = number("TRS_HOST_PORT").and_then(|p| u16::try_from(p).ok()) else {

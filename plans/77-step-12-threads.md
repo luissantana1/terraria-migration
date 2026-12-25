@@ -44,7 +44,7 @@ One at a time, each on the user's go; stop and report after each. Lines are esti
 | # | What | Lines | Check |
 |---|---|---|---|
 | 12-0 | Measure, plan | done | |
-| 12a | **The head on the map** is drawn only when something about it changed. **Packing:** find what grows, take the waste out | 150-300 | same frames of bytes before and after for the same ticks; same pictures; `TRS_STAGES`, `--crowd` |
+| 12a | The head on the map only when it changed; the waste in the packing ("12a status") | done | |
 | 12b | **The search for hits:** a shot passes over NPCs it cannot touch before the long questions; same order, same random numbers. A source rule for the translator, not a hand edit | 50-150 | `tools/play-ticks.sh` equal to the original in the three modes; `--crowd` |
 | 12c | **Tiles on several threads:** strips of the screen, joined in the old order; a small pool (`rayon`, decided 2026-11-18) | 300-600 | same list of draws with 1, 2 and 8 threads |
 | 12d | **Gate:** the tables above again; slow frames and slow ticks as in 11d; notes for step 14 on what a mod may do on other threads | - | full checks; the user plays |
@@ -52,6 +52,24 @@ One at a time, each on the user's go; stop and report after each. Lines are esti
 **Goals:** 200 NPCs and 1,000 arrows under 10 ms, packing included; the main thread under 4 ms a frame at p99 in the forest. They are goals, not promises: 12b depends on how much of the time is real hits.
 
 **Not in this step, with the number that says so:** NPC and projectile AI on threads (above); dust (0.3 ms); packing messages for each player on threads (64 players: 2.3 ms a tick, plan 76 "13-8 status").
+
+## 12a status (2026-12-25, done)
+
+| | Before | After |
+|---|---|---|
+| 200 NPCs and 1,000 arrows: tick / packing, mean | 11.31 / 4.94 ms | **6.97 / 1.16 ms** |
+| Quiet: tick / packing, mean | 0.21 / 0.65 | 0.20 / 0.37 |
+| Forest: head on the map, mean / p99 | 3.32 / 9.28 | **0.03 / 0.07** |
+| Forest: client's main thread without waiting, mean | about 7.4 | about 4.6 |
+
+- **Notes nobody read.** Vanilla's display for its own programmers (`CollisionVisualizer`) is called at every pair of a shot and an NPC, and each call was noted as an event of the tick (`given::note`). They are dropped there. This was the "hits" cost of 12-0, in the tick and in the packing; the packing of the entities themselves is 0.7 ms with 1,200 of them.
+- **Research:** the list of 6,000 items was made on every tick; now only when the number given of some item changed.
+- **Head on the map:** compared before it is drawn. What a dye reads now counts, so a dye that moves with the time is drawn again as in vanilla (before, it stood still); not looked at on screen.
+- **LTO** (thin): 6 min to build, nothing gained with the crowd (7.24 without, 7.46 with). Not kept.
+- **Checks:** the bytes sent over 900 ticks are the same before and after, quiet and with the crowd (`trs_host --ticks` prints them as one number, `[PRINT]`, and the parts of the packing as `[PART]`; the clock is fixed there); the map in the forest capture is the same pixel for pixel; unit tests pass (trs_client 635, trs_present 334, trs_render_vk 6).
+- **Graphics card** (`TRS_STAGES=1`, last line; Iris Xe, 1920x1018): 4-5.5 ms a frame in the world. The mean includes the frames before the world is there.
+
+**For 12b:** the tick with the crowd is 7 ms, so the goal of 10 with packing is met; what is left in it is not measured. **For 12c:** tiles are now the largest part of a frame (2.0 ms mean, 4.0 p99, 7.5 longest). Left over: the first tick's packing takes 7-27 ms once, while the world opens.
 
 ## Later: optimizations to try (list asked for by the user, 2026-12-25)
 
@@ -80,7 +98,7 @@ Ideas only: none is planned, sized or measured, and the sub-steps above do not c
 | O14 | Reused memory in place of new lists on every tick and frame | peaks (packing up to 30 ms once) | count of allocations; p99 and longest |
 | O15 | One copy of the world shared by game and client | about 280 MB in a large world | memory in use; needs O11 |
 | O16 | Unused chunks compressed in memory | memory only, costs time | memory in use and tick time; only if memory is short |
-| O17 | Build tuned by a recorded play session (PGO), whole-program linking (LTO), SIMD for hot loops | everything a little | same checks as a release build; rounding must stay equal |
+| O17 | Build tuned by a recorded play session (PGO), SIMD for hot loops (whole-program linking, LTO: tried in 12a, no gain) | everything a little | same checks as a release build; rounding must stay equal |
 
 **Missing for the tests:** timing on the graphics card (O2-O5), a count of allocations (O14), a crowd scene in the client (`--crowd` only runs the game).
 **First to try:** O6 if 12b is not enough, then O1, then O10.

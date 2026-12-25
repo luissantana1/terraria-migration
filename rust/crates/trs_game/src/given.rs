@@ -39,6 +39,10 @@ impl Effects {
 }
 
 pub fn note(g: &Game, what: &'static str, numbers: &[f64]) {
+    // Displays for vanilla's own programmers, asked for at every pair of a shot and an NPC: 200,000 times a tick when both are many.
+    if what.starts_with("Physics.CollisionVisualizer") || what.starts_with("TimeLogger") {
+        return;
+    }
     g.effects.0.borrow_mut().push(Effect { what, numbers: numbers.to_vec(), text: None });
 }
 pub fn note_text(g: &Game, what: &'static str, numbers: &[f64], text: Str) {

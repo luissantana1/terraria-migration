@@ -190,6 +190,22 @@ fn parse_floats(s: &str) -> Result<[f32; 4], String> {
 }
 
 impl PsProgram {
+    /// The constants the instructions read, by register: what a texel depends on besides the samplers, its colour and its coordinates.
+    pub fn read_consts(&self) -> Vec<(usize, [f32; 4])> {
+        let mut out = std::collections::BTreeMap::new();
+        for op in &self.ops {
+            let of: [Option<&Src>; 3] = match op {
+                Op::Mov(_, a) | Op::Rsq(_, a) | Op::Sincos(_, a) | Op::Rcp(_, a) | Op::Frc(_, a) | Op::Abs(_, a) | Op::Exp(_, a) | Op::Nrm(_, a) | Op::Log(_, a) | Op::Texld(_, a, _) => [Some(a), None, None],
+                Op::Dp3(_, a, b) | Op::Dp4(_, a, b) | Op::Mul(_, a, b) | Op::Add(_, a, b) | Op::Min(_, a, b) | Op::Max(_, a, b) | Op::Pow(_, a, b) => [Some(a), Some(b), None],
+                Op::Dp2add(_, a, b, c) | Op::Lrp(_, a, b, c) | Op::Mad(_, a, b, c) | Op::Cmp(_, a, b, c) => [Some(a), Some(b), Some(c)],
+            };
+            for r in of.into_iter().flatten().map(|s| s.reg).filter(|r| r.kind == Kind::Const) {
+                out.insert(r.index, self.consts.get(&r.index).copied().unwrap_or_default());
+            }
+        }
+        out.into_iter().collect()
+    }
+
     /// Reads the `asm { ... }` block of the state `technique 0, pass <object>, state 0` from a disassembly text.
     pub fn from_disassembly(text: &str, object: u32) -> Result<PsProgram, String> {
         Self::from_disassembly_state(text, object, 0)

@@ -36,6 +36,8 @@ pub(crate) struct Context {
     pub device_name: String,
     /// The device's `maxSamplerAnisotropy` when `samplerAnisotropy` is enabled; `None` falls back to linear.
     pub max_anisotropy: Option<f32>,
+    /// One step of the queue's clock in ms; 0: it has none.
+    pub timestamp_ms: f64,
     pub device: ash::Device,
     pub queue_family: u32,
     pub queue: vk::Queue,
@@ -149,6 +151,8 @@ impl Context {
         // Without it the anisotropic sampler falls back to linear (`max_anisotropy` is `None`).
         let supported = unsafe { instance.get_physical_device_features(choice.physical) };
         let limit = unsafe { instance.get_physical_device_properties(choice.physical) }.limits.max_sampler_anisotropy;
+        let steps = unsafe { instance.get_physical_device_queue_family_properties(choice.physical) }[choice.queue_family as usize].timestamp_valid_bits;
+        let timestamp_ms = if steps == 0 { 0.0 } else { unsafe { instance.get_physical_device_properties(choice.physical) }.limits.timestamp_period as f64 / 1e6 };
         let anisotropy = supported.sampler_anisotropy == vk::TRUE && limit >= 1.0;
         let features = vk::PhysicalDeviceFeatures::default().sampler_anisotropy(anisotropy);
         let device_info = vk::DeviceCreateInfo::default()
@@ -189,6 +193,7 @@ impl Context {
             physical: choice.physical,
             device_name: choice.name,
             max_anisotropy: anisotropy.then_some(limit),
+            timestamp_ms,
             device,
             queue_family: choice.queue_family,
             queue,

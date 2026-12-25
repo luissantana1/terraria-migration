@@ -105,7 +105,7 @@ impl Placed {
 }
 
 struct PlayerHead {
-    /// What the target was drawn from (the quads and the border): a change draws it again.
+    /// What the target was drawn from (the quads, what their dyes read, and the border): a change draws it again.
     sig: u64,
     placed: Option<Placed>,
 }
@@ -223,11 +223,9 @@ impl MapHeadRenderer {
     fn prepare_player(&mut self, renderer: &mut dyn Renderer, snap: &Snapshot, hair: &HairWorld, slot: usize, border: [u8; 4]) {
         let Some(e) = snap.entities.iter().copied().find(|e| e.kind == snapshot::SNAP_PLAYER && e.index as usize == slot) else { return };
         let Some(p) = snapshot::player_of(&snap.players, e.index).copied() else { return };
-        let (target, sig, complete) = self.player_target(&e, &p, &snap.world, hair, border);
+        let known = self.players.get(&slot).filter(|k| k.placed.is_some()).map(|k| k.sig);
+        let (Some(target), sig, complete) = self.player_target(&e, &p, &snap.world, hair, border, known) else { return };
         let known = self.players.get(&slot);
-        if known.is_some_and(|k| k.sig == sig && k.placed.is_some()) {
-            return;
-        }
         let existing = known.and_then(|k| k.placed);
         let placed = upload(renderer, existing, &target);
         self.drawn += 1;
@@ -236,8 +234,9 @@ impl MapHeadRenderer {
         self.players.insert(slot, PlayerHead { sig, placed });
     }
 
-    /// The finished (outlined) target of one player, the signature of its inputs, and whether every sheet was there.
-    fn player_target(&mut self, e: &EntitySnap, p: &PlayerSnap, world: &WorldSnap, hair: &HairWorld, border: [u8; 4]) -> (RenderTarget, u64, bool) {
+    /// The finished (outlined) target of one player (none: its inputs are those of `known`), the signature of its inputs, and whether every
+    /// sheet was there.
+    fn player_target(&mut self, e: &EntitySnap, p: &PlayerSnap, world: &WorldSnap, hair: &HairWorld, border: [u8; 4], known: Option<u64>) -> (Option<RenderTarget>, u64, bool) {
         let mut helper = RenderTarget::new(HEAD_TARGET, HEAD_TARGET);
         let mut complete = true;
         let mut hasher = DefaultHasher::new();
@@ -318,6 +317,9 @@ impl MapHeadRenderer {
                 if let (Some((_, block)), Some(pass)) = (block_for(&dye, &qi), pass_name.and_then(dye_pass)) {
                     if !needs_image || image.is_some() {
                         if let Ok(prog) = program(pass, &block) {
+                            // A dye that moves with the time is drawn again as the time goes on.
+                            pass.name.hash(&mut hasher);
+                            prog.read_consts().iter().for_each(|(r, v)| (r, v.map(f32::to_bits)).hash(&mut hasher));
                             dye_part = Some((prog, image));
                         }
                     }
@@ -327,21 +329,21 @@ impl MapHeadRenderer {
             prepared.push(Prepared { draw: d.clone(), sheet, dye: dye_part });
         }
         complete &= !*missing.borrow();
+        let sig = hasher.finish();
+        if complete && known == Some(sig) {
+            return (None, sig, complete);
+        }
         // The draws, in order, each with the colour, flips and pass of its quad.
-        let s0_of = |t: &CpuTexture| -> CpuSampler { CpuSampler { t: t.clone() } };
-        let samplers: Vec<CpuSampler> = prepared.iter().map(|q| s0_of(&q.sheet)).collect();
-        let image_samplers: Vec<Option<(usize, usize, Vec<u8>)>> =
-            prepared.iter().map(|q| q.dye.as_ref().and_then(|(_, im)| im.as_ref()).map(|im| (im.width as usize, im.height as usize, im.rgba.clone()))).collect();
+        let samplers: Vec<CpuSampler> = prepared.iter().map(|q| CpuSampler { t: q.sheet.clone() }).collect();
         let passes: Vec<Option<Box<dyn Fn(&TexelIn) -> [f32; 4] + '_>>> = prepared
             .iter()
             .enumerate()
             .map(|(i, q)| {
-                let (prog, _) = q.dye.as_ref()?;
+                let (prog, image) = q.dye.as_ref()?;
                 let s0 = &samplers[i];
-                let image = image_samplers[i].as_ref();
                 let f = move |t: &TexelIn| -> [f32; 4] {
                     let white = ImageTex { width: 1, height: 1, rgba: &[255, 255, 255, 255] };
-                    let img = image.map(|(w, h, rgba)| ImageTex { width: *w, height: *h, rgba });
+                    let img = image.as_ref().map(|im| ImageTex { width: im.width as usize, height: im.height as usize, rgba: &im.rgba });
                     let s1: &dyn Tex2D = match &img {
                         Some(i) => i,
                         None => &white,
@@ -377,13 +379,13 @@ impl MapHeadRenderer {
             })
             .collect();
         helper.render(&list);
-        (outline(&helper, border), hasher.finish(), complete)
+        (Some(outline(&helper, border)), sig, complete)
     }
 }
 
 /// Sampler 0 of a dye program: the quad's own sheet, point sampled and clamped (`SamplerState.PointClamp`).
 struct CpuSampler {
-    t: CpuTexture,
+    t: Arc<CpuTexture>,
 }
 
 impl Tex2D for CpuSampler {

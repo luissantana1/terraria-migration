@@ -3468,6 +3468,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         eprintln!("[client] tile feed: {} tiles applied, {} chunks stale (not refreshed for {} frames)", f.tiles_applied, f.stale_chunks(), trs_client::tile_feed::STALE_FRAMES);
     }
     stages.report();
+    trs_client::stages::line("graphics card", renderer.card_ms());
     if world_frames > 0 {
         eprintln!(
             "[client] world draw (framing + draw selection + sprites, CPU): mean {:.2} ms, worst {:.2} ms over {} frames, {} sprites last frame",

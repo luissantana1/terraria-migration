@@ -336,6 +336,9 @@ struct Frame {
     cmd: vk::CommandBuffer,
     image_available: vk::Semaphore,
     fence: vk::Fence,
+    /// The graphics card's clock at the start and the end of the frame (`TRS_STAGES=1`; null otherwise).
+    clock: vk::QueryPool,
+    clocked: bool,
     instances: Buffer,
     /// Texture uploads for this frame, up to the budget.
     staging: Buffer,
@@ -363,6 +366,8 @@ impl Frame {
             cmd: vk::CommandBuffer::null(),
             image_available: vk::Semaphore::null(),
             fence: vk::Fence::null(),
+            clock: vk::QueryPool::null(),
+            clocked: false,
             instances: Buffer { raw: vk::Buffer::null(), alloc: None },
             staging: Buffer { raw: vk::Buffer::null(), alloc: None },
             dyes: Buffer { raw: vk::Buffer::null(), alloc: None },
@@ -384,6 +389,10 @@ impl Frame {
                 dev.create_fence(&vk::FenceCreateInfo::default().flags(vk::FenceCreateFlags::SIGNALED), None)
             }
             .map_err(|e| fail(format!("fence: {e}")))?;
+            if std::env::var("TRS_STAGES").is_ok_and(|v| v == "1") && ctx.timestamp_ms > 0.0 {
+                this.clock = unsafe { dev.create_query_pool(&vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::TIMESTAMP).query_count(2), None) }
+                    .map_err(|e| fail(format!("clock: {e}")))?;
+            }
             Ok(())
         })();
         if let Err(e) = made {
@@ -428,6 +437,10 @@ impl Frame {
         self.staging.destroy(ctx);
         self.dyes.destroy(ctx);
         unsafe {
+            if self.clock != vk::QueryPool::null() {
+                ctx.device.destroy_query_pool(self.clock, None);
+                self.clock = vk::QueryPool::null();
+            }
             if self.fence != vk::Fence::null() {
                 ctx.device.destroy_fence(self.fence, None);
             }
@@ -796,6 +809,7 @@ pub struct VulkanRenderer {
     target: Target,
     frames: Vec<Frame>,
     frame: usize,
+    card_ms: Vec<f64>,
     pipeline: SpritePipeline,
     atlas: Atlas,
     quad: Buffer,
@@ -956,7 +970,7 @@ impl VulkanRenderer {
         };
         stats.width = extent.width;
         stats.height = extent.height;
-        Self { ctx, light: None, target, frames, frame: 0, pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), view_flip: false, view_flip_sprites: usize::MAX, screen: None, screen_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
+        Self { ctx, light: None, target, frames, frame: 0, card_ms: Vec::new(), pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), view_flip: false, view_flip_sprites: usize::MAX, screen: None, screen_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
     }
 
     pub fn device_name(&self) -> &str {
@@ -1107,6 +1121,12 @@ impl VulkanRenderer {
                 .device
                 .begin_command_buffer(cmd, &vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))
                 .map_err(|e| fail(format!("begin frame: {e}")))?;
+            let clock = self.frames[self.frame].clock;
+            if clock != vk::QueryPool::null() {
+                self.ctx.device.cmd_reset_query_pool(cmd, clock, 0, 2);
+                // After the wait for the window's image, which is at this stage: waiting for the screen is not work.
+                self.ctx.device.cmd_write_timestamp(cmd, vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT, clock, 0);
+            }
             let staging = self.frames[self.frame].staging.raw;
             self.atlas.record_uploads(&self.ctx, cmd, staging, copies);
         }
@@ -1193,6 +1213,10 @@ impl VulkanRenderer {
                 }
                 final_barrier(real);
             }
+            let clock = self.frames[self.frame].clock;
+            if clock != vk::QueryPool::null() {
+                dev.cmd_write_timestamp(cmd, vk::PipelineStageFlags::BOTTOM_OF_PIPE, clock, 1);
+            }
             dev.end_command_buffer(cmd).map_err(|e| fail(format!("end frame: {e}")))?;
         }
         Ok(())
@@ -1209,6 +1233,12 @@ impl VulkanRenderer {
         let fi = self.frame;
         let fence = self.frames[fi].fence;
         unsafe { self.ctx.device.wait_for_fences(&[fence], true, u64::MAX) }.map_err(|e| fail(format!("wait frame: {e}")))?;
+        if std::mem::take(&mut self.frames[fi].clocked) {
+            let mut at = [0u64; 2];
+            if unsafe { self.ctx.device.get_query_pool_results(self.frames[fi].clock, 0, &mut at, vk::QueryResultFlags::TYPE_64) }.is_ok() {
+                self.card_ms.push(at[1].saturating_sub(at[0]) as f64 * self.ctx.timestamp_ms);
+            }
+        }
 
         let image_available = self.frames[fi].image_available;
         let (image_index, target) = match &mut self.target {
@@ -1353,6 +1383,7 @@ impl VulkanRenderer {
             submit = submit.wait_semaphores(&wait).wait_dst_stage_mask(&wait_stages).signal_semaphores(&signal);
         }
         unsafe { self.ctx.device.queue_submit(self.ctx.queue, &[submit], fence) }.map_err(|e| fail(format!("submit: {e}")))?;
+        self.frames[fi].clocked = self.frames[fi].clock != vk::QueryPool::null();
 
         if let Target::Window { swapchain, rebuild } = &mut self.target {
             let swapchains = [swapchain.raw];
@@ -1523,6 +1554,11 @@ impl VulkanRenderer {
     /// A texture's size without padding.
     pub fn texture_size(&self, id: TextureId) -> Option<(u32, u32)> {
         self.atlas.entries.get(id.0 as usize).map(|e| (e.w, e.h))
+    }
+
+    /// How long the graphics card took for each frame so far, in ms (`TRS_STAGES=1`; empty otherwise).
+    pub fn card_ms(&self) -> &[f64] {
+        &self.card_ms
     }
 
     /// Where a texture's first (unpadded) texel sits in the atlas: (page, x, y) in atlas pixels. The device samples at
