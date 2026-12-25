@@ -104,8 +104,20 @@ pub fn after_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i
     if (num == (-1i32)) {
         return (-1i32);
     }
-    {
+    if (g.main.net_mode.get() != 1i32) {
         chest::create_world_chest(g, num, (base_coords.x as i32), (base_coords.y as i32));
+    } else {
+        match type_ {
+            21i32 => {
+                crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+            }
+            467i32 => {
+                crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 4i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+            }
+            _ => {
+                crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+            }
+        }
     }
     return num;
 }
@@ -186,6 +198,9 @@ pub fn create_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut id: i32) -> i32 
         num = chest::find_empty_chest(g, x, y, 21i32, 0i32, 1i32, 0i32);
         if (num == (-1i32)) {
             return (-1i32);
+        }
+        if (g.main.net_mode.get() == 1i32) {
+            return num;
         }
     }
     chest::create_world_chest(g, num, x, y);
@@ -2887,6 +2902,20 @@ pub fn setup_shop<'a>(g: &'a Gen, this: &Ref<chest::Object>, mut type_: i32) {
                 2874i32,
                 Default::default(),
             );
+            if (g.main.net_mode.get() == 1i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1969i32,
+                    Default::default(),
+                );
+            }
             if (g.main.moon_phase.get() == 0i32) {
                 crate::given::item_set_defaults(
                     g,
@@ -4059,6 +4088,10 @@ pub fn setup_shop<'a>(g: &'a Gen, this: &Ref<chest::Object>, mut type_: i32) {
             if ((((g.main.moon_phase.get() % 2i32) == 0i32) && g.main.day_time.get()) || (((g.main.moon_phase.get() % 2i32) == 1i32) && !g.main.day_time.get()))
             {
                 crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1981i32, Default::default());
+                num += 1;
+            }
+            if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().team.get() != 0i32) && (g.main.net_mode.get() == 1i32)) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1982i32, Default::default());
                 num += 1;
             }
             if g.main.hard_mode.get() {

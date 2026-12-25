@@ -1287,6 +1287,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1368,6 +1369,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1400,6 +1402,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1420,6 +1423,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1454,6 +1458,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1466,6 +1471,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1478,6 +1484,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1490,6 +1497,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1506,6 +1514,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1518,6 +1527,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1530,6 +1540,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1542,6 +1553,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1554,6 +1566,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1572,6 +1585,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1590,6 +1604,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1602,6 +1617,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1614,6 +1630,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1626,6 +1643,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1638,6 +1656,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1656,6 +1675,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1668,6 +1688,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1685,6 +1706,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1697,6 +1719,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1709,6 +1732,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1721,6 +1745,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1733,6 +1758,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1745,6 +1771,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1757,6 +1784,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1769,6 +1797,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1787,6 +1816,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1799,6 +1829,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1817,6 +1848,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1829,6 +1861,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1841,6 +1874,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1853,6 +1887,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1865,6 +1900,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1877,6 +1913,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1889,6 +1926,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1901,6 +1939,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1913,6 +1952,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1925,6 +1965,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1937,6 +1978,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1949,6 +1991,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1967,6 +2010,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -1985,6 +2029,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2003,6 +2048,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2021,6 +2067,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2033,6 +2080,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2045,6 +2093,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2057,6 +2106,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2069,6 +2119,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2081,6 +2132,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2093,6 +2145,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2111,6 +2164,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2123,6 +2177,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2135,6 +2190,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2147,6 +2203,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2159,6 +2216,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2171,6 +2229,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2183,6 +2242,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2195,6 +2255,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2207,6 +2268,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2219,6 +2281,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2231,6 +2294,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2243,6 +2307,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2255,6 +2320,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2267,6 +2333,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2279,6 +2346,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2297,6 +2365,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2315,6 +2384,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2327,6 +2397,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2339,6 +2410,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2351,6 +2423,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2363,6 +2436,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2375,6 +2449,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2387,6 +2462,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2404,6 +2480,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2416,6 +2493,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2428,6 +2506,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2446,6 +2525,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2458,6 +2538,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2470,6 +2551,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2482,6 +2564,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2494,6 +2577,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2506,6 +2590,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2518,6 +2603,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2530,6 +2616,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2548,6 +2635,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2566,6 +2654,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2584,6 +2673,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2602,6 +2692,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2614,6 +2705,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2626,6 +2718,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2648,6 +2741,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2666,6 +2760,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2684,6 +2779,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2704,6 +2800,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2720,6 +2817,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2736,6 +2834,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2748,6 +2847,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2760,6 +2860,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2776,6 +2877,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2792,6 +2894,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2808,6 +2911,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2820,6 +2924,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2832,6 +2937,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2844,6 +2950,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2860,6 +2967,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2876,6 +2984,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2892,6 +3001,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2908,6 +3018,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2924,6 +3035,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2940,6 +3052,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2956,6 +3069,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2968,6 +3082,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2984,6 +3099,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -2996,6 +3112,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3008,6 +3125,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3018,6 +3136,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3034,6 +3153,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3050,6 +3170,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3066,6 +3187,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3082,6 +3204,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3098,6 +3221,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3114,6 +3238,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3130,6 +3255,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3146,6 +3272,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3162,6 +3289,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3178,6 +3306,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3194,6 +3323,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3210,6 +3340,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3226,6 +3357,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3238,6 +3370,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3250,6 +3383,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3266,6 +3400,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3282,6 +3417,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3298,6 +3434,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3314,6 +3451,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3330,6 +3468,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3346,6 +3485,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3362,6 +3502,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3378,6 +3519,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3394,6 +3536,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3410,6 +3553,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3426,6 +3570,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3442,6 +3587,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3454,6 +3600,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3470,6 +3617,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3486,6 +3634,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3502,6 +3651,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3522,6 +3672,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3538,6 +3689,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3554,6 +3706,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3570,6 +3723,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3586,6 +3740,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3602,6 +3757,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3618,6 +3774,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3634,6 +3791,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3650,6 +3808,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3666,6 +3825,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3682,6 +3842,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3698,6 +3859,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3714,6 +3876,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3730,6 +3893,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3746,6 +3910,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3762,6 +3927,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3778,6 +3944,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3794,6 +3961,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3810,6 +3978,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3826,6 +3995,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -3842,6 +4012,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);

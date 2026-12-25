@@ -183,6 +183,7 @@ pub struct Statics {
     pub music_id_sets: music_id_sets::Statics,
     pub nearby_chests: nearby_chests::Statics,
     pub net_liquid_module: net_liquid_module::Statics,
+    pub netplay: netplay::Statics,
     pub no_room_check_feedback: no_room_check_feedback::Statics,
     pub normal_butterfly_leashed_critter: normal_butterfly_leashed_critter::Statics,
     pub npc: npc::Statics,
@@ -480,6 +481,7 @@ impl Statics {
         self.music_id_sets.visit(f);
         self.nearby_chests.visit(f);
         self.net_liquid_module.visit(f);
+        self.netplay.visit(f);
         self.no_room_check_feedback.visit(f);
         self.normal_butterfly_leashed_critter.visit(f);
         self.npc.visit(f);

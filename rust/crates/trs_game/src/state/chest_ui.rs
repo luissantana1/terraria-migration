@@ -80,6 +80,22 @@ pub fn deposit_all<'a>(g: &'a Gen) {
                                         .set(unsafe { player.inventory.r() }.at((num) as usize).get().copy());
                                     crate::given::item_set_defaults(g, &unsafe { player.inventory.r() }.at((num) as usize).get(), 0i32, Default::default());
                                     ();
+                                    if (g.main.net_mode.get() == 1i32) {
+                                        crate::sync::send_data(
+                                            g,
+                                            32i32,
+                                            (-1i32),
+                                            (-1i32),
+                                            Default::default(),
+                                            player.chest.get(),
+                                            (i as f32),
+                                            0.0f32,
+                                            0.0f32,
+                                            0i32,
+                                            0i32,
+                                            0i32,
+                                        );
+                                    }
                                     break 'l2;
                                 }
                                 i += 1;
@@ -213,11 +229,30 @@ pub fn deposit_all_into_world_chest<'a>(g: &'a Gen, mut player: Ref<player::Obje
                 crate::effects::sound_of_near(g, 7i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
                 if (unsafe { player.inventory.r() }.at((player_inventory_slot) as usize).get().stack.get() <= 0i32) {
                     crate::given::item_set_defaults(g, &unsafe { player.inventory.r() }.at((player_inventory_slot) as usize).get(), 0i32, Default::default());
+                    if (g.main.net_mode.get() == 1i32) {
+                        crate::sync::send_data(
+                            g,
+                            32i32,
+                            (-1i32),
+                            (-1i32),
+                            Default::default(),
+                            player.chest.get(),
+                            (i as f32),
+                            0.0f32,
+                            0.0f32,
+                            0i32,
+                            0i32,
+                            0i32,
+                        );
+                    }
                     break 'l1;
                 }
                 if (unsafe { chest.item.r() }.at((i) as usize).get().type_.get() == 0i32) {
                     chest.item.get().at((i) as usize).set(unsafe { player.inventory.r() }.at((player_inventory_slot) as usize).get().copy());
                     crate::given::item_set_defaults(g, &unsafe { player.inventory.r() }.at((player_inventory_slot) as usize).get(), 0i32, Default::default());
+                }
+                if (g.main.net_mode.get() == 1i32) {
+                    crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (i as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
             i += 1;
@@ -254,6 +289,22 @@ pub fn loot_all<'a>(g: &'a Gen) {
                     chest.item.get().at((i) as usize).set(player::get_item(g, &player, unsafe { chest.item.r() }.at((i) as usize).get(), settings.clone()));
                     player_get_item_logger::stop(g, &g.player.get_item_logger.get());
                     ();
+                    if (g.main.net_mode.get() == 1i32) {
+                        crate::sync::send_data(
+                            g,
+                            32i32,
+                            (-1i32),
+                            (-1i32),
+                            Default::default(),
+                            player.chest.get(),
+                            (i as f32),
+                            0.0f32,
+                            0.0f32,
+                            0i32,
+                            0i32,
+                            0i32,
+                        );
+                    }
                     ();
                 }
                 i += 1;
@@ -476,6 +527,22 @@ pub fn move_coins_items_items_i32<'a>(g: &'a Gen, mut p_inv: Arr<Ref<item::Objec
                     }
                     array2.at((l) as usize).set((-1i32));
                 }
+                if ((g.main.net_mode.get() == 1i32) && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32))) {
+                    crate::sync::send_data(
+                        g,
+                        32i32,
+                        (-1i32),
+                        (-1i32),
+                        Default::default(),
+                        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                        (num4 as f32),
+                        0.0f32,
+                        0.0f32,
+                        0i32,
+                        0i32,
+                        0i32,
+                    );
+                }
                 list2.remove(&num4);
             }
             l += 1;
@@ -509,6 +576,22 @@ pub fn move_coins_items_items_i32<'a>(g: &'a Gen, mut p_inv: Arr<Ref<item::Objec
                         num7 -= 1;
                     }
                 }
+                if ((g.main.net_mode.get() == 1i32) && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32))) {
+                    crate::sync::send_data(
+                        g,
+                        32i32,
+                        (-1i32),
+                        (-1i32),
+                        Default::default(),
+                        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                        (num6 as f32),
+                        0.0f32,
+                        0.0f32,
+                        0i32,
+                        0i32,
+                        0i32,
+                    );
+                }
                 list2.remove(&num6);
             }
             m += 1;
@@ -534,6 +617,22 @@ pub fn move_coins_items_items_i32<'a>(g: &'a Gen, mut p_inv: Arr<Ref<item::Objec
             if (array.at((num9) as usize).get() == 0i32) {
                 num9 -= 1;
             }
+        }
+        if ((g.main.net_mode.get() == 1i32) && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32))) {
+            crate::sync::send_data(
+                g,
+                32i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                (list2.get(0i32) as f32),
+                0.0f32,
+                0.0f32,
+                0i32,
+                0i32,
+                0i32,
+            );
         }
         list2.remove_at(0i32);
     }
@@ -721,6 +820,15 @@ pub fn quick_stack<'a>(g: &'a Gen, mut void_stack: bool) {
             l += 1;
         }
     }
+    if ((g.main.net_mode.get() == 1i32) && (player.chest.get() >= 0i32)) {
+        {
+            let mut m: i32 = 0i32;
+            while (m < array2.len()) {
+                crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (m as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                m += 1;
+            }
+        }
+    }
     list.clear();
     list2.clear();
     list3.clear();
@@ -797,12 +905,48 @@ pub fn restock<'a>(g: &'a Gen) {
                             item.at((i) as usize).get().stack.set((item.at((i) as usize).get().stack.get() - num3));
                             flag = true;
                             if (inventory.at((num2) as usize).get().stack.get() == inventory.at((num2) as usize).get().max_stack.get()) {
+                                if ((g.main.net_mode.get() == 1i32)
+                                    && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32)))
+                                {
+                                    crate::sync::send_data(
+                                        g,
+                                        32i32,
+                                        (-1i32),
+                                        (-1i32),
+                                        Default::default(),
+                                        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                                        (i as f32),
+                                        0.0f32,
+                                        0.0f32,
+                                        0i32,
+                                        0i32,
+                                        0i32,
+                                    );
+                                }
                                 list.remove_at(j);
                                 j -= 1;
                             }
                             if (item.at((i) as usize).get().stack.get() == 0i32) {
                                 item.at((i) as usize).set(item::new(g));
                                 flag2 = true;
+                                if ((g.main.net_mode.get() == 1i32)
+                                    && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32)))
+                                {
+                                    crate::sync::send_data(
+                                        g,
+                                        32i32,
+                                        (-1i32),
+                                        (-1i32),
+                                        Default::default(),
+                                        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                                        (i as f32),
+                                        0.0f32,
+                                        0.0f32,
+                                        0i32,
+                                        0i32,
+                                        0i32,
+                                    );
+                                }
                                 break 'l3;
                             }
                         }
@@ -826,6 +970,24 @@ pub fn restock<'a>(g: &'a Gen) {
                                 inventory.at((list2.get(k)) as usize).set(w_);
                                 item.at((i) as usize).set(s_);
                             };
+                            if ((g.main.net_mode.get() == 1i32)
+                                && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() > (-1i32)))
+                            {
+                                crate::sync::send_data(
+                                    g,
+                                    32i32,
+                                    (-1i32),
+                                    (-1i32),
+                                    Default::default(),
+                                    unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                                    (i as f32),
+                                    0.0f32,
+                                    0.0f32,
+                                    0i32,
+                                    0i32,
+                                    0i32,
+                                );
+                            }
                             list.add(list2.get(k));
                             list2.remove_at(k);
                             flag = true;
@@ -846,7 +1008,7 @@ pub fn restock<'a>(g: &'a Gen) {
 /// `UI.ChestUI.TryPlacingInChest` (ChestUI.cs:1205).
 pub fn try_placing_in_chest<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut slot: i32, mut just_check: bool, mut item_slot_context: i32) -> bool {
     let mut item: Ref<item::Object> = inv.at((slot) as usize).get();
-    let mut flag: bool = ((main::get_local_player(g).chest.get() > (-1i32)) && false);
+    let mut flag: bool = ((main::get_local_player(g).chest.get() > (-1i32)) && (g.main.net_mode.get() == 1i32));
     let mut current_container: Ref<chest::Object> = player::get_current_container(g, &main::get_local_player(g));
     let mut item2: Arr<Ref<item::Object>> = current_container.item.get();
     if chest_ui::is_blocked_from_transfer_into_chest(g, item.clone(), item2.clone()) {

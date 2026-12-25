@@ -27,7 +27,7 @@ pub fn activate<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::O
         return;
     }
     this.active.set(true);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         let mut array: Arr<Ref<leashed_entity::Object>> = this.list.get();
         {
             let s1_ = array.clone();
@@ -99,6 +99,9 @@ pub fn compact_if_necesary<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_ent
 #[inline]
 pub fn deactivate<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>) {
     this.active.set(false);
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     let mut array: Arr<Ref<leashed_entity::Object>> = this.list.get();
     {
         let s1_ = array.clone();
@@ -131,4 +134,19 @@ pub fn new<'a>(g: &'a Gen, mut coordinates: Point) -> Ref<leashed_entity_section
 pub fn remove<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>, mut e: Ref<leashed_entity::Object>) {
     unsafe { this.list.r() }.at((e.section_slot.get()) as usize).set(Default::default());
     this.empty_slots.set(this.empty_slots.get() + 1);
+}
+
+/// `GameContent.LeashedEntity+SectionEntityList.Sync` (LeashedEntity.cs:259).
+#[inline]
+pub fn sync<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>, mut to_client: i32) {
+    let mut array: Arr<Ref<leashed_entity::Object>> = this.list.get();
+    {
+        let s1_ = array.clone();
+        for i1_ in 0..s1_.len() {
+            let mut leashed_entity: Ref<leashed_entity::Object> = s1_.at(i1_ as usize).get();
+            if !leashed_entity.is_null() {
+                ();
+            }
+        }
+    }
 }

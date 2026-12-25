@@ -483,7 +483,7 @@ pub fn sync_portal_sections<'a>(g: &'a Gen, mut portal_position: Vector2, mut fl
         let mut i: i32 = 0i32;
         while (i < 255i32) {
             if unsafe { g.main.player.r() }.at((i) as usize).get().active.get() {
-                crate::sync::check_section(g, i, portal_position, fluff);
+                remote_client::check_section(g, i, portal_position, fluff);
             }
             i += 1;
         }
@@ -680,6 +680,36 @@ pub fn try_going_through_portals<'a>(g: &'a Gen, mut ent: Entity) {
                                 let mut player: Ref<player::Object> = ent.clone().as_player();
                                 player.last_portal_color_index.set(last_portal_color_index);
                                 player::teleport(g, &player, vector, 4i32, num4);
+                                if (g.main.net_mode.get() == 1i32) {
+                                    crate::sync::send_data(
+                                        g,
+                                        96i32,
+                                        (-1i32),
+                                        (-1i32),
+                                        Default::default(),
+                                        player.who_am_i.get(),
+                                        vector.x,
+                                        vector.y,
+                                        (num4 as f32),
+                                        0i32,
+                                        0i32,
+                                        0i32,
+                                    );
+                                    crate::sync::send_data(
+                                        g,
+                                        13i32,
+                                        (-1i32),
+                                        (-1i32),
+                                        Default::default(),
+                                        player.who_am_i.get(),
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0i32,
+                                        0i32,
+                                        0i32,
+                                    );
+                                }
                                 unsafe { g.portal_helper.portal_cooldown_for_players.r() }.at((i) as usize).set(10i32);
                             } else if (!ent.clone().as_npc().is_null()) {
                                 let mut n_pc: Ref<npc::Object> = ent.clone().as_npc();

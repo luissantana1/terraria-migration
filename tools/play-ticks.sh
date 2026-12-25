@@ -2,7 +2,7 @@
 # Plan 75, 15b-5: vanilla plays with a controlled character (reference/recorder/StatePlay.cs), the native code repeats every
 # tick and must end in the same state, random stream included. About a minute; the worlds run side by side, at most 3 hosts at a time.
 #   tools/play-ticks.sh [--compare] NAME WORLD.wld PLAYER.plr [NAME WORLD PLAYER ...]      --compare: only compare with what was recorded last
-# SEED=N: other choices. PARTS=move,items,wear,npcs  SIZE=groups of each  MODE=0 single player, 2 server  STOP=N: the state before and after line N. Output: ${STATE_DIR:-~/.cache/trs-state}/play/NAME (1-2 GB each; delete them when done). Worlds and characters are copied, never written.
+# SEED=N: other choices. PARTS=move,items,wear,npcs  SIZE=groups of each  MODE=0 single player, 1 the player on a server, 2 the server  STOP=N: the state before and after line N. Output: ${STATE_DIR:-~/.cache/trs-state}/play/NAME (1-2 GB each; delete them when done). Worlds and characters are copied, never written.
 # Needs tools/build-recorder.sh and `cargo build --release -p trs_game`.
 set -euo pipefail
 M="$(cd "$(dirname "$0")/.." && pwd)"; OUT="${STATE_DIR:-$HOME/.cache/trs-state}/play"; ONLY=0

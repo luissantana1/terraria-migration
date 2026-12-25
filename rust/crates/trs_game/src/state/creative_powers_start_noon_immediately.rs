@@ -24,7 +24,7 @@ pub fn on_creation<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
 /// `GameContent.Creative.CreativePowers+StartNoonImmediately.UsePower` (CreativePowers.cs:822).
 #[inline]
 pub fn use_power<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         main::skip_to_time(g, 27000i32, true);
     }
 }

@@ -1439,7 +1439,6 @@ sealed class Emit
 			case IFieldReferenceOperation f: return Facts.Fixed.TryGetValue(f.Field.ToDisplayString(), out var v) ? v as bool? : null;
 			case IUnaryOperation u when u.OperatorKind == UnaryOperatorKind.Not && u.OperatorMethod == null: return !Known(u.Operand);
 			case IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } tq when Facts.Play && IsNull(tq.RightOperand) && Bare(tq.LeftOperand) is IFieldReferenceOperation { Field: { Name: "_tracker" } }: return tq.OperatorKind == BinaryOperatorKind.Equals;
-			case IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } nq when Facts.Play && Bare(nq.LeftOperand) is IFieldReferenceOperation { Field: { Name: "netMode", ContainingType: { Name: "Main" } } } && Number(nq.RightOperand) == 1: return nq.OperatorKind == BinaryOperatorKind.NotEquals;
 			// No Steam (15b, 2026-12-10).
 			case IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } so when Facts.Play && IsNull(so.RightOperand) && Bare(so.LeftOperand) is IMemberReferenceOperation { Member: { ContainingType: { Name: "SocialAPI" } } }: return so.OperatorKind == BinaryOperatorKind.Equals;
 			// No sound plays here: the client plays them.
@@ -1741,9 +1740,9 @@ sealed class Emit
 			// The events of achievements and their conditions have one listener each: who holds them (crate::achievements). The trackers only repeat the progress for the menu and Steam.
 			case IEventAssignmentOperation { EventReference: IEventReferenceOperation { Event: { ContainingNamespace: { Name: "Achievements" } } } } when Facts.Play: return "";
 			// The server forgets what each player has of the world, and sends it again: an event.
-			case ISimpleAssignmentOperation { Target: IArrayElementReferenceOperation { ArrayReference: IMemberReferenceOperation { Member: { Name: "TileSections", ContainingType: { Name: "RemoteClient" } }, Instance: IArrayElementReferenceOperation who } } at, Value: { ConstantValue: { HasValue: true, Value: false } } } when Facts.Play:
-				return "crate::sync::forget_section(g, " + Expr(who.Indices[0]) + ", " + Expr(at.Indices[0]) + ", " + Expr(at.Indices[1]) + ");\n";
 			case ISimpleAssignmentOperation a when Facts.Play && SelfSet(a): return "";
+			// The bytes of each connection are the network's (`Netplay.Initialize`).
+			case ISimpleAssignmentOperation nb when Facts.Play && nb.Target.Syntax.ToString().StartsWith("NetMessage.buffer["): return "";
 			case IEventAssignmentOperation { Adds: true, EventReference: IEventReferenceOperation er } ea when Facts.Play && Translator.KeptEvent(er.Event): return "{\nlet e_: " + _t.Type(er.Event.Type, op.Syntax) + " = " + Expr(ea.HandlerValue) + ";\nlet at_ = &" + PlaceOf(er).Text + ";\nif !at_.get().is_null() {\ncut::<()>(\"an event with two subscribers\");\n}\nat_.set(e_);\n}\n";
 			case ISimpleAssignmentOperation { Target: IFieldReferenceOperation { Field: var icon }, Value: var v } when Facts.Play && Icon(v) && _t.Left.ContainsKey(Translator.CsName(icon.ContainingType) + "." + icon.Name): return "";
 			case ISimpleAssignmentOperation a: return Assign(a, false);
@@ -2119,13 +2118,14 @@ sealed class Emit
 		if (Facts.IsInert(op.Type) && !(op is ILocalReferenceOperation or IParameterReferenceOperation)) return Pure(op) || op is IObjectCreationOperation || op is IInvocationOperation || op is IConversionOperation ? "Cut" : throw No(op, "a source with effects");
 		if (op is IInvocationOperation inv && Special(inv) is string sp) return sp;
 		if (Facts.Play && op is IInvocationOperation sv && StartSpecial(sv) is string ss) return ss;
+		// The number of a kind of tile entity: one field for each T in C#.
+		if (Facts.Play && op is IFieldReferenceOperation { Field: { Name: "EntityTypeID", ContainingType: { Name: "TileEntityType", TypeArguments: { Length: 1 } ek } } } && ek[0] is INamedTypeSymbol { IsAbstract: false } kind) return "(crate::given::entity_id::" + _t.Module(kind).ToUpperInvariant() + " as u8)";
 		if (Facts.Play && op is IFieldReferenceOperation { Field: { IsStatic: true } hf })
 			switch (hf.ToDisplayString())
 			{
 				// What the program is started with: the folder of the saves, the port (15b-10). `Program.IsXna` is false in the Linux version.
 				case "Terraria.Lang.chestType": case "Terraria.Lang.chestType2": case "Terraria.Lang.dresserType": return "crate::given::lang_table(g, \"" + hf.Name + "\")";
 				case "Terraria.Program.SavePath": return "g.save_path()";
-				case "Terraria.Netplay.ListenPort": return "7777i32";
 				case "Terraria.Program.IsXna": return "false";
 				case "ReLogic.Utilities.SlotId.Invalid": return "SlotId::INVALID";
 				case "System.IO.Path.DirectorySeparatorChar": return Literal('/', op.Type, op);
@@ -2142,7 +2142,7 @@ sealed class Emit
 				case "Terraria.UI.Gamepad.UILinkPointNavigator.InUse": return "false";
 				case "Terraria.UI.Gamepad.UILinkPointNavigator.CurrentPage": return "0i32";
 				case "Microsoft.Xna.Framework.Matrix.Identity": return "Turn(0.0)";
-				case "Terraria.Graphics.Capture.CaptureManager.IsCapturing" or "Terraria.RemoteClient.IsActive": return "false";
+				case "Terraria.Graphics.Capture.CaptureManager.IsCapturing": return "false";
 				case "Terraria.Main.BlackFadeDist": return "crate::given::black_fade(g)";
 				case "Terraria.Graphics.Camera.UnscaledSize" or "Terraria.Graphics.Camera.ScaledSize": return "crate::given::screen_size(g)";
 				case "Terraria.Graphics.Camera.UnscaledPosition" or "Terraria.Graphics.Camera.ScaledPosition": return "g.main.screen_position.get()";
@@ -2500,7 +2500,7 @@ sealed class Emit
 		if (unused && (Facts.Skip.Contains(name) || m.ContainingType.ToDisplayString().StartsWith("Terraria.TimeLogger"))) return "()";
 		// The portrait beside a townsperson's words.
 		if (m.Name == "TryGetValue" && i.Instance is IFieldReferenceOperation { Field: { Name: "NPCPortraits" } }) return "false";
-		if (name is "Terraria.Graphics.Capture.CaptureManager.Scrolling" or "Terraria.RemoteClient.IsSectionActive" or "Terraria.GameInput.PlayerInputProfile.UsingDpadMovekeys") return "false";
+		if (name is "Terraria.Graphics.Capture.CaptureManager.Scrolling" or "Terraria.GameInput.PlayerInputProfile.UsingDpadMovekeys") return "false";
 		if (name is "Terraria.Utils.Width" or "Terraria.Utils.Height" && m.Parameters[0].Type.Name == "Asset") return i.Syntax.ToString().Contains("HairStyleBack") ? m.Name == "Width" ? "534i32" : "198i32" : "32i32";
 		if (name is "Terraria.Utils.PressingShift" or "Terraria.Utils.PressingControl") return "g." + (m.Name == "PressingShift" ? "shift" : "control") + "_key.get()";
 		if (name == "Terraria.UI.ItemSorting.ItemSortingLayer.Validate") return "crate::given::validate_layer(g, " + Expr(i.Instance) + ", &mut " + Expr(i.Arguments[0].Value).Replace(".clone()", "") + ", &" + Expr(i.Arguments[1].Value) + ")";
@@ -2520,7 +2520,8 @@ sealed class Emit
 		if (name == "Terraria.Player.GetCraftingFilterForTile") return "crate::given::crafting_station(g, " + Expr(i.Arguments[0].Value) + ", " + Expr(i.Arguments[1].Value) + ")";
 		if (name == "Terraria.Player.InteractWithCraftingStation") return "crate::given::open_crafting(g, " + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.Main.NewTextMultiline") return "crate::sync::new_text_in(g, " + Expr(i.Arguments.First(a => a.Parameter.Ordinal == 0).Value) + ", " + Expr(i.Arguments.First(a => a.Parameter.Ordinal == 2).Value) + ")";
-		if (name == "Terraria.RemoteClient.CheckSection") return "crate::sync::check_section(g, " + string.Join(", ", i.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => Expr(a.Value))) + ")";
+		if (Facts.Play && m.MethodKind == MethodKind.DelegateInvoke && i.Instance is IEventReferenceOperation { Event: { Name: "NetSectionActivated" } }) return "crate::sync::net_section_activated(g, " + string.Join(", ", i.Arguments.Select(a => Expr(a.Value))) + ")";
+		if (Facts.Play && name is "Terraria.NetMessage.SendSection" or "Terraria.NetMessage.BootPlayer") return "crate::sync::" + (m.Name == "SendSection" ? "send_section" : "boot_player") + "(g, " + string.Join(", ", i.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => Expr(a.Value))) + ")";
 		if (name == "Terraria.PopupText.NewText") return "crate::effects::popup_" + (m.Parameters[1].Type.Name == "Item" ? "item" : m.Parameters.Length == 2 ? "text" : "npc") + "(g, " + string.Join(", ", i.Arguments.OrderBy(a => a.Parameter.Ordinal).Select(a => (a.Parameter.Type.Name == "Item" ? "&" : "") + Expr(a.Value))) + ")";
 		if (name == "Terraria.PopupText.AssignAsSonarText") return "crate::effects::sonar_text(g, " + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.Graphics.FinalFractalHelper.GetRandomProfileIndex") return "crate::given::fractal_sword(g)";

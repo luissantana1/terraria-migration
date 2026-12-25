@@ -231,6 +231,24 @@ pub fn get_accessory_target_slot<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>
 /// `GameContent.Tile_Entities.TEDisplayDoll.Hook_AfterPlacement` (TEDisplayDoll.cs:124).
 #[inline]
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    if (g.main.net_mode.get() == 1i32) {
+        net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), x, (y - 2i32), 2i32, 3i32, 0u8);
+        crate::sync::send_data(
+            g,
+            87i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            x,
+            ((y - 2i32) as f32),
+            (((crate::given::entity_id::TE_DISPLAY_DOLL as u8) as i32) as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+        return (-1i32);
+    }
     return tile_entity::place(g, x, (y - 2i32), crate::given::entity_id::TE_DISPLAY_DOLL);
 }
 
@@ -390,6 +408,26 @@ pub fn perform_shift_click_action<'a>(g: &'a Gen, this: &Ref<tile_entity::Object
         && (((((context == 23i32) || (context == 24i32)) || (context == 39i32)) || (context == 25i32)) || (context == 38i32)))
     {
         inv.at((slot) as usize).set(player::get_item(g, &main::get_local_player(g), item.clone(), g.get_item_settings.quick_transfer_from_slot.get()));
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(
+                g,
+                121i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                g.main.my_player.get(),
+                (this.id.get() as f32),
+                (slot as f32),
+                ((match context {
+                    25i32 => 1i32,
+                    38i32 => 3i32,
+                    _ => 0i32,
+                }) as f32),
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
         return true;
     }
     return false;
@@ -581,6 +619,22 @@ pub fn try_change_pose<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bo
     let mut result: Ref<tile_entity::Object> = Default::default();
     if crate::given::tile_entity_at(g, num, num2, &mut result, te_display_doll::is) {
         te_display_doll::change_pose(g, &result);
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(
+                g,
+                121i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                g.main.my_player.get(),
+                (result.id.get() as f32),
+                ((result.te_display_doll_pose.get() as i32) as f32),
+                2.0f32,
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
         return true;
     }
     return false;
@@ -625,6 +679,22 @@ pub fn try_fitting<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr
             array.at((num) as usize).set(w_);
             inv.at((slot) as usize).set(s_);
         };
+    }
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(
+            g,
+            121i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            g.main.my_player.get(),
+            (this.id.get() as f32),
+            (num as f32),
+            ((if array.same(&this.te_display_doll_misc.get()) { 3i32 } else { 0i32 }) as f32),
+            0i32,
+            0i32,
+            0i32,
+        );
     }
     return true;
 }

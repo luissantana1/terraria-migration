@@ -29,7 +29,7 @@ pub fn change_state<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut on_stat
         if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), (this.position.get().x as i32), (this.position.get().y as i32), 0u8);
         }
-        if trip_wire {
+        if (trip_wire && (g.main.net_mode.get() != 1i32)) {
             g.te_logic_sensor
                 .trip_points
                 .get()
@@ -222,6 +222,24 @@ pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i
     let mut on: bool = Default::default();
     let mut logic_check_type: i32 = te_logic_sensor::figure_check_type(g, x, y, &mut on);
     te_logic_sensor::get_frame(g, x, y, logic_check_type, on);
+    if (g.main.net_mode.get() == 1i32) {
+        net_message::send_tile_square_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), x, y, 0u8);
+        crate::sync::send_data(
+            g,
+            87i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            x,
+            (y as f32),
+            (((crate::given::entity_id::TE_LOGIC_SENSOR as u8) as i32) as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+        return (-1i32);
+    }
     return tile_entity::place(g, x, y, crate::given::entity_id::TE_LOGIC_SENSOR);
 }
 

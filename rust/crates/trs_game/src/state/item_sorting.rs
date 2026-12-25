@@ -5576,8 +5576,34 @@ pub fn sort_inventory_chest_bool_bool<'a>(g: &'a Gen, mut chest: Ref<chest::Obje
             j += 1;
         }
     }
-    {
+    if ((!with_sync || (g.main.net_mode.get() != 1i32)) || (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() <= (-1i32))) {
         return;
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < chest.max_items.get()) {
+            if item_sorting_memory_stamp::op_inequality(
+                g,
+                unsafe { g.item_sorting.sort_inventory_post_stamps.r() }.at((k) as usize).get(),
+                unsafe { g.item_sorting.sort_inventory_pre_stamps.r() }.at((k) as usize).get(),
+            ) {
+                crate::sync::send_data(
+                    g,
+                    32i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                    (k as f32),
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+            k += 1;
+        }
     }
 }
 

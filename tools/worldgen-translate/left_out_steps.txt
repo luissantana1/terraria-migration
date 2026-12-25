@@ -94,3 +94,11 @@ Terraria.GameInput.PlayerInput.On*	client
 Terraria.GameInput.PlayerInputProfile.InputModes	client
 Terraria.UI.ItemSlot.OnItemTransferred	client: the axe Lucy talks (LucyAxeMessage)
 Terraria.UI.ItemSorting+ItemSortingLayer.SortingMethod	done: kept by the layer's name
+
+# The network (step 13): sockets, threads and the bytes on their way are trs_net's.
+Terraria.Netplay.OnDisconnect	client
+Terraria.Netplay.fullBuffer	13-2
+Terraria.Netplay.*	13-4
+Terraria.RemoteClient.NetSectionActivated	done: sync.rs, net_section_activated
+Terraria.RemoteClient.Socket	13-4
+Terraria.RemoteServer.Socket	13-4

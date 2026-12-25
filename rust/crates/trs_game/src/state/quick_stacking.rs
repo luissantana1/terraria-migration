@@ -337,6 +337,10 @@ pub fn quick_stack_to_nearby_chests_player_source_inventory_bool<'a>(
     mut inventory: quick_stacking_source_inventory::Struct,
     mut smart_stack: bool,
 ) {
+    if (g.main.net_mode.get() == 1i32) {
+        quick_stacking::send_quick_stack_to_nearby_chests(g, player.clone(), inventory.clone(), smart_stack);
+        return;
+    }
     let mut chests_in_range_of: List<positioned_chest::Struct> = nearby_chests::get_chests_in_range_of(g, player.position.get(), 0.0f32);
     let mut blocked_chests: List<i32> = Default::default();
     quick_stacking::transfer(g, inventory.clone(), chests_in_range_of.clone(), &mut blocked_chests, smart_stack);
@@ -384,6 +388,27 @@ pub fn restore_to_player<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut in
             i += 1;
         }
     }
+}
+
+/// `GameContent.QuickStacking.SendQuickStackToNearbyChests` (QuickStacking.cs:289).
+#[inline]
+pub fn send_quick_stack_to_nearby_chests<'a>(
+    g: &'a Gen,
+    mut player: Ref<player::Object>,
+    mut inventory: quick_stacking_source_inventory::Struct,
+    mut smart_stack: bool,
+) {
+    g.quick_stacking.net_inv.set(inventory.clone());
+    {
+        let mut i: i32 = 0i32;
+        while (i < inventory.num_items) {
+            let mut slot_id: i32 = inventory.slots.at((i) as usize).get().slot_id;
+            player::lock_net_slot(g, &player, slot_id);
+            crate::sync::send_data(g, 5i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), (slot_id as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            i += 1;
+        }
+    }
+    crate::sync::send_data(g, 85i32, (-1i32), (-1i32), Default::default(), (if smart_stack { 1i32 } else { 0i32 }), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
 /// `GameContent.QuickStacking.Transfer` (QuickStacking.cs:406).

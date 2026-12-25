@@ -308,4 +308,7 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>) {
 #[inline]
 pub fn update<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>) {
     this.game_time.set(this.game_time.get() + 1);
+    if ((g.main.net_mode.get() == 1i32) && ((this.game_time.get() % 60i32) == 0i32)) {
+        coin_loss_revenge_system::remove_expired_or_invalid_markers(g, this);
+    }
 }

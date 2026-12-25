@@ -1890,6 +1890,9 @@ pub fn add_echo_furniture_tile<'a>(g: &'a Gen, mut tile_id: i32) {
 
 /// `Main.AnglerQuestSwap` (Main.cs:3851).
 pub fn angler_quest_swap<'a>(g: &'a Gen) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     g.main.angler_who_finished_today.get().clear();
     g.main.angler_quest_finished.set(false);
     let mut flag: bool = (((((g.npc.downed_boss1.get() || g.npc.downed_boss2.get()) || g.npc.downed_boss3.get()) || g.main.hard_mode.get())
@@ -5944,7 +5947,7 @@ pub fn check_boss_indexes<'a>(g: &'a Gen) {
 /// `Main.CheckForMoonEventsScoreDisplay` (Main.cs:11102).
 #[inline]
 pub fn check_for_moon_events_score_display<'a>(g: &'a Gen) {
-    if (g.main.pumpkin_moon.get() || g.main.snow_moon.get()) {
+    if ((g.main.net_mode.get() != 1i32) && (g.main.pumpkin_moon.get() || g.main.snow_moon.get())) {
         let mut boss_or_event: Color = g.chat_colors.boss_or_event.get();
         let mut key: Str = Str::new("Misc.PumpkinMoonScore");
         if g.main.snow_moon.get() {
@@ -5960,7 +5963,7 @@ pub fn check_for_moon_events_score_display<'a>(g: &'a Gen) {
 
 /// `Main.CheckForMoonEventsStartingTemporarySeasons` (Main.cs:11064).
 pub fn check_for_moon_events_starting_temporary_seasons<'a>(g: &'a Gen) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         let mut flag: bool = g.main.force_halloween_for_today.get();
         let mut flag2: bool = g.main.force_x_mas_for_today.get();
         g.main.force_x_mas_for_today.set(false);
@@ -6830,6 +6833,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     torch_id::class_start(g);
     item::class_start(g);
     npc::class_start(g);
+    netplay::class_start(g);
     player::class_start(g);
     player_builder_acc_toggle_i_ds::class_start(g);
     projectile::class_start(g);
@@ -7278,6 +7282,11 @@ pub fn do_update_in_world_inner<'a>(g: &'a Gen, this: &Cut) {
         main::update_camera_pan(g);
         main::update_camera_lerp(g, this);
         scene_state::update(g, &g.main.scene_state.get(), main::get_scene_metrics(g));
+        if (g.main.net_mode.get() == 1i32) {
+            {
+                crate::given::note(g, "Net.Ping.Update", &[]);
+            };
+        }
     }
 }
 
@@ -7287,7 +7296,9 @@ pub fn dryad_text_do_stardew_valley_bit<'a>(g: &'a Gen) {
     g.npc.prevent_joja_cola_dialog.set(true);
     g.npc.reroll_dryad_text.set(2i32);
     player::consume_item(g, &main::get_local_player(g), 5275i32, true, false);
-    {
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(g, 144i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    } else {
         npc::have_dryad_do_stardew_animation(g);
     }
     g.main.npc_chat_text.set(crate::given::text(g, &Str::new("StardewTalk.PlayerGivesCola"), &[]));
@@ -8119,7 +8130,7 @@ pub fn get_world_id<'a>(g: &'a Gen) -> i32 {
 /// `Main.HandleMeteorFall` (Main.cs:66973).
 #[inline]
 pub fn handle_meteor_fall<'a>(g: &'a Gen) {
-    if g.world_gen.spawn_meteor.get() {
+    if ((g.main.net_mode.get() != 1i32) && g.world_gen.spawn_meteor.get()) {
         if (g.main.time.get() < 15000.0f64) {
             g.main.can_show_meteor_fall.set(true);
         } else {
@@ -9259,7 +9270,7 @@ pub fn initialize_almost_everything<'a>(g: &'a Gen, this: &Cut) {
         g.main.team_color.get().at((5i32) as usize).set(Color::new_i32_i32_i32(224i32, 100i32, 242i32));
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6808", || {
-        ();
+        netplay::initialize(g);
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6809", || {
         ();
@@ -13565,6 +13576,10 @@ pub fn local_player_has_pending_inventory_actions<'a>(g: &'a Gen) -> bool {
 #[inline]
 pub fn moondialing<'a>(g: &'a Gen) {
     if (g.main.moondial_cooldown.get() == 0i32) {
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 6.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            return;
+        }
         g.main.fast_forward_time_to_dusk.set(true);
         g.main.moondial_cooldown.set(8i32);
         crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
@@ -13637,7 +13652,9 @@ pub fn npc_chat_text_do_angler_quest<'a>(g: &'a Gen) {
     g.main.npc_chat_text.set(lang::angler_quest_chat(g, flag));
     if flag {
         g.main.angler_quest_finished.set(true);
-        {
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(g, 75i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        } else {
             g.main.angler_who_finished_today.get().add(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().name.get());
         }
         achievements_helper::handle_angler_service(g);
@@ -14393,7 +14410,7 @@ pub fn start_pumpkin_moon<'a>(g: &'a Gen) {
     g.main.invasion_progress_display_left.set(0i32);
     g.main.invasion_progress_alpha.set(0.0f32);
     g.main.invasion_progress_icon.set(0i32);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         g.npc.total_invasion_points.set(0.0f32);
         g.npc.wave_kills.set(0.0f32);
         g.npc.wave_number.set(1i32);
@@ -14469,12 +14486,19 @@ pub fn start_rain<'a>(g: &'a Gen, mut instant: bool, mut strength_override: Opti
 }
 
 /// `Main.StartSlimeRain` (Main.cs:66241).
-#[inline]
 pub fn start_slime_rain<'a>(g: &'a Gen, mut announce: bool) {
     if ((g.main.remix_world.get() || !main::get_is_there_a_world_surface(g)) || g.main.slime_rain.get()) {
         return;
     }
-    {
+    if (g.main.net_mode.get() == 1i32) {
+        if announce {
+            crate::sync::send_data(g, 61i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), (-19.0f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            return;
+        }
+        g.main.slime_rain_time.set(54000.0f64);
+        g.main.slime_rain.set(true);
+        Cut;
+    } else {
         if g.main.raining.get() {
             return;
         }
@@ -14505,7 +14529,7 @@ pub fn start_snow_moon<'a>(g: &'a Gen) {
     g.main.invasion_progress_display_left.set(0i32);
     g.main.invasion_progress_alpha.set(0.0f32);
     g.main.invasion_progress_icon.set(0i32);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         g.npc.total_invasion_points.set(0.0f32);
         g.npc.wave_kills.set(0.0f32);
         g.npc.wave_number.set(1i32);
@@ -14578,7 +14602,7 @@ pub fn static_new<'a>(g: &'a Gen) {
     g.main.reforge_scale.set(0.8f32);
     g.main.client_player.set(player::new(g));
     g.main.get_ip.set(g.main.default_ip.get());
-    g.main.get_port.set(Str::new(&(7777i32).to_string()));
+    g.main.get_port.set(Str::new(&(g.netplay.listen_port.get()).to_string()));
     g.main.max_npc_updates.set(5i32);
     g.main.max_item_updates.set(5i32);
     g.main.c_up.set(Str::new("W"));
@@ -14735,7 +14759,7 @@ pub fn stop_moon_event<'a>(g: &'a Gen) {
     let _ = g.npc.wave_kills.get();
     if g.main.pumpkin_moon.get() {
         g.main.pumpkin_moon.set(false);
-        {
+        if (g.main.net_mode.get() != 1i32) {
             g.npc.total_invasion_points.set(0.0f32);
             g.npc.wave_kills.set(0.0f32);
             g.npc.wave_number.set(0i32);
@@ -14743,7 +14767,7 @@ pub fn stop_moon_event<'a>(g: &'a Gen) {
     }
     if g.main.snow_moon.get() {
         g.main.snow_moon.set(false);
-        {
+        if (g.main.net_mode.get() != 1i32) {
             g.npc.total_invasion_points.set(0.0f32);
             g.npc.wave_kills.set(0.0f32);
             g.npc.wave_number.set(0i32);
@@ -14766,9 +14790,13 @@ pub fn stop_rain<'a>(g: &'a Gen, mut instant: bool) {
 }
 
 /// `Main.StopSlimeRain` (Main.cs:66286).
-#[inline]
 pub fn stop_slime_rain<'a>(g: &'a Gen, mut announce: bool) {
     if !g.main.slime_rain.get() {
+        return;
+    }
+    if (g.main.net_mode.get() == 1i32) {
+        g.main.slime_rain_time.set(0.0f64);
+        g.main.slime_rain.set(false);
         return;
     }
     let mut num: i32 = 604800i32;
@@ -14794,12 +14822,19 @@ pub fn submit_sign_text<'a>(g: &'a Gen) {
     let mut num: i32 = unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().sign.get();
     sign::text_sign(g, num, g.main.npc_chat_text.get());
     g.main.edit_sign.set(false);
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(g, 47i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
 }
 
 /// `Main.Sundialing` (Main.cs:6311).
 #[inline]
 pub fn sundialing<'a>(g: &'a Gen) {
     if (g.main.sundial_cooldown.get() == 0i32) {
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(g, 51i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 3.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            return;
+        }
         g.main.fast_forward_time_to_dawn.set(true);
         g.main.sundial_cooldown.set(8i32);
         crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
@@ -15392,6 +15427,378 @@ pub fn try_freeing_elder_slime<'a>(g: &'a Gen, mut npc_index: i32) -> bool {
     return true;
 }
 
+/// `Main.TrySyncingItemArray` (Main.cs:17904).
+#[inline]
+pub fn try_syncing_item_array<'a>(
+    g: &'a Gen,
+    synced_any_inventory_contents: &mut bool,
+    mut my: Arr<Ref<item::Object>>,
+    mut other: Arr<Ref<item::Object>>,
+    mut slot_offset: i32,
+) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < my.len()) {
+            if item::is_net_state_different(g, &my.at((i) as usize).get(), other.at((i) as usize).get()) {
+                (*synced_any_inventory_contents) = true;
+                crate::sync::send_data(
+                    g,
+                    5i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    g.main.my_player.get(),
+                    ((slot_offset + i) as f32),
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Main.TrySyncingMyPlayer` (Main.cs:17744).
+pub fn try_syncing_my_player<'a>(g: &'a Gen) {
+    let mut player: Ref<player::Object> = g.main.client_player.get();
+    let mut synced_any_inventory_contents: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        while (i < 59i32) {
+            if item::is_net_state_different(
+                g,
+                &unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((i) as usize).get(),
+                unsafe { player.inventory.r() }.at((i) as usize).get(),
+            ) {
+                synced_any_inventory_contents = true;
+                crate::sync::send_data(
+                    g,
+                    5i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    g.main.my_player.get(),
+                    ((g.player_item_slot_id.inventory0.get() + i) as f32),
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+            i += 1;
+        }
+    }
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().armor.get(),
+        player.armor.get(),
+        g.player_item_slot_id.armor0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().dye.get(),
+        player.dye.get(),
+        g.player_item_slot_id.dye0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().misc_equips.get(),
+        player.misc_equips.get(),
+        g.player_item_slot_id.misc0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().misc_dyes.get(),
+        player.misc_dyes.get(),
+        g.player_item_slot_id.misc_dye0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().bank.get().item.get(),
+        player.bank.get().item.get(),
+        g.player_item_slot_id.bank1_0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().bank2.get().item.get(),
+        player.bank2.get().item.get(),
+        g.player_item_slot_id.bank2_0.get(),
+    );
+    if item::is_net_state_different(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().trash_item.get(), player.trash_item.get()) {
+        synced_any_inventory_contents = true;
+        crate::sync::send_data(
+            g,
+            5i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            g.main.my_player.get(),
+            (g.player_item_slot_id.trash_item.get() as f32),
+            0.0f32,
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().bank3.get().item.get(),
+        player.bank3.get().item.get(),
+        g.player_item_slot_id.bank3_0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().bank4.get().item.get(),
+        player.bank4.get().item.get(),
+        g.player_item_slot_id.bank4_0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().loadouts.r() }.at((0i32) as usize).get().armor.get(),
+        unsafe { player.loadouts.r() }.at((0i32) as usize).get().armor.get(),
+        g.player_item_slot_id.loadout1_armor_0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().loadouts.r() }.at((0i32) as usize).get().dye.get(),
+        unsafe { player.loadouts.r() }.at((0i32) as usize).get().dye.get(),
+        g.player_item_slot_id.loadout1_dye_0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().loadouts.r() }.at((1i32) as usize).get().armor.get(),
+        unsafe { player.loadouts.r() }.at((1i32) as usize).get().armor.get(),
+        g.player_item_slot_id.loadout2_armor_0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().loadouts.r() }.at((1i32) as usize).get().dye.get(),
+        unsafe { player.loadouts.r() }.at((1i32) as usize).get().dye.get(),
+        g.player_item_slot_id.loadout2_dye_0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().loadouts.r() }.at((2i32) as usize).get().armor.get(),
+        unsafe { player.loadouts.r() }.at((2i32) as usize).get().armor.get(),
+        g.player_item_slot_id.loadout3_armor_0.get(),
+    );
+    main::try_syncing_item_array(
+        g,
+        &mut synced_any_inventory_contents,
+        unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().loadouts.r() }.at((2i32) as usize).get().dye.get(),
+        unsafe { player.loadouts.r() }.at((2i32) as usize).get().dye.get(),
+        g.player_item_slot_id.loadout3_dye_0.get(),
+    );
+    if (((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() != player.chest.get())
+        && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get() < 0i32))
+        && (player.chest.get() >= 0i32))
+    {
+        if unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().edited_chest_name.get() {
+            if !unsafe { g.main.chest.r() }.at((player.chest.get()) as usize).get().is_null() {
+                crate::sync::send_data(
+                    g,
+                    33i32,
+                    (-1i32),
+                    (-1i32),
+                    unsafe { g.main.chest.r() }.at((player.chest.get()) as usize).get().name.get(),
+                    unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                    1.0f32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            } else {
+                crate::sync::send_data(
+                    g,
+                    33i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+            unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().edited_chest_name.set(false);
+        } else {
+            crate::sync::send_data(
+                g,
+                33i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().chest.get(),
+                0.0f32,
+                0.0f32,
+                0.0f32,
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
+    }
+    if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().talk_npc.get() != player.talk_npc.get()) {
+        crate::sync::send_data(g, 40i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if (((0u32
+        | (if tracked_projectile_reference::op_inequality(
+            g,
+            unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().void_lens_chest.get(),
+            player.void_lens_chest.get(),
+        ) {
+            1u32
+        } else {
+            0u32
+        }))
+        | (if tracked_projectile_reference::op_inequality(
+            g,
+            unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().piggy_bank_proj_tracker.get(),
+            player.piggy_bank_proj_tracker.get(),
+        ) {
+            1u32
+        } else {
+            0u32
+        }))
+        != 0u32)
+    {
+        crate::sync::send_data(g, 142i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if ((main::get_local_player(g).tile_entity_anchor.get().interact_entity_id != player.tile_entity_anchor.get().interact_entity_id)
+        && (main::get_local_player(g).tile_entity_anchor.get().interact_entity_id < 0i32))
+    {
+        crate::sync::send_data(g, 122i32, (-1i32), (-1i32), Default::default(), (-1i32), (g.main.my_player.get() as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    let mut flag: bool = false;
+    if ((bits_byte::op_implicit_bits_byte(g, unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().zone1.get()) as i32)
+        != (bits_byte::op_implicit_bits_byte(g, player.zone1.get()) as i32))
+    {
+        flag = true;
+    }
+    if ((bits_byte::op_implicit_bits_byte(g, unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().zone2.get()) as i32)
+        != (bits_byte::op_implicit_bits_byte(g, player.zone2.get()) as i32))
+    {
+        flag = true;
+    }
+    if ((bits_byte::op_implicit_bits_byte(g, unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().zone3.get()) as i32)
+        != (bits_byte::op_implicit_bits_byte(g, player.zone3.get()) as i32))
+    {
+        flag = true;
+    }
+    if ((bits_byte::op_implicit_bits_byte(g, unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().zone4.get()) as i32)
+        != (bits_byte::op_implicit_bits_byte(g, player.zone4.get()) as i32))
+    {
+        flag = true;
+    }
+    if ((bits_byte::op_implicit_bits_byte(g, unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().zone5.get()) as i32)
+        != (bits_byte::op_implicit_bits_byte(g, player.zone5.get()) as i32))
+    {
+        flag = true;
+    }
+    if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().town_np_cs.get() != player.town_np_cs.get()) {
+        flag = true;
+    }
+    if flag {
+        crate::sync::send_data(g, 36i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get() != player.stat_life.get())
+        || (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() != player.stat_life_max.get()))
+    {
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_life.set(true);
+    }
+    if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_life_time.get() > 0i32) {
+        unsafe { g.main.player.r() }
+            .at((g.main.my_player.get()) as usize)
+            .get()
+            .net_life_time
+            .set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_life_time.get() - 1);
+    } else if unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_life.get() {
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_life.set(false);
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_life_time.set(60i32);
+        crate::sync::send_data(g, 16i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_mana.get() != player.stat_mana.get())
+        || (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_mana_max.get() != player.stat_mana_max.get()))
+    {
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_mana.set(true);
+    }
+    if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_mana_time.get() > 0i32) {
+        unsafe { g.main.player.r() }
+            .at((g.main.my_player.get()) as usize)
+            .get()
+            .net_mana_time
+            .set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_mana_time.get() - 1);
+    } else if unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_mana.get() {
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_mana.set(false);
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().net_mana_time.set(60i32);
+        crate::sync::send_data(g, 42i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    let mut flag2: bool = false;
+    {
+        let mut j: i32 = 0i32;
+        'l2: while (j < g.player.max_buffs.get()) {
+            if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().buff_type.r() }.at((j) as usize).get()
+                != unsafe { player.buff_type.r() }.at((j) as usize).get())
+            {
+                flag2 = true;
+                break 'l2;
+            }
+            j += 1;
+        }
+    }
+    if flag2 {
+        crate::sync::send_data(g, 50i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if Vector2::op_inequality(
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().minion_rest_target_point.get(),
+        player.minion_rest_target_point.get(),
+    ) {
+        crate::sync::send_data(g, 99i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().minion_attack_target_npc.get() != player.minion_attack_target_npc.get()) {
+        crate::sync::send_data(g, 115i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if (player.direction.get() != unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().direction.get()) {
+        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if (player.shield_raised.get() != unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().shield_raised.get()) {
+        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if (player::get_acc_snapping_stone_light_up(g, &player)
+        != player::get_acc_snapping_stone_light_up(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+    {
+        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if synced_any_inventory_contents {
+        crate::sync::send_data(g, 138i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    player::client_clone(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), g.main.client_player.get());
+}
+
 /// `Main.UpdateCameraLerp` (Main.cs:18342).
 #[inline]
 pub fn update_camera_lerp<'a>(g: &'a Gen, this: &Cut) {
@@ -15463,8 +15870,47 @@ pub fn update_camera_pan<'a>(g: &'a Gen) {
     }
 }
 
+/// `Main.UpdateClient` (Main.cs:65998).
+pub fn update_client<'a>(g: &'a Gen) {
+    if (g.main.my_player.get() == 255i32) {
+        g.netplay.disconnect.set(true);
+    }
+    g.main.net_play_counter.set(g.main.net_play_counter.get() + 1);
+    if (g.main.net_play_counter.get() > 3600i32) {
+        g.main.net_play_counter.set(0i32);
+    }
+    if ((g.main.net_play_counter.get() % 420i32) == 0i32) {
+        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if ((g.main.net_play_counter.get() % 900i32) == 0i32) {
+        crate::sync::send_data(g, 36i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        crate::sync::send_data(g, 16i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        crate::sync::send_data(g, 40i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if g.netplay.connection.get().is_active.get() {
+        g.netplay.connection.get().time_out_timer.set(g.netplay.connection.get().time_out_timer.get() + 1);
+        if (!g.main.stop_time_outs.get() && (g.netplay.connection.get().time_out_timer.get() > 7200i32)) {
+            g.netplay.disconnect.set(true);
+        }
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < 400i32) {
+            if (world_item::get_active(g, &unsafe { g.main.item.r() }.at((i) as usize).get())
+                && (unsafe { g.main.item.r() }.at((i) as usize).get().player_index_the_item_is_reserved_for.get() == g.main.my_player.get()))
+            {
+                world_item::find_owner(g, &unsafe { g.main.item.r() }.at((i) as usize).get(), false);
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `Main.updateCloudLayer` (Main.cs:13353).
 pub fn update_cloud_layer<'a>(g: &'a Gen, this: &Cut) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     let mut num: i32 = 86400i32;
     let mut num2: i32 = (num / 24i32);
     let mut num3: f32 = math::max_f32(1.0f32, (1.0f32 + (4.0f32 * g.main.cloud_alpha.get())));
@@ -15784,8 +16230,8 @@ pub fn update_server<'a>(g: &'a Gen) {
     {
         let mut i: i32 = 0i32;
         while (i < g.main.max_net_players.get()) {
-            if (unsafe { g.main.player.r() }.at((i) as usize).get().active.get() && false) {
-                cut::<()>("RemoteClient.SpamUpdate");
+            if (unsafe { g.main.player.r() }.at((i) as usize).get().active.get() && unsafe { g.netplay.clients.r() }.at((i) as usize).get().is_active.get()) {
+                remote_client::spam_update(g, &unsafe { g.netplay.clients.r() }.at((i) as usize).get());
             }
             i += 1;
         }
@@ -15837,17 +16283,25 @@ pub fn update_server<'a>(g: &'a Gen) {
     {
         let mut k: i32 = 0i32;
         while (k < 255i32) {
-            if false {
-                cut::<()>("RemoteClient.TimeOutTimer");
-                if (cut::<i32>("RemoteClient.State") == 0i32) {
-                    cut::<()>("RemoteClient.TimeOutTimer");
+            if unsafe { g.netplay.clients.r() }.at((k) as usize).get().is_active.get() {
+                unsafe { g.netplay.clients.r() }
+                    .at((k) as usize)
+                    .get()
+                    .time_out_timer
+                    .set(unsafe { g.netplay.clients.r() }.at((k) as usize).get().time_out_timer.get() + 1);
+                if (unsafe { g.netplay.clients.r() }.at((k) as usize).get().state.get() == 0i32) {
+                    unsafe { g.netplay.clients.r() }
+                        .at((k) as usize)
+                        .get()
+                        .time_out_timer
+                        .set((unsafe { g.netplay.clients.r() }.at((k) as usize).get().time_out_timer.get() + 3i32));
                 }
-                if (!g.main.stop_time_outs.get() && (cut::<i32>("RemoteClient.TimeOutTimer") > 7200i32)) {
-                    cut::<()>("RemoteClient.PendingTermination");
+                if (!g.main.stop_time_outs.get() && (unsafe { g.netplay.clients.r() }.at((k) as usize).get().time_out_timer.get() > 7200i32)) {
+                    unsafe { g.netplay.clients.r() }.at((k) as usize).get().pending_termination.set(true);
                 }
             }
             if unsafe { g.main.player.r() }.at((k) as usize).get().active.get() {
-                crate::sync::check_section(g, k, unsafe { g.main.player.r() }.at((k) as usize).get().position.get(), 1i32);
+                remote_client::check_section(g, k, unsafe { g.main.player.r() }.at((k) as usize).get().position.get(), 1i32);
             }
             k += 1;
         }
@@ -15892,7 +16346,7 @@ pub fn update_time<'a>(g: &'a Gen) {
     if g.main.snow_moon.get() {
         g.main.blood_moon.set(false);
     }
-    if (main::get_is_there_a_world_surface(g) || g.main.remix_world.get()) {
+    if (((g.main.net_mode.get() != 1i32) || (g.main.net_mode.get() == 2i32)) && (main::get_is_there_a_world_surface(g) || g.main.remix_world.get())) {
         if (g.main.slime_rain_time.get() > 0.0f64) {
             g.main.slime_rain_time.set((g.main.slime_rain_time.get() - (g.main.day_rate.get() as f64)));
             if (g.main.slime_rain_time.get() <= 0.0f64) {
@@ -15998,7 +16452,7 @@ pub fn update_time<'a>(g: &'a Gen) {
     teleport_pylons_system::update(g, &g.main.pylon_system.get());
     if (g.npc.moon_lord_countdown.get() > 0i32) {
         g.npc.moon_lord_countdown.set(g.npc.moon_lord_countdown.get() - 1);
-        if (g.npc.moon_lord_countdown.get() <= 0i32) {
+        if ((g.npc.moon_lord_countdown.get() <= 0i32) && (g.main.net_mode.get() != 1i32)) {
             npc::spawn_on_player(
                 g,
                 (player::find_closest(
@@ -16033,10 +16487,10 @@ pub fn update_time<'a>(g: &'a Gen) {
             player::collect_taxes(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get());
         }
     }
-    {
+    if (g.main.net_mode.get() != 1i32) {
         main::update_slime_rain_warning(g);
     }
-    {
+    if (g.main.net_mode.get() != 1i32) {
         if g.npc.travel_npc.get() {
             if (!g.main.day_time.get() || (g.main.time.get() > 48600.0f64)) {
                 world_gen::unspawn_travel_npc(g);
@@ -16070,7 +16524,7 @@ pub fn update_time<'a>(g: &'a Gen) {
         }
         g.npc.travel_npc.set(false);
     }
-    {
+    if (g.main.net_mode.get() != 1i32) {
         if (!g.main.day_time.get() || (g.main.time.get() > 48600.0f64)) {
             world_gen::unspawn_homeless_npc(g);
         } else if (((g.main.day_time.get() && (g.main.time.get() < 27000.0f64)) && !main::is_fast_forwarding_time(g))
@@ -16090,7 +16544,7 @@ pub fn update_time<'a>(g: &'a Gen) {
     if !g.main.day_time.get() {
         g.main.eclipse.set(false);
         if (!main::is_fast_forwarding_time(g) && !stop_events) {
-            if (g.world_gen.spawn_eye.get() && (g.main.time.get() > 4860.0f64)) {
+            if ((g.world_gen.spawn_eye.get() && (g.main.net_mode.get() != 1i32)) && (g.main.time.get() > 4860.0f64)) {
                 {
                     let mut k: i32 = 0i32;
                     'l3: while (k < 255i32) {
@@ -16108,7 +16562,7 @@ pub fn update_time<'a>(g: &'a Gen) {
                     }
                 }
             }
-            if ((g.world_gen.spawn_hard_boss.get() > 0i32) && (g.main.time.get() > 4860.0f64)) {
+            if (((g.world_gen.spawn_hard_boss.get() > 0i32) && (g.main.net_mode.get() != 1i32)) && (g.main.time.get() > 4860.0f64)) {
                 let mut flag4: bool = false;
                 {
                     let mut l: i32 = 0i32;
@@ -16147,7 +16601,7 @@ pub fn update_time<'a>(g: &'a Gen) {
                 }
                 g.world_gen.spawn_hard_boss.set(0i32);
             }
-            {
+            if (g.main.net_mode.get() != 1i32) {
                 let mut num10: f64 = 16200.0f64;
                 let mut num11: bool = ((num4 < num10) && (g.main.time.get() >= num10));
                 let mut flag5: bool = g.main.raining.get();
@@ -16224,7 +16678,7 @@ pub fn update_time_rate<'a>(g: &'a Gen) {
 /// `Main.UpdateTime_SpawnTownNPCs` (Main.cs:67046).
 pub fn update_time_spawn_town_np_cs<'a>(g: &'a Gen) {
     let mut world_update_rate: i32 = world_gen::get_world_update_rate(g);
-    if (world_update_rate <= 0i32) {
+    if ((g.main.net_mode.get() == 1i32) || (world_update_rate <= 0i32)) {
         return;
     }
     g.main.check_for_spawns.set(g.main.check_for_spawns.get() + 1);
@@ -16734,7 +17188,7 @@ pub fn update_time_start_day<'a>(g: &'a Gen, stop_events: &mut bool) {
     g.world_gen.prioritized_town_npc_type.set(0i32);
     g.main.check_for_spawns.set(0i32);
     g.main.time.set(0.0f64);
-    if g.main.blood_moon.get() {
+    if (g.main.blood_moon.get() && (g.main.net_mode.get() != 1i32)) {
         achievements_helper::notify_progression_event(g, 5i32);
     }
     g.main.blood_moon.set(false);
@@ -16751,11 +17205,14 @@ pub fn update_time_start_day<'a>(g: &'a Gen, stop_events: &mut bool) {
     if (g.main.moon_phase.get() >= 8i32) {
         g.main.moon_phase.set(0i32);
     }
-    if g.main.drunk_world.get() {
+    if (g.main.drunk_world.get() && (g.main.net_mode.get() != 1i32)) {
         g.world_gen.crimson.set(!g.world_gen.crimson.get());
     }
     if (g.main.net_mode.get() == 2i32) {
         crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if (g.main.net_mode.get() == 1i32) {
+        return;
     }
     achievements_helper::notify_progression_event(g, 1i32);
     if (*stop_events) {
@@ -16816,7 +17273,7 @@ pub fn update_time_start_night<'a>(g: &'a Gen, stop_events: &mut bool) {
     mystic_log_fairies_event::start_night(g, &g.world_gen.mystic_logs_event.get());
     g.world_gen.prioritized_town_npc_type.set(0i32);
     g.main.check_for_spawns.set(0i32);
-    if ((g.rand().next_i32(50i32) == 0i32) && g.npc.downed_boss2.get()) {
+    if (((g.rand().next_i32(50i32) == 0i32) && (g.main.net_mode.get() != 1i32)) && g.npc.downed_boss2.get()) {
         g.world_gen.spawn_meteor.set(true);
     }
     if !main::get_is_there_a_world_surface(g) {
@@ -16825,15 +17282,17 @@ pub fn update_time_start_night<'a>(g: &'a Gen, stop_events: &mut bool) {
     if lantern_night::get_lanterns_up(g) {
         (*stop_events) = true;
     }
-    if g.main.eclipse.get() {
+    if (g.main.eclipse.get() && (g.main.net_mode.get() != 1i32)) {
         achievements_helper::notify_progression_event(g, 3i32);
     }
     g.main.eclipse.set(false);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         achievements_helper::notify_progression_event(g, 0i32);
     }
     if (!main::is_fast_forwarding_time(g) && !(*stop_events)) {
-        if ((!g.npc.downed_boss1.get() || special_seed_features::get_bosses_keep_spawning(g)) || g.world_gen_skyblock.no_altars.get()) {
+        if (((!g.npc.downed_boss1.get() || special_seed_features::get_bosses_keep_spawning(g)) || g.world_gen_skyblock.no_altars.get())
+            && (g.main.net_mode.get() != 1i32))
+        {
             let mut flag: bool = false;
             {
                 let mut i: i32 = 0i32;
@@ -16869,7 +17328,7 @@ pub fn update_time_start_night<'a>(g: &'a Gen, stop_events: &mut bool) {
                 }
             }
         }
-        if ((((((!g.main.pumpkin_moon.get() && !g.dd2_event.ongoing.get()) && !g.main.snow_moon.get())
+        if ((((((((g.main.net_mode.get() != 1i32) && !g.main.pumpkin_moon.get()) && !g.dd2_event.ongoing.get()) && !g.main.snow_moon.get())
             && ((g.world_gen.altar_count.get() > 0i32) || g.world_gen_skyblock.low_tiles.get()))
             && g.main.hard_mode.get())
             && !g.world_gen.spawn_eye.get())
@@ -16924,7 +17383,8 @@ pub fn update_time_start_night<'a>(g: &'a Gen, stop_events: &mut bool) {
         if g.main.tenth_anniversary_world.get() {
             max_value2 = 6i32;
         }
-        if ((!g.world_gen.spawn_eye.get() && (g.main.moon_phase.get() != 4i32)) && (g.rand().next_i32(max_value2) == 0i32)) {
+        if (((!g.world_gen.spawn_eye.get() && (g.main.moon_phase.get() != 4i32)) && (g.rand().next_i32(max_value2) == 0i32)) && (g.main.net_mode.get() != 1i32))
+        {
             {
                 let mut m: i32 = 0i32;
                 'l5: while (m < 255i32) {
@@ -17045,6 +17505,9 @@ pub fn update_weather<'a>(g: &'a Gen, this: &Cut, mut current_day_rate_iteration
         if (g.main.wind_speed_current.get() < num8) {
             g.main.wind_speed_current.set(num8);
         }
+    }
+    if (g.main.net_mode.get() == 1i32) {
+        return;
     }
     if !crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_freeze_wind_direction_and_strength::is)
         .creative_powers_a_shared_toggle_power_enabled
@@ -17351,7 +17814,7 @@ pub fn update_world_np_cs<'a>(g: &'a Gen, this: &Cut) {
     npc::clear_found_active_np_cs(g);
     npc::update_found_active_np_cs(g);
     fix_exploit_man_eaters::update(g);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         npc_was_near_player_tracker::scan_world_for_finds(g, &g.main.bestiary_tracker.get().sights.get());
     }
     npc_damage_tracker::update(g);
@@ -17362,7 +17825,7 @@ pub fn update_world_np_cs<'a>(g: &'a Gen, this: &Cut) {
     if ((g.main.remix_world.get() && g.npc.empress_rage_mode.get()) && !npc::any_np_cs(g, 636i32)) {
         g.npc.empress_rage_mode.set(false);
     }
-    if (g.main.after_party_of_doom.get() && !birthday_party::get_party_is_up(g)) {
+    if (((g.main.net_mode.get() != 1i32) && g.main.after_party_of_doom.get()) && !birthday_party::get_party_is_up(g)) {
         {
             let mut j: i32 = 0i32;
             while (j < g.main.max_np_cs.get()) {
@@ -17546,6 +18009,9 @@ pub fn update_world_server_or_client<'a>(g: &'a Gen, this: &Cut) {
         if (g.main.net_mode.get() == 2i32) {
             main::update_server(g);
         }
+        if (g.main.net_mode.get() == 1i32) {
+            main::update_client(g);
+        }
         Flow::Next
     }) {
         Some(_) => {}
@@ -17560,6 +18026,9 @@ pub fn update_world_server_or_client<'a>(g: &'a Gen, this: &Cut) {
 /// `Main.UpdateWorld_SpawnNPCs` (Main.cs:18077).
 #[inline]
 pub fn update_world_spawn_np_cs<'a>(g: &'a Gen, this: &Cut) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     match attempt(|| -> Flow<()> {
         let mut from_timestamp: Cut = {
             crate::given::note(g, "TimeLogger.Start", &[]);
@@ -17599,6 +18068,9 @@ pub fn update_world_time<'a>(g: &'a Gen, this: &Cut) {
 /// `Main.UpdateWorld_WorldGenAndInvasion` (Main.cs:18298).
 #[inline]
 pub fn update_world_world_gen_and_invasion<'a>(g: &'a Gen, this: &Cut) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     let mut from_timestamp: Cut = {
         crate::given::note(g, "TimeLogger.Start", &[]);
         Cut

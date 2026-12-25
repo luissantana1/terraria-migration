@@ -1298,6 +1298,15 @@ pub fn is_considered_same_item_as_type<'a>(g: &'a Gen, this: &Ref<item::Object>,
     }
 }
 
+/// `Item.IsNetStateDifferent` (Item.cs:49868).
+#[inline]
+pub fn is_net_state_different<'a>(g: &'a Gen, this: &Ref<item::Object>, mut compare_item: Ref<item::Object>) -> bool {
+    if !item::is_not_the_same_as(g, this, compare_item.clone()) {
+        return (this.favorited.get() != compare_item.favorited.get());
+    }
+    return true;
+}
+
 /// `Item.IsNotTheSameAs` (Item.cs:49859).
 #[inline]
 pub fn is_not_the_same_as<'a>(g: &'a Gen, this: &Ref<item::Object>, mut compare_item: Ref<item::Object>) -> bool {
@@ -1627,7 +1636,7 @@ pub fn new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_
         }
         return 400i32;
     }
-    let mut num: i32 = item::pick_an_item_slot_to_spawn_item_on(g);
+    let mut num: i32 = (if (g.main.net_mode.get() == 1i32) { 400i32 } else { item::pick_an_item_slot_to_spawn_item_on(g) });
     if ((world_item::get_active(g, &unsafe { g.main.item.r() }.at((num) as usize).get()) && (num != 400i32)) && (g.main.net_mode.get() == 2i32)) {
         crate::sync::send_data(g, 151i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
@@ -1851,6 +1860,9 @@ pub fn request_new_item<'a>(
         modifier.clone(),
         false,
     );
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), number, (ownership as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
 }
 
 /// `Item.ResetPrefix` (Item.cs:49948).

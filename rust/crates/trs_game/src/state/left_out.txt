@@ -261,6 +261,13 @@ Terraria.Mount+MountData.frontTexture	outside: ReLogic.Content.Asset<Microsoft.X
 Terraria.Mount+MountData.frontTextureExtra	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
 Terraria.Mount+MountData.frontTextureExtraGlow	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
 Terraria.Mount+MountData.frontTextureGlow	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
+Terraria.Netplay.BroadcastClient	the type System.Net.Sockets.UdpClient	13-4
+Terraria.Netplay.OnDisconnect	an event	client
+Terraria.Netplay.TcpListener	outside: Terraria.Net.Sockets.ISocket	13-4
+Terraria.Netplay._serverIP	the type System.Net.IPAddress	13-4
+Terraria.Netplay._serverThread	outside: System.Threading.Thread	13-4
+Terraria.Netplay.broadcastThread	outside: System.Threading.Thread	13-4
+Terraria.Netplay.fullBuffer	outside: Terraria.MessageBuffer	13-2
 Terraria.Player+Hooks.OnEnterWorld	an event	15b-5
 Terraria.Player+OverheadMessage.snippets	outside: Terraria.UI.Chat.TextSnippet[]	client
 Terraria.Player.IOLock	outside: object	never: a lock between threads
@@ -269,6 +276,9 @@ Terraria.Player._visualCloneStream	outside: System.IO.MemoryStream	client
 Terraria.Player._visualCloneWriter	outside: System.IO.BinaryWriter	client
 Terraria.RecipeGroup.DefaultCombineFormat	outside: Terraria.Localization.LocalizedText	client
 Terraria.RecipeGroup.GetText	a delegate	client
+Terraria.RemoteClient.NetSectionActivated	an event	done: sync.rs, net_section_activated
+Terraria.RemoteClient.Socket	outside: Terraria.Net.Sockets.ISocket	13-4
+Terraria.RemoteServer.Socket	outside: Terraria.Net.Sockets.ISocket	13-4
 Terraria.Server.Game.Activated	an event	never: the window's events
 Terraria.Server.Game.Deactivated	an event	never: the window's events
 Terraria.Server.Game.Disposed	an event	never: the window's events

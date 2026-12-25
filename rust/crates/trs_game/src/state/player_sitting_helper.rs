@@ -338,7 +338,7 @@ pub fn update_sitting<'a>(g: &'a Gen, this: &mut player_sitting_helper::Struct, 
     if !this.is_sitting {
         return;
     }
-    if !main::is_it_day(g) {
+    if ((g.main.net_mode.get() != 1i32) && !main::is_it_day(g)) {
         let mut num: i32 = 2322i32;
         let mut num2: i32 = 2358i32;
         let mut tile: TileRef<'a> = g.grid.at(coords.x, coords.y);

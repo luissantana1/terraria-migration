@@ -143,8 +143,20 @@ fn holding(g: &Game) -> BTreeMap<String, String> {
     r
 }
 
+/// NPCs and events are the server's: at a player's computer they arrive, here they are made as a server would (`StatePlay.Call`).
+struct Arriving<'a>(&'a Game, i32);
+impl Drop for Arriving<'_> {
+    fn drop(&mut self) {
+        self.0.main.net_mode.set(self.1);
+    }
+}
+
 fn call(g: &Game, kind: &str, [a, b, c, d]: [i32; 4]) {
     let m = &g.main;
+    let _mode = Arriving(g, m.net_mode.get());
+    if m.net_mode.get() == 1 && matches!(kind, "n" | "e") {
+        m.net_mode.set(0);
+    }
     let p = m.player.get().at(0).get();
     match kind {
         "I" => {

@@ -2,14 +2,11 @@
 # out NAME.  a namespace      out NAME  a type and what is nested in it      in NAME  an exception
 # The network (step 13).
 out Terraria.Net.
-out Terraria.Netplay
 out Terraria.NetMessage
 out Terraria.Chat.
 in Terraria.Chat.ChatColors
 out Terraria.DataStructures.BufferPool
 out Terraria.MessageBuffer
-out Terraria.RemoteClient
-out Terraria.RemoteServer
 out Terraria.Social.
 # Drawing, sound, menus, input: the client's.
 out Terraria.Graphics.

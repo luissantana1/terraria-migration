@@ -1,6 +1,6 @@
 # Plan 76: step 13, the network
 
-Written 2026-12-25, planning only; reworked the same day after two trial translations (below). **Nothing is started; the step and every sub-step need the user's go.** Decided before: own protocol, vanilla programs cannot join
+Written 2026-12-25, planning only; reworked the same day after two trial translations (below). **13-1 is done (2026-12-25, status at the end); every further sub-step needs the user's go.** Both decisions below: as recommended (user, 2026-12-25, "Start networking"). Decided before: own protocol, vanilla programs cannot join
 (2026-12-02, `NETCODE_AND_WORLDGEN_GUIDE.md` Part 1); no Steam (15b); room for mods and for server-side mods in the handshake (`PLATFORM_ARCHITECTURE.md` 14f, 14h).
 
 ## What is there (measured 2026-12-25)
@@ -120,3 +120,24 @@ TCP needs no decision now: start with it, as vanilla does; 13-8's numbers say wh
 
 A copy of `Translate.cs` without the `netMode`/`== 1` line in `Known`, run with the normal `state.txt` and `play.txt` into a scratch folder: 483,171 lines instead of 481,838. Second run: besides, no
 `out` for `NetMessage`, `MessageBuffer` and `BufferPool`, `NetMessage` not in `Silent`, `root Terraria.MessageBuffer.GetData`: 489,188 lines, 664 stops (22 without). `SendData` keeps its hand-written stand-in (`sync.rs`).
+
+## 13-1 status (2026-12-25)
+
+**Server and client mode are in the native game and equal to the original.**
+
+- **Translator:** `netMode == 1` is a real question now (the rule in `Known` is gone). `Netplay`, `RemoteClient` and `RemoteServer` are part of the state (only their sockets, threads and
+  buffers are not: `left_out_steps.txt`): slots, `State`, timeouts, spam counts, and `TileSections` / `TileSectionsCheckTime`, so the server knows what each player has of the world. The
+  hand-written stand-ins for them are gone; `sync.rs` keeps `send_section`, `boot_player` and the two listeners of `NetSectionActivated` until 13-2. `Main.UpdateClient`, `UpdateServer`,
+  `TrySyncingMyPlayer` are translated.
+- **Found on the way:** `TileEntityType<T>.EntityTypeID` became one field, always 0. The messages 87 (an item frame, hat rack, pylon... is placed) would have named the wrong kind.
+- **Scenes:** `MODE=1` and `MODE=2` of `tools/play-ticks.sh`. Server: `Main.myPlayer` 255, slot 0 joined, the controls set as message 13 sets them (`StatePlay.Told`, `input::told`). Client:
+  `netMode` 1, NPCs and events are made as a server would, since they arrive from there. Recordings of mode 2 from before this step are worthless (they had an own player).
+
+**Checked against the original program, new recordings:** server and client each on base (movement, items, armour, NPCs), shots, events, fights and armour sets, the client also on clicks: 362,194
+and 362,459 ticks; single player on base, clicks, events and shots: 154,944 ticks. No difference, in the whole state after every group too. Unit tests of the changed crates: 2,820 passed. One smoke run
+of the client: 19 pictures, no exception.
+
+**Not compared yet:** what `SendData` is called with (13-2 compares the bytes), and `TrySyncingMyPlayer`, which runs before the tick and is only translated.
+
+**For 13-2, from the user's question about mods (2026-12-25):** look at the width of every item, NPC, tile, projectile and buff number in the messages and make room for modded ones; leave a place for
+a mod's own data in the player, NPC, projectile and item messages.

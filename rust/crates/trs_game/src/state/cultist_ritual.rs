@@ -178,6 +178,9 @@ pub fn try_spawning<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut force: bool) -> 
 /// `GameContent.Events.CultistRitual.UpdateTime` (CultistRitual.cs:21).
 #[inline]
 pub fn update_time<'a>(g: &'a Gen) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     g.cultist_ritual.delay.set((g.cultist_ritual.delay.get() - g.main.day_rate.get()));
     if (g.cultist_ritual.delay.get() < 0i32) {
         g.cultist_ritual.delay.set(0i32);

@@ -145,6 +145,9 @@ pub fn new<'a>(g: &'a Gen, mut emotion: i32, mut bubble_anchor: Ref<world_ui_anc
 /// `GameContent.UI.EmoteBubble.NewBubble` (EmoteBubble.cs:116).
 #[inline]
 pub fn new_bubble<'a>(g: &'a Gen, mut emoticon: i32, mut bubble_anchor: Ref<world_ui_anchor::Object>, mut time: i32) -> i32 {
+    if (g.main.net_mode.get() == 1i32) {
+        return (-1i32);
+    }
     let mut emote_bubble: Ref<emote_bubble::Object> = emote_bubble::new(g, emoticon, bubble_anchor.clone(), time);
     emote_bubble.id.set(emote_bubble::assign_new_id(g));
     g.emote_bubble.by_id.get().set(emote_bubble.id.get(), emote_bubble.clone());
@@ -172,6 +175,9 @@ pub fn new_bubble<'a>(g: &'a Gen, mut emoticon: i32, mut bubble_anchor: Ref<worl
 /// `GameContent.UI.EmoteBubble.NewBubbleNPC` (EmoteBubble.cs:134).
 #[inline]
 pub fn new_bubble_npc<'a>(g: &'a Gen, mut bubble_anchor: Ref<world_ui_anchor::Object>, mut time: i32, mut other: Ref<world_ui_anchor::Object>) -> i32 {
+    if (g.main.net_mode.get() == 1i32) {
+        return (-1i32);
+    }
     let mut emote_bubble: Ref<emote_bubble::Object> = emote_bubble::new(g, 0i32, bubble_anchor.clone(), time);
     emote_bubble.id.set(emote_bubble::assign_new_id(g));
     g.emote_bubble.by_id.get().set(emote_bubble.id.get(), emote_bubble.clone());

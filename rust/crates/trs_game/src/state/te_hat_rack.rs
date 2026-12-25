@@ -136,6 +136,24 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
 /// `GameContent.Tile_Entities.TEHatRack.Hook_AfterPlacement` (TEHatRack.cs:45).
 #[inline]
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    if (g.main.net_mode.get() == 1i32) {
+        net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), (x - 1i32), (y - 3i32), 3i32, 4i32, 0u8);
+        crate::sync::send_data(
+            g,
+            87i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            (x + (-1i32)),
+            ((y + (-3i32)) as f32),
+            (((crate::given::entity_id::TE_HAT_RACK as u8) as i32) as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+        return (-1i32);
+    }
     return tile_entity::place(g, (x + (-1i32)), (y + (-3i32)), crate::given::entity_id::TE_HAT_RACK);
 }
 
@@ -264,6 +282,22 @@ pub fn perform_shift_click_action<'a>(g: &'a Gen, this: &Ref<tile_entity::Object
             inv.at((slot) as usize).get(),
             g.get_item_settings.quick_transfer_from_slot.get(),
         ));
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(
+                g,
+                124i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                g.main.my_player.get(),
+                (this.id.get() as f32),
+                (slot as f32),
+                0.0f32,
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
         return true;
     }
     return false;
@@ -333,6 +367,22 @@ pub fn try_fitting<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr
             unsafe { this.te_hat_rack_items.r() }.at((num) as usize).set(w_);
             inv.at((slot) as usize).set(s_);
         };
+    }
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(
+            g,
+            124i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            g.main.my_player.get(),
+            (this.id.get() as f32),
+            (num as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
     }
     g.te_hat_rack.hat_target_slot.set(g.te_hat_rack.hat_target_slot.get() + 1);
     if (g.te_hat_rack.hat_target_slot.get() >= unsafe { this.te_hat_rack_items.r() }.len()) {

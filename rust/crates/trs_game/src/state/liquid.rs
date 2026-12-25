@@ -1354,7 +1354,9 @@ pub fn update_liquid<'a>(g: &'a Gen) {
                                 {
                                     let mut l: i32 = 0i32;
                                     while (l < g.main.max_sections_y.get()) {
-                                        crate::sync::forget_section(g, j, k, l);
+                                        unsafe { unsafe { g.netplay.clients.r() }.at((j) as usize).get().tile_sections.r() }
+                                            .at((k) as i32, (l) as i32)
+                                            .set(false);
                                         l += 1;
                                     }
                                 }

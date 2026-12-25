@@ -329,6 +329,22 @@ pub fn put_ball_in_cup<'a>(
         golf_state::reset_score_time(g, &g.main.local_golf_state.get());
         wiring::hit_switch(g, hit_location.x, hit_location.y);
         crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), hit_location.x, (hit_location.y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(
+                g,
+                128i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                owner,
+                (num as f32),
+                (type_ as f32),
+                0.0f32,
+                hit_location.x,
+                hit_location.y,
+                0i32,
+            );
+        }
     }
     projectile::kill(g, &proj);
 }

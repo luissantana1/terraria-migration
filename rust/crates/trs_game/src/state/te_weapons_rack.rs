@@ -4,7 +4,7 @@ use super::*;
 /// `GameContent.Tile_Entities.TEWeaponsRack.DropItem` (TEWeaponsRack.cs:127).
 #[inline]
 pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
             g,
             entity_source_tile_break::new(g, (this.position.get().x as i32), (this.position.get().y as i32)),
@@ -121,6 +121,24 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
 /// `GameContent.Tile_Entities.TEWeaponsRack.Hook_AfterPlacement` (TEWeaponsRack.cs:43).
 #[inline]
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    if (g.main.net_mode.get() == 1i32) {
+        net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), x, y, 3i32, 3i32, 0u8);
+        crate::sync::send_data(
+            g,
+            87i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            x,
+            (y as f32),
+            (((crate::given::entity_id::TE_WEAPONS_RACK as u8) as i32) as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+        return (-1i32);
+    }
     return tile_entity::place(g, x, y, crate::given::entity_id::TE_WEAPONS_RACK);
 }
 
@@ -170,6 +188,9 @@ pub fn on_player_interaction<'a>(g: &'a Gen, mut player: Ref<player::Object>, mu
     if (crate::given::tile_entity_at(g, num, num2, &mut result, te_weapons_rack::is) && (result.te_weapons_rack_item.get().stack.get() > 0i32)) {
         player::gamepad_enable_grapple_cooldown(g, &player);
         world_gen::kill_tile(g, num, num2, true, false, false);
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num as f32), (num2 as f32), 1.0f32, 0i32, 0i32, 0i32);
+        }
     }
 }
 
@@ -186,8 +207,39 @@ pub fn place_item_in_frame<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut 
     }
     if (result.te_weapons_rack_item.get().stack.get() > 0i32) {
         world_gen::kill_tile(g, x, y, true, false, false);
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(
+                g,
+                17i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                0i32,
+                (g.player.tile_target_x.get() as f32),
+                (y as f32),
+                1.0f32,
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
     }
-    {
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(
+            g,
+            123i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            x,
+            (y as f32),
+            (player::get_selected_item(g, &player) as f32),
+            (player.who_am_i.get() as f32),
+            1i32,
+            0i32,
+            0i32,
+        );
+    } else {
         te_weapons_rack::try_placing(
             g,
             x,

@@ -86,8 +86,10 @@ pub fn apply_movement<'a>(g: &'a Gen, this: &Ref<world_item::Object>, wet_veloci
 }
 
 /// `WorldItem.ApplySpawnOwnership` (WorldItem.cs:292).
-#[inline]
 pub fn apply_spawn_ownership<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut owner: i32, mut local_player_index: i32) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     match owner {
         1i32 => {
             if ((g.main.net_mode.get() == 2i32) && (local_player_index == 255i32)) {
@@ -192,6 +194,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     lang::class_start(g);
     main::class_start(g);
     npc::class_start(g);
+    netplay::class_start(g);
     player::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
@@ -469,7 +472,23 @@ pub fn find_owner<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut force_assi
     if (num2 == num) {
         return;
     }
-    if ((num != g.main.my_player.get()) && unsafe { g.main.player.r() }.at((num) as usize).get().active.get()) {
+    if (g.main.net_mode.get() == 1i32) {
+        this.player_index_the_item_is_reserved_for.set(255i32);
+        crate::sync::send_data(
+            g,
+            39i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            this.who_am_i.get(),
+            ((if force_assign_to_server { 1i32 } else { 0i32 }) as f32),
+            0.0f32,
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    } else if ((num != g.main.my_player.get()) && unsafe { g.main.player.r() }.at((num) as usize).get().active.get()) {
         this.player_index_the_item_is_reserved_for.set(num);
         if (this.time_since_the_item_has_been_reserved_for_someone.get() >= 0i32) {
             this.time_since_the_item_has_been_reserved_for_someone.set((-1i32));
@@ -1815,6 +1834,23 @@ pub fn sync_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
     crate::sync::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
+/// `WorldItem.SyncItemsInSection` (WorldItem.cs:1884).
+#[inline]
+pub fn sync_items_in_section<'a>(g: &'a Gen, mut to_client: i32, mut section_coordinates: Point) {
+    let mut rectangle: Rectangle = Rectangle::new(((section_coordinates.x * 200i32) * 16i32), ((section_coordinates.y * 150i32) * 16i32), 3200i32, 2400i32);
+    rectangle.inflate(16i32, 16i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 400i32) {
+            let mut world_item: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((i) as usize).get();
+            if (world_item::get_active(g, &world_item) && rectangle.contains_point(utils::to_point_vector2(g, world_item::entity_get_center(g, &world_item)))) {
+                crate::sync::send_data(g, 160i32, to_client, (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `WorldItem.TryCombiningIntoNearbyItems` (WorldItem.cs:157).
 pub fn try_combining_into_nearby_items<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
     if ((((this.player_index_the_item_is_reserved_for.get() != g.main.my_player.get()) || (this.shimmer_time.get() > 0.0f32))
@@ -2001,6 +2037,29 @@ pub fn update_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut i: i32) {
     }
     let mut gravity: f32 = 0.1f32;
     let mut max_fall_speed: f32 = 7.0f32;
+    if (g.main.net_mode.get() == 1i32) {
+        let mut point: Point = utils::to_tile_coordinates_vector2(g, world_item::entity_get_bottom(g, this));
+        if !world_gen::is_tile_loaded(g, point.x, point.y) {
+            gravity = 0.0f32;
+            this.velocity.set(Vector2::zero());
+            if (this.instanced.get() && ((main::get_game_update_count2(g) % 10u32) == 0u32)) {
+                crate::sync::send_data(
+                    g,
+                    159i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    (point.x / 200i32),
+                    ((point.y / 150i32) as f32),
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+        }
+    }
     let mut wet_velocity: Vector2 = Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.5f32);
     if this.shimmer_wet.get() {
         gravity = 0.065f32;
@@ -3012,7 +3071,9 @@ pub fn update_shimmer<'a>(g: &'a Gen, this: &Ref<world_item::Object>, gravity: &
             this.shimmer_time.set(1.0f32);
         }
         if (this.player_index_the_item_is_reserved_for.get() == g.main.my_player.get()) {
-            if (this.shimmer_time.get() > 0.9f32) {
+            if (g.main.net_mode.get() == 1i32) {
+                world_item::find_owner(g, this, true);
+            } else if (this.shimmer_time.get() > 0.9f32) {
                 this.shimmer_time.set(0.9f32);
                 world_item::get_shimmered(g, this);
             }
@@ -3027,6 +3088,10 @@ pub fn update_shimmer<'a>(g: &'a Gen, this: &Ref<world_item::Object>, gravity: &
 
 /// `WorldItem.VoodooDollLavaDeath` (WorldItem.cs:706).
 pub fn voodoo_doll_lava_death<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    if (g.main.net_mode.get() == 1i32) {
+        world_item::find_owner(g, this, true);
+        return;
+    }
     let mut num: i32 = world_item::get_stack(g, this);
     world_item::turn_to_air_and_sync(g, this);
     let mut flag: bool = false;

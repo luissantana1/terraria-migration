@@ -59,6 +59,9 @@ pub fn add_kill<'a>(g: &'a Gen, mut banner: i32) {
 /// `GameContent.BannerSystem.AddNPCKillBy` (BannerSystem.cs:231).
 #[inline]
 pub fn add_npc_kill_by<'a>(g: &'a Gen, mut npc_type: i32, mut plr: i32) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     let mut num: i32 = banner_system::np_cto_banner(g, npc_type);
     if (num <= 0i32) {
         return;

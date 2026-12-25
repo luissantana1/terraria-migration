@@ -17,3 +17,12 @@ impl trs_worldgen::check::Fields for Object {
         f("phaseChange", &self.phase_change);
     }
 }
+
+/// `NPC+PendingDamage.Matches` (NPC.cs:49).
+#[inline]
+pub fn matches<'a>(g: &'a Gen, this: &Ref<npc_pending_damage::Object>, mut n: Ref<npc::Object>) -> bool {
+    if ((this.index.get() as i32) == n.who_am_i.get()) {
+        return ((this.generation.get() as i32) == (n.generation.get() as i32));
+    }
+    return false;
+}

@@ -10,6 +10,15 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { item_type = "ItemType", stack = "Stack", prefix = "Prefix" });
 
+/// `UI.ItemSorting+MemoryStamp.Equals` (ItemSorting.cs:1217).
+#[inline]
+pub fn equals_memory_stamp<'a>(g: &'a Gen, this: &mut item_sorting_memory_stamp::Struct, mut other: item_sorting_memory_stamp::Struct) -> bool {
+    if ((this.item_type == other.item_type) && (this.stack == other.stack)) {
+        return (this.prefix == other.prefix);
+    }
+    return false;
+}
+
 /// `UI.ItemSorting+MemoryStamp..ctor` (ItemSorting.cs:1201).
 #[inline]
 pub fn new_item<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> item_sorting_memory_stamp::Struct {
@@ -20,4 +29,10 @@ pub fn new_item<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> item_sorting_mem
     this.prefix = (item.prefix.get() as i32);
 
     this
+}
+
+/// `UI.ItemSorting+MemoryStamp.op_Inequality` (ItemSorting.cs:1236).
+#[inline]
+pub fn op_inequality<'a>(g: &'a Gen, mut left: item_sorting_memory_stamp::Struct, mut right: item_sorting_memory_stamp::Struct) -> bool {
+    return !item_sorting_memory_stamp::equals_memory_stamp(g, &mut left, right);
 }

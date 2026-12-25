@@ -25,7 +25,6 @@ skip Terraria.Main.SetTitle
 skip Terraria.Main.BindSettingsTo
 skip Terraria.GameInput.PlayerInput.Initialize
 skip Terraria.ID.TorchID.Initialize
-skip Terraria.Netplay.Initialize
 skip Terraria.Initializers.NetworkInitializer.Load
 skip Terraria.Initializers.ChatInitializer.Load
 # 15b-3 (files), 15b-9 (what the program is started with).
@@ -281,3 +280,11 @@ mark Terraria.NPC.FindFrame frame
 # The scenes of the capture scripts.
 root Terraria.Host.HostScene.Run
 root Terraria.Host.HostScene.Strike
+
+# Plan 76, 13-1: server and client mode. The listeners of `RemoteClient.NetSectionActivated` (sync.rs).
+root Terraria.WorldItem.SyncItemsInSection
+root Terraria.GameContent.LeashedEntity.SyncEntitiesInSection
+# The list of servers for the menu.
+skip Terraria.Netplay.AddCurrentServerToRecentList
+# What a player tells the server about himself, before every tick.
+root Terraria.Main.TrySyncingMyPlayer

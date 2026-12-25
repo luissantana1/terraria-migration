@@ -293,7 +293,7 @@ pub fn update_bool<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut fast_
             }
         }
     }
-    {
+    if (g.main.net_mode.get() != 1i32) {
         this.leashed_kite_wind_target.set(main::get_wind_for_visuals(g));
         this.leashed_kite_cloud_alpha.set(g.main.cloud_alpha.get());
     }

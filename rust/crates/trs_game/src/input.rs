@@ -1,5 +1,5 @@
 //! What the player holds down, as vanilla's keyboard and mouse bring it: into `PlayerInput.Triggers` and the mouse fields of `Main`.
-//! `Player.Update_ReadInput` then copies it into the controls (csharp/common/PortDiag/LinkedLocal.cs does the same for the linked host).
+//! `Player.Update_ReadInput` then copies it into the controls; at another player's computer the server is told the controls themselves (`told`).
 
 use crate::game::Game;
 use crate::state::{player, triggers_set};
@@ -50,6 +50,9 @@ pub fn press(g: &Game, p: &Ref<player::Object>, held: &[&str]) {
 
 /// The buttons of `bits`, and the pointer: `x` and `y` from the middle of the view.
 pub fn hold(g: &Game, p: &Ref<player::Object>, bits: u32, x: i32, y: i32) {
+    if g.main.net_mode.get() == 2 {
+        return told(g, p, bits, x);
+    }
     let held: Vec<&str> = KEYS.iter().enumerate().filter(|(i, _)| bits >> i & 1 != 0).map(|(_, k)| *k).collect();
     press(g, p, &held);
     let m = &g.main;
@@ -58,4 +61,21 @@ pub fn hold(g: &Game, p: &Ref<player::Object>, bits: u32, x: i32, y: i32) {
     m.mouse_y.set(h + y);
     let c = player::entity_get_center(g, p);
     m.screen_position.set(Vector2 { x: (c.x as i32 - w) as f32, y: (c.y as i32 - h) as f32 });
+}
+
+/// `StatePlay.Told`: what a player's message 13 brings the server, as far as a hand makes it.
+fn told(g: &Game, p: &Ref<player::Object>, bits: u32, x: i32) {
+    let held = |key: &str| bits >> KEYS.iter().position(|k| *k == key).unwrap() & 1 != 0;
+    p.release_dash.set(p.release_dash.get() | !p.control_dash.get());
+    p.control_up.set(held("Up"));
+    p.control_down.set(held("Down"));
+    p.control_left.set(held("Left"));
+    p.control_right.set(held("Right"));
+    p.control_jump.set(held("Jump"));
+    p.control_use_item.set(held("MouseLeft"));
+    p.control_use_tile.set(held("MouseRight"));
+    p.control_dash.set(held("Dash"));
+    p.control_down_hold.set(held("Down"));
+    p.direction.set(if held("Left") || !held("Right") && x < 0 { -1 } else { 1 });
+    player::try_toggling_shield(g, p, held("MouseRight"));
 }

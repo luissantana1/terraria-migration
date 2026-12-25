@@ -4,7 +4,7 @@ use super::*;
 /// `GameContent.Tile_Entities.TEDeadCellsDisplayJar.DropItem` (TEDeadCellsDisplayJar.cs:60).
 #[inline]
 pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
             g,
             entity_source_tile_break::new(g, (this.position.get().x as i32), (this.position.get().y as i32)),
@@ -39,6 +39,24 @@ pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
 /// `GameContent.Tile_Entities.TEDeadCellsDisplayJar.Hook_AfterPlacement` (TEDeadCellsDisplayJar.cs:20).
 #[inline]
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    if (g.main.net_mode.get() == 1i32) {
+        net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), x, y, 2i32, 2i32, 0u8);
+        crate::sync::send_data(
+            g,
+            87i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            x,
+            (y as f32),
+            (((crate::given::entity_id::TE_DEAD_CELLS_DISPLAY_JAR as u8) as i32) as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+        return (-1i32);
+    }
     return tile_entity::place(g, x, y, crate::given::entity_id::TE_DEAD_CELLS_DISPLAY_JAR);
 }
 
@@ -94,6 +112,9 @@ pub fn on_player_interaction<'a>(g: &'a Gen, mut player: Ref<player::Object>, mu
     {
         player::gamepad_enable_grapple_cooldown(g, &player);
         world_gen::kill_tile(g, click_x, click_y, true, false, false);
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (num as f32), (num2 as f32), 1.0f32, 0i32, 0i32, 0i32);
+        }
     }
 }
 
@@ -114,8 +135,39 @@ pub fn place_item_in_jar<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut x:
     }
     if (result.te_dead_cells_display_jar_item.get().stack.get() > 0i32) {
         world_gen::kill_tile(g, x, y, true, false, false);
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(
+                g,
+                17i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                0i32,
+                (g.player.tile_target_x.get() as f32),
+                (y as f32),
+                1.0f32,
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
     }
-    {
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(
+            g,
+            149i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            x,
+            (y as f32),
+            (player::get_selected_item(g, &player) as f32),
+            (player.who_am_i.get() as f32),
+            1i32,
+            0i32,
+            0i32,
+        );
+    } else {
         te_dead_cells_display_jar::try_placing(
             g,
             x,

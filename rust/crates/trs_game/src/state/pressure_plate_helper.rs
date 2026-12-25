@@ -86,7 +86,7 @@ pub fn move_into<'a>(g: &'a Gen, mut location: Point, mut player: i32) {
 /// `GameContent.PressurePlateHelper.PokeLocation` (PressurePlateHelper.cs:156).
 #[inline]
 pub fn poke_location<'a>(g: &'a Gen, mut location: Point) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         g.wiring.block_player_teleportation_for_one_iteration.set(true);
         wiring::hit_switch(g, location.x, location.y);
         crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), location.x, (location.y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
@@ -122,7 +122,7 @@ pub fn reset_player<'a>(g: &'a Gen, mut player: i32) {
 /// `GameContent.PressurePlateHelper.Update` (PressurePlateHelper.cs:19).
 #[inline]
 pub fn update<'a>(g: &'a Gen) {
-    if !g.pressure_plate_helper.needs_first_update.get() {
+    if ((g.main.net_mode.get() == 1i32) || !g.pressure_plate_helper.needs_first_update.get()) {
         return;
     }
     'l1: for e_ in g.pressure_plate_helper.pressure_plates_pressed.get().to_list().to_vec() {

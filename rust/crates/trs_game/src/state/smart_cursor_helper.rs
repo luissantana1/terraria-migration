@@ -3277,6 +3277,60 @@ pub fn step_pickaxe_mine_solids<'a>(
         let mut num12: f32 = (-1.0f32);
         let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
         let mut value: Vector2 = center;
+        if (g.main.net_mode.get() == 1i32) {
+            let mut num13: i32 = 0i32;
+            let mut num14: i32 = 0i32;
+            let mut num15: i32 = 0i32;
+            {
+                let mut num16: i32 = 0i32;
+                while (num16 < who_am_i) {
+                    let mut player2: Ref<player::Object> = unsafe { g.main.player.r() }.at((num16) as usize).get();
+                    if (((player2.active.get() && !player2.dead.get()) && (player::get_held_item(g, &player2).pick.get() > 0i32))
+                        && (player2.item_animation.get() > 0i32))
+                    {
+                        if (player::entity_distance(g, &player, player::entity_get_center(g, &player2)) <= 8.0f32) {
+                            num13 += 1;
+                        }
+                        if ((player::entity_distance(g, &player, player::entity_get_center(g, &player2)) <= 80.0f32)
+                            && (math::abs_f32((player::entity_get_center(g, &player2).y - center.y)) <= 12.0f32))
+                        {
+                            num14 += 1;
+                        }
+                    }
+                    num16 += 1;
+                }
+            }
+            {
+                let mut num17: i32 = (who_am_i + 1i32);
+                while (num17 < 255i32) {
+                    let mut player3: Ref<player::Object> = unsafe { g.main.player.r() }.at((num17) as usize).get();
+                    if ((((player3.active.get() && !player3.dead.get()) && (player::get_held_item(g, &player3).pick.get() > 0i32))
+                        && (player3.item_animation.get() > 0i32))
+                        && (player::entity_distance(g, &player, player::entity_get_center(g, &player3)) <= 8.0f32))
+                    {
+                        num15 += 1;
+                    }
+                    num17 += 1;
+                }
+            }
+            if (num13 > 0i32) {
+                if ((num13 % 2i32) == 1i32) {
+                    value.x = (value.x + 12.0f32);
+                } else {
+                    value.x = (value.x - 12.0f32);
+                }
+                if ((num14 % 2i32) == 1i32) {
+                    value.y = (value.y - 12.0f32);
+                }
+            }
+            if ((num15 > 0i32) && (num13 == 0i32)) {
+                if ((num15 % 2i32) == 1i32) {
+                    value.x = (value.x - 12.0f32);
+                } else {
+                    value.x = (value.x + 12.0f32);
+                }
+            }
+        }
         {
             let mut num18: i32 = 0i32;
             while (num18 < unsafe { g.smart_cursor_helper.targets.r() }.count()) {

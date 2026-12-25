@@ -28,6 +28,25 @@ pub fn change_selection<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Obje
     }
 }
 
+/// `Player+SelectionRadial.CopyTo` (Player.cs:735).
+#[inline]
+pub fn copy_to<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>, mut that: Ref<player_selection_radial::Object>) {
+    that.selected_binding.set(this.selected_binding.get());
+    that.mode.set(this.mode.get());
+    that.radial_count.set(this.radial_count.get());
+    {
+        let z_ = that.bindings.get().resized(this.radial_count.get());
+        that.bindings.set(z_);
+    };
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.radial_count.get()) {
+            unsafe { that.bindings.r() }.at((i) as usize).set(unsafe { this.bindings.r() }.at((i) as usize).get());
+            i += 1;
+        }
+    }
+}
+
 /// `Player+SelectionRadial.get_SelectedBinding` (Player.cs:570).
 #[inline]
 pub fn get_selected_binding2<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>) -> i32 {

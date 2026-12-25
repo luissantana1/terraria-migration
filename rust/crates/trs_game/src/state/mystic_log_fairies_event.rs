@@ -19,7 +19,7 @@ impl trs_worldgen::check::Fields for Object {
 /// `GameContent.Events.MysticLogFairiesEvent.FallenLogDestroyed` (MysticLogFairiesEvent.cs:127).
 #[inline]
 pub fn fallen_log_destroyed<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         mystic_log_fairies_event::scan_whole_overworld_for_logs(g, this);
     }
 }
@@ -103,7 +103,7 @@ pub fn scan_whole_overworld_for_logs<'a>(g: &'a Gen, this: &Ref<mystic_log_fairi
 /// `GameContent.Events.MysticLogFairiesEvent.StartNight` (MysticLogFairiesEvent.cs:34).
 #[inline]
 pub fn start_night<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         this.can_spawn_fairies.set(true);
         this.delay_until_next_attempt.set(0i32);
         mystic_log_fairies_event::scan_whole_overworld_for_logs(g, this);
@@ -113,7 +113,7 @@ pub fn start_night<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>)
 /// `GameContent.Events.MysticLogFairiesEvent.StartWorld` (MysticLogFairiesEvent.cs:26).
 #[inline]
 pub fn start_world<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         mystic_log_fairies_event::scan_whole_overworld_for_logs(g, this);
     }
 }
@@ -190,7 +190,7 @@ pub fn try_spawning_fairies<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event:
 /// `GameContent.Events.MysticLogFairiesEvent.UpdateTime` (MysticLogFairiesEvent.cs:44).
 #[inline]
 pub fn update_time<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
-    if (this.can_spawn_fairies.get() && mystic_log_fairies_event::is_a_good_time(g, this)) {
+    if (((g.main.net_mode.get() != 1i32) && this.can_spawn_fairies.get()) && mystic_log_fairies_event::is_a_good_time(g, this)) {
         this.delay_until_next_attempt.set(math::max_i32(0i32, (this.delay_until_next_attempt.get() - g.main.day_rate.get())));
         if (this.delay_until_next_attempt.get() == 0i32) {
             this.delay_until_next_attempt.set(60i32);

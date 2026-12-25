@@ -145,6 +145,24 @@ pub fn placement_preview_hook_after_placement<'a>(
     mut direction: i32,
     mut alternate: i32,
 ) -> i32 {
+    if (g.main.net_mode.get() == 1i32) {
+        net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), (x - 1i32), (y - 3i32), 3i32, 4i32, 0u8);
+        crate::sync::send_data(
+            g,
+            87i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            (x + (-1i32)),
+            ((y + (-3i32)) as f32),
+            (((crate::given::entity_id::TE_TELEPORTATION_PYLON as u8) as i32) as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+        return (-1i32);
+    }
     return tile_entity::place(g, (x + (-1i32)), (y + (-3i32)), crate::given::entity_id::TE_TELEPORTATION_PYLON);
 }
 

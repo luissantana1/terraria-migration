@@ -300,7 +300,7 @@ pub fn de_active<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     {
         tile::in_active_bool(g, g.grid.at(i, j), true);
         world_gen::square_tile_frame(g, i, j, false);
-        {
+        if (g.main.net_mode.get() != 1i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
         }
     }
@@ -309,7 +309,7 @@ pub fn de_active<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
 /// `Wiring.ExplodeMine` (Wiring.cs:3157).
 #[inline]
 pub fn explode_mine<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         world_gen::kill_tile(g, i, j, false, false, true);
         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
         projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
@@ -415,8 +415,10 @@ pub fn get_projectile_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_
 }
 
 /// `Wiring.GeyserTrap` (Wiring.cs:3167).
-#[inline]
 pub fn geyser_trap<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     let mut tile: TileRef<'a> = g.grid.at(i, j);
     if ((tile.type_.get() as i32) != 443i32) {
         return;
@@ -487,7 +489,7 @@ pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     } else if ((g.grid.at(i, j).type_.get() as i32) == 144i32) {
         if ((g.grid.at(i, j).frame_y.get() as i32) == 0i32) {
             g.grid.at(i, j).frame_y.set(18i16);
-            {
+            if (g.main.net_mode.get() != 1i32) {
                 wiring::check_mech(g, i, j, 18000i32);
             }
         } else {
@@ -532,7 +534,7 @@ pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         }
         num6 = (num6 + i);
         num7 = (num7 + j);
-        if ((g.grid.at(num6, num7).type_.get() as i32) == 411i32) {
+        if ((g.main.net_mode.get() != 1i32) && ((g.grid.at(num6, num7).type_.get() as i32) == 411i32)) {
             wiring::check_mech(g, num6, num7, 60i32);
         }
         {
@@ -3190,7 +3192,7 @@ pub fn pixel_box_pass<'a>(g: &'a Gen) {
 /// `Wiring.PokeLogicGate` (Wiring.cs:380).
 #[inline]
 pub fn poke_logic_gate<'a>(g: &'a Gen, mut lamp_x: i32, mut lamp_y: i32) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         g.wiring.lamps_to_check.get().enqueue(point16::new_i32_i32(g, lamp_x, lamp_y));
         wiring::logic_gate_pass(g);
     }
@@ -3201,7 +3203,7 @@ pub fn poke_logic_gate<'a>(g: &'a Gen, mut lamp_x: i32, mut lamp_y: i32) {
 pub fn re_active<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     tile::in_active_bool(g, g.grid.at(i, j), false);
     world_gen::square_tile_frame(g, i, j, false);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
     }
 }
@@ -3325,7 +3327,7 @@ pub fn teleport<'a>(g: &'a Gen) {
                             let mut vector2: Vector2 = Vector2::op_addition(unsafe { g.main.player.r() }.at((j) as usize).get().position.get(), vector);
                             unsafe { g.main.player.r() }.at((j) as usize).get().teleporting.set(true);
                             if (g.main.net_mode.get() == 2i32) {
-                                crate::sync::check_section(g, j, vector2, 1i32);
+                                remote_client::check_section(g, j, vector2, 1i32);
                             }
                             player::teleport(g, &unsafe { g.main.player.r() }.at((j) as usize).get(), vector2, 0i32, 0i32);
                             if (g.main.net_mode.get() == 2i32) {
@@ -3735,6 +3737,9 @@ pub fn toggle_torch<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: Tile
 
 /// `Wiring.TripWire` (Wiring.cs:525).
 pub fn trip_wire<'a>(g: &'a Gen, mut left: i32, mut top: i32, mut width: i32, mut height: i32) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     g.wiring.running.set(true);
     if (unsafe { g.wiring.wire_list.r() }.count() != 0i32) {
         g.wiring.wire_list.get().clear(true);

@@ -63,7 +63,7 @@ pub fn announce_goblin_death<'a>(g: &'a Gen, mut n: Ref<npc::Object>) {
 /// `GameContent.Events.DD2Event.AttemptToSkipWaitTime` (DD2Event.cs:1796).
 #[inline]
 pub fn attempt_to_skip_wait_time<'a>(g: &'a Gen) {
-    if (dd2_event::get_time_left_between_waves(g) > 60i32) {
+    if ((g.main.net_mode.get() != 1i32) && (dd2_event::get_time_left_between_waves(g) > 60i32)) {
         dd2_event::set_enemy_spawning_on_hold(g, 60i32);
     }
 }
@@ -89,7 +89,9 @@ pub fn can_raise_goblins_here<'a>(g: &'a Gen, mut spot: Vector2) -> bool {
 
 /// `GameContent.Events.DD2Event.CheckProgress` (DD2Event.cs:362).
 pub fn check_progress<'a>(g: &'a Gen, mut slain_monster_id: i32) {
-    if (((!g.dd2_event.ongoing.get() || g.dd2_event.lost_this_run.get()) || g.dd2_event.won_this_run.get()) || dd2_event::get_enemy_spawning_is_on_hold(g)) {
+    if (((((g.main.net_mode.get() == 1i32) || !g.dd2_event.ongoing.get()) || g.dd2_event.lost_this_run.get()) || g.dd2_event.won_this_run.get())
+        || dd2_event::get_enemy_spawning_is_on_hold(g))
+    {
         return;
     }
     let mut current_wave: i32 = Default::default();
@@ -110,7 +112,7 @@ pub fn check_progress<'a>(g: &'a Gen, mut slain_monster_id: i32) {
         dd2_event::get_invasion_status(g, &mut current_wave, &mut required_kill_count, &mut current_kill_count, true);
         if g.dd2_event.won_this_run.get() {
             if (((current_kill_count as f32) != wave_kills) && (num != 0.0f32)) {
-                {
+                if (g.main.net_mode.get() != 1i32) {
                     main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
                 }
                 if (g.main.net_mode.get() == 2i32) {
@@ -179,14 +181,14 @@ pub fn check_progress<'a>(g: &'a Gen, mut slain_monster_id: i32) {
     if flag {
         let mut num4: i32 = 1i32;
         let mut num5: i32 = 1i32;
-        {
+        if (g.main.net_mode.get() != 1i32) {
             main::report_invasion_progress(g, num4, num5, 3i32, num2);
         }
         if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 78i32, (-1i32), (-1i32), Default::default(), num4, (num5 as f32), 3.0f32, (num2 as f32), 0i32, 0i32, 0i32);
         }
     } else {
-        {
+        if (g.main.net_mode.get() != 1i32) {
             main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
         }
         if (g.main.net_mode.get() == 2i32) {
@@ -227,6 +229,9 @@ pub fn class_start<'a>(g: &'a Gen) {
 
 /// `GameContent.Events.DD2Event.ClearAllDD2EnergyCrystalsInChests` (DD2Event.cs:666).
 pub fn clear_all_dd2_energy_crystals_in_chests<'a>(g: &'a Gen) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     let mut currently_open_chests: List<i32> = chest::get_currently_open_chests(g);
     {
         let mut i: i32 = 0i32;
@@ -1628,7 +1633,7 @@ pub fn spawn_monster_from_gate<'a>(g: &'a Gen, mut gate_bottom: Vector2, mut lef
 
 /// `GameContent.Events.DD2Event.StartInvasion` (DD2Event.cs:253).
 pub fn start_invasion<'a>(g: &'a Gen, mut difficulty_override: i32) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         g.dd2_event.crystals_dropping_to_drop.set(0i32);
         g.dd2_event.crystals_dropping_already_dropped.set(0i32);
         g.dd2_event.crystals_dropping_last_wave.set(0i32);
@@ -1664,7 +1669,7 @@ pub fn start_invasion<'a>(g: &'a Gen, mut difficulty_override: i32) {
             g.dd2_event.info_start_invasion_color.get(),
         );
         crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-        {
+        if (g.main.net_mode.get() != 1i32) {
             main::report_invasion_progress(g, 0i32, 1i32, 3i32, 1i32);
         }
         if (g.main.net_mode.get() == 2i32) {
@@ -1713,7 +1718,7 @@ pub fn stop_invasion<'a>(g: &'a Gen, mut win: bool) {
         }
         g.dd2_event.ongoing.set(false);
         g.dd2_event.dead_goblin_spots.get().clear();
-        {
+        if (g.main.net_mode.get() != 1i32) {
             g.npc.total_invasion_points.set(0.0f32);
             g.npc.wave_kills.set(0.0f32);
             g.npc.wave_number.set(0i32);
@@ -1740,7 +1745,9 @@ pub fn summon_betsy<'a>(g: &'a Gen) {
 /// `GameContent.Events.DD2Event.SummonCrystal` (DD2Event.cs:572).
 #[inline]
 pub fn summon_crystal<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut who_asks: i32) {
-    {
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(g, 113i32, (-1i32), (-1i32), Default::default(), x, (y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    } else {
         dd2_event::summon_crystal_direct(g, x, y, who_asks);
     }
 }
@@ -1777,8 +1784,17 @@ pub fn summon_crystal_direct<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut who_ask
 
 /// `GameContent.Events.DD2Event.UpdateTime` (DD2Event.cs:194).
 pub fn update_time<'a>(g: &'a Gen) {
-    if !npc::any_np_cs(g, 548i32) {
+    if ((g.main.net_mode.get() != 1i32) && !npc::any_np_cs(g, 548i32)) {
         dd2_event::stop_invasion(g, false);
+    }
+    if (g.main.net_mode.get() == 1i32) {
+        if (g.dd2_event.time_left_until_spawning_begins.get() > 0i32) {
+            g.dd2_event.time_left_until_spawning_begins.set(g.dd2_event.time_left_until_spawning_begins.get() - 1);
+        }
+        if (g.dd2_event.time_left_until_spawning_begins.get() < 0i32) {
+            g.dd2_event.time_left_until_spawning_begins.set(0i32);
+        }
+        return;
     }
     if (g.dd2_event.time_left_until_spawning_begins.get() > 0i32) {
         g.dd2_event.time_left_until_spawning_begins.set(g.dd2_event.time_left_until_spawning_begins.get() - 1);
@@ -1799,7 +1815,7 @@ pub fn update_time<'a>(g: &'a Gen) {
             } else {
                 dd2_event::lose_invasion_message(g);
             }
-            {
+            if (g.main.net_mode.get() != 1i32) {
                 main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
             }
             if (g.main.net_mode.get() == 2i32) {

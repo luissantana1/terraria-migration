@@ -46,13 +46,18 @@ internal static class StatePlay
 	}
 	private static Action _write;
 	private static string _dir;
+	/// STATE_MODE=2: the player sits at another computer; this one is the server and has no player of its own.
+	private static bool Remote => Main.netMode == 2;
 	private static bool _left, _right;
 	private static int _group;
 
 	internal static void Play(string dir, Player p, Action write)
 	{
 		_write = write; _dir = dir; StateScene.Begin(dir);
-		Main.gameMenu = false; Main.netMode = int.Parse(Environment.GetEnvironmentVariable("STATE_MODE") ?? "0"); Main.myPlayer = 0; Main.ignoreErrors = false;
+		Main.gameMenu = false; Main.netMode = int.Parse(Environment.GetEnvironmentVariable("STATE_MODE") ?? "0"); Main.myPlayer = Remote ? 255 : 0; Main.ignoreErrors = false;
+		// As `Netplay.InitializeServer` leaves them, and a player who has joined. There is no socket: what is sent goes nowhere.
+		for (int k = 0; k < 256; k++) { Netplay.Clients[k].Reset(); Netplay.Clients[k].Id = k; }
+		if (Remote) { Netplay.Clients[0].IsActive = true; Netplay.Clients[0].State = 10; }
 		Main.screenWidth = 1920; Main.screenHeight = 1080;
 		Main.GameViewMatrix = new Graphics.SpriteViewMatrix(null); Main.GameViewMatrix.SetViewportOverride(new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, 1920, 1080));
 		typeof(Lighting).GetField("_activeEngine", All).SetValue(null, new Bright());
@@ -74,7 +79,9 @@ internal static class StatePlay
 		Main.showItemText = false; Swept();
 		PlayerInput.Triggers.Initialize();
 		Main.player[0] = p; p.whoAmI = 0; p.active = true; p.dead = false;
-		p.Spawn(PlayerSpawnContext.SpawningIntoWorld); p.fallStart = (int)(p.position.Y / 16f);
+		// (In mode 1 this would note the server's address for the menu; there is none.)
+		int joined = Main.netMode; if (joined == 1) Main.netMode = 0;
+		p.Spawn(PlayerSpawnContext.SpawningIntoWorld); Main.netMode = joined; p.fallStart = (int)(p.position.Y / 16f);
 		string[] parts = (Environment.GetEnvironmentVariable("STATE_PARTS") ?? "move,items,wear").Split(',');
 		int size = int.Parse(Environment.GetEnvironmentVariable("STATE_SIZE") ?? "6");
 		foreach (string part in parts)
@@ -298,6 +305,8 @@ internal static class StatePlay
 	{
 		if (Stop >= 0 && StateScene.Lines.Count == Stop) Written();
 		string end = ""; StateScene.Now = $"{kind} {a} {b} {c} {d}"; Player p = Main.player[0];
+		// NPCs and events are the server's: at a player's computer they arrive, here they are made as a server would.
+		int mode = Main.netMode; if (mode == 1 && (kind is 'n' or 'e')) Main.netMode = 0;
 		try
 		{
 			switch (kind)
@@ -322,6 +331,7 @@ internal static class StatePlay
 			}
 		}
 		catch (Exception e) { end = " throws " + e.GetType().Name; if (Traced) Console.WriteLine($"[SCENE] {StateScene.Lines.Count}: {kind} {a} {b} {c} {d}: {e}"); }
+		Main.netMode = mode;
 		StateScene.Lines.Add($"{kind} {a} {b} {c} {d}" + (kind == 'I' ? " " + Hashes() : kind == 'u' ? " " + Holding() : "") + end);
 		if (Stop < 0 || StateScene.Lines.Count < Stop + 2) return;
 		Written();
@@ -349,8 +359,19 @@ internal static class StatePlay
 		p.statLifeMax = 100; p.statLife = 100; p.dead = false; p.respawnTimer = 0; p.grapCount = 0; p.mount.Dismount(p);
 	}
 
+	/// What the player's message 13 brings the server (`MessageBuffer.GetData`), as far as a hand makes it.
+	private static void Told(Player p, int bits, int x)
+	{
+		p.releaseDash |= !p.controlDash;
+		p.controlUp = (bits & Up) != 0; p.controlDown = (bits & Down) != 0; p.controlLeft = (bits & Left) != 0; p.controlRight = (bits & Right) != 0; p.controlJump = (bits & Jump) != 0;
+		p.controlUseItem = (bits & Use) != 0; p.controlUseTile = (bits & UseTile) != 0; p.controlDash = (bits & Dash) != 0; p.controlDownHold = p.controlDown;
+		p.direction = (bits & Left) != 0 ? -1 : (bits & Right) != 0 || x >= 0 ? 1 : -1;
+		p.TryTogglingShield((bits & UseTile) != 0);
+	}
+
 	private static void Held(Player p, int bits, int x, int y)
 	{
+		if (Remote) { Told(p, bits, x); return; }
 		TriggersPack t = PlayerInput.Triggers; t.Reset();
 		for (int k = 0; k < Keys.Length; k++) t.Current.KeyStatus[Keys[k]] = (bits >> k & 1) != 0;
 		t.Update();

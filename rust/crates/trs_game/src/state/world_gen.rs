@@ -506,7 +506,7 @@ pub fn ash_tree_ground_test<'a>(g: &'a Gen, mut tile_type: i32) -> bool {
 
 /// `WorldGen.AttemptFossilShattering` (WorldGen.cs:64127).
 pub fn attempt_fossil_shattering<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>, mut fail: bool) {
-    if (((tile_cache.type_.get() as i32) != 404i32) || g.world_gen.fossil_break.get()) {
+    if ((((tile_cache.type_.get() as i32) != 404i32) || (g.main.net_mode.get() == 1i32)) || g.world_gen.fossil_break.get()) {
         return;
     }
     g.world_gen.fossil_break.set(true);
@@ -648,6 +648,9 @@ pub fn attempt_to_grow_tree_from_sapling<'a>(
     mut tree_height_addon: i32,
     mut ignore_walls: bool,
 ) -> bool {
+    if (g.main.net_mode.get() == 1i32) {
+        return false;
+    }
     if !world_gen::in_world_i32_i32_i32(g, x, y, 2i32) {
         return false;
     }
@@ -3130,7 +3133,7 @@ pub fn check2x2<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             Default::default(),
         );
     }
-    if !g.world_gen.is_generating_or_loading_world.get() {
+    if (!g.world_gen.is_generating_or_loading_world.get() && (g.main.net_mode.get() != 1i32)) {
         match type_ {
             138i32 => {
                 projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
@@ -10548,7 +10551,7 @@ pub fn check_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
                     {
                         flag = true;
                     }
-                    if (((g.grid.at(x, y).type_.get() as i32) == 82i32) || !tile::any_lava(g, g.grid.at(x, y))) {
+                    if ((((g.grid.at(x, y).type_.get() as i32) == 82i32) || !tile::any_lava(g, g.grid.at(x, y))) || (g.main.net_mode.get() == 1i32)) {
                         break 's1;
                     }
                     if ((g.grid.at(x, y).liquid.get() as i32) > 16i32) {
@@ -12437,6 +12440,9 @@ pub fn check_jungle_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32
 
 /// `WorldGen.CheckLilyPad` (WorldGen.cs:59814).
 pub fn check_lily_pad<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     if ((tile::liquid_type(g, g.grid.at(x, y)) as i32) != 0i32) {
         world_gen::kill_tile(g, x, y, false, false, false);
         if (g.main.net_mode.get() == 2i32) {
@@ -12945,7 +12951,7 @@ pub fn check_orb<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             m += 1;
         }
     }
-    {
+    if (g.main.net_mode.get() != 1i32) {
         match type_ {
             696i32 => {
                 item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
@@ -13760,7 +13766,7 @@ pub fn check_pot<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             );
         }
     }
-    if (type_ != 653i32) {
+    if ((g.main.net_mode.get() != 1i32) && (type_ != 653i32)) {
         world_gen::spawn_things_from_pot(g, i, j, num, num2, num4);
     }
     g.world_gen.destroy_object.set(false);
@@ -14186,168 +14192,173 @@ pub fn check_sign<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16) {
         if ((type_ as i32) != 395i32) {
             sign::kill_sign(g, num7, num8);
         }
-        match type_ {
-            85u16 => {
-                let mut type2: i32 = 321i32;
-                if ((num12 >= 6i32) && (num12 <= 10i32)) {
-                    type2 = ((3229i32 + num12) - 6i32);
-                } else if ((num12 >= 1i32) && (num12 <= 5i32)) {
-                    type2 = ((1173i32 + num12) - 1i32);
-                }
-                item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
-                    g,
-                    world_gen::get_item_source_from_tile_break(g, x, y),
-                    (x * 16i32),
-                    (y * 16i32),
-                    32i32,
-                    32i32,
-                    type2,
-                    1i32,
-                    false,
-                    0i32,
-                    0i32,
-                    Default::default(),
-                    Default::default(),
-                );
-                let mut num13: i32 = 8i32;
-                if (main::get_difficulty(g) >= g.game_difficulty_level.master.get()) {
-                    num13 = 2i32;
-                } else if (main::get_difficulty(g) >= g.game_difficulty_level.expert.get()) {
-                    num13 = 4i32;
-                }
-                let mut player: Ref<player::Object> = Default::default();
-                if main::get_is_journey_mode(g) {
-                    let mut power: Ref<i_creative_power::Object> =
-                        crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_spawn_rate_slider_per_player_power::is);
-                    if (!power.is_null() && creative_powers_a_per_player_slider_power::v_get_is_unlocked(g, &power)) {
-                        player = g
-                            .main
-                            .player
-                            .get()
-                            .at((player::find_closest(g, Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32)), 16i32, 16i32) as i32) as usize)
-                            .get();
-                        let mut value: f32 = Default::default();
-                        if creative_powers_spawn_rate_slider_per_player_power::get_should_disable_spawns_for(g, &power, player.who_am_i.get()) {
-                            num13 = 0i32;
-                        } else if creative_powers_a_per_player_slider_power::get_remapped_slider_value_for(g, &power, player.who_am_i.get(), &mut value) {
-                            num13 = math::max_i32(1i32, i32_f64((((num13 as f32) / value) as f64)));
+        's8: {
+            match type_ {
+                85u16 => {
+                    let mut type2: i32 = 321i32;
+                    if ((num12 >= 6i32) && (num12 <= 10i32)) {
+                        type2 = ((3229i32 + num12) - 6i32);
+                    } else if ((num12 >= 1i32) && (num12 <= 5i32)) {
+                        type2 = ((1173i32 + num12) - 1i32);
+                    }
+                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                        g,
+                        world_gen::get_item_source_from_tile_break(g, x, y),
+                        (x * 16i32),
+                        (y * 16i32),
+                        32i32,
+                        32i32,
+                        type2,
+                        1i32,
+                        false,
+                        0i32,
+                        0i32,
+                        Default::default(),
+                        Default::default(),
+                    );
+                    if (g.main.net_mode.get() == 1i32) {
+                        break 's8;
+                    }
+                    let mut num13: i32 = 8i32;
+                    if (main::get_difficulty(g) >= g.game_difficulty_level.master.get()) {
+                        num13 = 2i32;
+                    } else if (main::get_difficulty(g) >= g.game_difficulty_level.expert.get()) {
+                        num13 = 4i32;
+                    }
+                    let mut player: Ref<player::Object> = Default::default();
+                    if main::get_is_journey_mode(g) {
+                        let mut power: Ref<i_creative_power::Object> =
+                            crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_spawn_rate_slider_per_player_power::is);
+                        if (!power.is_null() && creative_powers_a_per_player_slider_power::v_get_is_unlocked(g, &power)) {
+                            player = g
+                                .main
+                                .player
+                                .get()
+                                .at((player::find_closest(g, Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32)), 16i32, 16i32) as i32) as usize)
+                                .get();
+                            let mut value: f32 = Default::default();
+                            if creative_powers_spawn_rate_slider_per_player_power::get_should_disable_spawns_for(g, &power, player.who_am_i.get()) {
+                                num13 = 0i32;
+                            } else if creative_powers_a_per_player_slider_power::get_remapped_slider_value_for(g, &power, player.who_am_i.get(), &mut value) {
+                                num13 = math::max_i32(1i32, i32_f64((((num13 as f32) / value) as f64)));
+                            }
                         }
                     }
-                }
-                if (((num13 > 0i32) && (g.rand().next_i32(num13) == 0i32)) && (npc::count_npcs(g, 316i32) < 2i32)) {
-                    if player.is_null() {
-                        player = g
-                            .main
-                            .player
-                            .get()
-                            .at((player::find_closest(g, Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32)), 16i32, 16i32) as i32) as usize)
-                            .get();
+                    if (((num13 > 0i32) && (g.rand().next_i32(num13) == 0i32)) && (npc::count_npcs(g, 316i32) < 2i32)) {
+                        if player.is_null() {
+                            player = g
+                                .main
+                                .player
+                                .get()
+                                .at((player::find_closest(g, Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32)), 16i32, 16i32) as i32) as usize)
+                                .get();
+                        }
+                        npc::spawn_on_player(g, player.who_am_i.get(), 316i32, 0.0f32, 0.0f32, 0.0f32, 1.0f32);
                     }
-                    npc::spawn_on_player(g, player.who_am_i.get(), 316i32, 0.0f32, 0.0f32, 0.0f32, 1.0f32);
                 }
-            }
-            395u16 => {
-                item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
-                    g,
-                    world_gen::get_item_source_from_tile_break(g, num7, num8),
-                    (num7 * 16i32),
-                    (num8 * 16i32),
-                    32i32,
-                    32i32,
-                    3270i32,
-                    1i32,
-                    false,
-                    0i32,
-                    0i32,
-                    Default::default(),
-                    Default::default(),
-                );
-                tile_entity::kill(g, num7, num8, crate::given::entity_id::TE_ITEM_FRAME);
-            }
-            425u16 => {
-                item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
-                    g,
-                    world_gen::get_item_source_from_tile_break(g, num7, num8),
-                    (num7 * 16i32),
-                    (num8 * 16i32),
-                    32i32,
-                    32i32,
-                    3617i32,
-                    1i32,
-                    false,
-                    0i32,
-                    0i32,
-                    Default::default(),
-                    Default::default(),
-                );
-            }
-            573u16 => {
-                item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
-                    g,
-                    world_gen::get_item_source_from_tile_break(g, num7, num8),
-                    (num7 * 16i32),
-                    (num8 * 16i32),
-                    32i32,
-                    32i32,
-                    4710i32,
-                    1i32,
-                    false,
-                    0i32,
-                    0i32,
-                    Default::default(),
-                    Default::default(),
-                );
-            }
-            511u16 => {
-                item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
-                    g,
-                    world_gen::get_item_source_from_tile_break(g, num7, num8),
-                    (num7 * 16i32),
-                    (num8 * 16i32),
-                    32i32,
-                    32i32,
-                    4320i32,
-                    1i32,
-                    false,
-                    0i32,
-                    0i32,
-                    Default::default(),
-                    Default::default(),
-                );
-            }
-            510u16 => {
-                item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
-                    g,
-                    world_gen::get_item_source_from_tile_break(g, num7, num8),
-                    (num7 * 16i32),
-                    (num8 * 16i32),
-                    32i32,
-                    32i32,
-                    4319i32,
-                    1i32,
-                    false,
-                    0i32,
-                    0i32,
-                    Default::default(),
-                    Default::default(),
-                );
-            }
-            _ => {
-                item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
-                    g,
-                    world_gen::get_item_source_from_tile_break(g, x, y),
-                    (x * 16i32),
-                    (y * 16i32),
-                    32i32,
-                    32i32,
-                    171i32,
-                    1i32,
-                    false,
-                    0i32,
-                    0i32,
-                    Default::default(),
-                    Default::default(),
-                );
+                395u16 => {
+                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                        g,
+                        world_gen::get_item_source_from_tile_break(g, num7, num8),
+                        (num7 * 16i32),
+                        (num8 * 16i32),
+                        32i32,
+                        32i32,
+                        3270i32,
+                        1i32,
+                        false,
+                        0i32,
+                        0i32,
+                        Default::default(),
+                        Default::default(),
+                    );
+                    tile_entity::kill(g, num7, num8, crate::given::entity_id::TE_ITEM_FRAME);
+                }
+                425u16 => {
+                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                        g,
+                        world_gen::get_item_source_from_tile_break(g, num7, num8),
+                        (num7 * 16i32),
+                        (num8 * 16i32),
+                        32i32,
+                        32i32,
+                        3617i32,
+                        1i32,
+                        false,
+                        0i32,
+                        0i32,
+                        Default::default(),
+                        Default::default(),
+                    );
+                }
+                573u16 => {
+                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                        g,
+                        world_gen::get_item_source_from_tile_break(g, num7, num8),
+                        (num7 * 16i32),
+                        (num8 * 16i32),
+                        32i32,
+                        32i32,
+                        4710i32,
+                        1i32,
+                        false,
+                        0i32,
+                        0i32,
+                        Default::default(),
+                        Default::default(),
+                    );
+                }
+                511u16 => {
+                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                        g,
+                        world_gen::get_item_source_from_tile_break(g, num7, num8),
+                        (num7 * 16i32),
+                        (num8 * 16i32),
+                        32i32,
+                        32i32,
+                        4320i32,
+                        1i32,
+                        false,
+                        0i32,
+                        0i32,
+                        Default::default(),
+                        Default::default(),
+                    );
+                }
+                510u16 => {
+                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                        g,
+                        world_gen::get_item_source_from_tile_break(g, num7, num8),
+                        (num7 * 16i32),
+                        (num8 * 16i32),
+                        32i32,
+                        32i32,
+                        4319i32,
+                        1i32,
+                        false,
+                        0i32,
+                        0i32,
+                        Default::default(),
+                        Default::default(),
+                    );
+                }
+                _ => {
+                    item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                        g,
+                        world_gen::get_item_source_from_tile_break(g, x, y),
+                        (x * 16i32),
+                        (y * 16i32),
+                        32i32,
+                        32i32,
+                        171i32,
+                        1i32,
+                        false,
+                        0i32,
+                        0i32,
+                        Default::default(),
+                        Default::default(),
+                    );
+                }
             }
         }
         g.world_gen.destroy_object.set(false);
@@ -15005,7 +15016,7 @@ pub fn check_super<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) {
     if (type_ == 443i32) {
         num13 = 3722i32;
     }
-    if ((type_ == 485i32) && !g.world_gen.is_generating_or_loading_world.get()) {
+    if (((type_ == 485i32) && !g.world_gen.is_generating_or_loading_world.get()) && (g.main.net_mode.get() != 1i32)) {
         let mut available_amount_of_np_cs_to_spawn_up_to_slot: i32 = npc::get_available_amount_of_np_cs_to_spawn_up_to_slot(g, 1i32, 100i32);
         {
             let mut num14: i32 = 0i32;
@@ -15039,7 +15050,7 @@ pub fn check_super<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) {
             }
         }
     }
-    if ((type_ == 444i32) && !flag6) {
+    if (((type_ == 444i32) && (g.main.net_mode.get() != 1i32)) && !flag6) {
         projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
             g,
             world_gen::get_projectile_source_tile_break(g, num2, num3),
@@ -15296,6 +15307,9 @@ pub fn check_tile_breakability<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> i32 {
 
 /// `WorldGen.CheckTileBreakability2_ShouldTileSurvive` (WorldGen.cs:63106).
 pub fn check_tile_breakability2_should_tile_survive<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (g.main.net_mode.get() == 1i32) {
+        return false;
+    }
     if g.grid.at(x, y).is_null() {
         g.grid.make(x, y);
     }
@@ -16489,6 +16503,9 @@ pub fn class_start<'a>(g: &'a Gen) {
 
 /// `WorldGen.ClearUnbreakableWallsWithPaintUpTo` (WorldGen.cs:32067).
 pub fn clear_unbreakable_walls_with_paint_up_to<'a>(g: &'a Gen, mut tier_color: i32) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     {
         let transform_: Fun<dyn for<'x> Fn(&'x Gen)> = {
             let tier_color = tier_color.clone();
@@ -16516,9 +16533,7 @@ pub fn clear_unbreakable_walls_with_paint_up_to<'a>(g: &'a Gen, mut tier_color: 
         let then_: Fun<dyn for<'x> Fn(&'x Gen)> = {
             Fun::Known(Rc::new(move |g: &Gen| {
                 if (g.main.net_mode.get() == 2i32) {
-                    {
-                        crate::given::note(g, "Netplay.ResetSections", &[]);
-                    };
+                    netplay::reset_sections(g);
                 }
                 return;
             }))
@@ -16764,7 +16779,9 @@ pub fn clear_world<'a>(g: &'a Gen) {
     unsafe { g.main.tree_style.r() }.at((3i32) as usize).set(0i32);
     g.liquid.num_liquid.set(0i32);
     g.liquid_buffer.num_liquid_buffer.set(0i32);
-    if ((g.world_gen.last_max_tiles_x.get() > g.main.max_tiles_x.get()) || (g.world_gen.last_max_tiles_y.get() > g.main.max_tiles_y.get())) {
+    if (((g.main.net_mode.get() == 1i32) || (g.world_gen.last_max_tiles_x.get() > g.main.max_tiles_x.get()))
+        || (g.world_gen.last_max_tiles_y.get() > g.main.max_tiles_y.get()))
+    {
         {
             let mut j: i32 = 0i32;
             while (j < g.world_gen.last_max_tiles_x.get()) {
@@ -16784,7 +16801,7 @@ pub fn clear_world<'a>(g: &'a Gen) {
     if (g.main.net_mode.get() != 2i32) {
         g.main.section_manager.set(world_sections::new(g, (g.main.max_tiles_x.get() / 200i32), (g.main.max_tiles_y.get() / 150i32)));
     }
-    {
+    if (g.main.net_mode.get() != 1i32) {
         {
             let mut l: i32 = 0i32;
             while (l < g.main.max_tiles_x.get()) {
@@ -16964,7 +16981,7 @@ pub fn close_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut forced: bool) -> b
             l += 1;
         }
     }
-    if g.wiring.running.get() {
+    if ((g.main.net_mode.get() != 1i32) && g.wiring.running.get()) {
         wiring::skip_wire_i32_i32(g, num2, num3);
         wiring::skip_wire_i32_i32(g, num2, (num3 + 1i32));
         wiring::skip_wire_i32_i32(g, num2, (num3 + 2i32));
@@ -18043,6 +18060,9 @@ pub fn convert_tree_and_ground<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut new_f
     }
     if (world_gen::is_tile_a_tree_branch(g, x, y, &mut offset_to_trunk) || world_gen::is_tile_a_tree_root(g, x, y, &mut offset_to_trunk)) {
         world_gen::kill_tile(g, x, y, false, false, false);
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
         return;
     }
     if (new_tree_type == 323i32) {
@@ -18475,6 +18495,9 @@ pub fn drop_door_item<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut door_style: i3
 pub fn drop_meteor<'a>(g: &'a Gen, mut spawn_under_ground: bool) -> bool {
     let mut flag: bool = true;
     if !g.world_gen.is_generating_or_loading_world.get() {
+        if (g.main.net_mode.get() == 1i32) {
+            return false;
+        }
         if !main::get_is_there_a_world_surface(g) {
             return false;
         }
@@ -23645,7 +23668,7 @@ pub fn get_rid_of_cultists<'a>(g: &'a Gen) {
                     || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 379i32)))
             {
                 unsafe { g.main.npc.r() }.at((i) as usize).get().active.set(false);
-                {
+                if (g.main.net_mode.get() != 1i32) {
                     crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
@@ -24657,6 +24680,9 @@ pub fn grow_cactus<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
 
 /// `WorldGen.GrowCatTail` (WorldGen.cs:59583).
 pub fn grow_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     let mut num: i32 = j;
     while (((g.grid.at(x, num).liquid.get() as i32) > 0i32) && (num > 50i32)) {
         num -= 1;
@@ -24759,6 +24785,9 @@ pub fn grow_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
 /// `WorldGen.GrowCheckSeaweed` (WorldGen.cs:59526).
 pub fn grow_check_seaweed<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     let mut max_value: i32 = 1i32;
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     if ((((g.grid.at(x, y).type_.get() as i32) == 549i32) && ((g.grid.at(x, y).liquid.get() as i32) < 200i32))
         || ((g.grid.at(x, (y - 1i32)).liquid.get() as i32) < 200i32))
     {
@@ -27208,6 +27237,10 @@ pub fn is_tree_type<'a>(g: &'a Gen, mut tree: i32) -> bool {
 /// `WorldGen.kickOut` (WorldGen.cs:4789).
 #[inline]
 pub fn kick_out<'a>(g: &'a Gen, mut n: i32) {
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(g, 60i32, (-1i32), (-1i32), Default::default(), n, 0.0f32, 0.0f32, 1.0f32, 0i32, 0i32, 0i32);
+        return;
+    }
     unsafe { g.main.npc.r() }.at((n) as usize).get().homeless.set(true);
     unsafe { g.main.npc.r() }.at((n) as usize).get().look_for_home_timeout.set(g.npc.kick_out_look_for_home_timeout.get());
     town_room_manager::kick_out_npc(g, &g.world_gen.town_manager.get(), unsafe { g.main.npc.r() }.at((n) as usize).get());
@@ -27219,7 +27252,7 @@ pub fn kill_actuator<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::actuator(g, g.grid.at(i, j)) {
         crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::actuator_bool(g, g.grid.at(i, j), false);
-        {
+        if (g.main.net_mode.get() != 1i32) {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
                 g,
                 world_gen::get_item_source_from_tile_break(g, i, j),
@@ -27401,7 +27434,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
             num10 = (num10 - 100i32);
             let mut frame_x2: i32 = (g.grid.at((num7 + 1i32), j).frame_x.get() as i32);
             frame_x2 = (if (frame_x2 < 25000i32) { (frame_x2 - 10000i32) } else { (frame_x2 - 25000i32) });
-            {
+            if (g.main.net_mode.get() != 1i32) {
                 item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
                     g,
                     world_gen::get_item_source_from_tile_break(g, i, j),
@@ -27516,7 +27549,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
     }
     world_gen::attempt_fossil_shattering(g, i, j, tile, fail);
     if fail {
-        if unsafe { g.tile_id_sets.is_shakeable.r() }.at((tile.type_.get() as i32) as usize).get() {
+        if ((g.main.net_mode.get() != 1i32) && unsafe { g.tile_id_sets.is_shakeable.r() }.at((tile.type_.get() as i32) as usize).get()) {
             world_gen::shake_tree(g, i, j);
         }
         if (((((((tile.type_.get() as i32) == 2i32) || ((tile.type_.get() as i32) == 23i32)) || ((tile.type_.get() as i32) == 109i32))
@@ -27543,7 +27576,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         world_gen::square_tile_frame(g, i, j, true);
         return;
     }
-    if (g.main.get_good_world.get() && ((tile.type_.get() as i32) == 57i32)) {
+    if ((g.main.get_good_world.get() && (g.main.net_mode.get() != 1i32)) && ((tile.type_.get() as i32) == 57i32)) {
         {
             let mut l: i32 = 0i32;
             while (l < 8i32) {
@@ -27611,7 +27644,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
             }
         }
     }
-    if (((tile.type_.get() as i32) >= 481i32) && ((tile.type_.get() as i32) <= 483i32)) {
+    if (((g.main.net_mode.get() != 1i32) && ((tile.type_.get() as i32) >= 481i32)) && ((tile.type_.get() as i32) <= 483i32)) {
         {
             let mut m: i32 = 0i32;
             while (m < 8i32) {
@@ -27709,7 +27742,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
     if ((((tile.type_.get() as i32) == 51i32) && ((tile.wall.get() as i32) == 62i32)) && (g.rand().next_i32(4i32) != 0i32)) {
         no_item = true;
     }
-    if (!no_item && !g.world_gen.stop_drops.get()) {
+    if ((!no_item && !g.world_gen.stop_drops.get()) && (g.main.net_mode.get() != 1i32)) {
         world_gen::kill_tile_drop_bait(g, i, j, tile);
         world_gen::kill_tile_drop_items(g, i, j, tile, false);
     }
@@ -27734,7 +27767,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
     tile.frame_y.set((-1i16));
     tile::clear_block_paint_and_coating(g, tile);
     tile::frame_number_u8(g, tile, 0u8);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         if (((tile.type_.get() as i32) == 58i32) && (j > main::get_underworld_layer(g))) {
             tile::lava_bool(g, tile, true);
             tile.liquid.set(128u8);
@@ -29469,7 +29502,7 @@ pub fn kill_tile_get_item_drops<'a>(
                     break 's3;
                 }
                 (*drop_item) = 1124i32;
-                if (g.rand().next_i32(2i32) == 0i32) {
+                if ((g.main.net_mode.get() != 1i32) && (g.rand().next_i32(2i32) == 0i32)) {
                     let mut num3: i32 = 1i32;
                     if (g.rand().next_i32(3i32) == 0i32) {
                         num3 = 2i32;
@@ -29809,7 +29842,7 @@ pub fn kill_tile_get_tree_drops<'a>(
     secondary_item: &mut i32,
 ) {
     if (((tile_cache.frame_x.get() as i32) >= 22i32) && ((tile_cache.frame_y.get() as i32) >= 198i32)) {
-        {
+        if (g.main.net_mode.get() != 1i32) {
             if (g.rand().next_i32(2i32) == 0i32) {
                 if world_gen::tree_type_drops_acorns(g, world_gen::get_tree_type_i32_i32(g, i, j)) {
                     (*drop_item) = 9i32;
@@ -33919,7 +33952,7 @@ pub fn kill_wire<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::wire(g, g.grid.at(i, j)) {
         crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire_bool(g, g.grid.at(i, j), false);
-        {
+        if (g.main.net_mode.get() != 1i32) {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
                 g,
                 world_gen::get_item_source_from_tile_break(g, i, j),
@@ -33966,7 +33999,7 @@ pub fn kill_wire2<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::wire2(g, g.grid.at(i, j)) {
         crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire2_bool(g, g.grid.at(i, j), false);
-        {
+        if (g.main.net_mode.get() != 1i32) {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
                 g,
                 world_gen::get_item_source_from_tile_break(g, i, j),
@@ -34013,7 +34046,7 @@ pub fn kill_wire3<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::wire3(g, g.grid.at(i, j)) {
         crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire3_bool(g, g.grid.at(i, j), false);
-        {
+        if (g.main.net_mode.get() != 1i32) {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
                 g,
                 world_gen::get_item_source_from_tile_break(g, i, j),
@@ -34060,7 +34093,7 @@ pub fn kill_wire4<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::wire4(g, g.grid.at(i, j)) {
         crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire4_bool(g, g.grid.at(i, j), false);
-        {
+        if (g.main.net_mode.get() != 1i32) {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
                 g,
                 world_gen::get_item_source_from_tile_break(g, i, j),
@@ -34459,7 +34492,7 @@ pub fn meteor<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut ignore_players: bool) 
     }
     g.world_gen.stop_drops.set(false);
     crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("gen", 59i32), &[]), g.chat_colors.world.get(), (-1i32));
-    {
+    if (g.main.net_mode.get() != 1i32) {
         net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, centered_square_size, 0u8);
     }
     return true;
@@ -34520,6 +34553,10 @@ pub fn move_replace_tile_anchor<'a>(g: &'a Gen, x: &mut i32, y: &mut i32, mut ta
 /// `WorldGen.moveRoom` (WorldGen.cs:4762).
 #[inline]
 pub fn move_room<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut n: i32) {
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(g, 60i32, (-1i32), (-1i32), Default::default(), n, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        return;
+    }
     g.world_gen.prioritized_town_npc_type.set(unsafe { g.main.npc.r() }.at((n) as usize).get().type_.get());
     unsafe { g.main.npc.r() }.at((n) as usize).get().homeless.set(true);
     unsafe { g.main.npc.r() }.at((n) as usize).get().look_for_home_timeout.set(0i32);
@@ -34910,7 +34947,7 @@ pub fn open_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut direction: i32) -> 
             l += 1;
         }
     }
-    if g.wiring.running.get() {
+    if ((g.main.net_mode.get() != 1i32) && g.wiring.running.get()) {
         wiring::skip_wire_i32_i32(g, num6, num);
         wiring::skip_wire_i32_i32(g, num6, (num + 1i32));
         wiring::skip_wire_i32_i32(g, num6, (num + 2i32));
@@ -36257,6 +36294,8 @@ pub fn place3x2<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut styl
     if ((type_ as i32) == 88i32) {
         if (chest::create_chest(g, (x - 1i32), (y - 1i32), (-1i32)) == (-1i32)) {
             flag2 = false;
+        } else if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 2i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
         }
     }
     if flag2 {
@@ -37335,7 +37374,6 @@ pub fn place_chand<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut s
 }
 
 /// `WorldGen.PlaceChest` (WorldGen.cs:58415).
-#[inline]
 pub fn place_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut not_near_other_chests: bool, mut style: i32) -> i32 {
     let mut num: i32 = (-1i32);
     if (unsafe { g.tile_id_sets.boulders.r() }.at((g.grid.at(x, (y + 1i32)).type_.get() as i32) as usize).get()
@@ -37355,6 +37393,12 @@ pub fn place_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut n
         }
     } else {
         num = (-1i32);
+    }
+    if (((num != (-1i32)) && (g.main.net_mode.get() == 1i32)) && ((type_ as i32) == 21i32)) {
+        crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
+    }
+    if (((num != (-1i32)) && (g.main.net_mode.get() == 1i32)) && ((type_ as i32) == 467i32)) {
+        crate::sync::send_data(g, 34i32, (-1i32), (-1i32), Default::default(), 4i32, (x as f32), (y as f32), (style as f32), 0i32, 0i32, 0i32);
     }
     return num;
 }
@@ -40846,7 +40890,7 @@ pub fn replace_tile_do_actual_replacement<'a>(
     mut t: TileRef<'a>,
 ) {
     if unsafe { g.tile_id_sets.basic_chest.r() }.at((target_type) as usize).get() {
-        if world_gen::is_chest_rigged(g, top_left_x, top_left_y) {
+        if (world_gen::is_chest_rigged(g, top_left_x, top_left_y) && (g.main.net_mode.get() != 1i32)) {
             wiring::hit_switch(g, top_left_x, top_left_y);
             crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), top_left_x, (top_left_y as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
@@ -42920,7 +42964,7 @@ pub fn shift_tall_gate<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut closing: bool
     if !world_gen::validate_tile_square_is_active_and_of_type(g, x, y, width, height, (num as i32)) {
         return false;
     }
-    if g.wiring.running.get() {
+    if ((g.main.net_mode.get() != 1i32) && g.wiring.running.get()) {
         {
             let mut j: i32 = 0i32;
             while (j < height) {
@@ -42972,7 +43016,7 @@ pub fn shift_trapdoor<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut player_above: 
             if !world_gen::validate_tile_square_is_active_and_of_type(g, x, y, 2i32, 2i32, 386i32) {
                 return false;
             }
-            if g.wiring.running.get() {
+            if ((g.main.net_mode.get() != 1i32) && g.wiring.running.get()) {
                 wiring::skip_wire_i32_i32(g, x, y);
                 wiring::skip_wire_i32_i32(g, x, (y + 1i32));
                 wiring::skip_wire_i32_i32(g, (x + 1i32), y);
@@ -43021,7 +43065,7 @@ pub fn shift_trapdoor<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut player_above: 
             if !world_gen::validate_tile_square_is_active_and_of_type(g, x, y, 2i32, 2i32, 386i32) {
                 return false;
             }
-            if g.wiring.running.get() {
+            if ((g.main.net_mode.get() != 1i32) && g.wiring.running.get()) {
                 wiring::skip_wire_i32_i32(g, x, (y - 1i32));
                 wiring::skip_wire_i32_i32(g, x, y);
                 wiring::skip_wire_i32_i32(g, (x + 1i32), (y - 1i32));
@@ -43090,7 +43134,7 @@ pub fn shift_trapdoor<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut player_above: 
                 num4 += 1;
             }
         }
-        if g.wiring.running.get() {
+        if ((g.main.net_mode.get() != 1i32) && g.wiring.running.get()) {
             wiring::skip_wire_i32_i32(g, x, y);
             wiring::skip_wire_i32_i32(g, x, (y + num3));
             wiring::skip_wire_i32_i32(g, (x + 1i32), y);
@@ -43332,7 +43376,7 @@ pub fn slope_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut slope: i32, mut no
 
 /// `WorldGen.SmashAltar` (WorldGen.cs:49429).
 pub fn smash_altar<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
-    if (!g.main.hard_mode.get() || g.world_gen.is_generating_or_loading_world.get()) {
+    if (((g.main.net_mode.get() == 1i32) || !g.main.hard_mode.get()) || g.world_gen.is_generating_or_loading_world.get()) {
         return;
     }
     let mut num: i32 = (g.world_gen.altar_count.get() % 3i32);
@@ -43470,7 +43514,7 @@ pub fn smash_altar<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             k += 1;
         }
     }
-    {
+    if (g.main.net_mode.get() != 1i32) {
         let mut flag2: bool = true;
         let mut player: Ref<player::Object> = Default::default();
         if main::get_is_journey_mode(g) {
@@ -43885,6 +43929,9 @@ pub fn solid_tile_tile<'a>(g: &'a Gen, mut test_tile: TileRef<'a>) -> bool {
 
 /// `WorldGen.SpawnFallingBlockProjectile` (WorldGen.cs:87648).
 pub fn spawn_falling_block_projectile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut tile_cache: TileRef<'a>) -> bool {
+    if (g.main.net_mode.get() == 1i32) {
+        return false;
+    }
     let mut tile: TileRef<'a> = g.grid.at(i, (j - 1i32));
     let mut tile2: TileRef<'a> = g.grid.at(i, (j + 1i32));
     if ((tile_cache.is_null() || tile.is_null()) || tile2.is_null()) {
@@ -44521,6 +44568,9 @@ pub fn spawn_homeless_npc<'a>(g: &'a Gen) {
 
 /// `WorldGen.SpawnPlanteraThorns` (WorldGen.cs:77114).
 pub fn spawn_plantera_thorns<'a>(g: &'a Gen, mut position: Vector2) {
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     let mut num: i32 = g.rand().next_i32_i32(3i32, 6i32);
     {
         let mut i: i32 = 0i32;
@@ -44746,7 +44796,7 @@ pub fn spawn_things_from_pot<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut x2: i32
         return;
     }
     if (player::get_closest_roll_luck_i32_i32_i32(g, i, j, range) == 0.0f32) {
-        {
+        if (g.main.net_mode.get() != 1i32) {
             projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
                 g,
                 world_gen::get_projectile_source_tile_break(g, i, j),
@@ -44825,7 +44875,7 @@ pub fn spawn_things_from_pot<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut x2: i32
         unsafe { g.main.projectile.r() }.at((num3) as usize).get().npc_proj.set(true);
         return;
     }
-    if (g.main.remix_world.get() && (g.rand().next_i32(5i32) == 0i32)) {
+    if ((g.main.remix_world.get() && (g.main.net_mode.get() != 1i32)) && (g.rand().next_i32(5i32) == 0i32)) {
         let mut player: Ref<player::Object> = g
             .main
             .player
@@ -47219,7 +47269,7 @@ pub fn square_wall_frame<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut reset_frame
 /// `WorldGen.StartHardmode` (WorldGen.cs:32024).
 #[inline]
 pub fn start_hardmode<'a>(g: &'a Gen, mut force: bool) {
-    if (g.main.hard_mode.get() && !force) {
+    if ((g.main.net_mode.get() == 1i32) || (g.main.hard_mode.get() && !force)) {
         return;
     }
     g.main.hard_mode.set(true);
@@ -47231,9 +47281,7 @@ pub fn start_hardmode<'a>(g: &'a Gen, mut force: bool) {
                 crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("misc", 15i32), &[]), g.chat_colors.world.get(), (-1i32));
                 achievements_helper::notify_progression_event(g, 9i32);
                 if (g.main.net_mode.get() == 2i32) {
-                    {
-                        crate::given::note(g, "Netplay.ResetSections", &[]);
-                    };
+                    netplay::reset_sections(g);
                 }
                 world_gen::undo_spawned_item_protection(g);
                 return;
@@ -47251,7 +47299,7 @@ pub fn start_impending_doom<'a>(g: &'a Gen, mut countdown_time: i32) {
     g.npc.moon_lord_countdown.set(g.npc.max_moon_lord_countdown.get());
     crate::sync::send_data(g, 103i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     world_gen::broadcast_text_network_text_color(g, crate::given::text(g, &crate::given::lang_key("misc", 52i32), &[]), g.chat_colors.world.get());
-    {
+    if (g.main.net_mode.get() != 1i32) {
         world_gen::get_rid_of_cultists(g);
     }
 }
@@ -47642,7 +47690,7 @@ pub fn tile_frame<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut reset_frame: bool,
             tile::clear_block_paint_and_coating(g, tile);
             tile::slope_u8(g, tile, 0u8);
         }
-        if ((tile.liquid.get() as i32) > 0i32) {
+        if (((tile.liquid.get() as i32) > 0i32) && (g.main.net_mode.get() != 1i32)) {
             liquid::add_water(g, i, j);
         }
         if !tile::active(g, tile) {
@@ -54141,6 +54189,9 @@ pub fn try_converting_or_killing_trees_above_if_they_would_become_invalid<'a>(g:
                         break 's3;
                     }
                     world_gen::kill_tile(g, i, (j - 1i32), false, false, false);
+                    if (g.main.net_mode.get() == 1i32) {
+                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    }
                 }
                 5u16 => {
                     if unsafe { g.tile_id_sets_conversion.sand.r() }.at((new_floor_type) as usize).get() {
@@ -54148,6 +54199,9 @@ pub fn try_converting_or_killing_trees_above_if_they_would_become_invalid<'a>(g:
                         break 's3;
                     }
                     world_gen::kill_tile(g, i, (j - 1i32), false, false, false);
+                    if (g.main.net_mode.get() == 1i32) {
+                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    }
                 }
                 323u16 => {
                     if (((unsafe { g.tile_id_sets_conversion.grass.r() }.at((new_floor_type) as usize).get()
@@ -54159,9 +54213,15 @@ pub fn try_converting_or_killing_trees_above_if_they_would_become_invalid<'a>(g:
                         break 's3;
                     }
                     world_gen::kill_tile(g, i, (j - 1i32), false, false, false);
+                    if (g.main.net_mode.get() == 1i32) {
+                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    }
                 }
                 _ => {
                     world_gen::kill_tile(g, i, (j - 1i32), false, false, false);
+                    if (g.main.net_mode.get() == 1i32) {
+                        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), ((j - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+                    }
                 }
             }
         }
@@ -54776,6 +54836,9 @@ pub fn update_prioritized_town_npc<'a>(g: &'a Gen) {
 
 /// `WorldGen.UpdateStalagtiteStyle` (WorldGen.cs:39091).
 pub fn update_stalagtite_style<'a>(g: &'a Gen, mut x: i32, mut j: i32) -> bool {
+    if (g.main.net_mode.get() == 1i32) {
+        return true;
+    }
     if g.grid.at(x, j).is_null() {
         return true;
     }
@@ -54868,7 +54931,7 @@ pub fn update_world<'a>(g: &'a Gen) {
     wiring::update_mech(g);
     tile_entity::perform_updates(g);
     world_gen::update_lunar_apocalypse(g);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         g.world_gen.total_d.set(g.world_gen.total_d.get() + 1);
         if (g.world_gen.total_d.get() >= 30i32) {
             g.world_gen.total_d.set(0i32);

@@ -67,12 +67,12 @@ pub fn fill_potential_target_tiles<'a>(
                                 }
                             }
                             356u16 => {
-                                if (!g.main.fast_forward_time_to_dawn.get() && (g.main.sundial_cooldown.get() == 0i32)) {
+                                if (!g.main.fast_forward_time_to_dawn.get() && ((g.main.net_mode.get() == 1i32) || (g.main.sundial_cooldown.get() == 0i32))) {
                                     this.tile_smart_interact_candidate_provider_targets.get().add(Ref::new(Pair { item1: Var::new(i), item2: Var::new(j) }));
                                 }
                             }
                             663u16 => {
-                                if (!g.main.fast_forward_time_to_dusk.get() && (g.main.moondial_cooldown.get() == 0i32)) {
+                                if (!g.main.fast_forward_time_to_dusk.get() && ((g.main.net_mode.get() == 1i32) || (g.main.moondial_cooldown.get() == 0i32))) {
                                     this.tile_smart_interact_candidate_provider_targets.get().add(Ref::new(Pair { item1: Var::new(i), item2: Var::new(j) }));
                                 }
                             }

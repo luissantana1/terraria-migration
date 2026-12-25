@@ -96,7 +96,7 @@ pub fn lanterns_can_start<'a>(g: &'a Gen) -> bool {
 /// `GameContent.Events.LanternNight.NaturalAttempt` (LanternNight.cs:80).
 #[inline]
 pub fn natural_attempt<'a>(g: &'a Gen) {
-    if lantern_night::lanterns_can_start(g) {
+    if ((g.main.net_mode.get() != 1i32) && lantern_night::lanterns_can_start(g)) {
         let mut flag: bool = false;
         if (g.lantern_night.lantern_nights_on_cooldown.get() > 0i32) {
             g.lantern_night.lantern_nights_on_cooldown.set(g.lantern_night.lantern_nights_on_cooldown.get() - 1);
@@ -119,7 +119,7 @@ pub fn natural_attempt<'a>(g: &'a Gen) {
 #[inline]
 pub fn toggle_manual_lanterns<'a>(g: &'a Gen) {
     let mut lanterns_up: bool = lantern_night::get_lanterns_up(g);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         g.lantern_night.manual_lanterns.set(!g.lantern_night.manual_lanterns.get());
     }
     if ((lanterns_up != lantern_night::get_lanterns_up(g)) && (g.main.net_mode.get() == 2i32)) {

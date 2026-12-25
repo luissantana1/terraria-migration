@@ -555,6 +555,9 @@ pub fn left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: 
                 }
                 crate::effects::sound_of_near(g, 7i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
             }
+            if ((context == 3i32) && (g.main.net_mode.get() == 1i32)) {
+                crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (slot as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            }
             ();
         }
         1i32 => {
@@ -631,6 +634,54 @@ pub fn left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: 
                     }
                 }
             }
+            if ((((context == 23i32) || (context == 24i32)) || (context == 39i32)) && (g.main.net_mode.get() == 1i32)) {
+                crate::sync::send_data(
+                    g,
+                    121i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    g.main.my_player.get(),
+                    (player.tile_entity_anchor.get().interact_entity_id as f32),
+                    (slot as f32),
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+            if ((context == 38i32) && (g.main.net_mode.get() == 1i32)) {
+                crate::sync::send_data(
+                    g,
+                    121i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    g.main.my_player.get(),
+                    (player.tile_entity_anchor.get().interact_entity_id as f32),
+                    (slot as f32),
+                    3.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+            if ((context == 26i32) && (g.main.net_mode.get() == 1i32)) {
+                crate::sync::send_data(
+                    g,
+                    124i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    g.main.my_player.get(),
+                    (player.tile_entity_anchor.get().interact_entity_id as f32),
+                    (slot as f32),
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
             ();
         }
         2i32 => {
@@ -705,6 +756,38 @@ pub fn left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut context: 
                         _ => {}
                     }
                 }
+            }
+            if ((context == 25i32) && (g.main.net_mode.get() == 1i32)) {
+                crate::sync::send_data(
+                    g,
+                    121i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    g.main.my_player.get(),
+                    (player.tile_entity_anchor.get().interact_entity_id as f32),
+                    (slot as f32),
+                    1.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+            if ((context == 27i32) && (g.main.net_mode.get() == 1i32)) {
+                crate::sync::send_data(
+                    g,
+                    124i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    g.main.my_player.get(),
+                    (player.tile_entity_anchor.get().interact_entity_id as f32),
+                    (slot as f32),
+                    1.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
             }
         }
         3i32 => {
@@ -813,6 +896,22 @@ pub fn override_left_click<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, mut 
         main::get_local_player(g).trash_item.set(item.copy());
         item_slot::announce_transfer(g, item_slot_item_transfer_info::new(g, main::get_local_player(g).trash_item.get(), context, 6i32, 0i32));
         item::turn_to_air(g, &item);
+        if ((context == 3i32) && (g.main.net_mode.get() == 1i32)) {
+            crate::sync::send_data(
+                g,
+                32i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                main::get_local_player(g).chest.get(),
+                (slot as f32),
+                0.0f32,
+                0.0f32,
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
         ();
         return true;
     }
@@ -1114,6 +1213,89 @@ pub fn pickup_item_into_mouse<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>, m
         inv.at((slot) as usize).set(item::new(g));
     }
     ();
+    if ((context == 3i32) && (g.main.net_mode.get() == 1i32)) {
+        crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (slot as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if ((((context == 23i32) || (context == 24i32)) || (context == 39i32)) && (g.main.net_mode.get() == 1i32)) {
+        crate::sync::send_data(
+            g,
+            121i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            g.main.my_player.get(),
+            (player.tile_entity_anchor.get().interact_entity_id as f32),
+            (slot as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+    if ((context == 25i32) && (g.main.net_mode.get() == 1i32)) {
+        crate::sync::send_data(
+            g,
+            121i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            g.main.my_player.get(),
+            (player.tile_entity_anchor.get().interact_entity_id as f32),
+            (slot as f32),
+            1.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+    if ((context == 38i32) && (g.main.net_mode.get() == 1i32)) {
+        crate::sync::send_data(
+            g,
+            121i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            g.main.my_player.get(),
+            (player.tile_entity_anchor.get().interact_entity_id as f32),
+            (slot as f32),
+            3.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+    if ((context == 26i32) && (g.main.net_mode.get() == 1i32)) {
+        crate::sync::send_data(
+            g,
+            124i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            g.main.my_player.get(),
+            (player.tile_entity_anchor.get().interact_entity_id as f32),
+            (slot as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+    if ((context == 27i32) && (g.main.net_mode.get() == 1i32)) {
+        crate::sync::send_data(
+            g,
+            124i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            g.main.my_player.get(),
+            (player.tile_entity_anchor.get().interact_entity_id as f32),
+            (slot as f32),
+            1.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
 }
 
 /// `UI.ItemSlot.PrepareForChest` (ItemSlot.cs:439).
@@ -1458,6 +1640,9 @@ pub fn swap_equip_items_i32_i32<'a>(g: &'a Gen, mut inv: Arr<Ref<item::Object>>,
             achievements_helper::handle_on_equip(g, player.clone(), item.clone(), num);
             ();
         }
+    }
+    if ((context == 3i32) && (g.main.net_mode.get() == 1i32)) {
+        crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), player.chest.get(), (slot as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

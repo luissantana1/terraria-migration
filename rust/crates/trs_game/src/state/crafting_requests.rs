@@ -112,6 +112,7 @@ pub fn consume_items_from_items_i32_required_item_entry_ref_i32_list_item_i32<'a
         return;
     }
     if (g.main.net_mode.get() == 2i32) {}
+    if (g.main.net_mode.get() == 1i32) {}
     {
         let mut i: i32 = 0i32;
         'l1: while (i < max_items) {

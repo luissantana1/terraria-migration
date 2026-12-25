@@ -89,7 +89,7 @@ pub fn get_party_is_up<'a>(g: &'a Gen) -> bool {
 
 /// `GameContent.Events.BirthdayParty.NaturalAttempt` (BirthdayParty.cs:73).
 pub fn natural_attempt<'a>(g: &'a Gen) {
-    if !npc::any_np_cs(g, 208i32) {
+    if ((g.main.net_mode.get() == 1i32) || !npc::any_np_cs(g, 208i32)) {
         return;
     }
     if (g.birthday_party.party_days_on_cooldown.get() > 0i32) {
@@ -234,8 +234,10 @@ pub fn natural_attempt<'a>(g: &'a Gen) {
 #[inline]
 pub fn toggle_manual_party<'a>(g: &'a Gen) {
     let mut party_is_up: bool = birthday_party::get_party_is_up(g);
-    {
+    if (g.main.net_mode.get() != 1i32) {
         g.birthday_party.manual_party.set(!g.birthday_party.manual_party.get());
+    } else {
+        crate::sync::send_data(g, 111i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     if (party_is_up != birthday_party::get_party_is_up(g)) {
         if (g.main.net_mode.get() == 2i32) {
@@ -254,7 +256,7 @@ pub fn update_time<'a>(g: &'a Gen) {
             } else {
             }
         }
-        if (unsafe { g.birthday_party.celebrating_np_cs.r() }.count() > 0i32) {
+        if ((g.main.net_mode.get() != 1i32) && (unsafe { g.birthday_party.celebrating_np_cs.r() }.count() > 0i32)) {
             {
                 let mut i: i32 = 0i32;
                 while (i < unsafe { g.birthday_party.celebrating_np_cs.r() }.count()) {

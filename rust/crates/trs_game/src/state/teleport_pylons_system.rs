@@ -249,7 +249,7 @@ pub fn handle_teleport_request<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system
         player::teleport(g, &player, new_pos, num2, type_of_pylon);
         player.velocity.set(Vector2::zero());
         if (g.main.net_mode.get() == 2i32) {
-            crate::sync::check_section(g, player.who_am_i.get(), player.position.get(), 1i32);
+            remote_client::check_section(g, player.who_am_i.get(), player.position.get(), 1i32);
             crate::sync::send_data(
                 g,
                 65i32,
@@ -309,7 +309,7 @@ pub fn is_player_near_a_pylon<'a>(g: &'a Gen, mut player: Ref<player::Object>) -
 /// `GameContent.TeleportPylonsSystem.RequestImmediateUpdate` (TeleportPylonsSystem.cs:51).
 #[inline]
 pub fn request_immediate_update<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         this.cooldown_for_updating_pylons_list.set(2147483647i32);
         teleport_pylons_system::update_pylons_list_and_broadcast_changes(g, this);
     }
@@ -416,7 +416,7 @@ pub fn spawn_in_world_dust<'a>(g: &'a Gen, mut tile_style: i32, mut dust_box: Re
 /// `GameContent.TeleportPylonsSystem.Update` (TeleportPylonsSystem.cs:27).
 #[inline]
 pub fn update<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         if (this.cooldown_for_updating_pylons_list.get() > 0i32) {
             this.cooldown_for_updating_pylons_list.set(this.cooldown_for_updating_pylons_list.get() - 1);
             return;

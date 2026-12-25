@@ -24,6 +24,11 @@ pub fn on_world_loaded<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
 /// `GameContent.Tile_Entities.TELeashedEntityAnchor.PlaceFromPlayerPlacementHook` (TELeashedEntityAnchor.cs:20).
 #[inline]
 pub fn place_from_player_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
+    if (g.main.net_mode.get() == 1i32) {
+        net_message::send_tile_square_i32_i32_i32_tile_change_type(g, g.main.my_player.get(), x, y, 0u8);
+        crate::sync::send_data(g, 87i32, (-1i32), (-1i32), Default::default(), x, (y as f32), (type_ as f32), 0.0f32, 0i32, 0i32, 0i32);
+        return (-1i32);
+    }
     return tile_entity::place(g, x, y, type_);
 }
 

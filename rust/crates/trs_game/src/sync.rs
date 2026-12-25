@@ -77,6 +77,8 @@ pub fn send_data(g: &crate::game::Game, message: i32, to: i32, except: i32, text
                 s.clear_range(0, s.len());
             }
         }
+        // Who is thrown out leaves as soon as he has been told why.
+        2 if g.main.net_mode.get() == 2 => g.netplay.clients.get().at(if to >= 0 { to as usize } else { 256 }).get().pending_termination.set(true),
         // The player's program says when it has seen the teleport.
         65 if g.main.net_mode.get() == 2 && number == 0 && n2 != except as f32 => {
             let waits = g.main.player.get().at(n2 as usize).get();
@@ -95,9 +97,46 @@ pub fn liquids(g: &crate::game::Game) {
     g.sync.push(SyncEvent { message: MODULE, to: -1, except: -1, ..Default::default() });
 }
 
-/// `Netplay.Clients[to].TileSections[x, y] = false`: that player needs the section again (message 10 asks for it).
-pub fn forget_section(g: &crate::game::Game, to: i32, x: i32, y: i32) {
-    g.sync.push(SyncEvent { message: 10, to, except: -1, number: x, numbers: [y as f32, 0.0, 0.0], ..Default::default() });
+/// `NetMessage.SendSection`: a player gets a part of the world he does not have, with its NPCs and what is in its chests.
+pub fn send_section(g: &crate::game::Game, to: i32, x: i32, y: i32) {
+    let m = &g.main;
+    if m.net_mode.get() != 2 || x < 0 || y < 0 || x >= m.max_sections_x.get() || y >= m.max_sections_y.get() {
+        return;
+    }
+    let sections = g.netplay.clients.get().at(to as usize).get().tile_sections.get();
+    if sections.at(x, y).get() {
+        return;
+    }
+    sections.at(x, y).set(true);
+    let tell = |message, number, n2: i32, n3: f32, n4: f32| send_data(g, message, to, -1, Str::default(), number, n2 as f32, n3, n4, 0, 0, 0);
+    tell(10, x * 200, y * 150, 200.0, 150.0);
+    let npcs = m.npc.get();
+    for i in 0..200 {
+        let n = npcs.at(i).get();
+        let at = n.position.get();
+        if n.active.get() && n.town_npc.get() && ((at.x / 16.0) as i32 / 200, (at.y / 16.0) as i32 / 150) == (x, y) {
+            tell(23, i as i32, 0, 0.0, 0.0);
+        }
+    }
+    let chests = m.chest.get();
+    for i in 0..chests.len() as usize {
+        let c = chests.at(i).get();
+        if !c.is_null() && (c.x.get() / 200, c.y.get() / 150) == (x, y) {
+            tell(155, i as i32, c.max_items.get(), 0.0, 0.0);
+            (0..c.max_items.get()).for_each(|slot| tell(32, i as i32, slot, 0.0, 0.0));
+        }
+    }
+}
+
+/// `NetMessage.BootPlayer`.
+pub fn boot_player(g: &crate::game::Game, player: i32, why: Str) {
+    send_data(g, 2, player, -1, why, 0, 0.0, 0.0, 0.0, 0, 0, 0);
+}
+
+/// `RemoteClient.NetSectionActivated`: its two listeners.
+pub fn net_section_activated(g: &crate::game::Game, to: i32, section: trs_worldgen::vals::Point) {
+    crate::state::world_item::sync_items_in_section(g, to, section);
+    crate::state::leashed_entity::sync_entities_in_section(g, to, section);
 }
 
 /// Chat lines: what `ChatHelper` sends. In single player everybody is the player of this game, so the lines are kept there too.
@@ -126,9 +165,4 @@ pub fn new_text_in(g: &crate::game::Game, text: Str, c: Color) {
 pub fn section_activated(g: &crate::game::Game, section: trs_worldgen::vals::Point) {
     use crate::state::{leashed_entity, leashed_entity_section_entity_list};
     leashed_entity_section_entity_list::activate(g, &leashed_entity::get_section(g, section));
-}
-/// `RemoteClient.CheckSection`: a server's player is near these parts of the world. What each player has been sent is the net code's (step 13).
-pub fn check_section(g: &crate::game::Game, player: i32, position: trs_worldgen::vals::Vector2, fluff: i32) {
-    crate::state::active_sections::check_section(g, position, fluff);
-    crate::given::note(g, "sections near a player", &[player as f64, position.x as f64, position.y as f64, fluff as f64]);
 }

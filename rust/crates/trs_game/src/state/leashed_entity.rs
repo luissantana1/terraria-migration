@@ -812,6 +812,9 @@ pub fn add_new_entity_leashed_entity_point16<'a>(g: &'a Gen, mut e: Ref<leashed_
     if e.is_null() {
         return;
     }
+    if (g.main.net_mode.get() == 1i32) {
+        return;
+    }
     let mut num: i32 = g.leashed_entity.by_who_am_i.get().index_of(&Default::default());
     if (num < 0i32) {
         num = unsafe { g.leashed_entity.by_who_am_i.r() }.count();
@@ -829,7 +832,7 @@ pub fn add_new_entity_leashed_entity_point16_i32<'a>(g: &'a Gen, mut e: Ref<leas
     g.leashed_entity.by_who_am_i.get().set(slot, e.clone());
     let mut section: Ref<leashed_entity_section_entity_list::Object> = leashed_entity::get_section(g, leashed_entity::get_section_coordinates(g, &e));
     leashed_entity_section_entity_list::add(g, &section, e.clone());
-    if section.active.get() {
+    if ((g.main.net_mode.get() != 1i32) && section.active.get()) {
         leashed_entity::v_spawn(g, &e, true);
     }
     if (g.main.net_mode.get() == 2i32) {
@@ -848,6 +851,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     message_id::class_start(g);
     lang::class_start(g);
     main::class_start(g);
+    netplay::class_start(g);
     projectile::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
@@ -921,9 +925,16 @@ pub fn get_size<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
 /// `GameContent.LeashedEntity.NearbySectionsMissing` (LeashedEntity.cs:563).
 #[inline]
 pub fn nearby_sections_missing<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut fluff: i32) -> bool {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         return false;
     }
+    let mut point: Point = utils::clamped_in_world(g, utils::to_tile_coordinates_vector2(g, this.position.get()), fluff);
+    if ((!g.grid.at((point.x - fluff), point.y).is_null() && !g.grid.at((point.x + fluff), point.y).is_null())
+        && !g.grid.at(point.x, (point.y - fluff)).is_null())
+    {
+        return g.grid.at(point.x, (point.y + fluff)).is_null();
+    }
+    return true;
 }
 
 /// `GameContent.LeashedEntity.NewInstance` (LeashedEntity.cs:532).
@@ -1104,6 +1115,12 @@ pub fn stream_net_updates<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     if ((g.main.net_mode.get() == 2i32) && ((((main::get_game_update_count2(g) as i64) + (this.who_am_i.get() as i64)) & 1023i64) == 0i64)) {
         ();
     }
+}
+
+/// `GameContent.LeashedEntity.SyncEntitiesInSection` (LeashedEntity.cs:506).
+#[inline]
+pub fn sync_entities_in_section<'a>(g: &'a Gen, mut to_client: i32, mut section_coordinates: Point) {
+    leashed_entity_section_entity_list::sync(g, &leashed_entity::get_section(g, section_coordinates), to_client);
 }
 
 /// `GameContent.LeashedEntity.Update` (LeashedEntity.cs:547).

@@ -39,6 +39,22 @@ pub fn create<'a>(g: &'a Gen, mut source: i32, mut position: Vector2, mut veloci
         lucy_axe_message::spawn_popup_text(g, source, (g.lucy_axe_message.variation.get() as i32), position, velocity);
         lucy_axe_message::play_sound(g, source, position);
         lucy_axe_message::spawn_emote_bubble(g);
+        if (g.main.net_mode.get() == 1i32) {
+            crate::sync::send_data(
+                g,
+                141i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                source,
+                ((g.lucy_axe_message.variation.get() as i32) as f32),
+                velocity.x,
+                velocity.y,
+                i32_f64((position.x as f64)),
+                i32_f64((position.y as f64)),
+                0i32,
+            );
+        }
         g.lucy_axe_message.variation.set(g.lucy_axe_message.variation.get() + 1);
     }
 }

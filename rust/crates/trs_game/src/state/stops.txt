@@ -3,12 +3,6 @@ Terraria.GameContent.Tile_Entities.TELogicSensor.ToString 401	TELogicSensor.cs:4
 Terraria.IO.FavoritesFile.Load	later
 Terraria.Lighting.LightTiles 105	outside: Terraria.Graphics.Light.ILightingEngine.ProcessArea(Microsoft.Xna.Framework.Rectangle)
 Terraria.Main.FindAnnouncementBoxStatus	later
-Terraria.Main.UpdateServer 66049	outside: Terraria.RemoteClient.SpamUpdate()
-Terraria.Main.UpdateServer 66092	outside: RemoteClient.TimeOutTimer
-Terraria.Main.UpdateServer 66093	outside: RemoteClient.State
-Terraria.Main.UpdateServer 66095	outside: RemoteClient.TimeOutTimer
-Terraria.Main.UpdateServer 66097	outside: RemoteClient.TimeOutTimer
-Terraria.Main.UpdateServer 66099	outside: RemoteClient.PendingTermination
 Terraria.WorldBuilding.Actions.Custom.Apply 133	Actions.cs:133 `_perUnit`: a field the state leaves out (a delegate)
 Terraria.WorldBuilding.Actions.DebugDraw.Apply 339	outside: Microsoft.Xna.Framework.Graphics.SpriteBatch.Draw(Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Color)
 Terraria.WorldBuilding.Actions.UpdateBounds.Apply 320	outside: Terraria.GameContent.Generation.Dungeon.DungeonBounds.UpdateBounds(int, int)

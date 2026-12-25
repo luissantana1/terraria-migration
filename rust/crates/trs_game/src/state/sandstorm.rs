@@ -28,7 +28,7 @@ pub fn change_severity_intentions<'a>(g: &'a Gen) {
     } else {
         g.sandstorm.intended_severity.set((utils::next_float_unified_random(g, g.rand().clone()) * 0.3f32));
     }
-    {
+    if (g.main.net_mode.get() != 1i32) {
         crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
@@ -92,7 +92,7 @@ pub fn update_severity<'a>(g: &'a Gen) {
 
 /// `GameContent.Events.Sandstorm.UpdateTime` (Sandstorm.cs:32).
 pub fn update_time<'a>(g: &'a Gen) {
-    {
+    if (g.main.net_mode.get() != 1i32) {
         if g.sandstorm.happening.get() {
             if (g.sandstorm.time_left.get() > 86400i32) {
                 g.sandstorm.time_left.set(0i32);

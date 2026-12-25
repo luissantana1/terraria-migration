@@ -179,11 +179,10 @@ pub fn assign_new_id<'a>(g: &'a Gen) -> i32 {
 }
 
 /// `DataStructures.TileEntity.BasicOpenCloseInteraction` (TileEntity.cs:250).
-#[inline]
 pub fn basic_open_close_interaction<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut x: i32, mut y: i32, mut id: i32) {
     player::close_sign(g, &player, false);
     let mut interacting_player: i32 = Default::default();
-    {
+    if (g.main.net_mode.get() != 1i32) {
         g.main.stack_split.set(600i32);
         player::gamepad_enable_grapple_cooldown(g, &player);
         if tile_entity::is_occupied(g, id, &mut interacting_player) {
@@ -200,6 +199,22 @@ pub fn basic_open_close_interaction<'a>(g: &'a Gen, mut player: Ref<player::Obje
             tile_entity::set_interaction_anchor(g, player.clone(), x, y, id);
         }
         return;
+    }
+    g.main.stack_split.set(600i32);
+    player::gamepad_enable_grapple_cooldown(g, &player);
+    if tile_entity::is_occupied(g, id, &mut interacting_player) {
+        if (interacting_player == player.who_am_i.get()) {
+            crate::effects::sound_of_near(g, 11i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+            {
+                let v_ = &player.tile_entity_anchor;
+                let mut t_ = v_.get();
+                player_interaction_anchor::clear(g, &mut t_);
+                v_.set(t_);
+            };
+            crate::sync::send_data(g, 122i32, (-1i32), (-1i32), Default::default(), (-1i32), (g.main.my_player.get() as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    } else {
+        crate::sync::send_data(g, 122i32, (-1i32), (-1i32), Default::default(), id, (g.main.my_player.get() as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 

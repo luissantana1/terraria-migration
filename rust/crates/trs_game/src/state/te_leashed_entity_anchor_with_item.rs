@@ -5,7 +5,7 @@ use super::*;
 #[inline]
 pub fn drop_item_for_tile_break<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     if (this.te_leashed_entity_anchor_with_item_item_type.get() > 0i32) {
-        {
+        if (g.main.net_mode.get() != 1i32) {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
                 g,
                 entity_source_tile_break::new(g, (this.position.get().x as i32), (this.position.get().y as i32)),
@@ -65,7 +65,9 @@ pub fn place_from_player_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, 
     {
         item::turn_to_air(g, &held_item);
     }
-    {
+    if (g.main.net_mode.get() == 1i32) {
+        crate::sync::send_data(g, 156i32, (-1i32), (-1i32), Default::default(), x, (y as f32), (num2 as f32), 0.0f32, 0i32, 0i32, 0i32);
+    } else {
         te_leashed_entity_anchor_with_item::insert_item(
             g,
             &{
