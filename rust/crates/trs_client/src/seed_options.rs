@@ -1,5 +1,5 @@
 //! Plan 72, 10a.9 decision 9 (2026-12-19): the advanced seed menu's option list, from the generated vanilla table
-//! (`seed_options_gen.rs`, `tools/gen-seed-options.py`). `WorldGenerationOptions.Options` is the Register order; each option's
+//! (`trs_worldgen/src/seed_options_gen.rs`, `tools/gen-seed-options.py`). `WorldGenerationOptions.Options` is the Register order; each option's
 //! title is `UI.<key>_Title`, its description `UI.<key>`, and its icon `Images/UI/WorldCreation/<key>` (the zenith option, the
 //! `Seed_Everything` key, is the framed icon of `WorldSeedOption_Everything.ProvideUIElement`).
 //!
@@ -7,7 +7,7 @@
 
 use trs_ui::world_creation_advanced::{SeedIcon, SeedOptionIn};
 
-pub use crate::seed_options_gen::{SeedOptionRow, SEED_OPTIONS};
+pub use trs_worldgen::seed_options_gen::{SeedOptionRow, SEED_OPTIONS};
 
 /// The screen's option list: the caller's id is the vanilla key, the title and description come from `lookup` (the language
 /// keys), and the icon follows the option (the zenith option is the framed one).

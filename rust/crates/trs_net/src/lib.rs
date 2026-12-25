@@ -26,6 +26,10 @@ pub trait Connection {
     fn is_guarded(&self) -> bool {
         false
     }
+    /// Where the other end is; `None` within one program.
+    fn address(&self) -> Option<std::net::SocketAddr> {
+        None
+    }
     /// Why it has ended, for the log.
     fn why(&self) -> Option<String> {
         None

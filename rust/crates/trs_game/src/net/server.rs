@@ -16,6 +16,8 @@ struct Slot {
     wire: Box<dyn Connection>,
     since: Since,
     bad: u32,
+    /// Its name, once everybody has been told that it is here.
+    here: Option<String>,
 }
 
 pub struct Server {
@@ -41,14 +43,23 @@ pub(super) fn texts(g: &Game) -> Result<(), String> {
 }
 
 impl Server {
-    /// `Main.DedServ` with a world that is there, and `Netplay.InitializeServer`.
+    /// A server with a world that is there.
     pub fn start(world: &str, saves: &str, password: &str, players: i32, random: Rand) -> Result<Server, String> {
-        let mut g = Game::start(saves);
+        let g = Server::prepare(saves, random)?;
+        g.main.max_net_players.set(players.clamp(1, 255));
+        Server::open(g, world, password)
+    }
+    /// The game before it has a world: the settings can be made and the worlds listed.
+    pub fn prepare(saves: &str, random: Rand) -> Result<Game, String> {
+        let g = Game::start(saves);
         texts(&g)?;
         g.initialize(random);
         g.main.my_player.set(255);
         g.main.net_mode.set(2);
-        g.main.max_net_players.set(players.clamp(1, 255));
+        Ok(g)
+    }
+    /// `Main.DedServ` from `serverLoadWorld` on, and `Netplay.InitializeServer`.
+    pub fn open(mut g: Game, world: &str, password: &str) -> Result<Server, String> {
         g.main.active_world_file_data.set(world_file::get_all_metadata(&g, Str::new(world), false));
         files::load_world_or_backup(&mut g).map_err(|e| format!("the world {world} does not load: {e}"))?;
         world_file::set_ongoing_to_temps(&g);
@@ -85,9 +96,10 @@ impl Server {
         };
         self.reset(i);
         self.g.net.connect(i as i32, true, wire.is_local());
+        self.g.net.set_address(i as i32, wire.address());
         // The connection watches by itself; a player whose computer is loading is not silent.
         self.g.main.stop_time_outs.set(wire.is_guarded());
-        self.slots[i] = Some(Slot { wire, since: Since::new(), bad: 0 });
+        self.slots[i] = Some(Slot { wire, since: Since::new(), bad: 0, here: None });
         Some(i as i32)
     }
 
@@ -107,6 +119,7 @@ impl Server {
         b.broadcast.set(false);
         b.spam_count.set(0);
         g.net.connect(i as i32, false, false);
+        g.net.set_address(i as i32, None);
         if let Some(mut s) = self.slots[i].take() {
             s.wire.close();
         }
@@ -136,6 +149,7 @@ impl Server {
             g.sync.take();
             g.tell.clear();
         }
+        self.log.extend(self.g.net.said.take());
         self.send();
     }
 
@@ -162,7 +176,10 @@ impl Server {
             let c = self.g.netplay.clients.get().at(i).get();
             if c.pending_termination.get() {
                 if c.pending_termination_approved.get() {
-                    self.log.push(format!("slot {i}: {} has left", c.name.get().0.as_deref().unwrap_or("")));
+                    self.log.push(match s.here.take() {
+                        Some(name) => given::format(&self.g, &given::lang(&self.g, "mp", 20), &[("", Str::new(&name))]).0.as_deref().unwrap_or("").to_string(),
+                        None => format!("slot {i}: gone before the start"),
+                    });
                     self.reset(i);
                     let (g, log) = (&self.g, &mut self.log);
                     guarded("leaving", log, || net_message::sync_disconnected_player(g, i as i32));
@@ -183,6 +200,11 @@ impl Server {
             if s.since.tick(Stage::of_player(&self.g, i as i32)) {
                 self.log.push(format!("slot {i}: no answer in stage {:?}", s.since.stage));
                 net_message::boot_player(&self.g, i as i32, given::lang(&self.g, "inter", 43));
+            }
+            if s.here.is_none() && c.is_announcement_completed.get() {
+                let name = self.g.main.player.get().at(i).get().name.get();
+                self.log.push(given::format(&self.g, &given::lang(&self.g, "mp", 19), &[("", name.clone())]).0.as_deref().unwrap_or("").to_string());
+                s.here = Some(name.0.as_deref().unwrap_or("").to_string());
             }
             playing |= c.state.get() == 10;
         }

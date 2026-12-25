@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates rust/crates/trs_client/src/seed_options_gen.rs from the vanilla world seed options (plan 72, 10a.9 decision 9).
+"""Generates rust/crates/trs_worldgen/src/seed_options_gen.rs from the vanilla world seed options (plan 72, 10a.9 decision 9).
 
 Reads pristine/Terraria/WorldBuilding/WorldGenerationOptions.cs (the Register order of the static constructor) and each
 WorldSeedOption_*.cs (KeyName, ServerConfigName, SpecialSeedNames, SpecialSeedValues). Writes one row per option in Register
@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "pristine" / "Terraria" / "WorldBuilding"
-OUT = ROOT / "rust" / "crates" / "trs_client" / "src" / "seed_options_gen.rs"
+OUT = ROOT / "rust" / "crates" / "trs_worldgen" / "src" / "seed_options_gen.rs"
 
 
 def cs_string(s):

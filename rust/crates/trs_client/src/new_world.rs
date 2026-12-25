@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use trs_lang::data::Localization;
 use trs_render::ui::{UiBatch, UiError};
@@ -15,197 +14,34 @@ use trs_ui::draw::{Assets, DrawInput};
 use trs_ui::game_tips::{draw_tips, GameTipsDisplay, GameTipsProvider, LocalizedTip, TipDrawInput, TipWorldMode};
 use trs_ui::menu::MenuRandom;
 use trs_ui::popup_text::measure_mouse_text;
-use trs_ui::secret_seed::translate_seed;
-use trs_ui::secret_seed_tables::SECRET_SEEDS;
 use trs_ui::textdraw::{FontId, TextFonts};
 use trs_ui::user_interface::FrameInput;
 use trs_ui::world_creation::CreateWorldRecord;
 use trs_ui::world_list_item::{WorldIn, WorldSeeds};
 use trs_ui::world_load::{GenProgressIn, WorldGenFlags, WorldLoadFrame, WorldLoadOut, WorldLoadScreen, WorldLoadTexts};
-use trs_worldgen::create::{create, Failure, NewWorld};
+use trs_worldgen::create::{Failure, NewWorld};
+pub use trs_worldgen::order::{path_for, Moment, SeedOptions};
+use trs_worldgen::order::{words, Wish};
 use trs_worldgen::progress::Watch;
-use trs_worldgen::start::Choices;
-use trs_worldgen::wld::Header;
-
-use crate::seed_options::SEED_OPTIONS;
-
-/// `WorldGenerationOptions`: which special seeds are on, and how one changes the others. In the order of [`SEED_OPTIONS`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SeedOptions([bool; 10]);
-
-const NORMAL: usize = 0;
-const EVERYTHING: usize = 8;
-/// `WorldSeedOption_Everything.Dependencies`.
-const PARTS: [usize; 7] = [7, 2, 1, 6, 4, 3, 5];
-/// `WorldFileData.seedOptionsInOrder`: the bits of a copied seed.
-const MASK: [usize; 9] = [2, 1, 5, 3, 4, 7, 6, 8, 9];
-
-impl Default for SeedOptions {
-    /// After `Reset`: a normal world.
-    fn default() -> Self {
-        let mut on = [false; 10];
-        on[NORMAL] = true;
-        SeedOptions(on)
-    }
-}
-
-impl SeedOptions {
-    /// `AWorldGenerationOption.Enabled = v`, with `OnEnabledStateChanged` and then the two listeners of `OnOptionStateChanged`.
-    fn set(&mut self, i: usize, v: bool) {
-        if self.0[i] == v {
-            return;
-        }
-        self.0[i] = v;
-        if i == NORMAL && v {
-            (1..10).for_each(|o| self.set(o, false));
-        }
-        if i == EVERYTHING && (v || PARTS.iter().all(|&p| self.0[p])) {
-            PARTS.iter().for_each(|&p| self.set(p, self.0[EVERYTHING]));
-        }
-        self.set(NORMAL, !self.0[1..].contains(&true));
-        if PARTS.contains(&i) && self.0[i] != self.0[EVERYTHING] {
-            self.set(EVERYTHING, PARTS.iter().all(|&p| self.0[p]));
-        }
-    }
-    pub fn toggle(&mut self, key: &str) {
-        if let Some(i) = SEED_OPTIONS.iter().position(|o| o.key == key) {
-            self.set(i, !self.0[i]);
-        }
-    }
-    /// `SelectOption(option)`.
-    pub fn select(&mut self, option: Option<usize>) {
-        self.set(NORMAL, true);
-        if let Some(i) = option {
-            self.set(i, true);
-        }
-    }
-    /// `Reset` and `EnableSeedOptions(mask)`.
-    pub fn copied(&mut self, mask: i32) {
-        self.select(None);
-        for (bit, &i) in MASK.iter().enumerate() {
-            if mask >> bit & 1 == 1 {
-                self.set(i, true);
-            }
-        }
-    }
-    fn is_on(&self, class: &str) -> bool {
-        SEED_OPTIONS.iter().zip(self.0).any(|(o, on)| on && o.class.ends_with(class))
-    }
-    /// The keys of the options that are on (`Seed_*`).
-    pub fn keys(&self) -> Vec<String> {
-        SEED_OPTIONS.iter().zip(self.0).filter(|(_, on)| *on).map(|(o, _)| o.key.to_string()).collect()
-    }
-    /// The special seeds by the generator's names.
-    fn special(&self) -> Vec<String> {
-        SEED_OPTIONS.iter().zip(self.0).skip(1).filter(|(_, on)| *on).map(|(o, _)| o.class["WorldSeedOption_".len()..].to_string()).collect()
-    }
-}
-
-/// What the clock and chance give a new world.
-#[derive(Clone, Copy, Debug)]
-pub struct Moment {
-    /// .NET ticks of the time now, UTC.
-    pub ticks: i64,
-    /// Month and day where the player is.
-    pub today: (i32, i32),
-    /// `new UnifiedRandom().Next()`.
-    pub random: i32,
-    /// `Guid.NewGuid()`.
-    pub id: [u8; 16],
-}
-
-#[repr(C)]
-#[derive(Default)]
-struct Tm {
-    fields: [i32; 16],
-}
-extern "C" {
-    #[cfg_attr(windows, link_name = "_localtime64")]
-    fn localtime(time: *const i64) -> *const Tm;
-}
-
-impl Moment {
-    pub fn now() -> Moment {
-        let t = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-        // `struct tm` starts with seconds, minutes, hours, day of the month, month from 0.
-        let tm = unsafe { localtime(&(t.as_secs() as i64)).as_ref().map_or((1, 1), |t| (t.fields[4] + 1, t.fields[3])) };
-        // The keys of a `RandomState` come from the system's random source.
-        let chance = || std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), t.as_nanos());
-        let mut id = [0; 16];
-        id[..8].copy_from_slice(&chance().to_le_bytes());
-        id[8..].copy_from_slice(&chance().to_le_bytes());
-        // Version 4, variant 1, as every random Guid.
-        id[7] = id[7] & 0x0F | 0x40;
-        id[8] = id[8] & 0x3F | 0x80;
-        Moment { ticks: 621_355_968_000_000_000 + (t.as_nanos() / 100) as i64, today: tm, random: (chance() % i32::MAX as u64) as i32, id }
-    }
-}
-
-/// `Main.isHalloweenDateNow()`.
-fn halloween((month, day): (i32, i32)) -> bool {
-    month == 10 && day >= 10 || month == 11 && day <= 1
-}
 
 /// `FinishCreatingWorld`: the generator's order for the screen's choices. `secret` holds `SECRET_SEEDS` indices.
 pub fn order(r: &CreateWorldRecord, options: &SeedOptions, secret: &[usize], now: &Moment, loc: Option<&Localization>) -> NewWorld {
-    let mut secret: Vec<String> = secret.iter().map(|&i| SECRET_SEEDS[i].field.to_string()).collect();
-    let mut text = r.seed_text.clone();
-    if r.seed_random {
-        text = now.random.to_string();
-        // `SetSeedToRandomWithCurrentEvents`.
-        if halloween(now.today) {
-            text = format!("pumpkinseason|{text}");
-            if !secret.iter().any(|s| s == "halloweenGen") {
-                secret.push("halloweenGen".into());
-            }
-        }
-    }
-    if !r.secret_seed_texts.is_empty() {
-        text = format!("{}|{text}", r.secret_seed_texts.join("|"));
-    }
-    let (width, height) = [(4200, 1200), (6400, 1800), (8400, 2400)][r.size.clamp(0, 2) as usize];
-    let mut words = std::collections::HashMap::new();
-    for (category, keys) in loc.map_or(&[][..], |l| l.manager.categories()) {
-        if trs_worldgen::given::is_category(category) {
-            for (i, key) in keys.iter().enumerate() {
-                let word = loc.and_then(|l| l.manager.get_text_value(&format!("{category}.{key}")).ok()).unwrap_or_default();
-                words.insert(format!("{category}:{i}"), word.clone());
-                words.insert(format!("{category}.{key}"), word);
-            }
-        }
-    }
-    NewWorld {
-        choices: Choices { width, height, seed: translate_seed(&text), evil: r.evil - 1, game_mode: r.difficulty, special: options.special(), today: now.today },
-        secret,
-        // `DateTime.ToBinary` of a local and of a UTC time.
-        header: Header { name: r.name.clone(), seed_text: text, id: now.id, created: now.ticks | i64::MIN, saved: now.ticks | 1 << 62, manifest: String::new() },
-        words,
-    }
-}
-
-/// `Main.GetWorldPathFromName`: the file of a new world of that name, with a number when there is one already.
-pub fn path_for(folder: &Path, name: &str) -> PathBuf {
-    let name: String = name.chars().map(|c| match c {
-        ' ' | '.' | '*' => '_',
-        '/' | '\0' => '-',
-        // Not allowed in a file name on Windows.
-        '"' | '<' | '>' | '|' | ':' | '?' | '\\' | '\u{1}'..='\u{1f}' if cfg!(windows) => '-',
-        c => c,
-    }).collect();
-    let plain = folder.join(format!("{name}.wld"));
-    if !plain.exists() {
-        return plain;
-    }
-    (2..).map(|n| folder.join(format!("{name}{n}.wld"))).find(|p| !p.exists()).unwrap()
+    let wish = Wish {
+        name: r.name.clone(),
+        seed: if r.seed_random { String::new() } else { r.seed_text.clone() },
+        secret_texts: r.secret_seed_texts.clone(),
+        size: r.size,
+        game_mode: r.difficulty,
+        evil: r.evil - 1,
+    };
+    let words = loc.map(|l| words(l.manager.categories(), |k| l.manager.get_text_value(k).unwrap_or_default())).unwrap_or_default();
+    trs_worldgen::order::order(&wish, options, secret, now, words)
 }
 
 /// The world list's row of a finished file, as the host would send it.
 fn row(path: &Path, file: &[u8]) -> Result<WorldIn, String> {
     let w = trs_world::wld::read_info(file).map_err(|e| e.to_string())?;
-    let bits = [w.drunk_world, w.not_the_bees, w.for_the_worthy, w.anniversary, w.dont_starve, w.remix_world, w.no_traps_world, w.zenith_world, w.skyblock_world];
-    let mask: i32 = bits.iter().enumerate().map(|(i, &b)| i32::from(b) << i).sum();
-    let size = [4200, 6400, 8400].iter().position(|&x| x == w.width).map_or(0, |i| i + 1);
-    let seed = format!("{size}.{}.{}.{mask}.{}", w.game_mode + 1, if w.has_crimson { 2 } else { 1 }, w.seed);
+    let seed = w.full_seed_text();
     Ok(WorldIn {
         id: path.to_string_lossy().into_owned(),
         display_name: w.name.clone(),
@@ -242,8 +78,8 @@ fn row(path: &Path, file: &[u8]) -> Result<WorldIn, String> {
 fn day_text(binary: i64) -> String {
     const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     let secs = (binary & 0x3FFF_FFFF_FFFF_FFFF) / 10_000_000 - 62_135_596_800;
-    let Some(t) = (unsafe { localtime(&secs).as_ref() }) else { return String::new() };
-    format!("{} {} {}", t.fields[3], MONTHS[t.fields[4].clamp(0, 11) as usize], t.fields[5] + 1900)
+    let Some((day, month, year)) = trs_worldgen::order::local_day(secs) else { return String::new() };
+    format!("{day} {} {year}", MONTHS[(month - 1).clamp(0, 11) as usize])
 }
 
 /// How a generation ended.
@@ -270,18 +106,11 @@ pub struct Making {
 /// Generates and saves: `worldGenCallback`. Nothing is written when the generation fails or is stopped.
 fn make(new: NewWorld, folder: PathBuf, watch: Arc<Watch>) -> Made {
     let started = std::time::Instant::now();
-    let file = match create(&new, watch, |_, _| ()) {
-        Ok(f) => f,
+    let (path, file) = match trs_worldgen::order::make(&new, Err(&folder), watch) {
+        Ok(made) => made,
         Err(Failure::Stopped) => return Made::Stopped,
         Err(Failure::Broken(e)) => return Made::Failed(e),
     };
-    let path = path_for(&folder, &new.header.name);
-    // Under another name first: a file that is cut short never looks like a world.
-    let part = path.with_extension("wld.part");
-    let saved = trs_saveguard::create_dir_all(&folder).and_then(|_| trs_saveguard::write(&part, &file)).and_then(|_| trs_saveguard::rename(&part, &path));
-    if let Err(e) = saved {
-        return Made::Failed(format!("{}: {e}", path.display()));
-    }
     eprintln!("[client] new world {:?}, seed {:?}: {} bytes in {:?}, {}", new.header.name, new.header.seed_text, file.len(), started.elapsed(), path.display());
     row(&path, &file).map_or_else(Made::Failed, |r| Made::World(Box::new(r)))
 }
@@ -393,6 +222,9 @@ impl Drop for Making {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use trs_ui::secret_seed::translate_seed;
+    use trs_ui::secret_seed_tables::SECRET_SEEDS;
+    use trs_worldgen::create::create;
 
     const NOW: Moment = Moment { ticks: 639_000_000_000_000_000, today: (6, 1), random: 4711, id: [7; 16] };
 
@@ -427,7 +259,7 @@ mod tests {
         o.toggle("Seed_Drunk");
         assert_eq!(on(&o), "NotTheBees Anniversary DontStarve ForTheWorthy NoTraps Remix Skyblock");
         // The whole switched on brings its parts, switched off takes them along.
-        o.select(Some(EVERYTHING));
+        o.select(Some(8));
         assert_eq!(o.special().len(), 8);
         o.toggle("Seed_Everything");
         assert_eq!(o, SeedOptions::default());

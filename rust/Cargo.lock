@@ -619,6 +619,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "terraria_rs",
+ "trs_saveguard",
  "trs_world",
 ]
 

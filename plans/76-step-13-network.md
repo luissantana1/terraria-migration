@@ -235,6 +235,18 @@ Also: 17,220 ticks each as single player, client and server equal to the origina
 - **Checks:** `game_pair_check among` (new, in `tools/pair-check.sh`): two players at a Journey world, each action once, seen by the server and the other player. `tools/join-check.sh`: PvP, team, names, bubble, map, pings both ways, the server list, joining again with the map kept. Pictures looked at, not compared with vanilla's.
 - **Not looked at in a picture:** the name, head and distance of a team member out of view; a server list with more than one server; using a pylon that works (only the server's refusal).
 
+## 13-7 status (2026-12-25): done
+
+- **`trs_server`** (`trs_game/src/bin/trs_server/`: `main.rs` settings and loop, `console.rs` commands, `worlds.rs` worlds). Vanilla's command line (`LaunchInitializer`) and `serverconfig.txt` (`files.rs`, `ServerConfig`, was there since 15b): the file wins, but for `-seed`, `-password` and `-forcepriority`.
+- **Console:** all 23 commands of vanilla's `help`, in its words; who comes, goes and what players say is printed.
+- **Bans:** `banlist.txt` in vanilla's form (`//name`, then the address), read at each joining. The whole address is banned, as in vanilla.
+- **Worlds:** without `-world` the console lists the worlds, makes one (size, difficulty, evil, name, seed, secret seeds, special seeds), deletes one, and asks for players, port and password. `-autocreate` makes the world of the settings when its file is not there. The client's creation screen and the server share the code: `trs_worldgen/src/order.rs` (moved out of `trs_client/src/new_world.rs`; `seed_options_gen.rs` moved too).
+- **Saving:** as before (ten minutes, the last player leaving, `exit`, Ctrl+C). Host & Play saves once at the end, no longer twice.
+- **Otherwise than vanilla, on purpose:** the save folder is the current folder when `-savedirectory` does not name one (never the real saves by accident); progress lines at every tenth of a pass, not every tenth of a percent; `kick` and `ban` say when nobody has that name; the password is checked before the game starts talking (13-4), so a banned player with a wrong password hears of the password.
+- **Not there:** other languages than English (no texts for them yet), the hidden `fps` command, the debug commands. The port in the router is not opened: vanilla on Linux does nothing there either.
+- **Checks:** `tools/server-check.sh` (new, about a minute): a config file makes a world, commands, a visitor is banned and stays out, the server starts again with the world; a world made, one deleted and one chosen at the console. Also `tools/pair-check.sh`, `tools/join-check.sh`, `tools/new-world-check.sh`.
+- **Not checked:** `journeypermission_` lines with a Journey player, the ten minutes' autosave in the running program, the process priority, the ban from another computer.
+
 ## Differences for later (user, 2026-12-25: fix and validate them together, in 13-9)
 
 Rule for 13-4 to 13-8: a difference that does not stop the sub-step is written here with what was seen and how to repeat it, and not traced. Only what breaks joining, playing or saving, or loses data, is fixed at once.

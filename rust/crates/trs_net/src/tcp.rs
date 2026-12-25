@@ -184,6 +184,7 @@ pub struct Tcp {
     shared: Arc<Shared>,
     slot_of: SlotOf,
     local: bool,
+    from: Option<SocketAddr>,
 }
 
 impl Tcp {
@@ -192,7 +193,9 @@ impl Tcp {
         stream.set_nodelay(true)?;
         stream.set_read_timeout(Some(SILENCE))?;
         stream.set_write_timeout(Some(SILENCE))?;
-        let local = stream.peer_addr()?.ip().to_canonical().is_loopback();
+        let from = stream.peer_addr()?;
+        let from = SocketAddr::new(from.ip().to_canonical(), from.port());
+        let local = from.ip().is_loopback();
         let shared = Arc::new(Shared { stream, out: Default::default(), work: Condvar::new(), inward: Default::default(), room: Condvar::new(), ended: AtomicBool::new(false), why: Mutex::new(None) });
         let (r, w) = (shared.clone(), shared.clone());
         std::thread::Builder::new().name("net read".into()).spawn(move || {
@@ -204,7 +207,7 @@ impl Tcp {
                 w.end(&format!("sending: {e}"));
             }
         })?;
-        Ok(Tcp { shared, slot_of, local })
+        Ok(Tcp { shared, slot_of, local, from: Some(from) })
     }
     /// For tests: a hand on the plug.
     pub fn cutter(&self) -> impl Fn() + use<> {
@@ -256,6 +259,9 @@ impl Connection for Tcp {
     fn is_guarded(&self) -> bool {
         true
     }
+    fn address(&self) -> Option<SocketAddr> {
+        self.from
+    }
     fn why(&self) -> Option<String> {
         lock(&self.shared.why).clone()
     }
@@ -277,6 +283,7 @@ pub struct Arrived {
 /// Where the server listens.
 pub struct Door {
     pub address: SocketAddr,
+    me: Arc<Mutex<Me>>,
     arrived: Receiver<Result<Arrived, String>>,
     shut: Arc<AtomicBool>,
 }
@@ -286,9 +293,14 @@ impl Door {
         let listener = TcpListener::bind(address)?;
         let (address, shut) = (listener.local_addr()?, Arc::new(AtomicBool::new(false)));
         let (to, arrived) = channel();
-        let s = shut.clone();
-        std::thread::Builder::new().name("net door".into()).spawn(move || watch(listener, me, slot_of, to, s))?;
-        Ok(Door { address, arrived, shut })
+        let (s, me) = (shut.clone(), Arc::new(Mutex::new(me)));
+        let m = me.clone();
+        std::thread::Builder::new().name("net door".into()).spawn(move || watch(listener, m, slot_of, to, s))?;
+        Ok(Door { address, me, arrived, shut })
+    }
+    /// For whoever knocks from now on; empty: none.
+    pub fn set_password(&self, password: &str) {
+        lock(&self.me).password = password.into();
     }
     /// The next one, or why somebody was not let in.
     pub fn next(&self) -> Option<Result<Arrived, String>> {
@@ -324,8 +336,8 @@ impl Drop for Knocking {
     }
 }
 
-fn watch(listener: TcpListener, me: Me, slot_of: SlotOf, to: Sender<Result<Arrived, String>>, shut: Arc<AtomicBool>) {
-    let (me, knocking) = (Arc::new(me), Arc::new(Mutex::new(HashMap::<IpAddr, usize>::new())));
+fn watch(listener: TcpListener, me: Arc<Mutex<Me>>, slot_of: SlotOf, to: Sender<Result<Arrived, String>>, shut: Arc<AtomicBool>) {
+    let knocking = Arc::new(Mutex::new(HashMap::<IpAddr, usize>::new()));
     loop {
         let next = listener.accept();
         if shut.load(SeqCst) {
@@ -343,7 +355,7 @@ fn watch(listener: TcpListener, me: Me, slot_of: SlotOf, to: Sender<Result<Arriv
         }
         *all.entry(from.ip()).or_default() += 1;
         drop(all);
-        let (me, to, here) = (me.clone(), to.clone(), Knocking(knocking.clone(), from.ip()));
+        let (me, to, here) = (lock(&me).clone(), to.clone(), Knocking(knocking.clone(), from.ip()));
         // If there is no thread to be had, the closure is dropped and the connection with it.
         let _ = std::thread::Builder::new().name("net hello".into()).spawn(move || {
             let _here = here;

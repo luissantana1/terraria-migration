@@ -67,6 +67,10 @@ pub struct Net {
     local: [Cell<bool>; 257],
     /// The texts of late, so that one that is sent can be read in the other player's language.
     texts: RefCell<HashMap<Rc<str>, Made>>,
+    /// Where the players are: by slot.
+    from: RefCell<HashMap<i32, std::net::SocketAddr>>,
+    /// What players have said to everybody, for the server's console (`SayChatCommand`).
+    pub said: RefCell<Vec<String>>,
     /// What the menu says while the client connects, or why it was sent away.
     pub status: RefCell<Option<String>>,
 }
@@ -74,7 +78,7 @@ pub struct Net {
 impl Default for Net {
     fn default() -> Self {
         let none = || std::array::from_fn(|_| Cell::new(false));
-        Net { writer: Default::default(), packed: Default::default(), reader: Default::default(), out: Default::default(), connected: none(), local: none(), texts: Default::default(), status: Default::default() }
+        Net { writer: Default::default(), packed: Default::default(), reader: Default::default(), out: Default::default(), connected: none(), local: none(), texts: Default::default(), from: Default::default(), said: Default::default(), status: Default::default() }
     }
 }
 
@@ -82,6 +86,15 @@ impl Net {
     pub fn connect(&self, who: i32, connected: bool, local: bool) {
         self.connected[who as usize].set(connected);
         self.local[who as usize].set(connected && local);
+    }
+    pub fn set_address(&self, who: i32, at: Option<std::net::SocketAddr>) {
+        match at {
+            Some(at) => self.from.borrow_mut().insert(who, at),
+            None => self.from.borrow_mut().remove(&who),
+        };
+    }
+    pub fn address(&self, who: i32) -> Option<std::net::SocketAddr> {
+        self.from.borrow().get(&who).copied()
     }
     /// The packets since the last call, in their order.
     pub fn take(&self) -> Vec<Packet> {
@@ -113,9 +126,26 @@ pub fn is_connected(g: &Game, who: i32) -> bool {
 pub fn is_local(g: &Game, who: i32) -> bool {
     g.net.local[who as usize].get()
 }
-/// Who is banned does not get as far as a message: the server program closes the door before (13-7).
-pub fn is_banned(_: &Game, _: i32) -> bool {
-    false
+/// `Netplay.IsBanned`: whether a line of the ban list is the player's address. The list may be changed by hand while the server runs.
+pub fn is_banned(g: &Game, who: i32) -> bool {
+    let Some(at) = g.net.address(who) else { return false };
+    let list = std::fs::read(ban_list(g)).unwrap_or_default();
+    String::from_utf8_lossy(&list).lines().any(|l| l == at.ip().to_string())
+}
+fn ban_list(g: &Game) -> std::path::PathBuf {
+    g.netplay.ban_file_path.get().0.as_deref().unwrap_or("banlist.txt").into()
+}
+/// `Netplay.AddBan`: the name as a remark, then the address.
+pub fn add_ban(g: &Game, who: i32) -> std::io::Result<()> {
+    use std::io::Write;
+    let at = g.net.address(who).ok_or_else(|| std::io::Error::other("no address"))?;
+    let name = g.main.player.get().at(who as usize).get().name.get();
+    let list = ban_list(g);
+    trs_saveguard::check_write(&list).map_err(std::io::Error::other)?;
+    let mut f = std::fs::OpenOptions::new().append(true).create(true).open(list)?;
+    // A name has no line of its own that could be an address.
+    let name = name.0.as_deref().unwrap_or("").replace(['\r', '\n'], " ");
+    f.write_all(format!("//{name}\n{}\n", at.ip()).as_bytes())
 }
 pub fn status(g: &Game, text: Str) {
     *g.net.status.borrow_mut() = text.0.as_deref().map(str::to_string);

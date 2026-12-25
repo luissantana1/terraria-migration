@@ -274,6 +274,13 @@ pub struct WorldInfo {
 
 /// The size name key the select screen uses (`WorldFileData.SetWorldSize`): `Small`, `Medium`, `Large` or `Unknown`.
 impl WorldInfo {
+    /// `WorldFileData.GetFullSeedText`: size, difficulty, evil, the special seeds' bits, the seed.
+    pub fn full_seed_text(&self) -> String {
+        let bits = [self.drunk_world, self.not_the_bees, self.for_the_worthy, self.anniversary, self.dont_starve, self.remix_world, self.no_traps_world, self.zenith_world, self.skyblock_world];
+        let mask: i32 = bits.iter().enumerate().map(|(i, &b)| i32::from(b) << i).sum();
+        let size = [(4200, 1200), (6400, 1800), (8400, 2400)].iter().position(|&s| s == (self.width, self.height)).map_or(0, |i| i + 1);
+        format!("{size}.{}.{}.{mask}.{}", self.game_mode + 1, if self.has_crimson { 2 } else { 1 }, self.seed)
+    }
     pub fn size_name(&self) -> &'static str {
         match self.width {
             4200 => "Small",

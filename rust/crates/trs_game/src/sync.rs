@@ -51,7 +51,13 @@ pub fn broadcast_chat_message(g: &crate::game::Game, text: Str, c: Color, except
 }
 pub fn broadcast_chat_message_as(g: &crate::game::Game, from: u8, text: Str, c: Color, except: i32) {
     match g.main.net_mode.get() {
-        2 => crate::net::send_line(g, &text, c, from, -1, except),
+        2 => {
+            if from < 255 {
+                let name = g.main.player.get().at(from as usize).get().name.get();
+                g.net.said.borrow_mut().push(format!("<{}> {}", name.0.as_deref().unwrap_or(""), text.0.as_deref().unwrap_or("")));
+            }
+            crate::net::send_line(g, &text, c, from, -1, except)
+        }
         0 => say(g, text, c, -1, except, from as i32),
         _ => {}
     }
