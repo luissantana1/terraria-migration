@@ -89,7 +89,7 @@ Hand-written lines are estimates. The trials only translated; the result was not
 | 13-6 | **The rest of the client.** Teams, PvP, names, other players on the map, server history, a map file per server, no pausing; the command kinds that decline today | 400-600 | 13-5 | each action once by script, seen by the other side |
 | 13-7 | **The server program.** Command line and config file, console commands, ban list, choosing or making a world, autosave | 400-700 | 13-4 | started from a config file, commands work, world saved |
 | 13-8 | **Traffic.** Measure 4, 16 and 64 simulated players; batching and compression. Sending only what changed: only if the numbers ask for it | 200-400 | 13-5 | numbers per tick and player written down; a slow player stalls nobody |
-| 13-9 | **Gate.** All scenes in the three modes, a long session with two clients, notes | - | all | report; then the user plays |
+| 13-9 | **Gate.** First the "Differences for later" list (end of this file), fixed and validated in one go. Then all scenes in the three modes, a long session with two clients, notes | - | all | report; then the user plays |
 
 Hand-written in all: about 3,400-5,500 lines (first version: 4,300-6,800).
 
@@ -201,3 +201,20 @@ The scenes were short (a minute each) and fought no full boss fights on the serv
 Also: 17,220 ticks each as single player, client and server equal to the original's recordings after the change (`tools/play-ticks.sh`), a short client run, unit tests.
 
 **Open:** birds and other things in the sky that vanilla's server sends (`AmbienceServer`) are not in the port; passwords travel readable, as in vanilla, until 13-4; the look of ground that has just arrived is checked with the client in 13-5.
+
+## Differences for later (user, 2026-12-25: fix and validate them together, in 13-9)
+
+Rule for 13-4 to 13-8: a difference that does not stop the sub-step is written here with what was seen and how to repeat it, and not traced. Only what breaks joining, playing or saving, or loses data, is fixed at once.
+
+| # | Difference | Whose | To do |
+|---|---|---|---|
+| D1 | Birds and other things in the sky that the server sends (`AmbienceServer`) are missing | the port | add |
+| D2 | Trees, vines and furniture at the edge of a part that has not arrived break on the player's screen | the original | user decides: keep or fix |
+| D3 | Dye plants grow at the server without the players being told (`WorldGen.plantDye`) | the original | user decides; a fix is to send the tile |
+| D4 | Thorns that come up instead of jungle grass, the same (WorldGen.cs:75428) | the original | user decides; a fix is to send the tile |
+| D5 | Things on the ground lie in other places for each player (message 39 leaves out who lets go) | the original | user decides; a fix is to tell the place to everybody |
+| D6 | An NPC whose target died flies on at the players (message 23 cannot say direction 0) | the original | user decides; a fix is to send the direction whole |
+| D7 | A chest placed twice on a slow line disappears from that player's screen (message 34) | the original | user decides; a fix is that the refusal does not remove a chest that is there |
+
+Not in this list because a sub-step has them: readable passwords (13-4), the look of ground that has just arrived (13-5).
+Validation of all together: `tools/pair-check.sh`, with the exceptions for what was fixed taken out of `net/compare.rs`.
