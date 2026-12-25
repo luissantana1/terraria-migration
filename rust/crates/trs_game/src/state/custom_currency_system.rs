@@ -115,6 +115,12 @@ pub fn get_item_expected_price<'a>(
     (*calc_for_buying) = (store_value as i64);
 }
 
+/// `GameContent.UI.CustomCurrencySystem.Include` (CustomCurrencySystem.cs:16).
+#[inline]
+pub fn include<'a>(g: &'a Gen, this: &Ref<custom_currency_system::Object>, mut coin: i32, mut how_much_is_it_worth: i32) {
+    this.value_per_unit.get().set(coin, how_much_is_it_worth);
+}
+
 /// `GameContent.UI.CustomCurrencySystem.ItemCacheCreate` (CustomCurrencySystem.cs:244).
 #[inline]
 pub fn item_cache_create<'a>(
@@ -155,6 +161,12 @@ pub fn item_cache_restore<'a>(
             inventories.get(item.item1.get().x).at((item.item1.get().y) as usize).set(item.item2.get());
         }
     }
+}
+
+/// `GameContent.UI.CustomCurrencySystem.SetCurrencyCap` (CustomCurrencySystem.cs:21).
+#[inline]
+pub fn set_currency_cap<'a>(g: &'a Gen, this: &Ref<custom_currency_system::Object>, mut cap: i64) {
+    this.currency_cap.set(cap);
 }
 
 /// `GameContent.UI.CustomCurrencySystem.TryPurchasing` (CustomCurrencySystem.cs:65).

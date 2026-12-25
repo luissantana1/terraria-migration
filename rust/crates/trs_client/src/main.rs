@@ -2264,7 +2264,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 loadout_change_time: 0.0,
                                 flashy: true,
                                 capture_mode_disabled: false,
-                                inv_bottom: 210,
+                                inv_bottom: 258,
                                 our_favorite_colour: [255, 231, 69, 255],
                                 reforge: trs_client::reforge_frame::reforge_input(
                                     &snap.ui,
@@ -2875,7 +2875,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     true
                 }
                 "Vanilla: Mouse Item / NPC Head" => {
-                    // Layer 38 (`DrawInterface_38_MouseCarriedObject`): the NPC picked on the housing page (the carried item is still owed).
+                    // Layer 38 (`DrawInterface_38_MouseCarriedObject`): the carried item, else the NPC picked on the housing page.
+                    if let (true, Some(h), Some(fonts), Some(t)) = (ui_bridge.ready(), hotbar_frame.as_ref(), ui_bridge.fonts(), snap_now.and_then(trs_client::inventory_layer::phase_table)) {
+                        let mouse = [hud_screen.mouse[0] as i32 as f32, hud_screen.mouse[1] as i32 as f32];
+                        let text = trs_ui::textdraw::TextInput { pulse: h.frame.mouse_text_colour, mouse, glyph_time: h.glyph_time };
+                        let item = trs_ui::slot::InvItem { item: t.carried.item, color: t.carried.color, animated: trs_client::hud_inputs::item_animated(t.carried.item.type_) };
+                        if !t.carried.is_air() && ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                            // The glow of a fresh craft (`CraftingEffects.GetGlow`) is not drawn.
+                            let drawn = trs_ui::slot::draw_carried_item(&mut ui_batch, ui_bridge.assets(), &fonts, &h.frame, &item, mouse, hud.cursor.scale, 0.0, false, &text);
+                            let _ = ui_batch.end();
+                            if let Err(e) = drawn {
+                                trs_client::debug_eprintln!("[client] carried item: {e:?}");
+                            }
+                        }
+                    }
                     if let (true, Some(snap), Some(f)) = (ui_bridge.ready(), snap_now, sim.as_ref().and_then(|s| s.town())) {
                         let air = trs_client::inventory_layer::phase_table(snap).map_or(true, |t| t.carried.item.type_ == 0 || t.carried.item.stack == 0);
                         if !host_inventory_open {

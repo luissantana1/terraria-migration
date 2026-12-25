@@ -8974,7 +8974,7 @@ pub fn initialize_almost_everything<'a>(g: &'a Gen, this: &Cut) {
         main::find_announcement_box_status(g);
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6693", || {
-        g.custom_currency_id.defender_medals.set(0);
+        custom_currency_manager::initialize(g);
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6694", || {
         wing_stats_initializer::load(g);
@@ -9207,7 +9207,7 @@ pub fn initialize_almost_everything<'a>(g: &'a Gen, this: &Cut) {
         content_samples::fix_items_after_recipes_are_added(g);
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6785", || {
-        ();
+        item_sorting::setup_white_lists(g);
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6786", || {
         content_samples::rebuild_item_creative_sorting_i_ds_after_recipes_are_set_up(g);

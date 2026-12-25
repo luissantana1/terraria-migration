@@ -25,7 +25,7 @@ use trs_render::ui::{Dst, UiBatch};
 use crate::chat::multiply_rgba;
 use crate::draw::{color_mul, Assets};
 use crate::sliders::get_lerp_value;
-use crate::slot::{check_hooks, draw_item_icon, stack_text, InvItem, SlotDraw, SlotDrawError, SlotFrame};
+use crate::slot::{draw_item_icon, stack_text, InvItem, SlotDraw, SlotDrawError, SlotFrame};
 use crate::textdraw::{FontId, TextFonts, TextInput};
 
 const WHITE: [u8; 4] = [255, 255, 255, 255];
@@ -366,13 +366,9 @@ pub fn draw_equip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
             8..=12 => ("Images/Inventory_Back13", loadout_color(context, f.loadout_index, back, f.time_for_visual_effects, f.loadout_change_time, f.flashy)),
             16..=20 => ("Images/Inventory_Back3", back),
             33 => ("Images/Inventory_Back12", back),
-            _ => return Err(SlotDrawError::Overlay),
+            _ => unreachable!("not an equipment context: {context}"),
         }
     };
-    // The hooks of the drawn item (before any draw), and the new-and-shiny check above.
-    if !air(&item.item) {
-        check_hooks(sf, &sd)?;
-    }
     let value = assets.get(name);
     let s = scale;
     let bg = color_mul(color2, dim);

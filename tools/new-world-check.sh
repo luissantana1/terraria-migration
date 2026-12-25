@@ -28,4 +28,6 @@ ls "$SB/Worlds" | diff "$OUT/before.txt" - | grep '^>'
 V="${WORLDGEN_DIR:-$HOME/.cache/trs-worldgen-seeds}/celebration/world.wld"; N="$(ls "$SB/Worlds" | diff "$OUT/before.txt" - | sed -n 's/^> //p' | grep '\.wld$' | head -1)"
 [ -n "$N" ] && [ "$(grep -ac 'live world' "$OUT/client.log")" = 2 ] || { echo "no new world, or it did not open"; exit 1; }
 [ -s "$V" ] || { echo "vanilla's file is not there: tools/worldgen-seeds.sh --make celebration"; exit 2; }
+# The world was played and saved when the client ended: the file as it was made is the backup.
+[ -e "$SB/Worlds/$N.bak" ] && N="$N.bak"
 "$M/tools/world-file-compare.py" "$SB/Worlds/$N" "$V"

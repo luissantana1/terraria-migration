@@ -148,3 +148,19 @@ pub fn get_prices<'a>(g: &'a Gen, mut item: Ref<item::Object>, calc_for_selling:
         &mut (*calc_for_buying),
     );
 }
+
+/// `GameContent.UI.CustomCurrencyManager.Initialize` (CustomCurrencyManager.cs:14).
+#[inline]
+pub fn initialize<'a>(g: &'a Gen) {
+    g.custom_currency_manager.next_currency_index.set(0i32);
+    g.custom_currency_id.defender_medals.set(custom_currency_manager::register_currency(g, custom_currency_single_coin::new(g, 3817i32, 999i64)));
+}
+
+/// `GameContent.UI.CustomCurrencyManager.RegisterCurrency` (CustomCurrencyManager.cs:20).
+#[inline]
+pub fn register_currency<'a>(g: &'a Gen, mut collection: Ref<custom_currency_system::Object>) -> i32 {
+    let mut next_currency_index: i32 = g.custom_currency_manager.next_currency_index.get();
+    g.custom_currency_manager.next_currency_index.set(g.custom_currency_manager.next_currency_index.get() + 1);
+    g.custom_currency_manager.currencies.get().set(next_currency_index, collection.clone());
+    return next_currency_index;
+}

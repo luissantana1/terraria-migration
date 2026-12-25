@@ -10,16 +10,12 @@
 //! `lightColor = (255, 255, 255, 75 + 150 * scale)`), the host's hotbar count (`num22`, -1 for none: `trs_client::item_inputs`), and
 //! the player and client values the draw reads (`SlotFrame`).
 //!
-//! Named hooks: each is a `SlotDrawError` returned BEFORE anything is drawn, so a slot is either drawn in full or not at all:
-//! - `Coin`: `item.IsACoin` (types 71-74) in the contexts 3-4 and the hotbar (8d5 and later); contexts 0-2 draw the coin
-//!   path (`CoinSlot.DrawItemCoin`, 8d3b, `draw_item_coin`).
-//! - `Animated`: `Main.itemAnimations[type]` is set (a `DrawAnimation` frame; the caller says so in `SlotDraw::animated`).
-//! - `GlowMask`: `item.glowMask != -1` (not 3779, 46, 5462): the glow layer with its phase, disco, 5669, 3858 and trusty colours
-//!   (DrawItemIcon 2898-2952), and `GetPhaseColor` (Item.cs 49063) and `GetTrustyPalGlowColor` (2999-3006) are not ported.
-//! - `Overlay`: the special overlays of 2530-2600 (types 5324, 5329, 5330, 6168, 6169, 6193, 6194) and `ItemID.Sets.TrapSigned` and
-//!   `ItemID.Sets.DrawUnsafeIndicator` (the wire and the unsafe textures, DrawItemIcon 2919-2935 and 2955-2962 in the source's order).
-//! - `Notification`: the 5667 and 6174 notification icon when `ownedProjectileCounts[1098]` or `[1123]` is positive (2955).
-//! - `MouseGlow`: `Main.DoGlowingMouseItemDraw` (the carried item's glow, 8e1; the flag is a client value).
+//! Drawn without its extra layer (visual parity, step 11 of the plan; a refused item would take the whole window with it):
+//! - `item.glowMask != -1` (not 3779, 46, 5462): the glow layer with its phase, disco, 5669, 3858 and trusty colours (DrawItemIcon 2898-2952).
+//! - The special overlays of 2530-2600 (types 5324, 5329, 5330, 6168, 6169, 6193, 6194), `ItemID.Sets.TrapSigned` and
+//!   `ItemID.Sets.DrawUnsafeIndicator` (the wire and the unsafe textures, DrawItemIcon 2919-2935 and 2955-2962).
+//! - The 5667 and 6174 notification icon when `ownedProjectileCounts[1098]` or `[1123]` is positive (2955).
+//! - `Main.DoGlowingMouseItemDraw`: the carried item's second, shader-tinted icon (2508-2530).
 //! Not in the frame at all: `_nextTickDrawAvailable` (set by sort and chest open, 8d4 and 8d5; empty here), the gamepad path
 //! (`UILinkPointNavigator` and the radial draw mode: `PlayerInput.UsingGamepadUI` is false in the hotbar), `GetDimSlotForMouseItem`
 //! and `ShouldHighlightSlotForMouseItem` (ItemSlot.cs 1274-1398: no case for context 13, so the fade is 1 and no highlight; the
@@ -120,11 +116,6 @@ pub enum SlotDrawError {
     Chat(String),
     /// `item::defaults` refused the record of a crafting item (plan 70, 8d6a2): the Debug text of the error.
     Defaults(String),
-    Coin,
-    GlowMask,
-    Overlay,
-    Notification,
-    MouseGlow,
     /// A new-and-shiny item outside the override: `Options.HighlightNewItems` (a client option) decides the background, and the
     /// frame does not carry it (8d1b1 named gap).
     NewAndShiny,
@@ -178,37 +169,6 @@ pub fn pulse_color(pulse: u8) -> [u8; 4] {
 /// `Item.IsACoin`: `type` in 71-74 (Item.cs 373-382).
 fn is_a_coin(t: i32) -> bool {
     (71..=74).contains(&t)
-}
-
-/// The checks of every hook for a slot that would be drawn (`flag4`: a non-air item). Runs before any draw.
-pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawError> {
-    let it = &d.item;
-    let air = it.type_ <= 0 || it.stack <= 0;
-    if air {
-        return Ok(());
-    }
-    // The coin path (ItemSlot.cs 2500) runs in every context vanilla draws a slot in: the inventory contexts 0, 1, 2 and 6 (8d3b,
-    // 8d3c), the chest contexts 3 and 4 (8d5a, `ChestEntries`), the void bag 32 (8d5b-2, default coin state: vanilla's
-    // `CoinSlot` has no entry for it) and the hotbar 13 and 36 (8d3c, with the default coin state). The rest keep the hook.
-    // The shop (15, 8d5c-1) has the default coin state too: vanilla's `CoinSlot.UpdateDrawState` has no entry for it.
-    // The crafting contexts 41, 42 and 43 have no `CoinSlot` entry either: the default coin state (plan 70, 8d6a2).
-    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 14 | 15 | 32 | 35 | 36 | 41 | 42 | 43) {
-        return Err(SlotDrawError::Coin);
-    }
-    if it.glow_mask != -1 && it.type_ != 3779 && it.type_ != 46 && it.type_ != 5462 {
-        return Err(SlotDrawError::GlowMask);
-    }
-    let special = matches!(it.type_, 5324 | 5329 | 5330 | 6168 | 6169 | 6193 | 6194);
-    if special || TRAP_SIGNED.get(it.type_) != 0 || DRAW_UNSAFE_INDICATOR.get(it.type_) != 0 {
-        return Err(SlotDrawError::Overlay);
-    }
-    if (it.type_ == 5667 || it.type_ == 6174) && f.owned_notification_projectiles {
-        return Err(SlotDrawError::Notification);
-    }
-    if f.do_glowing_mouse_item_draw {
-        return Err(SlotDrawError::MouseGlow);
-    }
-    Ok(())
 }
 
 /// The background texture and colour (ItemSlot.cs 2091-2226 for context 13). Returns the asset name and `color2`.
@@ -351,7 +311,6 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
     let flag = d.context == 36 || (d.slot == f.selected_item && !f.has_override);
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
-    check_hooks(f, d)?;
 
     let (value_name, color2) = background(f, d, flag);
     // CoinSlot.UpdateDrawState for context 13 (CoinSlot.cs 324-329): fadeItem 0, fadeScale 1, coinYOffset 0, stackTextScale 1,
@@ -436,7 +395,7 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 /// - `Options.HighlightNewItems` (context 0 reads it, 2138): a new-and-shiny item outside the override is `SlotDrawError::NewAndShiny`.
 /// - the carried item `Main.mouseItem` (`ShouldHighlightSlotForMouseItem` 2360, `GetDimSlotForMouseItem` 2335, decision F, 8d1c): taken
 ///   as air (the fixture prints `mouseItemAir=1`), so no highlight and no fade.
-/// - `Main.DoGlowingMouseItemDraw` (2508) and the coin path (`IsACoin`, 2500): the same named hooks as the hotbar (`check_hooks`).
+/// - `Main.DoGlowingMouseItemDraw` (2508) and the coin path (`IsACoin`, 2500):.
 /// - the loadout shares (`canLoadoutShareAt`) are false for contexts 0, 2 and 6 (ItemSlot.cs 367-371): no loadout icon here.
 ///
 /// `coin` is the slot's `CoinSlot.UpdateDrawState` result (8d3a, `coin.rs`), taken from the caller: `CoinDrawState::default()` for
@@ -496,7 +455,6 @@ fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
-    check_hooks(f, d)?;
     // 2287-2310: a glow replaces the background and its colour (it runs after the switch, so it also wins over the new-and-shiny
     // highlight of 2100, which is why the glow comes first here).
     let s = d.scale;
@@ -730,7 +688,7 @@ pub struct InvItem {
 /// `DrawInterface_38_MouseCarriedObject` (Main.cs 46114-46131): the carried item drawn at the cursor, as `ItemSlot.Draw(spriteBatch,
 /// ref inv, 21, new Vector2(mouseX, mouseY))` with `Main.inventoryScale = cursorScale`. Context 21 has no background (`flag3`, ItemSlot.cs
 /// 2226-2228), no fade and no highlight (`GetDimSlotForMouseItem` and `ShouldHighlightSlotForMouseItem` have no case for 21), no empty
-/// icon, no coin path unless the item is a coin (`check_hooks`), the icon (`DrawItemIcon`, `itemFade` 1, the environment colour White), and
+/// icon, the coin path when the item is a coin, the icon (`DrawItemIcon`, `itemFade` 1, the environment colour White), and
 /// the stack text (2689-2704, the same as the inventory contexts). The potion and mana overlays are for context 13 and 34 only.
 ///
 /// Inputs (each a caller value, not stored by the client): `cursor` (`mouseX`, `mouseY`, the cursor position in the UI scale: a live
@@ -748,16 +706,16 @@ pub fn draw_carried_item(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts
     // The layer sets DoGlowingMouseItemDraw itself; its glow is the separate check below, so the frame's flag is off here.
     let mut f2 = *f;
     f2.do_glowing_mouse_item_draw = false;
-    check_hooks(&f2, &d)?;
-    if glow > 0.0 && flashy {
-        return Err(SlotDrawError::MouseGlow);
-    }
     let s = cursor_scale;
     let value = assets.get("Images/Inventory_Back");
     // `vector = value.Size() * inventoryScale` (the icon centre); no background is drawn for context 21.
     let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];
     let center = [cursor[0] + vector[0] / 2.0, cursor[1] + vector[1] / 2.0];
-    draw_item_icon(batch, assets, &f2, &d, center, s, WHITE, 1.0)?;
+    if is_a_coin(it.type_) {
+        draw_item_coin(batch, assets, it.type_, 0, center, s, 32.0, WHITE, 0, f.g_fade, f.disco, 1.0)?;
+    } else {
+        draw_item_icon(batch, assets, &f2, &d, center, s, WHITE, 1.0)?;
+    }
     if it.stack > 1 {
         let ls = fonts.font(FontId::ItemStack).line_spacing as f32;
         let v4 = [10.0f32, 26.0 + ls];
@@ -903,7 +861,7 @@ mod coin_draw_tests {
     use trs_render::{Blend, SpriteSampler};
 
     fn frame_of(t: i32, stack: i32, context: i32) -> SlotDraw {
-        // glowMask -1 is "no glow mask" (the hook of `check_hooks`); the record default is 0.
+        // glowMask -1 is "no glow mask"; the record default is 0.
         let item = ItemRecord { type_: t, stack, glow_mask: -1, ..ItemRecord::default() };
         SlotDraw { link_point_id: -1, item, color: [0, 0, 0, 0], context, slot: 3, position: [10.0, 20.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow: Default::default() }
     }
@@ -994,18 +952,20 @@ mod coin_draw_tests {
     }
 
     #[test]
-    fn coin_hook_is_lifted_for_inventory_contexts_only() {
-        let f = slot_frame();
-        for ctx in [0, 1, 2, 3, 4, 6, 13, 32, 36] {
-            assert!(check_hooks(&f, &frame_of(71, 1, ctx)).is_ok(), "context {ctx} draws the coin");
+    fn a_coin_draws_as_a_coin_in_the_crafting_list_and_on_the_cursor() {
+        for ctx in [15, 21, 22] {
+            let (mut batch, mut assets) = setup("Images/Coin_0", 12, 112);
+            for back in ["", "4", "6"] {
+                assets.add(&format!("Images/Inventory_Back{back}"), 52, 52);
+            }
+            let fonts = crate::inworld::chest_panel_tests::empty_fonts(&mut assets);
+            if ctx == 21 {
+                let coin = InvItem { item: frame_of(71, 1, ctx).item, color: TRANSPARENT, animated: false };
+                draw_carried_item(&mut batch, &assets, &fonts, &slot_frame(), &coin, [5.0, 5.0], 1.0, 0.0, false, &TextInput::default()).unwrap();
+            } else {
+                draw_inventory_slot(&mut batch, &assets, &fonts, &slot_frame(), &frame_of(71, 1, ctx), &CoinDrawState::default(), &TextInput::default()).unwrap();
+            }
         }
-        // Other contexts keep the named hook (the shop, 15, is lifted in 8d5c-1).
-        for ctx in [5, 7, 8, 21] {
-            assert_eq!(check_hooks(&f, &frame_of(72, 2, ctx)), Err(SlotDrawError::Coin), "context {ctx}");
-        }
-        assert!(check_hooks(&f, &frame_of(72, 2, 15)).is_ok(), "the shop draws the coin (default state)");
-        // An air slot passes the hooks (the fade-out path), for any context.
-        assert!(check_hooks(&f, &frame_of(0, 0, 0)).is_ok());
     }
 
     #[test]
@@ -1023,10 +983,6 @@ mod coin_draw_tests {
         for s in [0.6f32, 0.75, 1.0, 1.3] {
             assert_eq!(coin_stack_text_scale_alpha(s, &CoinDrawState::default()), (s, 1.0));
         }
-        // A non-coin item is not a coin: the hooks do not change for it in any inventory context.
-        let f = slot_frame();
-        assert!(check_hooks(&f, &frame_of(75, 5, 0)).is_ok());
-        assert!(check_hooks(&f, &frame_of(75, 5, 2)).is_ok());
     }
 }
 

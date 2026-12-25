@@ -1533,6 +1533,8 @@ sealed class Emit
 			case IBlockOperation b: return Block(b) + "\n";
 			case IEmptyOperation: return "";
 			// A packet: what the server tells the clients is sync.rs's business, and the values it holds are read from the state.
+			// The boss of several parts is registered; its text is asked for when it is shown.
+			case IExpressionStatementOperation { Operation: ISimpleAssignmentOperation { Target: IMemberReferenceOperation { Member: { Name: "Name" }, Instance: IInvocationOperation { TargetMethod: { Name: "RegisterCompositeTypeBoss" } } boss } } }: return Expr(boss) + ";\n";
 			case IVariableDeclarationGroupOperation pk when Facts.Play && pk.Declarations.All(d => d.Declarators.All(v => v.Symbol.Type.Name == "NetPacket")): return "";
 			case IExpressionStatementOperation { Operation: IInvocationOperation { TargetMethod: { Name: "Write" }, Instance: { } pw } pwi } when Facts.Play && pw.DescendantsAndSelf().Any(o => o.Type?.Name == "NetPacket") && pwi.Arguments.All(a => Pure(a.Value)): return "";
 			case IVariableDeclarationGroupOperation g: return string.Concat(g.Declarations.SelectMany(d => d.Declarators.Select(v => Declare(v, v.Initializer ?? d.Initializer))));
@@ -2528,7 +2530,7 @@ sealed class Emit
 		if (name == "Terraria.GameContent.Generation.Dungeon.DungeonUtils.IsConsideredDungeonWall") return "crate::given::is_dungeon_wall(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
 		if (name == "Terraria.GameContent.Generation.Dungeon.DungeonUtils.IsConsideredDungeonTile") return "crate::given::is_dungeon_tile(g, " + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.Initializers.DyeInitializer.Load") return "crate::given::load_dyes(g)";
-		if (name == "Terraria.GameContent.UI.CustomCurrencyManager.Initialize") return "g.custom_currency_id.defender_medals.set(0)";
+		if (!Facts.Play && name == "Terraria.GameContent.UI.CustomCurrencyManager.Initialize") return "g.custom_currency_id.defender_medals.set(0)";
 		if (name == "Terraria.NPC.GiveTownUniqueDataToNPCsThatNeedIt") return "crate::given::town_npc_data(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
 		if (name is "Terraria.NetMessage.SendData" or "Terraria.NetMessage.TrySendData")
 		{

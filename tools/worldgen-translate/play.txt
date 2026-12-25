@@ -22,7 +22,6 @@ root Terraria.Main.Initialize
 root Terraria.Main.Initialize_Entities
 # Windows, options, input, messages between players: the client's, or step 13's.
 skip Terraria.Main.SetTitle
-skip Terraria.UI.ItemSorting.SetupWhiteLists
 skip Terraria.Main.BindSettingsTo
 skip Terraria.GameInput.PlayerInput.Initialize
 skip Terraria.ID.TorchID.Initialize

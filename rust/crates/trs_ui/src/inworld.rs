@@ -4672,7 +4672,7 @@ mod shop_panel_tests {
         let mut it = ItemRecord::default();
         it.type_ = t;
         it.stack = stack;
-        it.glow_mask = -1; // "no glow mask" (`check_hooks`)
+        it.glow_mask = -1; // "no glow mask"
         InvItem { item: it, color: [0; 4], animated: false }
     }
 
@@ -4885,7 +4885,7 @@ mod shop_panel_tests {
 }
 
 #[cfg(test)]
-mod chest_panel_tests {
+pub(crate) mod chest_panel_tests {
     use super::*;
     use crate::slot::{InvItem, SlotFrame};
     use std::rc::Rc;
@@ -4905,7 +4905,7 @@ mod chest_panel_tests {
     }
 
     /// Five empty fonts (no glyphs, no pages): the paths tested here draw no text (air slots, closed and bank gates).
-    pub(super) fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
+    pub(crate) fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
         let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         // One zero-size default glyph (' '), so a label measures and draws as an empty string (`glyph` falls back to it).
         let entries = (0..5)

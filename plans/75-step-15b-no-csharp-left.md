@@ -49,7 +49,7 @@ Rust (3,000-5,000 lines). Vanilla's network code is not ported at all.
 | **15b-8** | DONE. **The answers.** The 3,350 questions of 75a answered from the Rust state, module by module: tiles and items, players, NPCs, projectiles. Try first to translate the C# that answers them today (the cases in `csharp/common/PortDiag`), instead of writing them by hand. Leftover calls of 10b (`UpdateBuffs`, `UpdateEquips`, the 6 small ones) go native | | 5,000-8,000 | 3-6 h | alone |
 | **15b-9** | DONE. **Main loop and server:** the 19 phases in Rust, start, pause, autosave, sleep, day rate, the console commands, chat commands; twin run | 9,000 | 1,000-1,500 | 1-1.5 h | beside 15b-8 |
 | **15b-10** | DONE. **The switch:** a Rust host program with today's link and snapshot; the client starts it instead of Mono (`NATIVE_HOST=0` for the old one). Same feeds, same saves | | 1,500-2,500 | 1.5-2.5 h | alone |
-| **15b-11** | **Smoke tests in parts** and repairs; a long session; tick time alone | | 200-500 | 0.5-1.5 h | tests side by side |
+| **15b-11** | DONE. **Smoke tests in parts** and repairs; a long session; tick time alone | | 200-500 | 0.5-1.5 h | tests side by side |
 | **15b-12** | **Remove the C#:** tests moved to the native build, `server/`, `host/`, `csharp/`, their build scripts and the rewriter out; docs | | 200-500 | 0.5-1 h | alone |
 | **Total** | | **109,000** | **14,000-23,000** | **18-31 h** | |
 
@@ -311,3 +311,28 @@ Drop rules, fishing rules, bestiary and its order, shop preferences, townspeople
 The three scripts that start the client (`tools/run-native-preview.sh`, `tools/capture-port.sh`, `tools/new-world-check.sh`) give it `trs_host` as `TRS_HOST_CMD`. `NATIVE_HOST=0` gives it the C# server as before, with its `NATIVE_SIM` switch. The client itself did not change: it starts what `TRS_HOST_CMD` names, and opens another world by starting it again. A preview with the Rust host needs neither `runtime/` nor Mono.
 
 - Tools that compare the C# server with itself (`*-diff.sh`, `worldgen-host-check.sh`, the oracle runs) still use the C# and go with 15b-12 or the gate.
+
+## 15b-11 status (2026-12-25): smoke tests and repairs
+
+**The same capture on the Rust and on the C# host, every tick of the log compared:**
+
+| Part | Scenes (ticks) | Result |
+|---|---|---|
+| Walking, light, fighting, death | `forest` (536), `cave` (176), `death` (721), `effects` (1,301), `loaded` (701), `census` (1,111), `glows` (531) | equal |
+| Tiles, building, hovering | `tileuse` (376), `tileuse2` (401), `hover` (281) | equal |
+| Items, chests, town | `items` (351), `town` (356), `clothes` (256), `npctalk` (197) | equal |
+| | `chests` (351) | equal but for the extractinator's random find |
+| Sorting and the shop | `sortshop` (new): sorting equal | the scripted talk (`cmd 14`) does nothing on the C# host, so buying was looked at on the Rust host only |
+
+- The pictures of `census`, `hover`, `glows`, `loaded` and `tileuse2` differ only where chance decides (clouds, dust, who hits whom).
+- **Worlds and characters:** `new-world-check.sh` with `newcharacter`, `saveworld` and `newworld`. The new world is vanilla's to the byte (the script compares the file from before the playing now). Vanilla loads the world and the character that the Rust host played and saved, and both write the same files again but for the clock (`file-state.sh`, `game_file_check`).
+- **Long runs without a client:** 30,000 ticks on three worlds, 40,000 on two in hard mode and expert; no exception. With the client: 5,900 ticks of running, jumping and hitting (`capture-port.sh` with a made script).
+- **Tick time with the client:** 0.6 to 1.1 ms, packing the snapshot 1.0 to 1.5 ms. The C# host needs 12.4 ms a tick on the same `loaded` scene. This machine was not quiet: numbers for the gate must be taken again.
+- `run-native-preview.sh` was started on a folder of its own and ended cleanly.
+
+**Found and repaired:**
+- **Three tables were empty in a game that starts by itself:** the lists the inventory is sorted by, the currency of the Defender Medals, and the bosses made of several NPCs. The recorded runs take them from vanilla's state, so they could not show it. `game_file_check` loads the texts now and compares them; what it still lists is the client's (keys, controller) or a random seed.
+- **The client's inventory** (all of it also with the C# host): a coin in the crafting list (offered as soon as one carries coins) or an item with a glow mask, a trap sign or an "unsafe" sign anywhere stopped the drawing of the whole window. Coins are drawn in every slot; the other items are drawn without the small extra. The shop and the chest stood one row too high (`invBottom` is 258). The item on the cursor was never drawn.
+
+**Not covered:** wiring and traps as a scene (recorded in 15b-1 only), an invasion or a boss from start to end with the client, buying compared with vanilla, a play session by the user. `start`, `files`, the call lists, `worldgen-check` and `b-dope-0-all` were not run again after 15b-5: they belong to the gate.
+**Visual gaps, noted only:** glow masks and signs on items in slots, the glow of a fresh craft, the happiness icon and percentage of the shop.

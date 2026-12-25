@@ -301,14 +301,14 @@ pub fn static_new<'a>(g: &'a Gen) {
     npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![35i32, 36i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 113i32, Arr::<i32>::from_vec(vec![115i32, 116i32, 117i32, 118i32, 119i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 657i32, Arr::<i32>::from_vec(vec![658i32, 659i32, 660i32]));
-    let _ = crate::given::text(g, &Str::new("Enemies.TheTwins"), &[]);
+    npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![126i32, 125i32]));
     npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![127i32, 128i32, 129i32, 130i32, 131i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 134i32, Arr::<i32>::from_vec(vec![139i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 262i32, Arr::<i32>::from_vec(vec![264i32]));
     npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![245i32, 246i32, 247i32, 248i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 370i32, Arr::<i32>::from_vec(vec![372i32, 373i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 439i32, Arr::<i32>::from_vec(vec![454i32, 455i32, 456i32, 457i32, 458i32, 459i32]));
-    let _ = crate::given::text(g, &Str::new("Enemies.MoonLord"), &[]);
+    npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![398i32, 396i32, 397i32]));
 }
 
 /// `GameContent.NPCDamageTracker.Stop` (NPCDamageTracker.cs:314).

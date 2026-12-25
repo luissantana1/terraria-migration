@@ -1,0 +1,39 @@
+# Plan 75, 15b-11: sorting the inventory, then the tavernkeep's shop, one thing for coins and one for Defender Medals.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 200 200 20 20
+112 townnpc 550 3
+120 give 12 9 200
+120 give 14 74 5
+120 give 16 3817 60
+120 give 18 29 3
+120 give 21 757 1
+120 give 23 1 1
+120 give 25 2676 1
+120 give 27 40 100
+120 give 30 23 12
+120 give 33 189 9
+120 give 36 3 500
+120 give 39 3817 40
+130 key escape down
+131 key escape up
+150 grab before
+155 cmd 9 0 0 0
+170 grab sorted
+175 key escape down
+176 key escape up
+185 cmd 14 6 0 0
+195 grab talk
+197 cmd 27 20 0 0
+210 grab shop
+215 cmd 10 10 0 0
+220 grab medals
+225 cmd 3 0 45 3
+230 cmd 10 0 0 0
+236 cmd 3 0 46 3
+238 cmd 3 1 50 3
+239 aim 20 -100
+248 grab coins
+250 end

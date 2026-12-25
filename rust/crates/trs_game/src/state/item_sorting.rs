@@ -328,6 +328,2520 @@ pub fn setup_sorting_priorities<'a>(g: &'a Gen) {
     g.item_sorting.layer_list.get().add(g.item_sorting_item_sorting_layers.last_trash.get());
 }
 
+/// `UI.ItemSorting.SetupWhiteLists` (ItemSorting.cs:1272).
+pub fn setup_white_lists<'a>(g: &'a Gen) {
+    g.item_sorting.layer_white_lists.get().clear();
+    let mut list: List<Ref<item_sorting_item_sorting_layer::Object>> = List::<Ref<item_sorting_item_sorting_layer::Object>>::new();
+    let mut list2: List<Ref<item::Object>> = List::<Ref<item::Object>>::new();
+    let mut list3: List<i32> = List::<i32>::new();
+    list.add(g.item_sorting_item_sorting_layers.weapons_melee.get());
+    list.add(g.item_sorting_item_sorting_layers.weapons_ranged.get());
+    list.add(g.item_sorting_item_sorting_layers.weapons_magic.get());
+    list.add(g.item_sorting_item_sorting_layers.weapons_minions.get());
+    list.add(g.item_sorting_item_sorting_layers.weapons_assorted.get());
+    list.add(g.item_sorting_item_sorting_layers.weapons_ammo.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_picksaws.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_hamaxes.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_pickaxes.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_axes.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_hammers.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_terraforming.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_fishing.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_golf.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_instruments.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_keys.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_kites.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_ammo_leftovers.get());
+    list.add(g.item_sorting_item_sorting_layers.tools_misc.get());
+    list.add(g.item_sorting_item_sorting_layers.armor_combat.get());
+    list.add(g.item_sorting_item_sorting_layers.armor_vanity.get());
+    list.add(g.item_sorting_item_sorting_layers.armor_accessories.get());
+    list.add(g.item_sorting_item_sorting_layers.equip_grapple.get());
+    list.add(g.item_sorting_item_sorting_layers.equip_mount.get());
+    list.add(g.item_sorting_item_sorting_layers.equip_cart.get());
+    list.add(g.item_sorting_item_sorting_layers.equip_light_pet.get());
+    list.add(g.item_sorting_item_sorting_layers.equip_vanity_pet.get());
+    list.add(g.item_sorting_item_sorting_layers.potions_dyes.get());
+    list.add(g.item_sorting_item_sorting_layers.potions_hair_dyes.get());
+    list.add(g.item_sorting_item_sorting_layers.potions_life.get());
+    list.add(g.item_sorting_item_sorting_layers.potions_just_the_mushroom.get());
+    list.add(g.item_sorting_item_sorting_layers.potions_mana.get());
+    list.add(g.item_sorting_item_sorting_layers.potions_elixirs.get());
+    list.add(g.item_sorting_item_sorting_layers.potions_buffs.get());
+    list.add(g.item_sorting_item_sorting_layers.potions_food.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_valuables.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_painting.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_wiring.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_materials.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_just_the_glowing_mushroom.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_ropes.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_herbs_and_seeds.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_acorns.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_gems.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_boss_bags.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_critters.get());
+    list.add(g.item_sorting_item_sorting_layers.misc_extractinator.get());
+    list.add(g.item_sorting_item_sorting_layers.last_materials.get());
+    list.add(g.item_sorting_item_sorting_layers.last_tiles_important.get());
+    list.add(g.item_sorting_item_sorting_layers.last_tiles_common.get());
+    list.add(g.item_sorting_item_sorting_layers.last_not_trash.get());
+    list.add(g.item_sorting_item_sorting_layers.last_trash.get());
+    {
+        let mut i: i32 = (-48i32);
+        while (i < (g.item_id.count.get() as i32)) {
+            let mut item: Ref<item::Object> = item::new(g);
+            item::net_defaults(g, &item, i);
+            list2.add(item.clone());
+            list3.add((i + 48i32));
+            i += 1;
+        }
+    }
+    let mut array: Arr<Ref<item::Object>> = list2.to_array();
+    g.item_sorting.layer_count.set(list.count());
+    g.item_sorting.layer_index_for_item_type.set(Arr::<i32>::new((g.item_id.count.get() as i32)));
+    {
+        let mut j: i32 = 0i32;
+        while (j < list.count()) {
+            let mut item_sorting_layer: Ref<item_sorting_item_sorting_layer::Object> = list.get(j);
+            let mut list4: List<i32> = {
+                let f_: Fun<dyn for<'x> Fn(&'x Gen, Ref<item_sorting_item_sorting_layer::Object>, Arr<Ref<item::Object>>, List<i32>) -> List<i32>> =
+                    match item_sorting_layer.clone().name.get().0.as_deref().unwrap_or("") {
+                        "Weapons - Melee" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q3_ = items_to_sort.clone();
+                                    let f3_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((((((inv.at((i) as usize).get().damage.get() > 0i32)
+                                                && !inv.at((i) as usize).get().consumable.get())
+                                                && (inv.at((i) as usize).get().ammo.get() == 0i32))
+                                                && inv.at((i) as usize).get().melee.get())
+                                                && (inv.at((i) as usize).get().pick.get() < 1i32))
+                                                && (inv.at((i) as usize).get().hammer.get() < 1i32))
+                                                && (inv.at((i) as usize).get().axe.get() < 1i32));
+                                        }))
+                                    };
+                                    q3_.filter(|x_| f3_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s4_ = indexes_sortable.clone();
+                                    for i4_ in 0..s4_.count() {
+                                        let mut item: i32 = s4_.get(i4_);
+                                        items_to_sort.remove(&item);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_damage(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_damage(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Weapons - Ranged" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q5_ = items_to_sort.clone();
+                                    let f5_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((((inv.at((i) as usize).get().damage.get() > 0i32) && !inv.at((i) as usize).get().consumable.get())
+                                                && (inv.at((i) as usize).get().ammo.get() == 0i32))
+                                                && inv.at((i) as usize).get().ranged.get())
+                                                || ((inv.at((i) as usize).get().type_.get() >= 0i32)
+                                                    && (unsafe { g.item_id_sets.sorting_priority_weapons_ranged.r() }
+                                                        .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                        .get()
+                                                        > (-1i32))));
+                                        }))
+                                    };
+                                    q5_.filter(|x_| f5_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s6_ = indexes_sortable.clone();
+                                    for i6_ in 0..s6_.count() {
+                                        let mut item2: i32 = s6_.get(i6_);
+                                        items_to_sort.remove(&item2);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = item_sorting_item_sorting_layers::compare_with_priority_set(
+                                            g,
+                                            g.item_id_sets.sorting_priority_weapons_ranged.get(),
+                                            inv.at((x) as usize).get().type_.get(),
+                                            inv.at((y) as usize).get().type_.get(),
+                                        );
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_damage(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_damage(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Weapons - Magic" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q7_ = items_to_sort.clone();
+                                    let f7_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((((inv.at((i) as usize).get().damage.get() > 0i32) && !inv.at((i) as usize).get().consumable.get())
+                                                && (inv.at((i) as usize).get().ammo.get() == 0i32))
+                                                && inv.at((i) as usize).get().magic.get());
+                                        }))
+                                    };
+                                    q7_.filter(|x_| f7_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s8_ = indexes_sortable.clone();
+                                    for i8_ in 0..s8_.count() {
+                                        let mut item3: i32 = s8_.get(i8_);
+                                        items_to_sort.remove(&item3);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_damage(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_damage(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Weapons - Minions" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q9_ = items_to_sort.clone();
+                                    let f9_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((inv.at((i) as usize).get().damage.get() > 0i32) && !inv.at((i) as usize).get().consumable.get())
+                                                && inv.at((i) as usize).get().summon.get());
+                                        }))
+                                    };
+                                    q9_.filter(|x_| f9_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s10_ = indexes_sortable.clone();
+                                    for i10_ in 0..s10_.count() {
+                                        let mut item4: i32 = s10_.get(i10_);
+                                        items_to_sort.remove(&item4);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_damage(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_damage(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Weapons - Assorted" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q11_ = items_to_sort.clone();
+                                    let f11_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((((inv.at((i) as usize).get().damage.get() > 0i32) && (inv.at((i) as usize).get().ammo.get() == 0i32))
+                                                && (inv.at((i) as usize).get().pick.get() == 0i32))
+                                                && (inv.at((i) as usize).get().axe.get() == 0i32))
+                                                && (inv.at((i) as usize).get().hammer.get() == 0i32));
+                                        }))
+                                    };
+                                    q11_.filter(|x_| f11_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s12_ = indexes_sortable.clone();
+                                    for i12_ in 0..s12_.count() {
+                                        let mut item5: i32 = s12_.get(i12_);
+                                        items_to_sort.remove(&item5);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_damage(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_damage(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Weapons - Ammo" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q13_ = items_to_sort.clone();
+                                    let f13_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().ammo.get() > 0i32) && (inv.at((i) as usize).get().damage.get() > 0i32));
+                                        }))
+                                    };
+                                    q13_.filter(|x_| f13_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s14_ = indexes_sortable.clone();
+                                    for i14_ in 0..s14_.count() {
+                                        let mut item6: i32 = s14_.get(i14_);
+                                        items_to_sort.remove(&item6);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_damage(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_damage(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Picksaws" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q15_ = items_to_sort.clone();
+                                    let f15_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().pick.get() > 0i32) && (inv.at((i) as usize).get().axe.get() > 0i32));
+                                        }))
+                                    };
+                                    q15_.filter(|x_| f15_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s16_ = indexes_sortable.clone();
+                                    for i16_ in 0..s16_.count() {
+                                        let mut item7: i32 = s16_.get(i16_);
+                                        items_to_sort.remove(&item7);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        return ((inv.at((x) as usize).get().pick.get()).cmp(&(inv.at((y) as usize).get().pick.get())) as i32);
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Hamaxes" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q17_ = items_to_sort.clone();
+                                    let f17_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().hammer.get() > 0i32) && (inv.at((i) as usize).get().axe.get() > 0i32));
+                                        }))
+                                    };
+                                    q17_.filter(|x_| f17_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s18_ = indexes_sortable.clone();
+                                    for i18_ in 0..s18_.count() {
+                                        let mut item8: i32 = s18_.get(i18_);
+                                        items_to_sort.remove(&item8);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        return ((inv.at((x) as usize).get().axe.get()).cmp(&(inv.at((y) as usize).get().axe.get())) as i32);
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Pickaxes" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q19_ = items_to_sort.clone();
+                                    let f19_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (inv.at((i) as usize).get().pick.get() > 0i32);
+                                        }))
+                                    };
+                                    q19_.filter(|x_| f19_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s20_ = indexes_sortable.clone();
+                                    for i20_ in 0..s20_.count() {
+                                        let mut item9: i32 = s20_.get(i20_);
+                                        items_to_sort.remove(&item9);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        return ((inv.at((x) as usize).get().pick.get()).cmp(&(inv.at((y) as usize).get().pick.get())) as i32);
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Axes" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q21_ = items_to_sort.clone();
+                                    let f21_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (inv.at((i) as usize).get().axe.get() > 0i32);
+                                        }))
+                                    };
+                                    q21_.filter(|x_| f21_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s22_ = indexes_sortable.clone();
+                                    for i22_ in 0..s22_.count() {
+                                        let mut item10: i32 = s22_.get(i22_);
+                                        items_to_sort.remove(&item10);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        return ((inv.at((x) as usize).get().axe.get()).cmp(&(inv.at((y) as usize).get().axe.get())) as i32);
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Hammers" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q23_ = items_to_sort.clone();
+                                    let f23_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (inv.at((i) as usize).get().hammer.get() > 0i32);
+                                        }))
+                                    };
+                                    q23_.filter(|x_| f23_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s24_ = indexes_sortable.clone();
+                                    for i24_ in 0..s24_.count() {
+                                        let mut item11: i32 = s24_.get(i24_);
+                                        items_to_sort.remove(&item11);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        return ((inv.at((x) as usize).get().hammer.get()).cmp(&(inv.at((y) as usize).get().hammer.get())) as i32);
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Terraforming" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q25_ = items_to_sort.clone();
+                                    let f25_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_terraforming.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q25_.filter(|x_| f25_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s26_ = indexes_sortable.clone();
+                                    for i26_ in 0..s26_.count() {
+                                        let mut item12: i32 = s26_.get(i26_);
+                                        items_to_sort.remove(&item12);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_terraforming.r() }
+                                            .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_terraforming.r() }
+                                                .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Fishing" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q27_ = items_to_sort.clone();
+                                    let f27_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((((inv.at((i) as usize).get().fishing_pole.get() > 0i32)
+                                                || (inv.at((i) as usize).get().bait.get() > 0i32))
+                                                || inv.at((i) as usize).get().quest_item.get())
+                                                || ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                    && ((unsafe { g.item_id_sets.is_fishing_crate.r() }
+                                                        .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                        .get()
+                                                        || unsafe { g.item_id_sets.is_basic_fish.r() }
+                                                            .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                            .get())
+                                                        || (unsafe { g.item_id_sets.sorting_priority_tools_fishing.r() }
+                                                            .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                            .get()
+                                                            > (-1i32)))));
+                                        }))
+                                    };
+                                    q27_.filter(|x_| f27_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s28_ = indexes_sortable.clone();
+                                    for i28_ in 0..s28_.count() {
+                                        let mut item13: i32 = s28_.get(i28_);
+                                        items_to_sort.remove(&item13);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = item_sorting_item_sorting_layers::compare_with_priority_set(
+                                            g,
+                                            g.item_id_sets.sorting_priority_tools_fishing.get(),
+                                            inv.at((x) as usize).get().type_.get(),
+                                            inv.at((y) as usize).get().type_.get(),
+                                        );
+                                        if (num == 0i32) {
+                                            num =
+                                                ((inv.at((y) as usize).get().fishing_pole.get()).cmp(&(inv.at((x) as usize).get().fishing_pole.get())) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().bait.get()).cmp(&(inv.at((x) as usize).get().bait.get())) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().quest_item.get()).cmp(&(inv.at((x) as usize).get().quest_item.get())) as i32);
+                                        }
+                                        if (((num == 0i32) && (inv.at((y) as usize).get().type_.get() >= 0i32))
+                                            && (inv.at((x) as usize).get().type_.get() >= 0i32))
+                                        {
+                                            if (num == 0i32) {
+                                                num = ((unsafe { g.item_id_sets.is_fishing_crate.r() }
+                                                    .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                                    .get())
+                                                .cmp(
+                                                    &(unsafe { g.item_id_sets.is_fishing_crate.r() }
+                                                        .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                                        .get()),
+                                                ) as i32);
+                                            }
+                                            if (num == 0i32) {
+                                                num = ((unsafe { g.item_id_sets.is_basic_fish.r() }.at((inv.at((y) as usize).get().type_.get()) as usize).get())
+                                                    .cmp(
+                                                        &(unsafe { g.item_id_sets.is_basic_fish.r() }
+                                                            .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                                            .get()),
+                                                    ) as i32);
+                                            }
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Golf" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q29_ = items_to_sort.clone();
+                                    let f29_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_tools_golf.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q29_.filter(|x_| f29_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s30_ = indexes_sortable.clone();
+                                    for i30_ in 0..s30_.count() {
+                                        let mut item14: i32 = s30_.get(i30_);
+                                        items_to_sort.remove(&item14);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_tools_golf.r() }
+                                            .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_tools_golf.r() }
+                                                .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Instruments" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q31_ = items_to_sort.clone();
+                                    let f31_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_tools_instruments.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q31_.filter(|x_| f31_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s32_ = indexes_sortable.clone();
+                                    for i32_ in 0..s32_.count() {
+                                        let mut item15: i32 = s32_.get(i32_);
+                                        items_to_sort.remove(&item15);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_tools_instruments.r() }
+                                            .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_tools_instruments.r() }
+                                                .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Keys" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q33_ = items_to_sort.clone();
+                                    let f33_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_tools_keys.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q33_.filter(|x_| f33_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s34_ = indexes_sortable.clone();
+                                    for i34_ in 0..s34_.count() {
+                                        let mut item16: i32 = s34_.get(i34_);
+                                        items_to_sort.remove(&item16);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_tools_keys.r() }
+                                            .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_tools_keys.r() }
+                                                .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Kites" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q35_ = items_to_sort.clone();
+                                    let f35_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_tools_kites.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q35_.filter(|x_| f35_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s36_ = indexes_sortable.clone();
+                                    for i36_ in 0..s36_.count() {
+                                        let mut item17: i32 = s36_.get(i36_);
+                                        items_to_sort.remove(&item17);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_tools_kites.r() }
+                                            .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_tools_kites.r() }
+                                                .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Weapons - Ammo Leftovers" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q37_ = items_to_sort.clone();
+                                    let f37_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((((inv.at((i) as usize).get().ammo.get() > 0i32) && (inv.at((i) as usize).get().type_.get() >= 0i32))
+                                                && (inv.at((i) as usize).get().type_.get() < (g.item_id.count.get() as i32)))
+                                                && !unsafe { g.item_id_sets.is_food.r() }.at((inv.at((i) as usize).get().type_.get()) as usize).get())
+                                                && (unsafe { g.item_id_sets.sorting_priority_misc_acorns.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    == (-1i32)));
+                                        }))
+                                    };
+                                    q37_.filter(|x_| f37_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s38_ = indexes_sortable.clone();
+                                    for i38_ in 0..s38_.count() {
+                                        let mut item18: i32 = s38_.get(i38_);
+                                        items_to_sort.remove(&item18);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_damage(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_damage(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Tools - Misc" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q39_ = items_to_sort.clone();
+                                    let f39_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_tools_misc.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q39_.filter(|x_| f39_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s40_ = indexes_sortable.clone();
+                                    for i40_ in 0..s40_.count() {
+                                        let mut item19: i32 = s40_.get(i40_);
+                                        items_to_sort.remove(&item19);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_tools_misc.r() }
+                                            .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_tools_misc.r() }
+                                                .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Armor - Combat" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q41_ = items_to_sort.clone();
+                                    let f41_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((((inv.at((i) as usize).get().body_slot.get() >= 0i32)
+                                                || (inv.at((i) as usize).get().head_slot.get() >= 0i32))
+                                                || (inv.at((i) as usize).get().leg_slot.get() >= 0i32))
+                                                && !inv.at((i) as usize).get().vanity.get());
+                                        }))
+                                    };
+                                    q41_.filter(|x_| f41_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s42_ = indexes_sortable.clone();
+                                    for i42_ in 0..s42_.count() {
+                                        let mut item20: i32 = s42_.get(i42_);
+                                        items_to_sort.remove(&item20);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_defense(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_defense(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Armor - Vanity" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q43_ = items_to_sort.clone();
+                                    let f43_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((((inv.at((i) as usize).get().body_slot.get() >= 0i32)
+                                                || (inv.at((i) as usize).get().head_slot.get() >= 0i32))
+                                                || (inv.at((i) as usize).get().leg_slot.get() >= 0i32))
+                                                && inv.at((i) as usize).get().vanity.get());
+                                        }))
+                                    };
+                                    q43_.filter(|x_| f43_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s44_ = indexes_sortable.clone();
+                                    for i44_ in 0..s44_.count() {
+                                        let mut item21: i32 = s44_.get(i44_);
+                                        items_to_sort.remove(&item21);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Armor - Accessories" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q45_ = items_to_sort.clone();
+                                    let f45_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return inv.at((i) as usize).get().accessory.get();
+                                        }))
+                                    };
+                                    q45_.filter(|x_| f45_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s46_ = indexes_sortable.clone();
+                                    for i46_ in 0..s46_.count() {
+                                        let mut item22: i32 = s46_.get(i46_);
+                                        items_to_sort.remove(&item22);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((inv.at((x) as usize).get().vanity.get()).cmp(&(inv.at((y) as usize).get().vanity.get())) as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_defense(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_defense(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Equip - Grapple" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q47_ = items_to_sort.clone();
+                                    let f47_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return unsafe { g.main.proj_hook.r() }.at((inv.at((i) as usize).get().shoot.get()) as usize).get();
+                                        }))
+                                    };
+                                    q47_.filter(|x_| f47_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s48_ = indexes_sortable.clone();
+                                    for i48_ in 0..s48_.count() {
+                                        let mut item23: i32 = s48_.get(i48_);
+                                        items_to_sort.remove(&item23);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Equip - Mount" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q49_ = items_to_sort.clone();
+                                    let f49_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().mount_type.get() != (-1i32))
+                                                && !unsafe { g.mount_id_sets.cart.r() }.at((inv.at((i) as usize).get().mount_type.get()) as usize).get());
+                                        }))
+                                    };
+                                    q49_.filter(|x_| f49_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s50_ = indexes_sortable.clone();
+                                    for i50_ in 0..s50_.count() {
+                                        let mut item24: i32 = s50_.get(i50_);
+                                        items_to_sort.remove(&item24);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Equip - Cart" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q51_ = items_to_sort.clone();
+                                    let f51_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().mount_type.get() != (-1i32))
+                                                && unsafe { g.mount_id_sets.cart.r() }.at((inv.at((i) as usize).get().mount_type.get()) as usize).get());
+                                        }))
+                                    };
+                                    q51_.filter(|x_| f51_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s52_ = indexes_sortable.clone();
+                                    for i52_ in 0..s52_.count() {
+                                        let mut item25: i32 = s52_.get(i52_);
+                                        items_to_sort.remove(&item25);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Equip - Light Pet" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q53_ = items_to_sort.clone();
+                                    let f53_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().buff_type.get() > 0i32)
+                                                && unsafe { g.main.light_pet.r() }.at((inv.at((i) as usize).get().buff_type.get()) as usize).get());
+                                        }))
+                                    };
+                                    q53_.filter(|x_| f53_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s54_ = indexes_sortable.clone();
+                                    for i54_ in 0..s54_.count() {
+                                        let mut item26: i32 = s54_.get(i54_);
+                                        items_to_sort.remove(&item26);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Equip - Vanity Pet" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q55_ = items_to_sort.clone();
+                                    let f55_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().buff_type.get() > 0i32)
+                                                && unsafe { g.main.vanity_pet.r() }.at((inv.at((i) as usize).get().buff_type.get()) as usize).get());
+                                        }))
+                                    };
+                                    q55_.filter(|x_| f55_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s56_ = indexes_sortable.clone();
+                                    for i56_ in 0..s56_.count() {
+                                        let mut item27: i32 = s56_.get(i56_);
+                                        items_to_sort.remove(&item27);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Potions - Life" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q57_ = items_to_sort.clone();
+                                    let f57_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((inv.at((i) as usize).get().consumable.get() && (inv.at((i) as usize).get().heal_life.get() > 0i32))
+                                                && (inv.at((i) as usize).get().heal_mana.get() < 1i32))
+                                                && (inv.at((i) as usize).get().type_.get() != 5i32));
+                                        }))
+                                    };
+                                    q57_.filter(|x_| f57_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s58_ = indexes_sortable.clone();
+                                    for i58_ in 0..s58_.count() {
+                                        let mut item28: i32 = s58_.get(i58_);
+                                        items_to_sort.remove(&item28);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 =
+                                            ((inv.at((y) as usize).get().heal_life.get()).cmp(&(inv.at((x) as usize).get().heal_life.get())) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Potions - Just The Mushroom" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q59_ = items_to_sort.clone();
+                                    let f59_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (inv.at((i) as usize).get().type_.get() == 5i32);
+                                        }))
+                                    };
+                                    q59_.filter(|x_| f59_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s60_ = indexes_sortable.clone();
+                                    for i60_ in 0..s60_.count() {
+                                        let mut item29: i32 = s60_.get(i60_);
+                                        items_to_sort.remove(&item29);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        return ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Potions - Mana" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q61_ = items_to_sort.clone();
+                                    let f61_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().consumable.get() && (inv.at((i) as usize).get().heal_life.get() < 1i32))
+                                                && (inv.at((i) as usize).get().heal_mana.get() > 0i32));
+                                        }))
+                                    };
+                                    q61_.filter(|x_| f61_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s62_ = indexes_sortable.clone();
+                                    for i62_ in 0..s62_.count() {
+                                        let mut item30: i32 = s62_.get(i62_);
+                                        items_to_sort.remove(&item30);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 =
+                                            ((inv.at((y) as usize).get().heal_mana.get()).cmp(&(inv.at((x) as usize).get().heal_mana.get())) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Potions - Elixirs" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q63_ = items_to_sort.clone();
+                                    let f63_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().consumable.get() && (inv.at((i) as usize).get().heal_life.get() > 0i32))
+                                                && (inv.at((i) as usize).get().heal_mana.get() > 0i32));
+                                        }))
+                                    };
+                                    q63_.filter(|x_| f63_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s64_ = indexes_sortable.clone();
+                                    for i64_ in 0..s64_.count() {
+                                        let mut item31: i32 = s64_.get(i64_);
+                                        items_to_sort.remove(&item31);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 =
+                                            ((inv.at((y) as usize).get().heal_life.get()).cmp(&(inv.at((x) as usize).get().heal_life.get())) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Potions - Buffs" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q65_ = items_to_sort.clone();
+                                    let f65_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((((inv.at((i) as usize).get().consumable.get()
+                                                && (inv.at((i) as usize).get().buff_type.get() > 0i32))
+                                                && (inv.at((i) as usize).get().type_.get() >= 0i32))
+                                                && (inv.at((i) as usize).get().type_.get() < (g.item_id.count.get() as i32)))
+                                                && !unsafe { g.item_id_sets.is_food.r() }.at((inv.at((i) as usize).get().type_.get()) as usize).get())
+                                                || ((inv.at((i) as usize).get().type_.get() >= 0i32)
+                                                    && (unsafe { g.item_id_sets.sorting_priority_potions_buffs.r() }
+                                                        .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                        .get()
+                                                        > (-1i32))));
+                                        }))
+                                    };
+                                    q65_.filter(|x_| f65_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s66_ = indexes_sortable.clone();
+                                    for i66_ in 0..s66_.count() {
+                                        let mut item32: i32 = s66_.get(i66_);
+                                        items_to_sort.remove(&item32);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = item_sorting_item_sorting_layers::compare_with_priority_set(
+                                            g,
+                                            g.item_id_sets.sorting_priority_potions_buffs.get(),
+                                            inv.at((x) as usize).get().type_.get(),
+                                            inv.at((y) as usize).get().type_.get(),
+                                        );
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Potions - Food" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q67_ = items_to_sort.clone();
+                                    let f67_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((((inv.at((i) as usize).get().consumable.get() && (inv.at((i) as usize).get().buff_type.get() > 0i32))
+                                                && (inv.at((i) as usize).get().type_.get() >= 0i32))
+                                                && (inv.at((i) as usize).get().type_.get() < (g.item_id.count.get() as i32)))
+                                                && unsafe { g.item_id_sets.is_food.r() }.at((inv.at((i) as usize).get().type_.get()) as usize).get());
+                                        }))
+                                    };
+                                    q67_.filter(|x_| f67_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s68_ = indexes_sortable.clone();
+                                    for i68_ in 0..s68_.count() {
+                                        let mut item33: i32 = s68_.get(i68_);
+                                        items_to_sort.remove(&item33);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = (if ((inv.at((y) as usize).get().buff_type.get() >= 0i32)
+                                            && (inv.at((y) as usize).get().buff_type.get() < g.buff_id.count.get()))
+                                        {
+                                            ((unsafe { g.buff_id_sets.sorting_priority_food_buffs.r() }
+                                                .at((inv.at((y) as usize).get().buff_type.get()) as usize)
+                                                .get())
+                                            .cmp(
+                                                &(unsafe { g.buff_id_sets.sorting_priority_food_buffs.r() }
+                                                    .at((inv.at((x) as usize).get().buff_type.get()) as usize)
+                                                    .get()),
+                                            ) as i32)
+                                        } else {
+                                            0i32
+                                        });
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().type_.get()).cmp(&(inv.at((y) as usize).get().type_.get())) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Potions - Dyes" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q69_ = items_to_sort.clone();
+                                    let f69_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((inv.at((i) as usize).get().dye.get() as i32) > 0i32)
+                                                || ((inv.at((i) as usize).get().type_.get() >= 0i32)
+                                                    && (unsafe { g.item_id_sets.sorting_priority_potions_dye_material.r() }
+                                                        .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                        .get()
+                                                        > (-1i32))));
+                                        }))
+                                    };
+                                    q69_.filter(|x_| f69_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s70_ = indexes_sortable.clone();
+                                    for i70_ in 0..s70_.count() {
+                                        let mut item34: i32 = s70_.get(i70_);
+                                        items_to_sort.remove(&item34);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().dye.get()) as i32 - (inv.at((x) as usize).get().dye.get()) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = item_sorting_item_sorting_layers::compare_with_priority_set(
+                                                g,
+                                                g.item_id_sets.sorting_priority_potions_dye_material.get(),
+                                                inv.at((x) as usize).get().type_.get(),
+                                                inv.at((y) as usize).get().type_.get(),
+                                            );
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Potions - Hair Dyes" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q71_ = items_to_sort.clone();
+                                    let f71_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().hair_dye.get() as i32) >= 0i32);
+                                        }))
+                                    };
+                                    q71_.filter(|x_| f71_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s72_ = indexes_sortable.clone();
+                                    for i72_ in 0..s72_.count() {
+                                        let mut item35: i32 = s72_.get(i72_);
+                                        items_to_sort.remove(&item35);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().hair_dye.get()) as i32 - (inv.at((x) as usize).get().hair_dye.get()) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Importants" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q73_ = items_to_sort.clone();
+                                    let f73_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_misc_importants.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q73_.filter(|x_| f73_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s74_ = indexes_sortable.clone();
+                                    for i74_ in 0..s74_.count() {
+                                        let mut item36: i32 = s74_.get(i74_);
+                                        items_to_sort.remove(&item36);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_misc_importants.r() }
+                                            .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_misc_importants.r() }
+                                                .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Wiring" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q75_ = items_to_sort.clone();
+                                    let f75_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_wiring.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)))
+                                                || inv.at((i) as usize).get().mech.get());
+                                        }))
+                                    };
+                                    q75_.filter(|x_| f75_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s76_ = indexes_sortable.clone();
+                                    for i76_ in 0..s76_.count() {
+                                        let mut item37: i32 = s76_.get(i76_);
+                                        items_to_sort.remove(&item37);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_wiring.r() }
+                                            .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_wiring.r() }
+                                                .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().type_.get()).cmp(&(inv.at((x) as usize).get().type_.get())) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Materials" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q77_ = items_to_sort.clone();
+                                    let f77_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_materials.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q77_.filter(|x_| f77_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s78_ = indexes_sortable.clone();
+                                    for i78_ in 0..s78_.count() {
+                                        let mut item38: i32 = s78_.get(i78_);
+                                        items_to_sort.remove(&item38);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_materials.r() }
+                                            .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_materials.r() }
+                                                .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Just The Glowing Mushroom" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q79_ = items_to_sort.clone();
+                                    let f79_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (inv.at((i) as usize).get().type_.get() == 183i32);
+                                        }))
+                                    };
+                                    q79_.filter(|x_| f79_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s80_ = indexes_sortable.clone();
+                                    for i80_ in 0..s80_.count() {
+                                        let mut item39: i32 = s80_.get(i80_);
+                                        items_to_sort.remove(&item39);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        return ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Extractinator" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q81_ = items_to_sort.clone();
+                                    let f81_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_extractibles.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q81_.filter(|x_| f81_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s82_ = indexes_sortable.clone();
+                                    for i82_ in 0..s82_.count() {
+                                        let mut item40: i32 = s82_.get(i82_);
+                                        items_to_sort.remove(&item40);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_extractibles.r() }
+                                            .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_extractibles.r() }
+                                                .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Painting" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q83_ = items_to_sort.clone();
+                                    let f83_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_painting.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)))
+                                                || ((inv.at((i) as usize).get().paint.get() as i32) > 0i32));
+                                        }))
+                                    };
+                                    q83_.filter(|x_| f83_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s84_ = indexes_sortable.clone();
+                                    for i84_ in 0..s84_.count() {
+                                        let mut item41: i32 = s84_.get(i84_);
+                                        items_to_sort.remove(&item41);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_painting.r() }
+                                            .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_painting.r() }
+                                                .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().paint.get()) as i32 - (inv.at((y) as usize).get().paint.get()) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((x) as usize).get().paint_coating.get()) as i32
+                                                - (inv.at((y) as usize).get().paint_coating.get()) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Ropes" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q85_ = items_to_sort.clone();
+                                    let f85_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_ropes.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q85_.filter(|x_| f85_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s86_ = indexes_sortable.clone();
+                                    for i86_ in 0..s86_.count() {
+                                        let mut item42: i32 = s86_.get(i86_);
+                                        items_to_sort.remove(&item42);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_ropes.r() }
+                                            .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_ropes.r() }.at((inv.at((x) as usize).get().type_.get()) as usize).get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Herbs And Seeds" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q87_ = items_to_sort.clone();
+                                    let f87_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_misc_herbs_and_seeds.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q87_.filter(|x_| f87_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s88_ = indexes_sortable.clone();
+                                    for i88_ in 0..s88_.count() {
+                                        let mut item43: i32 = s88_.get(i88_);
+                                        items_to_sort.remove(&item43);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_misc_herbs_and_seeds.r() }
+                                            .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_misc_herbs_and_seeds.r() }
+                                                .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Gems" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q89_ = items_to_sort.clone();
+                                    let f89_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_misc_gems.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q89_.filter(|x_| f89_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s90_ = indexes_sortable.clone();
+                                    for i90_ in 0..s90_.count() {
+                                        let mut item44: i32 = s90_.get(i90_);
+                                        items_to_sort.remove(&item44);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_misc_gems.r() }
+                                            .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_misc_gems.r() }
+                                                .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Acorns" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q91_ = items_to_sort.clone();
+                                    let f91_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_misc_acorns.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q91_.filter(|x_| f91_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s92_ = indexes_sortable.clone();
+                                    for i92_ in 0..s92_.count() {
+                                        let mut item45: i32 = s92_.get(i92_);
+                                        items_to_sort.remove(&item45);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_misc_acorns.r() }
+                                            .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_misc_acorns.r() }
+                                                .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Boss Bags" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q93_ = items_to_sort.clone();
+                                    let f93_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().type_.get() > 0i32)
+                                                && (unsafe { g.item_id_sets.sorting_priority_misc_boss_bags.r() }
+                                                    .at((inv.at((i) as usize).get().type_.get()) as usize)
+                                                    .get()
+                                                    > (-1i32)));
+                                        }))
+                                    };
+                                    q93_.filter(|x_| f93_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s94_ = indexes_sortable.clone();
+                                    for i94_ in 0..s94_.count() {
+                                        let mut item46: i32 = s94_.get(i94_);
+                                        items_to_sort.remove(&item46);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((unsafe { g.item_id_sets.sorting_priority_misc_boss_bags.r() }
+                                            .at((inv.at((x) as usize).get().type_.get()) as usize)
+                                            .get())
+                                        .cmp(
+                                            &(unsafe { g.item_id_sets.sorting_priority_misc_boss_bags.r() }
+                                                .at((inv.at((y) as usize).get().type_.get()) as usize)
+                                                .get()),
+                                        ) as i32);
+                                        if (num == 0i32) {
+                                            num = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                                .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                                as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Misc - Critters" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q95_ = items_to_sort.clone();
+                                    let f95_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().make_npc.get() as i32) > 0i32);
+                                        }))
+                                    };
+                                    q95_.filter(|x_| f95_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s96_ = indexes_sortable.clone();
+                                    for i96_ in 0..s96_.count() {
+                                        let mut item47: i32 = s96_.get(i96_);
+                                        items_to_sort.remove(&item47);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 =
+                                            ((inv.at((x) as usize).get().make_npc.get()) as i32 - (inv.at((y) as usize).get().make_npc.get()) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Last - Materials" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q97_ = items_to_sort.clone();
+                                    let f97_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (((inv.at((i) as usize).get().create_tile.get() < 0i32)
+                                                && (inv.at((i) as usize).get().create_wall.get() < 1i32))
+                                                && (inv.at((i) as usize).get().rare.get() != (-1i32)));
+                                        }))
+                                    };
+                                    q97_.filter(|x_| f97_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s98_ = indexes_sortable.clone();
+                                    for i98_ in 0..s98_.count() {
+                                        let mut item48: i32 = s98_.get(i98_);
+                                        items_to_sort.remove(&item48);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().value.get()).cmp(&(inv.at((x) as usize).get().value.get())) as i32);
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Last - Tiles (Frame Important)" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q99_ = items_to_sort.clone();
+                                    let f99_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().create_tile.get() >= 0i32)
+                                                && unsafe { g.main.tile_frame_important.r() }
+                                                    .at((inv.at((i) as usize).get().create_tile.get()) as usize)
+                                                    .get());
+                                        }))
+                                    };
+                                    q99_.filter(|x_| f99_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s100_ = indexes_sortable.clone();
+                                    for i100_ in 0..s100_.count() {
+                                        let mut item49: i32 = s100_.get(i100_);
+                                        items_to_sort.remove(&item49);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = crate::given::compare_words(
+                                            &item::get_name(g, &inv.at((x) as usize).get()),
+                                            &item::get_name(g, &inv.at((y) as usize).get()),
+                                        );
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Last - Tiles (Common), Walls" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q101_ = items_to_sort.clone();
+                                    let f101_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return ((inv.at((i) as usize).get().create_wall.get() > 0i32)
+                                                || (inv.at((i) as usize).get().create_tile.get() >= 0i32));
+                                        }))
+                                    };
+                                    q101_.filter(|x_| f101_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s102_ = indexes_sortable.clone();
+                                    for i102_ in 0..s102_.count() {
+                                        let mut item50: i32 = s102_.get(i102_);
+                                        items_to_sort.remove(&item50);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = crate::given::compare_words(
+                                            &item::get_name(g, &inv.at((x) as usize).get()),
+                                            &item::get_name(g, &inv.at((y) as usize).get()),
+                                        );
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Last - Not Trash" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = {
+                                    let q103_ = items_to_sort.clone();
+                                    let f103_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool> = {
+                                        let inv = inv.clone();
+                                        Fun::Known(Rc::new(move |g: &Gen, mut i: i32| -> bool {
+                                            return (item::get_original_rarity(g, &inv.at((i) as usize).get()) >= 0i32);
+                                        }))
+                                    };
+                                    q103_.filter(|x_| f103_.f()(g, x_))
+                                }
+                                .copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s104_ = indexes_sortable.clone();
+                                    for i104_ in 0..s104_.count() {
+                                        let mut item51: i32 = s104_.get(i104_);
+                                        items_to_sort.remove(&item51);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((item::get_original_rarity(g, &inv.at((y) as usize).get()))
+                                            .cmp(&(item::get_original_rarity(g, &inv.at((x) as usize).get())))
+                                            as i32);
+                                        if (num == 0i32) {
+                                            num = crate::given::compare_words(
+                                                &item::get_name(g, &inv.at((x) as usize).get()),
+                                                &item::get_name(g, &inv.at((y) as usize).get()),
+                                            );
+                                        }
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        "Last - Trash" => Fun::Known(Rc::new(
+                            move |g: &Gen,
+                                  mut layer: Ref<item_sorting_item_sorting_layer::Object>,
+                                  mut inv: Arr<Ref<item::Object>>,
+                                  mut items_to_sort: List<i32>|
+                                  -> List<i32> {
+                                let mut indexes_sortable: List<i32> = items_to_sort.copy();
+                                crate::given::validate_layer(g, layer.clone(), &mut indexes_sortable, &inv.clone());
+                                {
+                                    let s105_ = indexes_sortable.clone();
+                                    for i105_ in 0..s105_.count() {
+                                        let mut item52: i32 = s105_.get(i105_);
+                                        items_to_sort.remove(&item52);
+                                    }
+                                }
+                                item_sorting_item_sorting_layers::sort_indices_stable(g, indexes_sortable.clone(), {
+                                    let inv = inv.clone();
+                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> i32 {
+                                        let mut num: i32 = ((inv.at((y) as usize).get().value.get()).cmp(&(inv.at((x) as usize).get().value.get())) as i32);
+                                        if (num == 0i32) {
+                                            num = ((inv.at((y) as usize).get().stack.get()).cmp(&(inv.at((x) as usize).get().stack.get())) as i32);
+                                        }
+                                        return num;
+                                    }))
+                                });
+                                return indexes_sortable.clone();
+                            },
+                        )),
+                        _ => throw("NullReferenceException"),
+                    };
+                f_.f()(g, item_sorting_layer.clone(), array.clone(), list3.clone())
+            };
+            let mut list5: List<i32> = List::<i32>::new();
+            {
+                let mut k: i32 = 0i32;
+                while (k < list4.count()) {
+                    let mut item2: Ref<item::Object> = array.at((list4.get(k)) as usize).get();
+                    list5.add(item2.type_.get());
+                    unsafe { g.item_sorting.layer_index_for_item_type.r() }.at((item2.type_.get()) as usize).set(j);
+                    k += 1;
+                }
+            }
+            g.item_sorting.layer_white_lists.get().add(item_sorting_layer.name.get(), list5.clone());
+            j += 1;
+        }
+    }
+}
+
 /// `UI.ItemSorting.Sort` (ItemSorting.cs:1436).
 pub fn sort<'a>(g: &'a Gen, mut with_feedback: bool, mut inv: Arr<Ref<item::Object>>, mut ignore_slots: Arr<i32>) {
     item_sorting::setup_sorting_priorities(g);

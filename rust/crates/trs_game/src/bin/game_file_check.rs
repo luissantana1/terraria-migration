@@ -196,6 +196,9 @@ fn check(dir: &Path, all: bool) -> i32 {
     let mut s = State::open(dir).expect("no state; write it with tools/file-state.sh");
     let Some(Value::Str(_)) = s.static_field("Terraria.Main.PlayerPath") else { panic!("no player path") };
     let mut g = Game::start(save.to_str().unwrap());
+    // The sort lists of the tiles go by the names, as the program starts them.
+    let lang = std::path::Path::new(&std::env::var("HOME").unwrap()).join(".local/share/terraria-rs/lang/en-US");
+    *g.language.borrow_mut() = Some(trs_lang::data::load_english(&lang).expect("the texts"));
     g.initialize(Rand::new(12345));
     s.advance().expect("state_001.bin");
     s.advance().expect("state_002.bin");
