@@ -301,11 +301,13 @@ pub struct NetMenu {
     /// `Main.statusText` while joining.
     pub status: Option<String>,
     pub order: Option<NetOrder>,
+    /// The servers of late (`servers.dat`).
+    pub recent: Vec<trs_ui::menu_modes_h::RecentServer>,
 }
 
 impl Default for NetMenu {
     fn default() -> Self {
-        NetMenu { ip: String::new(), port: "7777".into(), password: String::new(), typed: None, enter: false, address: String::new(), status: None, order: None }
+        NetMenu { ip: String::new(), port: "7777".into(), password: String::new(), typed: None, enter: false, address: String::new(), status: None, order: None, recent: vec![] }
     }
 }
 
@@ -782,7 +784,7 @@ impl MenuClient {
                 ip_typed: self.net.now(self.state.menu_mode, &[mode::JOIN_IP]),
                 port: self.net.port.clone(),
                 port_typed: self.net.now(self.state.menu_mode, &[mode::JOIN_PORT]),
-                recent: Vec::new(),
+                recent: self.net.recent.clone(),
                 rejection: None,
             },
             text: self.text.clone(),

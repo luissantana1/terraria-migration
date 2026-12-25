@@ -638,6 +638,7 @@ fn mp_players() -> Vec<MpPlayer> {
 fn mp_world(net_mode: i32) -> NamesWorld {
     NamesWorld {
         net_mode,
+        zoom: 1.0,
         plate_distance: 2000,
         mouse_text_color: 0,
         team_colors: [[255, 255, 255], [218, 59, 59], [59, 218, 85], [59, 149, 218], [242, 221, 100], [224, 100, 242]],

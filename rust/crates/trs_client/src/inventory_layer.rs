@@ -415,6 +415,8 @@ pub struct InventoryOut {
     /// The steps drawn, in order.
     pub drawn: Vec<&'static str>,
     pub mouse_interface: bool,
+    /// The PvP and team icons' clicks, hover and sound.
+    pub pvp: Option<trs_ui::inventory_icons::PvpIconsOut>,
     /// `Player.GetAmountOfExtraAccessorySlotsToShow()` (the Settings button moves with the equipment column).
     pub extra_slots: i32,
     pub sort: InventorySortOut,
@@ -561,6 +563,10 @@ pub fn draw_inventory(
     };
     let pvp = draw_pvp_icons(batch, assets, &mut state.pvp, &pvp_in).map_err(ui)?;
     out.mouse_interface |= pvp.mouse_interface;
+    if pvp.click_sound {
+        release = false;
+    }
+    out.pvp = Some(pvp);
     out.drawn.push(STEPS[0].0);
 
     // DrawBestiaryIcon and DrawEmoteBubblesButton (41900-41901): the pivot is (0, 0), the gates are the chest's and the pending actions.

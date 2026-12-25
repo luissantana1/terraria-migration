@@ -225,6 +225,16 @@ Also: 17,220 ticks each as single player, client and server equal to the origina
 - **Not tested:** between two computers.
 - **Left for 13-6:** server history, a map file per server (a joined world's map is not kept).
 
+## 13-6 status (2026-12-25): done
+
+- **From the window to the game** (client action frame 0x93, approved by the user, no snapshot bump): 3 PvP on or off, 4 a team, 5 a ping on the map. **From the game to the window:** kind 0x97 (`host.rs`, `others`; `online.rs`, `others`): what the players say over their heads, and the pings of others; sent only in a tick that has some. The text of 0x96 "in the world" is the world's number, unique id, generator version and name. Next free down kind: 0x98.
+- **Drawn:** the PvP and team icons (with `Main.teamCooldown`), names of the own team with head, life and distance for those out of view (`TeamNameplateDistance` of the config), chat over the heads, heads on the map with the team's border, pings on the full map and the minimap (alone too).
+- **Actions that the server decides** (`commands.rs`): pylon, banner claims and the Journey powers go to the server as vanilla's packets; the rest already did (research, chests, housing, emotes).
+- **`servers.dat`** as vanilla writes it (ten servers, the last one first), shown on the address page. **Map per server:** the same file name as vanilla (`Players/<character>/<unique id>.map`), saved on leaving and at the autosave.
+- **No pausing:** nothing to do, the native client never pauses.
+- **Checks:** `game_pair_check among` (new, in `tools/pair-check.sh`): two players at a Journey world, each action once, seen by the server and the other player. `tools/join-check.sh`: PvP, team, names, bubble, map, pings both ways, the server list, joining again with the map kept. Pictures looked at, not compared with vanilla's.
+- **Not looked at in a picture:** the name, head and distance of a team member out of view; a server list with more than one server; using a pylon that works (only the server's refusal).
+
 ## Differences for later (user, 2026-12-25: fix and validate them together, in 13-9)
 
 Rule for 13-4 to 13-8: a difference that does not stop the sub-step is written here with what was seen and how to repeat it, and not traced. Only what breaks joining, playing or saving, or loses data, is fixed at once.
@@ -239,6 +249,8 @@ The list is worked off in one round: read everything, change everything, one bui
 | D5 | Things on the ground lie in other places for each player (message 39 leaves out who lets go) | the original | user decides; a fix is to tell the place to everybody |
 | D6 | An NPC whose target died flies on at the players (message 23 cannot say direction 0) | the original | user decides; a fix is to send the direction whole |
 | D7 | A chest placed twice on a slow line disappears from that player's screen (message 34) | the original | user decides; a fix is that the refusal does not remove a chest that is there |
+| D8 | The team hair dye shows the colour of "no team" in a game with others (`players.rs`, `hair_dye_colour`) | the port | give it the team |
+| D9 | The orb beside the name of somebody who watches through one (item 5644) is not drawn | the port | add |
 
 Not in this list because a sub-step has them: readable passwords (13-4, done). The look of ground that has just arrived was looked at in 13-5's pictures: nothing odd.
 Validation of all together: `tools/pair-check.sh`, with the exceptions for what was fixed taken out of `net/compare.rs`.

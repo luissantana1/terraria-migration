@@ -1,4 +1,5 @@
-# Plan 76, 13-5 (tools/join-check.sh): Multiplayer, Join via IP, the character, the address, the port, the password; plays, says something, leaves.
+# Plan 76, 13-5 (tools/join-check.sh): Multiplayer, Join via IP, the character, the address, the port, the password; plays, says something; PvP, a
+# team, the names, the map with pings (plan 76, 13-6); leaves; the list of servers; the same server again, with the map kept.
 12 move 640 300
 22 mouse left down
 24 mouse left up
@@ -44,11 +45,53 @@
 1900 grab 10-other
 2000 key escape down
 2002 key escape up
-2030 move 1030 650
+2030 move 1072 315
 2040 mouse left down
-2042 mouse left up
-2060 move 472 543
-2070 mouse left down
-2072 mouse left up
-2300 grab 11-title
-2310 end
+2044 mouse left up
+2070 grab 11-pvp
+2360 move 1079 367
+2370 mouse left down
+2374 mouse left up
+2420 grab 12-team
+2440 key escape down
+2442 key escape up
+2480 grab 13-names
+2500 key m down
+2503 key m up
+2560 grab 14-map
+2570 move 740 330
+2580 mouse left down
+2582 mouse left up
+2588 mouse left down
+2590 mouse left up
+2620 grab 15-ping
+2640 key m down
+2643 key m up
+2680 key escape down
+2682 key escape up
+2710 move 1030 650
+2720 mouse left down
+2722 mouse left up
+2740 move 472 543
+2750 mouse left down
+2752 mouse left up
+2980 grab 16-title
+2985 move 640 300
+2995 mouse left down
+2997 mouse left up
+3025 move 640 262
+3035 mouse left down
+3037 mouse left up
+3075 move 348 310
+3085 mouse left down
+3087 mouse left up
+3130 grab 17-recent
+3140 key enter down
+3142 key enter up
+3160 key enter down
+3162 key enter up
+3400 text key
+3410 key enter down
+3412 key enter up
+3950 grab 18-again
+3960 end

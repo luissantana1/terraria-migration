@@ -190,7 +190,18 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
             }
             m.mouse_left_release.set(false);
             m.map_fullscreen.set(false);
-            teleport_pylons_system::handle_teleport_request(g, &system, list.get(a), p.who_am_i.get());
+            let pylon = list.get(a);
+            if m.net_mode.get() == 1 {
+                // `NetTeleportPylonModule.SerializeUseRequest`.
+                let w = crate::net::packet(8);
+                w.write_u8(2);
+                w.write_i16(pylon.position_in_tiles.x);
+                w.write_i16(pylon.position_in_tiles.y);
+                w.write_u8(pylon.type_of_pylon as u8);
+                crate::net::send_to_server(g, w);
+            } else {
+                teleport_pylons_system::handle_teleport_request(g, &system, pylon, p.who_am_i.get());
+            }
             sound(g, 11);
         }
         20 => emote_bubble::make_local_player_emote(g, a),
@@ -216,7 +227,14 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
             if a < 0 || a >= g.banner_system.claimable_banners.get().len() || b < 0 || b > 65535 || b == 0 && c & 1 == 0 {
                 return false;
             }
-            if b > 0 {
+            if b > 0 && m.net_mode.get() == 1 {
+                // `NetBannersModule.WriteClaimRequest`.
+                let w = crate::net::packet(11);
+                w.write_u8(3);
+                w.write_i16(a as i16);
+                w.write_u16(b as u16);
+                crate::net::send_to_server(g, w);
+            } else if b > 0 {
                 banner_system::handle_banner_claim_request(g, a, b as u16, p.who_am_i.get());
             }
             if c & 1 != 0 {
@@ -260,7 +278,28 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
     true
 }
 
-/// A power of the Journey menu: vanilla's own packet comes back to the only player there is.
+/// What only a game with others knows: hostile or not (`Main.DrawPVPIcons`).
+pub fn toggle_hostile(g: &Game, p: &Ref<player::Object>) {
+    if g.main.net_mode.get() == 1 {
+        p.hostile.set(!p.hostile.get());
+        net_message::send_data(g, 30, -1, -1, Str::default(), p.who_am_i.get(), 0.0, 0.0, 0.0, 0, 0, 0);
+    }
+}
+/// The same for the team.
+pub fn change_team(g: &Game, p: &Ref<player::Object>, team: i32) {
+    if g.main.net_mode.get() == 1 && (0..6).contains(&team) && p.team.get() != team {
+        p.team.set(team);
+        net_message::send_data(g, 157, -1, -1, Str::default(), p.who_am_i.get(), 0.0, 0.0, 0.0, 0, 0, 0);
+    }
+}
+/// `Main.TriggerPing`: the others see it too; the own map has it already.
+pub fn ping(g: &Game, at: Vector2) {
+    if at.x.is_finite() && at.y.is_finite() {
+        crate::net::send_to_server(g, net_ping_module::serialize(g, at));
+    }
+}
+
+/// A power of the Journey menu: vanilla's own packet comes back to the only player there is; with others it goes to the server.
 fn power(g: &Game, id: i32, value: i32) -> bool {
     use i_creative_power as k;
     let powers = g.creative_power_manager.instance.get().powers_by_id.get();
@@ -274,6 +313,12 @@ fn power(g: &Game, id: i32, value: i32) -> bool {
     }
     let slider = f32::from_bits(value as u32);
     let fits = value >= 0 && (0.0..=1.0).contains(&slider);
+    let online = g.main.net_mode.get() == 1;
+    let ask = |write: &dyn Fn(&trs_worldgen::io::Stream)| {
+        let w = net_creative_powers_module::prepare_packet(g, id as u16, 0);
+        write(&w);
+        crate::net::send_to_server(g, w);
+    };
     match p.kind.get() {
         k::KIND_CREATIVE_POWERS_FREEZE_TIME
         | k::KIND_CREATIVE_POWERS_FREEZE_RAIN_POWER
@@ -281,10 +326,22 @@ fn power(g: &Game, id: i32, value: i32) -> bool {
         | k::KIND_CREATIVE_POWERS_STOP_BIOME_SPREAD_POWER
             if value == 0 || value == 1 =>
         {
-            creative_powers_a_shared_toggle_power::set_power_info(g, &p, value == 1)
+            if online {
+                ask(&|w| w.write_bool(value == 1))
+            } else {
+                creative_powers_a_shared_toggle_power::set_power_info(g, &p, value == 1)
+            }
         }
         k::KIND_CREATIVE_POWERS_GODMODE_POWER | k::KIND_CREATIVE_POWERS_FAR_PLACEMENT_RANGE_POWER if value == 0 || value == 1 => {
-            creative_powers_a_per_player_toggle_power::set_enabled_state(g, &p, me, value == 1)
+            if online {
+                ask(&|w| {
+                    w.write_u8(1);
+                    w.write_u8(me as u8);
+                    w.write_bool(value == 1);
+                })
+            } else {
+                creative_powers_a_per_player_toggle_power::set_enabled_state(g, &p, me, value == 1)
+            }
         }
         k::KIND_CREATIVE_POWERS_START_DAY_IMMEDIATELY
         | k::KIND_CREATIVE_POWERS_START_NOON_IMMEDIATELY
@@ -292,7 +349,11 @@ fn power(g: &Game, id: i32, value: i32) -> bool {
         | k::KIND_CREATIVE_POWERS_START_MIDNIGHT_IMMEDIATELY
             if value == 1 =>
         {
-            creative_powers_a_shared_button_power::v_use_power(g, &p)
+            if online {
+                ask(&|_| {})
+            } else {
+                creative_powers_a_shared_button_power::v_use_power(g, &p)
+            }
         }
         k::KIND_CREATIVE_POWERS_MODIFY_TIME_RATE
         | k::KIND_CREATIVE_POWERS_MODIFY_WIND_DIRECTION_AND_STRENGTH
@@ -303,13 +364,23 @@ fn power(g: &Game, id: i32, value: i32) -> bool {
             p.creative_powers_a_shared_slider_power_needs_to_commit_change.set(false);
             p.creative_powers_a_shared_slider_power_current_target_value.set(slider);
             p.creative_powers_a_shared_slider_power_slider_current_value_cache.set(slider);
-            creative_powers_a_shared_slider_power::v_update_info_from_slider_value_cache(g, &p)
+            if online {
+                ask(&|w| w.write_f32(slider))
+            } else {
+                creative_powers_a_shared_slider_power::v_update_info_from_slider_value_cache(g, &p)
+            }
         }
         k::KIND_CREATIVE_POWERS_SPAWN_RATE_SLIDER_PER_PLAYER_POWER if fits => {
             p.creative_powers_a_per_player_slider_power_slider_current_value_cache.set(slider);
             p.creative_powers_a_per_player_slider_power_current_target_value.set(slider);
             p.creative_powers_a_per_player_slider_power_needs_to_commit_change.set(false);
-            p.creative_powers_a_per_player_slider_power_cache_per_player.get().at(me as usize).set(slider)
+            p.creative_powers_a_per_player_slider_power_cache_per_player.get().at(me as usize).set(slider);
+            if online {
+                ask(&|w| {
+                    w.write_u8(me as u8);
+                    w.write_f32(slider);
+                })
+            }
         }
         _ => return false,
     }

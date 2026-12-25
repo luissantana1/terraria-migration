@@ -51,6 +51,7 @@ struct Seat {
     held: (u32, i32, i32),
     plays: bool,
     lines: Vec<String>,
+    pings: Vec<[f64; 2]>,
     worst: f64,
     ticks: i64,
 }
@@ -121,13 +122,13 @@ impl Room {
             let (here, slot) = self.knock(me(password.unwrap_or(""))).unwrap_or_else(|e| panic!("not let in: {e}"));
             self.cutters.push(Box::new(here.cutter()));
             let j = Joined::start(&g, Box::new(here), None);
-            self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], worst: 0.0, ticks: 0 }));
+            self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], pings: vec![], worst: 0.0, ticks: 0 }));
             return n;
         }
         let (here, there, cutter) = pair(&self.clock, Line { seed: self.line.seed + 10 * n as u64, ..self.line });
         let slot = self.s.accept(Box::new(there)).unwrap_or(-1);
         let j = Joined::start(&g, Box::new(here), password);
-        self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], worst: 0.0, ticks: 0 }));
+        self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], pings: vec![], worst: 0.0, ticks: 0 }));
         self.cutters.push(Box::new(move || cutter.cut()));
         n
     }
@@ -189,7 +190,7 @@ impl Room {
                     self.bad.push(format!("player {i}, tick {ticks}: {}", trs_game::host::why(e)));
                 }
                 effects::sweep(g);
-                g.effects.take();
+                s.pings.extend(g.effects.take().iter().filter(|e| e.what == "ping").map(|e| [e.numbers[0], e.numbers[1]]));
                 g.tell.clear();
             }
             if was != watched(&s.g) {
@@ -785,6 +786,91 @@ fn hostile(r: &mut Room, o: &Options) {
     r.expect("the server's world goes on", r.s.g.main.time.get() != was);
 }
 
+/// What two players do among each other, each thing once: team, hostile, a ping, a banner, the Journey powers, research, a pylon far away.
+fn among(r: &mut Room, o: &Options) {
+    trs_game::state::main::set_game_mode(&r.s.g, 3);
+    let [a, b] = [("Anna", 100), ("Bert", 101)].map(|(name, n)| {
+        let g = computer(o, name, o.seed + n);
+        g.main.active_player_file_data.get().player_file_data_player.get().difficulty.set(3);
+        r.sit(g, None)
+    });
+    if !r.wait_playing(a) || !r.wait_playing(b) {
+        return;
+    }
+    r.run(60);
+    let slot = r.seat(a).slot as usize;
+    let anna = |g: &Game| g.main.player.get().at(slot).get();
+    let act = |r: &mut Room, i: usize, f: &dyn Fn(&Game, &Ref<player::Object>)| {
+        let p = r.me(i);
+        f(&r.seat(i).g, &p);
+        r.answer();
+        r.answer();
+    };
+    let journey = trs_game::state::main::get_is_journey_mode(&r.seats[a].as_ref().unwrap().g);
+    r.expect("the players know it is a Journey world", journey);
+    let me = r.me(a);
+    act(r, a, &|g, p| commands::change_team(g, p, 3));
+    let (at_b, at_s) = (anna(&r.seat(b).g), anna(&r.s.g));
+    r.expect("Anna's team is known", at_b.team.get() == 3 && at_s.team.get() == 3);
+    act(r, a, &|g, p| commands::toggle_hostile(g, p));
+    r.expect("Anna is hostile for all", at_b.hostile.get() && at_s.hostile.get() && me.hostile.get());
+    act(r, a, &|g, _| commands::ping(g, Vector2 { x: 100.0, y: 200.0 }));
+    let heard = r.seat(b).pings.clone();
+    r.expect("Bert sees the ping, once", heard == [[100.0, 200.0]]);
+    let own = r.seat(a).pings.len();
+    r.expect("Anna's own does not come back", own == 0);
+    // Banners.
+    r.s.g.banner_system.claimable_banners.get().at(5).set(9);
+    r.seats.iter().flatten().for_each(|s| s.g.banner_system.claimable_banners.get().at(5).set(9));
+    act(r, a, &|g, p| drop(commands::run(g, p, 25, [5, 2, 0])));
+    let left = |g: &Game| g.banner_system.claimable_banners.get().at(5).get();
+    let lefts = (left(&r.s.g), left(&r.seat(a).g), left(&r.seat(b).g));
+    r.expect(&format!("two banners are claimed: {lefts:?} left"), lefts == (7, 7, 7));
+    // The powers, by their number: every one that takes what it is given.
+    let powers = r.s.g.creative_power_manager.instance.get().powers_by_id.get();
+    let ids: Vec<u16> = (0..32).filter(|i| powers.contains_key(i)).collect();
+    let mut done = 0;
+    for id in ids {
+        let (toggle, slider) = (1, 0.5f32.to_bits() as i32);
+        let p = r.me(a);
+        let took = [toggle, slider].into_iter().any(|v| commands::run(&r.seat(a).g, &p, 21, [id as i32, v, 0]));
+        r.answer();
+        r.answer();
+        done += took as u32;
+        let state = |g: &Game| {
+            let p = g.creative_power_manager.instance.get().powers_by_id.get().get(&id);
+            (p.creative_powers_a_shared_toggle_power_enabled.get(), p.creative_powers_a_shared_slider_power_slider_current_value_cache.get().to_bits())
+        };
+        let states = (state(&r.s.g), state(&r.seat(b).g));
+        r.expect(&format!("power {id}: taken {took}, server and Bert {states:?}"), states.0 == states.1);
+    }
+    r.expect(&format!("{done} powers were used"), done >= 10);
+    let frozen = r.s.g.creative_power_manager.instance.get().powers_by_id.get().get(&0).creative_powers_a_shared_toggle_power_enabled.get();
+    r.expect("the server's time stands", frozen);
+    // Research reaches the team.
+    act(r, b, &|g, p| commands::change_team(g, p, 3));
+    let kind = 2;
+    let i = r.seat(a).g.main.creative_menu.get().item_slots_for_ui.get().at(0).get();
+    given::item_set_defaults(&r.seat(a).g, &i, kind, Default::default());
+    i.stack.set(10);
+    let p = r.me(a);
+    let took = commands::run(&r.seat(a).g, &p, 22, [kind, 10, 0]);
+    r.expect("the research is taken", took);
+    r.answer();
+    r.answer();
+    let known = |g: &Game| trs_game::state::main::get_local_player_creative_tracker(g).item_sacrifices.get().sacrifice_count_by_item_persistent_id.get().to_vec().iter().map(|k| k.1).sum::<i32>();
+    let counts = (known(&r.seat(a).g), known(&r.seat(b).g));
+    r.expect(&format!("Bert, in her team, knows it too: {counts:?}"), counts.0 > 0 && counts.0 == counts.1);
+    // A pylon nobody stands at: the server says no, to her alone.
+    let mut pylon = trs_game::state::teleport_pylon_info::Struct::default();
+    pylon.position_in_tiles.x = 300;
+    pylon.position_in_tiles.y = 300;
+    r.seat(a).g.main.pylon_system.get().pylons.get().add(pylon);
+    act(r, a, &|g, p| drop(commands::run(g, p, 19, [0, 0, 0])));
+    let no = r.seats[a].as_ref().unwrap().lines.iter().any(|l| l.to_lowercase().contains("pylon"));
+    r.expect("the server answers about the pylon", no);
+}
+
 /// A player at a server that is another program: walks about, says a line, leaves.
 fn visit(o: &Options, name: &str, password: &str) -> i32 {
     let mut g = computer(o, if name.is_empty() { "Visitor" } else { name }, o.seed + 100);
@@ -800,7 +886,7 @@ fn visit(o: &Options, name: &str, password: &str) -> i32 {
         }
     };
     let mut j = Joined::start(&g, Box::new(wire), None);
-    let (begin, mut ticks, mut lines) = (Instant::now(), 0u32, vec![]);
+    let (begin, mut ticks, mut lines, mut seen) = (Instant::now(), 0u32, vec![], None);
     let mut next = Instant::now();
     while ticks < o.ticks && begin.elapsed().as_secs() < 30 + o.ticks as u64 / 30 {
         if j.before(&mut g) {
@@ -812,11 +898,28 @@ fn visit(o: &Options, name: &str, password: &str) -> i32 {
                 chat::say(&g, "hello from a visitor");
             }
             let me = g.main.player.get().at(g.main.my_player.get() as usize).get();
+            match ticks {
+                90 => commands::change_team(&g, &me, 1),
+                120 => commands::toggle_hostile(&g, &me),
+                t if t > 120 && t % 240 == 0 => commands::ping(&g, Vector2 { x: me.position.get().x / 16.0 + 12.0, y: me.position.get().y / 16.0 }),
+                _ => {}
+            }
             input::hold(&g, &me, if ticks / 120 % 2 == 0 { RIGHT } else { LEFT }, 40, 0);
             host_write::clocks(&g, ticks as i64);
             host_write::tick(&g);
             effects::sweep(&g);
-            g.effects.take();
+            for e in g.effects.take() {
+                if e.what == "ping" {
+                    lines.push(format!("(a ping at {:.0}, {:.0})", e.numbers[0], e.numbers[1]));
+                }
+            }
+            for p in (0..255).filter(|i| *i != g.main.my_player.get() as usize).map(|i| g.main.player.get().at(i).get()).filter(|p| p.active.get()) {
+                let now = format!("({} is on team {}, {})", p.name.get().0.as_deref().unwrap_or(""), p.team.get(), if p.hostile.get() { "hostile" } else { "peaceful" });
+                if seen.as_ref() != Some(&now) {
+                    lines.push(now.clone());
+                    seen = Some(now);
+                }
+            }
             g.tell.clear();
             lines.extend(g.sync.take().into_iter().filter_map(|e| e.text));
         }
@@ -841,7 +944,7 @@ fn check() -> i32 {
     let number = |name: &str, or: u64| a.iter().find_map(|x| x.strip_prefix(name)).and_then(|v| v.parse().ok()).unwrap_or(or);
     let words: Vec<&String> = a.iter().filter(|x| !x.starts_with("--")).collect();
     let [scene, world, character] = words[..] else {
-        eprintln!("game_pair_check work|fight|doors|wire|hostile WORLD.wld PLAYER.plr, or visit HOST:PORT PLAYER.plr [--name=X] [--password=X]   [--tcp] [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]");
+        eprintln!("game_pair_check work|fight|doors|among|wire|hostile WORLD.wld PLAYER.plr, or visit HOST:PORT PLAYER.plr [--name=X] [--password=X]   [--tcp] [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]");
         return 2;
     };
     let seed = number("--seed=", 1);
@@ -861,6 +964,7 @@ fn check() -> i32 {
         "work" => work(&mut r, &o),
         "fight" => fight(&mut r, &o),
         "doors" => doors(&mut r, &o),
+        "among" => among(&mut r, &o),
         "wire" => wire(&mut r, &o),
         "hostile" => {
             hostile(&mut r, &o);

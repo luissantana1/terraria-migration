@@ -34,7 +34,7 @@ pub fn vanilla_wiring() -> Vec<(&'static str, Wiring)> {
     use Wiring::{Ported, Stub};
     vec![
         ("Vanilla: Interface Logic 1", Stub("10a.11 (the input order of the frame)")),
-        ("Vanilla: MP Player Names", Stub("13 (multiplayer)")),
+        ("Vanilla: MP Player Names", Stub("wired by the client (online.rs)")),
         ("Vanilla: Emote Bubbles", Stub("10a.9 (emotes)")),
         ("Vanilla: Entity Markers", Stub("10a.4 (world and entities)")),
         ("Vanilla: Smart Cursor Targets", Stub("10a.5 (smart cursor)")),

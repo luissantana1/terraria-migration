@@ -143,6 +143,7 @@ fn open_join(port: u16, order: NetOrder, character: String, old: Option<SimLink<
             }
             NetOrder::Cancel => return Err("canceled".into()),
         };
+        *online.address.lock().unwrap() = address.clone();
         trs_client::host_link::HostLink::spawn_join(port, &address, &password, &character, &online)
     })
 }
@@ -482,6 +483,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let menu_on = env_flag("TRS_MENU", false);
     let mut menu = trs_client::menu_client::MenuClient::new(env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or_else(|| if grab_mode { 1 } else { trs_client::new_world::Moment::now().random }));
     menu.worlds_folder = trs_client::host_link::cmd_value(&host_cmd, "-savedirectory").map(|d| std::path::Path::new(d).join("Worlds"));
+    let servers_file = menu.worlds_folder.as_ref().and_then(|w| w.parent()).map(|d| d.join("servers.dat"));
+    menu.net.recent = servers_file.as_deref().map(trs_client::online::recent).unwrap_or_default();
     // Plan 72, 10a.12 close-out 2d: the controls profiles come from `input profiles.json` next to the config (TRS_INPUT_PROFILES, else
     // TRS_SAVE_DIR, else the folder of TRS_CONFIG); none of them set: the presets, nothing read or written.
     if let Some(dir) = env("TRS_INPUT_PROFILES").filter(|d| !d.is_empty()).or_else(|| trs_client::input_harness::profiles_dir_from(std::env::var_os("TRS_SAVE_DIR"), std::env::var_os("TRS_CONFIG"))) {
@@ -563,6 +566,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Info Accessories Bar");
     layers.mark_wired("Vanilla: Builder Accessories Bar");
     layers.mark_wired("Vanilla: Invasion Progress Bars");
+    layers.mark_wired("Vanilla: MP Player Names");
     layers.mark_wired("Vanilla: Entity Health Bars");
     layers.mark_wired("Vanilla: Town NPC House Banners");
     layers.mark_wired("Vanilla: Inventory");
@@ -1744,7 +1748,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if opening.as_ref().is_some_and(|(t, _)| t.is_finished()) {
                 let (thread, path) = opening.take().map(|(t, p)| (t, p.unwrap_or_default())).expect("just seen");
                 // Who joins has brought the character along.
-                let character = menu.selected_character().filter(|_| online.is_none());
+                let who = menu.selected_character();
+                let character = who.clone().filter(|_| online.is_none());
                 let opened = thread.join().unwrap_or_else(|_| Err("the thread ended".into())).and_then(|link| {
                     let mut s = SimLink::paced(link, if pace_probe.is_some() { 0 } else { frame::link_fps_from_env() });
                     s.set_smooth(smooth && tick_clock);
@@ -1784,8 +1789,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             b.set_world(&v.world);
                         }
                         let mut mc = trs_client::map_client::MapClient::new(v.world.width, v.world.height);
-                        let info = std::fs::read(&path).ok().and_then(|f| trs_world::wld::read_info(&f).ok());
-                        map_save = info.zip(character).and_then(|(w, c)| trs_client::map_save::MapSave::new(std::path::Path::new(&c), &w));
+                        mc.net_mode = online.is_some() as i32;
+                        // The world of a server has no file here: what it is called came with the news that the join is done.
+                        let info = match &online {
+                            Some(o) => o.world.lock().unwrap().take(),
+                            None => std::fs::read(&path).ok().and_then(|f| trs_world::wld::read_info(&f).ok()),
+                        };
+                        if let (Some(o), Some(w), Some(file)) = (&online, &info, &servers_file) {
+                            let (ip, port) = trs_client::online::place(&o.address.lock().unwrap());
+                            trs_client::online::add_recent(&mut menu.net.recent, trs_ui::menu_modes_h::RecentServer { name: w.name.clone(), ip, port }, file);
+                        }
+                        map_save = info.zip(who).and_then(|(w, c)| trs_client::map_save::MapSave::new(std::path::Path::new(&c), &w));
                         if let Some(f) = &mut map_save {
                             f.load(&mut mc.store, &v.world);
                         }
@@ -1852,6 +1866,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                 }
             }
+            }
+            // Plan 76, 13-6: what the players say, over their heads (Main.cs 63704), and the pings that have come.
+            if let (Some(said), Some(snap)) = (sim.as_ref().and_then(|s| s.others()).map(|o| &o.said).filter(|s| !s.is_empty()), snap_now) {
+                let input = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(255, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
+                if let Err(e) = trs_client::online::draw_bubbles(&mut ui_batch, &fonts, &input, snap, said, &hud_screen, local_grav_dir) {
+                    trs_client::debug_eprintln!("[client] chat bubbles: {e:?}");
+                }
+            }
+            if let (Some(mc), Some(snap)) = (map_client.as_mut(), snap_now) {
+                for at in tick_events.iter().flat_map(|e| &e.pings) {
+                    mc.ping.add(*at, snap.world.global_time_wrapped_hourly as f64);
+                }
             }
             // Plan 72, visual follow-up item 13: the combat text. The host's `CombatText.NewText` calls of the tick are replayed once per
             // host tick (then `UpdateCombatText`), and the draw loop (Main.cs 63694) runs every frame before the popups.
@@ -1941,6 +1967,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if !hud_screen.mouse_right {
             npc_chat_release = true;
         }
+        // `Main.teamCooldown`.
+        inv_state.pvp.team_cooldown = (inv_state.pvp.team_cooldown - frame_ticks as i32).max(0);
         let full_map = map_client.as_ref().is_some_and(|m| m.view.fullscreen);
         let ui_frame = layers.draw_interface(
             // A layer that failed between its `begin` and `end` leaves the batch open; the next layer starts clean (every later layer
@@ -2065,6 +2093,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             };
                             match trs_client::map_client::draw_full_layer(mc, &mut ui_batch, ui_bridge.assets(), &full) {
                                 Ok(out) => {
+                                    client_actions.extend(out.ping.map(trs_client::online::ping_action));
                                     map_sounds.extend(out.sounds.iter().copied());
                                     // Plan 72, 10a.10 (mouse text producer): the full map's tile name is `MouseText(text, 0, 0)` (Main.cs
                                     // 57232-57234), rarity 0, drawn by layer 33 this frame.
@@ -2086,6 +2115,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32],
                             mouse_left: hud_screen.mouse_left,
                             mouse_left_release: hud_screen.mouse_left_release,
+                            now: snap.world.global_time_wrapped_hourly as f64,
                             ui_scale: hud_screen.ui_scale,
                             max_tiles: [v.world.width as i32, v.world.height as i32],
                             npcs: &npcs,
@@ -2251,6 +2281,36 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                     true
                 }
+                // Plan 76, 13-6: the names of the own team (`DrawInterface_20_MultiplayerPlayerNames`).
+                "Vanilla: MP Player Names" => {
+                    if let (true, Some(snap), Some(fonts), true) = (ui_bridge.ready(), snap_now, ui_bridge.fonts(), online.is_some()) {
+                        let input = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(255, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
+                        let said = sim.as_ref().and_then(|s| s.others()).map_or(&[][..], |o| &o.said[..]);
+                        let emoting: Vec<u8> = sim.as_ref().and_then(|s| s.progress()).map_or(vec![], |p| p.bubbles.iter().map(|b| b.player).collect());
+                        let words = loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value("GameUI.PlayerDistance").ok()).unwrap_or_default();
+                        let distance = |n: i32| words.replace("{0}", &n.to_string());
+                        let plates = options.settings().team_name_plate_distance.unwrap_or(2000);
+                        match trs_client::online::draw_names(&mut ui_batch, ui_bridge.assets(), &fonts, &input, snap, said, &emoting, &hud_screen, local_grav_dir, plates, &distance) {
+                            Ok(heads) => {
+                                if let (Some(mc), false) = (&map_client, heads.is_empty()) {
+                                    let icons = trs_client::map_heads::player_icons(snap);
+                                    let ctx = trs_ui::map_icons::HeadContext { local: 0, net_mode: 1, team_colors: &trs_client::map_heads::TEAM_COLOURS };
+                                    for (who, at) in heads {
+                                        let Some(p) = icons.get(who) else { continue };
+                                        let border = trs_ui::map_icons::head_borders_colour(&ctx, icons[0].team, p);
+                                        if let Some(t) = trs_ui::map_icons::MapHeads::player_head(&mc.heads, who, border) {
+                                            let middle = [t.size[0] as f32 / 2.0, t.size[1] as f32 / 2.0];
+                                            let _ = ui_batch.draw_at(t.id, t.size, None, at, [255; 4], 0.0, middle, [0.8, 0.8], 0, 0.0);
+                                        }
+                                    }
+                                }
+                                let _ = ui_batch.end();
+                            }
+                            Err(e) => trs_client::debug_eprintln!("[client] player names: {e:?}"),
+                        }
+                    }
+                    true
+                }
                 "Vanilla: Invasion Progress Bars" => {
                     if let (true, Some(s), Some(fonts), Some(snap)) = (ui_bridge.ready(), invasion_strings.as_ref(), ui_bridge.fonts(), snap_now) {
                         if let Err(e) = trs_client::hud::draw_invasion_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, s, snap, &hud_screen, 0) {
@@ -2337,7 +2397,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 time_hourly: 0.0,
                                 button_size: [0, 0],
                                 edit_chest: false,
-                                net_mode: 0,
+                                net_mode: online.is_some() as i32,
                                 team_based_spawns_seed: false,
                                 mouse_text_colour: h.frame.mouse_text_colour,
                                 back_size: [52, 52],
@@ -2376,6 +2436,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 Ok(out) => {
                                     frame_mouse_interface |= out.mouse_interface;
                                     inventory_extra_slots = out.extra_slots;
+                                    // Plan 76, 13-6: the PvP and team icons.
+                                    if let Some(pvp) = &out.pvp {
+                                        client_actions.extend(pvp.toggle_hostile.then(trs_client::online::hostile_action));
+                                        client_actions.extend(pvp.team_change.map(trs_client::online::team_action));
+                                        if let (true, Some(a)) = (pvp.click_sound, &mut audio) {
+                                            a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(12))]);
+                                        }
+                                        if let Some(t) = &pvp.hover_text {
+                                            mouse_hover = Some((t.text.clone(), 0));
+                                            hover_item = None;
+                                        }
+                                    }
                                     // Plan 72, 10a.9 round 3 item 1: the grid's hover (`ItemSlot.Handle` -> `MouseHover` on the slot under the
                                     // mouse, Main.cs 41918-41932). The hotbar (layer 30, drawn after) replaces it when both are hovered.
                                     if let (true, Some(loc)) = (gate.player_inventory, loader.as_ref().and_then(|l| l.localization.as_ref())) {

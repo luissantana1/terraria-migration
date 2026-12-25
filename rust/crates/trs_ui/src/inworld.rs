@@ -1463,6 +1463,8 @@ pub struct MpPlayer {
 #[derive(Clone, Debug, PartialEq)]
 pub struct NamesWorld {
     pub net_mode: i32,
+    /// `GameViewMatrix.ZoomMatrix` as a uniform scale.
+    pub zoom: f32,
     pub plate_distance: i32,
     pub mouse_text_color: u8,
     pub team_colors: [[u8; 3]; 6],
@@ -1478,7 +1480,9 @@ fn names_get_distance(fonts: &TextFonts, s: &Screen, w: &NamesWorld, p: &MpPlaye
     // Main.GetChatDrawPosition: (gravDir == 1 ? Top : Bottom) + netOffset + (0, gfxOffY), to screen, plus (0, -2).
     let (hx, hy) = (p.position[0] + (p.width / 2) as f32, p.position[1]);
     let base = if s.grav_dir == 1.0 { [hx, hy] } else { [hx, p.position[1] + p.height as f32] };
-    let mut pos = [base[0] + p.net_offset[0] - s.position[0], base[1] + p.net_offset[1] + p.gfx_off_y - s.position[1] - 2.0];
+    // `ToScreenPosition`: with the zoom, over the UI's scale.
+    let z = w.zoom / w.ui_scale;
+    let mut pos = [(base[0] + p.net_offset[0] - s.position[0]) * z, (base[1] + p.net_offset[1] + p.gfx_off_y - s.position[1]) * z - 2.0];
     pos[1] -= measurement[1] / 2.0;
     if p.chat_time_left > 0 || p.emote_time > 0 {
         pos[1] -= measurement[1];
@@ -1531,16 +1535,16 @@ pub fn mp_player_names(
     players: &[MpPlayer],
     w: &NamesWorld,
     distance_text: &dyn Fn(i32) -> String,
-) -> Result<(), UiError> {
+) -> Result<Vec<(usize, [f32; 2])>, UiError> {
     if w.plate_distance <= 0 {
-        return Ok(());
+        return Ok(vec![]);
     }
     let num = w.plate_distance * 8;
     let me = &players[w.my];
     let me_center = [me.position[0] + (me.width / 2) as f32, me.position[1] + (me.height / 2) as f32];
     let num2 = w.mouse_text_color as f32 / 255.0;
     if w.net_mode == 0 {
-        return Ok(());
+        return Ok(vec![]);
     }
     struct OnCache {
         name: Vec<u16>,
@@ -1566,7 +1570,7 @@ pub fn mp_player_names(
             continue;
         }
         if p3.team == 0 && !flag {
-            return Ok(());
+            return Ok(vec![]);
         }
         let (mut pos, is_off, measurement) = names_get_distance(fonts, s, w, p3);
         let tc = w.team_colors[p3.team as usize];
@@ -1622,9 +1626,15 @@ pub fn mp_player_names(
         }
     }
     batch.end()?;
-    // Immediate, left open (vanilla opens it for the heads: DrawPlayerHead is a named hook, not drawn here).
+    // Immediate, left open for the heads: `DrawPlayerHead` is the caller's, at these places.
     batch.begin(Blend::Alpha, SpriteSampler::Linear, matrix)?;
-    Ok(())
+    Ok(off
+        .iter()
+        .map(|c| {
+            let wide = measure(fonts, FontId::MouseText, &c.name)[0];
+            (c.player, [(c.pos[0] - 22.0 + 27.0 + (wide - 85.0) / 2.0).floor(), (c.pos[1] - 20.0 + 8.0).floor()])
+        })
+        .collect())
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

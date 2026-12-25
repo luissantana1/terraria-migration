@@ -3,7 +3,7 @@
 //! `Map/BossBagMapLayer.cs` and `Map/DigtoiseMapLayer.cs`. Every layer draws through `MapOverlayDrawContext` (8f1a) and sets the
 //! hover text (`ref string text`) as an out value; the mouse text is drawn by the caller (8e1b).
 //!
-//! Pings are LOCAL only (a named gap: the relay to the other players is step 13). `trigger_ping` adds the ping to the client's list
+//! Sending a ping to the others is the caller's (plan 76, 13-6). `trigger_ping` adds the ping to the client's list
 //! and reports the send as an out event (`Some(position)` when `netMode == 1`), never performed here. No command kind, input bit,
 //! snapshot field, CALL op or ABI change.
 //!

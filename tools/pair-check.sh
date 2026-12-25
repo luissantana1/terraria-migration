@@ -15,9 +15,10 @@ one work-slow work --ticks="$N" --seed=4 --delay=30 --jitter=20 & one fight-slow
 one work-again work --ticks="$N" & one doors doors & wait
 one mistake work --ticks=900 --mistake & one work-tcp work --tcp --ticks=3000 & wait
 one wire wire & one hostile hostile --ticks=9000 & wait
+one among among
 last() { tail -1 "$OUT/$1.txt"; }
 R=0
-for n in work fight work-slow fight-slow doors work-tcp wire; do last $n | grep -q "everything is equal" || { R=1; grep "^  " "$OUT/$n.txt" | tail -12; }; done
+for n in work fight work-slow fight-slow doors work-tcp wire among; do last $n | grep -q "everything is equal" || { R=1; grep "^  " "$OUT/$n.txt" | tail -12; }; done
 [ "$(last work | grep -o '[0-9a-f]*$')" = "$(last work-again | grep -o '[0-9a-f]*$')" ] || { echo "the same run twice was not the same"; R=1; }
 last mistake | grep -q "differences" || { echo "the planted mistake was not found"; R=1; }
 last hostile | grep -q "the server stands" || { echo "guests who send rubbish harm the server"; R=1; }

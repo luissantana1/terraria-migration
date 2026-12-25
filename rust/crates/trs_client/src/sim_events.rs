@@ -86,6 +86,8 @@ pub struct TickEvents {
     /// `Main.ItemIconCacheUpdate` ran, with this item id.
     pub icon_cache: Option<i32>,
     pub changed: Changed,
+    /// Pings of other players, in tiles.
+    pub pings: Vec<[f32; 2]>,
 }
 
 impl TickEvents {
@@ -105,6 +107,7 @@ impl TickEvents {
                 map_pos: t.map_pos,
                 map_scale: t.map_scale,
             }),
+            pings: f.others.as_mut().map(|o| std::mem::take(&mut o.pings)).unwrap_or_default(),
             icon_cache: f.interact.as_ref().filter(|i| i.cache_updated).map(|i| i.cache_item_id),
             changed: Changed {
                 nearby: f.nearby.take(),

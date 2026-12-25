@@ -740,6 +740,8 @@ pub enum DoorOpeningPreference {
 /// Labels come from these values; a click is an out event ([`MenuOption`]) and the next frame reads the new value.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MenuSettings {
+    /// `Main.teamNamePlateDistance` (none: the config does not say, 2000).
+    pub team_name_plate_distance: Option<i32>,
     /// `autoSave` (gameplay row 0), `autoPause` (row 1), `mapEnabled` (row 2), `SettingPlayWhenUnfocused` (row 4).
     pub auto_save: bool,
     pub auto_pause: bool,

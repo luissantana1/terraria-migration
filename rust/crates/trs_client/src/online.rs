@@ -2,17 +2,29 @@
 //! it, and the player of this window is number 0 for the window, whatever the server has made them.
 
 use crate::host_link::SnapshotFrame;
+use crate::hud_inputs::HudScreen;
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use terraria_rs::sim::snapshot::{SNAP_NPC, SNAP_PLAYER, SNAP_PROJECTILE};
+use terraria_rs::sim::snapshot::{Snapshot, SNAP_NPC, SNAP_PLAYER, SNAP_PROJECTILE};
+use trs_render::ui::{UiBatch, UiError};
+use trs_render::{Blend, SpriteSampler};
+use trs_ui::draw::Assets;
+use trs_ui::inworld::{MpPlayer, NamesWorld, Screen};
+use trs_ui::layer_driver::ui_matrix;
+use trs_ui::menu_modes_h::RecentServer;
+use trs_ui::textdraw::{FontId, TextFonts, TextInput};
+use trs_world::wld::WorldInfo;
 
 /// The status frame (kind 0x96, trs_game/src/link.rs): its stage and a text.
 pub const STATUS_KIND: u8 = 0x96;
 const JOINING: u8 = 0;
 const PASSWORD: u8 = 1;
 const JOINED: u8 = 2;
+/// Kind 0x97: what the players say over their heads, and the pings of others.
+pub const OTHERS_KIND: u8 = 0x97;
 /// In front of the reason when a status frame ends a game that runs (the tick's error).
 pub const ENDED: &str = "ended: ";
 
@@ -50,6 +62,9 @@ pub struct Online {
     pub status: Mutex<Option<String>>,
     pub end: Mutex<Option<JoinEnd>>,
     server: Mutex<Option<LocalServer>>,
+    /// The world that was joined, and the address with its port.
+    pub world: Mutex<Option<WorldInfo>>,
+    pub address: Mutex<String>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -84,7 +99,10 @@ impl Online {
         match stage {
             JOINING if text.is_empty() => {}
             JOINING => *lock(&self.status) = Some(text),
-            JOINED => return Ok(true),
+            JOINED => {
+                *lock(&self.world) = joined(&text);
+                return Ok(true);
+            }
             PASSWORD => {
                 *lock(&self.end) = Some(JoinEnd::Password);
                 return Err("the server wants a password".into());
@@ -96,6 +114,200 @@ impl Online {
         }
         Ok(false)
     }
+}
+
+/// The text of `JOINED`: the world's number, unique id, generator and name.
+fn joined(text: &str) -> Option<WorldInfo> {
+    let mut words = text.splitn(4, ' ');
+    let world_id = words.next()?.parse().ok()?;
+    let id = words.next().filter(|id| id.len() == 32 && id.is_ascii())?;
+    let mut unique_id = [0; 16];
+    for (i, b) in unique_id.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&id[2 * i..2 * i + 2], 16).ok()?;
+    }
+    let generator_version = words.next()?.parse().ok()?;
+    Some(WorldInfo { world_id, unique_id, generator_version, name: words.next()?.into(), ..WorldInfo::default() })
+}
+
+/// `Main.maxMP`.
+const RECENT: usize = 10;
+
+/// `Main.OpenRecent` (`servers.dat`): the servers of late, the last one first.
+pub fn recent(file: &Path) -> Vec<RecentServer> {
+    fn number(b: &mut &[u8]) -> Option<i32> {
+        let (n, rest) = b.split_first_chunk::<4>()?;
+        *b = rest;
+        Some(i32::from_le_bytes(*n))
+    }
+    fn word(b: &mut &[u8]) -> Option<String> {
+        let (mut n, mut shift) = (0usize, 0);
+        loop {
+            let (first, rest) = b.split_first()?;
+            *b = rest;
+            n |= (*first as usize & 127) << shift;
+            shift += 7;
+            if *first < 128 || shift > 28 {
+                break;
+            }
+        }
+        let (text, rest) = b.split_at_checked(n)?;
+        *b = rest;
+        Some(String::from_utf8_lossy(text).into_owned())
+    }
+    let bytes = std::fs::read(file).unwrap_or_default();
+    let mut b = &bytes[..];
+    if number(&mut b).is_none() {
+        return vec![];
+    }
+    (0..RECENT).map_while(|_| Some(RecentServer { name: word(&mut b)?, ip: word(&mut b)?, port: number(&mut b)? })).filter(|r| !r.name.is_empty()).collect()
+}
+
+/// `Netplay.AddCurrentServerToRecentList` and `Main.SaveRecent`.
+pub fn add_recent(list: &mut Vec<RecentServer>, new: RecentServer, file: &Path) {
+    list.retain(|r| r.port != new.port || r.ip.to_lowercase() != new.ip.to_lowercase());
+    list.insert(0, new);
+    list.truncate(RECENT);
+    let mut b = 326i32.to_le_bytes().to_vec();
+    let mut word = |b: &mut Vec<u8>, t: &str| {
+        let mut n = t.len();
+        while n > 127 {
+            b.push(n as u8 | 128);
+            n >>= 7;
+        }
+        b.push(n as u8);
+        b.extend(t.as_bytes());
+    };
+    let none = RecentServer::default();
+    for i in 0..RECENT {
+        let r = list.get(i).unwrap_or(&none);
+        word(&mut b, &r.name);
+        word(&mut b, &r.ip);
+        b.extend(r.port.to_le_bytes());
+    }
+    if let Err(e) = trs_saveguard::write(file, b) {
+        eprintln!("[client] the list of servers was not saved: {e}");
+    }
+}
+
+/// The address and the port of [`address`].
+pub fn place(address: &str) -> (String, i32) {
+    let (ip, port) = address.rsplit_once(':').unwrap_or((address, ""));
+    (ip.trim_matches(['[', ']']).into(), port.parse().unwrap_or(PORT as i32))
+}
+
+/// What stands over a player's head (`Player.chatOverhead`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Said {
+    pub player: u8,
+    pub color: [u8; 3],
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Others {
+    pub said: Vec<Said>,
+    /// In tiles.
+    pub pings: Vec<[f32; 2]>,
+}
+
+/// A frame of kind 0x97.
+pub fn others(b: &[u8]) -> Result<Others, String> {
+    let short = || "a frame of kind 0x97 that ends early".to_string();
+    let [OTHERS_KIND, said, pings, _, rest @ ..] = b else { return Err(short()) };
+    let (mut o, mut rest) = (Others::default(), rest);
+    for _ in 0..*said {
+        let [player, r, g, b, low, high, more @ ..] = rest else { return Err(short()) };
+        let (text, more) = more.split_at_checked(u16::from_le_bytes([*low, *high]) as usize).ok_or_else(short)?;
+        o.said.push(Said { player: *player, color: [*r, *g, *b], text: String::from_utf8_lossy(text).into_owned() });
+        rest = more;
+    }
+    if rest.len() != *pings as usize * 8 {
+        return Err(short());
+    }
+    o.pings = rest.chunks_exact(8).map(|p| [0, 4].map(|i| f32::from_le_bytes(p[i..i + 4].try_into().unwrap()))).collect();
+    Ok(o)
+}
+
+/// The client action (kind 0x93) that turns PvP on or off, joins a team, or pings a tile of the map.
+pub fn hostile_action() -> Vec<u8> {
+    action(3, 0, [0.0; 2])
+}
+pub fn team_action(team: i32) -> Vec<u8> {
+    action(4, team as u8, [0.0; 2])
+}
+pub fn ping_action(at: [f32; 2]) -> Vec<u8> {
+    action(5, 0, at)
+}
+fn action(what: u8, n: u8, at: [f32; 2]) -> Vec<u8> {
+    let mut b = vec![crate::town_client::ACTION_KIND, what, n, 0];
+    at.iter().for_each(|v| b.extend(v.to_le_bytes()));
+    b.resize(crate::town_client::ACTION_BYTES, 0);
+    b
+}
+
+/// The players as the names and the bubbles read them, by slot; `emoting`: who has an emote over the head.
+fn players(snap: &Snapshot, said: &[Said], emoting: &[u8]) -> Vec<MpPlayer> {
+    let none = MpPlayer { active: false, dead: false, ghost: false, spectating: -1, team: 0, name: vec![], position: [0.0; 2], width: 20, height: 42, gfx_off_y: 0.0, net_offset: [0.0; 2], chat_time_left: 0, emote_time: 0, stat_life: 0, stat_life_max2: 0 };
+    let mut all = vec![none; 255];
+    for e in snap.entities.iter().filter(|e| e.kind == SNAP_PLAYER) {
+        let (Some(p), Some(to)) = (terraria_rs::sim::snapshot::player_of(&snap.players, e.index), all.get_mut(e.index as usize)) else { continue };
+        let (p, name) = (*p, p.name);
+        let slot = e.index as u8;
+        *to = MpPlayer {
+            active: true,
+            dead: p.dead != 0,
+            ghost: p.ghost != 0,
+            spectating: p.spectating,
+            team: p.team.clamp(0, 5),
+            name: name[..(p.name_len as usize).min(name.len())].to_vec(),
+            position: [e.x, e.y],
+            width: e.width,
+            height: e.height,
+            gfx_off_y: p.gfx_off_y,
+            // The host has put the player there already.
+            net_offset: [0.0; 2],
+            chat_time_left: said.iter().any(|s| s.player == slot) as i32,
+            emote_time: emoting.contains(&slot) as i32,
+            stat_life: p.stat_life,
+            stat_life_max2: p.stat_life_max,
+        };
+    }
+    all
+}
+
+/// The layer "Vanilla: MP Player Names". What comes back are the heads to draw over the names of those out of view: who, and where; the batch is open for them.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_names(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, snap: &Snapshot, said: &[Said], emoting: &[u8], screen: &HudScreen, grav_dir: f32, plate_distance: i32, distance: &dyn Fn(i32) -> String) -> Result<Vec<(usize, [f32; 2])>, UiError> {
+    let s = Screen { width: screen.width, height: screen.height, position: screen.camera, mouse: screen.mouse, grav_dir };
+    let w = NamesWorld {
+        net_mode: 1,
+        zoom: screen.zoom,
+        plate_distance,
+        mouse_text_color: input.pulse,
+        team_colors: crate::map_heads::TEAM_COLOURS.map(|c| [c[0], c[1], c[2]]),
+        my: 0,
+        ui_scale: screen.ui_scale,
+        screen_size: [screen.width as f32, screen.height as f32],
+    };
+    trs_ui::inworld::mp_player_names(batch, assets, fonts, input, &s, &players(snap, said, emoting), &w, distance)
+}
+
+/// `Main.DrawPlayerChatBubbles`.
+pub fn draw_bubbles(batch: &mut UiBatch, fonts: &TextFonts, input: &TextInput, snap: &Snapshot, said: &[Said], screen: &HudScreen, grav_dir: f32) -> Result<(), UiError> {
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(screen.ui_scale)))?;
+    let all = players(snap, said, &[]);
+    for t in said {
+        let Some(p) = all.get(t.player as usize).filter(|p| p.active) else { continue };
+        let text: Vec<u16> = t.text.encode_utf16().collect();
+        let Ok(size) = trs_ui::chat::string_size_of_text(fonts.font(FontId::MouseText), &text, [1.0, 1.0], -1.0, false) else { continue };
+        let foot = if grav_dir == 1.0 { 0.0 } else { p.height as f32 };
+        let z = screen.zoom / screen.ui_scale;
+        let at = [(p.position[0] + (p.width / 2) as f32 - screen.camera[0]) * z, (p.position[1] + foot + p.gfx_off_y - screen.camera[1]) * z - 2.0];
+        let at = [(at[0] - size[0] / 2.0).floor(), (at[1] - size[1]).floor()];
+        let color = [t.color[0], t.color[1], t.color[2], 255];
+        let _ = trs_ui::textdraw::draw_with_shadow(batch, fonts, FontId::MouseText, &text, at, color, 0.0, [0.0; 2], [1.0; 2], -1.0, 2.0, input)?;
+    }
+    batch.end()
 }
 
 /// A status frame's stage and text.
@@ -170,7 +382,13 @@ pub fn seat(f: &mut SnapshotFrame) {
     }
     let players = s.entities.iter().take_while(|e| e.kind == SNAP_PLAYER).count();
     s.entities[..players].sort_by_key(|e| e.index);
-    s.players.iter_mut().for_each(|p| p.index = other(p.index));
+    s.players.iter_mut().for_each(|p| {
+        p.index = other(p.index);
+        p.spectating = other(p.spectating);
+    });
+    if let Some(o) = &mut f.others {
+        o.said.iter_mut().for_each(|t| t.player = slot(t.player));
+    }
     s.players.sort_by_key(|p| p.index);
     for owner in [&mut s.item_owner, &mut s.container.owner, &mut s.stations.owner, &mut s.ui.local_slot] {
         *owner = slot(*owner);
@@ -197,13 +415,40 @@ mod tests {
     }
 
     #[test]
+    fn the_last_server_is_the_first_of_the_list() {
+        let file = std::env::temp_dir().join(format!("trs-servers-{}.dat", std::process::id()));
+        let r = |name: &str, ip: &str, port| RecentServer { name: name.into(), ip: ip.into(), port };
+        let mut list = recent(&file);
+        assert!(list.is_empty());
+        add_recent(&mut list, r("A", "Home.net", 7777), &file);
+        add_recent(&mut list, r(&"B".repeat(200), "::1", 7778), &file);
+        add_recent(&mut list, r("A2", "home.NET", 7777), &file);
+        assert_eq!(list, [r("A2", "home.NET", 7777), r(&"B".repeat(200), "::1", 7778)]);
+        assert_eq!(recent(&file), list);
+        (0..20).for_each(|i| add_recent(&mut list, r("C", "c", i), &file));
+        assert_eq!((list.len(), recent(&file)), (10, list.clone()));
+        let _ = std::fs::remove_file(&file);
+        assert_eq!((place("[::1]:5"), place("10.0.0.2:7777")), (("::1".into(), 5), ("10.0.0.2".into(), 7777)));
+    }
+
+    #[test]
+    fn what_others_say_and_ping_is_read_whole_or_not_at_all() {
+        let mut b = vec![OTHERS_KIND, 1, 1, 0, 3, 10, 20, 30, 2, 0, b'h', b'i'];
+        b.extend([1.5f32, 2.0].iter().flat_map(|v| v.to_le_bytes()));
+        assert_eq!(others(&b), Ok(Others { said: vec![Said { player: 3, color: [10, 20, 30], text: "hi".into() }], pings: vec![[1.5, 2.0]] }));
+        (0..b.len()).for_each(|n| assert!(others(&b[..n]).is_err()));
+    }
+
+    #[test]
     fn a_status_says_how_joining_goes() {
         let o = Online::default();
         let frame = |stage: u8, t: &str| [&[STATUS_KIND, stage, 0, 0], t.as_bytes()].concat();
         assert_eq!(o.heard(&frame(JOINING, "Found server")), Ok(false));
         assert_eq!(o.take_status().as_deref(), Some("Found server"));
         assert_eq!((o.heard(&frame(JOINING, "")), o.take_status()), (Ok(false), None));
-        assert_eq!(o.heard(&frame(JOINED, "")), Ok(true));
+        assert_eq!(o.heard(&frame(JOINED, "77 000102030405060708090a0b0c0d0e0f 1000 The  Old World")), Ok(true));
+        let w = o.world.lock().unwrap().take().unwrap();
+        assert_eq!((w.world_id, w.unique_id[15], w.generator_version, w.name.as_str()), (77, 15, 1000, "The  Old World"));
         assert!(o.heard(&frame(PASSWORD, "")).is_err());
         assert_eq!(o.take_end(), Some(JoinEnd::Password));
         assert!(o.heard(&frame(3, "Kicked")).is_err());

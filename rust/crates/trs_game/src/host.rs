@@ -198,7 +198,11 @@ impl Host {
         files::update_play_timer(&h.g, true);
         h.scene = scene::Scene::start(&h.g, &h.me());
         println!("[HOST] joined {address} as player {}: {} x {} tiles", h.g.main.my_player.get(), h.g.grid.width(), h.g.grid.height());
-        link.status(link::JOINED, "")?;
+        // The world's number, unique id, generator and name: what the window names its map file by, and its list of servers.
+        let w = h.g.main.active_world_file_data.get();
+        let id: String = w.world_file_data_unique_id.get().bytes().iter().map(|b| format!("{b:02x}")).collect();
+        let name = h.g.main.world_name.get();
+        link.status(link::JOINED, &format!("{} {id} {} {}", w.world_file_data_world_id.get(), w.world_file_data_world_generator_version.get(), name.0.as_deref().unwrap_or("")))?;
         Ok(h)
     }
 
@@ -432,7 +436,7 @@ impl Host {
         character
     }
 
-    /// Chat and the clothes window (kind 0x93).
+    /// Chat, the clothes window, and what one does among others (kind 0x93).
     fn action(&mut self, f: &[u8]) -> Result<(), String> {
         let (g, p) = (&self.g, self.me());
         match f[1] {
@@ -457,6 +461,9 @@ impl Host {
                     p.voice_pitch_offset.set(pitch);
                 }
             }
+            3 => commands::toggle_hostile(g, &p),
+            4 => commands::change_team(g, &p, f[2] as i32),
+            5 => commands::ping(g, Vector2 { x: link::f32_at(f, 4), y: link::f32_at(f, 8) }),
             _ => {}
         }
         Ok(())
@@ -516,7 +523,7 @@ impl Host {
     pub fn frames(&mut self) -> Vec<u8> {
         let first = !self.sent_first;
         self.sent_first = true;
-        let mut texts = Vec::new();
+        let (mut texts, mut pings) = (Vec::new(), Vec::new());
         for e in self.g.effects.take() {
             match e.what {
                 "combat text" => {
@@ -524,6 +531,7 @@ impl Host {
                     let place = Rectangle { x: n[0] as i32, y: n[1] as i32, width: n[2] as i32, height: n[3] as i32 };
                     texts.push((place, Color { packed: n[4] as u32 }, e.text.unwrap_or_default(), n[5] != 0.0, n[6] != 0.0));
                 }
+                "ping" => pings.push([e.numbers[0] as f32, e.numbers[1] as f32]),
                 // `WorldGen.saveToonWhilePlaying`: he died.
                 "System.Threading.ThreadPool.QueueUserWorkItem" if self.adopted => {
                     self.save_character().unwrap_or_else(|e| println!("[PROFILE] save on death: {e}"));
@@ -573,6 +581,9 @@ impl Host {
         if nearby != self.nearby || first {
             frame(&nearby);
         }
+        if let Some(b) = others(g, &pings) {
+            frame(&b);
+        }
         frame(&self.snapshot());
         (self.nearby, self.research) = (nearby, research);
         if new_bestiary {
@@ -620,6 +631,30 @@ impl Host {
         add(&[0; 4]);
         b.to_vec()
     }
+}
+
+/// Kind 0x97, only when there is something: what the players say over their heads, and the pings that have come.
+fn others(g: &Game, pings: &[[f32; 2]]) -> Option<Vec<u8>> {
+    if g.main.net_mode.get() != 1 {
+        return None;
+    }
+    let players = g.main.player.get();
+    let say: Vec<_> = (0..255).map(|i| (i, players.at(i).get())).filter(|(_, p)| p.active.get() && p.chat_overhead.get().time_left > 0 && (!p.dead.get() || p.ghost.get())).collect();
+    if say.is_empty() && pings.is_empty() {
+        return None;
+    }
+    let pings = &pings[..pings.len().min(100)];
+    let mut b = vec![0x97, say.len() as u8, pings.len() as u8, 0];
+    for (i, p) in say {
+        let over = p.chat_overhead.get();
+        let c = over.color.packed.to_le_bytes();
+        let text = over.chat_text.0.as_deref().unwrap_or("").as_bytes().to_vec();
+        b.extend([i as u8, c[0], c[1], c[2]]);
+        b.extend((text.len() as u16).to_le_bytes());
+        b.extend(&text[..text.len() as u16 as usize]);
+    }
+    pings.iter().flatten().for_each(|v| b.extend(v.to_le_bytes()));
+    Some(b)
 }
 
 thread_local!(static REPORTS: std::cell::Cell<i32> = const { std::cell::Cell::new(0) });

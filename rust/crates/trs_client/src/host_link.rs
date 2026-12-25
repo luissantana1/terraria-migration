@@ -508,6 +508,8 @@ pub struct SnapshotFrame {
     pub progress: Option<crate::progress_feed::HostProgressFeed>,
     /// Plan 72, 10a.9 part 3 items 1-2: the creative feed (kind 0x8E, `creative_feed.rs`) of the tick, if sent.
     pub creative: Option<crate::creative_feed::HostCreativeFeed>,
+    /// Plan 76, 13-6: what is said over heads and the pings (kind 0x97), in a tick that has some.
+    pub others: Option<crate::online::Others>,
     /// Plan 72, 10a.10: the scene extras (kind 0x8F, `scene_extras.rs`) of the tick, if sent.
     pub extras: Option<crate::scene_extras::HostExtras>,
     /// Plan 72, 10a.11 follow-up items 5 and 6: the hover facts (kind 0x92, `hover_facts.rs`) of the tick, if sent.
@@ -750,6 +752,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut progress: Option<crate::progress_feed::HostProgressFeed> = None;
     let mut creative: Option<crate::creative_feed::HostCreativeFeed> = None;
     let mut extras: Option<crate::scene_extras::HostExtras> = None;
+    let mut others: Option<crate::online::Others> = None;
     let mut hover: Option<crate::hover_facts::HostHoverFacts> = None;
     let mut hits: Option<crate::hit_feed::HostHitFeed> = None;
     let mut interact: Option<crate::interact_feed::HostInteractFeed> = None;
@@ -915,6 +918,10 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                 }
             }
             crate::online::STATUS_KIND => return Ok(Err(crate::online::status(&payload).map_or_else(|e| e, |(_, why)| format!("{}{why}", crate::online::ENDED)))),
+            crate::online::OTHERS_KIND => match crate::online::others(&payload) {
+                Ok(h) => others = Some(h),
+                Err(e) => return Ok(Err(e)),
+            },
             crate::creative_feed::CREATIVE_KIND => {
                 if creative.is_some() {
                     return Ok(Err("two creative feeds before one snapshot".into()));
@@ -930,6 +937,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     f.progress = progress;
                     f.creative = creative;
                     f.extras = extras;
+                    f.others = others;
                     f.hover = hover;
                     f.hits = hits;
                     f.interact = interact;
@@ -1677,7 +1685,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None, interact: None, town: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None, interact: None, town: None, others: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.

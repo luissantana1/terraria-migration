@@ -239,6 +239,8 @@ impl MapStore {
 /// The client-kept state of the map layers (the minimap, the pings, the fullscreen map).
 pub struct MapClient {
     pub store: MapStore,
+    /// `Main.netMode`: 1 in a game with others (the heads' borders, the pings).
+    pub net_mode: i32,
     pub minimap_button: MinimapButtonState,
     pub ping: PingState,
     pub view: MapViewState,
@@ -265,6 +267,7 @@ impl MapClient {
     pub fn new(max_tiles_x: usize, max_tiles_y: usize) -> Self {
         Self {
             store: MapStore::new(max_tiles_x, max_tiles_y),
+            net_mode: 0,
             minimap_button: MinimapButtonState::default(),
             ping: PingState::new(),
             view: MapViewState::default(),
@@ -329,10 +332,6 @@ impl MapHeads for NoHeads {
     }
 }
 
-/// `Main.netMode` of the head borders: the linked client is a single-player game (plan 72, "Host as single-player"), so the border is
-/// `teamColor[0]` (`Main.GetPlayerHeadBordersColor`, Main.cs 57861-57865). Step 13 (multiplayer) sets it from the connection.
-pub const HEAD_NET_MODE: i32 = 0;
-
 /// The caller's per-frame values for layer 16 (the screen, the mouse, the world's view and the rows the icons read).
 pub struct MinimapFrameIn<'a> {
     pub screen: [i32; 2],
@@ -341,6 +340,8 @@ pub struct MinimapFrameIn<'a> {
     pub mouse: [f32; 2],
     pub mouse_left: bool,
     pub mouse_left_release: bool,
+    /// The clock in seconds, for the pings.
+    pub now: f64,
     pub ui_scale: f32,
     pub max_tiles: [i32; 2],
     pub npcs: &'a [NpcIcon],
@@ -387,13 +388,14 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
         mouse_left: f.mouse_left,
         mouse_left_release: f.mouse_left_release,
         ignore_mouse_interface: false,
-        now: 0.0,
+        now: f.now,
         misc: MiscIcons { home: f.home, after_use: f.after_use, golf: None, local_height: 42, home_text: "", exit_text: "" },
         revenge: f.revenge,
     };
-    let ctx = HeadContext { local: 0, net_mode: HEAD_NET_MODE, team_colors: &crate::map_heads::TEAM_COLOURS };
+    let ctx = HeadContext { local: 0, net_mode: mc.net_mode, team_colors: &crate::map_heads::TEAM_COLOURS };
+    let mut icons = MapIconOverlay::new().add_layer(MapLayer::Ping(&mut mc.ping));
     batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(f.ui_scale)))?;
-    let out = draw_map_layer(batch, assets, &input, &mc.heads, &ctx, f.players, f.npcs, None, &mut mc.minimap_button, &|_| String::new());
+    let out = draw_map_layer(batch, assets, &input, &mc.heads, &ctx, f.players, f.npcs, Some(&mut icons), &mut mc.minimap_button, &|_| String::new());
     batch.end()?;
     let out = out?;
     mc.minimap_scale = out.map_minimap_scale;
@@ -533,6 +535,8 @@ pub struct FullLayerOut {
     pub sounds: Vec<u16>,
     pub pylon: PylonOut,
     pub text: Option<String>,
+    /// A ping to send to the others (`Main.TriggerPing`), in tiles.
+    pub ping: Option<[f32; 2]>,
 }
 
 /// The pieces of the map as the layers take them (`MapPieces`): the copy's grid, each piece's texture from the UI set.
@@ -594,10 +598,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     batch.begin(Blend::Alpha, SpriteSampler::Point, None)?;
     draw_map_view(batch, assets, &view_in, &mut mc.view, &mut view_out)?;
     sounds.extend(view_out.sounds.iter().copied());
-    if let Some(pos) = view_out.ping {
-        // The ping's place (vanilla `TriggerPing`); the network send is owed (the single-player scope has no peer).
-        trs_ui::map_layers::trigger_ping(&mut mc.ping, pos, f.now, 0);
-    }
+    let ping = view_out.ping.and_then(|pos| trs_ui::map_layers::trigger_ping(&mut mc.ping, pos, f.now, mc.net_mode));
 
     // The pylon list: the copy's revealed tiles decide which pylons show (`IsRevealed`), the names are owed.
     let icons: Vec<PylonIcon> = f
@@ -613,7 +614,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
         .collect();
     let pylon_tile = (mc.view.pylon_tile != [-1, -1]).then(|| [mc.view.pylon_tile[0] as i32, mc.view.pylon_tile[1] as i32]);
     let pylon_in = PylonsIn { pylons: &icons, near: false, map_fullscreen: mc.view.fullscreen, map_pylon_tile: pylon_tile, mouse_left: f.mouse_left, mouse_left_release: f.mouse_left_release };
-    let mut overlay = MapIconOverlay::new().add_layer(MapLayer::Pylons(pylon_in));
+    let mut overlay = MapIconOverlay::new().add_layer(MapLayer::Pylons(pylon_in)).add_layer(MapLayer::Ping(&mut mc.ping));
 
     // The tile light of the copy (`Map[x, y].Light`, the caller's closure; outside the world it is 0).
     let copy = &mc.store.copy;
@@ -630,7 +631,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     let no_teleport = |_name: &str| -> String { String::new() };
     let data = FullData {
         heads: &mc.heads,
-        ctx: HeadContext { local: 0, net_mode: HEAD_NET_MODE, team_colors: &crate::map_heads::TEAM_COLOURS },
+        ctx: HeadContext { local: 0, net_mode: mc.net_mode, team_colors: &crate::map_heads::TEAM_COLOURS },
         players: f.players,
         raw_y: f.raw_y,
         npcs: f.npcs,
@@ -676,7 +677,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     sounds.extend(out.sounds.iter().copied());
     mc.hover_text = out.text.clone();
     let pylon = if out.pylon.click.is_some() { out.pylon.clone() } else { overlay.pylons.clone() };
-    Ok(FullLayerOut { sounds, pylon, text: out.text })
+    Ok(FullLayerOut { sounds, pylon, text: out.text, ping })
 }
 
 #[cfg(test)]

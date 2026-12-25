@@ -190,6 +190,7 @@ impl SettingsFile {
         b("PlayWhenUnfocused", &mut s.play_when_unfocused);
         b("ShowItemText", &mut s.show_item_text);
         i("InvasionBarMode", &mut s.invasion_progress_mode);
+        s.team_name_plate_distance = p.contains("TeamNameplateDistance").then(|| p.get_i32("TeamNameplateDistance", 2000));
         b("PlacementPreview", &mut s.placement_preview);
         b("HighlightNewItems", &mut s.highlight_new_items);
         b("MouseShowBuildingGrid", &mut s.mouse_show_building_grid);
