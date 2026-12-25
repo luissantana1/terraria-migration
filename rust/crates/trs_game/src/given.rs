@@ -173,8 +173,18 @@ pub fn item_prefix_i32(g: &Game, item: &Ref<item::Object>, want: i32) -> bool {
     item_prefix_i32_ref_bool(g, item, want, &mut false)
 }
 
+/// For checks that must run the same way twice: what the clock and chance would say comes from this number (0: the real clock).
+pub static FIXED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+fn fixed() -> Option<u64> {
+    use std::sync::atomic::Ordering::Relaxed;
+    (FIXED.load(Relaxed) != 0).then(|| FIXED.fetch_add(1, Relaxed))
+}
+
 /// `DateTime.Now.Ticks`: only seeds and "how long ago" use it.
 pub fn clock_ticks() -> i64 {
+    if let Some(n) = fixed() {
+        return 639_000_000_000_000_000 + n as i64 * 10_000_019;
+    }
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as i64 / 100) + 621355968000000000
 }
 
@@ -288,6 +298,9 @@ pub fn letter(c: u16) -> Str {
 /// `Guid.NewGuid().GetHashCode()`: a number nobody can know before.
 pub fn new_hash() -> i32 {
     use std::hash::{BuildHasher, Hasher};
+    if let Some(n) = fixed() {
+        return (n.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32) as i32;
+    }
     std::collections::hash_map::RandomState::new().build_hasher().finish() as i32
 }
 

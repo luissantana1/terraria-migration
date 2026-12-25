@@ -1,0 +1,705 @@
+//! Plan 76, 13-3: a server and its players in one program, over a line with delay. They join, play by script, chat and leave; the players' computers ask
+//! the server for fingerprints of the world all the while (`net/compare.rs`), and at the end, when everything has arrived, every tile and
+//! chest the players know is compared directly.
+//!   game_pair_check SCENE WORLD.wld PLAYER.plr [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]
+//! Scenes: work (digging, building, chests, items, chat), fight (NPCs, a boss, shots, death), doors (passwords, a full server, cuts, joining again).
+//! World and character are only read, but give copies. The last line has a fingerprint of the run: the same arguments give the same one. `--mistake`
+//! changes one tile at a player's computer: it must be found. PAIR_TRACE=1 shows where a panic came from. Exit 0: everything is equal.
+
+use std::time::Instant;
+use trs_game::game::Game;
+use trs_game::net::client::Joined;
+use trs_game::net::compare;
+use trs_game::net::server::Server;
+use trs_game::net::stage::Stage;
+use trs_game::state::{chest, entity_source_wiring, host_write, npc, player};
+use trs_game::{achievements, chat, commands, effects, files, given, input};
+use trs_net::memory::{pair, Clock, Cutter, Line};
+use trs_worldgen::rt::{Rand, Ref, Str};
+use trs_worldgen::vals::Vector2;
+
+const LEFT: u32 = 1 << 2;
+const RIGHT: u32 = 1 << 3;
+const JUMP: u32 = 1 << 4;
+const THROW: u32 = 1 << 14;
+const USE: u32 = 1 << 16;
+const CLICK: u32 = 1 << 17;
+
+struct Options {
+    world: String,
+    player: String,
+    ticks: u32,
+    line: Line,
+    seed: i32,
+    log: bool,
+    /// A tile to follow.
+    watch: Option<(i32, i32)>,
+}
+
+/// One player's computer.
+struct Seat {
+    g: Game,
+    j: Joined,
+    slot: i32,
+    /// What is held down, and where the pointer is from the middle of the view.
+    held: (u32, i32, i32),
+    plays: bool,
+    lines: Vec<String>,
+    worst: f64,
+    ticks: i64,
+}
+
+fn computer(o: &Options, name: &str, seed: i32) -> Game {
+    let g = Game::start("/nonexistent");
+    let home = std::env::var("HOME").unwrap_or_default();
+    *g.language.borrow_mut() = Some(trs_lang::data::load_english(&std::path::Path::new(&home).join(".local/share/terraria-rs/lang/en-US")).expect("the English texts"));
+    g.initialize(Rand::new(seed));
+    g.main.unpaused_update_seed.set(seed as u64);
+    // An error in a tick is a finding here, not something to pass over.
+    g.main.ignore_errors.set(false);
+    g.main.my_player.set(0);
+    g.main.net_mode.set(0);
+    g.main.ded_serv.set(false);
+    g.main.screen_width.set(1920);
+    g.main.screen_height.set(1080);
+    input::initialize(&g);
+    achievements::load(&g);
+    let d = files::load_player(&g, &Str::new(&o.player));
+    let p = d.player_file_data_player.get();
+    assert!(p.load_status.get() == g.status_id.ok.get(), "{} does not load", o.player);
+    p.name.set(Str::new(name));
+    g.main.active_player_file_data.set(d);
+    g
+}
+
+fn ground(g: &Game) -> Vec<u16> {
+    (0..g.grid.width()).flat_map(|x| g.grid.column(x).iter().map(|t| if t.s_tile_header.get() & 0x20 != 0 { t.type_.get() + 1 } else { 0 } ^ t.wall.get() << 11 ^ (t.liquid.get() as u16) << 8)).collect()
+}
+
+struct Room {
+    clock: Clock,
+    s: Server,
+    seats: Vec<Option<Seat>>,
+    cutters: Vec<Cutter>,
+    bad: Vec<String>,
+    line: Line,
+    log: bool,
+    watch: Option<(i32, i32)>,
+    server_ms: Vec<f64>,
+    /// The ground at the beginning, to say how much was changed.
+    ground: Vec<u16>,
+    came_back: bool,
+    asked: u64,
+}
+
+impl Room {
+    fn new(o: &Options, password: &str, most: i32) -> Room {
+        let s = Server::start(&o.world, "/nonexistent", password, most, Rand::new(o.seed)).unwrap_or_else(|e| panic!("{e}"));
+        s.g.main.unpaused_update_seed.set(o.seed as u64);
+        s.g.main.ignore_errors.set(false);
+        let ground = ground(&s.g);
+        Room { clock: Clock::default(), s, seats: vec![], cutters: vec![], bad: vec![], line: o.line, log: o.log, watch: o.watch, server_ms: vec![], ground, came_back: false, asked: 0 }
+    }
+    fn connect(&mut self, o: &Options, name: &str, password: Option<&str>) -> usize {
+        let n = self.seats.len();
+        let g = computer(o, name, o.seed + 100 + n as i32);
+        self.sit(g, password)
+    }
+    /// A computer joins, for the first time or again.
+    fn sit(&mut self, g: Game, password: Option<&str>) -> usize {
+        let n = self.seats.len();
+        let (here, there, cutter) = pair(&self.clock, Line { seed: self.line.seed + 10 * n as u64, ..self.line });
+        let slot = self.s.accept(Box::new(there)).unwrap_or(-1);
+        let j = Joined::start(&g, Box::new(here), password);
+        self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], worst: 0.0, ticks: 0 }));
+        self.cutters.push(cutter);
+        n
+    }
+    fn seat(&mut self, i: usize) -> &mut Seat {
+        self.seats[i].as_mut().expect("a player who is there")
+    }
+    fn me(&self, i: usize) -> Ref<player::Object> {
+        let g = &self.seats[i].as_ref().unwrap().g;
+        g.main.player.get().at(g.main.my_player.get() as usize).get()
+    }
+
+    fn tick(&mut self) {
+        self.clock.tick();
+        for (i, s) in self.seats.iter_mut().enumerate() {
+            let Some(s) = s else { continue };
+            if s.g.netplay.disconnect.get() {
+                continue;
+            }
+            let t = Instant::now();
+            let watched = |g: &Game| self.watch.filter(|w| w.0 < g.grid.width()).map(|w| compare::tile(g, w.0, w.1));
+            let was = watched(&s.g);
+            s.plays = s.j.before(&mut s.g);
+            let arrived = watched(&s.g);
+            if s.plays {
+                s.ticks += 1;
+                let g = &s.g;
+                let me = g.main.player.get().at(g.main.my_player.get() as usize).get();
+                let (held, ticks) = (s.held, s.ticks);
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    input::hold(g, &me, held.0, held.1, held.2);
+                    host_write::clocks(g, ticks);
+                    host_write::tick(g);
+                }));
+                if let Err(e) = r {
+                    self.bad.push(format!("player {i}, tick {ticks}: {}", trs_game::host::why(e)));
+                }
+                effects::sweep(g);
+                g.effects.take();
+                g.tell.clear();
+            }
+            if was != watched(&s.g) {
+                println!("  {:6} player {i}: the tile is {was:?}, after what arrived {arrived:?}, after the tick {:?}", self.clock.now(), watched(&s.g));
+            }
+            s.lines.extend(s.g.sync.take().into_iter().filter_map(|e| e.text));
+            s.j.after(&s.g);
+            s.worst = s.worst.max(t.elapsed().as_secs_f64() * 1e3);
+            for l in s.j.log.drain(..) {
+                self.bad.push(format!("player {i}: {l}"));
+            }
+        }
+        let t = Instant::now();
+        let watched = |s: &Server| self.watch.map(|w| compare::tile(&s.g, w.0, w.1));
+        let was = watched(&self.s);
+        self.s.tick();
+        if was != watched(&self.s) {
+            println!("  {:6} server: the tile is {was:?}, after the tick {:?}", self.clock.now(), watched(&self.s));
+        }
+        self.server_ms.push(t.elapsed().as_secs_f64() * 1e3);
+        for l in self.s.log.drain(..) {
+            if self.log {
+                println!("  {:6} server: {l}", self.clock.now());
+            }
+            if l.contains("message") || l.contains("EXCEPTION") {
+                self.bad.push(l);
+            }
+        }
+    }
+    /// There and back over the line, and a little more.
+    fn answer(&mut self) {
+        self.run(2 * (self.line.delay + self.line.jitter) as u32 + 10);
+    }
+    fn run(&mut self, n: u32) {
+        (0..n).for_each(|_| self.tick());
+    }
+    /// Until it is so; a complaint if it takes too long.
+    fn until(&mut self, what: &str, most: u32, so: impl Fn(&Room) -> bool) -> bool {
+        for _ in 0..most {
+            if so(self) {
+                return true;
+            }
+            self.tick();
+        }
+        self.expect(what, false);
+        false
+    }
+    fn expect(&mut self, what: &str, so: bool) {
+        if !so {
+            self.bad.push(format!("tick {}: not so: {what}", self.clock.now()));
+        } else if self.log {
+            println!("  {:6} {what}", self.clock.now());
+        }
+    }
+    fn stage(&self, i: usize) -> Stage {
+        let s = self.seats[i].as_ref().unwrap();
+        s.j.stage(&s.g)
+    }
+    fn wait_playing(&mut self, i: usize) -> bool {
+        self.until(&format!("player {i} is in the world"), 1200, |r| r.seats[i].as_ref().unwrap().plays)
+    }
+    fn why(&self, i: usize) -> String {
+        self.seats[i].as_ref().unwrap().g.net.status.borrow().clone().unwrap_or_default()
+    }
+    fn heard(&self, i: usize, words: &str) -> bool {
+        self.seats[i].as_ref().unwrap().lines.iter().any(|l| l.contains(words))
+    }
+
+    /// An item in a slot of the bag, as if it had always been there.
+    fn give(&mut self, i: usize, slot: usize, kind: i32, n: i32) {
+        let it = self.me(i).inventory.get().at(slot).get();
+        let g = &self.seat(i).g;
+        given::item_set_defaults(g, &it, kind, Default::default());
+        it.stack.set(n);
+    }
+    fn select(&mut self, i: usize, slot: i32) {
+        let p = self.me(i);
+        let g = &self.seat(i).g;
+        let mut s = p.selected_item_state.get();
+        trs_game::state::player_selected_item_state::select(g, &mut s, slot);
+        p.selected_item_state.set(s);
+    }
+    /// The pointer on a tile.
+    fn aim(&mut self, i: usize, x: i32, y: i32, keys: u32) {
+        let p = self.me(i);
+        let s = self.seat(i);
+        let c = player::entity_get_center(&s.g, &p);
+        s.held = (keys, x * 16 + 8 - c.x as i32, y * 16 + 8 - c.y as i32);
+    }
+    fn hands_off(&mut self) {
+        self.seats.iter_mut().flatten().for_each(|s| s.held = (0, 40, 0));
+    }
+    /// His own computer says where a player is: his feet on this tile.
+    fn go(&mut self, i: usize, x: i32, y: i32) {
+        let p = self.me(i);
+        self.until("the player lives", 2400, |_| !p.dead.get());
+        p.position.set(Vector2 { x: (x * 16 + 8 - p.width.get() / 2) as f32, y: ((y + 1) * 16 - p.height.get()) as f32 });
+        p.velocity.set(Vector2::zero());
+        p.fall_start.set(y - 2);
+        // A place is only told with new keys, and now and then.
+        let me = self.seat(i).slot;
+        trs_game::state::net_message::send_data(&self.seat(i).g, 13, -1, -1, Str::default(), me, 0.0, 0.0, 0.0, 0, 0, 0);
+    }
+    fn feet(&self, i: usize) -> (i32, i32) {
+        let p = self.me(i);
+        ((p.position.get().x as i32 + 10) / 16, (p.position.get().y as i32 + 42) / 16)
+    }
+    /// All players ask for a fingerprint.
+    fn ask(&mut self) {
+        // Two in a row must lie further apart than a message and its answer.
+        let now = self.clock.now();
+        if now < self.asked + 2 * (self.line.delay + self.line.jitter) + 20 {
+            return;
+        }
+        self.asked = now;
+        self.seats.iter().flatten().filter(|s| s.plays).for_each(|s| compare::ask(&s.g));
+    }
+
+    /// Everything has arrived: tile by tile, chest by chest, slot by slot.
+    /// The world goes on while messages are on their way: what differs must differ three times in the same way.
+    fn same(&mut self) {
+        let mut bad = self.differences();
+        for _ in 0..2 {
+            self.answer();
+            let now: std::collections::HashSet<_> = self.differences().into_iter().collect();
+            bad.retain(|b| now.contains(b));
+        }
+        println!("compared with the server directly: {} tiles, chests or other things differ and stay so", bad.len());
+        self.bad.extend(bad.into_iter().take(24));
+    }
+    fn differences(&self) -> Vec<String> {
+        let mut found = vec![];
+        for i in 0..self.seats.len() {
+            let Some(s) = self.seats[i].as_ref().filter(|s| s.plays) else { continue };
+            let (g, h, mut bad) = (&self.s.g, &s.g, vec![]);
+            let known = g.netplay.clients.get().at(s.slot as usize).get().tile_sections.get();
+            let (mut tiles, mut chests, mut flowing) = (0, 0, 0);
+            for sx in 0..g.main.max_sections_x.get() {
+                for sy in (0..g.main.max_sections_y.get()).filter(|sy| known.at(sx, *sy).get()) {
+                    for x in sx * 200..(sx + 1) * 200 {
+                        for y in sy * 150..(sy + 1) * 150 {
+                            tiles += 1;
+                            let (a, b) = (compare::tile(g, x, y), compare::tile(h, x, y));
+                            // Liquid flows on; that it ends up equal is for the fingerprints.
+                            flowing += (compare::liquid(g, x, y) != compare::liquid(h, x, y)) as i32;
+                            if a != b && !compare::untold(a) {
+                                bad.push(format!("tile {x},{y}: server {a:?}, player {b:?}"));
+                            }
+                        }
+                    }
+                }
+            }
+            for k in 0..8000 {
+                let (a, b) = (g.main.chest.get().at(k).get(), h.main.chest.get().at(k).get());
+                if a.is_null() || !known.at(a.x.get() / 200, a.y.get() / 150).get() {
+                    continue;
+                }
+                chests += 1;
+                let all = |c: &Ref<chest::Object>| {
+                    let l = c.item.get();
+                    (0..l.len() as usize).map(|i| l.at(i).get()).map(|i| if i.is_null() || i.type_.get() == 0 { (0, 0, 0) } else { (i.type_.get(), i.stack.get(), i.prefix.get()) }).collect::<Vec<_>>()
+                };
+                if b.is_null() || all(&a) != all(&b) || a.name.get() != b.name.get() {
+                    bad.push(format!("chest {k} at {},{}", a.x.get(), a.y.get()));
+                }
+            }
+            println!("player {i}: {tiles} tiles and {chests} chests compared with the server, {} differ at this moment, liquid in {flowing}", bad.len());
+            found.extend(bad.iter().map(|b| format!("player {i}: {b}")));
+        }
+        found
+    }
+}
+
+/// Digging, building, chests, things on the ground, chat.
+fn work(r: &mut Room, o: &Options) {
+    let (a, b) = (r.connect(o, "Anna", None), r.connect(o, "Boris", None));
+    if !r.wait_playing(a) || !r.wait_playing(b) {
+        return;
+    }
+    r.run(120);
+    let (sa, sb) = (r.seat(a).slot, r.seat(b).slot);
+    r.expect("each sees the other", {
+        let there = |i: usize, k: i32| r.seats[i].as_ref().unwrap().g.main.player.get().at(k as usize).get();
+        there(a, sb).active.get() && there(b, sa).active.get() && there(a, sb).name.get() == Str::new("Boris")
+    });
+    chat::say(&r.seat(a).g, "hello over there");
+    r.answer();
+    r.expect("the line reached the other", r.heard(b, "hello over there"));
+    let kit = [(0, 3509, 1), (1, 9, 200), (2, 30, 200), (3, 8, 50), (4, 48, 3), (5, 206, 1), (6, 171, 2), (7, 3507, 1), (8, 207, 1)];
+    for i in [a, b] {
+        kit.map(|(slot, kind, n)| r.give(i, slot, kind, n));
+    }
+    r.run(30);
+    let mut round = 0;
+    let end = o.ticks;
+    while r.clock.now() < end as u64 {
+        for i in [a, b] {
+            let p = r.me(i);
+            p.stat_life_max.set(400);
+            p.stat_life.set(if p.dead.get() { 0 } else { 400 });
+            let (x, y) = r.feet(i);
+            let side = if i == a { -1 } else { 1 } * if round / 4 % 2 == 0 { 1 } else { -1 };
+            match round % 8 {
+                // Dig beside the feet, then a row of wood, a wall, a torch.
+                0 | 1 => {
+                    r.select(i, 0);
+                    r.aim(i, x + 2 * side, y + round % 2, USE);
+                }
+                2 => {
+                    r.select(i, 1);
+                    r.aim(i, x + 3 * side, y - 1, USE);
+                }
+                3 => {
+                    r.select(i, 2);
+                    r.aim(i, x + 2 * side, y - 3, USE);
+                }
+                4 => {
+                    r.select(i, 3);
+                    r.aim(i, x - side, y - 2, USE);
+                }
+                5 => {
+                    r.select(i, 5);
+                    r.aim(i, x + 4 * side, y - 4, USE);
+                }
+                6 => {
+                    r.select(i, 4);
+                    r.aim(i, x - 3 * side, y - 1, USE);
+                }
+                _ => r.seat(i).held = (if side < 0 { LEFT } else { RIGHT } | if r.clock.now() % 40 < 20 { JUMP } else { 0 }, side * 60, 0),
+            }
+        }
+        for t in 0..60 {
+            if t == 30 {
+                r.ask();
+            }
+            if t == 3 && round % 8 == 5 {
+                // One click for a chest: who holds the button on a slow line places it twice, and vanilla's refusal of the second takes the first from
+                // his screen.
+                r.hands_off();
+            }
+            r.tick();
+        }
+        r.hands_off();
+        r.run(5);
+        if round % 4 == 2 {
+            let home = r.feet(a);
+            chests(r, a, b);
+            r.go(a, home.0, home.1 - 1);
+        }
+        if round % 8 == 3 {
+            // Boris throws a torch to Anna.
+            let (x, y) = r.feet(a);
+            r.go(b, x + 6, y - 2);
+            let p = r.me(b);
+            r.until("Boris' hands are free", 200, |_| p.item_animation.get() == 0 && p.item_time.get() == 0);
+            r.give(b, 9, 8, 7);
+            r.select(b, 9);
+            r.run(2);
+            r.aim(b, x, y - 1, THROW);
+            r.run(2);
+            r.hands_off();
+            let gone = p.inventory.get().at(9).get().type_.get() == 0;
+            let item = |g: &Game| (0..400).filter(|k| { let i = g.main.item.get().at(*k).get().inner.get(); i.type_.get() == 8 && i.stack.get() > 0 }).count();
+            // Anna may pick it up as soon as she sees it.
+            let mut most = [0; 3];
+            for _ in 0..2 * (r.line.delay + r.line.jitter) + 10 {
+                r.tick();
+                for (m, n) in most.iter_mut().zip([item(&r.seat(b).g), item(&r.s.g), item(&r.seat(a).g)]) {
+                    *m = n.max(*m);
+                }
+            }
+            r.expect(&format!("the torch is thrown, {most:?} lay there for each"), gone && most[0] > 0 && most[0] == most[1] && most[1] == most[2]);
+        }
+        if round % 8 == 7 {
+            // To the surface of a part of the world far away: it arrives while he stands there.
+            let g = &r.s.g;
+            let x = (g.main.spawn_tile_x.get() + [900, -1200, 1700, -2100][round as usize / 8 % 4]).clamp(300, g.main.max_tiles_x.get() - 300);
+            let y = (60..g.main.max_tiles_y.get() - 60).find(|y| { let t = g.grid.at(x, *y); t.s_tile_header.get() & 0x20 != 0 && g.main.tile_solid.get().at(t.type_.get() as usize).get() }).unwrap_or(300);
+            r.go(b, x, y - 1);
+            r.run(1);
+            r.answer();
+            r.go(b, x, y - 1);
+            let slot = r.seat(b).slot as usize;
+            let known = r.s.g.netplay.clients.get().at(slot).get().tile_sections.get().at(x / 200, y / 150).get();
+            r.expect("the server sent the part Boris went to", known);
+        }
+        round += 1;
+    }
+    r.hands_off();
+}
+
+/// The nearest chest: one puts something in, the other must have it on their computer too.
+fn chests(r: &mut Room, a: usize, b: usize) {
+    // Beside one of the chests this computer knows, a different one every time.
+    let g = &r.seat(a).g;
+    let all: Vec<_> = (0..8000).map(|k| g.main.chest.get().at(k).get()).filter(|c| !c.is_null()).map(|c| (c.x.get(), c.y.get())).collect();
+    if all.is_empty() {
+        return r.expect("there is a chest", false);
+    }
+    let (x, y) = all[r.clock.now() as usize / 60 % all.len()];
+    r.go(b, x + 2, y + 1);
+    r.go(a, x, y + 1);
+    r.give(a, 1, 9, 200);
+    // The part of the world must be there before anybody can click on something in it.
+    r.answer();
+    r.answer();
+    r.go(b, x + 2, y + 1);
+    r.go(a, x, y + 1);
+    let g = &r.seat(a).g;
+    let near = (0..8000).filter_map(|k| {
+        let c = g.main.chest.get().at(k).get();
+        (!c.is_null() && (c.x.get() - x).abs() < 6 && (c.y.get() - y).abs() < 5).then(|| (k, c.x.get(), c.y.get()))
+    });
+    let Some((k, cx, cy)) = near.min_by_key(|c| (c.1 - x).abs()) else { return };
+    r.aim(a, cx, cy, CLICK);
+    r.run(2);
+    r.hands_off();
+    let p = r.me(a);
+    r.until("the hands are free", 200, |_| p.item_animation.get() == 0 && p.item_time.get() == 0);
+    r.answer();
+    let opened = r.me(a).chest.get() == k as i32;
+    if r.me(a).dead.get() {
+        return; // Something down there was quicker.
+    }
+    r.expect(&format!("chest {k} opens"), opened);
+    if !opened {
+        return;
+    }
+    let p = r.me(a);
+    let g = &r.seat(a).g;
+    // A slot of the bag goes to the hand, the hand into the chest.
+    let before = g.main.chest.get().at(k).get().item.get();
+    let free = (0..before.len()).find(|i| before.at(*i as usize).get().type_.get() == 0).unwrap_or(0);
+    commands::run(g, &p, 3, [0, 1, 3]);
+    commands::run(g, &p, 3, [3, free, 3]);
+    r.answer();
+    let kind = |g: &Game| {
+        let i = g.main.chest.get().at(k).get().item.get().at(free as usize).get();
+        (i.type_.get(), i.stack.get())
+    };
+    let (here, server, there) = (kind(&r.seat(a).g), kind(&r.s.g), kind(&r.seat(b).g));
+    r.expect(&format!("what was put in is everywhere: {here:?} {server:?} {there:?}"), here.0 != 0 && here == server && here == there);
+    let p = r.me(a);
+    p.chest.set(-1);
+    r.run(20);
+}
+
+/// NPCs, shots, a boss, death and coming back.
+fn fight(r: &mut Room, o: &Options) {
+    let (a, b) = (r.connect(o, "Anna", None), r.connect(o, "Boris", None));
+    if !r.wait_playing(a) || !r.wait_playing(b) {
+        return;
+    }
+    r.run(60);
+    for i in [a, b] {
+        [(0, 3507, 1), (1, 95, 1), (2, 97, 999), (3, 39, 1), (4, 40, 999), (5, 3506, 1), (6, 55, 1)].map(|(slot, kind, n)| r.give(i, slot, kind, n));
+        let p = r.me(i);
+        p.stat_life_max.set(400);
+        p.stat_life.set(400);
+    }
+    r.run(60);
+    let kinds = [1, 3, 2, 6, 21, 42, 73, 16];
+    let (mut round, mut died, mut most) = (0usize, false, 0);
+    while r.clock.now() < o.ticks as u64 {
+        let g = &r.s.g;
+        let at = g.main.player.get().at(r.seats[a].as_ref().unwrap().slot as usize).get().position.get();
+        if round % 6 == 0 {
+            for k in 0..4 {
+                npc::new_npc(g, entity_source_wiring::new(g, 0, 0), at.x as i32 + 200 * (k % 2 * 2 - 1) + 40 * k, at.y as i32 - 60, kinds[(round / 6 + k as usize) % kinds.len()], 0, 0.0, 0.0, 0.0, 0.0, 255);
+            }
+        }
+        if round == 8 {
+            g.main.day_time.set(false);
+            g.main.time.set(0.0);
+            trs_game::state::net_message::send_data(g, 7, -1, -1, Str::default(), 0, 0.0, 0.0, 0.0, 0, 0, 0);
+            npc::spawn_on_player(g, r.seats[a].as_ref().unwrap().slot, 4, 0.0, 0.0, 0.0, 0.0);
+        }
+        for i in [a, b] {
+            r.select(i, [1, 0, 3, 6][(round + i) % 4]);
+            // At the nearest enemy this computer sees.
+            let p = r.me(i);
+            let s = r.seat(i);
+            let c = player::entity_get_center(&s.g, &p);
+            let all = s.g.main.npc.get();
+            let enemy = (0..200).map(|k| all.at(k).get()).filter(|n| n.active.get() && !n.friendly.get() && n.life_max.get() > 5).map(|n| (n.position.get().x - c.x + n.width.get() as f32 / 2.0, n.position.get().y - c.y + n.height.get() as f32 / 2.0));
+            let (x, y) = enemy.min_by(|m, n| (m.0.hypot(m.1)).total_cmp(&n.0.hypot(n.1))).unwrap_or((80.0, 0.0));
+            s.held = (USE | if x < 0.0 { LEFT } else { RIGHT } | if round % 3 == 0 { JUMP } else { 0 }, x.clamp(-900.0, 900.0) as i32, y.clamp(-500.0, 500.0) as i32);
+        }
+        if round == 5 {
+            let p = r.me(b);
+            commands::scene(&r.seat(b).g, &p, 100, 0, 0);
+            r.expect("he is dead", r.me(b).dead.get());
+            died = true;
+        }
+        for t in 0..60 {
+            if t == 30 {
+                r.ask();
+            }
+            r.tick();
+            r.came_back |= died && !r.me(b).dead.get() && r.s.g.main.player.get().at(r.seats[b].as_ref().unwrap().slot as usize).get().stat_life.get() > 0;
+            most = most.max((0..200).filter(|k| r.s.g.main.npc.get().at(*k).get().active.get()).count());
+        }
+        if round == 6 {
+            let slot = r.seat(b).slot as usize;
+            let (dead, seen) = (r.s.g.main.player.get().at(slot).get().dead.get(), r.seats[a].as_ref().unwrap().g.main.player.get().at(slot).get().dead.get());
+            r.expect("the server and the other know of the death", dead && seen && r.heard(a, "Boris"));
+        }
+        round += 1;
+    }
+    r.hands_off();
+    let back = r.came_back;
+    r.expect("somebody died and came back", died && back);
+    println!("up to {most} NPCs at once");
+}
+
+/// Joining in every way that fails, and leaving in every way there is.
+fn doors(r: &mut Room, o: &Options) {
+    let a = r.connect(o, "Anna", Some("key"));
+    if !r.wait_playing(a) {
+        return;
+    }
+    let wrong = r.connect(o, "Wrong", Some("lock"));
+    r.until("a wrong password is refused", 600, |r| r.stage(wrong) == Stage::Closing);
+    println!("wrong password: {:?}", r.why(wrong));
+    r.expect("with its reason", !r.why(wrong).is_empty());
+    let asked = r.connect(o, "Boris", None);
+    r.until("without a password the player is asked", 600, |r| r.stage(asked) == Stage::Password);
+    let s = r.seats[asked].as_mut().unwrap();
+    s.j.password(&s.g, "key");
+    r.wait_playing(asked);
+    r.run(60);
+    // The third seat of three.
+    let c = r.connect(o, "Clara", Some("key"));
+    r.wait_playing(c);
+    let full = r.connect(o, "Dora", Some("key"));
+    r.until("a full server refuses", 600, |r| r.stage(full) == Stage::Closing);
+    println!("full: {:?}", r.why(full));
+    r.expect("with its reason", !r.why(full).is_empty());
+    let there = |r: &Room, i: usize, name: &str| (0..255).any(|k| {
+        let p = r.seats[i].as_ref().unwrap().g.main.player.get().at(k).get();
+        p.active.get() && p.name.get() == Str::new(name)
+    });
+    // Leaving in order, and joining again with the same computer.
+    let s = r.seats[asked].as_mut().unwrap();
+    s.j.leave(&s.g);
+    r.until("the others see that Boris left", 600, |r| !there(r, a, "Boris") && !there(r, c, "Boris"));
+    r.run(30);
+    r.expect("and are told", r.heard(a, "Boris has left"));
+    let g = r.seats[asked].take().unwrap().g;
+    let again = r.sit(g, Some("key"));
+    r.wait_playing(again);
+    r.until("Boris is back", 600, |r| there(r, a, "Boris") && there(r, c, "Boris"));
+    // A line that breaks.
+    r.cutters[c].cut();
+    r.until("Clara's computer notices", 600, |r| r.stage(c) == Stage::Closing);
+    println!("cut: {:?}", r.why(c));
+    r.until("and the others", 600, |r| !there(r, a, "Clara"));
+    // One who connects and says nothing, and one the server throws out.
+    let (_quiet, wire, _cut) = pair(&r.clock, r.line);
+    let slot = r.s.accept(Box::new(wire)).expect("a free place");
+    r.until("silence ends", 3000, |r| r.s.stage(slot).is_none());
+    let boris = r.seat(again).slot;
+    trs_game::state::net_message::boot_player(&r.s.g, boris, given::text(&r.s.g, &Str::new("CLI.KickMessage"), &[]));
+    r.until("Boris is thrown out", 600, |r| r.stage(again) == Stage::Closing);
+    println!("thrown out: {:?}", r.why(again));
+    r.until("and gone", 600, |r| !there(r, a, "Boris"));
+    // While somebody was coming and going, Anna played on.
+    r.expect("Anna still plays", r.stage(a) == Stage::Playing);
+    for _ in 0..4 {
+        r.ask();
+        r.run(60);
+    }
+    let left = r.seat(a).lines.len();
+    r.expect("lines of the chat came", left > 4);
+}
+
+fn check() -> i32 {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let number = |name: &str, or: u64| a.iter().find_map(|x| x.strip_prefix(name)).and_then(|v| v.parse().ok()).unwrap_or(or);
+    let words: Vec<&String> = a.iter().filter(|x| !x.starts_with("--")).collect();
+    let [scene, world, character] = words[..] else {
+        eprintln!("game_pair_check work|fight|doors WORLD.wld PLAYER.plr [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]");
+        return 2;
+    };
+    let seed = number("--seed=", 1);
+    let line = Line { delay: number("--delay=", 5), jitter: number("--jitter=", 3), seed, local: false };
+    let has = |x: &str| a.iter().any(|y| y == x);
+    given::FIXED.store(seed as u64 + 1, std::sync::atomic::Ordering::Relaxed);
+    let o = Options { world: world.clone(), player: character.clone(), ticks: number("--ticks=", 3600) as u32, line, seed: seed as i32, log: has("--log"), watch: a.iter().find_map(|x| x.strip_prefix("--watch=")?.split_once(',')).map(|w| (w.0.parse().unwrap_or(0), w.1.parse().unwrap_or(0))) };
+    let begin = Instant::now();
+    let doors_scene = scene == "doors";
+    let mut r = Room::new(&o, if doors_scene { "key" } else { "" }, if doors_scene { 3 } else { 255 });
+    println!("{scene}: server ready after {:.1} s", begin.elapsed().as_secs_f64());
+    match scene.as_str() {
+        "work" => work(&mut r, &o),
+        "fight" => fight(&mut r, &o),
+        "doors" => doors(&mut r, &o),
+        _ => return 2,
+    }
+    r.hands_off();
+    if has("--mistake") {
+        // The ground under the first player, at their computer only.
+        let (x, y) = r.feet(0);
+        let t = r.seat(0).g.grid.at(x, y + 1);
+        t.type_.set(t.type_.get() ^ 1);
+        t.s_tile_header.set(t.s_tile_header.get() | 0x20);
+    }
+    for _ in 0..3 {
+        r.run(100);
+        r.ask();
+    }
+    r.run(40);
+    r.same();
+    let now = ground(&r.s.g);
+    println!("{} tiles of the server's world have changed", now.iter().zip(&r.ground).filter(|(a, b)| a != b).count());
+    let mut print = 0u32;
+    for (i, s) in r.seats.iter().enumerate().filter_map(|(i, s)| Some((i, s.as_ref()?))).collect::<Vec<_>>() {
+        println!("player {i}: {} comparisons, {} parts of the world, {} things, {} differ; slowest tick {:.0} ms", s.j.comparer.made, s.j.comparer.parts, s.j.comparer.things, s.j.comparer.found.len(), s.worst);
+        r.bad.extend(s.j.comparer.found.iter().take(12).map(|f| format!("player {i}: {f}")));
+    }
+    for g in std::iter::once(&r.s.g).chain(r.seats.iter().flatten().map(|s| &s.g)) {
+        for x in 0..g.grid.width() {
+            g.grid.column(x).iter().for_each(|t| print = print.rotate_left(5).wrapping_mul(0x0100_0193) ^ (t.type_.get() as u32 + ((t.liquid.get() as u32) << 16)));
+        }
+        for i in 0..200 {
+            let n = g.main.npc.get().at(i).get();
+            let v: Vector2 = n.position.get();
+            print = print.rotate_left(5).wrapping_mul(0x0100_0193) ^ v.x.to_bits() ^ v.y.to_bits().rotate_left(9) ^ n.life.get() as u32;
+        }
+        print = print.wrapping_mul(0x0100_0193) ^ g.rand().next() as u32;
+    }
+    let mut ms = std::mem::take(&mut r.server_ms);
+    ms.sort_by(f64::total_cmp);
+    println!("server: {} ticks, middle {:.1} ms, one in a hundred over {:.1} ms, slowest {:.0} ms", ms.len(), ms[ms.len() / 2], ms[ms.len() * 99 / 100], ms[ms.len() - 1]);
+    let (n, mut seen) = (r.bad.len(), std::collections::HashSet::new());
+    r.bad.iter().filter(|b| seen.insert((*b).clone())).take(40).for_each(|b| println!("  {b}"));
+    println!("{scene}: {} after {} ticks in {:.0} s; the run's fingerprint {print:08x}", if n == 0 { "everything is equal".to_string() } else { format!("{n} differences or failures") }, r.clock.now(), begin.elapsed().as_secs_f64());
+    (n != 0) as i32
+}
+
+fn main() {
+    // An exception of the game is no message on the screen.
+    std::panic::set_hook(Box::new(|i| {
+        if std::env::var_os("PAIR_TRACE").is_some() {
+            eprintln!("{i}\n{}", std::backtrace::Backtrace::force_capture());
+        }
+    }));
+    let code = std::thread::Builder::new().stack_size(1 << 30).spawn(check).unwrap().join().unwrap_or_else(|e| {
+        println!("ended by: {}", trs_game::host::why(e));
+        101
+    });
+    std::process::exit(code);
+}

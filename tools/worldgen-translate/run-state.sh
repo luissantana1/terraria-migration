@@ -8,7 +8,12 @@ M="$(cd "$(dirname "$0")/../.." && pwd)"; H="$M/tools/worldgen-translate"; O="$M
 "$H/build.sh"
 rm -rf "$O/state"; mkdir -p "$O/state"
 dotnet "$O/translate.exe" "$M/build-pristine/refs.rsp" "$H/state.txt" "$O/state" state "$H/play.txt"
-[ -n "${NOFMT:-}" ] || rustfmt --edition 2021 --config max_width=160,use_small_heuristics=Max "$O/state/mod.rs"
+# The files side by side, the largest first; mod.rs by itself, or rustfmt would go through all of them again.
+F=(rustfmt --edition 2021 --config max_width=160,use_small_heuristics=Max)
+if [ -z "${NOFMT:-}" ]; then
+  ls -S "$O"/state/*.rs | grep -v '/mod.rs$' | xargs -P 5 -n 4 "${F[@]}"
+  mkdir -p "$O/alone"; (cd "$O/alone" && "${F[@]}" < "$O/state/mod.rs" > "$O/mod.rs") && mv "$O/mod.rs" "$O/state/mod.rs"
+fi
 # The third column of left_out.txt: the step that takes the field over (left_out_steps.txt). A field without one, or a rule no field fits, is an error.
 awk -F'\t' -v OFS='\t' '
   FNR == NR { if ($0 !~ /^#/ && NF) { n++; p[n] = $1; s[n] = $2 } next }

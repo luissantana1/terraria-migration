@@ -530,6 +530,7 @@ dependencies = [
  "terraria_rs",
  "trs_input",
  "trs_lang",
+ "trs_net",
  "trs_saveguard",
  "trs_world",
  "trs_worldgen",
@@ -549,6 +550,10 @@ version = "0.1.0"
 dependencies = [
  "terraria_rs",
 ]
+
+[[package]]
+name = "trs_net"
+version = "0.1.0"
 
 [[package]]
 name = "trs_platform"

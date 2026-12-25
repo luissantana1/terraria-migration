@@ -134654,13 +134654,13 @@ pub fn update_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) {
             if ((((num4 >= 4i32) && (num4 <= (g.main.max_tiles_x.get() - 4i32))) && (num5 >= 4i32)) && (num5 <= (g.main.max_tiles_y.get() - 4i32))) {
                 if g.grid.at(num4, num5).is_null() {
                     flag = true;
-                } else if g.grid.at((num4 - 3i32), num5).is_null() {
+                } else if !world_gen::is_tile_loaded(g, (num4 - 3i32), num5) {
                     flag = true;
-                } else if g.grid.at((num4 + 3i32), num5).is_null() {
+                } else if !world_gen::is_tile_loaded(g, (num4 + 3i32), num5) {
                     flag = true;
-                } else if g.grid.at(num4, (num5 - 3i32)).is_null() {
+                } else if !world_gen::is_tile_loaded(g, num4, (num5 - 3i32)) {
                     flag = true;
-                } else if g.grid.at(num4, (num5 + 3i32)).is_null() {
+                } else if !world_gen::is_tile_loaded(g, num4, (num5 + 3i32)) {
                     flag = true;
                 }
             }

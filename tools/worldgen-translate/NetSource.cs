@@ -67,6 +67,18 @@ static class NetSource
 		("Lang.cs", 1, "bool flag3 = networkText2 != NetworkText.Empty;", "bool flag3 = npc >= 0;"),
 		("NetMessage.cs", 1, "writer.Write(new HalfVector2(number, number2).PackedValue);", "writer.WritePackedVector2(new Vector2(number, number2));"),
 		("NetMessage.cs", 2, "writer.WriteRGB(new Color\n\t\t\t\t{\n\t\t\t\t\tPackedValue = (uint)number\n\t\t\t\t});", "writer.Write((byte)number);\n\t\t\t\twriter.Write((byte)(number >> 8));\n\t\t\t\twriter.Write((byte)(number >> 16));"),
+		// What has not arrived yet is null there; the port's grid is whole from the start, so the parts that have arrived are asked.
+		("WorldGen.cs", 1, "\t\t\treturn Main.tile[x, y] != null;\n", "\t\t\treturn Main.tile[x, y] != null && (Main.netMode != 1 || Main.sectionManager == null || Main.sectionManager.TileLoaded(x, y));\n"),
+		// Other players and NPCs stand still where the world has not arrived.
+		("Player.cs", 1, "else if (Main.tile[num2, num3] == null)", "else if (!WorldGen.IsTileLoaded(num2, num3))"),
+		("Player.cs", 1, "else if (Main.tile[num2 - 3, num3] == null)", "else if (!WorldGen.IsTileLoaded(num2 - 3, num3))"),
+		("Player.cs", 1, "else if (Main.tile[num2 + 3, num3] == null)", "else if (!WorldGen.IsTileLoaded(num2 + 3, num3))"),
+		("Player.cs", 1, "else if (Main.tile[num2, num3 - 3] == null)", "else if (!WorldGen.IsTileLoaded(num2, num3 - 3))"),
+		("Player.cs", 1, "else if (Main.tile[num2, num3 + 3] == null)", "else if (!WorldGen.IsTileLoaded(num2, num3 + 3))"),
+		("NPC.cs", 1, "else if (Main.tile[num4 - 3, num5] == null)", "else if (!WorldGen.IsTileLoaded(num4 - 3, num5))"),
+		("NPC.cs", 1, "else if (Main.tile[num4 + 3, num5] == null)", "else if (!WorldGen.IsTileLoaded(num4 + 3, num5))"),
+		("NPC.cs", 1, "else if (Main.tile[num4, num5 - 3] == null)", "else if (!WorldGen.IsTileLoaded(num4, num5 - 3))"),
+		("NPC.cs", 1, "else if (Main.tile[num4, num5 + 3] == null)", "else if (!WorldGen.IsTileLoaded(num4, num5 + 3))"),
 		("RemoteClient.cs", 1, "\t\tif (Socket != null)\n\t\t{\n\t\t\treturn Socket.IsConnected();\n\t\t}\n\t\treturn false;\n", "\t\treturn " + W + "IsConnected(Id);\n"),
 		("RemoteServer.cs", 1, "return Socket.IsConnected();", "return " + W + "IsConnected(256);"),
 		("TETeleportationPylon.cs", 1, "base.NetPlaceEntityAttempt(x, y);", "NetMessage.SendData(86, -1, -1, null, Place(x, y), x, y);"),

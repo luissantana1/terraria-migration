@@ -1,0 +1,8 @@
+[package]
+name = "trs_net"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# Connections between a server and its players (plans/76-step-13-network.md): bytes, nothing of the game.
+[dependencies]

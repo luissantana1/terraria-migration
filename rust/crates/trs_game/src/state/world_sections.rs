@@ -52,6 +52,18 @@ pub fn new<'a>(g: &'a Gen, mut num_sections_x: i32, mut num_sections_y: i32) -> 
     this_.clone()
 }
 
+/// `WorldSections.SectionLoaded` (WorldSections.cs:110).
+#[inline]
+pub fn section_loaded<'a>(g: &'a Gen, this: &Ref<world_sections::Object>, mut x: i32, mut y: i32) -> bool {
+    if ((x < 0i32) || (x >= this.width.get())) {
+        return false;
+    }
+    if ((y < 0i32) || (y >= this.height.get())) {
+        return false;
+    }
+    return bits_byte::get_item(g, &mut { unsafe { this.data.r() }.at(((y * this.width.get()) + x) as usize).get() }, 0i32);
+}
+
 /// `WorldSections.SetSectionFramed` (WorldSections.cs:159).
 #[inline]
 pub fn set_section_framed<'a>(g: &'a Gen, this: &Ref<world_sections::Object>, mut x: i32, mut y: i32) {
@@ -117,4 +129,10 @@ pub fn set_tiles_loaded<'a>(
             i += 1;
         }
     }
+}
+
+/// `WorldSections.TileLoaded` (WorldSections.cs:105).
+#[inline]
+pub fn tile_loaded<'a>(g: &'a Gen, this: &Ref<world_sections::Object>, mut tile_x: i32, mut tile_y: i32) -> bool {
+    return world_sections::section_loaded(g, this, (tile_x / 200i32), (tile_y / 150i32));
 }

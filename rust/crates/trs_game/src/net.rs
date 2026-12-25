@@ -3,11 +3,17 @@
 //! A message is packed once, at the call, and shared by everybody it goes to. Whoever holds the connections takes the packets (`Net::take`) and gives
 //! what arrives to `receive`.
 
+pub mod client;
+pub mod compare;
+pub mod server;
+pub mod stage;
+
 use crate::game::Game;
 use crate::state::*;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use trs_net::Message;
 use trs_worldgen::io::Stream;
 use trs_worldgen::rt::{throw, Exception, Fun, NotPorted, Str};
 use trs_worldgen::vals::{Color, Vector2};
@@ -25,7 +31,7 @@ const MOST_UNPACKED: u64 = 16 << 20;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Packet {
     pub to: i32,
-    pub bytes: Rc<[u8]>,
+    pub bytes: Message,
 }
 
 /// How a text was made: its kind for `NetworkText`, its key or pattern, its words.
@@ -34,7 +40,7 @@ type Made = (u8, Str, Vec<Str>);
 pub struct Net {
     writer: RefCell<Stream>,
     /// The bytes of the message in `writer`, once somebody gets them.
-    packed: RefCell<Option<Rc<[u8]>>>,
+    packed: RefCell<Option<Message>>,
     reader: RefCell<Stream>,
     out: RefCell<Vec<Packet>>,
     /// Who has a connection: the players by their slot, 256 the server.
@@ -63,7 +69,7 @@ impl Net {
     pub fn take(&self) -> Vec<Packet> {
         self.out.take()
     }
-    fn push(&self, to: i32, bytes: &Rc<[u8]>) {
+    fn push(&self, to: i32, bytes: &Message) {
         self.out.borrow_mut().push(Packet { to, bytes: bytes.clone() });
     }
 }
@@ -244,7 +250,7 @@ pub fn packet(module: i32) -> Stream {
     w.write_u16(module as u16);
     w
 }
-fn finished(p: &Stream) -> Rc<[u8]> {
+fn finished(p: &Stream) -> Message {
     let mut all = p.to_vec();
     let n = u16::try_from(all.len()).unwrap_or_else(|_| throw("IndexOutOfRangeException"));
     all[..2].copy_from_slice(&n.to_le_bytes());

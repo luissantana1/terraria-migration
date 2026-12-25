@@ -54960,15 +54960,15 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         let mut num3: i32 = (i32_f64(((this.position.get().y + ((this.height.get() / 2i32) as f32)) as f64)) / 16i32);
         if !world_gen::in_world_i32_i32_i32(g, num2, num3, 4i32) {
             flag = true;
-        } else if g.grid.at(num2, num3).is_null() {
+        } else if !world_gen::is_tile_loaded(g, num2, num3) {
             flag = true;
-        } else if g.grid.at((num2 - 3i32), num3).is_null() {
+        } else if !world_gen::is_tile_loaded(g, (num2 - 3i32), num3) {
             flag = true;
-        } else if g.grid.at((num2 + 3i32), num3).is_null() {
+        } else if !world_gen::is_tile_loaded(g, (num2 + 3i32), num3) {
             flag = true;
-        } else if g.grid.at(num2, (num3 - 3i32)).is_null() {
+        } else if !world_gen::is_tile_loaded(g, num2, (num3 - 3i32)) {
             flag = true;
-        } else if g.grid.at(num2, (num3 + 3i32)).is_null() {
+        } else if !world_gen::is_tile_loaded(g, num2, (num3 + 3i32)) {
             flag = true;
         }
         if flag {

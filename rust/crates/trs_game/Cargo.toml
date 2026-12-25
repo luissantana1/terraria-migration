@@ -18,5 +18,7 @@ trs_input = { path = "../trs_input" }
 trs_saveguard = { path = "../trs_saveguard" }
 # The texts.
 trs_lang = { path = "../trs_lang" }
+# Connections to other computers.
+trs_net = { path = "../trs_net" }
 # The parts of the world on their way to a player.
 flate2 = "1.1.10"

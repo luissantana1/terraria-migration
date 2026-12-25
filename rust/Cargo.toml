@@ -14,6 +14,8 @@ members = [
     "crates/trs_worldgen",
     # The running game (plan 75, step 15b): the whole state, the tick, the check against the C# host.
     "crates/trs_game",
+    # Connections between a server and its players (plan 76, step 13).
+    "crates/trs_net",
     # The presentation side as a plain library (draw lists, interpolation, dispatch): plans/69, step 7a.
     "crates/trs_present",
     # The UI core: element tree and layout, events, layers (plan 70, step 8b2).

@@ -27197,7 +27197,9 @@ pub fn is_tile_a_tree_root<'a>(g: &'a Gen, mut x: i32, mut y: i32, offset_to_tru
 #[inline]
 pub fn is_tile_loaded<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     if world_gen::in_world_i32_i32_i32(g, x, y, 0i32) {
-        return !g.grid.at(x, y).is_null();
+        return (!g.grid.at(x, y).is_null()
+            && (((g.main.net_mode.get() != 1i32) || g.main.section_manager.get().is_null())
+                || world_sections::tile_loaded(g, &g.main.section_manager.get(), x, y)));
     }
     return false;
 }

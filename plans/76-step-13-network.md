@@ -1,6 +1,6 @@
 # Plan 76: step 13, the network
 
-Written 2026-12-25, planning only; reworked the same day after two trial translations (below). **13-1 is done (2026-12-25, status at the end); every further sub-step needs the user's go.** Both decisions below: as recommended (user, 2026-12-25, "Start networking"). Decided before: own protocol, vanilla programs cannot join
+Written 2026-12-25, planning only; reworked the same day after two trial translations (below). **13-1, 13-2 and 13-3 are done (2026-12-25, status at the end); every further sub-step needs the user's go.** Both decisions below: as recommended (user, 2026-12-25, "Start networking"). Decided before: own protocol, vanilla programs cannot join
 (2026-12-02, `NETCODE_AND_WORLDGEN_GUIDE.md` Part 1); no Steam (15b); room for mods and for server-side mods in the handshake (`PLATFORM_ARCHITECTURE.md` 14f, 14h).
 
 ## What is there (measured 2026-12-25)
@@ -176,3 +176,28 @@ loaded, and a `throw` as the last arm of a `switch` expression throws (it gave a
 messages arrived, the same state after them (every message kind by itself too). 60,000 damaged messages at the client on the final code, and 60,000 at the server just before the last change: nothing stopped or crashed, the slowest took 0.6 s
 (message 11 with a range as large as the world, only a server can send it). Single player: one scene of 983 ticks. Unit tests of the changed crates: 2,820 passed. One smoke run of the client: 19 pictures.
 The scenes were short (a minute each) and fought no full boss fights on the server side; 13-3 plays both sides together.
+
+## 13-3 status (2026-12-25)
+
+**A server and its players run in one program and stay the same.** They join, work, fight, chat and leave over a line with delay; while they play, the players' computers compare the world with the server's. Not a real connection yet (13-4), and not in the client's menus (13-5).
+
+- **The line** (`rust/crates/trs_net`): the trait `Connection` (send, receive, open, close) and its memory kind `memory::pair`: delay and jitter in ticks, order kept, a cutter for the hard end. Messages are `Arc<[u8]>`, so one message to many players is one piece of memory.
+- **The states** (`trs_game/src/net/stage.rs`, rule 9): Hello, Password, Character, World, Playing, Closing; each lists what it accepts and how long it may take. What does not belong is dropped before vanilla's code sees it.
+- **The server** (`net/server.rs`): `Server::start`, `accept`, `tick`. The world stands still while nobody plays, as in vanilla. An error in a message drops the message; more than 50 of them end the connection (ours, vanilla goes on).
+- **The player's side** (`net/client.rs`): `Joined` with `before` and `after` around the game's own tick, `password`, `leave`.
+- **The compare** (`net/compare.rs`, rule 10): message kind 250. Per part of the world the player has: ground, liquid, chests, signs; per slot: NPCs, items, players; a few world values. A difference counts when two comparisons in a row find the same one.
+- **The check:** `tools/pair-check.sh WORLD PLAYER [TICKS]` (`game_pair_check`, scenes `work`, `fight`, `doors`). The same arguments give the same run, to the bit (`given::FIXED` replaces the clock's seeds in checks only).
+
+**Result:** three worlds, delays from 0 to 50 ticks each way, about 2.5 to 3 minutes of game per run: 11 runs of `work` and `fight` and 2 of `doors`, up to 66 NPCs at once, 650 to 2,300 changed tiles; everything equal, and a planted mistake is found. A server tick takes 0.2-0.3 ms in the middle, 1 in 100 over 4-15 ms.
+
+**Found and fixed:** a client's tiles that have not arrived are `null` in vanilla; the port's grid is whole from the start. `WorldGen.IsTileLoaded` and the checks that hold other players and NPCs still there now ask which parts have arrived (`NetSource.cs`).
+
+**Vanilla's own differences, kept, and left out of the compare** (each traced to vanilla's code):
+- Trees, vines and furniture near the border of a part that has not arrived break at the player only.
+- Dye plants, and thorns that come up instead of jungle grass, grow at the server without a word.
+- Things on the ground: the place is told only when they change hands. NPCs whose target is dead: the direction 0 cannot be sent. Life of players and town NPCs: each computer regenerates by itself (10 points allowed).
+- A chest placed twice by holding the button on a slow line: the refusal of the second removes the first from that player's screen. The test clicks once. Could be improved later if the user wants it.
+
+Also: 17,220 ticks each as single player, client and server equal to the original's recordings after the change (`tools/play-ticks.sh`), a short client run, unit tests.
+
+**Open:** birds and other things in the sky that vanilla's server sends (`AmbienceServer`) are not in the port; passwords travel readable, as in vanilla, until 13-4; the look of ground that has just arrived is checked with the client in 13-5.

@@ -49,7 +49,7 @@ internal static class StateWire
 		if (mode == 0) return;
 		_sent = new BinaryWriter(File.Create(Path.Combine(dir, "sent.bin")));
 		// `Netplay.InnerClientLoop` makes it before the first part of the world arrives.
-		if (mode == 1) Main.sectionManager = new WorldSections(Main.maxTilesX / 200, Main.maxTilesY / 150);
+		if (mode == 1) { Main.sectionManager = new WorldSections(Main.maxTilesX / 200, Main.maxTilesY / 150); Main.sectionManager.SetAllSectionsLoaded(); }
 		if (mode == 2)
 			// The player of the scene, and one who has joined but knows no part of the world.
 			for (int k = 0; k < 2; k++) { var c = Netplay.Clients[k]; c.IsActive = true; c.State = 10; c.Socket = new Socket { To = k }; NetMessage.buffer[k].broadcast = true; }
