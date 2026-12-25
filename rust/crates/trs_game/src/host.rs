@@ -523,7 +523,7 @@ impl Host {
     pub fn frames(&mut self) -> Vec<u8> {
         let first = !self.sent_first;
         self.sent_first = true;
-        let (mut texts, mut pings) = (Vec::new(), Vec::new());
+        let (mut texts, mut pings, mut sky) = (Vec::new(), Vec::new(), Vec::new());
         for e in self.g.effects.take() {
             match e.what {
                 "combat text" => {
@@ -532,6 +532,8 @@ impl Host {
                     texts.push((place, Color { packed: n[4] as u32 }, e.text.unwrap_or_default(), n[5] != 0.0, n[6] != 0.0));
                 }
                 "ping" => pings.push([e.numbers[0] as f32, e.numbers[1] as f32]),
+                // `NetAmbienceModule.Deserialize`: a remix world's sky stays empty.
+                "sky" if !self.g.main.remix_world.get() => sky.push((e.numbers[0] as u8, e.numbers[2] as u8, e.numbers[1] as i32)),
                 // `WorldGen.saveToonWhilePlaying`: he died.
                 "System.Threading.ThreadPool.QueueUserWorkItem" if self.adopted => {
                     self.save_character().unwrap_or_else(|e| println!("[PROFILE] save on death: {e}"));
@@ -581,7 +583,7 @@ impl Host {
         if nearby != self.nearby || first {
             frame(&nearby);
         }
-        if let Some(b) = others(g, &pings) {
+        if let Some(b) = others(g, &pings, &sky) {
             frame(&b);
         }
         frame(&self.snapshot());
@@ -633,18 +635,20 @@ impl Host {
     }
 }
 
-/// Kind 0x97, only when there is something: what the players say over their heads, and the pings that have come.
-fn others(g: &Game, pings: &[[f32; 2]]) -> Option<Vec<u8>> {
+/// Kind 0x97, only when there is something: what the players say over their heads, the pings that have come, and what the server lets cross the sky
+/// (for which player, what, and the number everything else about it follows from).
+fn others(g: &Game, pings: &[[f32; 2]], sky: &[(u8, u8, i32)]) -> Option<Vec<u8>> {
     if g.main.net_mode.get() != 1 {
         return None;
     }
     let players = g.main.player.get();
     let say: Vec<_> = (0..255).map(|i| (i, players.at(i).get())).filter(|(_, p)| p.active.get() && p.chat_overhead.get().time_left > 0 && (!p.dead.get() || p.ghost.get())).collect();
-    if say.is_empty() && pings.is_empty() {
+    if say.is_empty() && pings.is_empty() && sky.is_empty() {
         return None;
     }
     let pings = &pings[..pings.len().min(100)];
-    let mut b = vec![0x97, say.len() as u8, pings.len() as u8, 0];
+    let sky = &sky[..sky.len().min(100)];
+    let mut b = vec![0x97, say.len() as u8, pings.len() as u8, sky.len() as u8];
     for (i, p) in say {
         let over = p.chat_overhead.get();
         let c = over.color.packed.to_le_bytes();
@@ -654,6 +658,10 @@ fn others(g: &Game, pings: &[[f32; 2]]) -> Option<Vec<u8>> {
         b.extend(&text[..text.len() as u16 as usize]);
     }
     pings.iter().flatten().for_each(|v| b.extend(v.to_le_bytes()));
+    for (player, what, seed) in sky {
+        b.extend([*player, *what]);
+        b.extend(seed.to_le_bytes());
+    }
     Some(b)
 }
 

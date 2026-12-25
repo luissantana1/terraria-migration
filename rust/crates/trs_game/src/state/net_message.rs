@@ -1476,6 +1476,8 @@ pub fn send_data<'a>(
                     bits_byte::set_item(g, &mut bits_byte29, 2i32, (n_pc3.difficulty.get() != 1.0f32));
                     bits_byte::set_item(g, &mut bits_byte29, 3i32, n_pc3.spawn_needs_syncing.get());
                     bits_byte::set_item(g, &mut bits_byte29, 4i32, (n_pc3.spawn_needs_syncing.get() && (n_pc3.shimmer_transparency.get() > 0.0f32)));
+                    bits_byte::set_item(g, &mut bits_byte29, 5i32, (n_pc3.direction.get() == 0i32));
+                    bits_byte::set_item(g, &mut bits_byte29, 6i32, (n_pc3.direction_y.get() == 0i32));
                     writer.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte29));
                     {
                         let mut num20: i32 = 0i32;

@@ -23,7 +23,7 @@ pub const STATUS_KIND: u8 = 0x96;
 const JOINING: u8 = 0;
 const PASSWORD: u8 = 1;
 const JOINED: u8 = 2;
-/// Kind 0x97: what the players say over their heads, and the pings of others.
+/// Kind 0x97: what the players say over their heads, the pings of others, and what crosses the sky.
 pub const OTHERS_KIND: u8 = 0x97;
 /// In front of the reason when a status frame ends a game that runs (the tick's error).
 pub const ENDED: &str = "ended: ";
@@ -208,12 +208,21 @@ pub struct Others {
     pub said: Vec<Said>,
     /// In tiles.
     pub pings: Vec<[f32; 2]>,
+    pub sky: Vec<InSky>,
+}
+
+/// A bird, a balloon and the like (`NetAmbienceModule`): it comes by where this player is; the seed says how.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InSky {
+    pub player: u8,
+    pub what: u8,
+    pub seed: i32,
 }
 
 /// A frame of kind 0x97.
 pub fn others(b: &[u8]) -> Result<Others, String> {
     let short = || "a frame of kind 0x97 that ends early".to_string();
-    let [OTHERS_KIND, said, pings, _, rest @ ..] = b else { return Err(short()) };
+    let [OTHERS_KIND, said, pings, sky, rest @ ..] = b else { return Err(short()) };
     let (mut o, mut rest) = (Others::default(), rest);
     for _ in 0..*said {
         let [player, r, g, b, low, high, more @ ..] = rest else { return Err(short()) };
@@ -221,10 +230,12 @@ pub fn others(b: &[u8]) -> Result<Others, String> {
         o.said.push(Said { player: *player, color: [*r, *g, *b], text: String::from_utf8_lossy(text).into_owned() });
         rest = more;
     }
-    if rest.len() != *pings as usize * 8 {
+    let (pings, birds) = rest.split_at_checked(*pings as usize * 8).ok_or_else(short)?;
+    if birds.len() != *sky as usize * 6 {
         return Err(short());
     }
-    o.pings = rest.chunks_exact(8).map(|p| [0, 4].map(|i| f32::from_le_bytes(p[i..i + 4].try_into().unwrap()))).collect();
+    o.sky = birds.chunks_exact(6).map(|b| InSky { player: b[0], what: b[1], seed: i32::from_le_bytes(b[2..6].try_into().unwrap()) }).collect();
+    o.pings = pings.chunks_exact(8).map(|p| [0, 4].map(|i| f32::from_le_bytes(p[i..i + 4].try_into().unwrap()))).collect();
     Ok(o)
 }
 
@@ -277,7 +288,7 @@ fn players(snap: &Snapshot, said: &[Said], emoting: &[u8]) -> Vec<MpPlayer> {
 
 /// The layer "Vanilla: MP Player Names". What comes back are the heads to draw over the names of those out of view: who, and where; the batch is open for them.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_names(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, snap: &Snapshot, said: &[Said], emoting: &[u8], screen: &HudScreen, grav_dir: f32, plate_distance: i32, distance: &dyn Fn(i32) -> String) -> Result<Vec<(usize, [f32; 2])>, UiError> {
+pub fn draw_names(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, snap: &Snapshot, said: &[Said], emoting: &[u8], screen: &HudScreen, grav_dir: f32, plate_distance: i32, distance: &dyn Fn(i32) -> String) -> Result<Vec<trs_ui::inworld::HeadPlace>, UiError> {
     let s = Screen { width: screen.width, height: screen.height, position: screen.camera, mouse: screen.mouse, grav_dir };
     let w = NamesWorld {
         net_mode: 1,
@@ -290,6 +301,59 @@ pub fn draw_names(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input
         screen_size: [screen.width as f32, screen.height as f32],
     };
     trs_ui::inworld::mp_player_names(batch, assets, fonts, input, &s, &players(snap, said, emoting), &w, distance)
+}
+
+/// `DrawAnimationScryingOrb`: the picture of the orb turns, stops, or shows its middle.
+#[derive(Default)]
+pub struct Orb {
+    count: u32,
+    frame: i32,
+    until_next: i32,
+    turning: bool,
+    middle: bool,
+    back: bool,
+    random: Option<trs_world::rng::UnifiedRandom>,
+}
+impl Orb {
+    const TICKS: u32 = 7;
+    const FRAMES: i32 = 9;
+    pub fn tick(&mut self) {
+        self.count += 1;
+        if self.count < Self::TICKS {
+            return;
+        }
+        self.count = 0;
+        self.until_next -= 1;
+        let r = self.random.get_or_insert_with(|| trs_world::rng::UnifiedRandom::new(5644));
+        if self.until_next <= 0 {
+            self.turning = !self.turning;
+            if self.turning {
+                self.until_next = r.next_range(3, 9);
+                self.back ^= r.next_max(4) == 0;
+            } else {
+                self.middle = r.next_max(4) == 0;
+                self.until_next = r.next_range(7, 10);
+            }
+        } else if self.turning {
+            self.frame += if self.back { -1 } else { 1 };
+            if self.frame >= Self::FRAMES {
+                self.frame = 1;
+            } else if self.frame <= 0 {
+                self.frame = Self::FRAMES - 1;
+            }
+        }
+    }
+    /// Beside the head of somebody who watches through theirs (`PlayerOffScreenCache.DrawPlayerHead`).
+    pub fn draw(&self, batch: &mut UiBatch, assets: &Assets, head: [f32; 2]) -> Result<(), UiError> {
+        let t = assets.get("Images/Item_5644");
+        if t.size[0] == 0 {
+            return Ok(());
+        }
+        let high = t.size[1] as i32 / Self::FRAMES;
+        let row = if self.middle && !self.turning { 0 } else { self.frame };
+        let part = [0, high * row, t.size[0] as i32, high - 2];
+        batch.draw_at(t.id, t.size, Some(part), [head[0] - 26.0, head[1] + 4.0], [255; 4], 0.0, [part[2] as f32 / 2.0, part[3] as f32 / 2.0], [1.0, 1.0], 0, 0.0)
+    }
 }
 
 /// `Main.DrawPlayerChatBubbles`.
@@ -388,6 +452,7 @@ pub fn seat(f: &mut SnapshotFrame) {
     });
     if let Some(o) = &mut f.others {
         o.said.iter_mut().for_each(|t| t.player = slot(t.player));
+        o.sky.iter_mut().for_each(|t| t.player = slot(t.player));
     }
     s.players.sort_by_key(|p| p.index);
     for owner in [&mut s.item_owner, &mut s.container.owner, &mut s.stations.owner, &mut s.ui.local_slot] {
@@ -433,9 +498,11 @@ mod tests {
 
     #[test]
     fn what_others_say_and_ping_is_read_whole_or_not_at_all() {
-        let mut b = vec![OTHERS_KIND, 1, 1, 0, 3, 10, 20, 30, 2, 0, b'h', b'i'];
+        let mut b = vec![OTHERS_KIND, 1, 1, 1, 3, 10, 20, 30, 2, 0, b'h', b'i'];
         b.extend([1.5f32, 2.0].iter().flat_map(|v| v.to_le_bytes()));
-        assert_eq!(others(&b), Ok(Others { said: vec![Said { player: 3, color: [10, 20, 30], text: "hi".into() }], pings: vec![[1.5, 2.0]] }));
+        b.extend([2, 8, 0xfe, 0xff, 0xff, 0xff]);
+        let sky = vec![InSky { player: 2, what: 8, seed: -2 }];
+        assert_eq!(others(&b), Ok(Others { sky, said: vec![Said { player: 3, color: [10, 20, 30], text: "hi".into() }], pings: vec![[1.5, 2.0]] }));
         (0..b.len()).for_each(|n| assert!(others(&b[..n]).is_err()));
     }
 

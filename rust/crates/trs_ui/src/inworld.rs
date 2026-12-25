@@ -1522,6 +1522,14 @@ fn names_distance(batch: &mut UiBatch, fonts: &TextFonts, text: &[u16], pos: [f3
     draw_string(batch, fonts, FontId::MouseText, text, pos, color, [0.0, 0.0], scale)
 }
 
+/// Where the head of a player out of view goes, and whether they watch this one through a scrying orb.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeadPlace {
+    pub player: usize,
+    pub at: [f32; 2],
+    pub watches: bool,
+}
+
 /// `Main.DrawInterface_20_MultiplayerPlayerNames`: the overlay of the other players of the local player's team, in the batches
 /// vanilla opens (the `End` of the caller's batch, then `Deferred` for the names and the distances, `Deferred` again for the
 /// life bars, and `Immediate` left open for the heads). `distance_text(n)` is `Language.GetTextValue("GameUI.PlayerDistance", n)`
@@ -1535,7 +1543,7 @@ pub fn mp_player_names(
     players: &[MpPlayer],
     w: &NamesWorld,
     distance_text: &dyn Fn(i32) -> String,
-) -> Result<Vec<(usize, [f32; 2])>, UiError> {
+) -> Result<Vec<HeadPlace>, UiError> {
     if w.plate_distance <= 0 {
         return Ok(vec![]);
     }
@@ -1558,6 +1566,7 @@ pub fn mp_player_names(
         dist_pos: [f32; 2],
         dist_text: Vec<u16>,
         player: usize,
+        watches: bool,
     }
     let mut on: Vec<OnCache> = Vec::new();
     let mut off: Vec<OffCache> = Vec::new();
@@ -1593,6 +1602,7 @@ pub fn mp_player_names(
                     dist_pos: [dist[0].floor(), dist[1].floor()],
                     dist_text: text16,
                     player: i,
+                    watches: flag,
                 });
             }
         } else {
@@ -1632,7 +1642,7 @@ pub fn mp_player_names(
         .iter()
         .map(|c| {
             let wide = measure(fonts, FontId::MouseText, &c.name)[0];
-            (c.player, [(c.pos[0] - 22.0 + 27.0 + (wide - 85.0) / 2.0).floor(), (c.pos[1] - 20.0 + 8.0).floor()])
+            HeadPlace { player: c.player, at: [(c.pos[0] - 22.0 + 27.0 + (wide - 85.0) / 2.0).floor(), (c.pos[1] - 20.0 + 8.0).floor()], watches: c.watches }
         })
         .collect())
 }

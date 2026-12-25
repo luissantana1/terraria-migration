@@ -28,7 +28,7 @@ use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash
 use trs_present::bg_world::WorldBgIds;
 use trs_present::bg_weather::{self, WxEnv, WxState, WxWorld};
 use trs_present::sky_ambience::{AmbienceServer, AmbienceWorld};
-use trs_present::sky_ambient::{spawn_on_registry, AmbientSky};
+use trs_present::sky_ambient::{spawn_on_registry, AmbientSky, Sizes, SkyEntityType};
 use trs_present::sky_events::{AuroraSky, BlizzardSky, MoonLordSky, NebulaSky, SandstormSky, SolarSky, StardustSky, VortexSky};
 use trs_present::sky_events_drift::{LanternSky, MartianSky, PartySky, SlimeSky};
 use trs_present::sky_registry::{CustomSky, SkyPlayer, SkyRegistry, SkyWorld};
@@ -480,6 +480,13 @@ pub fn load_sizes(prefix: &str, count: usize) -> (SheetSizes, usize) {
     (sizes, missing)
 }
 
+/// The sizes of these pictures (1x1 for one that is missing).
+fn texture_sizes<'a>(names: impl Iterator<Item = &'a &'static str>) -> Vec<(i32, i32)> {
+    let root = AssetRoot::find().ok();
+    let size = |name: &str| Texture::from_xnb(&std::fs::read(root.as_ref()?.resolve(name).ok()?).ok()?).ok().map(|t| (t.width as i32, t.height as i32));
+    names.map(|n| size(n).unwrap_or((1, 1))).collect()
+}
+
 /// The sky's texture sizes (plan 69, 7f5): the sun, the moons, the stars and the clouds, from the install (1x1 when a
 /// file is missing; the count of missing files is not reported here).
 pub fn load_sky_sizes() -> SkySizes {
@@ -588,13 +595,54 @@ impl BgLightEnv for WorldLight<'_> {
 /// The background layer: the state machine, its geometry and its clock. Held by the client, ticked per client tick.
 /// Plan 69 (7f7a, D2): the client's ambient sky (`TRS_BG=1`): the registry with the `AmbientSky` bound as "Ambience", and the
 /// server's `AmbienceServer` that decides the spawns. Stand-ins until the view carries them: the local player stands at the
-/// screen centre, the wind, hard mode and the moon flags read as off, and no ambient texture sizes are loaded yet (so the
-/// ambient sprites are not drawn at their real size). This is the wiring, not a parity claim.
+/// screen centre, the wind, hard mode and the moon flags read as off, as long as nobody
+/// else decides (`told`).
 struct AmbClient {
     reg: SkyRegistry,
     rand: UnifiedRandom,
     server: Option<AmbienceServer>,
+    /// In a game with others its server decides what comes: who for (the middle of that player), what, the seed.
+    told: Option<Vec<([f32; 2], SkyEntityType, i32)>>,
+    /// `TRS_TEST_SKY=1`: one of each kind in turn, for pictures.
+    test: bool,
 }
+
+/// The pictures of what crosses the sky (`Images/Backgrounds/Ambience/`).
+const IN_THE_SKY: [&str; 27] = [
+    "Images/Backgrounds/Ambience/AirBalloons_Large",
+    "Images/Backgrounds/Ambience/AirBalloons_Small",
+    "Images/Backgrounds/Ambience/Bat1",
+    "Images/Backgrounds/Ambience/Bat2",
+    "Images/Backgrounds/Ambience/Bat3",
+    "Images/Backgrounds/Ambience/BirdsVShape",
+    "Images/Backgrounds/Ambience/ButterflySwarm1",
+    "Images/Backgrounds/Ambience/ButterflySwarm2",
+    "Images/Backgrounds/Ambience/Crimera1",
+    "Images/Backgrounds/Ambience/Crimera2",
+    "Images/Backgrounds/Ambience/Crimera3",
+    "Images/Backgrounds/Ambience/EOC",
+    "Images/Backgrounds/Ambience/EOS1",
+    "Images/Backgrounds/Ambience/EOS2",
+    "Images/Backgrounds/Ambience/EOS3",
+    "Images/Backgrounds/Ambience/FlyingShip",
+    "Images/Backgrounds/Ambience/Gastropod",
+    "Images/Backgrounds/Ambience/HellBat1",
+    "Images/Backgrounds/Ambience/HellBat2",
+    "Images/Backgrounds/Ambience/LostKite",
+    "Images/Backgrounds/Ambience/Meteor",
+    "Images/Backgrounds/Ambience/Pegasus",
+    "Images/Backgrounds/Ambience/PixiePosse1",
+    "Images/Backgrounds/Ambience/PixiePosse2",
+    "Images/Backgrounds/Ambience/Seagull",
+    "Images/Backgrounds/Ambience/SlimeBalloons",
+    "Images/Backgrounds/Ambience/Vulture",
+];
+const WYVERN: &str = "Images/Backgrounds/Ambience/Wyvern";
+/// `SkyEntityType` by its number.
+const KINDS: [SkyEntityType; 19] = {
+    use SkyEntityType::*;
+    [BirdsV, Wyvern, Airship, AirBalloon, Eyeball, Meteor, BoneSerpent, Bats, Butterflies, LostKite, Vulture, PixiePosse, Seagulls, SlimeBalloons, Gastropods, Pegasus, EaterOfSouls, Crimera, Hellbats]
+};
 
 /// The ambience stream's seed (the probe's BG_AMB seed base, DrawRecordProbe.cs ProbeBgSweepAll).
 const AMB_SEED: i32 = 20263009;
@@ -602,7 +650,9 @@ const AMB_SEED: i32 = 20263009;
 impl AmbClient {
     fn new() -> Self {
         let mut reg = SkyRegistry::new();
-        reg.bind("Ambience", Box::new(AmbientSky::new()));
+        let mut sky = AmbientSky::new();
+        sky.sizes = Sizes(IN_THE_SKY.into_iter().chain([WYVERN]).zip(texture_sizes(IN_THE_SKY.iter().chain([&WYVERN]))).collect());
+        reg.bind("Ambience", Box::new(sky));
         // Plan 69 (7f7b): the event and boss skies bound under vanilla's ScreenEffectInitializer names. Nothing activates
         // them yet (the view carries no event state), and their textures are not loaded (no sizes): a stand-in until the
         // event triggers and the sky sizes come with the view.
@@ -610,7 +660,7 @@ impl AmbClient {
             reg.bind(name, event_sky(name));
         }
         reg.reset();
-        AmbClient { reg, rand: UnifiedRandom::new(AMB_SEED), server: None }
+        AmbClient { reg, rand: UnifiedRandom::new(AMB_SEED), server: None, told: None, test: std::env::var("TRS_TEST_SKY").is_ok_and(|v| v == "1") }
     }
 }
 
@@ -781,6 +831,19 @@ impl Background {
         true
     }
 
+    /// A game with others: what its server has let into the sky since the last call. `who` gives the middle of a player.
+    pub fn sky_of_server(&mut self, new: impl Iterator<Item = crate::online::InSky>, who: impl Fn(u8) -> Option<[f32; 2]>) {
+        let Some(a) = &mut self.amb else { return };
+        let come = new.filter_map(|s| Some((who(s.player)?, *KINDS.get(s.what as usize)?, s.seed)));
+        a.told.get_or_insert_default().extend(come);
+    }
+    /// A world of one's own again.
+    pub fn own_sky(&mut self) {
+        if let Some(a) = &mut self.amb {
+            a.told = None;
+        }
+    }
+
     /// Feeds the held snapshot into the inputs (plan 69, 7f2; the held dump of `TRS_SNAPSHOT_DUMP`, see [`BgInputs::feed_snapshot`]).
     pub fn feed_snapshot(&mut self, snap: &Snapshot, local: u8) {
         self.inputs.feed_snapshot(snap, local);
@@ -920,8 +983,20 @@ impl Background {
             ..Default::default()
         };
         if let Some(a) = self.amb.as_mut() {
-            let server = a.server.get_or_insert_with(|| AmbienceServer::new(&amb_world, &mut a.rand));
-            for sp in server.update(&amb_world, &mut a.rand) {
+            if a.test && self.ticks % 90 == 0 {
+                let kind = KINDS[(self.ticks / 90) as usize % KINDS.len()];
+                let _ = spawn_on_registry(&mut a.reg, "Ambience", &amb_sky, 0, kind, self.ticks as i32);
+            }
+            for (center, kind, seed) in a.told.iter_mut().flat_map(std::mem::take) {
+                let mut w = amb_sky.clone();
+                w.players[0].center = center;
+                let _ = spawn_on_registry(&mut a.reg, "Ambience", &w, 0, kind, seed);
+            }
+            let decided = match a.told {
+                Some(_) => vec![],
+                None => a.server.get_or_insert_with(|| AmbienceServer::new(&amb_world, &mut a.rand)).update(&amb_world, &mut a.rand),
+            };
+            for sp in decided {
                 // A spawn the registry cannot run (its effects missing) is dropped, as the sky's own check drops it.
                 let _ = spawn_on_registry(&mut a.reg, "Ambience", &amb_sky, sp.player, sp.ty, sp.seed);
             }

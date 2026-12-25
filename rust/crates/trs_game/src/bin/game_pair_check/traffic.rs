@@ -49,7 +49,7 @@ fn recorded(o: &Options, ticks: u64) -> Vec<(u64, Message)> {
     let sent = Rc::new(RefCell::new(vec![]));
     let wire = Recorder { wire: Box::new(here), clock: r.clock.clone(), sent: sent.clone() };
     let j = Joined::start(&g, Box::new(wire), None);
-    r.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], pings: vec![], worst: 0.0, ticks: 0 }));
+    r.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], pings: vec![], sky: vec![], worst: 0.0, ticks: 0 }));
     r.wait_playing(0);
     [(0, 3509, 1), (1, 9, 900), (2, 30, 900), (3, 8, 90), (4, 95, 1), (5, 97, 999), (6, 3507, 1)].map(|(slot, kind, n)| r.give(0, slot, kind, n));
     let mut round = 0;

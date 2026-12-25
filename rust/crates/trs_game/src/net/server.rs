@@ -270,13 +270,14 @@ fn reset_player(g: &Game, i: usize) {
     g.main.player.get().at(i).set(p);
 }
 
-/// `Main.DoUpdate` of a server. Its birds in the sky (`AmbienceServer.Update`) are only drawn, and not in the port yet.
+/// `Main.DoUpdate` of a server.
 fn tick(g: &Game) {
     main::update_creative_game_mode_override(g);
     g.world_gen.destroy_object.set(false);
     npc::update_protected_spawn_slots(g);
     main::update_windy_day_state(g, &Cut);
     g.main.cloud_alpha.set(g.main.max_raining.get());
+    super::sky::update(g);
     golf_state::update(g, &g.main.local_golf_state.get());
     main::update_cloud_layer(g, &Cut);
     (0..g.main.day_rate.get()).for_each(|i| main::update_weather(g, &Cut, i));

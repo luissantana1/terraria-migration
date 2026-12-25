@@ -207,6 +207,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     };
     let exit_after = env("TRS_EXIT_AFTER_SECS").and_then(|s| s.parse::<f64>().ok()).map(Duration::from_secs_f64);
     let mut limiter = FrameLimiter::new(env("TRS_FPS_CAP").and_then(|s| s.parse().ok()).unwrap_or(0));
+    let mut orb = trs_client::online::Orb::default();
     let mut script = env_flag("TRS_TEST_RESIZE", false).then(ResizeScript::new);
 
     // `TRS_GRAB=frame:path,frame:path`: the visual follow-up's frame grabs (plan 72, "10a visual follow-up status"). The client runs
@@ -1168,9 +1169,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 p.prepare_misc(&mut content, &mut renderer);
                 p.advance(elapsed);
             }
+            (0..if linked { frame_ticks.min(8) } else { 1 }).for_each(|_| orb.tick());
             if let Some(b) = &mut bg {
                 if let Some(snap) = snap_now {
                     b.feed_snapshot(snap, 0);
+                }
+                if online.is_some() {
+                    let new = sim.as_ref().map_or(&[][..], |s| s.events()).iter().flat_map(|e| e.sky.iter().copied());
+                    b.sky_of_server(new, |who| {
+                        let e = snap_now?.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_PLAYER && e.index == who as i32)?;
+                        Some([e.x + (e.width / 2) as f32, e.y + (e.height / 2) as f32])
+                    });
+                } else {
+                    b.own_sky();
                 }
                 if let Some(sc) = bg_scene {
                     b.inputs.scene = sc;
@@ -2295,12 +2306,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 if let (Some(mc), false) = (&map_client, heads.is_empty()) {
                                     let icons = trs_client::map_heads::player_icons(snap);
                                     let ctx = trs_ui::map_icons::HeadContext { local: 0, net_mode: 1, team_colors: &trs_client::map_heads::TEAM_COLOURS };
-                                    for (who, at) in heads {
+                                    for trs_ui::inworld::HeadPlace { player: who, at, watches } in heads {
                                         let Some(p) = icons.get(who) else { continue };
                                         let border = trs_ui::map_icons::head_borders_colour(&ctx, icons[0].team, p);
                                         if let Some(t) = trs_ui::map_icons::MapHeads::player_head(&mc.heads, who, border) {
                                             let middle = [t.size[0] as f32 / 2.0, t.size[1] as f32 / 2.0];
                                             let _ = ui_batch.draw_at(t.id, t.size, None, at, [255; 4], 0.0, middle, [0.8, 0.8], 0, 0.0);
+                                        }
+                                        if watches {
+                                            let _ = orb.draw(&mut ui_batch, ui_bridge.assets(), at);
                                         }
                                     }
                                 }

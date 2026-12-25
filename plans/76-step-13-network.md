@@ -267,17 +267,41 @@ Also: 17,220 ticks each as single player, client and server equal to the origina
 - **Checks:** `tools/pair-check.sh` (now with 16 players over TCP) all equal; `tools/join-check.sh`; `tools/server-check.sh`; unit tests of `trs_net` and `trs_worldgen`.
 - **Not checked:** a real line between two computers; players far apart, or in a boss fight.
 
+## 13-9 status (2026-12-25)
+
+**The nine differences are fixed, all checks pass, and two long sessions end with server and players equal to the last tile.** What is left of step 13 is that the user plays.
+
+- **How:** D2 to D7 are source rules in `tools/worldgen-translate/NetSource.cs`, so the generated code stays generated and a rule that no longer fits stops the translator. None of them acts in single player.
+- **D1, the sky:** the server decides what crosses it (`trs_game/src/net/sky.rs`, `AmbienceServer.Update` by hand) and tells everybody; the host passes it on in link message 0x97 (its spare byte is the number of
+  sky things: player, kind, seed); `background.rs` draws it. The pictures' sizes were never loaded, so nothing of this was drawn in single player either; now it is. `TRS_TEST_SKY=1` lets one of each kind come in turn, for pictures.
+- **D6:** message 23 uses two bits the original leaves empty (0x20, 0x40 of the second flag byte); `game_play_check` leaves them out of the comparison.
+- **D4 was described wrongly:** WorldGen.cs:75428 is corrupt and crimson grass. Jungle thorns are untold too, by the second path for grass under the ground (WorldGen.cs:75213). Both are fixed.
+- **Found only by the long sessions:** that second path, and the dye plant that hangs from a ceiling (one tile below the place, not above).
+
+**Checks:** `tools/pair-check.sh` with the exceptions for D2 to D6 taken out; 72,000 ticks (20 minutes of play) of digging and building over TCP and 108,000 ticks (30 minutes) of fighting on a slow line, all equal; `tools/play-ticks.sh` in
+the three modes (13,476 ticks each) and `tools/game-calls.sh` equal to the original; `tools/join-check.sh`, `tools/server-check.sh`; unit tests of `trs_net`, `trs_ui`, `trs_client`.
+
+**Exceptions the comparison still makes, all vanilla's own ways:** which of three pictures a shut door shows is drawn by lot on every computer; a thing on the ground that is reserved for a player flies after them at the server and may lie still
+on their own screen, until they have it or let go; things and NPCs may be up to 20 tiles from their place at the server; an NPC beside a part of the world that has not arrived stands still.
+
+**Seen and left:** `tools/life-calls.sh` on the pair check's world: 2,786 calls equal, one group ends with another state of `SoundStyle._random` (3 draws; how far a sound's pitch varies). The port never draws from it, and nothing of 13-9 touches
+it. In single player the client still decides the sky by itself with stand-ins (hard mode, wind and the player's biome).
+
+**Not checked:** D8 (team hair dye) and D9 (the orb beside a watcher's head) were not looked at in a picture; D7 has no scene that shows it was needed (the scene that held the button no longer avoids it, and stays equal); a real line between two computers.
+
 ## Differences for later (user, 2026-12-25: fix and validate them together, in 13-9)
 
 Rule for 13-4 to 13-8: a difference that does not stop the sub-step is written here with what was seen and how to repeat it, and not traced. Only what breaks joining, playing or saving, or loses data, is fixed at once.
 The list is worked off in one round: read everything, change everything, one build, one check. What the check still finds goes into one second round, not one round each.
+
+**All nine are done ("13-9 status").** The user's choice for D2 to D7: fix them all.
 
 | # | Difference | Whose | To do |
 |---|---|---|---|
 | D1 | Birds and other things in the sky that the server sends (`AmbienceServer`) are missing | the port | add |
 | D2 | Trees, vines and furniture at the edge of a part that has not arrived break on the player's screen | the original | user decides: keep or fix |
 | D3 | Dye plants grow at the server without the players being told (`WorldGen.plantDye`) | the original | user decides; a fix is to send the tile |
-| D4 | Thorns that come up instead of jungle grass, the same (WorldGen.cs:75428) | the original | user decides; a fix is to send the tile |
+| D4 | Thorns that come up instead of grass, the same (WorldGen.cs:75428 corrupt and crimson, 75213 jungle) | the original | user decides; a fix is to send the tile |
 | D5 | Things on the ground lie in other places for each player (message 39 leaves out who lets go) | the original | user decides; a fix is to tell the place to everybody |
 | D6 | An NPC whose target died flies on at the players (message 23 cannot say direction 0) | the original | user decides; a fix is to send the direction whole |
 | D7 | A chest placed twice on a slow line disappears from that player's screen (message 34) | the original | user decides; a fix is that the refusal does not remove a chest that is there |

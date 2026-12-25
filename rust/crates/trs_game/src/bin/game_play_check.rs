@@ -605,7 +605,12 @@ fn check() -> i32 {
         for k in 0..ours.len().max(theirs.len()) {
             let (o, t) = (ours.get(k), theirs.get(k));
             if let (Some(o), Some(t)) = (o, t) {
-                if o.to == t.1 && (*o.bytes == t.2[..] || o.bytes[2] == t.2[2] && unpacked(&o.bytes) == unpacked(&t.2)) {
+                // Message 23 says "no direction" in two bits the original leaves empty (plan 76, D6).
+                let mut plain = o.bytes.to_vec();
+                if plain[2] == 23 && plain.len() > 24 {
+                    plain[24] &= !0x60;
+                }
+                if o.to == t.1 && (plain == t.2 || o.bytes[2] == t.2[2] && unpacked(&o.bytes) == unpacked(&t.2)) {
                     same_packets += 1;
                     bytes += t.2.len();
                     *kinds.entry(kind(&t.2)).or_default() += 1;

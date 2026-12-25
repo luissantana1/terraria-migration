@@ -6,6 +6,7 @@
 pub mod client;
 pub mod compare;
 pub mod server;
+mod sky;
 pub mod stage;
 
 use crate::game::Game;

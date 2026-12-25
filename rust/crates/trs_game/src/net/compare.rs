@@ -44,28 +44,6 @@ impl Hash {
     }
 }
 
-/// Vanilla's own difference: a player's computer breaks a tree, a vine or a piece of furniture when a neighbour changes and its other half lies in a part
-/// of the world that has not arrived. The server still has it. So these are not compared near the border of two parts.
-fn at_an_edge(g: &Game, x: i32, y: i32, kind: usize) -> bool {
-    let sets = &g.tile_id_sets;
-    let near = |n: i32| x % 200 < n || x % 200 >= 200 - n || y % 150 < n || y % 150 >= 150 - n;
-    let of = |all: &Arr<bool>| all.at(kind).get();
-    near(4) && of(&g.main.tile_frame_important.get()) || near(40) && (of(&sets.is_a_tree_trunk.get()) || of(&sets.counts_as_gem_tree.get()) || of(&sets.is_vine.get()) || matches!(kind, 72 | 80 | 323 | 571))
-}
-
-/// Two plants vanilla's server grows without a word: dye plants (`WorldGen.plantDye`), often in the place of a small plant, and the thorn that sometimes
-/// comes up instead of jungle grass (WorldGen.cs:75428 asks for the grass). Whoever knew the place before sees the old one.
-pub fn untold(t: [i32; 5]) -> bool {
-    matches!(t[0] - 1, 69 | 227)
-}
-fn told(g: &Game, x: i32, y: i32) -> [i32; 5] {
-    let mut t = tile(g, x, y);
-    if matches!(t[0] - 1, 3 | 51 | 61 | 69 | 73 | 74 | 184 | 227) {
-        (t[0], t[1], t[2]) = (0, 0, 0);
-    }
-    t
-}
-
 /// What a tile is, without what each computer works out by itself: the frames of plain ground and walls.
 pub fn tile(g: &Game, x: i32, y: i32) -> [i32; 5] {
     let t = g.grid.at(x, y);
@@ -73,12 +51,13 @@ pub fn tile(g: &Game, x: i32, y: i32) -> [i32; 5] {
     // Wires and actuators.
     let mut r = [0, 0, 0, 0, (s & 0x0b80) as i32 | ((b & 0x80) as i32) << 16];
     let kind = t.type_.get();
-    // The wall behind it is compared all the same.
-    if s & 0x20 != 0 && !at_an_edge(g, x, y, kind as usize) {
+    if s & 0x20 != 0 {
         r[0] = kind as i32 + 1;
         r[1] = (s & 0x747f) as i32 | ((b3 & 0xa0) as i32) << 16;
         if g.main.tile_frame_important.get().at(kind as usize).get() {
-            r[2] = t.frame_x.get() as u16 as i32 | (t.frame_y.get() as i32) << 16;
+            // Which of its three pictures a shut door shows, every computer draws by lot.
+            let x = if kind == 10 { t.frame_x.get() / 54 * 54 } else { t.frame_x.get() };
+            r[2] = x as u16 as i32 | (t.frame_y.get() as i32) << 16;
         }
     }
     if t.wall.get() != 0 {
@@ -98,7 +77,7 @@ fn section(g: &Game, sx: i32, sy: i32, holders: &HashMap<(i32, i32), [u32; 2]>) 
     let (mut ground, mut wet) = (Hash::new(), Hash::new());
     for x in sx * 200..((sx + 1) * 200).min(g.grid.width()) {
         for y in sy * 150..((sy + 1) * 150).min(g.grid.height()) {
-            told(g, x, y).map(|v| ground.add(v));
+            tile(g, x, y).map(|v| ground.add(v));
             wet.add(liquid(g, x, y));
         }
     }
@@ -281,10 +260,9 @@ impl Comparer {
                             add("life", t.life.into(), o.life.into());
                         } else if kind == 2 && g.main.player.get().at(i as usize).get().dead.get() {
                             // Where somebody lies who is dead is nobody's business.
-                        } else if kind == 1 {
-                            // Every computer moves the things on the ground by itself; vanilla's server tells the place only when they change hands, and
-                            // not to who lets go (message 39).
-                        } else if kind == 0 && loose(g, i, &o) {
+                        } else if kind == 0 && loose(g, &o) {
+                        } else if kind == 1 && g.main.item.get().at(i as usize).get().player_index_the_item_is_reserved_for.get() != 255 {
+                            // It is somebody's: at the server it flies after them, on their own screen it may lie still. It ends when they have it or let go.
                         } else if (t.at.0 - o.at.0).abs() > NEAR || (t.at.1 - o.at.1).abs() > NEAR {
                             // The exact place changes all the time.
                             // Not equal at once is no difference; four comparisons in a row is one. The two places are told as tiles, x y x y of four digits each.
@@ -305,12 +283,9 @@ impl Comparer {
     }
 }
 
-/// Vanilla's own looseness with an NPC's place: it stands still where the world has not arrived, and when its target is dead it has no direction, but
-/// message 23 can only say left or right.
-fn loose(g: &Game, i: i32, o: &Thing) -> bool {
-    let target = g.main.npc.get().at(i as usize).get().target.get();
-    let dead = (0..255).contains(&target) && g.main.player.get().at(target as usize).get().dead.get();
-    dead || [-3, 3].iter().any(|d| !world_gen::is_tile_loaded(g, o.at.0 / 16 + d, o.at.1 / 16))
+/// Vanilla's own looseness with an NPC's place: it stands still where the world has not arrived.
+fn loose(g: &Game, o: &Thing) -> bool {
+    [-3, 3].iter().any(|d| !world_gen::is_tile_loaded(g, o.at.0 / 16 + d, o.at.1 / 16))
 }
 
 /// One of our own messages has arrived.

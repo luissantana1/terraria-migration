@@ -22,7 +22,24 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// `MessageBuffer.GetData` (MessageBuffer.cs:108).
+/// `MessageBuffer.ChestStands` (MessageBuffer.cs:108).
+#[inline]
+pub fn chest_stands<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    let mut wide: i32 = (if ((g.grid.at(x, y).type_.get() as i32) == 88i32) { 3i32 } else { 2i32 });
+    {
+        let mut i: i32 = 0i32;
+        while (i < 8000i32) {
+            let mut c: Ref<chest::Object> = unsafe { g.main.chest.r() }.at((i) as usize).get();
+            if ((((!c.is_null() && (x >= c.x.get())) && (x < (c.x.get() + wide))) && (y >= c.y.get())) && (y < (c.y.get() + 2i32))) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `MessageBuffer.GetData` (MessageBuffer.cs:109).
 pub fn get_data<'a>(g: &'a Gen, this: &Ref<message_buffer::Object>, mut start: i32, mut length: i32, message_type: &mut i32) {
     if (this.who_am_i.get() < 256i32) {
         unsafe { g.netplay.clients.r() }.at((this.who_am_i.get()) as usize).get().time_out_timer.set(0i32);
@@ -1881,8 +1898,20 @@ pub fn get_data<'a>(g: &'a Gen, this: &Ref<message_buffer::Object>, mut start: i
                     n_pc5.target_set_frame.set(g.main.ever_lasting_ticker.get());
                 }
                 n_pc5.target.set(num173);
-                n_pc5.direction.set((if bits_byte::get_item(g, &mut bits_byte30, 0i32) { 1i32 } else { (-1i32) }));
-                n_pc5.direction_y.set((if bits_byte::get_item(g, &mut bits_byte30, 1i32) { 1i32 } else { (-1i32) }));
+                n_pc5.direction.set(
+                    (if bits_byte::get_item(g, &mut bits_byte31, 5i32) {
+                        0i32
+                    } else {
+                        (if bits_byte::get_item(g, &mut bits_byte30, 0i32) { 1i32 } else { (-1i32) })
+                    }),
+                );
+                n_pc5.direction_y.set(
+                    (if bits_byte::get_item(g, &mut bits_byte31, 6i32) {
+                        0i32
+                    } else {
+                        (if bits_byte::get_item(g, &mut bits_byte30, 1i32) { 1i32 } else { (-1i32) })
+                    }),
+                );
                 n_pc5.sprite_direction.set((if bits_byte::get_item(g, &mut bits_byte30, 6i32) { 1i32 } else { (-1i32) }));
                 if bits_byte::get_item(g, &mut bits_byte30, 7i32) {
                     num176 = n_pc5.life_max.get();
@@ -2547,7 +2576,9 @@ pub fn get_data<'a>(g: &'a Gen, this: &Ref<message_buffer::Object>, mut start: i
                     match b4 {
                         0u8 => {
                             if (num35 == (-1i32)) {
-                                world_gen::kill_tile(g, num32, num33, false, false, false);
+                                if !message_buffer::chest_stands(g, num32, num33) {
+                                    world_gen::kill_tile(g, num32, num33, false, false, false);
+                                }
                                 break 's42;
                             }
                             crate::effects::sound_of_near(g, 0i32, (num32 * 16i32), (num33 * 16i32), 1i32, 1.0f32, 0.0f32);
@@ -2555,7 +2586,9 @@ pub fn get_data<'a>(g: &'a Gen, this: &Ref<message_buffer::Object>, mut start: i
                         }
                         2u8 => {
                             if (num35 == (-1i32)) {
-                                world_gen::kill_tile(g, num32, num33, false, false, false);
+                                if !message_buffer::chest_stands(g, num32, num33) {
+                                    world_gen::kill_tile(g, num32, num33, false, false, false);
+                                }
                                 break 's42;
                             }
                             crate::effects::sound_of_near(g, 0i32, (num32 * 16i32), (num33 * 16i32), 1i32, 1.0f32, 0.0f32);
@@ -2563,7 +2596,9 @@ pub fn get_data<'a>(g: &'a Gen, this: &Ref<message_buffer::Object>, mut start: i
                         }
                         4u8 => {
                             if (num35 == (-1i32)) {
-                                world_gen::kill_tile(g, num32, num33, false, false, false);
+                                if !message_buffer::chest_stands(g, num32, num33) {
+                                    world_gen::kill_tile(g, num32, num33, false, false, false);
+                                }
                                 break 's42;
                             }
                             crate::effects::sound_of_near(g, 0i32, (num32 * 16i32), (num33 * 16i32), 1i32, 1.0f32, 0.0f32);
@@ -2669,7 +2704,7 @@ pub fn get_data<'a>(g: &'a Gen, this: &Ref<message_buffer::Object>, mut start: i
                     world_item3.player_index_the_item_is_reserved_for.set(255i32);
                     world_item::find_owner(g, &world_item3, force_assign_to_server);
                     if (world_item3.player_index_the_item_is_reserved_for.get() == 255i32) {
-                        net_message::try_send_data(g, 22i32, (-1i32), this.who_am_i.get(), Default::default(), num60, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                        net_message::try_send_data(g, 22i32, (-1i32), (-1i32), Default::default(), num60, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
             }
@@ -5262,7 +5297,7 @@ pub fn re_use_temporary_projectile_ai<'a>(g: &'a Gen, this: &Ref<message_buffer:
     return this.temporary_projectile_ai.get();
 }
 
-/// `MessageBuffer.ReadAccessoryVisibility` (MessageBuffer.cs:4473).
+/// `MessageBuffer.ReadAccessoryVisibility` (MessageBuffer.cs:4474).
 #[inline]
 pub fn read_accessory_visibility<'a>(g: &'a Gen, mut reader: Stream, mut hide_visible_accessory: Arr<bool>) {
     let mut num: u16 = reader.read_u_int16();
@@ -5275,7 +5310,7 @@ pub fn read_accessory_visibility<'a>(g: &'a Gen, mut reader: Stream, mut hide_vi
     }
 }
 
-/// `MessageBuffer.TrySendingItemArray` (MessageBuffer.cs:4482).
+/// `MessageBuffer.TrySendingItemArray` (MessageBuffer.cs:4483).
 #[inline]
 pub fn try_sending_item_array<'a>(g: &'a Gen, mut plr: i32, mut array: Arr<Ref<item::Object>>, mut slot_start_index: i32) {
     {

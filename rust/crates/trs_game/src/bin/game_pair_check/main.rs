@@ -57,6 +57,7 @@ struct Seat {
     plays: bool,
     lines: Vec<String>,
     pings: Vec<[f64; 2]>,
+    sky: Vec<[f64; 3]>,
     worst: f64,
     ticks: i64,
 }
@@ -127,13 +128,13 @@ impl Room {
             let (here, slot) = self.knock(me(password.unwrap_or(""))).unwrap_or_else(|e| panic!("not let in: {e}"));
             self.cutters.push(Box::new(here.cutter()));
             let j = Joined::start(&g, Box::new(here), None);
-            self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], pings: vec![], worst: 0.0, ticks: 0 }));
+            self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], pings: vec![], sky: vec![], worst: 0.0, ticks: 0 }));
             return n;
         }
         let (here, there, cutter) = pair(&self.clock, Line { seed: self.line.seed + 10 * n as u64, ..self.line });
         let slot = self.s.accept(Box::new(there)).unwrap_or(-1);
         let j = Joined::start(&g, Box::new(here), password);
-        self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], pings: vec![], worst: 0.0, ticks: 0 }));
+        self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], pings: vec![], sky: vec![], worst: 0.0, ticks: 0 }));
         self.cutters.push(Box::new(move || cutter.cut()));
         n
     }
@@ -195,7 +196,13 @@ impl Room {
                     self.bad.push(format!("player {i}, tick {ticks}: {}", trs_game::host::why(e)));
                 }
                 effects::sweep(g);
-                s.pings.extend(g.effects.take().iter().filter(|e| e.what == "ping").map(|e| [e.numbers[0], e.numbers[1]]));
+                for e in g.effects.take() {
+                    match e.what {
+                        "ping" => s.pings.push([e.numbers[0], e.numbers[1]]),
+                        "sky" => s.sky.push([e.numbers[0], e.numbers[1], e.numbers[2]]),
+                        _ => {}
+                    }
+                }
                 g.tell.clear();
             }
             if was != watched(&s.g) {
@@ -311,7 +318,26 @@ impl Room {
             return;
         }
         self.asked = now;
+        if self.log {
+            self.lost_items();
+        }
         self.seats.iter().flatten().filter(|s| s.plays).for_each(|s| compare::ask(&s.g));
+    }
+
+    /// The things on the ground that lie elsewhere for a player.
+    fn lost_items(&self) {
+        for (n, s) in self.seats.iter().enumerate().filter_map(|(n, s)| Some((n, s.as_ref()?))) {
+            for k in 0..400 {
+                let one = |g: &Game| g.main.item.get().at(k).get();
+                let (a, b) = (one(&self.s.g), one(&s.g));
+                let (p, q) = (a.position.get(), b.position.get());
+                let kind = |i: &Ref<trs_game::state::world_item::Object>| i.inner.get().type_.get();
+                if kind(&a) != 0 && kind(&a) == kind(&b) && (p.x - q.x).abs() + (p.y - q.y).abs() > 200.0 {
+                    let say = |i: &Ref<trs_game::state::world_item::Object>| format!("{:.0},{:.0} speed {:.1},{:.1} of {} keeps {} delay {} of {}", i.position.get().x, i.position.get().y, i.velocity.get().x, i.velocity.get().y, i.player_index_the_item_is_reserved_for.get(), i.time_to_keep_reservation.get(), i.grab_delay_time.get(), i.grab_delay_player.get());
+                    println!("  {:6} player {n} (slot {}): thing {k}, kind {}: server {}; here {}", self.clock.now(), s.slot, kind(&a), say(&a), say(&b));
+                }
+            }
+        }
     }
 
     /// Everything has arrived: tile by tile, chest by chest, slot by slot.
@@ -341,7 +367,7 @@ impl Room {
                             let (a, b) = (compare::tile(g, x, y), compare::tile(h, x, y));
                             // Liquid flows on; that it ends up equal is for the fingerprints.
                             flowing += (compare::liquid(g, x, y) != compare::liquid(h, x, y)) as i32;
-                            if a != b && !compare::untold(a) {
+                            if a != b {
                                 bad.push(format!("tile {x},{y}: server {a:?}, player {b:?}"));
                             }
                         }
@@ -431,11 +457,6 @@ fn work(r: &mut Room, o: &Options) {
             if t == 30 {
                 r.ask();
             }
-            if t == 3 && round % 8 == 5 {
-                // One click for a chest: who holds the button on a slow line places it twice, and vanilla's refusal of the second takes the first from
-                // his screen.
-                r.hands_off();
-            }
             r.tick();
         }
         r.hands_off();
@@ -491,7 +512,7 @@ fn work(r: &mut Room, o: &Options) {
 fn chests(r: &mut Room, a: usize, b: usize) {
     // Beside one of the chests this computer knows, a different one every time.
     let g = &r.seat(a).g;
-    let all: Vec<_> = (0..8000).map(|k| g.main.chest.get().at(k).get()).filter(|c| !c.is_null()).map(|c| (c.x.get(), c.y.get())).collect();
+    let all: Vec<_> = (0..8000).map(|k| g.main.chest.get().at(k).get()).filter(|c| !c.is_null()).map(|c| (c.x.get(), c.y.get())).filter(|c| !chest::is_locked_i32_i32(g, c.0, c.1)).collect();
     if all.is_empty() {
         return r.expect("there is a chest", false);
     }
@@ -824,6 +845,13 @@ fn among(r: &mut Room, o: &Options) {
     r.expect("Bert sees the ping, once", heard == [[100.0, 200.0]]);
     let own = r.seat(a).pings.len();
     r.expect("Anna's own does not come back", own == 0);
+    // What crosses the sky is the server's choice, and the same for both.
+    let bird = trs_game::state::ambience_server_ambience_spawn_info::Struct { sky_entity_type: 3, target_player: r.seat(b).slot };
+    r.s.g.main.ambience_server.get().forced_spawns.get().add(bird);
+    r.answer();
+    let skies = (r.seat(a).sky.clone(), r.seat(b).sky.clone());
+    let of_bert = r.seat(b).slot as f64;
+    r.expect(&format!("a balloon comes by for both: {skies:?}"), skies.0 == skies.1 && skies.0.iter().any(|s| s[0] == of_bert && s[2] == 3.0));
     // Banners.
     r.s.g.banner_system.claimable_banners.get().at(5).set(9);
     r.seats.iter().flatten().for_each(|s| s.g.banner_system.claimable_banners.get().at(5).set(9));
