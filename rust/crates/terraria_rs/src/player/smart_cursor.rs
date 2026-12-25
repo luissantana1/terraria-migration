@@ -2731,7 +2731,7 @@ impl<'a> Look<'a> {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The comparison battery (plan 70 8c1 part 7, sub-slice 1): the same fixture file as csharp/common/PortDiag/SmartCursorBattery.cs
-// reads, run through the port; the lines are compared with the vanilla lines (csharp/spike/headless/smart_cursor_vanilla.txt,
+// reads, run through the port; the lines are compared with the vanilla lines (reference/fixtures/smart_cursor_vanilla.txt,
 // made by tools/smart-cursor-battery.sh). `SMART_CURSOR_PORT_OUT=<file>` writes the port's lines, `SMART_CURSOR_VANILLA=<file>`
 // names another vanilla file, `SMART_CURSOR_SLICE=<n>` runs the states of the sub-slices up to n (states are named `cN_...`).
 
@@ -3365,7 +3365,7 @@ mod battery {
     }
 
     fn root() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../csharp/spike/headless")
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../reference/fixtures")
     }
 
     #[test]

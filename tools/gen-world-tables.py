@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Generate rust/crates/trs_world/src/tables.rs from a WORLD_TABLES_DUMP file (csharp/server/PortDiag/WorldTablesDump.cs;
+"""
+The dump came from the C# server that 15b-12 removed (../terraria-reference/archive/); the committed table is vanilla's and stays as it is.
+Generate rust/crates/trs_world/src/tables.rs from a WORLD_TABLES_DUMP file (csharp/server/PortDiag/WorldTablesDump.cs;
 platform step 5b, plans/67-world-layers.md): every tile and wall content table the world code reads, as sparse sets
 (a default and the ids that differ, binary-searched), so nothing is sized by a content count (§10 rule 1) and the mod
 registry can add rows later.

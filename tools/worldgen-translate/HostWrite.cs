@@ -3346,7 +3346,7 @@ public static class HostScene
 	private static List<int> Targets = new List<int>();
 	private static int _hook = -1;
 
-	/// The events of a capture script (csharp/common/PortDiag/CensusEvents.cs), by number; what a script prints is not here.
+	/// The events of a capture script (reference/capture/CensusEvents.cs), by number; what a script prints is not here.
 	public static void Run(Player p, int kind, int[] a)
 	{
 		switch (kind)

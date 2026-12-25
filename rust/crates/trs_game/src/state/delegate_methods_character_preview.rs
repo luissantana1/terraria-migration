@@ -57,7 +57,7 @@ pub fn float<'a>(g: &'a Gen, mut proj: Ref<projectile::Object>, mut walking: boo
     let mut num2: f32 = (((g.main.time_for_visual_effects.get() as f32) % 60.0f32) / 60.0f32);
     {
         let v_ = &proj.position;
-        let n_ = (v_.get().y + ((0.0f32 - num) + ((math::cos((((num2 * 6.2831855f32) * 2.0f32) as f64)) * ((num * 2.0f32) as f64)) as f32)));
+        let n_ = (v_.get().y + ((-num) + ((math::cos((((num2 * 6.2831855f32) * 2.0f32) as f64)) * ((num * 2.0f32) as f64)) as f32)));
         let mut t_ = v_.get();
         t_.y = n_;
         v_.set(t_);

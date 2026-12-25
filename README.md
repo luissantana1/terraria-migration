@@ -1,5 +1,7 @@
 # Terraria strangler migration (C# → Rust)
 
+**Since 2026-12-25 no C# runs in the game (plan 75, 15b-12).** The current state is in [HANDOFF.md](HANDOFF.md); most of this file describes how the migration began.
+
 Execution of `../RUST_MIGRATION_GUIDE.md`: replace Terraria's C# gameplay code with Rust one piece
 at a time, while the rest keeps running as C#, verifying every replacement against the unmodified
 game before the next one starts.
@@ -31,8 +33,9 @@ layout at the real one.
 
 ```
 terraria-migration/
-├── host/        patched C# that builds Terraria with the Rust calls
-├── rust/        cargo workspace, crate type cdylib
+├── rust/        cargo workspace: the whole game (client `trs_client`, host `trs_host`)
+├── reference/   our tools that run the unmodified game: recorder, captures, test lists
+├── pristine/    the decompiled original, read only (never committed)
 ├── oracle/      recorded reference data from the unmodified game
 ├── shadow/      per-tick comparison output
 ├── LOG.md       one entry per step

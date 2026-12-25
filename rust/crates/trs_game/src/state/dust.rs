@@ -3084,7 +3084,7 @@ pub fn update_dust<'a>(g: &'a Gen) {
                                 }
                                 vector6.normalize();
                                 let mut num110: f32 = ((1.0f32 - dust.scale.get()) * 20.0f32);
-                                vector6 = Vector2::op_multiply_vector2_f32(vector6, (0.0f32 - num110));
+                                vector6 = Vector2::op_multiply_vector2_f32(vector6, (-num110));
                                 dust.velocity.set(Vector2::op_division_vector2_f32(
                                     Vector2::op_addition(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 4.0f32), vector6),
                                     5.0f32,

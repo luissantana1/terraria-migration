@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Plan 74, 15-0: generates one world with the original TerrariaServer.exe and dumps the generator's state after every pass (csharp/worldgen/WorldGenDump.cs).
+# Plan 74, 15-0: generates one world with the original TerrariaServer.exe and dumps the generator's state after every pass (reference/worldgen/WorldGenDump.cs).
 #   tools/worldgen-dump.sh NAME [SEED] [SIZE 1-3]
 # Output: $WORLDGEN_DIR/NAME/ (default ~/.cache/trs-worldgen): state_NNN.bin, passes.txt, seed.txt, manifest.txt, log.txt.
 # WORLDGEN_CALLS=FILE (generated/calls.txt): makes the world, then calls each method of that list many times and dumps the state around each (Probe.cs).

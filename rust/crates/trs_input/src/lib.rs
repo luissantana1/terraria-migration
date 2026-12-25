@@ -50,7 +50,7 @@
 //! plan 71, 9c2.
 //!
 //! `pages_inventory` (link pages 0 inventory, 1 coins, 2 ammo and 3 armor of `UILinksInitializer.Load`, with the
-//! T3 page script `csharp/spike/headless/ui_link_pages_script.tsv`): plan 71, 9c4a.
+//! T3 page script `reference/fixtures/ui_link_pages_script.tsv`): plan 71, 9c4a.
 //!
 //! `pages_equipment` and `pages_equipment_text` (link pages 7 equipment, 8 tabs, 16 PVP, 17 info accessories, 18 builder
 //! accessories, 19 buffs, 20 display doll and 21 hat rack, with their instruction texts): plan 71, 9c4b.

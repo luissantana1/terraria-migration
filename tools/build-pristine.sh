@@ -51,10 +51,8 @@ done < <(grep 'EmbeddedResource Include' "$SRC/Terraria.csproj")
 
 # Sources.
 find "$SRC" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' -not -name '*.orig' >> "$RSP"
-# Our own C# lives OUTSIDE the decompiled tree, in csharp/, so it can be tracked by git: the
-# decompile cannot be committed, but the oracle and the Rust bridge are our writing and must not
-# be lost with it. They are compiled in from there rather than copied into $SRC.
-find "$MIG_ROOT/csharp/client" -name '*.cs' >> "$RSP"
+# The three hooks the tree calls (Main.DoUpdate), as no-ops.
+echo "$MIG_ROOT/reference/capture/VanillaCaptureOracleStub.cs" >> "$RSP"
 
 echo "resources: $RES_COUNT"
 set +e

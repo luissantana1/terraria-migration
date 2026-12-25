@@ -1,11 +1,11 @@
-//! The layout check (plan 70, 8b2 slice 2): the three fixture trees of `csharp/spike/headless/ui_layout_fixtures.tsv` (the
+//! The layout check (plan 70, 8b2 slice 2): the three fixture trees of `reference/fixtures/ui_layout_fixtures.tsv` (the
 //! same file the vanilla probe reads), built with `ElementTree`, laid out at four frames (UI scale and screen), and dumped
 //! as the float bit patterns of the dimensions, the inner and the outer rectangles. The dump must equal the vanilla dump
 //! (`tests/data/layout_vanilla.txt`, from `csharp/spike/headless/UiLayoutProbe.cs`, run twice with equal output) line for line.
 
 use trs_ui::{ElementTree, KIND_ELEMENT, KIND_STATE};
 
-const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_layout_fixtures.tsv");
+const SPEC: &str = include_str!("../../../../reference/fixtures/ui_layout_fixtures.tsv");
 const VANILLA: &str = include_str!("data/layout_vanilla.txt");
 
 /// The frames: (UI scale, screen width, screen height). The same list as `UiLayoutProbe.cs`.

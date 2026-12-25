@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the plan 71 (9a0b, T2) FNA behaviour probe: csharp/spike/headless/FnaProbe.cs alone, against the game's FNA.dll and
+# Builds the plan 71 (9a0b, T2) FNA behaviour probe: reference/probes/FnaProbe.cs alone, against the game's FNA.dll and
 # the reference libraries (the same references as the other probes; the host tree is not needed because the probe drives
 # FNA's own event pump through Game.Tick() and pushes synthetic SDL3 events itself).
 # Output: reports/fna-probe/FnaProbe.exe (gitignored). Written in 9a0b and NOT run: the run is the user's go.
@@ -10,7 +10,7 @@
 #   cd <scratch> && SDL_VIDEO_DRIVER=dummy FNA_PROBE_LAYOUT=keycode  <the host the game uses> FnaProbe.exe
 #   cd <scratch> && SDL_VIDEO_DRIVER=dummy FNA_PROBE_LAYOUT=scancode <the host the game uses> FnaProbe.exe
 # The host: the one runtime/Terraria launches with (mono is not on PATH here). The output is the FNA_PROBE lines of
-# csharp/spike/headless/FnaProbe.cs (section, label, source, measured, verdict); tools/fna-probe-check.py is not written yet.
+# reference/probes/FnaProbe.cs (section, label, source, measured, verdict); tools/fna-probe-check.py is not written yet.
 set -euo pipefail
 
 export DOTNET_ROOT="$HOME/.dotnet"
@@ -22,7 +22,7 @@ SDK_CSC="$(ls "$HOME"/.dotnet/sdk/*/Roslyn/bincore/csc.dll 2>/dev/null | head -1
 [ -n "$SDK_CSC" ] || { echo "csc.dll not found under ~/.dotnet/sdk" >&2; exit 2; }
 
 WORK="$REF_ROOT/work"
-PROBE="$MIG_ROOT/csharp/spike/headless/FnaProbe.cs"
+PROBE="$MIG_ROOT/reference/probes/FnaProbe.cs"
 OUT="$MIG_ROOT/reports/fna-probe"
 [ -f "$PROBE" ] || { echo "missing probe source: $PROBE" >&2; exit 3; }
 [ -f "$WORK/FNA.dll" ] || { echo "missing FNA.dll: $WORK/FNA.dll" >&2; exit 3; }

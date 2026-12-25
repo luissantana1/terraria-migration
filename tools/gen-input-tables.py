@@ -16,7 +16,7 @@ does not do that (plan 71 D2, answered 2026-12-17).
     tools/gen-input-tables.py                  write the file (byte-equal on rerun)
     tools/gen-input-tables.py --check          re-derive everything and exit 1 if the file on disk differs
     tools/gen-input-tables.py --dll-dump FILE  compare the names and values with a dump of the installed FNA.dll
-                                               (written by csharp/spike/headless/InputTablesProbe.cs, run by
+                                               (written by reference/probes/InputTablesProbe.cs, run by
                                                tools/gen-input-tables.sh); exit 1 on any difference
 """
 import os

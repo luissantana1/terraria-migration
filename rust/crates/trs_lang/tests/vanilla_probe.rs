@@ -4,7 +4,7 @@
 //!   TRS_LANG_PROBE  the probe's output folder (lang-out: tables_json.tsv, tables_init.tsv, categories.tsv, variations.tsv,
 //!                   names.tsv, battery.tsv, resources.txt, idfields.tsv)
 //!   TRS_LANG_DATA   the data folder tools/gen-lang-data.sh wrote for that probe run (trs_lang::data)
-//! and the battery list csharp/spike/headless/lang_battery.tsv (committed: operation names and keys only).
+//! and the battery list reference/fixtures/lang_battery.tsv (committed: operation names and keys only).
 //! Without TRS_LANG_PROBE the test does nothing (it says so). Every compare is line by line: no hashes.
 
 use std::collections::HashMap;
@@ -326,7 +326,7 @@ fn english_tables_and_names_match_vanilla() {
         return;
     };
     let data_dir = PathBuf::from(std::env::var_os("TRS_LANG_DATA").expect("TRS_LANG_DATA"));
-    let repo_battery = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../csharp/spike/headless/lang_battery.tsv");
+    let repo_battery = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../reference/fixtures/lang_battery.tsv");
     let mut bad = 0;
 
     // (1) the JSON-only table, then (2) the table after Lang's init; (3) categories; (4) names; (5) the battery.

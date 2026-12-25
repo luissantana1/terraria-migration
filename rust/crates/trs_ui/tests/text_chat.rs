@@ -1,6 +1,6 @@
 //! The chat check (plan 70, 8b4 slice 3): `trs_ui::chat` (vanilla's `ChatManager.ParseMessage`, the tag handlers, `LayoutSnippets`,
 //! `GetStringSize`, `WaveColor`) against the probe's `[ui-text]` lines (`UiLayoutProbe.cs`, `UI_TEXT_SPEC`) on the tag rows of
-//! `csharp/spike/headless/ui_text_fixtures.tsv`. The reference `tests/data/text_vanilla_chat.txt` is those lines without the
+//! `reference/fixtures/ui_text_fixtures.tsv`. The reference `tests/data/text_vanilla_chat.txt` is those lines without the
 //! prefix: `parse`, `wave`, `snip` (the parse and the snippets, at pulse 0), then `layout` and `lpos` (the positioned snippets,
 //! as f32 bits) for each font, scale and line width. The item rows that are a real item id (`i_ok`, `i_last`, `i_opts`, `i_x2`)
 //! are not in the reference: they parse to an item snippet (`Kind::Item`, 8e2b, see `real_item_tags_are_item_snippets`); the box is `chat_item`'s.
@@ -11,7 +11,7 @@ use trs_assets::{AssetRoot, Font};
 use trs_ui::chat::{layout_snippets, parse_message, string_size, wave_color, ChatError, Kind, Positioned, Snippet, WHITE};
 use trs_ui::fonts::esc;
 
-const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_text_fixtures.tsv");
+const SPEC: &str = include_str!("../../../../reference/fixtures/ui_text_fixtures.tsv");
 const VANILLA: &str = include_str!("data/text_vanilla_chat.txt");
 
 /// The probe's five fonts, by its label, and their asset paths.

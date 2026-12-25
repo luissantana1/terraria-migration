@@ -1,4 +1,4 @@
-//! The event order check (plan 70, 8b2 slice 3): the scripted mouse sequence of `csharp/spike/headless/ui_event_script.tsv`,
+//! The event order check (plan 70, 8b2 slice 3): the scripted mouse sequence of `reference/fixtures/ui_event_script.tsv`,
 //! replayed on the menu fixture (`ui_layout_fixtures.tsv`) with `UserInterface`. The handler lines must equal the vanilla
 //! probe's (`tests/data/events_vanilla.txt`, from `UiLayoutProbe.cs` in event mode, two runs equal). The primitives (`ToPoint`,
 //! `Rectangle.Contains`) and the layer list are checked here too.
@@ -6,8 +6,8 @@
 use trs_ui::input::{contains_point, element_at};
 use trs_ui::{ElementTree, FrameInput, KIND_ELEMENT, LayerTable, NodeId, Rect, UserInterface, KIND_STATE};
 
-const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_layout_fixtures.tsv");
-const SCRIPT: &str = include_str!("../../../../csharp/spike/headless/ui_event_script.tsv");
+const SPEC: &str = include_str!("../../../../reference/fixtures/ui_layout_fixtures.tsv");
+const SCRIPT: &str = include_str!("../../../../reference/fixtures/ui_event_script.tsv");
 const VANILLA_EVENTS: &str = include_str!("data/events_vanilla.txt");
 const VANILLA_LAYERS: &str = include_str!("data/layers_vanilla.txt");
 

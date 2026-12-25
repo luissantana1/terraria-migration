@@ -1,5 +1,5 @@
 //! Plan 69, 7c part 4: the port's `PickNPCEmote` (`trs_present::emote_pick`) on the fixtures of
-//! `csharp/spike/headless/emote_pick_fixtures.txt`, compared with vanilla's output from the probe (`EMOTE_PICK` in
+//! `reference/fixtures/emote_pick_fixtures.txt`, compared with vanilla's output from the probe (`EMOTE_PICK` in
 //! `DrawRecordProbe.cs`: `name seed emote next` per line, seeds 1..N).
 //!
 //! Usage: `emote_pick_check <fixtures.txt> <vanilla.out> [seeds]` (seeds default 300; must match `EMOTE_PICK_SEEDS`).

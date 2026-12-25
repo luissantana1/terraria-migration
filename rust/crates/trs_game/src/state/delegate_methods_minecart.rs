@@ -480,7 +480,7 @@ pub fn spawn_fart_cloud<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut pos
     num2 = crate::effects::new_gore(
         g,
         gore::new_gore,
-        Vector2::op_addition(vector, Vector2::new_f32_f32((0.0f32 - num), y)),
+        Vector2::op_addition(vector, Vector2::new_f32_f32((-num), y)),
         Vector2::zero(),
         g.rand().next_i32_i32(435i32, 438i32),
         1.0f32,
@@ -541,7 +541,7 @@ pub fn spawn_fart_cloud<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut pos
                     Vector2::op_addition(
                         vector3,
                         Vector2::new_f32_f32(
-                            ((0.0f32 - num3) + ((num3 * 2.0f32) * utils::next_float_unified_random(g, g.rand().clone()))),
+                            ((-num3) + ((num3 * 2.0f32) * utils::next_float_unified_random(g, g.rand().clone()))),
                             (num4 * utils::next_float_unified_random(g, g.rand().clone())),
                         ),
                     ),

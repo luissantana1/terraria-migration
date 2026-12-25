@@ -275,7 +275,6 @@ pub struct Statics {
     pub tree_tops_info_area_id: tree_tops_info_area_id::Statics,
     pub turtle_leashed_critter: turtle_leashed_critter::Statics,
     pub unbreakable_wall_scan: unbreakable_wall_scan::Statics,
-    pub unified_random: unified_random::Statics,
     pub utils: utils::Statics,
     pub vanilla_content_validator: vanilla_content_validator::Statics,
     pub walker_leashed_critter: walker_leashed_critter::Statics,
@@ -573,7 +572,6 @@ impl Statics {
         self.tree_tops_info_area_id.visit(f);
         self.turtle_leashed_critter.visit(f);
         self.unbreakable_wall_scan.visit(f);
-        self.unified_random.visit(f);
         self.utils.visit(f);
         self.vanilla_content_validator.visit(f);
         self.walker_leashed_critter.visit(f);

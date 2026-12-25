@@ -1,8 +1,8 @@
 //! The UI link replay (plan 71, T3, sub-step 9c1b): a scripted list of directions and hotbar keys is run through
 //! `UiLinkNavigator` on a hand-built three-page set, and each tick is printed in the same line format as the vanilla
-//! probe `csharp/spike/headless/UiLinkProbe.cs` (run it with `UI_LINK_SCRIPT=csharp/spike/headless/ui_link_script.tsv`).
+//! probe `csharp/spike/headless/UiLinkProbe.cs` (run it with `UI_LINK_SCRIPT=reference/fixtures/ui_link_script.tsv`).
 //!
-//! **Script format** (`csharp/spike/headless/ui_link_script.tsv`, tab or space separated, `#` starts a comment line):
+//! **Script format** (`reference/fixtures/ui_link_script.tsv`, tab or space separated, `#` starts a comment line):
 //! - header: `header invisible=<0|1>`: `PlayerInput.InvisibleGamepadInMenus` for every tick (the probe checks it).
 //! - rows: `<tick> <dir> <hotbar>`: the tick number (1, 2, ... in order), `dir` one of `none left right up down`, and
 //!   `hotbar` one of `none minus plus` (`HotbarMinus` and `HotbarPlus`). Each tick the probe resets the key states,
@@ -28,7 +28,7 @@ use crate::triggers::TriggersSet;
 use crate::ui_link::{UILinkPage, UILinkPoint};
 
 /// The script the probe reads (the same file the Rust test reads).
-pub const SCRIPT_TEXT: &str = include_str!("../../../../csharp/spike/headless/ui_link_script.tsv");
+pub const SCRIPT_TEXT: &str = include_str!("../../../../reference/fixtures/ui_link_script.tsv");
 
 /// The hand-built three-page set of the fixture (see the module comment).
 pub fn three_page_fixture() -> UiLinkNavigator {
@@ -341,11 +341,11 @@ mod tests {
     }
 
     /// The checked-in T3 script gives the same 17 lines as vanilla (probe run B, 2026-12-17). The capture is the probe's
-    /// `[ui-link]` lines from the game (`csharp/spike/headless/ui_link_vanilla.txt`, the WARN line removed).
+    /// `[ui-link]` lines from the game (`reference/fixtures/ui_link_vanilla.txt`, the WARN line removed).
     #[test]
     fn checked_in_script_equals_the_vanilla_capture() {
-        let script = include_str!("../../../../csharp/spike/headless/ui_link_script.tsv");
-        let vanilla = include_str!("../../../../csharp/spike/headless/ui_link_vanilla.txt");
+        let script = include_str!("../../../../reference/fixtures/ui_link_script.tsv");
+        let vanilla = include_str!("../../../../reference/fixtures/ui_link_vanilla.txt");
         let lines = run_script_lines(script).expect("the checked-in script parses");
         let expected: Vec<&str> = vanilla.lines().collect();
         assert_eq!(lines.len(), expected.len(), "tick count");

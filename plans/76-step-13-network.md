@@ -1,0 +1,122 @@
+# Plan 76: step 13, the network
+
+Written 2026-12-25, planning only; reworked the same day after two trial translations (below). **Nothing is started; the step and every sub-step need the user's go.** Decided before: own protocol, vanilla programs cannot join
+(2026-12-02, `NETCODE_AND_WORLDGEN_GUIDE.md` Part 1); no Steam (15b); room for mods and for server-side mods in the handshake (`PLATFORM_ARCHITECTURE.md` 14f, 14h).
+
+## What is there (measured 2026-12-25)
+
+| | |
+|---|---|
+| Vanilla's network code | `MessageBuffer` 4,538 lines, `NetMessage` 3,013, `Netplay` + `RemoteClient` + `RemoteServer` 1,265, `Terraria/Net/` and the net modules about 2,000 (Steam, WeGame included) |
+| Messages | 148 handlers with a body: 69 for the server, 43 for the client, 36 for both (rough count from the `netMode` test at their start). They hold game rules, not only copying: tiles 17/20, chests 31-34, bosses 61, teleports 65 |
+| Sending | the game notes every `SendData` already (`trs_game/src/sync.rs`, 459 places); in single player the list is dropped. The section bookkeeping is only noted (`check_section`) |
+| Server mode (`net_mode` 2) | translated, never compared through. The old recordings of it (the two compared ones stop early) have `Main.myPlayer = 0`, which no server has (255), so they prove little either way: new recordings, no hunting in the old ones |
+| Client mode (`net_mode` 1) | not in the native game: the translator takes `netMode == 1` as false (`Known`, Translate.cs), although vanilla tests it about 1,000 times. **Trial with that rule off: 1,333 more lines, 8 more methods, 5 stops, all in `Main.UpdateClient` (the connection)** |
+| Receiving messages | **Trial: `MessageBuffer.GetData` goes through the translator (3,607 lines) with about 640 stops, nearly all of one kind: the `reader` has no Rust type yet.** The rest are `Netplay.Clients[..]` and `RemoteServer` fields. The body of `SendData` was not in the trial |
+| Client program | talks to `trs_host` on the same computer over TCP (`link.rs`), one player; command kinds 12, 13, 16, 17, 20-22 were built to decline in multiplayer; the menu has the Multiplayer entries without anything behind them |
+
+## Architecture
+
+**Each player's computer keeps running the game (`trs_host`), as vanilla's client does.** The renderer, the UI and the link stay as they are; only the host gets a second mode:
+
+```
+ player's computer                                    server
+ trs_client <-- link (as today) --> trs_host, mode 1 <== network ==> trs_server, mode 2
+```
+
+Own player, own projectiles and own item use are worked out at home, as in vanilla: no ping in moving and hitting. The server owns NPCs, the world, dropped items, events.
+"Host & Play" starts a server beside the player's own host, as vanilla does. **What** is told, **when** and to whom is vanilla's; how it travels is ours.
+
+```
+ game thread                              | one network thread pair per connection
+ 1. take what arrived, by player slot,    | read:  frame -> size and rate limits -> queue in
+    then in its order; apply (GetData)    |
+ 2. the tick; SendData packs at the call -|-> queue out -> compress -> socket
+ 3. sections: copy the tiles              |        (a slow player's queue drops what is out of date)
+```
+
+| Part | Where | Knows |
+|---|---|---|
+| `trs_net` (new crate) | envelope, queues, limits, handshake, sockets, the in-memory connection | bytes and connections, nothing of the game |
+| `trs_game/src/net/` | server and client side: slots, join order, who gets what, calls of the translated `SendData`/`GetData` | the game, no sockets |
+| `trs_server` (new program) | its own 60 Hz clock, console, config, bans | no client link: `host.rs` waits for a window's input every tick and has "my player", a server has neither |
+
+### Rules
+
+1. **Pack at the call, not at the end of the tick.** `sync.rs` today notes only the numbers and leaves reading the state to whoever delivers. That is wrong for a network: an item, NPC or
+   chest slot can change again, or be used anew, in the same tick, and the other side would get the later state under the earlier message. Vanilla packs inside `SendData`. In single player
+   nothing is packed, as now.
+2. **Pack once, share.** One call makes one block of bytes; each receiver's queue holds a reference to it. Vanilla copies it per player.
+3. **One connection interface, two kinds:** memory (tests, delay and cuts made on purpose) and TCP. The game code cannot tell them apart.
+4. **Two classes of message.** *Events* (tiles, chests, hits, chat, kills): each arrives, in order. *States* (player 13, NPC 23, projectile 27): a newer one makes the older one of the same
+   slot worthless. Only when a player's queue is backed up is the older one dropped, the newer one keeps its place; on a normal line the stream is vanilla's. This replaces "only what
+   changed" and stops the lag of a slow player from growing without end.
+5. **No player can stall the server.** Queues have a limit in bytes: past it the connection ends with a reason. Compressing sections happens on the network thread; the game thread only copies
+   tiles. (Vanilla compresses in the tick: a joining player costs everybody.)
+6. **"Alive" is told by the network thread**, not by the tick, so loading, a covered window or a slow tick does not end the connection.
+7. **Data from outside is hostile.** Limits on frame size, unpacked size, texts and messages per second; slots and coordinates checked where the reader is ours; the sender's own slot number is
+   used, never the one it claims (vanilla does this for most messages). An exception while applying ends that connection, not the server.
+8. **The handshake is ours and can grow:** protocol version, game version, a list of abilities, content fingerprint and ids by name (14f), room for content sent by the server (14h). Unknown
+   abilities are ignored, so later versions need no new handshake. The password is never sent readable as in vanilla: the server sends a random number, the answer is a hash of both.
+9. **States are explicit:** `Hello -> Password -> Character -> World -> Playing -> Closing`, on both sides, each with the messages it allows and a time limit.
+10. **Finding differences is built in.** On request the server sends a short fingerprint per area and per slot kind, the client compares and logs the first difference. Used by 13-3's test and
+    behind a switch in real games.
+
+### Fit with later steps
+
+- **Step 12:** packing only reads the state and writes bytes, so it can move to other threads when the state can be read from there. Nothing is prepared for that now beyond rules 1 and 2.
+- **Step 14:** mods get their own message kind with the mod's name id; nothing else changes in the envelope.
+- **UDP:** only another kind of rule 3's connection, with rule 4's classes already named.
+
+### Considered and left out
+
+- One process for "Host & Play" with the window linked straight to the server: saves one copy of the world in memory, but a server has no "my player"; the C# host needed patches in game code
+  for exactly that (`LinkedLocal`), and its tests would not cover the case everyone else plays.
+- An async runtime (`tokio`): two plain threads per connection do for vanilla's player counts, without a large dependency. The guide allows it, 13-8's 64 players will show.
+- Encrypting everything: vanilla does not. Possible later as one more ability of the handshake.
+
+## Sub-steps
+
+Hand-written lines are estimates. The trials only translated; the result was not compiled.
+
+| # | What | Lines | Needs | Done when |
+|---|---|---|---|---|
+| 13-1 | **Server and client mode.** Keep the `netMode == 1` branches; record scenes in both real roles (server: `myPlayer` 255; client: mode 1) with the original program | 200-400 + about 1,300 generated | - | both roles equal, single player still equal |
+| 13-2 | **The messages.** A reader and a writer; the translated bodies of `GetData` and `SendData`, packed at the call (rule 1), world sections, net modules; bad data refused | 500-800 + about 6,000-8,000 generated | 13-1 | the same call writes the original's bytes; the same bytes give the original's state |
+| 13-3 | **Two games in one program.** The connection interface with its memory kind, the states (rule 9), who gets what; join, world, play, chat, leave; delay added on purpose; the fingerprint compare (rule 10) | 500-800 | 13-2 | a repeatable test of some minutes: the same NPCs, tiles, chests and items on both sides |
+| 13-4 | **The real connection.** TCP, threads, the two message classes, limits, handshake, password, timeout, kick; `trs_server` in its simplest form | 700-1,000 | 13-3 | join, leave, join again; a cut connection and broken data end cleanly |
+| 13-5 | **First playable.** Menu: join by address, password, Host & Play, status texts, lost connection. In the game: other players, chat, smooth NPC movement | 500-800 | 13-4 | scripted: join by the menu, play, leave; **the user can try it** |
+| 13-6 | **The rest of the client.** Teams, PvP, names, other players on the map, server history, a map file per server, no pausing; the command kinds that decline today | 400-600 | 13-5 | each action once by script, seen by the other side |
+| 13-7 | **The server program.** Command line and config file, console commands, ban list, choosing or making a world, autosave | 400-700 | 13-4 | started from a config file, commands work, world saved |
+| 13-8 | **Traffic.** Measure 4, 16 and 64 simulated players; batching and compression. Sending only what changed: only if the numbers ask for it | 200-400 | 13-5 | numbers per tick and player written down; a slow player stalls nobody |
+| 13-9 | **Gate.** All scenes in the three modes, a long session with two clients, notes | - | all | report; then the user plays |
+
+Hand-written in all: about 3,400-5,500 lines (first version: 4,300-6,800).
+
+**Order:** 13-1 to 13-5 one after the other. 13-6 and 13-7 touch different files and can be written side by side.
+
+**What changed against the first version, and why**
+
+- Server and client mode are one step: the trial shows client mode is small, and both need the same new recordings.
+- A server and a client in one program come before sockets. Mistakes in the game rules then show up in a test that runs the same every time, not mixed with ports and timing. `Game` owns its
+  whole state, so two can stand in one program.
+- "First playable" is a step of its own, in the middle: Host & Play and joining are enough to try it; teams, bans and the config file come after.
+- Sending only what changed is no longer planned work: vanilla does without, and it is the part most likely to add errors.
+
+**Risks left:** `SendData` (not tried yet; it is 13-2's first act). Other players' data may need new values on the link to the client: each needs the user's OK first (the NPCs' `netOffset`, for smooth movement, has its place there already).
+
+## Decisions for the user
+
+1. **Message contents from vanilla?** Recommended: yes, translated, inside our own envelope. The 2026-12-02 decision wanted to avoid moving 8,000 lines by hand; the trial shows the translator
+   does it, and vanilla's bytes can be compared. The other way is designing every message anew, with nothing to compare against.
+2. **Who works out a player's own movement and hits?** Recommended: their own computer, as in vanilla. The other way (the server works out everything) stops cheating better, but needs
+   prediction and would play differently from vanilla.
+
+TCP needs no decision now: start with it, as vanilla does; 13-8's numbers say whether anything else is worth it.
+
+**Not in this step:** Steam invites and lobbies, finding servers automatically, opening the router's port, vanilla clients or servers, mods' own messages (14f), parallel packing (12).
+
+## The trials (2026-12-25)
+
+A copy of `Translate.cs` without the `netMode`/`== 1` line in `Known`, run with the normal `state.txt` and `play.txt` into a scratch folder: 483,171 lines instead of 481,838. Second run: besides, no
+`out` for `NetMessage`, `MessageBuffer` and `BufferPool`, `NetMessage` not in `Silent`, `root Terraria.MessageBuffer.GetData`: 489,188 lines, 664 stops (22 without). `SendData` keeps its hand-written stand-in (`sync.rs`).

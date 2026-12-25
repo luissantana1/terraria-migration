@@ -5204,7 +5204,7 @@ pub fn apply_npc_on_hit_effects<'a>(
                     let mut k: i32 = 0i32;
                     while (k < num10) {
                         vector3 = Vector2::op_subtraction(vector3, spinningpoint);
-                        spinningpoint = utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (((0.0f32 - num6) / (num8 as f32)) as f64), Default::default());
+                        spinningpoint = utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (((-num6) / (num8 as f32)) as f64), Default::default());
                         k += 1;
                     }
                 }
@@ -5329,7 +5329,7 @@ pub fn apply_range_compensation<'a>(
     let mut num: f32 = v.length();
     num = ((math::pow(((num / 700.0f32) as f64), 2.0f64) as f32) * 700.0f32);
     target_pos.y = (target_pos.y + (((vector.y * num) * range_compensation) * 1.0f32));
-    target_pos.x = (target_pos.x + ((((0.0f32 - vector.x) * num) * range_compensation) * 1.0f32));
+    target_pos.x = (target_pos.x + ((((-vector.x) * num) * range_compensation) * 1.0f32));
     return target_pos;
 }
 
@@ -5621,7 +5621,7 @@ pub fn apply_touch_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut tile_i
     let mut flag: bool = false;
     let mut num: i32 = unsafe { g.tile_id_sets.touch_damage_immediate.r() }.at((tile_id) as usize).get();
     if (num > 0i32) {
-        num = main::damage_var(g, (num as f32), (0.0f32 - this.luck.get()));
+        num = main::damage_var(g, (num as f32), (-this.luck.get()));
         if (player::hurt(
             g,
             this,
@@ -6857,10 +6857,10 @@ pub fn carpet_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             flag = true;
             this.carpet_time.set(this.carpet_time.get() - 1);
             let mut num: f32 = this.gravity.get();
-            if ((this.grav_dir.get() == 1.0f32) && (this.velocity.get().y > (0.0f32 - num))) {
+            if ((this.grav_dir.get() == 1.0f32) && (this.velocity.get().y > (-num))) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (0.0f32 - (num + 1e-06f32));
+                    let w_ = (-(num + 1e-06f32));
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -8821,7 +8821,7 @@ pub fn dash_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
         door_opening_helper::allow_opening_doors_by_velocity_alone_for_a_time(g, &this.door_helper.get(), (num17 * 3i32));
         this.vortex_stealth_active.set(false);
-        if ((this.velocity.get().x > num13) || (this.velocity.get().x < (0.0f32 - num13))) {
+        if ((this.velocity.get().x > num13) || (this.velocity.get().x < (-num13))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x * num14);
@@ -8831,7 +8831,7 @@ pub fn dash_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             }
             return;
         }
-        if ((this.velocity.get().x > num15) || (this.velocity.get().x < (0.0f32 - num15))) {
+        if ((this.velocity.get().x > num15) || (this.velocity.get().x < (-num15))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x * num16);
@@ -8845,7 +8845,7 @@ pub fn dash_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         if ((this.velocity.get().x < 0.0f32) || ((this.velocity.get().x == 0.0f32) && this.control_left.get())) {
             {
                 let v_ = &this.velocity;
-                let w_ = (0.0f32 - num15);
+                let w_ = (-num15);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -10861,7 +10861,7 @@ pub fn double_jump_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             16i32,
-            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+            ((-this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             100i32,
             Default::default(),
@@ -10926,7 +10926,7 @@ pub fn double_jump_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     ((this.position.get().x + ((this.width.get() / 2i32) as f32)) - 18.0f32),
                     (this.position.get().y + ((num3 / 2i32) as f32)),
                 ),
-                Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
+                Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
                 g.rand().next_i32_i32(220i32, 223i32),
                 num4,
             );
@@ -10952,7 +10952,7 @@ pub fn double_jump_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             188i32,
-            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+            ((-this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             100i32,
             Default::default(),
@@ -11752,7 +11752,7 @@ pub fn dry_collision<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_throug
             if (vector4.y > this.gravity.get()) {
                 falling = true;
             }
-            if (vector4.y < (0.0f32 - this.gravity.get())) {
+            if (vector4.y < (-this.gravity.get())) {
                 falling = true;
             }
             this.velocity.set(vector4);
@@ -12726,7 +12726,7 @@ pub fn fix_loaded_data_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
 #[inline]
 pub fn flip_item_location_and_rotation_for_gravity<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.grav_dir.get() == (-1.0f32)) {
-        this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+        this.item_rotation.set((-this.item_rotation.get()));
         let mut num: f32 = (this.position.get().y - this.item_location.get().y);
         {
             let v_ = &this.item_location;
@@ -13922,8 +13922,8 @@ pub fn get_grappling_forces<'a>(
                     if ((Vector2::dot_vector2_vector2(value, vector3) < 0.0f32) && (vector3.length() >= 600.0f32)) {
                         num5 = 0.0f32;
                     }
-                    num = (num + ((0.0f32 - vector3.x) + (value.x * num5)));
-                    num2 = (num2 + ((0.0f32 - vector3.y) + (value.y * num5)));
+                    num = (num + ((-vector3.x) + (value.x * num5)));
+                    num2 = (num2 + ((-vector3.y) + (value.y * num5)));
                 } else if (projectile.type_.get() == 865i32) {
                     let mut vector5: Vector2 =
                         utils::safe_normalize_vector2_vector2(g, utils::to_rotation_vector2(g, (projectile.rotation.get() - 1.5707964f32)), Vector2::unit_y());
@@ -14613,7 +14613,7 @@ pub fn get_lady_bug_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
         return ((this.lady_bug_luck_time_left.get() as f32) / (g.npc.lady_bug_good_luck_time.get() as f32));
     }
     if (this.lady_bug_luck_time_left.get() < 0i32) {
-        return ((0.0f32 - (this.lady_bug_luck_time_left.get() as f32)) / (g.npc.lady_bug_bad_luck_time.get() as f32));
+        return ((-(this.lady_bug_luck_time_left.get() as f32)) / (g.npc.lady_bug_bad_luck_time.get() as f32));
     }
     return 0.0f32;
 }
@@ -14738,7 +14738,7 @@ pub fn get_normalized_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     if (this.luck.get() > 0.0f32) {
         value = (this.luck.get() / this.luck_maximum_cap.get());
     } else if (this.luck.get() < 0.0f32) {
-        value = (0.0f32 - (this.luck.get() / this.luck_minimum_cap.get()));
+        value = (-(this.luck.get() / this.luck_minimum_cap.get()));
     }
     return math_helper::clamp(value, (-1.0f32), 1.0f32);
 }
@@ -15823,10 +15823,10 @@ pub fn ghost<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             t_.y = n_;
             v_.set(t_);
         }
-        if (this.velocity.get().y < (0.0f32 - num)) {
+        if (this.velocity.get().y < (-num)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (0.0f32 - num);
+                let w_ = (-num);
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -15892,10 +15892,10 @@ pub fn ghost<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             t_.x = n_;
             v_.set(t_);
         }
-        if (this.velocity.get().x < (0.0f32 - num)) {
+        if (this.velocity.get().x < (-num)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (0.0f32 - num);
+                let w_ = (-num);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -15927,7 +15927,7 @@ pub fn ghost<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 v_.set(t_);
             }
         }
-    } else if ((this.velocity.get().x < (0.0f32 - num2)) || (this.velocity.get().x > num2)) {
+    } else if ((this.velocity.get().x < (-num2)) || (this.velocity.get().x > num2)) {
         {
             let v_ = &this.velocity;
             let n_ = (v_.get().x * 0.9f32);
@@ -17072,7 +17072,7 @@ pub fn grapple_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             if flag4 {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (0.0f32 - g.player.jump_speed.get());
+                    let w_ = (-g.player.jump_speed.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -17719,7 +17719,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         num3 = (num3 + 0.01f32);
         {
             let v_ = &this.velocity;
-            let w_ = (0.0f32 - num3);
+            let w_ = (-num3);
             let mut t_ = v_.get();
             t_.y = w_;
             v_.set(t_);
@@ -17739,7 +17739,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         if flag {
             num2 = (num2 * 0.8f32);
             let mut num4: f32 = 0.072f32;
-            num2 = math_helper::clamp(num2, (0.0f32 - num4), num4);
+            num2 = math_helper::clamp(num2, (-num4), num4);
         }
         flag2 = true;
         if (math::sign_i32(this.direction.get()) != math::sign_f32(num2)) {
@@ -17756,10 +17756,10 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
         this.track_boost.set(0.0f32);
         if (this.velocity.get().x < 0.0f32) {
-            if (this.velocity.get().x < (0.0f32 - this.max_run_speed.get())) {
+            if (this.velocity.get().x < (-this.max_run_speed.get())) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (0.0f32 - this.max_run_speed.get());
+                    let w_ = (-this.max_run_speed.get());
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -17788,7 +17788,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             player::change_dir(g, this, num5);
         }
     }
-    if (this.control_left.get() && (this.velocity.get().x > (0.0f32 - this.max_run_speed.get()))) {
+    if (this.control_left.get() && (this.velocity.get().x > (-this.max_run_speed.get()))) {
         if ((!mount::get_active2(g, &this.mount.get()) || !mount::get_cart(g, &this.mount.get())) || (this.velocity.get().y == 0.0f32)) {
             if (this.velocity.get().x > this.run_slowdown.get()) {
                 {
@@ -17808,7 +17808,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             }
         }
         if this.on_wrong_ground.get() {
-            if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
+            if (this.velocity.get().x < (-this.run_slowdown.get())) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x + this.run_slowdown.get());
@@ -17913,7 +17913,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
     } else if (this.control_right.get() && (this.velocity.get().x < this.max_run_speed.get())) {
         if ((!mount::get_active2(g, &this.mount.get()) || !mount::get_cart(g, &this.mount.get())) || (this.velocity.get().y == 0.0f32)) {
-            if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
+            if (this.velocity.get().x < (-this.run_slowdown.get())) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x + this.run_slowdown.get());
@@ -18034,7 +18034,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 );
             }
         }
-    } else if ((this.control_left.get() && (this.velocity.get().x > (0.0f32 - this.acc_run_speed.get()))) && (this.dash_delay.get() >= 0i32)) {
+    } else if ((this.control_left.get() && (this.velocity.get().x > (-this.acc_run_speed.get()))) && (this.dash_delay.get() >= 0i32)) {
         if (((this.velocity.get().y == 0.0f32) || (this.wings_logic.get() > 0i32)) || mount::can_fly(g, &this.mount.get(), this.clone())) {
             if (this.velocity.get().x > this.run_slowdown.get()) {
                 {
@@ -18081,12 +18081,12 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 }
             }
         }
-        if (((this.velocity.get().x < (0.0f32 - num)) && (this.velocity.get().y == 0.0f32)) && !mount::get_active2(g, &this.mount.get())) {
+        if (((this.velocity.get().x < (-num)) && (this.velocity.get().y == 0.0f32)) && !mount::get_active2(g, &this.mount.get())) {
             player::spawn_fast_run_particles(g, this);
         }
     } else if ((this.control_right.get() && (this.velocity.get().x < this.acc_run_speed.get())) && (this.dash_delay.get() >= 0i32)) {
         if (((this.velocity.get().y == 0.0f32) || (this.wings_logic.get() > 0i32)) || mount::can_fly(g, &this.mount.get(), this.clone())) {
-            if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
+            if (this.velocity.get().x < (-this.run_slowdown.get())) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x + this.run_slowdown.get());
@@ -18155,7 +18155,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     }
                 }
             } else if (this.velocity.get().x < 0.0f32) {
-                if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
+                if (this.velocity.get().x < (-this.run_slowdown.get())) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x + this.run_slowdown.get());
@@ -18183,10 +18183,10 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 v_.set(t_);
             }
         }
-        if (this.velocity.get().x < (0.0f32 - this.max_run_speed.get())) {
+        if (this.velocity.get().x < (-this.max_run_speed.get())) {
             {
                 let v_ = &this.velocity;
-                let w_ = (0.0f32 - this.max_run_speed.get());
+                let w_ = (-this.max_run_speed.get());
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -18201,7 +18201,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-        } else if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
+        } else if (this.velocity.get().x < (-this.run_slowdown.get())) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x + this.run_slowdown.get());
@@ -18227,7 +18227,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-        } else if ((this.velocity.get().x as f64) < (((0.0f32 - this.run_slowdown.get()) as f64) * 0.5f64)) {
+        } else if ((this.velocity.get().x as f64) < (((-this.run_slowdown.get()) as f64) * 0.5f64)) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x + (this.run_slowdown.get() * 0.5f32));
@@ -20697,7 +20697,7 @@ pub fn item_check_apply_hold_style<'a>(
         }
         this.item_rotation.set(0.0f32);
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            this.item_rotation.set((-this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = (((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y)) + mount_offset);
@@ -20736,7 +20736,7 @@ pub fn item_check_apply_hold_style<'a>(
                 this.fall_start.set(i32_f64(((this.position.get().y / 16.0f32) as f64)));
             }
             if (this.grav_dir.get() == (-1.0f32)) {
-                this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+                this.item_rotation.set((-this.item_rotation.get()));
                 {
                     let v_ = &this.item_location;
                     let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -20779,7 +20779,7 @@ pub fn item_check_apply_hold_style<'a>(
             }
             this.item_rotation.set((0.79f32 * ((-this.direction.get()) as f32)));
             if (this.grav_dir.get() == (-1.0f32)) {
-                this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+                this.item_rotation.set((-this.item_rotation.get()));
                 {
                     let v_ = &this.item_location;
                     let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -21304,7 +21304,7 @@ pub fn item_check_apply_use_style<'a>(
             );
         }
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            this.item_rotation.set((-this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -21354,7 +21354,7 @@ pub fn item_check_apply_use_style<'a>(
             }
         }
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            this.item_rotation.set((-this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -21378,7 +21378,7 @@ pub fn item_check_apply_use_style<'a>(
         let mut num8: f32 = 8.0f32;
         let mut num9: f32 = 7.0f32;
         let mut num10: f32 = 1.2566371f32;
-        let mut num11: f32 = (((0.0f32 - num10) * 0.5f32) + ((1.0f32 - t) * num10));
+        let mut num11: f32 = (((-num10) * 0.5f32) + ((1.0f32 - t) * num10));
         num11 = (num11 + 0.31415927f32);
         let mut vector: Vector2 = Vector2::op_addition(
             Vector2::op_addition(player::entity_get_center(g, this), Vector2::new_f32_f32(((this.direction.get() as f32) * num8), 0.0f32)),
@@ -21390,7 +21390,7 @@ pub fn item_check_apply_use_style<'a>(
         this.item_location.set(vector);
         let mut num12: f32 = (num11 - 1.5707964f32);
         if (this.direction.get() == (-1i32)) {
-            num12 = (0.0f32 - num12);
+            num12 = (-num12);
         }
         player::set_composite_arm_front(g, this, true, 0i32, num12);
         this.item_location.set(player::get_front_hand_position(g, this, 0i32, num12));
@@ -21405,7 +21405,7 @@ pub fn item_check_apply_use_style<'a>(
             v_.set(t_);
         }
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            this.item_rotation.set((-this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -21457,7 +21457,7 @@ pub fn item_check_apply_use_style<'a>(
             }
         }
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            this.item_rotation.set((-this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -21513,7 +21513,7 @@ pub fn item_check_apply_use_style<'a>(
             ),
         ));
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            this.item_rotation.set((-this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -21570,7 +21570,7 @@ pub fn item_check_apply_use_style<'a>(
             ),
         ));
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            this.item_rotation.set((-this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -21642,7 +21642,7 @@ pub fn item_check_apply_use_style<'a>(
             }
         }
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            this.item_rotation.set((-this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -21684,7 +21684,7 @@ pub fn item_check_apply_use_style<'a>(
             v_.set(t_);
         }
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
+            this.item_rotation.set((-this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -21882,18 +21882,17 @@ pub fn item_check_apply_use_style<'a>(
             player::set_composite_arm_front(g, this, true, stretch2, rotation2);
             player::set_composite_arm_back(g, this, true, stretch3, rotation3);
         } else if (this.item_animation.get() > s_item.use_animation.get()) {
-            let mut num28: f32 = (0.0f32
-                - utils::get_lerp_value_f32_f32_f32_bool(
-                    g,
-                    (this.item_animation_max.get() as f32),
-                    ((this.item_animation_max.get() * 5i32) as f32),
-                    (this.item_animation.get() as f32),
-                    true,
-                ));
+            let mut num28: f32 = (-utils::get_lerp_value_f32_f32_f32_bool(
+                g,
+                (this.item_animation_max.get() as f32),
+                ((this.item_animation_max.get() * 5i32) as f32),
+                (this.item_animation.get() as f32),
+                true,
+            ));
             let mut stretch4: i32 = 0i32;
             let mut stretch5: i32 = 3i32;
             let mut num29: f32 = (-0.31415927f32);
-            num29 = (num29 * (0.0f32 - num28));
+            num29 = (num29 * (-num28));
             this.item_rotation
                 .set((((1.5707964f32 * ((-this.direction.get()) as f32)) + 3.1415927f32) + ((3.1415927f32 * num28) * ((-this.direction.get()) as f32))));
             let mut num30: f32 = ((-0.62831855f32) * (this.direction.get() as f32));
@@ -22641,7 +22640,7 @@ pub fn item_check_check_fishing_bobber_pull_bobber<'a>(g: &'a Gen, this: &Ref<pl
         unsafe { bobber.ai.r() }.at((0i32) as usize).set(2.0f32);
     } else if (unsafe { bobber.local_ai.r() }.at((1i32) as usize).get() < 0.0f32) {
         let mut point: Point = Point::new(i32_f64((bobber.position.get().x as f64)), i32_f64((bobber.position.get().y as f64)));
-        let mut num: i32 = i32_f64(((0.0f32 - unsafe { bobber.local_ai.r() }.at((1i32) as usize).get()) as f64));
+        let mut num: i32 = i32_f64(((-unsafe { bobber.local_ai.r() }.at((1i32) as usize).get()) as f64));
         if (num == 618i32) {
             point.y = (point.y + 64i32);
         }
@@ -22763,7 +22762,7 @@ pub fn item_check_emit_drink_particles<'a>(g: &'a Gen, this: &Ref<player::Object
         if mouth_position.is_some() {
             let mut vector: Vector2 =
                 Vector2::op_addition(mouth_position.expect("InvalidOperationException"), utils::next_vector2_square(g, g.rand().clone(), (-4.0f32), 4.0f32));
-            let mut spinningpoint: Vector2 = Vector2::new_f32_f32(((this.direction.get() as f32) * 0.1f32), ((0.0f32 - this.grav_dir.get()) * 0.1f32));
+            let mut spinningpoint: Vector2 = Vector2::new_f32_f32(((this.direction.get() as f32) * 0.1f32), ((-this.grav_dir.get()) * 0.1f32));
             dust::new_dust_perfect(
                 g,
                 vector,
@@ -22799,7 +22798,7 @@ pub fn item_check_emit_food_particles<'a>(g: &'a Gen, this: &Ref<player::Object>
         if mouth_position.is_some() {
             let mut vector: Vector2 =
                 Vector2::op_addition(mouth_position.expect("InvalidOperationException"), utils::next_vector2_square(g, g.rand().clone(), (-4.0f32), 4.0f32));
-            let mut spinningpoint: Vector2 = Vector2::new_f32_f32((this.direction.get() as f32), ((0.0f32 - this.grav_dir.get()) * 0.8f32));
+            let mut spinningpoint: Vector2 = Vector2::new_f32_f32((this.direction.get() as f32), ((-this.grav_dir.get()) * 0.8f32));
             dust::new_dust_perfect(
                 g,
                 vector,
@@ -24855,7 +24854,7 @@ pub fn item_check_get_melee_hitbox_particles<'a>(g: &'a Gen, this: &Ref<player::
                     .get();
                 obj.no_gravity.set(true);
                 obj.position.set(vector3);
-                obj.velocity.set(Vector2::new_f32_f32(0.0f32, ((0.0f32 - this.grav_dir.get()) * 2.0f32)));
+                obj.velocity.set(Vector2::new_f32_f32(0.0f32, ((-this.grav_dir.get()) * 2.0f32)));
                 obj.scale.set(1.2f32);
                 obj.alpha.set(200i32);
                 num2 = (num2 + 0.2f32);
@@ -27304,7 +27303,7 @@ pub fn item_check_shoot<'a>(
                             (((result.x * 16i32) + 8i32) as f32),
                             ((((result.y * 16i32) + 8i32) - 16i32) as f32),
                             0.0f32,
-                            (0.0f32 - num54),
+                            (-num54),
                             proj_to_shoot,
                             damage_v2,
                             knock_back,
@@ -27609,7 +27608,7 @@ pub fn item_check_shoot<'a>(
             vector35 = Vector2::op_multiply_vector2_f32(vector35, (-1.0f32));
         }
         if (math::abs_f32(vector35.y) < 0.5f32) {
-            vector35.y = (((0.0f32 - utils::next_float_unified_random(g, g.rand().clone())) * 0.5f32) - 0.5f32);
+            vector35.y = (((-utils::next_float_unified_random(g, g.rand().clone())) * 0.5f32) - 0.5f32);
         }
         vector35 = Vector2::op_multiply_vector2_f32(vector35, (vector34.length() * 2.0f32));
         projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
@@ -29373,7 +29372,7 @@ pub fn item_check_shoot<'a>(
                                 utils::rotated_by_vector2_f64_vector2(
                                     g,
                                     utils::safe_normalize_vector2_vector2(g, vector60, Vector2::zero()),
-                                    (((0.0f32 - num182) * ((utils::next_float_unified_random(g, g.rand().clone()) * 0.5f32) + 0.5f32)) as f64),
+                                    (((-num182) * ((utils::next_float_unified_random(g, g.rand().clone()) * 0.5f32) + 0.5f32)) as f64),
                                     Default::default(),
                                 ),
                                 utils::next_float_direction(g, g.rand().clone()),
@@ -29743,7 +29742,7 @@ pub fn item_check_shoot<'a>(
             utils::rotated_by_vector2_f64_vector2(
                 g,
                 utils::safe_normalize_vector2_vector2(g, v6, Vector2::unit_y()),
-                (((0.0f32 - num190) - num186) as f64),
+                (((-num190) - num186) as f64),
                 Default::default(),
             ),
             num187,
@@ -30346,7 +30345,7 @@ pub fn item_check_shoot<'a>(
                         let mut vector72: Vector2 = utils::rotated_by_vector2_f64_vector2(
                             g,
                             Vector2::new_f32_f32(num4, num5),
-                            ((num213 * (((0.0f32 - num212) * 0.5f32) + (num215 as f32))) as f64),
+                            ((num213 * (((-num212) * 0.5f32) + (num215 as f32))) as f64),
                             Default::default(),
                         );
                         projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
@@ -30635,8 +30634,8 @@ pub fn item_check_shoot<'a>(
                         projectile_source_item_with_potential_ammo.clone(),
                         point_position.x,
                         point_position.y,
-                        (0.0f32 - num4),
-                        (0.0f32 - num5),
+                        (-num4),
+                        (-num5),
                         item.shoot.get(),
                         player::get_weapon_damage(g, this, item.clone()),
                         player::get_weapon_knockback(g, this, item.clone(), item.knock_back.get()),
@@ -31518,7 +31517,7 @@ pub fn item_check_use_mining_tools_actually_use_mining_tool<'a>(
                     g,
                     this,
                     player_death_reason::by_other(g, 3i32),
-                    main::damage_var(g, 6.0f32, (0.0f32 - this.luck.get())),
+                    main::damage_var(g, 6.0f32, (-this.luck.get())),
                     0i32,
                     false,
                     false,
@@ -32828,7 +32827,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             } else {
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -32933,7 +32932,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 }
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -32988,7 +32987,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -33002,7 +33001,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -33017,7 +33016,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -33090,7 +33089,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_at(g, &g.sound_id.item16.get(), this.position.get(), 0.0f32, 1.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -33106,7 +33105,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             102i32,
                             32i32,
                             188i32,
-                            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+                            ((-this.velocity.get().x) * 0.5f32),
                             (this.velocity.get().y * 0.5f32),
                             100i32,
                             Default::default(),
@@ -33138,7 +33137,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         ((this.position.get().x + ((this.width.get() / 2i32) as f32)) - 16.0f32),
                         ((this.position.get().y + (num9 as f32)) - 16.0f32),
                     ),
-                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
+                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
                     g.rand().next_i32_i32(435i32, 438i32),
                     1.0f32,
                 );
@@ -33162,7 +33161,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     g,
                     gore::new_gore,
                     Vector2::new_f32_f32((this.position.get().x - 36.0f32), ((this.position.get().y + (num9 as f32)) - 16.0f32)),
-                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
+                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
                     g.rand().next_i32_i32(435i32, 438i32),
                     1.0f32,
                 );
@@ -33186,7 +33185,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     g,
                     gore::new_gore,
                     Vector2::new_f32_f32(((this.position.get().x + (this.width.get() as f32)) + 4.0f32), ((this.position.get().y + (num9 as f32)) - 16.0f32)),
-                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
+                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
                     g.rand().next_i32_i32(435i32, 438i32),
                     1.0f32,
                 );
@@ -33214,7 +33213,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -33274,7 +33273,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -33334,7 +33333,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -33395,7 +33394,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -33411,7 +33410,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             102i32,
                             32i32,
                             4i32,
-                            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+                            ((-this.velocity.get().x) * 0.5f32),
                             (this.velocity.get().y * 0.5f32),
                             100i32,
                             Color::new_i32_i32_i32_i32(250i32, 230i32, 230i32, 150i32),
@@ -33441,7 +33440,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             102i32,
                             32i32,
                             6i32,
-                            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+                            ((-this.velocity.get().x) * 0.5f32),
                             (this.velocity.get().y * 0.5f32),
                             20i32,
                             Default::default(),
@@ -33481,7 +33480,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             g,
                             gore::new_gore,
                             vector8,
-                            Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
+                            Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
                             g.rand().next_i32_i32(61i32, 63i32),
                             1.0f32,
                         );
@@ -33522,7 +33521,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -33538,7 +33537,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             102i32,
                             32i32,
                             16i32,
-                            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+                            ((-this.velocity.get().x) * 0.5f32),
                             (this.velocity.get().y * 0.5f32),
                             100i32,
                             Default::default(),
@@ -33570,7 +33569,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         ((this.position.get().x + ((this.width.get() / 2i32) as f32)) - 16.0f32),
                         ((this.position.get().y + (num25 as f32)) - 16.0f32),
                     ),
-                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
+                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
                     g.rand().next_i32_i32(11i32, 14i32),
                     1.0f32,
                 );
@@ -33594,7 +33593,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     g,
                     gore::new_gore,
                     Vector2::new_f32_f32((this.position.get().x - 36.0f32), ((this.position.get().y + (num25 as f32)) - 16.0f32)),
-                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
+                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
                     g.rand().next_i32_i32(11i32, 14i32),
                     1.0f32,
                 );
@@ -33618,7 +33617,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     g,
                     gore::new_gore,
                     Vector2::new_f32_f32(((this.position.get().x + (this.width.get() as f32)) + 4.0f32), ((this.position.get().y + (num25 as f32)) - 16.0f32)),
-                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
+                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
                     g.rand().next_i32_i32(11i32, 14i32),
                     1.0f32,
                 );
@@ -34998,7 +34997,7 @@ pub fn mow_the_lawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         0i32,
         31i32,
         0.0f32,
-        ((0.0f32 - this.grav_dir.get()) * 0.25f32),
+        ((-this.grav_dir.get()) * 0.25f32),
         127i32,
         Default::default(),
         1.0f32,
@@ -38145,7 +38144,7 @@ pub fn pet_animal<'a>(g: &'a Gen, this: &Ref<player::Object>, mut info: player_p
         mount::try_dismount(g, &this.mount.get(), this.clone());
     }
     player::entity_set_bottom(g, this, vector);
-    let mut num: i32 = math::sign_f32((0.0f32 - info.offset_from_pet.x));
+    let mut num: i32 = math::sign_f32((-info.offset_from_pet.x));
     if (num == 0i32) {
         num = this.direction.get();
     }
@@ -41151,7 +41150,7 @@ pub fn play_hurt_sound<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         return;
     }
     let mut num: f32 = 0.7f32;
-    let mut pitch_offset: f32 = utils::remap_f32_f32_f32_f32_f32_bool(g, this.voice_pitch_offset.get(), (-1.0f32), 1.0f32, (0.0f32 - num), num, true);
+    let mut pitch_offset: f32 = utils::remap_f32_f32_f32_f32_f32_bool(g, this.voice_pitch_offset.get(), (-1.0f32), 1.0f32, (-num), num, true);
     match this.voice_variant.get() {
         1i32 => {
             crate::effects::sound_of_at(g, 1i32, vector, 1i32, pitch_offset);
@@ -43067,7 +43066,7 @@ pub fn pull_item_common<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_
             }
         }
     } else {
-        if (item_to_pick_up.velocity.get().x > ((0.0f32 - g.player.item_grab_speed_max.get()) + this.velocity.get().x)) {
+        if (item_to_pick_up.velocity.get().x > ((-g.player.item_grab_speed_max.get()) + this.velocity.get().x)) {
             {
                 let v_ = &item_to_pick_up.velocity;
                 let n_ = (v_.get().x - g.player.item_grab_speed.get());
@@ -43108,7 +43107,7 @@ pub fn pull_item_common<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_
             }
         }
     } else {
-        if (item_to_pick_up.velocity.get().y > (0.0f32 - g.player.item_grab_speed_max.get())) {
+        if (item_to_pick_up.velocity.get().y > (-g.player.item_grab_speed_max.get())) {
             {
                 let v_ = &item_to_pick_up.velocity;
                 let n_ = (v_.get().y - g.player.item_grab_speed.get());
@@ -45504,7 +45503,7 @@ pub fn rotated_relative_point<'a>(
     mut add_gfx_off_y: bool,
     mut push_from_origin_hack: i32,
 ) -> Vector2 {
-    let mut num: f32 = (if reverse_rotation { (0.0f32 - this.full_rotation.get()) } else { this.full_rotation.get() });
+    let mut num: f32 = (if reverse_rotation { (-this.full_rotation.get()) } else { this.full_rotation.get() });
     if this.sleeping.get().is_sleeping {
         num = 0.0f32;
     }
@@ -46175,7 +46174,7 @@ pub fn set_armor_effect_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
 #[inline]
 pub fn set_composite_arm_back<'a>(g: &'a Gen, this: &Ref<player::Object>, mut enabled: bool, mut stretch: i32, mut rotation: f32) {
     if (this.grav_dir.get() == (-1.0f32)) {
-        rotation = (0.0f32 - rotation);
+        rotation = (-rotation);
     }
     this.composite_back_arm.set(player_composite_arm_data::new(g, enabled, stretch, rotation));
 }
@@ -46184,7 +46183,7 @@ pub fn set_composite_arm_back<'a>(g: &'a Gen, this: &Ref<player::Object>, mut en
 #[inline]
 pub fn set_composite_arm_front<'a>(g: &'a Gen, this: &Ref<player::Object>, mut enabled: bool, mut stretch: i32, mut rotation: f32) {
     if (this.grav_dir.get() == (-1.0f32)) {
-        rotation = (0.0f32 - rotation);
+        rotation = (-rotation);
     }
     this.composite_front_arm.set(player_composite_arm_data::new(g, enabled, stretch, rotation));
 }
@@ -47899,7 +47898,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             186i32,
-            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+            ((-this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             50i32,
             Default::default(),
@@ -47918,7 +47917,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             186i32,
-            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+            ((-this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             50i32,
             Default::default(),
@@ -47941,7 +47940,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     (this.width.get() + 8i32),
                     this.height.get(),
                     253i32,
-                    ((0.0f32 - this.velocity.get().x) * 0.5f32),
+                    ((-this.velocity.get().x) * 0.5f32),
                     (this.velocity.get().y * 0.5f32),
                     100i32,
                     Default::default(),
@@ -47984,7 +47983,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             32i32,
-            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+            ((-this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             0i32,
             Default::default(),
@@ -48074,7 +48073,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     (this.width.get() + 8i32),
                     4i32,
                     type_,
-                    ((0.0f32 - this.velocity.get().x) * 0.5f32),
+                    ((-this.velocity.get().x) * 0.5f32),
                     (this.velocity.get().y * 0.5f32),
                     alpha,
                     Default::default(),
@@ -48105,7 +48104,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             6i32,
-            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+            ((-this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             50i32,
             Default::default(),
@@ -48138,7 +48137,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             16i32,
-            ((0.0f32 - this.velocity.get().x) * 0.5f32),
+            ((-this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             50i32,
             Default::default(),
@@ -52474,7 +52473,7 @@ pub fn try_bouncing_blocks<'a>(g: &'a Gen, this: &Ref<player::Object>, mut falli
             vector.y = (vector.y * (-1.0f32));
         }
         vector.y = ((vector.y * 0.5f32) + (-0.5f32));
-        let mut num4: f32 = (0.0f32 - vector.y);
+        let mut num4: f32 = (-vector.y);
         if (num4 < 0.0f32) {
             num4 = 0.0f32;
         }
@@ -55360,7 +55359,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     } else if this.shroomite_stealth.get() {
         let mut num24: f32 = 0.1f32;
         num24 = (this.max_run_speed.get() - 0.1f32);
-        if (((((this.velocity.get().x > (0.0f32 - num24)) && (this.velocity.get().x < num24)) && (this.velocity.get().y > (0.0f32 - num24)))
+        if (((((this.velocity.get().x > (-num24)) && (this.velocity.get().x < num24)) && (this.velocity.get().y > (-num24)))
             && (this.velocity.get().y < num24))
             && !mount::get_active2(g, &this.mount.get()))
         {
@@ -55897,7 +55896,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
             this.jump.set(g.player.jump_height.get());
             {
                 let v_ = &this.velocity;
-                let w_ = (0.0f32 - g.player.jump_speed.get());
+                let w_ = (-g.player.jump_speed.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -56262,10 +56261,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().x < (0.0f32 - this.max_run_speed.get())) {
+            if (this.velocity.get().x < (-this.max_run_speed.get())) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (0.0f32 - this.max_run_speed.get());
+                    let w_ = (-this.max_run_speed.get());
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -56428,7 +56427,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         {
             {
                 let v_ = &this.velocity;
-                let w_ = (0.0f32 - ((mount::get_acceleration(g, &this.mount.get()) + this.gravity.get()) + 0.001f32));
+                let w_ = (-((mount::get_acceleration(g, &this.mount.get()) + this.gravity.get()) + 0.001f32));
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -56457,7 +56456,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         if ((this.wings_logic.get() > 0i32) || mount::get_active2(g, &this.mount.get())) {
             this.sand_storm.set(false);
         }
-        if ((((this.grav_dir.get() == 1.0f32) && (this.velocity.get().y > (0.0f32 - g.player.jump_speed.get())))
+        if ((((this.grav_dir.get() == 1.0f32) && (this.velocity.get().y > (-g.player.jump_speed.get())))
             || ((this.grav_dir.get() == (-1.0f32)) && (this.velocity.get().y < g.player.jump_speed.get())))
             && (this.velocity.get().y != 0.0f32))
         {
@@ -56630,7 +56629,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                             t_.y = n_;
                             v_.set(t_);
                         }
-                    } else if ((this.velocity.get().y as f64) > (((0.0f32 - g.player.jump_speed.get()) as f64) * 0.5f64)) {
+                    } else if ((this.velocity.get().y as f64) > (((-g.player.jump_speed.get()) as f64) * 0.5f64)) {
                         {
                             let v_ = &this.velocity;
                             let n_ = (v_.get().y - 0.1f32);
@@ -56639,10 +56638,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                             v_.set(t_);
                         }
                     }
-                    if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * 1.5f32)) {
+                    if (this.velocity.get().y < ((-g.player.jump_speed.get()) * 1.5f32)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((0.0f32 - g.player.jump_speed.get()) * 1.5f32);
+                            let w_ = ((-g.player.jump_speed.get()) * 1.5f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -56720,7 +56719,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                                     t_.y = n_;
                                     v_.set(t_);
                                 }
-                            } else if (this.velocity.get().y > ((0.0f32 - num45) * 1.5f32)) {
+                            } else if (this.velocity.get().y > ((-num45) * 1.5f32)) {
                                 {
                                     let v_ = &this.velocity;
                                     let n_ = (v_.get().y - num44);
@@ -56729,10 +56728,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                                     v_.set(t_);
                                 }
                             }
-                            if (this.velocity.get().y < ((0.0f32 - num45) * 1.5f32)) {
+                            if (this.velocity.get().y < ((-num45) * 1.5f32)) {
                                 {
                                     let v_ = &this.velocity;
-                                    let w_ = ((0.0f32 - num45) * 1.5f32);
+                                    let w_ = ((-num45) * 1.5f32);
                                     let mut t_ = v_.get();
                                     t_.y = w_;
                                     v_.set(t_);
@@ -56757,10 +56756,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                                     v_.set(t_);
                                 }
                             }
-                        } else if ((this.velocity.get().y < ((0.0f32 - this.max_fall_speed.get()) / 3.0f32)) && !player::get_trying_to_hover_up(g, this)) {
+                        } else if ((this.velocity.get().y < ((-this.max_fall_speed.get()) / 3.0f32)) && !player::get_trying_to_hover_up(g, this)) {
                             {
                                 let v_ = &this.velocity;
-                                let w_ = ((0.0f32 - this.max_fall_speed.get()) / 3.0f32);
+                                let w_ = ((-this.max_fall_speed.get()) / 3.0f32);
                                 let mut t_ = v_.get();
                                 t_.y = w_;
                                 v_.set(t_);
@@ -57263,10 +57262,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                                 v_.set(t_);
                             }
                         }
-                    } else if ((this.velocity.get().y < ((0.0f32 - this.max_fall_speed.get()) / 3.0f32)) && !player::get_trying_to_hover_up(g, this)) {
+                    } else if ((this.velocity.get().y < ((-this.max_fall_speed.get()) / 3.0f32)) && !player::get_trying_to_hover_up(g, this)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((0.0f32 - this.max_fall_speed.get()) / 3.0f32);
+                            let w_ = ((-this.max_fall_speed.get()) / 3.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -57315,32 +57314,31 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                         }
                     }
                 } else {
-                    if (this.velocity.get().y < (0.0f32 - this.max_fall_speed.get())) {
+                    if (this.velocity.get().y < (-this.max_fall_speed.get())) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = (0.0f32 - this.max_fall_speed.get());
+                            let w_ = (-this.max_fall_speed.get());
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
                         }
                     }
-                    if ((this.slow_fall.get() && (this.velocity.get().y < ((0.0f32 - this.max_fall_speed.get()) / 3.0f32)))
+                    if ((this.slow_fall.get() && (this.velocity.get().y < ((-this.max_fall_speed.get()) / 3.0f32)))
                         && !player::get_trying_to_hover_down(g, this))
                     {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((0.0f32 - this.max_fall_speed.get()) / 3.0f32);
+                            let w_ = ((-this.max_fall_speed.get()) / 3.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
                         }
                     }
-                    if ((this.slow_fall.get() && (this.velocity.get().y < ((0.0f32 - this.max_fall_speed.get()) / 5.0f32)))
-                        && player::get_trying_to_hover_up(g, this))
+                    if ((this.slow_fall.get() && (this.velocity.get().y < ((-this.max_fall_speed.get()) / 5.0f32))) && player::get_trying_to_hover_up(g, this))
                     {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((0.0f32 - this.max_fall_speed.get()) / 10.0f32);
+                            let w_ = ((-this.max_fall_speed.get()) / 10.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -58462,7 +58460,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if (this.velocity.get().y > this.gravity.get()) {
         falling = true;
     }
-    if (this.velocity.get().y < (0.0f32 - this.gravity.get())) {
+    if (this.velocity.get().y < (-this.gravity.get())) {
         falling = true;
     }
     let mut vector4: Vector2 = this.velocity.get();
@@ -59136,8 +59134,8 @@ pub fn update_armor_sets_always_beetle<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut num: f32 = (math::sqrt((((x * x) + (y * y)) as f64)) as f32);
             if (num > 100.0f32) {
                 num = (20.0f32 / num);
-                x = (x * (0.0f32 - num));
-                y = (y * (0.0f32 - num));
+                x = (x * (-num));
+                y = (y * (-num));
                 let mut num2: i32 = 10i32;
                 {
                     let v_ = &unsafe { this.beetle_vel.r() }.at((j) as usize);
@@ -59155,8 +59153,8 @@ pub fn update_armor_sets_always_beetle<'a>(g: &'a Gen, this: &Ref<player::Object
                 }
             } else if (num > 30.0f32) {
                 num = (10.0f32 / num);
-                x = (x * (0.0f32 - num));
-                y = (y * (0.0f32 - num));
+                x = (x * (-num));
+                y = (y * (-num));
                 let mut num3: i32 = 20i32;
                 {
                     let v_ = &unsafe { this.beetle_vel.r() }.at((j) as usize);
@@ -63736,11 +63734,8 @@ pub fn update_npc_collision<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     {
                         num2 = 1i32;
                     }
-                    let mut num3: i32 = main::damage_var(
-                        g,
-                        ((unsafe { g.main.npc.r() }.at((i) as usize).get().damage.get() as f32) * damage_multiplier),
-                        (0.0f32 - this.luck.get()),
-                    );
+                    let mut num3: i32 =
+                        main::damage_var(g, ((unsafe { g.main.npc.r() }.at((i) as usize).get().damage.get() as f32) * damage_multiplier), (-this.luck.get()));
                     let mut effect: item_id_banner_effect::Struct = Default::default();
                     if player::get_banner_buff_effect_npc_ref_banner_effect(g, this, unsafe { g.main.npc.r() }.at((i) as usize).get(), &mut effect) {
                         num3 = i32_f64(
@@ -63929,7 +63924,7 @@ pub fn update_petting_animal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         player::stop_petting_animal(g, this);
         return;
     }
-    let mut num: i32 = math::sign_f32((0.0f32 - this.petting.get().offset_from_pet.x));
+    let mut num: i32 = math::sign_f32((-this.petting.get().offset_from_pet.x));
     if this.petting.get().mount {
         num = this.direction.get();
     }
@@ -65224,7 +65219,7 @@ pub fn wall_climb_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         } else if (this.grav_dir.get() == (-1.0f32)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (((0.0f32 - num3) + 1e-05f32) * this.grav_dir.get());
+                let w_ = (((-num3) + 1e-05f32) * this.grav_dir.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -65232,7 +65227,7 @@ pub fn wall_climb_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         } else {
             {
                 let v_ = &this.velocity;
-                let w_ = (((0.0f32 - num3) + 1e-05f32) * this.grav_dir.get());
+                let w_ = (((-num3) + 1e-05f32) * this.grav_dir.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -65435,7 +65430,7 @@ pub fn wallslide_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         } else if (this.grav_dir.get() == (-1.0f32)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (((0.0f32 - num3) + 1e-05f32) * this.grav_dir.get());
+                let w_ = (((-num3) + 1e-05f32) * this.grav_dir.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -65443,7 +65438,7 @@ pub fn wallslide_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         } else {
             {
                 let v_ = &this.velocity;
-                let w_ = (((0.0f32 - num3) + 1e-05f32) * this.grav_dir.get());
+                let w_ = (((-num3) + 1e-05f32) * this.grav_dir.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -67161,7 +67156,7 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     t_.y -= 1.0;
                     v_.set(t_);
                 }
-            } else if (this.velocity.get().y > (0.0f32 - g.player.jump_speed.get())) {
+            } else if (this.velocity.get().y > (-g.player.jump_speed.get())) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().y - 0.2f32);
@@ -67170,10 +67165,10 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * 3.0f32)) {
+            if (this.velocity.get().y < ((-g.player.jump_speed.get()) * 3.0f32)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * 3.0f32);
+                    let w_ = ((-g.player.jump_speed.get()) * 3.0f32);
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -67260,7 +67255,7 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             t_.y -= 1.0;
                             v_.set(t_);
                         }
-                    } else if (this.velocity.get().y > (0.0f32 - g.player.jump_speed.get())) {
+                    } else if (this.velocity.get().y > (-g.player.jump_speed.get())) {
                         {
                             let v_ = &this.velocity;
                             let n_ = (v_.get().y - 0.2f32);
@@ -67269,10 +67264,10 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             v_.set(t_);
                         }
                     }
-                    if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * 3.0f32)) {
+                    if (this.velocity.get().y < ((-g.player.jump_speed.get()) * 3.0f32)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((0.0f32 - g.player.jump_speed.get()) * 3.0f32);
+                            let w_ = ((-g.player.jump_speed.get()) * 3.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -67337,7 +67332,7 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             t_.y -= 1.0;
                             v_.set(t_);
                         }
-                    } else if (this.velocity.get().y > (0.0f32 - g.player.jump_speed.get())) {
+                    } else if (this.velocity.get().y > (-g.player.jump_speed.get())) {
                         {
                             let v_ = &this.velocity;
                             let n_ = (v_.get().y - 0.2f32);
@@ -67346,10 +67341,10 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             v_.set(t_);
                         }
                     }
-                    if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * 3.0f32)) {
+                    if (this.velocity.get().y < ((-g.player.jump_speed.get()) * 3.0f32)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((0.0f32 - g.player.jump_speed.get()) * 3.0f32);
+                            let w_ = ((-g.player.jump_speed.get()) * 3.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -67423,7 +67418,7 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     t_.y = n_;
                     v_.set(t_);
                 }
-            } else if (this.velocity.get().y > ((0.0f32 - g.player.jump_speed.get()) * num4)) {
+            } else if (this.velocity.get().y > ((-g.player.jump_speed.get()) * num4)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().y - num5);
@@ -67432,10 +67427,10 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * num3)) {
+            if (this.velocity.get().y < ((-g.player.jump_speed.get()) * num3)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * num3);
+                    let w_ = ((-g.player.jump_speed.get()) * num3);
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);

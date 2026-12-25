@@ -1,4 +1,4 @@
-//! Plan 75, 15b-1: makes the calls of a scene the C# host played (csharp/common/PortDiag/StateScene.cs) and compares.
+//! Plan 75, 15b-1: makes the calls of a scene the C# host played (reference/recorder/StateScene.cs) and compares.
 //!   game_calls_check DIR [--all] [--mistake]
 //! `--mistake` takes one wire out of the world first: the check must find it.
 //! After every call the random stream and the tiles around it must be vanilla's, after every group of calls the whole state. A group starts from
@@ -69,7 +69,7 @@ fn call(g: &Game, kind: &str, a: [i32; 4]) {
     }
 }
 
-/// The calls of `STATE_SCENE=living` (csharp/common/PortDiag/StateLife.cs).
+/// The calls of `STATE_SCENE=living` (reference/recorder/StateLife.cs).
 fn life(g: &Game, kind: &str, [a, b, c, d]: [i32; 4]) {
     use trs_game::state::world_gen as w;
     let m = &g.main;

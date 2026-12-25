@@ -30,26 +30,14 @@
 
 # ---------------------------------------------------------------------------
 # What IS tracked: README.md, STEPS.md, LOG.md, .gitignore, plans/, tools/,
-# the Rust sources and csharp/.
+# the Rust sources and reference/.
 #
-# Note on csharp/: our own C# (the oracle and the Rust bridge) deliberately
-# lives OUTSIDE the decompiled trees and is compiled in from there by the
-# build scripts. It used to sit in server/Terraria/PortDiag/, where this
-# ignore list silently made it untrackable -- ~22 KB of our own writing, one
-# `rm -rf server/` from being lost. The call sites inside Main.cs cannot be
-# files; csharp/WIRING.md is the recipe for re-applying them.
+# Note on reference/: our own C# that runs the original game for comparison
+# lives OUTSIDE the decompiled tree (pristine/), so it can be tracked.
 #
 # All of it is our own writing. Decompiled code is cited by method and line,
 # never copied.
 # ---------------------------------------------------------------------------
-
-# plans/12 copy-cost harness. NOT COMMITTED: csharp/server/PortDiag/CopyCost.cs transcribes
-# Collision.SolidCollision's inner loop verbatim (decompiler variable names included) so the
-# benchmark could time the real check. That is copyrighted game code, and the standing rule is
-# cite-and-describe, never copy. The measurement is concluded and recorded in LOG.md ("Step 4 copy
-# cost"); if it is ever re-run, rewrite the harness to call Collision.SolidCollision rather than a
-# transcription -- which also times the game's code instead of our copy of it.
-/csharp/server/PortDiag/CopyCost.cs
 
 # Python bytecode from the audit tooling.
 __pycache__/

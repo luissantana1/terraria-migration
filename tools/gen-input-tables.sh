@@ -18,7 +18,7 @@ SDK_CSC="$(ls "$HOME"/.dotnet/sdk/*/Roslyn/bincore/csc.dll 2>/dev/null | head -1
 [ -n "$SDK_CSC" ] || { echo "csc.dll not found under ~/.dotnet/sdk" >&2; exit 2; }
 
 WORK="$REF_ROOT/work"
-PROBE="$MIG_ROOT/csharp/spike/headless/InputTablesProbe.cs"
+PROBE="$MIG_ROOT/reference/probes/InputTablesProbe.cs"
 OUT="$MIG_ROOT/reports/input-tables"
 [ -f "$PROBE" ] || { echo "missing probe source: $PROBE" >&2; exit 3; }
 [ -f "$WORK/FNA.dll" ] || { echo "missing FNA.dll: $WORK/FNA.dll" >&2; exit 3; }

@@ -5,19 +5,18 @@
 # The native check works in save/, the folder the host saw. The given files are only read. Vanilla's managed code, no world is played.
 set -euo pipefail
 M="$(cd "$(dirname "$0")/.." && pwd)"; OUT="${STATE_DIR:-$HOME/.cache/trs-state}/files"
+. "$M/tools/recorder-slot.sh"
 one() {
   local D="$OUT/$1" SLOT="state-files-$1" R=0; local RT="$M/runtime-slots/$SLOT" SB="$OUT/$1/save"
   [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "bad name $1" >&2; return 2; }
   rm -rf "$D"; mkdir -p "$D/before/Worlds" "$D/before/Players" "$RT"
   cp "$2" "$D/before/Worlds/world.wld"; cp "$3" "$D/before/Players/player.plr"
   cp -r "$D/before" "$SB"
-  rsync -a --delete --exclude TerrariaServer.exe --exclude TerrariaServer.exe.config --exclude libterraria_rs.so "$M/runtime/" "$RT/"
-  cp "$M/rust/target/release/libterraria_rs.so" "$M/build-server/TerrariaServer.exe" "$RT/"
-  sed "s#target=\"[^\"]*libterraria_rs.so\"#target=\"$RT/libterraria_rs.so\"#" "$M/runtime/TerrariaServer.exe.config" > "$RT/TerrariaServer.exe.config"
+  recorder_slot "$RT"
   cd "$RT"
   env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all STATE_DUMP="$D" STATE_DUMP_TICKS=load STATE_DUMP_RULES="$M/tools/worldgen-translate/state.txt" \
     STATE_WORLD="$SB/Worlds/world.wld" STATE_PLAYER="$SB/Players/player.plr" \
-    timeout 170 "$RT/TerrariaServer.bin.x86_64" -savedirectory "$SB" < /dev/null > "$D/host.log" 2>&1 || R=$?
+    timeout 170 "$RT/Recorder.bin.x86_64" -savedirectory "$SB" < /dev/null > "$D/host.log" 2>&1 || R=$?
   grep -a '\[STATE\]' "$D/host.log" | sed "s/^/$1: /" || true
   mv "$SB" "$D/vanilla"; rm -rf "$RT"
   [ "$R" = 0 ] || { echo "$1: the host ended with $R; see $D/host.log" >&2; return 1; }

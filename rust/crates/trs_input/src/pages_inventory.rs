@@ -536,7 +536,7 @@ pub fn new_page_host() -> LinkHost {
     host
 }
 
-/// The base state of the probe's rows (`csharp/spike/headless/ui_link_pages_script.tsv`): every key at its start value.
+/// The base state of the probe's rows (`reference/fixtures/ui_link_pages_script.tsv`): every key at its start value.
 pub fn reset_base(host: &mut LinkHost) {
     host.facts = LinkFacts {
         chest: -1,
@@ -978,7 +978,7 @@ fn run_rows(text: &str, setup: impl FnOnce(&mut LinkHost), texts: bool) -> Resul
 mod tests {
     use super::*;
 
-    const SCRIPT: &str = include_str!("../../../../csharp/spike/headless/ui_link_pages_script.tsv");
+    const SCRIPT: &str = include_str!("../../../../reference/fixtures/ui_link_pages_script.tsv");
 
     /// The four pages registered on a fresh navigator with the given host (the caller's facts at build time).
     fn registered(host: &LinkHost) -> UiLinkNavigator {

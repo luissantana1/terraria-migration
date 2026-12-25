@@ -7028,7 +7028,7 @@ pub fn damage_var<'a>(g: &'a Gen, mut dmg: f32, mut luck: f32) -> i32 {
                 num = num2;
             }
         }
-    } else if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (0.0f32 - luck))) {
+    } else if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (-luck))) {
         let mut num3: f32 = (dmg * (1.0f32 + ((g.rand().next_i32_i32((-15i32), 16i32) as f32) * 0.01f32)));
         if (num3 < num) {
             num = num3;
@@ -17121,8 +17121,8 @@ pub fn update_weather<'a>(g: &'a Gen, this: &Cut, mut current_day_rate_iteration
         if (g.main.wind_speed_target.get() > num6) {
             g.main.wind_speed_target.set(num6);
         }
-        if (g.main.wind_speed_target.get() < (0.0f32 - num6)) {
-            g.main.wind_speed_target.set((0.0f32 - num6));
+        if (g.main.wind_speed_target.get() < (-num6)) {
+            g.main.wind_speed_target.set((-num6));
         }
     }
     if (g.rand().next_i32(60i32) == 0i32) {

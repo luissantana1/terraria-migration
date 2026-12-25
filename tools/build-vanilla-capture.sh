@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Builds the vanilla capture client (plan 72, "10a vanilla-capture compare"): a SCRATCH copy of pristine/ (raw decompile) with the
-# rewriter's `input-raw` mode applied to the copy (vanilla's PlayerInput then reads a scripted keyboard and mouse), compiled with
-# csharp/common/PortDiag/InputRaw.cs and csharp/spike/headless/VanillaCaptureProbe.cs as the entry point. server/ and host/ are not
-# touched. Output: scratch-repro/vanilla-capture/build/Terraria.exe. Needs reports/rewriter-bin (tools/rewriter/build.sh).
+# input reads routed to a script by reference/capture/RouteInput.cs (vanilla's PlayerInput then reads a scripted keyboard and mouse), compiled with
+# reference/capture/InputRaw.cs and VanillaCaptureProbe.cs (the entry point). Output: scratch-repro/vanilla-capture/build/Terraria.exe.
 set -euo pipefail
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH="$HOME/.dotnet:$PATH"
@@ -28,15 +27,14 @@ while IFS= read -r line; do
   echo "-resource:$SRC/$file,$name" >> "$RSP"
 done < <(grep 'EmbeddedResource Include' "$SRC/Terraria.csproj")
 find "$SRC" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' >> "$RSP"
-echo "$MIG_ROOT/csharp/spike/headless/VanillaCaptureOracleStub.cs" >> "$RSP"   # the 3 oracle hooks pristine/ calls
-echo "$MIG_ROOT/csharp/common/PortDiag/InputRaw.cs" >> "$RSP"
-echo "$MIG_ROOT/csharp/common/PortDiag/CensusArena.cs" >> "$RSP"
-echo "$MIG_ROOT/csharp/common/PortDiag/CensusEvents.cs" >> "$RSP"   # the census arena builder (plan 72 round 8)
-echo "$MIG_ROOT/csharp/spike/headless/VanillaCaptureProbe.cs" >> "$RSP"
-# input-raw on the COPY (the rewriter edits the files its rsp names; only $SRC files are rewritten, InputRaw.cs is not a target).
-RW="$MIG_ROOT/reports/rewriter-bin"
-[ -e "$RW/rewriter.exe" ] || bash "$MIG_ROOT/tools/rewriter/build.sh"
-dotnet "$RW/rewriter.exe" --rsp "$RSP" --mode input-raw --apply
+echo "$MIG_ROOT/reference/capture/VanillaCaptureOracleStub.cs" >> "$RSP"   # the 3 oracle hooks pristine/ calls
+echo "$MIG_ROOT/reference/capture/InputRaw.cs" >> "$RSP"
+echo "$MIG_ROOT/reference/capture/CensusArena.cs" >> "$RSP"
+echo "$MIG_ROOT/reference/capture/CensusEvents.cs" >> "$RSP"   # the census arena builder (plan 72 round 8)
+echo "$MIG_ROOT/reference/capture/VanillaCaptureProbe.cs" >> "$RSP"
+# The input reads of the COPY.
+"$MIG_ROOT/tools/roslyn/build.sh" "$MIG_ROOT/reports/route-input/route-input.exe" "$MIG_ROOT/reference/capture/RouteInput.cs"
+dotnet "$MIG_ROOT/reports/route-input/route-input.exe" "$RSP"
 dotnet "$SDK_CSC" @"$RSP" > "$OUT/build.log" 2>&1 || true
 echo "errors: $(grep -cE ': error ' "$OUT/build.log" || true)"
 grep -E ': error ' "$OUT/build.log" | head -10

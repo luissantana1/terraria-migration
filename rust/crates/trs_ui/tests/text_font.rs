@@ -1,5 +1,5 @@
 //! The font check (plan 70, 8b4 slice 1): `trs_assets::Font` against vanilla's `DynamicSpriteFont` (ReLogic) on the fixture
-//! strings of `csharp/spike/headless/ui_text_fixtures.tsv`. The reference `tests/data/text_vanilla_font.txt` is the probe's
+//! strings of `reference/fixtures/ui_text_fixtures.tsv`. The reference `tests/data/text_vanilla_font.txt` is the probe's
 //! `[ui-text]` output (`UiLayoutProbe.cs`, `UI_TEXT_SPEC`) without the culture line, made by two equal vanilla runs.
 //!
 //! The port writes the same lines from the five fonts in the install (`Fonts/*.xnb`): `font` (spacing, line spacing, default
@@ -12,7 +12,7 @@
 
 use trs_assets::{AssetRoot, Font, Placed};
 
-const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_text_fixtures.tsv");
+const SPEC: &str = include_str!("../../../../reference/fixtures/ui_text_fixtures.tsv");
 const VANILLA: &str = include_str!("data/text_vanilla_font.txt");
 
 /// The probe's five fonts, by its label, and their asset paths.

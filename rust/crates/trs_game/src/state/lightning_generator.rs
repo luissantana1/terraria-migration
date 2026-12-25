@@ -203,7 +203,7 @@ pub fn generate_bolt<'a>(
     let mut value: Vector2 = Vector2::op_subtraction(target_pos, start_pos);
     let mut num2: f32 = value.length();
     value = Vector2::op_division_vector2_f32(value, num2);
-    let mut value2: Vector2 = Vector2::new_f32_f32(value.y, (0.0f32 - value.x));
+    let mut value2: Vector2 = Vector2::new_f32_f32(value.y, (-value.x));
     let mut num3: i32 = i32_f64((math::max_f32(((num2 * 2.0f32) / step_size), 1.0f32) as f64));
     let mut num4: i32 = 0i32;
     let mut array2: Arr<Vector2> = (if calc_positions { Arr::<Vector2>::new(num3) } else { Default::default() });
@@ -235,7 +235,7 @@ pub fn generate_bolt<'a>(
                 break 'l1;
             }
             vector2 = Vector2::op_division_vector2_f32(vector2, vector2.length());
-            let mut num7: f32 = (0.0f32 - Vector2::dot_vector2_vector2(vector2, value2));
+            let mut num7: f32 = (-Vector2::dot_vector2_vector2(vector2, value2));
             let mut num8: f32 = math::max_f32(0.01f32, ((math::min_f32(num6, (1.0f32 - num6)) * this.perpendicular_deviation_factor.get()) * 2.0f32));
             let mut num9: f32 = math_helper::clamp((num7 / num8), (-1.0f32), 1.0f32);
             let mut layer: i32 = Default::default();

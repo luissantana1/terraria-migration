@@ -2,7 +2,7 @@
 # Plan 74: the check of the native world generation passes. For every reference world in $WORLDGEN_DIR (default ~/.cache/trs-worldgen, made by
 # tools/worldgen-dump.sh) each native pass runs from vanilla's state before it and must end in vanilla's state after it.
 #   tools/worldgen-check.sh [--pass NAME]...      exit 0: everything same. Four worlds at a time.
-# The worlds probe1 and probe2 test single shared methods instead of passes (15-2, csharp/worldgen/Probe.cs).
+# The worlds probe1 and probe2 test single shared methods instead of passes (15-2, reference/worldgen/Probe.cs).
 # The start is checked too: from data/base.bin and the player's choices alone, then all passes in a row up to the first that is not native.
 # dual1 and dual2 have the secret seed "dual dungeons" (a pass and a dungeon layout of their own).
 # --make first makes the twelve standard worlds (about 11 minutes, 7.7 GB). Needed again when the method list in passes.txt or the dump program changes.

@@ -53687,7 +53687,7 @@ pub fn tree_grow_fx<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut height: i32, mut
                         g,
                         gore::new_gore,
                         Vector2::op_subtraction(Vector2::op_addition(vector, Vector2::new_f32_f32((-16.0f32), ((num * 16i32) as f32))), vector2),
-                        utils::random_vector2(g, g.rand().clone(), (0.0f32 - num2), num2),
+                        utils::random_vector2(g, g.rand().clone(), (-num2), num2),
                         tree_gore,
                         (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
                     )) as usize)
@@ -53706,7 +53706,7 @@ pub fn tree_grow_fx<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut height: i32, mut
                         g,
                         gore::new_gore,
                         Vector2::op_subtraction(Vector2::op_addition(vector, Vector2::new_f32_f32(0.0f32, ((num * 16i32) as f32))), vector2),
-                        utils::random_vector2(g, g.rand().clone(), (0.0f32 - num2), num2),
+                        utils::random_vector2(g, g.rand().clone(), (-num2), num2),
                         tree_gore,
                         (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
                     )) as usize)
@@ -53725,7 +53725,7 @@ pub fn tree_grow_fx<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut height: i32, mut
                         g,
                         gore::new_gore,
                         Vector2::op_subtraction(Vector2::op_addition(vector, Vector2::new_f32_f32(16.0f32, ((num * 16i32) as f32))), vector2),
-                        utils::random_vector2(g, g.rand().clone(), (0.0f32 - num2), num2),
+                        utils::random_vector2(g, g.rand().clone(), (-num2), num2),
                         tree_gore,
                         (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
                     )) as usize)

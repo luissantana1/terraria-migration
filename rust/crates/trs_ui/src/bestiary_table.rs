@@ -1,5 +1,5 @@
 //! Plan 72, 10a.9 item 2 (bestiary entries from vanilla, option a): the bestiary database as the server dumps it at runtime
-//! (`csharp/common/PortDiag/BestiaryDump.cs`, `BESTIARY_DUMP`; `tools/gen-bestiary-entries.sh` writes the table through
+//! (`reference/recorder/BestiaryDump.cs`, `BESTIARY_DUMP`; `tools/gen-bestiary-entries.sh` writes the table through
 //! `tools/gen-bestiary-entries.py`). Vanilla builds the entries at runtime (`BestiaryDatabaseNPCsPopulator`, sorted by the
 //! `ContentSamples` ordering, the filters and the sort steps of `GameContent/Bestiary/`), so the client reads the result, not
 //! a guess.
@@ -45,7 +45,7 @@ pub struct TrackerRow {
     pub chat: bool,
 }
 
-/// A provider's unlock rule as the dump writes it (the `P` records; `csharp/common/PortDiag/BestiaryDump.cs` `Rule`). Net ids are
+/// A provider's unlock rule as the dump writes it (the `P` records; `reference/recorder/BestiaryDump.cs` `Rule`). Net ids are
 /// the NPC types the tracker rows index.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Rule {
@@ -339,7 +339,7 @@ fn parse_rule(s: &str, no: usize) -> Result<Rule, String> {
     }
 }
 
-/// Parses the dump (see `csharp/common/PortDiag/BestiaryDump.cs` for the layout). The counts of the header are checked.
+/// Parses the dump (see `reference/recorder/BestiaryDump.cs` for the layout). The counts of the header are checked.
 pub fn parse(text: &str) -> Result<BestiaryTable, String> {
     let mut lines = text.lines().enumerate().map(|(i, l)| (i + 1, l));
     let (_, header) = lines.next().ok_or("bestiary table is empty")?;

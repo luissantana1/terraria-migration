@@ -23,7 +23,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 /// The per-tick script shared with the vanilla probe.
-const SCRIPT: &str = include_str!("../../../../csharp/spike/headless/probe_e2d_script.txt");
+const SCRIPT: &str = include_str!("../../../../reference/fixtures/probe_e2d_script.txt");
 
 /// The trigger names the script can set, in the order of `ProbeE2d.cs` `TriggerNames`.
 const TRIGGER_NAMES: [&str; 18] = [

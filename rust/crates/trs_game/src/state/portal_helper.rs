@@ -194,7 +194,7 @@ pub fn get_portal_outing_point<'a>(
             (*bonus_y) = 0i32;
             return Vector2::op_addition(
                 portal_position,
-                Vector2::new_f32_f32((if (num == 2i32) { (0.0f32 - object_size.x) } else { 0.0f32 }), ((0.0f32 - object_size.y) / 2.0f32)),
+                Vector2::new_f32_f32((if (num == 2i32) { (-object_size.x) } else { 0.0f32 }), ((-object_size.y) / 2.0f32)),
             );
         }
         0i32 | 4i32 => {
@@ -202,21 +202,18 @@ pub fn get_portal_outing_point<'a>(
             (*bonus_y) = (if (num == 0i32) { 1i32 } else { (-1i32) });
             return Vector2::op_addition(
                 portal_position,
-                Vector2::new_f32_f32(((0.0f32 - object_size.x) / 2.0f32), (if (num == 0i32) { 0.0f32 } else { (0.0f32 - object_size.y) })),
+                Vector2::new_f32_f32(((-object_size.x) / 2.0f32), (if (num == 0i32) { 0.0f32 } else { (-object_size.y) })),
             );
         }
         (-3i32) | 3i32 => {
             (*bonus_x) = (if (num == (-3i32)) { 1i32 } else { (-1i32) });
             (*bonus_y) = (-1i32);
-            return Vector2::op_addition(
-                portal_position,
-                Vector2::new_f32_f32((if (num == (-3i32)) { 0.0f32 } else { (0.0f32 - object_size.x) }), (0.0f32 - object_size.y)),
-            );
+            return Vector2::op_addition(portal_position, Vector2::new_f32_f32((if (num == (-3i32)) { 0.0f32 } else { (-object_size.x) }), (-object_size.y)));
         }
         (-1i32) | 1i32 => {
             (*bonus_x) = (if (num == (-1i32)) { 1i32 } else { (-1i32) });
             (*bonus_y) = 1i32;
-            return Vector2::op_addition(portal_position, Vector2::new_f32_f32((if (num == (-1i32)) { 0.0f32 } else { (0.0f32 - object_size.x) }), 0.0f32));
+            return Vector2::op_addition(portal_position, Vector2::new_f32_f32((if (num == (-1i32)) { 0.0f32 } else { (-object_size.x) }), 0.0f32));
         }
         _ => {
             (*bonus_x) = 0i32;
@@ -767,7 +764,7 @@ pub fn try_placing_portal<'a>(g: &'a Gen, mut the_bolt: Ref<projectile::Object>,
                     g,
                     position,
                     i32_f64((unsafe { g.portal_helper.edges.r() }.at((i) as usize).get().y as f64)),
-                    i32_f64(((0.0f32 - unsafe { g.portal_helper.edges.r() }.at((i) as usize).get().x) as f64)),
+                    i32_f64(((-unsafe { g.portal_helper.edges.r() }.at((i) as usize).get().x) as f64)),
                     &mut best_position,
                 ))
             {

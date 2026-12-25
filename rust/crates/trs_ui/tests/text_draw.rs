@@ -1,4 +1,4 @@
-//! The text draw check (plan 70, 8b4 slice 4): the cases of `csharp/spike/headless/ui_text_draw_fixtures.tsv` (the file the vanilla
+//! The text draw check (plan 70, 8b4 slice 4): the cases of `reference/fixtures/ui_text_draw_fixtures.tsv` (the file the vanilla
 //! probe reads, `UiLayoutProbe.cs`, `UI_TEXT_DRAW_SPEC`) drawn with the port's `textdraw` functions into a `UiBatch`, and the batch's
 //! calls compared line for line with the vanilla record (`tests/data/text_draw_vanilla_draws.txt`, made by `tools/ui-widget-check.py
 //! draws` from two equal vanilla runs with DRAW_RECORD_GLYPHS=1): per call the text row (font, text, position, colour, rotation,
@@ -17,7 +17,7 @@ use trs_ui::chat::{parse_message, WHITE};
 use trs_ui::draw::Assets;
 use trs_ui::textdraw::{self, FontId, TextFonts, TextInput};
 
-const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_text_draw_fixtures.tsv");
+const SPEC: &str = include_str!("../../../../reference/fixtures/ui_text_draw_fixtures.tsv");
 const TEXTURES: &str = include_str!("data/text_draw_textures.txt");
 const VANILLA_DRAWS: &str = include_str!("data/text_draw_vanilla_draws.txt");
 const VANILLA_RET: &str = include_str!("data/text_draw_vanilla_ret.txt");

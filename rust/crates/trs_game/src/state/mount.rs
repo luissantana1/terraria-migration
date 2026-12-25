@@ -1238,7 +1238,7 @@ pub fn emit_golf_cart_wheel_dust<'a>(g: &'a Gen, mut mounted_player: Ref<player:
         if (num > 1i32) {
             num = 1i32;
         }
-        let mut vector: Vector2 = Vector2::new_f32_f32(((-mounted_player.direction.get()) as f32), ((0.0f32 - mounted_player.grav_dir.get()) * 1.0f32));
+        let mut vector: Vector2 = Vector2::new_f32_f32(((-mounted_player.direction.get()) as f32), ((-mounted_player.grav_dir.get()) * 1.0f32));
         {
             let mut i: i32 = 0i32;
             while (i < num) {
@@ -1654,7 +1654,7 @@ pub fn get_witch_broom_trinket_rotation<'a>(g: &'a Gen, this: &Ref<mount::Object
     num2 = (((((math::sin((((((player.misc_counter.get() as f32) / 300.0f32) * 6.2831855f32) * 3.0f32) as f64)) as f32) * 0.7853982f32)
         * math::abs_f32(main::get_wind_for_visuals(g)))
         * 0.5f32)
-        + ((0.7853982f32 * (0.0f32 - main::get_wind_for_visuals(g))) * 0.5f32));
+        + ((0.7853982f32 * (-main::get_wind_for_visuals(g))) * 0.5f32));
     num2 = (num2 * num3);
     return (((((num * (math::sin((((((player.misc_counter.get() as f32) / 150.0f32) * 6.2831855f32) * 3.0f32) as f64)) as f32)) * 0.7853982f32) * 0.5f32)
         + ((num * 0.7853982f32) * 0.5f32))
@@ -1730,7 +1730,7 @@ pub fn hover<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<
                 num4 = (num4 / 3.0f32);
             }
             if ((this.type_.get() == 56i32) || (this.type_.get() == 61i32)) {
-                num4 = (0.0f32 - this.data.get().dash_speed.get());
+                num4 = (-this.data.get().dash_speed.get());
             }
             num6 = (num6 - (this.data.get().acceleration.get() * num));
         } else if mounted_player.control_down.get() {
@@ -1860,7 +1860,7 @@ pub fn hover<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<
         }
         drill_mount_data.outer_ring_rotation.set(outer_ring_rotation);
     } else if (this.type_.get() == 23i32) {
-        let mut value: f32 = ((0.0f32 - mounted_player.velocity.get().y) / this.data.get().dash_speed.get());
+        let mut value: f32 = ((-mounted_player.velocity.get().y) / this.data.get().dash_speed.get());
         value = math_helper::clamp(value, (-1.0f32), 1.0f32);
         let mut value2: f32 = (mounted_player.velocity.get().x / this.data.get().dash_speed.get());
         value2 = math_helper::clamp(value2, (-1.0f32), 1.0f32);
@@ -5871,7 +5871,7 @@ pub fn update_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_playe
                 let mut num15: f32 = 0.0f32;
                 let mut num16: f32 = 0.15707964f32;
                 if (num14 < 0.0f32) {
-                    num15 = (if !(num14 > (0.0f32 - num16)) { (0.0f32 - num16) } else { num14 });
+                    num15 = (if !(num14 > (-num16)) { (-num16) } else { num14 });
                 } else if (num14 > 0.0f32) {
                     num15 = (if !(num14 < num16) { num16 } else { num14 });
                 }
@@ -6437,7 +6437,7 @@ pub fn update_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_playe
                 let mut num25: f32 = Default::default();
                 match this.type_.get() {
                     9i32 | 46i32 => {
-                        num25 = (if !this.flip_draw.get() { math::abs_f32(velocity.x) } else { (0.0f32 - math::abs_f32(velocity.x)) });
+                        num25 = (if !this.flip_draw.get() { math::abs_f32(velocity.x) } else { (-math::abs_f32(velocity.x)) });
                     }
                     44i32 => {
                         num25 = math::max_f32(1.0f32, (math::abs_f32(velocity.x) * 0.25f32));
@@ -6602,7 +6602,7 @@ pub fn update_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_playe
                 if (type2 != 9i32) {
                     num25 = math::abs_f32(velocity.x);
                 } else {
-                    num25 = (if !this.flip_draw.get() { math::abs_f32(velocity.x) } else { (0.0f32 - math::abs_f32(velocity.x)) });
+                    num25 = (if !this.flip_draw.get() { math::abs_f32(velocity.x) } else { (-math::abs_f32(velocity.x)) });
                 }
                 this.frame_counter.set((this.frame_counter.get() + num25));
                 if (num25 >= 0.0f32) {

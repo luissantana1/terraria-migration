@@ -367,3 +367,31 @@ Run on the Rust host (`fd0cd546` plus the repairs below) against vanilla's manag
 **Not covered:** server mode (`net_mode` 2, two old recordings of it stop early: step 13); the quick-buff key (needs an input bit, the user's OK); a boss or an invasion from start to end with the client; a play session by the user.
 
 **For 15b-12:** the recorder (`csharp/common/PortDiag/State*.cs`, in the C# server) and the vanilla capture program (`csharp/spike/headless/VanillaCapture*.cs` with `CensusArena.cs`, `CensusEvents.cs`) live in the folders to be removed. Every comparison with vanilla in this table needs them: move them beside `pristine/` first, or keep the recordings in `~/.cache/trs-state`.
+
+## 15b-12 status (2026-12-25): the C# is gone, step 15b CLOSED
+
+**Removed:** `server/`, `host/` (never in git), `csharp/` (about 98,000 lines), `build-server/`, `build-host/`, `tools/rewriter`, the 20 `*-diff.sh` harnesses, the oracle
+scripts, the UI probes and their build scripts, eight generators that wrote C# (their Rust output stays, no longer regenerated: item, mount and player record, player visuals, tile
+place helpers, projectile presentation ids, sound effects). `terraria_rs` is a normal library, `libterraria_rs.so` is no longer built. `NATIVE_HOST` and `NATIVE_SIM` do nothing.
+**Archive:** all of it, with the built programs, in `../terraria-reference/archive/csharp-host-2026-12-25.tar.zst` (36 MB, checked against the folders before they were deleted).
+
+**Kept, in `reference/`:** what plays or shows the ORIGINAL game, for every later check.
+- `recorder/`: was compiled into our changed server; now a program of its own that loads the untouched `TerrariaServer.exe`. So vanilla's side of a check is vanilla itself, not our
+  copy of it. The only change is in memory: no particles in the played scenes (they draw random numbers for the screen only). The wiring scene no longer needs a client.
+  One thing the played scenes must set, as our changed server had it patched: `Main.BestiaryUI`. A server never makes that screen, so `CurrentState == BestiaryUI` compares null with
+  null and vanilla skips every tile click (`Player.LookForTileInteractions`). In single player it exists.
+- It also writes what other removed programs gave: the names on the map, the bestiary table, the English text data (`tools/record-tables.sh`). All three equal the files in use.
+- `worldgen/`, `capture/` (its one change of the source is now the small `RouteInput.cs`), `fixtures/` (lists the Rust tests read), `probes/` (FNA only).
+
+**Found:** `pristine/` has a debugging switch of ours (`UnifiedRandom.TraceSamples`) that vanilla has not; it had become a field of the native state. The translator leaves it out.
+
+**Still there on purpose:** `terraria_rs` holds two things: tables and code the client uses, and the entry points the C# called, which nothing calls now. Which tables stay (15b-2's
+question) and removing the dead part is a clean-up of its own. The client's link code still speaks of "the managed host" in comments.
+
+**A fault of the native game, found by recording the untouched program:** ILSpy writes the instruction `neg` of a float as `0f - x`; for x = 0 that is +0, the original has -0. The game code
+had it about 1,100 times (world generation was already right). The sign of a zero changes `Atan2` and with it rotations (projectiles 328, 399, 452, 1108, 1109 in the shots scene). The old
+recordings came from a rebuilt program with the same fault. `Translate.cs` now writes `-x` for both.
+
+**Checked (2026-12-25), new recordings from the original program:** movement, items, armour and NPCs on two worlds, clicks, armour sets, events, shots on two worlds, fights on two worlds: about
+622,000 ticks, no difference. Wiring equal. The living world: 2,858 calls equal, 2 different (sound pitch only, known). Files: only the client's key settings, sound seeds and
+`_achievements` differ, as before. Start state equal. One smoke run of the client: 19 pictures, no exception; the vanilla capture still works. Unit tests: 5,871 passed, none failed, 18 ignored (they need data that is not in the repository or are run by hand).

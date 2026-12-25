@@ -588,7 +588,7 @@ sealed class Translator
 	public void WholeStatics(INamedTypeSymbol t)
 	{
 		Events(t);
-		foreach (var f in t.GetMembers().OfType<IFieldSymbol>().Where(f => f.IsStatic && !f.IsConst)) Keep(f, () => StaticField(f.AssociatedSymbol ?? f, f.Type, null));
+		foreach (var f in t.GetMembers().OfType<IFieldSymbol>().Where(f => f.IsStatic && !f.IsConst && f.Name != "TraceSamples" /* our own switch in the decompile */)) Keep(f, () => StaticField(f.AssociatedSymbol ?? f, f.Type, null));
 	}
 	void Keep(IFieldSymbol f, Action keep)
 	{
@@ -2812,8 +2812,8 @@ sealed class Emit
 		if (Facts.Play && b.OperatorKind == BinaryOperatorKind.Add && b.Type?.SpecialType == SpecialType.System_String)
 			return "crate::given::join(&[" + string.Join(", ", new[] { b.LeftOperand, b.RightOperand }.Select(o => o is IConversionOperation { Type: { SpecialType: SpecialType.System_Object } } c ? c.Operand : o).Select(o =>
 				o.Type?.SpecialType == SpecialType.System_String ? "&" + Expr(o) : o.Type?.SpecialType == SpecialType.System_Char ? "&crate::given::letter(" + Expr(o) + ")" : Translator_Prim(o.Type) is "i32" or "u8" or "i16" or "u16" or "i64" or "u32" && o.Type.SpecialType != SpecialType.System_Char && o.Type.TypeKind != TypeKind.Enum ? "&Str::new(&(" + Expr(o) + ").to_string())" : throw No(b, "a sum of strings"))) + "])";
-		// ILSpy writes the instruction `neg` of a float as `0 - x`. They differ for x = 0: the negation is -0.
-		if (b.OperatorKind == BinaryOperatorKind.Subtract && b.OperatorMethod == null && !Facts.Play && b.LeftOperand.ConstantValue is { HasValue: true, Value: 0f or 0.0 } && Translator_Prim(b.Type) is "f32" or "f64") return "(-" + Expr(b.RightOperand) + ")";
+		// ILSpy writes the instruction `neg` of a float as `0 - x`. They differ for x = 0: the negation is -0. (The original has three real `0 - x`, where it makes no difference.)
+		if (b.OperatorKind == BinaryOperatorKind.Subtract && b.OperatorMethod == null && b.LeftOperand.ConstantValue is { HasValue: true, Value: 0f or 0.0 } && Translator_Prim(b.Type) is "f32" or "f64") return "(-" + Expr(b.RightOperand) + ")";
 		// With a null on either side a comparison is false.
 		if (b.IsLifted && !IsNull(b.LeftOperand) && !IsNull(b.RightOperand) && b.OperatorMethod == null && b.OperatorKind is BinaryOperatorKind.LessThan or BinaryOperatorKind.LessThanOrEqual or BinaryOperatorKind.GreaterThan or BinaryOperatorKind.GreaterThanOrEqual)
 			return "matches!((" + Expr(b.LeftOperand) + ", " + Expr(b.RightOperand) + "), (Some(l_), Some(r_)) if " + Binary(b.OperatorKind, "l_", "r_", null, b) + ")";

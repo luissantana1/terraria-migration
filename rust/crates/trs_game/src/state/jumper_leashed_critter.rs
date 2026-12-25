@@ -130,7 +130,7 @@ pub fn move_no_obstruction<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, m
         let v_ = &this.velocity;
         let w_ = math_helper::clamp(
             (this.velocity.get().y + g.leashed_critter.gravity.get()),
-            (0.0f32 - g.leashed_critter.max_fall_speed.get()),
+            (-g.leashed_critter.max_fall_speed.get()),
             g.leashed_critter.max_fall_speed.get(),
         );
         let mut t_ = v_.get();

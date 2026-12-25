@@ -66,7 +66,7 @@ pub fn get_closest_edge_to_circle<'a>(
     tile_edges = (if !(velocity.y < 0.0f32) { (tile_edges | 1u32) } else { (tile_edges | 2u32) });
     tile_edges = (if !(velocity.x < 0.0f32) { (tile_edges | 4u32) } else { (tile_edges | 8u32) });
     tile_edges = (if !(velocity.y > velocity.x) { (tile_edges | 32u32) } else { (tile_edges | 64u32) });
-    tile_edges = (if !(velocity.y > (0.0f32 - velocity.x)) { (tile_edges | 16u32) } else { (tile_edges | 128u32) });
+    tile_edges = (if !(velocity.y > (-velocity.x)) { (tile_edges | 16u32) } else { (tile_edges | 128u32) });
     (*collision_point) = Vector2::zero();
     (*collision_tile) = Default::default();
     let mut num: f32 = 3.4028235e38f32;
@@ -410,9 +410,7 @@ pub fn step<'a>(
     velocity = Vector2::op_division_vector2_f32(velocity, num5);
     num = (num / num5);
     let mut result: ball_step_result::Struct = ball_step_result::moving(g);
-    if ((((flag && (velocity.x > (-0.01f32))) && (velocity.x < 0.01f32)) && (velocity.y <= 0.0f32))
-        && (velocity.y > (0.0f32 - physics_properties.gravity.get())))
-    {
+    if ((((flag && (velocity.x > (-0.01f32))) && (velocity.x < 0.01f32)) && (velocity.y <= 0.0f32)) && (velocity.y > (-physics_properties.gravity.get()))) {
         result = ball_step_result::resting(g);
     }
     entity.position().set(position);

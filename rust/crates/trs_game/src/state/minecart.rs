@@ -1202,7 +1202,7 @@ pub fn track_collision<'a>(
                             vector4.x = (vector4.x + num14);
                             num = (num + (num14 / vector3.x));
                         }
-                        vector3.x = (0.0f32 - vector3.x);
+                        vector3.x = (-vector3.x);
                         bits_byte::set_item(g, &mut result, 1i32, true);
                         track_state2 = 5i32;
                     }
@@ -1413,7 +1413,7 @@ pub fn track_collision<'a>(
         bits_byte::set_item(g, &mut result, 2i32, true);
         (*velocity) = vector5;
     } else if bits_byte::get_item(g, &mut result, 1i32) {
-        (*velocity).x = (0.0f32 - (*velocity).x);
+        (*velocity).x = (-(*velocity).x);
         (*position).x = (((vector4.x - minecart_settings.magnet_offset.x) - vector.x) - (*velocity).x);
         if (vector3.y == 0.0f32) {
             (*velocity).y = 0.0f32;

@@ -1,4 +1,4 @@
-//! The widget check (plan 70, 8b3a): the fixtures of `csharp/spike/headless/ui_widget_fixtures.tsv` (the file the vanilla widget
+//! The widget check (plan 70, 8b3a): the fixtures of `reference/fixtures/ui_widget_fixtures.tsv` (the file the vanilla widget
 //! probe reads, `UiLayoutProbe.cs`, `UI_WIDGET_SPEC`), built with the port's widgets, driven through `UserInterface::update` at
 //! the probe's steps, then (a) the layout of every element after each step and (b) the draw calls of the frame (the batch's
 //! begins and the texture calls, in `tools/ui-widget-check.py`'s canonical form) are compared line for line with the vanilla
@@ -28,8 +28,8 @@ use trs_ui::widgets::{
     new_toggle_image, new_vertical_separator, progress_bar_set_progress, Widget,
 };
 
-const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_widget_fixtures.tsv");
-const SPEC_8B4: &str = include_str!("../../../../csharp/spike/headless/ui_widget_fixtures_8b4.tsv");
+const SPEC: &str = include_str!("../../../../reference/fixtures/ui_widget_fixtures.tsv");
+const SPEC_8B4: &str = include_str!("../../../../reference/fixtures/ui_widget_fixtures_8b4.tsv");
 const TEXTURES: &str = include_str!("data/widgets_textures.txt");
 const VANILLA_LAYOUT: &str = include_str!("data/widgets_vanilla_layout.txt");
 const VANILLA_DRAWS: &str = include_str!("data/widgets_vanilla_draws.txt");

@@ -320,7 +320,7 @@ fn sound(g: &Game, id: i32) {
     effects::sound_of_near(g, id, -1, -1, 1, 1.0, 0.0);
 }
 
-/// What only the scene of csharp/common/PortDiag/StateClicks.cs does (kinds from 98).
+/// What only the scene of reference/recorder/StateClicks.cs does (kinds from 98).
 pub fn scene(g: &Game, p: &Ref<player::Object>, kind: i32, a: i32, b: i32) {
     let m = &g.main;
     match kind {

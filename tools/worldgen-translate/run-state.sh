@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Plan 75, 15b-0: writes the state of the running game as Rust types into rust/crates/trs_game/src/state/, from state.txt, and the gameplay code of play.txt beside them. About 20 s.
 #   run-state.sh [--check]     --check: only say whether the files there are what the translator writes
-# Needs reports/rewriter-bin (tools/rewriter/build.sh) and build-pristine/refs.rsp (tools/build-pristine.sh).
+# Needs build-pristine/refs.rsp (tools/build-pristine.sh).
 set -euo pipefail
 export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$PATH"
 M="$(cd "$(dirname "$0")/../.." && pwd)"; H="$M/tools/worldgen-translate"; O="$M/reports/worldgen-translate"; OUT="$M/rust/crates/trs_game/src/state"

@@ -2,7 +2,7 @@
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way: 10b-0, 3, 4, 6, 7, 8 and 9 are
-closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done, and the 10b gate ran on 2026-12-25 (plan 75, "10b gate result"); next is 15b-12, which waits for the user's go; step 11 is split below: step 11 is done, 11-0 and 11a to 11f (plan 73); order decided by the user 2026-12-23: all Rust porting first, threads later = 15, 13, 15b, 12, 14. Step 15 (world generation) is CLOSED (plan 74, 15-0 to 15-9): the C# server and the native client make new worlds with the native generator, equal to vanilla. Open after it: nothing (both gaps of "15-9 status" are closed: world saving, and character creation in 15b-3). Next in the order: 13 (netcode), waits for the user's go. Client check: `tools/new-world-check.sh`; server check: `tools/worldgen-host-check.sh`. Gate: `tools/worldgen-check.sh`; all seeds: `tools/worldgen-seeds.sh`; reference worlds in `~/.cache/trs-worldgen` (7 GB, can be made again)**
+closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done, and the 10b gate ran on 2026-12-25 (plan 75, "10b gate result"); 15b-12 (the C# removed) is done too (plan 75, "15b-12 status"): **step 15b is closed; next is step 13 (network, planned in `plans/76-step-13-network.md`, 13-1 to 13-9; two choices there are the user's), which waits for the user's go**; step 11 is split below: step 11 is done, 11-0 and 11a to 11f (plan 73); order decided by the user 2026-12-23: all Rust porting first, threads later = 15, 13, 15b, 12, 14. Step 15 (world generation) is CLOSED (plan 74, 15-0 to 15-9): the C# server and the native client make new worlds with the native generator, equal to vanilla. Open after it: nothing (both gaps of "15-9 status" are closed: world saving, and character creation in 15b-3). Next in the order: 13 (netcode), waits for the user's go. Client check: `tools/new-world-check.sh`; server check: `tools/worldgen-host-check.sh`. Gate: `tools/worldgen-check.sh`; all seeds: `tools/worldgen-seeds.sh`; reference worlds in `~/.cache/trs-worldgen` (7 GB, can be made again)**
 (below, "What the 10b gate must cover"; plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). Stop after it and report.
 
 **World saving (2026-12-24): done.** The native client saves the world, the character and the map on Save & Exit, on exit and by the autosave (plan 74, "World saving status"). Next in order: **step 15b, no C# left (plan 75, sub-steps 15b-0 to 15b-12, planned 2026-12-24)**, then 13, 12, 14. **15b-0 is done** (state in `trs_game`, empty host, checks: plan 75 "15b-0 status"); **15b-1 is done** (wiring and logic sensors translated and equal to vanilla, `tools/game-calls.sh`: plan 75 "15b-1 status"). **15b-2a is done** (`Game::start()` equals vanilla's start state: `tools/start-state.sh`, `game_start_check`, plan 75 "15b-2a status"). **15b-2b is done** (`Game::initialize` runs vanilla's `Main.Initialize`; 89 of 2,991 fields wait for 2c, 2d and 15b-7: `game_start_check --initialize`, plan 75 "15b-2b status"). **15b-2c is done** (items, recipes, mounts, armour sets; 14 fields left: plan 75 "15b-2c status"). **15b-2d is done** (tables behind interfaces; only the 2 fields of 15b-7 left, `game_start_check --initialize` exits 0: plan 75 "15b-2d status"). **15b-2e is done, 15b-2 is closed** (every left-out field has a step, `left_out_steps.txt`; tables that exist twice are held equal by `trs_game/tests/one_table.rs`: plan 75 "15b-2e status"). **15b-3 is done** (native load and save of worlds and characters with vanilla's bytes, `trs_game/src/files.rs`; creating a character writes its file: `tools/file-state.sh`, `game_file_check`, plan 75 "15b-3 status"). **15b-4 is done** (the living world, equal to vanilla in every call on nine worlds: `tools/life-calls.sh`, plan 75 "15b-4 status"). The user said on 2026-12-24 to run 15b-4 to 15b-11 without a stop between steps. Next: 15b-5 players and items, the rest. The 10b gate has to run before 15b-12. **15b-1 to 15b-8 are done** (plan 75, "15b-5 to 15b-8 status": vanilla's whole tick runs natively and equals vanilla). **15b-9 and 15b-10 are done**: the native client plays with the Rust host `trs_host` by default, no C# runs (plan 75, "15b-9 status" and "15b-10 status"); `NATIVE_HOST=0` in `tools/run-native-preview.sh`, `tools/capture-port.sh` and `tools/new-world-check.sh` takes the C# host. **15b-11 is done** (smoke tests and repairs, "15b-11 status"). **Stopped here: next is the 10b gate (quiet machine), then 15b-12 (removing the C#); both need the user's go.**
@@ -138,7 +138,7 @@ will be re-wired again when 10b-8/9/10 move those callers.
   capture pairs against vanilla and the full gate set run **once, at the end of 10b**.
 - **Stop after each sub-step** and report. When a sub-step's data is owned by another family, ask whether to fold it (as
   10b-3b and 10b-4a part 3 were).
-- **Scope:** port vanilla statement for statement, keep the order of `Main.rand` draws, change `server/` and `host/` only
+- **Scope:** (until 15b-12) port vanilla statement for statement, keep the order of `Main.rand` draws, change `server/` and `host/` only
   through `tools/rewriter` (each new mode idempotent, applied to both trees).
 
 ## What the 10b gate must cover (collected so far)
@@ -169,15 +169,18 @@ will be re-wired again when 10b-8/9/10 move those callers.
 
 ## How to work here
 
-- **Build:** `cargo build --release -p trs_client -p terraria_rs` (the capture script does not build), `tools/build-server.sh`,
-  `tools/build-host.sh`. Rewriter: `tools/rewriter/build.sh`, then
-  `dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode <mode> [--apply]` and the same with
-  `build-host/refs.rsp` (export `DOTNET_ROOT=$HOME/.dotnet` and put it on `PATH` first).
+- **There is no C# game any more (15b-12, 2026-12-25).** `server/`, `host/`, `csharp/` and the rewriter are gone; text above and in the plans that names them
+  is history. `server/` and `host/` were never in git: they are, with `csharp/` and `tools/` as they were, in `../terraria-reference/archive/csharp-host-2026-12-25.tar.zst`.
+- **Build:** `cargo build --release -p trs_worldgen -p trs_game -p trs_client` (the capture script does not build).
+- **Vanilla as the reference (`reference/`):** `recorder/` plays the ORIGINAL `TerrariaServer.exe` and writes its state (`tools/build-recorder.sh`; run by
+  `tools/play-ticks.sh`, `life-calls.sh`, `game-calls.sh`, `file-state.sh`, `start-state.sh`, `record-tables.sh`); `worldgen/` dumps the world generator
+  (`tools/worldgen-dump.sh`); `capture/` is the vanilla capture client (`tools/build-vanilla-capture.sh`, `tools/capture-vanilla.sh`); `fixtures/` are the
+  lists the Rust tests read; `probes/` need only FNA. The translator (`tools/worldgen-translate/`) reads `pristine/` through `build-pristine/refs.rsp`.
 - **Smoke test:** `SCRIPT_OVERRIDE=<absolute path> tools/capture-port.sh arena <out dir>`, then check `client.log` for
   `[WORLD-TIME]`, `native ... failed`, `Exception`, and count the frames. Scripts used in 10b live in
-  `scratch-repro/visual/*.script` (gitignored); the capture-only script events are in `csharp/common/PortDiag/CensusEvents.cs`
+  `scratch-repro/visual/*.script` (gitignored); the capture-only script events are in `reference/capture/CensusEvents.cs`
   (`time T DAY [CHECK]` sets the clock and the town spawn counter).
-- **Play it (the user):** `tools/run-native-preview.sh` (with the Rust host since 15b-10; `NATIVE_HOST=0`: the C# host; `KEEP=1`: play on with the last run's saves). No play session on the Rust host yet.
+- **Play it (the user):** `tools/run-native-preview.sh` (`KEEP=1`: play on with the last run's saves). No play session on the Rust host yet.
   Checklist `tools/PLAYTEST_10.md`.
 - **Memory (2026-12-25):** a comparison (`game_play_check`) needs over 2 GB, a recording host about 0.7 GB, and `/tmp` is memory too. At most two at a time, inside `systemd-run --user --scope -p MemoryMax=8G ...`, output on disk: too many at once made the system close the Claude app.
 - **Pitfalls met this session:** zsh stops a command when a glob matches nothing (`rm -f dir/*` on an empty folder);
@@ -200,7 +203,7 @@ will be re-wired again when 10b-8/9/10 move those callers.
 
 - Never write the user's data (`~/.local/share/Terraria`) or the sandbox originals (`~/.cache/ref-sandbox-1`); work on copies
   (the write guard makes the host exit with code 97).
-- Never hand-edit `server/` or `host/`; only `tools/rewriter`.
+- Never hand-edit `rust/crates/trs_game/src/state/` or `rust/crates/trs_worldgen/src/generated/`: only through the translator. `pristine/` is read only.
 - Commit locally with explicit paths; never push unless asked.
 - Stop processes by PID, never `pkill -f`. Never edit a running `tools/*.sh` in place (new file, then move it over).
 - The Bash tool runs zsh: write environment variables out on every command.

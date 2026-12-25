@@ -6,7 +6,7 @@
 use trs_assets::{AssetRoot, Font};
 use trs_ui::fonts::{breaks_between_most_glyphs, create_wrapped_text, create_wrapped_text_scaled, esc, wordwrap_string};
 
-const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_text_fixtures.tsv");
+const SPEC: &str = include_str!("../../../../reference/fixtures/ui_text_fixtures.tsv");
 const VANILLA: &str = include_str!("data/text_vanilla_wrap.txt");
 
 const FONTS: [(&str, &str); 5] = [

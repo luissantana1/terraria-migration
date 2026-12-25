@@ -1,4 +1,4 @@
-//! Plan 75, 15b-5 on: repeats what vanilla played with a controlled character (csharp/common/PortDiag/StatePlay.cs) and compares every tick.
+//! Plan 75, 15b-5 on: repeats what vanilla played with a controlled character (reference/recorder/StatePlay.cs) and compares every tick.
 //!   game_play_check DIR [--all] [--mistake] [--time] [--trace]
 //! After every tick the random streams, the player, the NPCs, the projectiles and the items must be vanilla's; after every group the whole state.
 //! `--mistake` puts the character one pixel to the side: the check must find it. `--time` only measures the ticks. `--trace` shows where each exception was thrown. Exit 0: everything is equal.

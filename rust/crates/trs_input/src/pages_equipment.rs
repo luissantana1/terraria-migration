@@ -592,7 +592,7 @@ mod tests {
     use crate::links_initializer::SlotArray;
     use crate::pages_inventory::{apply_state, new_page_host, PageEnv};
 
-    const SCRIPT: &str = include_str!("../../../../csharp/spike/headless/ui_link_pages_script.tsv");
+    const SCRIPT: &str = include_str!("../../../../reference/fixtures/ui_link_pages_script.tsv");
 
     /// The eight pages registered on a fresh navigator with the given host.
     fn registered(host: &LinkHost) -> UiLinkNavigator {
