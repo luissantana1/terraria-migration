@@ -8,7 +8,7 @@ M="$(cd "$(dirname "$0")/../.." && pwd)"; H="$M/tools/worldgen-translate"; O="$M
 "$H/build.sh"
 rm -rf "$O/state"; mkdir -p "$O/state"
 dotnet "$O/translate.exe" "$M/build-pristine/refs.rsp" "$H/state.txt" "$O/state" state "$H/play.txt"
-rustfmt --edition 2021 --config max_width=160,use_small_heuristics=Max "$O/state/mod.rs"
+[ -n "${NOFMT:-}" ] || rustfmt --edition 2021 --config max_width=160,use_small_heuristics=Max "$O/state/mod.rs"
 # The third column of left_out.txt: the step that takes the field over (left_out_steps.txt). A field without one, or a rule no field fits, is an error.
 awk -F'\t' -v OFS='\t' '
   FNR == NR { if ($0 !~ /^#/ && NF) { n++; p[n] = $1; s[n] = $2 } next }

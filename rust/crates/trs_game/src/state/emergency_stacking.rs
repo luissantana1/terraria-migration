@@ -98,7 +98,6 @@ pub fn class_start<'a>(g: &'a Gen) {
 #[inline]
 pub fn clear_pending_transfers_involving<'a>(g: &'a Gen, mut item: Ref<world_item::Object>) {
     if (unsafe { g.emergency_stacking.pending_transfers.r() }.count() != 0i32) {
-        ();
         {
             let q1_ = g.emergency_stacking.pending_transfers.get();
             let f1_: Fun<dyn for<'x> Fn(&'x Gen, emergency_stacking_transfer::Struct) -> bool> = {
@@ -124,7 +123,6 @@ pub fn distance_between<'a>(g: &'a Gen, mut a: Ref<world_item::Object>, mut b: R
 pub fn do_transfer<'a>(g: &'a Gen, mut t: emergency_stacking_transfer::Struct) {
     let mut src: Ref<world_item::Object> = t.src.clone();
     let mut dst: Ref<world_item::Object> = t.dst.clone();
-    ();
     if !emergency_stacking_transfer::get_has_ownership(g, &mut t) {
         return;
     }
@@ -150,7 +148,6 @@ pub fn do_transfer<'a>(g: &'a Gen, mut t: emergency_stacking_transfer::Struct) {
 pub fn emergency_stack_items_to_make_space<'a>(g: &'a Gen, free_slot: &mut i32) -> bool {
     let mut limit: i32 =
         math::max_i32(g.emergency_stacking.items_to_stack_each_time.get(), (unsafe { g.emergency_stacking.pending_transfers.r() }.count() + 1i32));
-    ();
     g.emergency_stacking.pending_transfers.get().clear();
     emergency_stacking::find_best_transfers(g, emergency_stacking::memo_stackable_items(g), g.emergency_stacking.pending_transfers.get(), limit);
     emergency_stacking::process_pending_transfers_ref_i32(g, &mut (*free_slot));
@@ -291,7 +288,6 @@ pub fn has_pending_transfer_involving<'a>(g: &'a Gen, mut item: Ref<world_item::
     if (unsafe { g.emergency_stacking.pending_transfers.r() }.count() == 0i32) {
         return false;
     }
-    ();
     return {
         let q1_ = g.emergency_stacking.pending_transfers.get();
         let f1_: Fun<dyn for<'x> Fn(&'x Gen, emergency_stacking_transfer::Struct) -> bool> = {
@@ -314,7 +310,6 @@ pub fn memo_stackable_items<'a>(g: &'a Gen) -> Arr<emergency_stacking_stackable_
         let mut i: i32 = 0i32;
         while (i < 400i32) {
             let mut world_item: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((i) as usize).get();
-            ();
             if (((!world_item::get_is_air(g, &world_item) && (world_item::get_stack(g, &world_item) < world_item::get_max_stack(g, &world_item)))
                 && (world_item.shimmer_time.get() == 0.0f32))
                 && (unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((i) as usize).get() == 0i32))

@@ -185,7 +185,7 @@ pub fn emit_golfball_explosion<'a>(g: &'a Gen, mut center: Vector2) {
             }
             {
                 let v_ = &dust4.velocity;
-                let w_ = (-math::abs_f32(dust4.velocity.get().y));
+                let w_ = (0.0f32 - math::abs_f32(dust4.velocity.get().y));
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -223,7 +223,7 @@ pub fn on_collision<'a>(
     match (*collision).tile.tile(g).type_.get() {
         421u16 | 422u16 => {
             let mut num2: f32 = (2.5f32 * (*collision).time_scale);
-            let mut vector3: Vector2 = Vector2::new_f32_f32((-(*collision).normal.y), (*collision).normal.x);
+            let mut vector3: Vector2 = Vector2::new_f32_f32((0.0f32 - (*collision).normal.y), (*collision).normal.x);
             if (((*collision).tile.tile(g).type_.get() as i32) == 422i32) {
                 vector3 = Vector2::op_unary_negation(vector3);
             }

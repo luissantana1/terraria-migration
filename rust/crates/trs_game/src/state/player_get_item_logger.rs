@@ -35,3 +35,22 @@ pub fn add<'a>(
         });
     }
 }
+
+/// `DataStructures.PlayerGetItemLogger.Clear` (PlayerGetItemLogger.cs:22).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<player_get_item_logger::Object>) {
+    this.entries.get().clear();
+}
+
+/// `DataStructures.PlayerGetItemLogger.Start` (PlayerGetItemLogger.cs:41).
+#[inline]
+pub fn start<'a>(g: &'a Gen, this: &Ref<player_get_item_logger::Object>) {
+    player_get_item_logger::clear(g, this);
+    this.enabled.set(true);
+}
+
+/// `DataStructures.PlayerGetItemLogger.Stop` (PlayerGetItemLogger.cs:47).
+#[inline]
+pub fn stop<'a>(g: &'a Gen, this: &Ref<player_get_item_logger::Object>) {
+    this.enabled.set(false);
+}

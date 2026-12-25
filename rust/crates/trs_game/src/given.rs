@@ -535,6 +535,9 @@ fn shown(s: &Str) -> &str {
 /// The text of a key, with the words put in: by their names, or by their numbers if they have none.
 pub fn text(g: &Game, key: &Str, words: Words) -> Str {
     use trs_lang::format::Arg;
+    if g.language.borrow().as_ref().is_some_and(|l| l.manager.find(shown(key)).is_some_and(|t| t.is_variable())) {
+        set_globals(g);
+    }
     let mut language = g.language.borrow_mut();
     let Some(l) = language.as_mut() else { return keyed(shown(key), words) };
     let key = shown(key);
@@ -547,6 +550,105 @@ pub fn text(g: &Game, key: &Str, words: Words) -> Str {
         l.manager.get_text_value_args(key, &words.iter().map(|w| Arg::Str(shown(&w.1).to_string())).collect::<Vec<_>>())
     };
     Str::new(&r.unwrap_or_else(|_| key.to_string()))
+}
+
+/// `Lang.InitGlobalSubstitutions`: what a text can name without being told. Which key does what is the client's to say (15b-10); until then it is the
+/// keyboard as vanilla ships it.
+fn set_globals(g: &Game) {
+    use crate::state::{main, npc, player};
+    use trs_lang::format::Arg;
+    const FOLK: &[(&str, i32)] = &[
+        ("Nurse", 18), ("Merchant", 17), ("ArmsDealer", 19), ("Dryad", 20), ("Demolitionist", 38), ("Clothier", 54), ("Guide", 22), ("Wizard", 108),
+        ("GoblinTinkerer", 107), ("Mechanic", 124), ("Truffle", 160), ("Steampunker", 178), ("DyeTrader", 207), ("PartyGirl", 208), ("Cyborg", 209),
+        ("Painter", 227), ("WitchDoctor", 228), ("Pirate", 229), ("Stylist", 353), ("TravelingMerchant", 368), ("Angler", 369), ("Bartender", 550),
+        ("GolfGuy", 588), ("TaxCollector", 441),
+    ];
+    const KEYS: &[(&str, &str)] = &[
+        ("InputTriggerUI_BuildFromInventory", "R"), ("InputTriggerUI_FavoriteItem", "LeftAlt"), ("InputTrigger_QuickEquip", "E"), ("InputTrigger_Grapple", "E"),
+        ("InputTrigger_LockOn", ""), ("InputTrigger_RadialQuickbar", ""), ("InputTrigger_RadialHotbar", ""), ("InputTrigger_SmartCursor", "LeftControl"),
+        ("InputTrigger_UseOrAttack", "Mouse1"), ("InputTrigger_Jump", "Space"), ("InputTrigger_InteractWithTile", "Mouse2"),
+        ("InputTrigger_InteractWithTileUI", "Mouse2"), ("InputTrigger_ToggleOrOpen", "Mouse2"), ("InputTrigger_SmartSelect", "LeftShift"), ("InputTrigger_Mount", "R"),
+        ("InputTrigger_Healing", "H"), ("InputTrigger_ManaHealing", "J"), ("InputTrigger_QuickBuff", "B"),
+    ];
+    let word = |s: Str| s.0.as_deref().map_or(Arg::Null, |s| Arg::Str(s.to_string()));
+    let said = |k: &str| word(text(g, &Str::new(k), &[]));
+    let mut all: std::collections::HashMap<String, Arg> = FOLK.iter().map(|(n, k)| (n.to_string(), word(npc::get_first_npc_name_or_null(g, *k)))).collect();
+    all.extend(KEYS.iter().map(|(n, k)| (n.to_string(), Arg::Str(k.to_string()))));
+    let (m, n, me) = (&g.main, &g.npc, main::get_local_player(g));
+    for (name, on) in [
+        ("Day", m.day_time.get()),
+        ("BloodMoon", m.blood_moon.get()),
+        ("Eclipse", m.eclipse.get()),
+        ("MoonLordDefeated", n.downed_moonlord.get()),
+        ("GolemDefeated", n.downed_golem_boss.get()),
+        ("DukeFishronDefeated", n.downed_fishron.get()),
+        ("FrostLegionDefeated", n.downed_frost.get()),
+        ("MartiansDefeated", n.downed_martians.get()),
+        ("PumpkingDefeated", n.downed_halloween_king.get()),
+        ("IceQueenDefeated", n.downed_christmas_ice_queen.get()),
+        ("HardMode", m.hard_mode.get()),
+        ("Rain", m.raining.get()),
+        ("InputTriggerUI_TrashEnabled", !g.item_slot_options.disable_quick_trash.get()),
+    ] {
+        all.insert(name.into(), Arg::Bool(on));
+    }
+    all.insert("WorldName".into(), word(m.world_name.get()));
+    all.insert("InventoryKey".into(), word(m.c_inv.get()));
+    if !me.is_null() {
+        let talk = me.talk_npc.get();
+        all.insert("Homeless".into(), Arg::Bool(talk >= 0 && m.npc.get().at(talk as usize).get().homeless.get()));
+        all.insert("PlayerName".into(), word(me.name.get()));
+        all.insert("Graveyard".into(), Arg::Bool(player::get_zone_graveyard(g, &me)));
+        all.insert("AnglerCompletedQuestsCount".into(), Arg::Int(me.angler_quests_finished.get()));
+        all.insert("TotalDeathsCount".into(), Arg::Int(me.number_of_deaths_pve.get()));
+    }
+    all.insert("WorldEvilStone".into(), said(if g.world_gen.crimson.get() { "Misc.Crimstone" } else { "Misc.Ebonstone" }));
+    all.insert("InputTriggerUI_Trash".into(), said(if g.item_slot_options.disable_left_shift_trash_can.get() { "Controls.Control" } else { "Controls.Shift" }));
+    all.insert("ToggleArmorSetBonusKey".into(), said(if m.reversed_up_down_armor_set_bonuses.get() { "Key.UP" } else { "Key.DOWN" }));
+    if let Some(l) = g.language.borrow_mut().as_mut() {
+        l.manager.globals = all;
+    }
+}
+
+/// `Language.FindAll(Lang.CreateDialogFilter(prefix, conditions))`, as texts.
+pub fn find_texts(g: &Game, prefix: &Str, conditions: bool) -> Arr<Str> {
+    let keys = said_so(g, prefix, conditions);
+    Arr::from_vec(keys.iter().map(|k| text(g, &Str::new(k), &[])).collect())
+}
+/// `Language.SelectRandom` with the same filter. It counts down: the last one is drawn by 0.
+pub fn select_text(g: &Game, prefix: &Str, conditions: bool) -> Str {
+    let keys = said_so(g, prefix, conditions);
+    let n = g.rand().next_i32(keys.len() as i32) as usize;
+    keys.iter().rev().nth(n).map_or(Str::new(""), |k| text(g, &Str::new(k), &[]))
+}
+fn said_so(g: &Game, prefix: &Str, conditions: bool) -> Vec<String> {
+    set_globals(g);
+    let language = g.language.borrow();
+    let l = &language.as_ref().unwrap_or_else(|| throw("no language is loaded")).manager;
+    let known = |n: &str| l.globals.get(n).cloned();
+    l.find_all(&|k, t| k.starts_with(shown(prefix)) && (!conditions || t.conditions_met_with(&known)))
+}
+pub fn category_size(g: &Game, name: &Str) -> i32 {
+    g.language.borrow().as_ref().map_or(0, |l| l.manager.category_size(shown(name)) as i32)
+}
+pub fn research_menu(g: &Game) -> bool {
+    g.research_menu.get()
+}
+/// `QuickStacking.AddToListyArray`.
+pub fn add_to_listy_array<T: Clone + Default>(all: &crate::state::Var<Arr<T>>, n: &crate::state::Var<i32>, new: T) {
+    if n.get() == all.get().len() {
+        all.set(all.get().resized(n.get() * 2));
+    }
+    all.get().at(n.get() as usize).set(new);
+    n.set(n.get() + 1);
+}
+/// A `string[]` where an `object[]` is wanted: the words of a text.
+pub fn words_array(words: &Arr<Str>) -> Arr<Str> {
+    words.clone()
+}
+pub fn text_of_any(g: &Game, key: &Str, words: Arr<Str>) -> Str {
+    let all: Vec<_> = (0..if words.is_null() { 0 } else { words.len() as usize }).map(|i| ("", words.at(i).get())).collect();
+    text(g, key, &all)
 }
 
 fn keyed(key: &str, words: Words) -> Str {
@@ -837,4 +939,31 @@ pub fn lang_table(g: &Game, table: &str) -> Arr<Str> {
         _ => 65,
     };
     Arr::from_vec((0..n).map(|k| lang(g, table, k)).collect())
+}
+
+/// `string.Compare(a, b, StringComparison.OrdinalIgnoreCase)`: only the sign counts.
+pub fn compare_words(a: &Str, b: &Str) -> i32 {
+    let up = |s: &Str| shown(s).encode_utf16().map(|u| char::from_u32(u as u32).map_or(u, |c| c.to_uppercase().next().filter(|_| c.to_uppercase().count() == 1).map_or(u, |c| c as u32 as u16))).collect::<Vec<_>>();
+    up(a).cmp(&up(b)) as i32
+}
+
+/// `ItemSortingLayer.Validate`: only what the layer's white list has.
+pub fn validate_layer(g: &Game, layer: crate::state::Ref<crate::state::item_sorting_item_sorting_layer::Object>, indexes: &mut crate::state::List<i32>, inv: &crate::state::Arr<crate::state::Ref<item::Object>>) {
+    let lists = g.item_sorting.layer_white_lists.get();
+    if lists.contains_key(&layer.name.get()) {
+        let list = lists.get(&layer.name.get());
+        *indexes = indexes.filter(|i| list.contains(&inv.at(i as usize).get().type_.get()));
+    }
+}
+
+/// `Language.GetText(key).GetValueIfConditionsMet(out text)`.
+pub fn text_if(g: &Game, key: &Str) -> (bool, Str) {
+    set_globals(g);
+    let language = g.language.borrow();
+    let Some(l) = language.as_ref() else { return (true, key.clone()) };
+    match l.manager.find(shown(key)).map(|t| t.value_if_met(&l.manager.globals)) {
+        Some(Ok(Some(t))) => (true, Str::new(&t)),
+        Some(_) => (false, Str::default()),
+        None => (true, key.clone()),
+    }
 }

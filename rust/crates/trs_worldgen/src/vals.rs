@@ -279,6 +279,11 @@ impl Rectangle {
     pub fn set_location(&mut self, p: Point) {
         (self.x, self.y) = (p.x, p.y);
     }
+    /// `Rectangle.Union(ref a, ref b, out a)`: FNA writes the corner before it reads the far sides, so they are measured from the new corner.
+    pub fn union_into_first(a: Self, b: Self) -> Self {
+        let a = Rectangle::new(a.x.min(b.x), a.y.min(b.y), a.width, a.height);
+        Rectangle::new(a.x, a.y, a.right().max(b.right()) - a.x, a.bottom().max(b.bottom()) - a.y)
+    }
     pub fn union_rectangle_rectangle(a: Self, b: Self) -> Self {
         let (x, y) = (a.x.min(b.x), a.y.min(b.y));
         Rectangle::new(x, y, a.right().max(b.right()) - x, a.bottom().max(b.bottom()) - y)
@@ -343,6 +348,10 @@ pub mod math {
     #[inline(always)]
     pub fn max_i32(a: i32, b: i32) -> i32 {
         a.max(b)
+    }
+    #[inline(always)]
+    pub fn min_u16(a: u16, b: u16) -> u16 {
+        a.min(b)
     }
     #[inline(always)]
     pub fn min_i32(a: i32, b: i32) -> i32 {
@@ -457,15 +466,20 @@ pub mod math {
 pub mod math_helper {
     /// FNA's `MathHelper.CatmullRom`.
     pub fn catmull_rom(v1: f32, v2: f32, v3: f32, v4: f32, amount: f32) -> f32 {
-        let k = amount as f64;
-        let (sq, cubed) = (k * k, k * k * k);
+        // The square in single precision, the cube in double.
+        let sq = (amount * amount) as f64;
+        let cubed = sq * amount as f64;
         let (a, b, c, d) = (v1 as f64, v2 as f64, v3 as f64, v4 as f64);
         (0.5 * (2.0 * b + ((v3 - v1) * amount) as f64 + (2.0 * a - 5.0 * b + 4.0 * c - d) * sq + (3.0 * b - a - 3.0 * c + d) * cubed)) as f32
     }
+    /// FNA halves 1 until adding it to 1 changes nothing: 2^-24.
+    fn within_epsilon(a: f32, b: f32) -> bool {
+        (a - b).abs() < 5.9604645e-8
+    }
     /// FNA's `MathHelper.Hermite`.
     pub fn hermite(v1: f32, t1: f32, v2: f32, t2: f32, amount: f32) -> f32 {
-        if amount == 0.0 || amount == 1.0 {
-            return if amount == 0.0 { v1 } else { v2 };
+        if within_epsilon(amount, 0.0) || within_epsilon(amount, 1.0) {
+            return if within_epsilon(amount, 0.0) { v1 } else { v2 };
         }
         let (a, ta, b, tb, s) = (v1 as f64, t1 as f64, v2 as f64, t2 as f64, amount as f64);
         ((2.0 * a - 2.0 * b + tb + ta) * (s * s * s) + (3.0 * b - 3.0 * a - 2.0 * ta - tb) * (s * s) + ta * s + a) as f32
@@ -493,8 +507,8 @@ pub mod math_helper {
     /// As the native modules have it (npc/ai_078.rs).
     pub fn smooth_step(v1: f32, v2: f32, amount: f32) -> f32 {
         let amount = clamp(amount, 0.0, 1.0);
-        if amount == 0.0 || amount == 1.0 {
-            return if amount == 0.0 { v1 } else { v2 };
+        if within_epsilon(amount, 0.0) || within_epsilon(amount, 1.0) {
+            return if within_epsilon(amount, 0.0) { v1 } else { v2 };
         }
         let (a, b, s) = (v1 as f64, v2 as f64, amount as f64);
         ((2.0 * a - 2.0 * b) * (s * s * s) + (3.0 * b - 3.0 * a) * (s * s) + a) as f32
@@ -755,3 +769,11 @@ pub struct DateTime {
     pub data: u64,
 }
 struct_val!(DateTime { data = "_dateData" });
+
+/// A `HashSet<Vector2>`: C# compares the numbers, for which -0 is 0.
+impl Eq for Vector2 {}
+impl std::hash::Hash for Vector2 {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        ((self.x + 0.0).to_bits(), (self.y + 0.0).to_bits()).hash(h)
+    }
+}

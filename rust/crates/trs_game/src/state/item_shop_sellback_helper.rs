@@ -11,3 +11,73 @@ impl trs_worldgen::check::Fields for Object {
         f("_memos", &self.memos);
     }
 }
+
+/// `GameContent.ItemShopSellbackHelper.Add` (ItemShopSellbackHelper.cs:34).
+#[inline]
+pub fn add<'a>(g: &'a Gen, this: &Ref<item_shop_sellback_helper::Object>, mut item: Ref<item::Object>) {
+    let mut item_memo: Ref<item_shop_sellback_helper_item_memo::Object> = {
+        let q1_ = this.memos.get();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<item_shop_sellback_helper_item_memo::Object>) -> bool> = {
+            let item = item.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<item_shop_sellback_helper_item_memo::Object>| -> bool {
+                return item_shop_sellback_helper_item_memo::matches(g, &x, item.clone());
+            }))
+        };
+        q1_.find_where(|x_| f1_.f()(g, x_))
+    };
+    if !item_memo.is_null() {
+        item_memo.stack.set((item_memo.stack.get() + item.stack.get()));
+    } else {
+        this.memos.get().add(item_shop_sellback_helper_item_memo::new(g, item.clone()));
+    }
+}
+
+/// `GameContent.ItemShopSellbackHelper.GetAmount` (ItemShopSellbackHelper.cs:52).
+#[inline]
+pub fn get_amount<'a>(g: &'a Gen, this: &Ref<item_shop_sellback_helper::Object>, mut item: Ref<item::Object>) -> i32 {
+    return (match {
+        let a1_ = {
+            let q2_ = this.memos.get();
+            let f2_: Fun<dyn for<'x> Fn(&'x Gen, Ref<item_shop_sellback_helper_item_memo::Object>) -> bool> = {
+                let item = item.clone();
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<item_shop_sellback_helper_item_memo::Object>| -> bool {
+                    return item_shop_sellback_helper_item_memo::matches(g, &x, item.clone());
+                }))
+            };
+            q2_.find_where(|x_| f2_.f()(g, x_))
+        };
+        if a1_.is_null() {
+            Default::default()
+        } else {
+            Some(a1_.stack.get())
+        }
+    } {
+        Some(c_) => c_,
+        None => 0i32,
+    });
+}
+
+/// `GameContent.ItemShopSellbackHelper.Remove` (ItemShopSellbackHelper.cs:57).
+#[inline]
+pub fn remove<'a>(g: &'a Gen, this: &Ref<item_shop_sellback_helper::Object>, mut item: Ref<item::Object>) -> i32 {
+    let mut item_memo: Ref<item_shop_sellback_helper_item_memo::Object> = {
+        let q1_ = this.memos.get();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<item_shop_sellback_helper_item_memo::Object>) -> bool> = {
+            let item = item.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<item_shop_sellback_helper_item_memo::Object>| -> bool {
+                return item_shop_sellback_helper_item_memo::matches(g, &x, item.clone());
+            }))
+        };
+        q1_.find_where(|x_| f1_.f()(g, x_))
+    };
+    if item_memo.is_null() {
+        return 0i32;
+    }
+    let mut stack: i32 = item_memo.stack.get();
+    item_memo.stack.set((item_memo.stack.get() - item.stack.get()));
+    if (item_memo.stack.get() <= 0i32) {
+        this.memos.get().remove(&item_memo.clone());
+        return stack;
+    }
+    return (stack - item_memo.stack.get());
+}

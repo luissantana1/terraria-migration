@@ -27,3 +27,106 @@ impl trs_worldgen::check::Fields for Object {
         f("transferBlocked", &self.transfer_blocked);
     }
 }
+
+/// `GameContent.QuickStacking+DestinationHelper.AddCategoryScore` (QuickStacking.cs:66).
+#[inline]
+pub fn add_category_score<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>, mut category: i32) {
+    {
+        let v_ = &unsafe { this.category_scores.r() }.at((category) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+}
+
+/// `GameContent.QuickStacking+DestinationHelper.AddFreeSlot` (QuickStacking.cs:71).
+#[inline]
+pub fn add_free_slot<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>, mut i: i32) {
+    crate::given::add_to_listy_array(&this.free_slots, &this.free_slot_count, i);
+}
+
+/// `GameContent.QuickStacking+DestinationHelper.ConsumeFreeSlot` (QuickStacking.cs:86).
+#[inline]
+pub fn consume_free_slot<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>) -> i32 {
+    return this
+        .free_slots
+        .get()
+        .at(({
+            let v_ = &this.free_slot_start;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_
+        }) as usize)
+        .get();
+}
+
+/// `GameContent.QuickStacking+DestinationHelper.get_ChestIndex` (QuickStacking.cs:38).
+#[inline]
+pub fn get_chest_index<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>) -> i32 {
+    return this.chest.get().chest.index.get();
+}
+
+/// `GameContent.QuickStacking+DestinationHelper.get_HasFreeSlots` (QuickStacking.cs:47).
+#[inline]
+pub fn get_has_free_slots<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>) -> bool {
+    return (this.free_slot_start.get() < this.free_slot_count.get());
+}
+
+/// `GameContent.QuickStacking+DestinationHelper.get_position` (QuickStacking.cs:34).
+#[inline]
+pub fn get_position<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>) -> Vector2 {
+    return this.chest.get().position;
+}
+
+/// `GameContent.QuickStacking+DestinationHelper.Reset` (QuickStacking.cs:49).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>, mut inventory: positioned_chest::Struct) {
+    this.chest.set(inventory.clone());
+    this.items.set(inventory.chest.item.get());
+    this.item_count.set(inventory.chest.max_items.get());
+    this.locked.set(chest::is_locked_or_in_use(g, &inventory.chest));
+    this.transfer_blocked.set(false);
+    if (unsafe { this.free_slots.r() }.len() < this.item_count.get()) {
+        {
+            let z_ = this.free_slots.get().resized(this.item_count.get());
+            this.free_slots.set(z_);
+        };
+    }
+    this.free_slots.get().clear_range(0i32, unsafe { this.free_slots.r() }.len());
+    this.free_slot_start.set(0i32);
+    this.free_slot_count.set(0i32);
+    this.category_scores.get().clear_range(0i32, unsafe { this.category_scores.r() }.len());
+}
+
+/// `GameContent.QuickStacking+DestinationHelper.SyncSlot` (QuickStacking.cs:91).
+#[inline]
+pub fn sync_slot<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>, mut slot: i32) {
+    if (this.chest.get().chest.index.get() >= 0i32) {
+        crate::sync::send_data(
+            g,
+            32i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            this.chest.get().chest.index.get(),
+            (slot as f32),
+            0.0f32,
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+}
+
+/// `GameContent.QuickStacking+DestinationHelper.TryGetCategoryScore` (QuickStacking.cs:76).
+#[inline]
+pub fn try_get_category_score<'a>(g: &'a Gen, this: &Ref<quick_stacking_destination_helper::Object>, mut category: i32, score: &mut i32) -> bool {
+    (*score) = unsafe { this.category_scores.r() }.at((category) as usize).get();
+    if ((*score) == 0i32) {
+        return false;
+    }
+    return true;
+}

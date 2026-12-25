@@ -12,6 +12,12 @@ impl Statics {
     }
 }
 
+/// `GameContent.Tile_Entities.TEHatRack.CanQuickSwapIntoHatRack` (TEHatRack.cs:331).
+#[inline]
+pub fn can_quick_swap_into_hat_rack<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> bool {
+    return (item.head_slot.get() > 0i32);
+}
+
 /// What `Terraria.GameContent.Tile_Entities.TEHatRack` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Tile_Entities.TEHatRack") {
@@ -241,6 +247,28 @@ pub fn on_player_update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut pla
     }
 }
 
+/// `GameContent.Tile_Entities.TEHatRack.PerformShiftClickAction` (TEHatRack.cs:309).
+#[inline]
+pub fn perform_shift_click_action<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr<Ref<item::Object>>, mut context: i32, mut slot: i32) -> bool {
+    let mut item: Ref<item::Object> = inv.at((slot) as usize).get();
+    if ((g.main.cursor_override.get() == 9i32) && (context == 0i32)) {
+        if (((((g.main.cursor_override.get() == 9i32) && !item::get_is_air(g, &item)) && !item.favorited.get()) && (context == 0i32))
+            && te_hat_rack::can_quick_swap_into_hat_rack(g, item.clone()))
+        {
+            return te_hat_rack::try_fitting(g, this, inv.clone(), slot);
+        }
+    } else if ((g.main.cursor_override.get() == 8i32) && ((context == 26i32) || (context == 27i32))) {
+        inv.at((slot) as usize).set(player::get_item(
+            g,
+            &main::get_local_player(g),
+            inv.at((slot) as usize).get(),
+            g.get_item_settings.quick_transfer_from_slot.get(),
+        ));
+        return true;
+    }
+    return false;
+}
+
 /// `GameContent.Tile_Entities.TEHatRack.ReadExtraData` (TEHatRack.cs:86).
 pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
     let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, reader.read_byte());
@@ -270,6 +298,47 @@ pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut read
             j += 1;
         }
     }
+}
+
+/// `GameContent.Tile_Entities.TEHatRack.TryFitting` (TEHatRack.cs:336).
+pub fn try_fitting<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr<Ref<item::Object>>, mut slot: i32) -> bool {
+    let mut item: Ref<item::Object> = inv.at((slot) as usize).get();
+    let mut num: i32 = (-1i32);
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < unsafe { this.te_hat_rack_items.r() }.len()) {
+            if item::get_is_air(g, &unsafe { this.te_hat_rack_items.r() }.at((i) as usize).get()) {
+                num = i;
+                g.te_hat_rack.hat_target_slot.set(i);
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    if (num == (-1i32)) {
+        num = g.te_hat_rack.hat_target_slot.get();
+    }
+    if ((item.stack.get() > 1i32) && !item::get_is_air(g, &unsafe { this.te_hat_rack_items.r() }.at((num) as usize).get())) {
+        return true;
+    }
+    crate::effects::sound_of_near(g, 7i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    if (item.stack.get() > 1i32) {
+        this.te_hat_rack_items.get().at((num) as usize).set(item.copy());
+        unsafe { this.te_hat_rack_items.r() }.at((num) as usize).get().stack.set(1i32);
+        item.stack.set(item.stack.get() - 1);
+    } else {
+        {
+            let s_ = unsafe { this.te_hat_rack_items.r() }.at((num) as usize).get();
+            let w_ = inv.at((slot) as usize).get();
+            unsafe { this.te_hat_rack_items.r() }.at((num) as usize).set(w_);
+            inv.at((slot) as usize).set(s_);
+        };
+    }
+    g.te_hat_rack.hat_target_slot.set(g.te_hat_rack.hat_target_slot.get() + 1);
+    if (g.te_hat_rack.hat_target_slot.get() >= unsafe { this.te_hat_rack_items.r() }.len()) {
+        g.te_hat_rack.hat_target_slot.set(0i32);
+    }
+    return true;
 }
 
 /// `GameContent.Tile_Entities.TEHatRack.WriteExtraData` (TEHatRack.cs:56).

@@ -676,6 +676,12 @@ pub fn can_fill_empty_ammo_slot<'a>(g: &'a Gen, this: &Ref<item::Object>) -> boo
     return false;
 }
 
+/// `Item.CanHavePrefixes` (Item.cs:494).
+#[inline]
+pub fn can_have_prefixes<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    return !item::get_rollable_prefixes(g, this).is_null();
+}
+
 /// `Item.CanPassivelyStackInWorld` (Item.cs:49585).
 #[inline]
 pub fn can_passively_stack_in_world<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
@@ -943,6 +949,37 @@ pub fn get_is_air<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
     return true;
 }
 
+/// `Item.get_Name` (Item.cs:338).
+#[inline]
+pub fn get_name<'a>(g: &'a Gen, this: &Ref<item::Object>) -> Str {
+    return {
+        let c_ = this.name_override.get();
+        if c_.is_null() {
+            crate::given::item_name(g, this.type_.get())
+        } else {
+            c_
+        }
+    };
+}
+
+/// `Item.get_OriginalDamage` (Item.cs:367).
+#[inline]
+pub fn get_original_damage<'a>(g: &'a Gen, this: &Ref<item::Object>) -> i32 {
+    return g.content_samples.items_by_type.get().get(&this.type_.get()).damage.get();
+}
+
+/// `Item.get_OriginalDefense` (Item.cs:369).
+#[inline]
+pub fn get_original_defense<'a>(g: &'a Gen, this: &Ref<item::Object>) -> i32 {
+    return g.content_samples.items_by_type.get().get(&this.type_.get()).defense.get();
+}
+
+/// `Item.get_OriginalRarity` (Item.cs:365).
+#[inline]
+pub fn get_original_rarity<'a>(g: &'a Gen, this: &Ref<item::Object>) -> i32 {
+    return g.content_samples.items_by_type.get().get(&this.type_.get()).rare.get();
+}
+
 /// `Item.get_PaintOrCoating` (Item.cs:355).
 #[inline]
 pub fn get_paint_or_coating<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
@@ -1125,6 +1162,15 @@ pub fn get_shimmer_equivalent_type<'a>(g: &'a Gen, this: &Ref<item::Object>, mut
     return this.type_.get();
 }
 
+/// `Item.GetStoreValue` (Item.cs:49913).
+#[inline]
+pub fn get_store_value<'a>(g: &'a Gen, this: &Ref<item::Object>) -> i32 {
+    if this.shop_custom_price.get().is_some() {
+        return this.shop_custom_price.get().expect("InvalidOperationException");
+    }
+    return this.value.get();
+}
+
 /// `Item.IsAPrefixableAccessory` (Item.cs:1151).
 #[inline]
 pub fn is_a_prefixable_accessory<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
@@ -1132,6 +1178,75 @@ pub fn is_a_prefixable_accessory<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bo
         return unsafe { g.item_id_sets.can_get_prefixes.r() }.at((this.type_.get()) as usize).get();
     }
     return false;
+}
+
+/// `Item.IsConsideredSameItemAsType` (Item.cs:47852).
+pub fn is_considered_same_item_as_type<'a>(g: &'a Gen, this: &Ref<item::Object>, mut compare_type: i32) -> bool {
+    match this.type_.get() {
+        5324i32 | 5329i32 | 5330i32 => {
+            if ((compare_type != 5324i32) && (compare_type != 5329i32)) {
+                return (compare_type == 5330i32);
+            }
+            return true;
+        }
+        4346i32 | 5391i32 => {
+            if (compare_type != 4346i32) {
+                return (compare_type == 5391i32);
+            }
+            return true;
+        }
+        4131i32 | 5325i32 => {
+            if (compare_type != 4131i32) {
+                return (compare_type == 5325i32);
+            }
+            return true;
+        }
+        6190i32 | 6195i32 => {
+            if (compare_type != 6190i32) {
+                return (compare_type == 6195i32);
+            }
+            return true;
+        }
+        5323i32 | 5455i32 => {
+            if (compare_type != 5323i32) {
+                return (compare_type == 5455i32);
+            }
+            return true;
+        }
+        4767i32 | 5453i32 => {
+            if (compare_type != 4767i32) {
+                return (compare_type == 5453i32);
+            }
+            return true;
+        }
+        5309i32 | 5454i32 => {
+            if (compare_type != 5309i32) {
+                return (compare_type == 5454i32);
+            }
+            return true;
+        }
+        5358i32 | 5359i32 | 5360i32 | 5361i32 | 5437i32 => {
+            if ((((compare_type != 5358i32) && (compare_type != 5360i32)) && (compare_type != 5359i32)) && (compare_type != 5361i32)) {
+                return (compare_type == 5437i32);
+            }
+            return true;
+        }
+        6168i32 | 6169i32 | 6193i32 | 6194i32 => {
+            if (((compare_type != 6168i32) && (compare_type != 6169i32)) && (compare_type != 6193i32)) {
+                return (compare_type == 6194i32);
+            }
+            return true;
+        }
+        2611i32 | 5526i32 => {
+            if (compare_type != 2611i32) {
+                return (compare_type == 5526i32);
+            }
+            return true;
+        }
+        _ => {
+            return (this.type_.get() == compare_type);
+        }
+    }
 }
 
 /// `Item.IsNotTheSameAs` (Item.cs:49859).
@@ -1552,6 +1667,14 @@ pub fn new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_
     return num;
 }
 
+/// `Item.OnCreated` (Item.cs:48946).
+#[inline]
+pub fn on_created<'a>(g: &'a Gen, this: &Ref<item::Object>, mut context: Ref<item_creation_context::Object>) {
+    if (this.type_.get() == 5437i32) {
+        crate::given::item_set_defaults(g, this, 5358i32, Default::default());
+    }
+}
+
 /// `Item.OnlyNeedOneInInventory` (Item.cs:1177).
 #[inline]
 pub fn only_need_one_in_inventory<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
@@ -1713,6 +1836,36 @@ pub fn start_caching_type<'a>(g: &'a Gen, mut t: i32) {
     if (unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).get() == (-1i32)) {
         unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).set(0i32);
     }
+}
+
+/// `Item.TryAddStack` (Item.cs:49554).
+pub fn try_add_stack<'a>(g: &'a Gen, this: &Ref<item::Object>, mut item_type: i32, amount_left_to_add: &mut i32) -> bool {
+    if ((*amount_left_to_add) < 0i32) {
+        (*amount_left_to_add) = 0i32;
+    }
+    if item::get_is_air(g, this) {
+        crate::given::item_set_defaults(g, this, item_type, Default::default());
+        (*amount_left_to_add) = ((*amount_left_to_add) - {
+            let x_ = math::min_i32((*amount_left_to_add), this.max_stack.get());
+            this.stack.set(x_);
+            x_
+        });
+        return true;
+    }
+    if (this.type_.get() != item_type) {
+        return false;
+    }
+    if (this.stack.get() >= this.max_stack.get()) {
+        return false;
+    }
+    let mut max: i32 = (this.max_stack.get() - this.stack.get());
+    let mut num: i32 = math::clamp((*amount_left_to_add), 0i32, max);
+    if (num <= 0i32) {
+        return false;
+    }
+    this.stack.set((this.stack.get() + num));
+    (*amount_left_to_add) = ((*amount_left_to_add) - num);
+    return true;
 }
 
 /// `Item.TryGetPrefixStatMultipliersForItem` (Item.cs:710).

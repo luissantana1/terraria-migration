@@ -188,6 +188,13 @@ impl<T: Clone> Arr<T> {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
     }
 }
+/// `ArraySegment`: a piece of an array.
+#[derive(Clone)]
+pub struct Segment<T> {
+    pub array: Arr<T>,
+    pub offset: i32,
+    pub count: i32,
+}
 impl<T: Clone> Arr<T> {
     pub fn to_list(&self) -> List<T> {
         List::from_vec((0..self.len() as usize).map(|i| self.at(i).get()).collect())
@@ -512,6 +519,16 @@ impl<T: Clone> List<T> {
             1 => hits.get(0),
             _ => throw("InvalidOperationException"),
         }
+    }
+    pub fn all_where(&self, f: impl FnMut(T) -> bool) -> bool {
+        self.to_vec().into_iter().all(f)
+    }
+    /// `List.Find`: the first one, or null.
+    pub fn find_where(&self, mut f: impl FnMut(T) -> bool) -> T
+    where
+        T: Default,
+    {
+        self.to_vec().into_iter().find(|x| f(x.clone())).unwrap_or_default()
     }
     pub fn any_where(&self, f: impl FnMut(T) -> bool) -> bool {
         self.to_vec().into_iter().any(f)

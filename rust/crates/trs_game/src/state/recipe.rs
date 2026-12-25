@@ -1961,6 +1961,18 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Recipe._recipeChests", || g.recipe.recipe_chests.set(List::<Ref<chest::Object>>::new()));
 }
 
+/// `Recipe.CollectedEnoughItemsToCraft` (Recipe.cs:275).
+#[inline]
+pub fn collected_enough_items_to_craft_recipe<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>) -> bool {
+    return recipe::collected_enough_items_to_craft_required_item_entrys(g, recipe.required_item_quick_lookup.get());
+}
+
+/// `Recipe.CollectedEnoughItemsToCraft` (Recipe.cs:280).
+#[inline]
+pub fn collected_enough_items_to_craft_required_item_entrys<'a>(g: &'a Gen, mut required_items: Arr<recipe_required_item_entry::Struct>) -> bool {
+    return (recipe::how_many_times_can_recipe_be_crafted_required_item_entrys(g, required_items.clone()) > 0i32);
+}
+
 /// `Recipe.ContainsIngredient` (Recipe.cs:16829).
 #[inline]
 pub fn contains_ingredient<'a>(g: &'a Gen, this: &Ref<recipe::Object>, mut item_type: i32) -> bool {
@@ -2123,6 +2135,82 @@ pub fn create_reverse_wall_recipes<'a>(g: &'a Gen) {
             i += 1;
         }
     }
+}
+
+/// `Recipe.GetIngredientCraftingDiscount` (Recipe.cs:214).
+#[inline]
+pub fn get_ingredient_crafting_discount<'a>(
+    g: &'a Gen,
+    this: &Ref<recipe::Object>,
+    mut player: Ref<player::Object>,
+    mut req: recipe_required_item_entry::Struct,
+) -> i32 {
+    let mut num: i32 = 0i32;
+    if (this.alchemy.get() && player.alchemy_table.get()) {
+        {
+            let mut i: i32 = 0i32;
+            while (i < req.stack) {
+                if (g.rand().next_i32(3i32) == 0i32) {
+                    num += 1;
+                }
+                i += 1;
+            }
+        }
+    }
+    return num;
+}
+
+/// `Recipe.GetIngredientsForOneCraft` (Recipe.cs:196).
+#[inline]
+pub fn get_ingredients_for_one_craft<'a>(
+    g: &'a Gen,
+    this: &Ref<recipe::Object>,
+    mut player: Ref<player::Object>,
+    mut ingredients: List<recipe_required_item_entry::Struct>,
+) {
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.recipe.max_requirements.get()) {
+            'c1: {
+                let mut required_item_entry: recipe_required_item_entry::Struct = unsafe { this.required_item_quick_lookup.r() }.at((i) as usize).get();
+                if (required_item_entry.item_id_or_recipe_group != 0i32) {
+                    required_item_entry.stack =
+                        (required_item_entry.stack - recipe::get_ingredient_crafting_discount(g, this, player.clone(), required_item_entry));
+                    if (required_item_entry.stack > 0i32) {
+                        ingredients.add(required_item_entry);
+                    }
+                    break 'c1;
+                }
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Recipe.HowManyTimesCanRecipeBeCrafted` (Recipe.cs:290).
+#[inline]
+pub fn how_many_times_can_recipe_be_crafted_required_item_entrys<'a>(g: &'a Gen, mut required_items: Arr<recipe_required_item_entry::Struct>) -> i32 {
+    let mut num: i32 = 2147483647i32;
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < required_items.len()) {
+            let mut required_item_entry: recipe_required_item_entry::Struct = required_items.at((i) as usize).get();
+            if (required_item_entry.item_id_or_recipe_group == 0i32) {
+                break 'l1;
+            }
+            let mut value: i32 = Default::default();
+            if !g.recipe.owned_items.get().try_get_value(&required_item_entry.item_id_or_recipe_group, &mut value) {
+                return 0i32;
+            }
+            num = math::min_i32(num, (value / required_item_entry.stack));
+            if (num == 0i32) {
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    return num;
 }
 
 /// `Recipe..ctor` (Recipe.cs:187).
@@ -17186,6 +17274,15 @@ pub fn setup_tile_inheritance<'a>(g: &'a Gen) {
     recipe::add_tile_counts_as(g, 355i32, 13i32);
     recipe::add_tile_counts_as(g, 699i32, 13i32);
     recipe::add_tile_counts_as(g, 304i32, 86i32);
+}
+
+/// `Recipe.SubtractOwnedItem` (Recipe.cs:261).
+#[inline]
+pub fn subtract_owned_item<'a>(g: &'a Gen, mut req: recipe_required_item_entry::Struct) {
+    let mut value: i32 = Default::default();
+    if g.recipe.owned_items.get().try_get_value(&req.item_id_or_recipe_group, &mut value) {
+        g.recipe.owned_items.get().set(req.item_id_or_recipe_group, math::max_i32((value - req.stack), 0i32));
+    }
 }
 
 /// `Recipe.TileUsedInRecipeInherited` (Recipe.cs:573).

@@ -91,7 +91,6 @@ pub fn apply_spawn_ownership<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut
     match owner {
         1i32 => {
             if ((g.main.net_mode.get() == 2i32) && (local_player_index == 255i32)) {
-                ();
             } else if (g.main.net_mode.get() != 0i32) {
                 world_item::reserve_for(g, this, local_player_index, g.world_item.default_grab_delay.get());
                 return;
@@ -401,7 +400,6 @@ pub fn entity_set_right<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut valu
 
 /// `WorldItem.FindOwner` (WorldItem.cs:188).
 pub fn find_owner<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut force_assign_to_server: bool) {
-    ();
     if force_assign_to_server {
         this.time_to_keep_reservation.set(0i32);
     }
@@ -1691,12 +1689,9 @@ pub fn replace_with<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut item: Re
 /// `WorldItem.ReserveFor` (WorldItem.cs:278).
 #[inline]
 pub fn reserve_for<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut player: i32, mut time_to_keep_reservation: i32) {
-    ();
-    ();
     if ((this.player_index_the_item_is_reserved_for.get() != 255i32)
         && unsafe { g.main.player.r() }.at((this.player_index_the_item_is_reserved_for.get()) as usize).get().active.get())
     {
-        ();
         return;
     }
     this.player_index_the_item_is_reserved_for.set(player);
@@ -1979,7 +1974,6 @@ pub fn update_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut i: i32) {
     this.who_am_i.set(i);
     if (unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((i) as usize).get() > 0i32) {
         if (g.main.net_mode.get() != 2i32) {
-            ();
             return;
         }
         {
@@ -1996,7 +1990,6 @@ pub fn update_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut i: i32) {
         return;
     }
     if (this.instanced.get() && (g.main.net_mode.get() == 2i32)) {
-        ();
         world_item::turn_to_air(g, this);
         return;
     }
@@ -2417,7 +2410,7 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
                     ),
                 ),
                 228i32,
-                Some(Vector2::new_f32_f32(0.0f32, (((-utils::next_float_unified_random(g, g.rand().clone())) * 0.3f32) - 1.5f32))),
+                Some(Vector2::new_f32_f32(0.0f32, (((0.0f32 - utils::next_float_unified_random(g, g.rand().clone())) * 0.3f32) - 1.5f32))),
                 127i32,
                 Default::default(),
                 1.0f32,
@@ -2440,7 +2433,7 @@ pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>
                     ),
                 ),
                 279i32,
-                Some(Vector2::new_f32_f32(0.0f32, (((-utils::next_float_unified_random(g, g.rand().clone())) * 0.3f32) - 1.5f32))),
+                Some(Vector2::new_f32_f32(0.0f32, (((0.0f32 - utils::next_float_unified_random(g, g.rand().clone())) * 0.3f32) - 1.5f32))),
                 127i32,
                 Default::default(),
                 1.0f32,

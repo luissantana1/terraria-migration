@@ -3896,7 +3896,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             || unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().dead.get())
         {
             num150 = (((this.direction.get() as f32) * num145) / 2.0f32);
-            num151 = ((-num145) / 2.0f32);
+            num151 = ((0.0f32 - num145) / 2.0f32);
         }
         if flag14 {
             let mut num156: f32 = unsafe { this.ai.r() }.at((2i32) as usize).get();
@@ -4376,10 +4376,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.y = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().y < (-num184)) {
+                if (this.velocity.get().y < (0.0f32 - num184)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num184);
+                        let w_ = (0.0f32 - num184);
                         let mut t_ = v_.get();
                         t_.y = w_;
                         v_.set(t_);
@@ -4430,10 +4430,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num186)) {
+                if (this.velocity.get().x < (0.0f32 - num186)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num186);
+                        let w_ = (0.0f32 - num186);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -4678,7 +4678,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 30i32,
                 10i32,
                 5i32,
-                ((-this.velocity.get().x) * 0.2f32),
+                ((0.0f32 - this.velocity.get().x) * 0.2f32),
                 3.0f32,
                 0i32,
                 Default::default(),
@@ -5252,10 +5252,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.y = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().y < (-num212)) {
+                if (this.velocity.get().y < (0.0f32 - num212)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num212);
+                        let w_ = (0.0f32 - num212);
                         let mut t_ = v_.get();
                         t_.y = w_;
                         v_.set(t_);
@@ -5365,7 +5365,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             {
                 let v_ = &this.velocity;
-                let n_ = (v_.get().x + (0.1f32 * (-unsafe { this.ai.r() }.at((0i32) as usize).get())));
+                let n_ = (v_.get().x + (0.1f32 * (0.0f32 - unsafe { this.ai.r() }.at((0i32) as usize).get())));
                 let mut t_ = v_.get();
                 t_.x = n_;
                 v_.set(t_);
@@ -5374,15 +5374,15 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 let mut num216: f32 = 15.0f32;
                 {
                     let v_ = &this.velocity;
-                    let n_ = (v_.get().x + (0.1f32 * (-unsafe { this.ai.r() }.at((0i32) as usize).get())));
+                    let n_ = (v_.get().x + (0.1f32 * (0.0f32 - unsafe { this.ai.r() }.at((0i32) as usize).get())));
                     let mut t_ = v_.get();
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num216)) {
+                if (this.velocity.get().x < (0.0f32 - num216)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num216);
+                        let w_ = (0.0f32 - num216);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -5399,7 +5399,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             } else if main::get_expert_mode(g) {
                 {
                     let v_ = &this.velocity;
-                    let n_ = (v_.get().x + (0.07f32 * (-unsafe { this.ai.r() }.at((0i32) as usize).get())));
+                    let n_ = (v_.get().x + (0.07f32 * (0.0f32 - unsafe { this.ai.r() }.at((0i32) as usize).get())));
                     let mut t_ = v_.get();
                     t_.x = n_;
                     v_.set(t_);
@@ -6282,7 +6282,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 num234 = 6.0f32;
                 num235 = 5.0f32;
             }
-            if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (-num234))) {
+            if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (0.0f32 - num234))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x - num232);
@@ -6307,10 +6307,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if (this.velocity.get().x < (-num234)) {
+                if (this.velocity.get().x < (0.0f32 - num234)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num234);
+                        let w_ = (0.0f32 - num234);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -6324,7 +6324,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num234)) {
+                if (this.velocity.get().x < (0.0f32 - num234)) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x + num232);
@@ -6351,7 +6351,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     }
                 }
             }
-            if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (-num235))) {
+            if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (0.0f32 - num235))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().y - num233);
@@ -6376,10 +6376,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if (this.velocity.get().y < (-num235)) {
+                if (this.velocity.get().y < (0.0f32 - num235)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num235);
+                        let w_ = (0.0f32 - num235);
                         let mut t_ = v_.get();
                         t_.y = w_;
                         v_.set(t_);
@@ -6393,7 +6393,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.y = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().y < (-num235)) {
+                if (this.velocity.get().y < (0.0f32 - num235)) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().y + num233);
@@ -6991,7 +6991,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-            } else if (this.velocity.get().y > (-num243)) {
+            } else if (this.velocity.get().y > (0.0f32 - num243)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().y - num241);
@@ -7010,7 +7010,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-            } else if (this.velocity.get().x > (-num242)) {
+            } else if (this.velocity.get().x > (0.0f32 - num242)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x - num240);
@@ -7871,7 +7871,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     if (this.type_.get() == 615i32) {
                         num271 = 3.0f32;
                     }
-                    if ((this.velocity.get().x < (-num271)) || (this.velocity.get().x > num271)) {
+                    if ((this.velocity.get().x < (0.0f32 - num271)) || (this.velocity.get().x > num271)) {
                         {
                             let v_ = &this.velocity;
                             let n_ = (v_.get().x * 0.95f32);
@@ -8470,7 +8470,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.995f32));
                     num279 = 3.0f32;
                 }
-                if ((((this.velocity.get().x > (-num279)) && (this.velocity.get().x < num279)) && (this.velocity.get().y > (-num279)))
+                if ((((this.velocity.get().x > (0.0f32 - num279)) && (this.velocity.get().x < num279)) && (this.velocity.get().y > (0.0f32 - num279)))
                     && (this.velocity.get().y < num279))
                 {
                     if (this.type_.get() == 221i32) {
@@ -8907,11 +8907,11 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.direction_y.get() < 0i32) && (this.velocity.get().y <= (-num304))) {
+        } else if ((this.direction_y.get() < 0i32) && (this.velocity.get().y <= (0.0f32 - num304))) {
             this.direction_y.set((this.direction_y.get() * (-1i32)));
             {
                 let v_ = &this.velocity;
-                let w_ = (-num304);
+                let w_ = (0.0f32 - num304);
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -8928,11 +8928,11 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.direction.get() < 0i32) && (this.velocity.get().x <= (-num304))) {
+        } else if ((this.direction.get() < 0i32) && (this.velocity.get().x <= (0.0f32 - num304))) {
             this.direction.set((this.direction.get() * (-1i32)));
             {
                 let v_ = &this.velocity;
-                let w_ = (-num304);
+                let w_ = (0.0f32 - num304);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -9308,7 +9308,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             this.sprite_direction.set(this.direction.get());
             if (this.direction.get() < 0i32) {
-                this.rotation.set((math::atan2(((-num326) as f64), ((-num325) as f64)) as f32));
+                this.rotation.set((math::atan2(((0.0f32 - num326) as f64), ((0.0f32 - num325) as f64)) as f32));
             } else {
                 this.rotation.set((math::atan2((num326 as f64), (num325 as f64)) as f32));
             }
@@ -9747,7 +9747,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
             }
         }
-        if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (-num345))) {
+        if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (0.0f32 - num345))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - 0.1f32);
@@ -9772,10 +9772,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().x < (-num345)) {
+            if (this.velocity.get().x < (0.0f32 - num345)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num345);
+                    let w_ = (0.0f32 - num345);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -9789,7 +9789,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num345)) {
+            if (this.velocity.get().x < (0.0f32 - num345)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x + 0.1f32);
@@ -9817,7 +9817,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
         }
         num345 = (if (this.type_.get() != 490i32) { 1.5f32 } else { 1.0f32 });
-        if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (-num345))) {
+        if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (0.0f32 - num345))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().y - 0.04f32);
@@ -9842,10 +9842,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().y < (-num345)) {
+            if (this.velocity.get().y < (0.0f32 - num345)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num345);
+                    let w_ = (0.0f32 - num345);
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -9859,7 +9859,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.y = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().y < (-num345)) {
+            if (this.velocity.get().y < (0.0f32 - num345)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().y + 0.05f32);
@@ -10188,10 +10188,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if (((this.direction.get() == 1i32) && (this.velocity.get().x < 0.0f32)) && (this.velocity.get().x > ((-num356) + 1.0f32))) {
+                if (((this.direction.get() == 1i32) && (this.velocity.get().x < 0.0f32)) && (this.velocity.get().x > ((0.0f32 - num356) + 1.0f32))) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = ((-num356) + 1.0f32);
+                        let w_ = ((0.0f32 - num356) + 1.0f32);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -10225,7 +10225,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     }
                 }
             }
-            if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (-num356))) {
+            if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (0.0f32 - num356))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x - 0.1f32);
@@ -10250,10 +10250,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if (this.velocity.get().x < (-num356)) {
+                if (this.velocity.get().x < (0.0f32 - num356)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num356);
+                        let w_ = (0.0f32 - num356);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -10267,7 +10267,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num356)) {
+                if (this.velocity.get().x < (0.0f32 - num356)) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x + 0.1f32);
@@ -10882,7 +10882,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if (this.velocity.get().x < 0.0f32) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-num382);
+                let w_ = (0.0f32 - num382);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -10945,7 +10945,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 + ((unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().width.get() / 2i32) as f32))
                 > (this.position.get().x + ((this.width.get() / 2i32) as f32)))
             {
-                this.rotation.set(((math::atan2(((-num388) as f64), ((-num387) as f64)) as f32) + 3.14f32));
+                this.rotation.set(((math::atan2(((0.0f32 - num388) as f64), ((0.0f32 - num387) as f64)) as f32) + 3.14f32));
             } else {
                 this.rotation.set(0.0f32);
             }
@@ -11176,7 +11176,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 + ((unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().width.get() / 2i32) as f32))
                 > (this.position.get().x + ((this.width.get() / 2i32) as f32)))
             {
-                this.rotation.set(((math::atan2(((-num406) as f64), ((-num405) as f64)) as f32) + 3.14f32));
+                this.rotation.set(((math::atan2(((0.0f32 - num406) as f64), ((0.0f32 - num405) as f64)) as f32) + 3.14f32));
             } else {
                 this.rotation.set(0.0f32);
                 flag42 = false;
@@ -11544,10 +11544,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().x < (-num422)) {
+            if (this.velocity.get().x < (0.0f32 - num422)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num422);
+                    let w_ = (0.0f32 - num422);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -11562,10 +11562,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().y < (-num422)) {
+            if (this.velocity.get().y < (0.0f32 - num422)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num422);
+                    let w_ = (0.0f32 - num422);
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -13854,10 +13854,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.y = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().y < (-num510)) {
+                if (this.velocity.get().y < (0.0f32 - num510)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num510);
+                        let w_ = (0.0f32 - num510);
                         let mut t_ = v_.get();
                         t_.y = w_;
                         v_.set(t_);
@@ -13908,10 +13908,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num512)) {
+                if (this.velocity.get().x < (0.0f32 - num512)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num512);
+                        let w_ = (0.0f32 - num512);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -15701,8 +15701,8 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     let mut num562: i32 = 0i32;
                     let mut num563: i32 = 102i32;
                     num560 = (num561 / num560);
-                    num558 = ((-num558) * num560);
-                    num559 = ((-num559) * num560);
+                    num558 = ((0.0f32 - num558) * num560);
+                    num559 = ((0.0f32 - num559) * num560);
                     num558 = (num558 + ((g.rand().next_i32_i32((-40i32), 41i32) as f32) * 0.01f32));
                     num559 = (num559 + ((g.rand().next_i32_i32((-40i32), 41i32) as f32) * 0.01f32));
                     vector59.x = (vector59.x + (num558 * 4.0f32));
@@ -16643,10 +16643,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 v_.set(t_);
             }
         }
-        if ((this.velocity.get().x < (-num586)) && (this.direction.get() < 0i32)) {
+        if ((this.velocity.get().x < (0.0f32 - num586)) && (this.direction.get() < 0i32)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-num586);
+                let w_ = (0.0f32 - num586);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -16885,7 +16885,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             if ((this.type_.get() >= 496i32) && (this.type_.get() <= 497i32)) {
                 let mut num613: f32 = 0.5f32;
-                if ((this.velocity.get().x < (-num613)) || (this.velocity.get().x > num613)) {
+                if ((this.velocity.get().x < (0.0f32 - num613)) || (this.velocity.get().x > num613)) {
                     if (this.velocity.get().y == 0.0f32) {
                         this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
                     }
@@ -16906,7 +16906,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             v_.set(t_);
                         }
                     }
-                } else if ((this.velocity.get().x > (-num613)) && (this.direction.get() == (-1i32))) {
+                } else if ((this.velocity.get().x > (0.0f32 - num613)) && (this.direction.get() == (-1i32))) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x - 0.07f32);
@@ -16914,10 +16914,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         t_.x = n_;
                         v_.set(t_);
                     }
-                    if (this.velocity.get().x < (-num613)) {
+                    if (this.velocity.get().x < (0.0f32 - num613)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = (-num613);
+                            let w_ = (0.0f32 - num613);
                             let mut t_ = v_.get();
                             t_.x = w_;
                             v_.set(t_);
@@ -16928,7 +16928,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             let mut num614: f32 = 1.0f32;
             if (num606 < 400.0f32) {
-                if ((this.velocity.get().x < (-num614)) || (this.velocity.get().x > num614)) {
+                if ((this.velocity.get().x < (0.0f32 - num614)) || (this.velocity.get().x > num614)) {
                     if (this.velocity.get().y == 0.0f32) {
                         this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
                     }
@@ -16949,7 +16949,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             v_.set(t_);
                         }
                     }
-                } else if ((this.velocity.get().x > (-num614)) && (this.direction.get() == (-1i32))) {
+                } else if ((this.velocity.get().x > (0.0f32 - num614)) && (this.direction.get() == (-1i32))) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x - 0.07f32);
@@ -16957,10 +16957,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         t_.x = n_;
                         v_.set(t_);
                     }
-                    if (this.velocity.get().x < (-num614)) {
+                    if (this.velocity.get().x < (0.0f32 - num614)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = (-num614);
+                            let w_ = (0.0f32 - num614);
                             let mut t_ = v_.get();
                             t_.x = w_;
                             v_.set(t_);
@@ -17574,7 +17574,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         }
         if unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().dead.get() {
             num636 = (((this.direction.get() as f32) * num634) / 2.0f32);
-            num637 = ((-num634) / 2.0f32);
+            num637 = ((0.0f32 - num634) / 2.0f32);
         }
         this.sprite_direction.set((-1i32));
         if !collision::can_hit_vector2_i32_i32_vector2_i32_i32(
@@ -17797,7 +17797,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             this.net_update.set(true);
             {
                 let v_ = &this.velocity;
-                let w_ = (this.old_velocity.get().x * (-num640));
+                let w_ = (this.old_velocity.get().x * (0.0f32 - num640));
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -17825,7 +17825,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             this.net_update.set(true);
             {
                 let v_ = &this.velocity;
-                let w_ = (this.old_velocity.get().y * (-num640));
+                let w_ = (this.old_velocity.get().y * (0.0f32 - num640));
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -18787,10 +18787,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if (this.velocity.get().y < (-num668)) {
+                if (this.velocity.get().y < (0.0f32 - num668)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num668);
+                        let w_ = (0.0f32 - num668);
                         let mut t_ = v_.get();
                         t_.y = w_;
                         v_.set(t_);
@@ -19867,7 +19867,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
         }
         if (num716 > num714) {
-            if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (-num712))) {
+            if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (0.0f32 - num712))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x - num710);
@@ -19892,10 +19892,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if (this.velocity.get().x < (-num712)) {
+                if (this.velocity.get().x < (0.0f32 - num712)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num712);
+                        let w_ = (0.0f32 - num712);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -19909,7 +19909,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num712)) {
+                if (this.velocity.get().x < (0.0f32 - num712)) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x + num710);
@@ -19975,10 +19975,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
             }
         }
-        if (this.velocity.get().y < (-num713)) {
+        if (this.velocity.get().y < (0.0f32 - num713)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-num713);
+                let w_ = (0.0f32 - num713);
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -23860,10 +23860,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().x < (-num959)) {
+            if (this.velocity.get().x < (0.0f32 - num959)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num959);
+                    let w_ = (0.0f32 - num959);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -24042,7 +24042,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     }
                 }
             }
-            if ((this.velocity.get().x > num968) || (this.velocity.get().x < (-num968))) {
+            if ((this.velocity.get().x > num968) || (this.velocity.get().x < (0.0f32 - num968))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x * 0.95f32);
@@ -24743,8 +24743,8 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         num1018 = (num1018 * num1021);
         num1019 = (num1019 * num1021);
         if g.main.day_time.get() {
-            num1018 = (-num1018);
-            num1019 = (-num1019);
+            num1018 = (0.0f32 - num1018);
+            num1019 = (0.0f32 - num1019);
         }
         {
             let v_ = &unsafe { this.ai.r() }.at((0i32) as usize);
@@ -25049,7 +25049,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
         }
         if this.collide_x.get() {
-            num1022 = (if !(this.velocity.get().x < 0.0f32) { (-math::abs_f32(num1022)) } else { math::abs_f32(num1022) });
+            num1022 = (if !(this.velocity.get().x < 0.0f32) { (0.0f32 - math::abs_f32(num1022)) } else { math::abs_f32(num1022) });
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x * (-0.2f32));
@@ -26469,7 +26469,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             let mut vector129: Vector2 = Vector2::op_subtraction(vector128, Vector2::op_multiply_vector2_f32(Vector2::unit_y(), num1092));
             vector129 = Vector2::op_addition(
                 vector129,
-                Vector2::op_multiply_vector2_f32(Vector2::unit_x(), (if (vector128.x < 0.0f32) { num1093 } else { (-num1093) })),
+                Vector2::op_multiply_vector2_f32(Vector2::unit_x(), (if (vector128.x < 0.0f32) { num1093 } else { (0.0f32 - num1093) })),
             );
             let mut num1112: f32 = vector128.length();
             vector128 = Vector2::op_multiply_vector2_f32(Vector2::normalize_vector2(vector128), num1111);
@@ -27735,7 +27735,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 {
                     let hv_ = unsafe { g.main.dust.r() }.at((num1158) as usize).get();
                     let v_ = &hv_.velocity;
-                    let w_ = (-math::abs_f32(unsafe { g.main.dust.r() }.at((num1158) as usize).get().velocity.get().y));
+                    let w_ = (0.0f32 - math::abs_f32(unsafe { g.main.dust.r() }.at((num1158) as usize).get().velocity.get().y));
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -27772,7 +27772,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 {
                     let hv_ = unsafe { g.main.dust.r() }.at((num1159) as usize).get();
                     let v_ = &hv_.velocity;
-                    let w_ = (-math::abs_f32(unsafe { g.main.dust.r() }.at((num1159) as usize).get().velocity.get().y));
+                    let w_ = (0.0f32 - math::abs_f32(unsafe { g.main.dust.r() }.at((num1159) as usize).get().velocity.get().y));
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -27812,7 +27812,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 {
                     let hv_ = unsafe { g.main.dust.r() }.at((num1160) as usize).get();
                     let v_ = &hv_.velocity;
-                    let w_ = (-math::abs_f32(unsafe { g.main.dust.r() }.at((num1160) as usize).get().velocity.get().y));
+                    let w_ = (0.0f32 - math::abs_f32(unsafe { g.main.dust.r() }.at((num1160) as usize).get().velocity.get().y));
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -27849,7 +27849,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 {
                     let hv_ = unsafe { g.main.dust.r() }.at((num1161) as usize).get();
                     let v_ = &hv_.velocity;
-                    let w_ = (-math::abs_f32(unsafe { g.main.dust.r() }.at((num1161) as usize).get().velocity.get().y));
+                    let w_ = (0.0f32 - math::abs_f32(unsafe { g.main.dust.r() }.at((num1161) as usize).get().velocity.get().y));
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -28110,8 +28110,8 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 let mut num1178: f32 = 250.0f32;
                 if (num1177 < num1178) {
                     let mut num1179: f32 = (-4.0f32);
-                    if ((-num1179) > num1177) {
-                        num1179 = (-num1177);
+                    if ((0.0f32 - num1179) > num1177) {
+                        num1179 = (0.0f32 - num1177);
                     }
                     {
                         let v_ = &this.velocity;
@@ -28217,8 +28217,8 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         let mut num1186: f32 = 170.0f32;
                         if (num1185 < num1186) {
                             let mut num1187: f32 = (-4.0f32);
-                            if ((-num1187) > num1185) {
-                                num1187 = (-num1185);
+                            if ((0.0f32 - num1187) > num1185) {
+                                num1187 = (0.0f32 - num1185);
                             }
                             {
                                 let v_ = &this.velocity;
@@ -28408,8 +28408,8 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 let mut num1206: f32 = 250.0f32;
                 if (num1205 < num1206) {
                     let mut num1207: f32 = (-4.0f32);
-                    if ((-num1207) > num1205) {
-                        num1207 = (-num1205);
+                    if ((0.0f32 - num1207) > num1205) {
+                        num1207 = (0.0f32 - num1205);
                     }
                     {
                         let v_ = &this.velocity;
@@ -28753,7 +28753,6 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     ),
                 );
             } else {
-                ();
             }
             let mut spinningpoint9: Vector2 =
                 Vector2::op_division_vector2_f32(Vector2::op_multiply_vector2_f32(Vector2::unit_y(), ((-this.height.get()) as f32)), 2.0f32);
@@ -29130,7 +29129,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            let mut num1254: i32 = i32_f64((((-unsafe { this.ai.r() }.at((3i32) as usize).get()) - 1.0f32) as f64));
+            let mut num1254: i32 = i32_f64((((0.0f32 - unsafe { this.ai.r() }.at((3i32) as usize).get()) - 1.0f32) as f64));
             if (num1254 == (-1i32)) {
                 this.life.set(0i32);
                 npc::hit_effect(g, this, 0i32, 10.0f64);
@@ -29830,10 +29829,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().x < (-num1284)) {
+            if (this.velocity.get().x < (0.0f32 - num1284)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num1284);
+                    let w_ = (0.0f32 - num1284);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -29846,8 +29845,8 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             if (num1288 > num1285) {
                 num1288 = num1285;
-            } else if (num1288 < (-num1285)) {
-                num1288 = (-num1285);
+            } else if (num1288 < (0.0f32 - num1285)) {
+                num1288 = (0.0f32 - num1285);
             }
             {
                 let v_ = &this.velocity;
@@ -29859,7 +29858,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if (((unsafe { this.ai.r() }.at((1i32) as usize).get() > 0.0f32)
                 && ((player::entity_get_center(g, &unsafe { g.main.player.r() }.at((this.target.get()) as usize).get()).x
                     - npc::entity_get_center(g, this).x)
-                    < (-num1286)))
+                    < (0.0f32 - num1286)))
                 || ((unsafe { this.ai.r() }.at((1i32) as usize).get() < 0.0f32)
                     && ((player::entity_get_center(g, &unsafe { g.main.player.r() }.at((this.target.get()) as usize).get()).x
                         - npc::entity_get_center(g, this).x)
@@ -30577,7 +30576,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if this.collide_x.get() {
                 {
                     let v_ = &this.velocity;
-                    let n_ = (v_.get().x * ((-this.old_velocity.get().x) * 0.5f32));
+                    let n_ = (v_.get().x * ((0.0f32 - this.old_velocity.get().x) * 0.5f32));
                     let mut t_ = v_.get();
                     t_.x = n_;
                     v_.set(t_);
@@ -30604,7 +30603,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if this.collide_y.get() {
                 {
                     let v_ = &this.velocity;
-                    let n_ = (v_.get().y * ((-this.old_velocity.get().y) * 0.5f32));
+                    let n_ = (v_.get().y * ((0.0f32 - this.old_velocity.get().y) * 0.5f32));
                     let mut t_ = v_.get();
                     t_.y = n_;
                     v_.set(t_);
@@ -30765,7 +30764,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if this.collide_x.get() {
                 {
                     let v_ = &this.velocity;
-                    let n_ = (v_.get().x * ((-this.old_velocity.get().x) * 0.5f32));
+                    let n_ = (v_.get().x * ((0.0f32 - this.old_velocity.get().x) * 0.5f32));
                     let mut t_ = v_.get();
                     t_.x = n_;
                     v_.set(t_);
@@ -30792,7 +30791,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if this.collide_y.get() {
                 {
                     let v_ = &this.velocity;
-                    let n_ = (v_.get().y * ((-this.old_velocity.get().y) * 0.5f32));
+                    let n_ = (v_.get().y * ((0.0f32 - this.old_velocity.get().y) * 0.5f32));
                     let mut t_ = v_.get();
                     t_.y = n_;
                     v_.set(t_);
@@ -31335,7 +31334,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if this.collide_x.get() {
                 {
                     let v_ = &this.velocity;
-                    let n_ = (v_.get().x * ((-this.old_velocity.get().x) * 0.5f32));
+                    let n_ = (v_.get().x * ((0.0f32 - this.old_velocity.get().x) * 0.5f32));
                     let mut t_ = v_.get();
                     t_.x = n_;
                     v_.set(t_);
@@ -31362,7 +31361,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if this.collide_y.get() {
                 {
                     let v_ = &this.velocity;
-                    let n_ = (v_.get().y * ((-this.old_velocity.get().y) * 0.5f32));
+                    let n_ = (v_.get().y * ((0.0f32 - this.old_velocity.get().y) * 0.5f32));
                     let mut t_ = v_.get();
                     t_.y = n_;
                     v_.set(t_);
@@ -32188,7 +32187,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         }
                         {
                             let v_ = &dust9.velocity;
-                            let w_ = ((-math::abs_f32((((dust9.velocity.get().y - (num1369 as f32)) + this.velocity.get().y) - 4.0f32))) * 3.0f32);
+                            let w_ = ((0.0f32 - math::abs_f32((((dust9.velocity.get().y - (num1369 as f32)) + this.velocity.get().y) - 4.0f32))) * 3.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -32235,7 +32234,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             }
                             {
                                 let v_ = &dust10.velocity;
-                                let w_ = ((-math::abs_f32((((dust10.velocity.get().y - (num1370 as f32)) + this.velocity.get().y) - 4.0f32)))
+                                let w_ = ((0.0f32 - math::abs_f32((((dust10.velocity.get().y - (num1370 as f32)) + this.velocity.get().y) - 4.0f32)))
                                     * (1.0f32 + ((unsafe { this.ai.r() }.at((1i32) as usize).get() / 180.0f32) * 0.5f32)));
                                 let mut t_ = v_.get();
                                 t_.y = w_;
@@ -32299,7 +32298,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 }
                                 {
                                     let v_ = &dust11.velocity;
-                                    let w_ = ((-math::abs_f32(dust11.velocity.get().y)) * num1372);
+                                    let w_ = ((0.0f32 - math::abs_f32(dust11.velocity.get().y)) * num1372);
                                     let mut t_ = v_.get();
                                     t_.y = w_;
                                     v_.set(t_);
@@ -32640,7 +32639,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         }
                         {
                             let v_ = &dust14.velocity;
-                            let w_ = ((-math::abs_f32((((dust14.velocity.get().y - (num1383 as f32)) + this.velocity.get().y) - 4.0f32))) * 1.0f32);
+                            let w_ = ((0.0f32 - math::abs_f32((((dust14.velocity.get().y - (num1383 as f32)) + this.velocity.get().y) - 4.0f32))) * 1.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -32749,7 +32748,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         }
                         {
                             let v_ = &dust16.velocity;
-                            let w_ = ((-math::abs_f32((((dust16.velocity.get().y - (num1384 as f32)) + this.velocity.get().y) - 4.0f32))) * 1.0f32);
+                            let w_ = ((0.0f32 - math::abs_f32((((dust16.velocity.get().y - (num1384 as f32)) + this.velocity.get().y) - 4.0f32))) * 1.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -32842,7 +32841,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         }
                         {
                             let v_ = &dust18.velocity;
-                            let w_ = ((-math::abs_f32((((dust18.velocity.get().y - (num1385 as f32)) + this.velocity.get().y) - 4.0f32))) * 1.0f32);
+                            let w_ = ((0.0f32 - math::abs_f32((((dust18.velocity.get().y - (num1385 as f32)) + this.velocity.get().y) - 4.0f32))) * 1.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -33093,7 +33092,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     }
                     {
                         let v_ = &dust20.velocity;
-                        let w_ = ((-math::abs_f32((((dust20.velocity.get().y - (num1394 as f32)) + this.velocity.get().y) - 4.0f32))) * 1.0f32);
+                        let w_ = ((0.0f32 - math::abs_f32((((dust20.velocity.get().y - (num1394 as f32)) + this.velocity.get().y) - 4.0f32))) * 1.0f32);
                         let mut t_ = v_.get();
                         t_.y = w_;
                         v_.set(t_);
@@ -33813,12 +33812,12 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             let mut num1434: f32 = 2.0f32;
             let mut num1435: f32 = 0.1f32;
-            if ((this.velocity.get().x > num1434) || (this.velocity.get().x < (-num1434))) {
+            if ((this.velocity.get().x > num1434) || (this.velocity.get().x < (0.0f32 - num1434))) {
                 if (math::abs_f32(this.velocity.get().x) < (num1434 + (num1435 * 2.0f32))) {
                     if (this.velocity.get().x < 0.0f32) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = (-num1434);
+                            let w_ = (0.0f32 - num1434);
                             let mut t_ = v_.get();
                             t_.x = w_;
                             v_.set(t_);
@@ -33903,12 +33902,12 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         }
         let mut num1443: f32 = 2.0f32;
         let mut num1444: f32 = 0.1f32;
-        if ((this.velocity.get().y > num1443) || (this.velocity.get().y < (-num1443))) {
+        if ((this.velocity.get().y > num1443) || (this.velocity.get().y < (0.0f32 - num1443))) {
             if (math::abs_f32(this.velocity.get().y) < (num1443 + (num1444 * 2.0f32))) {
                 if (this.velocity.get().y < 0.0f32) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num1443);
+                        let w_ = (0.0f32 - num1443);
                         let mut t_ = v_.get();
                         t_.y = w_;
                         v_.set(t_);
@@ -34318,7 +34317,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     while (num1458 < 4i32) {
                         let mut vector210: Vector2 = utils::rotated_by_vector2_f64_vector2(
                             g,
-                            Vector2::new_f32_f32(0.0f32, (-num1456)),
+                            Vector2::new_f32_f32(0.0f32, (0.0f32 - num1456)),
                             ((1.5707964f32 * (num1458 as f32)) as f64),
                             Default::default(),
                         );
@@ -34849,7 +34848,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
             }
         }
-        if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (-num1466))) {
+        if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (0.0f32 - num1466))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - num1467);
@@ -34874,10 +34873,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().x < (-num1466)) {
+            if (this.velocity.get().x < (0.0f32 - num1466)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num1466);
+                    let w_ = (0.0f32 - num1466);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -34891,7 +34890,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num1466)) {
+            if (this.velocity.get().x < (0.0f32 - num1466)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x + num1467);
@@ -34918,7 +34917,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
             }
         }
-        if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (-num1468))) {
+        if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (0.0f32 - num1468))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().y - num1469);
@@ -34943,10 +34942,10 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().y < (-num1468)) {
+            if (this.velocity.get().y < (0.0f32 - num1468)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num1466);
+                    let w_ = (0.0f32 - num1466);
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -34960,7 +34959,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.y = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().y < (-num1468)) {
+            if (this.velocity.get().y < (0.0f32 - num1468)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().y + (num1469 * 1.25f32));
@@ -35173,7 +35172,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if ((this.velocity.get().x < (-num1492)) || (this.velocity.get().x > num1492)) {
+                if ((this.velocity.get().x < (0.0f32 - num1492)) || (this.velocity.get().x > num1492)) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x * 0.95f32);
@@ -35197,7 +35196,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         t_.y = n_;
                         v_.set(t_);
                     }
-                    if (this.velocity.get().y < (-num1493)) {
+                    if (this.velocity.get().y < (0.0f32 - num1493)) {
                         unsafe { this.ai.r() }.at((0i32) as usize).set(1.0f32);
                     }
                 } else {
@@ -35235,7 +35234,7 @@ pub fn ai<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if ((this.velocity.get().x < (-num1495)) || (this.velocity.get().x > num1495)) {
+                if ((this.velocity.get().x < (0.0f32 - num1495)) || (this.velocity.get().x > num1495)) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x * 0.95f32);
@@ -35821,7 +35820,7 @@ pub fn ai_001_slimes<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     ),
                 ),
                 228i32,
-                Some(Vector2::new_f32_f32(0.0f32, (((-utils::next_float_unified_random(g, g.rand().clone())) * 0.3f32) - 1.5f32))),
+                Some(Vector2::new_f32_f32(0.0f32, (((0.0f32 - utils::next_float_unified_random(g, g.rand().clone())) * 0.3f32) - 1.5f32))),
                 127i32,
                 Default::default(),
                 1.0f32,
@@ -36552,7 +36551,7 @@ pub fn ai_001_slimes<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if (this.collide_y.get() && (this.old_velocity.get().y > 4.0f32)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-this.old_velocity.get().y) * 0.7f32);
+                    let w_ = ((0.0f32 - this.old_velocity.get().y) * 0.7f32);
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -38058,7 +38057,7 @@ pub fn ai_001_slimes<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
                 let mut i2: i32 = i32_f64(((npc::entity_get_center(g, this).x / 16.0f32) as f64));
                 let mut j2: i32 = (i32_f64(((npc::entity_get_center(g, this).y / 16.0f32) as f64)) - 1i32);
-                if (world_gen::solid_tile_i32_i32_bool(g, i2, j2, false) && (((-this.velocity.get().y) + (this.height.get() as f32)) > 16.0f32)) {
+                if (world_gen::solid_tile_i32_i32_bool(g, i2, j2, false) && (((0.0f32 - this.velocity.get().y) + (this.height.get() as f32)) > 16.0f32)) {
                     {
                         let v_ = &this.velocity;
                         let w_ = ((-(16i32 - this.height.get())) as f32);
@@ -38955,7 +38954,7 @@ pub fn ai_002_floating_eye<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         let mut num3: f32 = 1.5f32;
         num2 = (num2 * (1.0f32 + (1.0f32 - this.scale.get())));
         num3 = (num3 * (1.0f32 + (1.0f32 - this.scale.get())));
-        if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (-num2))) {
+        if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (0.0f32 - num2))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - 0.1f32);
@@ -38980,10 +38979,10 @@ pub fn ai_002_floating_eye<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().x < (-num2)) {
+            if (this.velocity.get().x < (0.0f32 - num2)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num2);
+                    let w_ = (0.0f32 - num2);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -38997,7 +38996,7 @@ pub fn ai_002_floating_eye<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num2)) {
+            if (this.velocity.get().x < (0.0f32 - num2)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x + 0.1f32);
@@ -39024,7 +39023,7 @@ pub fn ai_002_floating_eye<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
             }
         }
-        if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (-num3))) {
+        if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (0.0f32 - num3))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().y - 0.04f32);
@@ -39049,10 +39048,10 @@ pub fn ai_002_floating_eye<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().y < (-num3)) {
+            if (this.velocity.get().y < (0.0f32 - num3)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num3);
+                    let w_ = (0.0f32 - num3);
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -39066,7 +39065,7 @@ pub fn ai_002_floating_eye<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.y = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().y < (-num3)) {
+            if (this.velocity.get().y < (0.0f32 - num3)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().y + 0.05f32);
@@ -39370,7 +39369,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if this.collide_x.get() {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-this.old_velocity.get().x);
+                    let w_ = (0.0f32 - this.old_velocity.get().x);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -39564,7 +39563,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if this.collide_x.get() {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-this.old_velocity.get().x);
+                    let w_ = (0.0f32 - this.old_velocity.get().x);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -39694,7 +39693,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            let mut num11: i32 = i32_f64((((-unsafe { this.ai.r() }.at((3i32) as usize).get()) - 1.0f32) as f64));
+            let mut num11: i32 = i32_f64((((0.0f32 - unsafe { this.ai.r() }.at((3i32) as usize).get()) - 1.0f32) as f64));
             let mut num12: i32 =
                 math::sign_f32((npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num11) as usize).get()).x - npc::entity_get_center(g, this).x));
             if (num12 != this.direction.get()) {
@@ -40132,7 +40131,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 if !flag3 {
                     let mut x: f32 = utils::to_rotation_vector2(g, 0.7853982f32).x;
                     let mut vector11: Vector2 = Vector2::normalize_vector2(vector10);
-                    if ((vector11.x > x) || (vector11.x < (-x))) {
+                    if ((vector11.x > x) || (vector11.x < (0.0f32 - x))) {
                         flag3 = true;
                     }
                 }
@@ -40998,7 +40997,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            let mut num56: i32 = i32_f64((((-unsafe { this.ai.r() }.at((3i32) as usize).get()) - 1.0f32) as f64));
+            let mut num56: i32 = i32_f64((((0.0f32 - unsafe { this.ai.r() }.at((3i32) as usize).get()) - 1.0f32) as f64));
             let mut num57: i32 =
                 math::sign_f32((npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num56) as usize).get()).x - npc::entity_get_center(g, this).x));
             if (num57 != this.direction.get()) {
@@ -41103,8 +41102,8 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         this.width.get(),
                         this.height.get(),
                         71i32,
-                        (-num59),
-                        (-num60),
+                        (0.0f32 - num59),
+                        (0.0f32 - num60),
                         200i32,
                         Default::default(),
                         2.0f32,
@@ -41376,7 +41375,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         }
     }
     if (this.type_.get() == 460i32) {
-        if ((this.velocity.get().y < (-g.npc.gravity.get())) || (this.velocity.get().y > g.npc.gravity.get())) {
+        if ((this.velocity.get().y < (0.0f32 - g.npc.gravity.get())) || (this.velocity.get().y > g.npc.gravity.get())) {
             this.knock_back_resist.set(0.0f32);
         } else {
             this.knock_back_resist.set(npc::get_knockback_multiplier_scaled_by_difficulty(g, this, 0.25f32));
@@ -41807,7 +41806,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
         }
         let mut num83: f32 = 3.5f32;
-        if ((this.velocity.get().x < (-num83)) || (this.velocity.get().x > num83)) {
+        if ((this.velocity.get().x < (0.0f32 - num83)) || (this.velocity.get().x > num83)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
             }
@@ -41837,7 +41836,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num83)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num83)) && (this.direction.get() == (-1i32))) {
             if ((this.velocity.get().y == 0.0f32) && (this.velocity.get().x > 0.0f32)) {
                 {
                     let v_ = &this.velocity;
@@ -41854,10 +41853,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num83)) {
+            if (this.velocity.get().x < (0.0f32 - num83)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num83);
+                    let w_ = (0.0f32 - num83);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42171,7 +42170,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         {
             num84 = (num84 * (1.0f32 + (1.0f32 - this.scale.get())));
         }
-        if ((this.velocity.get().x < (-num84)) || (this.velocity.get().x > num84)) {
+        if ((this.velocity.get().x < (0.0f32 - num84)) || (this.velocity.get().x > num84)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
             }
@@ -42210,7 +42209,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num84)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num84)) && (this.direction.get() == (-1i32))) {
             if ((this.type_.get() == 466i32) && (this.velocity.get().x > 2.0f32)) {
                 {
                     let v_ = &this.velocity;
@@ -42236,10 +42235,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num84)) {
+            if (this.velocity.get().x < (0.0f32 - num84)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num84);
+                    let w_ = (0.0f32 - num84);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42296,7 +42295,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             num85 = 2.5f32;
         }
         num85 = (num85 * (1.0f32 + (1.0f32 - this.scale.get())));
-        if ((this.velocity.get().x < (-num85)) || (this.velocity.get().x > num85)) {
+        if ((this.velocity.get().x < (0.0f32 - num85)) || (this.velocity.get().x > num85)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
             }
@@ -42317,7 +42316,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num85)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num85)) && (this.direction.get() == (-1i32))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - 0.07f32);
@@ -42325,10 +42324,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num85)) {
+            if (this.velocity.get().x < (0.0f32 - num85)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num85);
+                    let w_ = (0.0f32 - num85);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42387,7 +42386,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x < (-num86)) || (this.velocity.get().x > num86)) {
+        } else if ((this.velocity.get().x < (0.0f32 - num86)) || (this.velocity.get().x > num86)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
             }
@@ -42408,7 +42407,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num86)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num86)) && (this.direction.get() == (-1i32))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - 0.07f32);
@@ -42416,10 +42415,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num86)) {
+            if (this.velocity.get().x < (0.0f32 - num86)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num86);
+                    let w_ = (0.0f32 - num86);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42476,7 +42475,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if ((this.type_.get() == 79i32) || (this.type_.get() == 630i32)) {
             num87 = (num87 * 1.5f32);
         }
-        if ((this.velocity.get().x < (-num87)) || (this.velocity.get().x > num87)) {
+        if ((this.velocity.get().x < (0.0f32 - num87)) || (this.velocity.get().x > num87)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.7f32));
             }
@@ -42497,7 +42496,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num87)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num87)) && (this.direction.get() == (-1i32))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - num88);
@@ -42505,10 +42504,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num87)) {
+            if (this.velocity.get().x < (0.0f32 - num87)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num87);
+                    let w_ = (0.0f32 - num87);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42518,7 +42517,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     } else if (this.type_.get() == 287i32) {
         let mut num89: f32 = 5.0f32;
         let mut num90: f32 = 0.2f32;
-        if ((this.velocity.get().x < (-num89)) || (this.velocity.get().x > num89)) {
+        if ((this.velocity.get().x < (0.0f32 - num89)) || (this.velocity.get().x > num89)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.7f32));
             }
@@ -42539,7 +42538,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num89)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num89)) && (this.direction.get() == (-1i32))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - num90);
@@ -42547,10 +42546,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num89)) {
+            if (this.velocity.get().x < (0.0f32 - num89)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num89);
+                    let w_ = (0.0f32 - num89);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42562,7 +42561,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         let mut num92: f32 = 0.07f32;
         num91 = (num91 + ((1.0f32 - ((this.life.get() as f32) / (this.life_max.get() as f32))) * 1.5f32));
         num92 = (num92 + ((1.0f32 - ((this.life.get() as f32) / (this.life_max.get() as f32))) * 0.15f32));
-        if ((this.velocity.get().x < (-num91)) || (this.velocity.get().x > num91)) {
+        if ((this.velocity.get().x < (0.0f32 - num91)) || (this.velocity.get().x > num91)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.7f32));
             }
@@ -42583,7 +42582,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num91)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num91)) && (this.direction.get() == (-1i32))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - num92);
@@ -42591,10 +42590,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num91)) {
+            if (this.velocity.get().x < (0.0f32 - num91)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num91);
+                    let w_ = (0.0f32 - num91);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42606,7 +42605,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         let mut num94: f32 = 0.08f32;
         num93 = (num93 + ((1.0f32 - ((this.life.get() as f32) / (this.life_max.get() as f32))) * 2.0f32));
         num94 = (num94 + ((1.0f32 - ((this.life.get() as f32) / (this.life_max.get() as f32))) * 0.2f32));
-        if ((this.velocity.get().x < (-num93)) || (this.velocity.get().x > num93)) {
+        if ((this.velocity.get().x < (0.0f32 - num93)) || (this.velocity.get().x > num93)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.7f32));
             }
@@ -42627,7 +42626,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num93)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num93)) && (this.direction.get() == (-1i32))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - num94);
@@ -42635,10 +42634,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num93)) {
+            if (this.velocity.get().x < (0.0f32 - num93)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num93);
+                    let w_ = (0.0f32 - num93);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42659,7 +42658,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         } else {
             let mut num95: f32 = 0.15f32;
             let mut num96: f32 = 1.5f32;
-            if ((this.velocity.get().x < (-num96)) || (this.velocity.get().x > num96)) {
+            if ((this.velocity.get().x < (0.0f32 - num96)) || (this.velocity.get().x > num96)) {
                 if (this.velocity.get().y == 0.0f32) {
                     this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.7f32));
                 }
@@ -42680,7 +42679,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-            } else if ((this.velocity.get().x > (-num96)) && (this.direction.get() == (-1i32))) {
+            } else if ((this.velocity.get().x > (0.0f32 - num96)) && (this.direction.get() == (-1i32))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x - num95);
@@ -42688,10 +42687,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num96)) {
+                if (this.velocity.get().x < (0.0f32 - num96)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num96);
+                        let w_ = (0.0f32 - num96);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -42727,7 +42726,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             num98 = (num98 * 0.8f32);
         }
         num97 = (num97 + ((1.0f32 - ((this.life.get() as f32) / (this.life_max.get() as f32))) * 3.0f32));
-        if ((this.velocity.get().x < (-num97)) || (this.velocity.get().x > num97)) {
+        if ((this.velocity.get().x < (0.0f32 - num97)) || (this.velocity.get().x > num97)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.7f32));
             }
@@ -42757,7 +42756,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num97)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num97)) && (this.direction.get() == (-1i32))) {
             if (this.velocity.get().x > 0.0f32) {
                 {
                     let v_ = &this.velocity;
@@ -42774,10 +42773,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num97)) {
+            if (this.velocity.get().x < (0.0f32 - num97)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num97);
+                    let w_ = (0.0f32 - num97);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42884,7 +42883,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             num104 = 0.15f32;
             num105 = 0.98f32;
         }
-        if ((this.velocity.get().x < (-num103)) || (this.velocity.get().x > num103)) {
+        if ((this.velocity.get().x < (0.0f32 - num103)) || (this.velocity.get().x > num103)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), num105));
             }
@@ -42905,7 +42904,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num103)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num103)) && (this.direction.get() == (-1i32))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - num104);
@@ -42913,10 +42912,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num103)) {
+            if (this.velocity.get().x < (0.0f32 - num103)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num103);
+                    let w_ = (0.0f32 - num103);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -42930,7 +42929,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             this.damage.set(this.def_damage.get());
             let mut num106: f32 = 1.0f32;
             num106 = (num106 * (1.0f32 + (1.0f32 - this.scale.get())));
-            if ((this.velocity.get().x < (-num106)) || (this.velocity.get().x > num106)) {
+            if ((this.velocity.get().x < (0.0f32 - num106)) || (this.velocity.get().x > num106)) {
                 if (this.velocity.get().y == 0.0f32) {
                     this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
                 }
@@ -42951,7 +42950,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-            } else if ((this.velocity.get().x > (-num106)) && (this.direction.get() == (-1i32))) {
+            } else if ((this.velocity.get().x > (0.0f32 - num106)) && (this.direction.get() == (-1i32))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x - 0.07f32);
@@ -42959,10 +42958,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num106)) {
+                if (this.velocity.get().x < (0.0f32 - num106)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num106);
+                        let w_ = (0.0f32 - num106);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -43110,7 +43109,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         {
             num108 = (num108 * (1.0f32 + (1.0f32 - this.scale.get())));
         }
-        if ((this.velocity.get().x < (-num108)) || (this.velocity.get().x > num108)) {
+        if ((this.velocity.get().x < (0.0f32 - num108)) || (this.velocity.get().x > num108)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
             }
@@ -43131,7 +43130,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num108)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num108)) && (this.direction.get() == (-1i32))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - 0.07f32);
@@ -43139,10 +43138,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num108)) {
+            if (this.velocity.get().x < (0.0f32 - num108)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num108);
+                    let w_ = (0.0f32 - num108);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -43296,7 +43295,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if ((num116 < 0.0f32) && (this.velocity.get().x > (-num114))) {
+                if ((num116 < 0.0f32) && (this.velocity.get().x > (0.0f32 - num114))) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x - num113);
@@ -43322,10 +43321,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if (this.velocity.get().x < (-num114)) {
+                if (this.velocity.get().x < (0.0f32 - num114)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num114);
+                        let w_ = (0.0f32 - num114);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -43348,7 +43347,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if ((num117 < (-20.0f32)) && (this.velocity.get().y > (-num112))) {
+                if ((num117 < (-20.0f32)) && (this.velocity.get().y > (0.0f32 - num112))) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().y - num111);
@@ -43815,7 +43814,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if ((num131 < 40.0f32) && (this.velocity.get().x > (-num128))) {
+                if ((num131 < 40.0f32) && (this.velocity.get().x > (0.0f32 - num128))) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x - num129);
@@ -43841,10 +43840,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-                if (this.velocity.get().x < (-num128)) {
+                if (this.velocity.get().x < (0.0f32 - num128)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num128);
+                        let w_ = (0.0f32 - num128);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -43865,7 +43864,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             flag = true;
             {
                 let v_ = &this.velocity;
-                let w_ = (-num130);
+                let w_ = (0.0f32 - num130);
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -45169,7 +45168,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 flag23 = true;
                 unsafe { this.ai.r() }.at((3i32) as usize).set(0.0f32);
             }
-            if (((this.velocity.get().x < (-num181)) || (this.velocity.get().x > num181)) | flag23) {
+            if (((this.velocity.get().x < (0.0f32 - num181)) || (this.velocity.get().x > num181)) | flag23) {
                 if (this.velocity.get().y == 0.0f32) {
                     this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), num183));
                 }
@@ -45190,7 +45189,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-            } else if ((this.velocity.get().x > (-num181)) && (this.direction.get() == (-1i32))) {
+            } else if ((this.velocity.get().x > (0.0f32 - num181)) && (this.direction.get() == (-1i32))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x - num182);
@@ -45198,10 +45197,10 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num181)) {
+                if (this.velocity.get().x < (0.0f32 - num181)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num181);
+                        let w_ = (0.0f32 - num181);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -46408,7 +46407,7 @@ pub fn ai_005_eater_of_souls<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     }
     if flag {
         num4 = (((this.direction.get() as f32) * num) / 2.0f32);
-        num5 = ((-num) / 2.0f32);
+        num5 = ((0.0f32 - num) / 2.0f32);
     } else if ((this.type_.get() == 619i32) && (npc::entity_get_center(g, this).y > (npc_aimed_target::get_center(g, &mut target_data).y - 200.0f32))) {
         {
             let v_ = &this.velocity;
@@ -46636,7 +46635,7 @@ pub fn ai_005_eater_of_souls<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             this.net_update.set(true);
             {
                 let v_ = &this.velocity;
-                let w_ = (this.old_velocity.get().x * (-num15));
+                let w_ = (this.old_velocity.get().x * (0.0f32 - num15));
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -46664,7 +46663,7 @@ pub fn ai_005_eater_of_souls<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             this.net_update.set(true);
             {
                 let v_ = &this.velocity;
-                let w_ = (this.old_velocity.get().y * (-num15));
+                let w_ = (this.old_velocity.get().y * (0.0f32 - num15));
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -48629,7 +48628,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             t_.x = n_;
                             v_.set(t_);
                         }
-                    } else if (this.velocity.get().y > (-num46)) {
+                    } else if (this.velocity.get().y > (0.0f32 - num46)) {
                         {
                             let v_ = &this.velocity;
                             let n_ = (v_.get().y - num47);
@@ -48677,7 +48676,7 @@ pub fn ai_006_worms<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             t_.x = n_;
                             v_.set(t_);
                         }
-                    } else if (this.velocity.get().y > (-num46)) {
+                    } else if (this.velocity.get().y > (0.0f32 - num46)) {
                         {
                             let v_ = &this.velocity;
                             let n_ = (v_.get().y - num47);
@@ -49731,10 +49730,14 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
         }
         if (flag17 && !flag5) {
-            num14 = (if (num12 == (-1.0f32)) { 1i32 } else { (if (num13 != (-1.0f32)) { utils::to_direction_int(g, (num13 < (-num12))) } else { (-1i32) }) });
+            num14 = (if (num12 == (-1.0f32)) {
+                1i32
+            } else {
+                (if (num13 != (-1.0f32)) { utils::to_direction_int(g, (num13 < (0.0f32 - num12))) } else { (-1i32) })
+            });
             let mut num19: f32 = 0.0f32;
             if (num12 != (-1.0f32)) {
-                num19 = (-num12);
+                num19 = (0.0f32 - num12);
             }
             if ((num19 == 0.0f32) || ((num13 < num19) && (num13 > 0.0f32))) {
                 num19 = num13;
@@ -50185,7 +50188,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-            } else if ((this.velocity.get().x < (-num21)) || (this.velocity.get().x > num21)) {
+            } else if ((this.velocity.get().x < (0.0f32 - num21)) || (this.velocity.get().x > num21)) {
                 if (this.velocity.get().y == 0.0f32) {
                     this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
                 }
@@ -50206,7 +50209,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-            } else if ((this.velocity.get().x > (-num21)) && (this.direction.get() == (-1i32))) {
+            } else if ((this.velocity.get().x > (0.0f32 - num21)) && (this.direction.get() == (-1i32))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x - num22);
@@ -50300,7 +50303,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     }
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num30);
+                        let w_ = (0.0f32 - num30);
                         let mut t_ = v_.get();
                         t_.y = w_;
                         v_.set(t_);
@@ -50986,7 +50989,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num16) as usize).get()),
                         Vector2::new_f32_f32(
                             0.0f32,
-                            ((-num46)
+                            ((0.0f32 - num46)
                                 * math_helper::clamp(
                                     (npc::entity_distance(g, this, npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num16) as usize).get())) / num47),
                                     0.0f32,
@@ -51004,7 +51007,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num15) as usize).get()),
                         Vector2::new_f32_f32(
                             0.0f32,
-                            ((-num46)
+                            ((0.0f32 - num46)
                                 * math_helper::clamp(
                                     (npc::entity_distance(g, this, npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num15) as usize).get())) / num47),
                                     0.0f32,
@@ -51018,7 +51021,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 vec = Vector2::new_f32_f32((this.sprite_direction.get() as f32), (-1.0f32));
             }
             vec = Vector2::op_multiply_vector2_f32(vec, num43);
-            vec = Vector2::op_addition(vec, utils::random_vector2(g, g.rand().clone(), (-num48), num48));
+            vec = Vector2::op_addition(vec, utils::random_vector2(g, g.rand().clone(), (0.0f32 - num48), num48));
             let mut num49: i32 = 1000i32;
             if (this.type_.get() == 124i32) {
                 num49 = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
@@ -51329,7 +51332,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 vec2 = Vector2::new_f32_f32((this.sprite_direction.get() as f32), 0.0f32);
             }
             vec2 = Vector2::op_multiply_vector2_f32(vec2, num52);
-            vec2 = Vector2::op_addition(vec2, utils::random_vector2(g, g.rand().clone(), (-num56), num56));
+            vec2 = Vector2::op_addition(vec2, utils::random_vector2(g, g.rand().clone(), (0.0f32 - num56), num56));
             let mut num58: i32 = 1000i32;
             num58 = (if (this.type_.get() != 227i32) {
                 projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
@@ -51555,7 +51558,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num69) as usize).get()),
                         Vector2::new_f32_f32(
                             0.0f32,
-                            ((-num65)
+                            ((0.0f32 - num65)
                                 * math_helper::clamp(
                                     (npc::entity_distance(g, this, npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num69) as usize).get())) / num66),
                                     0.0f32,
@@ -51569,7 +51572,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 vec4 = Vector2::new_f32_f32((this.sprite_direction.get() as f32), 0.0f32);
             }
             vec4 = Vector2::op_multiply_vector2_f32(vec4, num62);
-            vec4 = Vector2::op_addition(vec4, utils::random_vector2(g, g.rand().clone(), (-num68), num68));
+            vec4 = Vector2::op_addition(vec4, utils::random_vector2(g, g.rand().clone(), (0.0f32 - num68), num68));
             if (this.type_.get() == 108i32) {
                 let mut num70: i32 = g.rand().next_from_list(&Arr::<i32>::from_vec(vec![1i32, 1i32, 1i32, 1i32, 2i32, 2i32, 3i32]));
                 {
@@ -52109,7 +52112,11 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     if (npc::get_is_like_a_town_npc(g, this) && (!flag5 | flag17)) {
         if flag5 {
             num3 = (num3 * 0.8f32);
-            num14 = (if (num12 == (-1.0f32)) { 1i32 } else { (if (num13 != (-1.0f32)) { utils::to_direction_int(g, (num13 < (-num12))) } else { (-1i32) }) });
+            num14 = (if (num12 == (-1.0f32)) {
+                1i32
+            } else {
+                (if (num13 != (-1.0f32)) { utils::to_direction_int(g, (num13 < (0.0f32 - num12))) } else { (-1i32) })
+            });
         }
         let mut flag31: bool = (((unsafe { this.ai.r() }.at((0i32) as usize).get() < 2.0f32) && !flag17) && !this.wet.get());
         let mut flag32: bool = ((((unsafe { this.ai.r() }.at((0i32) as usize).get() < 2.0f32)
@@ -53444,7 +53451,9 @@ pub fn ai_015_king_slime<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if g.main.get_good_world.get() {
             num7 = 6.0f32;
         }
-        if (((this.direction.get() == 1i32) && (this.velocity.get().x < num7)) || ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (-num7)))) {
+        if (((this.direction.get() == 1i32) && (this.velocity.get().x < num7))
+            || ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (0.0f32 - num7))))
+        {
             if (((this.direction.get() == (-1i32)) && (this.velocity.get().x < 0.1f32))
                 || ((this.direction.get() == 1i32) && (this.velocity.get().x > (-0.1f32))))
             {
@@ -54123,7 +54132,7 @@ pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-            if ((this.velocity.get().x < (-num11)) || (this.velocity.get().x > num11)) {
+            if ((this.velocity.get().x < (0.0f32 - num11)) || (this.velocity.get().x > num11)) {
                 if (this.velocity.get().y == 0.0f32) {
                     this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
                 }
@@ -54144,7 +54153,7 @@ pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         v_.set(t_);
                     }
                 }
-            } else if ((this.velocity.get().x > (-num11)) && (this.direction.get() == (-1i32))) {
+            } else if ((this.velocity.get().x > (0.0f32 - num11)) && (this.direction.get() == (-1i32))) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x - 0.07f32);
@@ -54152,10 +54161,10 @@ pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num11)) {
+                if (this.velocity.get().x < (0.0f32 - num11)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num11);
+                        let w_ = (0.0f32 - num11);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -54204,7 +54213,7 @@ pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             num11 = (4.0f32 + ((num13 * (this.direction.get() as f32)) * 3.0f32));
             num12 = 0.05f32;
         }
-        if ((this.velocity.get().x < (-num11)) || (this.velocity.get().x > num11)) {
+        if ((this.velocity.get().x < (0.0f32 - num11)) || (this.velocity.get().x > num11)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.8f32));
             }
@@ -54225,7 +54234,7 @@ pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
             }
-        } else if ((this.velocity.get().x > (-num11)) && (this.direction.get() == (-1i32))) {
+        } else if ((this.velocity.get().x > (0.0f32 - num11)) && (this.direction.get() == (-1i32))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x - num12);
@@ -54233,10 +54242,10 @@ pub fn ai_026_unicorns<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-            if (this.velocity.get().x < (-num11)) {
+            if (this.velocity.get().x < (0.0f32 - num11)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-num11);
+                    let w_ = (0.0f32 - num11);
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -55628,10 +55637,10 @@ pub fn ai_045_golem<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     num7 += 1.0;
                 }
                 num7 = (num7 * ((num + 1.0f32) / 2.0f32));
-                if (this.velocity.get().x < (-num7)) {
+                if (this.velocity.get().x < (0.0f32 - num7)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num7);
+                        let w_ = (0.0f32 - num7);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -55801,7 +55810,7 @@ pub fn ai_047_golem_fist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 t_.y = w_;
                 v_.set(t_);
             }
-            this.rotation.set((math::atan2(((-this.velocity.get().y) as f64), ((-this.velocity.get().x) as f64)) as f32));
+            this.rotation.set((math::atan2(((0.0f32 - this.velocity.get().y) as f64), ((0.0f32 - this.velocity.get().x) as f64)) as f32));
             if (this.type_.get() == 247i32) {
                 this.rotation.set((math::atan2((this.velocity.get().y as f64), (this.velocity.get().x as f64)) as f32));
             }
@@ -55885,7 +55894,7 @@ pub fn ai_047_golem_fist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             this.rotation.set((math::atan2((this.velocity.get().y as f64), (this.velocity.get().x as f64)) as f32));
             if (this.type_.get() == 247i32) {
-                this.rotation.set((math::atan2(((-this.velocity.get().y) as f64), ((-this.velocity.get().x) as f64)) as f32));
+                this.rotation.set((math::atan2(((0.0f32 - this.velocity.get().y) as f64), ((0.0f32 - this.velocity.get().x) as f64)) as f32));
             }
         }
     } else if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 2.0f32) {
@@ -56040,7 +56049,7 @@ pub fn ai_047_golem_fist<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         }
         this.rotation.set((math::atan2((this.velocity.get().y as f64), (this.velocity.get().x as f64)) as f32));
         if (this.type_.get() == 247i32) {
-            this.rotation.set((math::atan2(((-this.velocity.get().y) as f64), ((-this.velocity.get().x) as f64)) as f32));
+            this.rotation.set((math::atan2(((0.0f32 - this.velocity.get().y) as f64), ((0.0f32 - this.velocity.get().x) as f64)) as f32));
         }
     }
 }
@@ -56325,7 +56334,7 @@ pub fn ai_065_butterflies<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         }
     }
     if this.collide_x.get() {
-        num = (if !(this.velocity.get().x < 0.0f32) { (-math::abs_f32(num)) } else { math::abs_f32(num) });
+        num = (if !(this.velocity.get().x < 0.0f32) { (0.0f32 - math::abs_f32(num)) } else { math::abs_f32(num) });
         {
             let v_ = &this.velocity;
             let n_ = (v_.get().x * (-0.2f32));
@@ -57420,7 +57429,7 @@ pub fn ai_069_duke_fishron<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         this.velocity.set(utils::rotated_by_vector2_f64_vector2(
             g,
             this.velocity.get(),
-            (((-num20) * (this.direction.get() as f32)) as f64),
+            (((0.0f32 - num20) * (this.direction.get() as f32)) as f64),
             Default::default(),
         ));
         this.rotation.set((this.rotation.get() - (num20 * (this.direction.get() as f32))));
@@ -57718,7 +57727,7 @@ pub fn ai_069_duke_fishron<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             let mut vector15: Vector2 = Vector2::op_addition(
                 player::entity_get_center(g, &player),
-                Vector2::new_f32_f32((-unsafe { this.ai.r() }.at((1i32) as usize).get()), (-200.0f32)),
+                Vector2::new_f32_f32((0.0f32 - unsafe { this.ai.r() }.at((1i32) as usize).get()), (-200.0f32)),
             );
             let mut vector16: Vector2 = {
                 let v_ = vector15;
@@ -57773,7 +57782,7 @@ pub fn ai_069_duke_fishron<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         this.velocity.set(utils::rotated_by_vector2_f64_vector2(
             g,
             this.velocity.get(),
-            (((-num20) * (this.direction.get() as f32)) as f64),
+            (((0.0f32 - num20) * (this.direction.get() as f32)) as f64),
             Default::default(),
         ));
         this.rotation.set((this.rotation.get() - (num20 * (this.direction.get() as f32))));
@@ -58166,7 +58175,7 @@ pub fn ai_077_moon_lord_core<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 let mut vector7: Vector2 = Vector2::op_multiply_vector2_f32(
                     utils::rotated_by_vector2_f64_vector2(
                         g,
-                        Vector2::new_f32_f32(0.0f32, (((-utils::next_float_unified_random(g, g.rand().clone())) * 0.5f32) - 0.5f32)),
+                        Vector2::new_f32_f32(0.0f32, (((0.0f32 - utils::next_float_unified_random(g, g.rand().clone())) * 0.5f32) - 0.5f32)),
                         (num12 as f64),
                         Default::default(),
                     ),
@@ -58537,7 +58546,7 @@ pub fn ai_078_moon_lord_hands<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 Vector2::new_f32_f32(((math::cos((num10 as f64)) as f32) * vector.x), ((math::sin((num10 as f64)) as f32) * vector.y)),
             ));
             if ((num2 % (num9 as f32)) == 0.0f32) {
-                let mut vector4: Vector2 = Vector2::new_f32_f32((1.0f32 * (-num)), 3.0f32);
+                let mut vector4: Vector2 = Vector2::new_f32_f32((1.0f32 * (0.0f32 - num)), 3.0f32);
                 let mut vector5: Vector2 = utils::vector2_from_elipse(
                     g,
                     utils::to_rotation_vector2(g, unsafe { this.local_ai.r() }.at((0i32) as usize).get()),
@@ -58965,7 +58974,7 @@ pub fn ai_078_moon_lord_hands<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     Vector2::new_f32_f32(((math::cos((num25 as f64)) as f32) * vector.x), ((math::sin((num25 as f64)) as f32) * vector.y)),
                 ));
                 if ((unsafe { this.ai.r() }.at((1i32) as usize).get() % (num24 as f32)) == 0.0f32) {
-                    let mut vector34: Vector2 = Vector2::new_f32_f32((1.0f32 * (-num)), 3.0f32);
+                    let mut vector34: Vector2 = Vector2::new_f32_f32((1.0f32 * (0.0f32 - num)), 3.0f32);
                     let mut vector35: Vector2 = utils::vector2_from_elipse(
                         g,
                         utils::to_rotation_vector2(g, unsafe { this.local_ai.r() }.at((0i32) as usize).get()),
@@ -59335,7 +59344,8 @@ pub fn ai_079_moon_lord_head<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 if (spinningpoint.x < 0.0f32) {
                     num13 = 1.0f32;
                 }
-                spinningpoint = utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((((-num13) * 6.2831855f32) / 6.0f32) as f64), Default::default());
+                spinningpoint =
+                    utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((((0.0f32 - num13) * 6.2831855f32) / 6.0f32) as f64), Default::default());
                 projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
                     g,
                     npc::get_spawn_source_for_projectile(g, this),
@@ -60222,7 +60232,8 @@ pub fn ai_081_true_eye_of_cthulhu<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 if (spinningpoint2.x < 0.0f32) {
                     num27 = 1.0f32;
                 }
-                spinningpoint2 = utils::rotated_by_vector2_f64_vector2(g, spinningpoint2, ((((-num27) * 6.2831855f32) / 6.0f32) as f64), Default::default());
+                spinningpoint2 =
+                    utils::rotated_by_vector2_f64_vector2(g, spinningpoint2, ((((0.0f32 - num27) * 6.2831855f32) / 6.0f32) as f64), Default::default());
                 projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
                     g,
                     npc::get_spawn_source_for_projectile(g, this),
@@ -62644,7 +62655,10 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 dust5.fade_in.set(0.3f32);
                                 dust5.velocity.set(Vector2::op_multiply_vector2_f32(
                                     Vector2::op_multiply_vector2_f32(
-                                        Vector2::new_f32_f32((utils::next_float_direction(g, g.rand().clone()) * 1.0f32), (-dust5.velocity.get().length())),
+                                        Vector2::new_f32_f32(
+                                            (utils::next_float_direction(g, g.rand().clone()) * 1.0f32),
+                                            (0.0f32 - dust5.velocity.get().length()),
+                                        ),
                                         1.25f32,
                                     ),
                                     num43,
@@ -62679,7 +62693,10 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 dust6.velocity.set(Vector2::op_multiply_vector2_f32(
                                     Vector2::op_multiply_vector2_f32(
                                         Vector2::op_multiply_vector2_f32(
-                                            Vector2::new_f32_f32((utils::next_float_direction(g, g.rand().clone()) * 0.1f32), (-dust6.velocity.get().length())),
+                                            Vector2::new_f32_f32(
+                                                (utils::next_float_direction(g, g.rand().clone()) * 0.1f32),
+                                                (0.0f32 - dust6.velocity.get().length()),
+                                            ),
                                             1.05f32,
                                         ),
                                         num46,
@@ -63004,7 +63021,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if this.collide_x.get() {
             {
                 let v_ = &this.velocity;
-                let w_ = (-this.old_velocity.get().x);
+                let w_ = (0.0f32 - this.old_velocity.get().x);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -63134,7 +63151,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     if vector2.is_some() {
                         vector6 = Vector2::op_addition(vector6, vector2.expect("InvalidOperationException"));
                     } else {
-                        vector6 = Vector2::op_addition(vector6, utils::random_vector2(g, g.rand().clone(), (-num16), num16));
+                        vector6 = Vector2::op_addition(vector6, utils::random_vector2(g, g.rand().clone(), (0.0f32 - num16), num16));
                     }
                     vector7 = Vector2::op_addition(vector7, Vector2::op_multiply_vector2_f32(vector5, num18));
                     {
@@ -63165,7 +63182,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if (unsafe { this.ai.r() }.at((0i32) as usize).get() == (num as f32)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-num3);
+                let w_ = (0.0f32 - num3);
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -63289,16 +63306,16 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         }
     }
     if !flag24 {
-        if ((this.velocity.get().x < (-num23)) || (this.velocity.get().x > num23)) {
+        if ((this.velocity.get().x < (0.0f32 - num23)) || (this.velocity.get().x > num23)) {
             if (this.velocity.get().y == 0.0f32) {
                 this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), num25));
             }
         } else if (((this.velocity.get().x < num23) && (this.direction.get() == 1i32))
-            || ((this.velocity.get().x > (-num23)) && (this.direction.get() == (-1i32))))
+            || ((this.velocity.get().x > (0.0f32 - num23)) && (this.direction.get() == (-1i32))))
         {
             {
                 let v_ = &this.velocity;
-                let w_ = math_helper::clamp((this.velocity.get().x + (num24 * (this.direction.get() as f32))), (-num23), num23);
+                let w_ = math_helper::clamp((this.velocity.get().x + (num24 * (this.direction.get() as f32))), (0.0f32 - num23), num23);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -63340,7 +63357,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             if vector2.is_some() {
                                 vector11 = Vector2::op_addition(vector11, vector2.expect("InvalidOperationException"));
                             } else {
-                                vector11 = Vector2::op_addition(vector11, utils::random_vector2(g, g.rand().clone(), (-num16), num16));
+                                vector11 = Vector2::op_addition(vector11, utils::random_vector2(g, g.rand().clone(), (0.0f32 - num16), num16));
                             }
                             vector10 = Vector2::op_addition(vector10, Vector2::op_multiply_vector2_f32(vector11, num18));
                             {
@@ -63444,7 +63461,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 {
                     unsafe { this.ai.r() }.at((3i32) as usize).set(0.0f32);
                 }
-                if (((this.velocity.get().x < (-num23)) || (this.velocity.get().x > num23)) | flag38) {
+                if (((this.velocity.get().x < (0.0f32 - num23)) || (this.velocity.get().x > num23)) | flag38) {
                     if (this.velocity.get().y == 0.0f32) {
                         {
                             let v_ = &this.velocity;
@@ -63455,11 +63472,11 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         }
                     }
                 } else if (((this.velocity.get().x < num23) && (this.direction.get() == 1i32))
-                    || ((this.velocity.get().x > (-num23)) && (this.direction.get() == (-1i32))))
+                    || ((this.velocity.get().x > (0.0f32 - num23)) && (this.direction.get() == (-1i32))))
                 {
                     {
                         let v_ = &this.velocity;
-                        let w_ = math_helper::clamp((this.velocity.get().x + (num24 * (this.direction.get() as f32))), (-num23), num23);
+                        let w_ = math_helper::clamp((this.velocity.get().x + (num24 * (this.direction.get() as f32))), (0.0f32 - num23), num23);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -65041,7 +65058,7 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
         }
     }
-    if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (-num8))) {
+    if ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (0.0f32 - num8))) {
         {
             let v_ = &this.velocity;
             let n_ = (v_.get().x - num9);
@@ -65066,10 +65083,10 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 v_.set(t_);
             }
         }
-        if (this.velocity.get().x < (-num8)) {
+        if (this.velocity.get().x < (0.0f32 - num8)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-num8);
+                let w_ = (0.0f32 - num8);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -65083,7 +65100,7 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             t_.x = n_;
             v_.set(t_);
         }
-        if (this.velocity.get().x < (-num8)) {
+        if (this.velocity.get().x < (0.0f32 - num8)) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x + num9);
@@ -65110,7 +65127,7 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
         }
     }
-    if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (-num10))) {
+    if ((this.direction_y.get() == (-1i32)) && (this.velocity.get().y > (0.0f32 - num10))) {
         {
             let v_ = &this.velocity;
             let n_ = (v_.get().y - num11);
@@ -65135,10 +65152,10 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 v_.set(t_);
             }
         }
-        if (this.velocity.get().y < (-num10)) {
+        if (this.velocity.get().y < (0.0f32 - num10)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-num8);
+                let w_ = (0.0f32 - num8);
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -65152,7 +65169,7 @@ pub fn ai_109_dark_mage<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             t_.y = n_;
             v_.set(t_);
         }
-        if (this.velocity.get().y < (-num10)) {
+        if (this.velocity.get().y < (0.0f32 - num10)) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().y + (num11 * 1.25f32));
@@ -65243,7 +65260,7 @@ pub fn ai_110_betsy<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         }
         let mut destination: Vector2 = Vector2::op_addition(
             npc_aimed_target::get_center(g, &mut target_data),
-            Vector2::new_f32_f32(((-unsafe { this.ai.r() }.at((2i32) as usize).get()) * 300.0f32), (-200.0f32)),
+            Vector2::new_f32_f32(((0.0f32 - unsafe { this.ai.r() }.at((2i32) as usize).get()) * 300.0f32), (-200.0f32)),
         );
         let mut desired_velocity: Vector2 = Vector2::op_multiply_vector2_f32(npc::entity_direction_to(g, this, destination), num7);
         npc::simple_fly_movement(g, this, desired_velocity, num6);
@@ -65368,7 +65385,7 @@ pub fn ai_110_betsy<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         unsafe { this.ai.r() }.at((2i32) as usize).set((num33 as f32));
         if (unsafe { this.ai.r() }.at((1i32) as usize).get() < num13) {
             let mut vector4: Vector2 =
-                Vector2::op_addition(npc_aimed_target::get_center(g, &mut target_data), Vector2::new_f32_f32(((num33 as f32) * (-num11)), (-250.0f32)));
+                Vector2::op_addition(npc_aimed_target::get_center(g, &mut target_data), Vector2::new_f32_f32(((num33 as f32) * (0.0f32 - num11)), (-250.0f32)));
             let mut vector5: Vector2 = Vector2::op_multiply_vector2_f32(npc::entity_direction_to(g, this, vector4), num12);
             if (npc::entity_distance(g, this, vector4) < num12) {
                 npc::entity_set_center(g, this, vector4);
@@ -65432,7 +65449,7 @@ pub fn ai_110_betsy<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         unsafe { this.ai.r() }.at((2i32) as usize).set((num35 as f32));
         if (unsafe { this.ai.r() }.at((1i32) as usize).get() < num17) {
             let mut vector6: Vector2 =
-                Vector2::op_addition(npc_aimed_target::get_center(g, &mut target_data), Vector2::new_f32_f32(((num35 as f32) * (-num16)), (-350.0f32)));
+                Vector2::op_addition(npc_aimed_target::get_center(g, &mut target_data), Vector2::new_f32_f32(((num35 as f32) * (0.0f32 - num16)), (-350.0f32)));
             let mut value: Vector2 = Vector2::op_multiply_vector2_f32(npc::entity_direction_to(g, this, vector6), num18);
             this.velocity.set(Vector2::lerp_vector2_vector2_f32(this.velocity.get(), value, amount));
             let mut num36: i32 = (if (npc::entity_get_center(g, this).x < npc_aimed_target::get_center(g, &mut target_data).x) { 1i32 } else { (-1i32) });
@@ -65531,7 +65548,7 @@ pub fn ai_110_betsy<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         this.velocity.set(utils::rotated_by_vector2_f64_vector2(
             g,
             this.velocity.get(),
-            (((-num26) * (this.direction.get() as f32)) as f64),
+            (((0.0f32 - num26) * (this.direction.get() as f32)) as f64),
             Default::default(),
         ));
         {
@@ -67111,7 +67128,7 @@ pub fn ai_113_windy_balloon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             if (((npc::entity_get_center(g, this).y + ((this.height.get() / 4i32) as f32))
                 > (unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().position.get().y
                     + ((unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().height.get() / 4i32) as f32)))
-                && (this.velocity.get().y > (-num9)))
+                && (this.velocity.get().y > (0.0f32 - num9)))
             {
                 {
                     let v_ = &this.velocity;
@@ -67585,7 +67602,7 @@ pub fn ai_115_lady_bugs<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num2, i).type_.get() as i32) as usize).get())
                             || ((g.grid.at(num2, i).liquid.get() as i32) > 0i32)))
                     {
-                        unsafe { this.ai.r() }.at((0i32) as usize).set((-unsafe { this.ai.r() }.at((0i32) as usize).get()));
+                        unsafe { this.ai.r() }.at((0i32) as usize).set((0.0f32 - unsafe { this.ai.r() }.at((0i32) as usize).get()));
                         if (this.velocity.get().y > 0.0f32) {
                             {
                                 let v_ = &this.velocity;
@@ -67619,7 +67636,7 @@ pub fn ai_115_lady_bugs<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
             }
             if !flag {
-                unsafe { this.ai.r() }.at((0i32) as usize).set((-unsafe { this.ai.r() }.at((0i32) as usize).get()));
+                unsafe { this.ai.r() }.at((0i32) as usize).set((0.0f32 - unsafe { this.ai.r() }.at((0i32) as usize).get()));
                 if (this.velocity.get().y < 0.0f32) {
                     {
                         let v_ = &this.velocity;
@@ -67632,7 +67649,7 @@ pub fn ai_115_lady_bugs<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
         }
         if this.collide_x.get() {
-            unsafe { this.ai.r() }.at((0i32) as usize).set(((-unsafe { this.ai.r() }.at((0i32) as usize).get()) + 3.1415927f32));
+            unsafe { this.ai.r() }.at((0i32) as usize).set(((0.0f32 - unsafe { this.ai.r() }.at((0i32) as usize).get()) + 3.1415927f32));
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x * (-0.2f32));
@@ -67990,7 +68007,7 @@ pub fn ai_117_blood_nautilus<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         0i32 => {
             let mut destination: Vector2 = Vector2::op_addition(
                 npc_aimed_target::get_center(g, &mut n_pc_aimed_target),
-                Vector2::new_f32_f32(((-unsafe { this.ai.r() }.at((2i32) as usize).get()) * 300.0f32), (-200.0f32)),
+                Vector2::new_f32_f32(((0.0f32 - unsafe { this.ai.r() }.at((2i32) as usize).get()) * 300.0f32), (-200.0f32)),
             );
             if (utils::distance_vector2_vector2(g, npc::entity_get_center(g, this), destination) > 50.0f32) {
                 let mut desired_velocity: Vector2 = Vector2::op_multiply_vector2_f32(npc::entity_direction_to(g, this, destination), num);
@@ -68006,8 +68023,8 @@ pub fn ai_117_blood_nautilus<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             if (this.sprite_direction.get() != this.direction.get()) {
                 this.sprite_direction.set(this.direction.get());
-                this.rotation.set((-this.rotation.get()));
-                num15 = (-num15);
+                this.rotation.set((0.0f32 - this.rotation.get()));
+                num15 = (0.0f32 - num15);
             }
             this.rotation.set(utils::angle_towards(g, this.rotation.get(), num15, 0.02f32));
             {
@@ -68042,8 +68059,8 @@ pub fn ai_117_blood_nautilus<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             let mut flag2: bool = (unsafe { this.ai.r() }.at((1i32) as usize).get() < num3);
             if ((this.sprite_direction.get() != this.direction.get()) & flag2) {
                 this.sprite_direction.set(this.direction.get());
-                this.rotation.set((-this.rotation.get()));
-                num20 = (-num20);
+                this.rotation.set((0.0f32 - this.rotation.get()));
+                num20 = (0.0f32 - num20);
             }
             if (unsafe { this.ai.r() }.at((1i32) as usize).get() < num3) {
                 if (unsafe { this.ai.r() }.at((1i32) as usize).get() == (num3 - 1.0f32)) {
@@ -68199,8 +68216,8 @@ pub fn ai_117_blood_nautilus<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             }
             if (this.sprite_direction.get() != this.direction.get()) {
                 this.sprite_direction.set(this.direction.get());
-                this.rotation.set((-this.rotation.get()));
-                num12 = (-num12);
+                this.rotation.set((0.0f32 - this.rotation.get()));
+                num12 = (0.0f32 - num12);
             }
             this.rotation.set(utils::angle_lerp(g, this.rotation.get(), num12, 0.2f32));
             if (unsafe { this.ai.r() }.at((1i32) as usize).get() < num5) {
@@ -69666,8 +69683,10 @@ pub fn ai_120_hallow_boss<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         }
                         match num73 {
                             0i32 => {
-                                center3 =
-                                    Vector2::op_addition(center3, Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32(((-num76) / 2.0f32), 0.0f32), num79));
+                                center3 = Vector2::op_addition(
+                                    center3,
+                                    Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32(((0.0f32 - num76) / 2.0f32), 0.0f32), num79),
+                                );
                                 vector25 = Vector2::new_f32_f32(0.0f32, num76);
                                 vector26 = Vector2::unit_x();
                             }
@@ -69682,7 +69701,10 @@ pub fn ai_120_hallow_boss<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             2i32 => {
                                 center3 = Vector2::op_addition(
                                     center3,
-                                    Vector2::op_multiply_vector2_f32(Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((-num76), (-num76)), num77), num79),
+                                    Vector2::op_multiply_vector2_f32(
+                                        Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((0.0f32 - num76), (0.0f32 - num76)), num77),
+                                        num79,
+                                    ),
                                 );
                                 vector25 = Vector2::new_f32_f32((num76 * num78), 0.0f32);
                                 vector26 = Vector2::new_f32_f32(1.0f32, 1.0f32);
@@ -69690,15 +69712,21 @@ pub fn ai_120_hallow_boss<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             3i32 => {
                                 center3 = Vector2::op_addition(
                                     center3,
-                                    Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32(((num76 * num77) + (num75 / 2.0f32)), ((-num76) * num77)), num79),
+                                    Vector2::op_multiply_vector2_f32(
+                                        Vector2::new_f32_f32(((num76 * num77) + (num75 / 2.0f32)), ((0.0f32 - num76) * num77)),
+                                        num79,
+                                    ),
                                 );
-                                vector25 = Vector2::new_f32_f32(((-num76) * num78), 0.0f32);
+                                vector25 = Vector2::new_f32_f32(((0.0f32 - num76) * num78), 0.0f32);
                                 vector26 = Vector2::new_f32_f32((-1.0f32), 1.0f32);
                             }
                             4i32 => {
                                 center3 = Vector2::op_addition(
                                     center3,
-                                    Vector2::op_multiply_vector2_f32(Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((-num76), num76), num77), num79),
+                                    Vector2::op_multiply_vector2_f32(
+                                        Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((0.0f32 - num76), num76), num77),
+                                        num79,
+                                    ),
                                 );
                                 vector25 = Vector2::new_f32_f32((num76 * num78), 0.0f32);
                                 vector26 = utils::direction_to(g, center3, npc_aimed_target::get_center(g, &mut target_data9));
@@ -69708,7 +69736,7 @@ pub fn ai_120_hallow_boss<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                     center3,
                                     Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32(((num76 * num77) + (num75 / 2.0f32)), (num76 * num77)), num79),
                                 );
-                                vector25 = Vector2::new_f32_f32(((-num76) * num78), 0.0f32);
+                                vector25 = Vector2::new_f32_f32(((0.0f32 - num76) * num78), 0.0f32);
                                 vector26 = utils::direction_to(g, center3, npc_aimed_target::get_center(g, &mut target_data9));
                             }
                             _ => {}
@@ -70835,7 +70863,7 @@ pub fn ai_121_queen_slime<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                         num12 = 7.0f32;
                     }
                     if (((this.direction.get() == 1i32) && (this.velocity.get().x < num12))
-                        || ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (-num12))))
+                        || ((this.direction.get() == (-1i32)) && (this.velocity.get().x > (0.0f32 - num12))))
                     {
                         if (((this.direction.get() == (-1i32)) && ((this.velocity.get().x as f64) < 0.1f64))
                             || ((this.direction.get() == 1i32) && ((this.velocity.get().x as f64) > (-0.1f64))))
@@ -71351,10 +71379,10 @@ pub fn ai_121_queen_slime_fly_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>) 
                 let mut i: i32 = 0i32;
                 'l1: while (i < 16i32) {
                     let mut num4: f32 = ((16i32 * i) as f32);
-                    let mut point: Point = utils::to_tile_coordinates_vector2(g, Vector2::op_addition(center, Vector2::new_f32_f32(0.0f32, (-num4))));
+                    let mut point: Point = utils::to_tile_coordinates_vector2(g, Vector2::op_addition(center, Vector2::new_f32_f32(0.0f32, (0.0f32 - num4))));
                     if world_gen::solid_or_sloped_tile_i32_i32_bool(g, point.x, point.y, false) {
                         desired_velocity = Vector2::op_subtraction(
-                            Vector2::op_addition(center, Vector2::new_f32_f32(0.0f32, ((-num4) + 16.0f32))),
+                            Vector2::op_addition(center, Vector2::new_f32_f32(0.0f32, ((0.0f32 - num4) + 16.0f32))),
                             npc::entity_get_center(g, this),
                         );
                         flag = true;
@@ -71370,14 +71398,14 @@ pub fn ai_121_queen_slime_fly_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>) 
             desired_velocity = Vector2::op_subtraction(
                 Vector2::op_addition(
                     player::entity_get_center(g, &unsafe { g.main.player.r() }.at((this.target.get()) as usize).get()),
-                    Vector2::new_f32_f32(0.0f32, (-num3)),
+                    Vector2::new_f32_f32(0.0f32, (0.0f32 - num3)),
                 ),
                 npc::entity_get_center(g, this),
             );
         }
     } else {
         desired_velocity = Vector2::op_subtraction(
-            Vector2::op_addition(npc::entity_get_center(g, this), Vector2::new_f32_f32((500.0f32 * (this.direction.get() as f32)), (-num3))),
+            Vector2::op_addition(npc::entity_get_center(g, this), Vector2::new_f32_f32((500.0f32 * (this.direction.get() as f32)), (0.0f32 - num3))),
             npc::entity_get_center(g, this),
         );
     }
@@ -71387,7 +71415,7 @@ pub fn ai_121_queen_slime_fly_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>) 
     }
     let mut num6: f32 = (num - 2.0f32);
     if ((num5 > 100.0f32)
-        && (((this.velocity.get().x < (-num6)) && (desired_velocity.x > 0.0f32)) || ((this.velocity.get().x > num6) && (desired_velocity.x < 0.0f32))))
+        && (((this.velocity.get().x < (0.0f32 - num6)) && (desired_velocity.x > 0.0f32)) || ((this.velocity.get().x > num6) && (desired_velocity.x < 0.0f32))))
     {
         num2 = (num2 * 2.0f32);
     }
@@ -72191,7 +72219,7 @@ pub fn ai_123_deerclops_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut ha
     } else if ((this.velocity.get().y == 0.0f32) & flag7) {
         {
             let v_ = &this.velocity;
-            let w_ = (-num14);
+            let w_ = (0.0f32 - num14);
             let mut t_ = v_.get();
             t_.y = w_;
             v_.set(t_);
@@ -72200,7 +72228,7 @@ pub fn ai_123_deerclops_movement<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut ha
     } else {
         {
             let v_ = &this.velocity;
-            let w_ = math_helper::clamp((this.velocity.get().y + num6), (-num14), 16.0f32);
+            let w_ = math_helper::clamp((this.velocity.get().y + num6), (0.0f32 - num14), 16.0f32);
             let mut t_ = v_.get();
             t_.y = w_;
             v_.set(t_);
@@ -72232,7 +72260,7 @@ pub fn ai_123_deerclops_shoot_rubble_up<'a>(
                     npc_aimed_target::get_center(g, &mut (*target_data)),
                     Vector2::new_f32_f32(
                         (((num2 * this.direction.get()) * 20i32) as f32),
-                        (((-up_bias_per_spike) * (how_many as f32)) + (((num2 as f32) * up_bias_per_spike) / (distanced_by_this_many_tiles as f32))),
+                        (((0.0f32 - up_bias_per_spike) * (how_many as f32)) + (((num2 as f32) * up_bias_per_spike) / (distanced_by_this_many_tiles as f32))),
                     ),
                 );
                 let mut vector2: Vector2 = Vector2::new_f32_f32((((num3 * 16i32) + 8i32) as f32), (((num4 * 16i32) + 8i32) as f32));
@@ -72509,7 +72537,7 @@ pub fn ai_125_clumsy_slime_balloon<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         if (((npc::entity_get_center(g, this).y + ((this.height.get() / 4i32) as f32))
             > (unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().position.get().y
                 + ((unsafe { g.main.player.r() }.at((this.target.get()) as usize).get().height.get() / 4i32) as f32)))
-            && (this.velocity.get().y > (-num8)))
+            && (this.velocity.get().y > (0.0f32 - num8)))
         {
             {
                 let v_ = &this.velocity;
@@ -73227,7 +73255,7 @@ pub fn ai_attempt_to_find_teleport_spot<'a>(
                                     0i32,
                                     0i32,
                                 );
-                                value2 = Rectangle::union_rectangle_rectangle(value2, value);
+                                value2 = Rectangle::union_into_first(value2, value);
                                 if value2.intersects_rectangle(rectangle) {
                                     flag2 = false;
                                     flag = false;
@@ -73373,7 +73401,7 @@ pub fn ai_attempt_to_find_teleport_spot_near_books_search_wall<'a>(
                             0i32,
                             0i32,
                         );
-                        value2 = Rectangle::union_rectangle_rectangle(value2, value);
+                        value2 = Rectangle::union_into_first(value2, value);
                         if value2.intersects_rectangle(rectangle) {
                             flag2 = true;
                             break 'l2;
@@ -73626,6 +73654,17 @@ pub fn anyone_near_cultists<'a>(g: &'a Gen) -> bool {
         }
     }
     return false;
+}
+
+/// `NPC.AppearsFriendlyToHunterPotion` (NPC.cs:92307).
+#[inline]
+pub fn appears_friendly_to_hunter_potion<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
+    let mut result: bool = ((this.friendly.get() || ((this.catch_item.get() as i32) > 0i32)) || ((this.damage.get() == 0i32) && (this.life_max.get() == 5i32)));
+    let mut flag: Option<bool> = unsafe { g.npcid_sets.hunter_potion_friendly_override.r() }.at((this.type_.get()) as usize).get();
+    if flag.is_some() {
+        result = flag.expect("InvalidOperationException");
+    }
+    return result;
 }
 
 /// `NPC.ApplyInteraction` (NPC.cs:80930).
@@ -74224,6 +74263,12 @@ pub fn can_any_player_see_this_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> b
     return false;
 }
 
+/// `NPC.CanApplyHunterPotionEffects` (NPC.cs:92318).
+#[inline]
+pub fn can_apply_hunter_potion_effects<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
+    return main::get_scene_metrics(g).perspective_player.get().detect_creature.get();
+}
+
 /// `NPC.CanBeChasedBy` (NPC.cs:91304).
 #[inline]
 pub fn can_be_chased_by<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut attacker: Any, mut ignore_dont_take_damage: bool) -> bool {
@@ -74281,6 +74326,20 @@ pub fn can_release_np_cs<'a>(g: &'a Gen, mut who: i32) -> bool {
     let mut num5: i32 = i32_f64(((((g.main.max_np_cs.get() as f32) * num) / (num4 as f32)) as f64));
     if (((num3 as f32) < ((g.main.max_np_cs.get() as f32) * num)) && (num2 < num5)) {
         return true;
+    }
+    return false;
+}
+
+/// `NPC.CanShowHomelessText` (NPC.cs:96456).
+#[inline]
+pub fn can_show_homeless_text<'a>(g: &'a Gen, mut npc_index: i32) -> bool {
+    let _ = main::get_local_player(g);
+    if (npc_index < 0i32) {
+        return false;
+    }
+    let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((npc_index) as usize).get();
+    if ((n_pc.homeless.get() && (n_pc.type_.get() != 37i32)) && (n_pc.type_.get() != 368i32)) {
+        return (n_pc.type_.get() != 453i32);
     }
     return false;
 }
@@ -75681,7 +75740,7 @@ pub fn collision_move_solar_sroller<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut
         if ((this.velocity.get().x != 0.0f32) && (this.velocity.get().x != this.old_velocity.get().x)) {
             {
                 let v_ = &this.velocity;
-                let w_ = ((-this.old_velocity.get().x) * 0.9f32);
+                let w_ = ((0.0f32 - this.old_velocity.get().x) * 0.9f32);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -75691,7 +75750,7 @@ pub fn collision_move_solar_sroller<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut
         if ((this.velocity.get().y != 0.0f32) && (this.velocity.get().y != this.old_velocity.get().y)) {
             {
                 let v_ = &this.velocity;
-                let w_ = ((-this.old_velocity.get().y) * 0.9f32);
+                let w_ = ((0.0f32 - this.old_velocity.get().y) * 0.9f32);
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -75708,7 +75767,7 @@ pub fn collision_move_stardust_cell<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut
         if ((this.velocity.get().x != 0.0f32) && (this.velocity.get().x != this.old_velocity.get().x)) {
             {
                 let v_ = &this.velocity;
-                let w_ = ((-this.old_velocity.get().x) * 0.8f32);
+                let w_ = ((0.0f32 - this.old_velocity.get().x) * 0.8f32);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -75717,7 +75776,7 @@ pub fn collision_move_stardust_cell<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut
         if ((this.velocity.get().y != 0.0f32) && (this.velocity.get().y != this.old_velocity.get().y)) {
             {
                 let v_ = &this.velocity;
-                let w_ = ((-this.old_velocity.get().y) * 0.8f32);
+                let w_ = ((0.0f32 - this.old_velocity.get().y) * 0.8f32);
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -76513,6 +76572,18 @@ pub fn create_brick_box_for_wall_of_flesh<'a>(g: &'a Gen, this: &Ref<npc::Object
             i += 1;
         }
     }
+}
+
+/// `NPC.CurrentlyShimmerTransparent` (NPC.cs:92294).
+#[inline]
+pub fn currently_shimmer_transparent<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
+    if (this.shimmer_transparency.get() > 0.0f32) {
+        if npc::can_apply_hunter_potion_effects(g, this) {
+            return npc::appears_friendly_to_hunter_potion(g, this);
+        }
+        return true;
+    }
+    return false;
 }
 
 /// `NPC.DelBuff` (NPC.cs:91276).
@@ -80366,7 +80437,7 @@ pub fn find_frame<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                     {
                                         let hv_ = unsafe { g.main.gore.r() }.at((num68) as usize).get();
                                         let v_ = &hv_.velocity;
-                                        let w_ = ((-math::abs_f32(unsafe { g.main.gore.r() }.at((num68) as usize).get().velocity.get().x))
+                                        let w_ = ((0.0f32 - math::abs_f32(unsafe { g.main.gore.r() }.at((num68) as usize).get().velocity.get().x))
                                             * (this.direction.get() as f32));
                                         let mut t_ = v_.get();
                                         t_.x = w_;
@@ -82786,7 +82857,7 @@ pub fn find_frame<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     break 's1;
                 }
                 if (this.velocity.get().x != 0.0f32) {
-                    this.sprite_direction.set(math::sign_f32((-this.velocity.get().x)));
+                    this.sprite_direction.set(math::sign_f32((0.0f32 - this.velocity.get().x)));
                 }
                 if ((this.frame.get().y / num) < 4i32) {
                     {
@@ -89226,7 +89297,7 @@ pub fn find_frame<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
                 if (this.velocity.get().x < 0.0f32) {
                     this.sprite_direction.set((-1i32));
-                    this.rotation.set(((-this.velocity.get().y) * 0.2f32));
+                    this.rotation.set(((0.0f32 - this.velocity.get().y) * 0.2f32));
                 }
                 this.frame_counter.set(this.frame_counter.get() + 1.0);
                 if (this.frame_counter.get() >= 6.0f64) {
@@ -93280,6 +93351,1038 @@ pub fn get_can_talk<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
     return false;
 }
 
+/// `NPC.GetChat` (NPC.cs:95093).
+pub fn get_chat<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
+    if !this.next_dialogue.get().is_null() {
+        return conditional_dialogue::v_get_chat_and_clear_condition(g, &this.next_dialogue.get(), this.clone());
+    }
+    g.npc.prevent_joja_cola_dialog.set(false);
+    g.npc.reroll_dryad_text.set(0i32);
+    let mut flag: bool = false;
+    let mut flag2: bool = false;
+    let mut flag3: bool = false;
+    let mut flag4: bool = false;
+    let mut flag5: bool = false;
+    let mut flag6: bool = false;
+    let mut flag7: bool = false;
+    let mut flag8: bool = false;
+    let mut flag9: bool = false;
+    let mut flag10: bool = false;
+    let mut flag11: bool = false;
+    let mut flag12: bool = false;
+    let mut flag13: bool = false;
+    let mut flag14: bool = false;
+    let mut flag15: bool = false;
+    let mut flag16: bool = false;
+    let mut flag17: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            if unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() {
+                if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 17i32) {
+                    flag = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 18i32) {
+                    flag2 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 19i32) {
+                    flag3 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 20i32) {
+                    flag4 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 37i32) {
+                    flag5 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 38i32) {
+                    flag6 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 124i32) {
+                    flag7 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 107i32) {
+                    flag8 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 54i32) {
+                    flag9 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 160i32) {
+                    flag10 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 178i32) {
+                    flag11 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 229i32) {
+                    flag12 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 209i32) {
+                    flag13 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 208i32) {
+                    flag14 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 353i32) {
+                    flag15 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 22i32) {
+                    flag16 = true;
+                } else if (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 441i32) {
+                    flag17 = true;
+                }
+            }
+            i += 1;
+        }
+    }
+    let mut result: Str = Str::new("");
+    let mut special_event_text: Str = Str::new("");
+    if (this.type_.get() == 17i32) {
+        if npc::has_special_event_text(g, this, Str::new("Merchant"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (!g.npc.downed_boss1.get() && (g.rand().next_i32(3i32) == 0i32)) {
+            if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() < 200i32) {
+                result = lang::dialog(g, 1i32, false);
+            } else {
+                result = (if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_defense.get() > 10i32) {
+                    lang::dialog(g, 3i32, false)
+                } else {
+                    lang::dialog(g, 2i32, false)
+                });
+            }
+        } else if g.main.day_time.get() {
+            if (g.main.time.get() < 16200.0f64) {
+                result = (match g.rand().next_i32(3i32) {
+                    0i32 => lang::dialog(g, 4i32, false),
+                    1i32 => lang::dialog(g, 5i32, false),
+                    _ => lang::dialog(g, 6i32, false),
+                });
+            } else {
+                result = (if (g.main.time.get() > 37800.0f64) {
+                    (match g.rand().next_i32(3i32) {
+                        0i32 => lang::dialog(g, 7i32, false),
+                        1i32 => lang::dialog(g, 8i32, false),
+                        _ => lang::dialog(g, 9i32, false),
+                    })
+                } else {
+                    (match g.rand().next_i32(3i32) {
+                        0i32 => lang::dialog(g, 10i32, false),
+                        1i32 => lang::dialog(g, 11i32, false),
+                        _ => lang::dialog(g, 12i32, false),
+                    })
+                });
+            }
+        } else if g.main.blood_moon.get() {
+            result = (if ((flag2 & flag7) && (g.rand().next_i32(3i32) == 0i32)) {
+                lang::dialog(g, 13i32, false)
+            } else {
+                (match g.rand().next_i32(4i32) {
+                    0i32 => lang::dialog(g, 14i32, false),
+                    1i32 => lang::dialog(g, 15i32, false),
+                    2i32 => lang::dialog(g, 16i32, false),
+                    _ => lang::dialog(g, 17i32, false),
+                })
+            });
+        } else if (g.main.time.get() < 9720.0f64) {
+            result = (if (g.rand().next_i32(2i32) != 0i32) { lang::dialog(g, 19i32, false) } else { lang::dialog(g, 18i32, false) });
+        } else if (g.main.time.get() > 22680.0f64) {
+            result = (if (g.rand().next_i32(2i32) != 0i32) { lang::dialog(g, 21i32, false) } else { lang::dialog(g, 20i32, false) });
+        } else {
+            result = (match g.rand().next_i32(3i32) {
+                0i32 => lang::dialog(g, 22i32, false),
+                1i32 => lang::dialog(g, 23i32, false),
+                _ => lang::dialog(g, 24i32, false),
+            });
+        }
+    } else if (this.type_.get() == 18i32) {
+        if npc::has_special_event_text(g, this, Str::new("Nurse"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if g.main.blood_moon.get() {
+            result = (if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get() as f64)
+                < ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max2.get() as f64) * 0.66f64))
+            {
+                (match g.rand().next_i32(3i32) {
+                    0i32 => lang::dialog(g, 25i32, false),
+                    1i32 => lang::dialog(g, 26i32, false),
+                    _ => lang::dialog(g, 27i32, false),
+                })
+            } else {
+                (match g.rand().next_i32(4i32) {
+                    0i32 => lang::dialog(g, 28i32, false),
+                    1i32 => lang::dialog(g, 29i32, false),
+                    2i32 => lang::dialog(g, 30i32, false),
+                    _ => lang::dialog(g, 31i32, false),
+                })
+            });
+        } else if ((g.rand().next_i32(5i32) == 0i32) && (main::get_local_player(g).number_of_deaths_pve.get() > 1i32)) {
+            let mut number_of_deaths_pve: i32 = main::get_local_player(g).number_of_deaths_pve.get();
+            let mut num: i32 = 25i32;
+            let mut num2: i32 = 100i32;
+            let mut text: Str = Str::new("Low");
+            if (number_of_deaths_pve >= num2) {
+                text = Str::new("High");
+            } else if (number_of_deaths_pve >= num) {
+                text = Str::new("Medium");
+            }
+            result = crate::given::text(g, &crate::given::join(&[&Str::new("NurseSpecialText.DeathCount"), &text.clone()]), &[]);
+        } else if ((g.rand().next_i32(3i32) == 0i32) && !g.npc.downed_boss3.get()) {
+            result = lang::dialog(g, 32i32, false);
+        } else if (flag6 && (g.rand().next_i32(4i32) == 0i32)) {
+            result = lang::dialog(g, 33i32, false);
+        } else if (flag3 && (g.rand().next_i32(4i32) == 0i32)) {
+            result = lang::dialog(g, 34i32, false);
+        } else if (flag16 && (g.rand().next_i32(4i32) == 0i32)) {
+            result = lang::dialog(g, 35i32, false);
+        } else if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get() as f64)
+            < ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max2.get() as f64) * 0.33f64))
+        {
+            result = (match g.rand().next_i32(5i32) {
+                0i32 => lang::dialog(g, 36i32, false),
+                1i32 => lang::dialog(g, 37i32, false),
+                2i32 => lang::dialog(g, 38i32, false),
+                3i32 => lang::dialog(g, 39i32, false),
+                _ => lang::dialog(g, 40i32, false),
+            });
+        } else if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get() as f64)
+            < ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max2.get() as f64) * 0.66f64))
+        {
+            result = (match g.rand().next_i32(7i32) {
+                0i32 => lang::dialog(g, 41i32, false),
+                1i32 => lang::dialog(g, 42i32, false),
+                2i32 => lang::dialog(g, 43i32, false),
+                3i32 => lang::dialog(g, 44i32, false),
+                4i32 => lang::dialog(g, 45i32, false),
+                5i32 => lang::dialog(g, 46i32, false),
+                _ => lang::dialog(g, 47i32, false),
+            });
+        } else {
+            let mut array: Arr<Str> = crate::given::find_texts(g, &Str::new("NurseChatter."), true);
+            let mut num3: i32 = g.rand().next_i32((4i32 + array.len()));
+            result = (if (num3 >= 4i32) {
+                array.at((num3 - 4i32) as usize).get()
+            } else {
+                (match num3 {
+                    0i32 => lang::dialog(g, 48i32, false),
+                    1i32 => lang::dialog(g, 49i32, false),
+                    2i32 => lang::dialog(g, 50i32, false),
+                    _ => lang::dialog(g, 51i32, false),
+                })
+            });
+        }
+    } else if (this.type_.get() == 19i32) {
+        if npc::has_special_event_text(g, this, Str::new("ArmsDealer"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if ((flag16 && g.npc.downed_boss3.get()) && !g.main.hard_mode.get()) {
+            result = lang::dialog(g, 58i32, false);
+        } else if (flag2 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 59i32, false);
+        } else if (flag2 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 60i32, false);
+        } else if (flag4 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 61i32, false);
+        } else if (flag6 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 62i32, false);
+        } else if (flag6 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 63i32, false);
+        } else if g.main.blood_moon.get() {
+            result = (if (g.rand().next_i32(2i32) != 0i32) { lang::dialog(g, 65i32, false) } else { lang::dialog(g, 64i32, false) });
+        } else {
+            result = (match g.rand().next_i32(3i32) {
+                0i32 => lang::dialog(g, 66i32, false),
+                1i32 => lang::dialog(g, 67i32, false),
+                _ => lang::dialog(g, 68i32, false),
+            });
+        }
+    } else if (this.type_.get() == 20i32) {
+        if npc::has_special_event_text(g, this, Str::new("Dryad"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (g.dd2_event.downed_invasion_t1.get() && (g.rand().next_i32(6i32) == 0i32)) {
+            result = (if !g.dd2_event.downed_invasion_t2.get() {
+                crate::given::text(g, &Str::new("DryadSpecialText.AfterDD2Tier1"), &[])
+            } else {
+                crate::given::text(g, &Str::new("DryadSpecialText.AfterDD2Tier2"), &[])
+            });
+        } else if (!g.npc.downed_boss2.get() && (g.rand().next_i32(3i32) == 0i32)) {
+            result = (if !g.world_gen.crimson.get() { lang::dialog(g, 69i32, false) } else { lang::dialog(g, 332i32, false) });
+        } else if (flag3 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 70i32, false);
+        } else if (flag && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 71i32, false);
+        } else if (flag5 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 72i32, false);
+        } else if (flag10 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 238i32, false);
+        } else {
+            result = (if g.main.blood_moon.get() {
+                (match g.rand().next_i32(4i32) {
+                    0i32 => lang::dialog(g, 73i32, false),
+                    1i32 => lang::dialog(g, 74i32, false),
+                    2i32 => lang::dialog(g, 75i32, false),
+                    _ => lang::dialog(g, 76i32, false),
+                })
+            } else {
+                (match g.rand().next_i32(5i32) {
+                    0i32 => (if !g.world_gen.crimson.get() { lang::dialog(g, 77i32, false) } else { lang::dialog(g, 333i32, false) }),
+                    1i32 => lang::dialog(g, 78i32, false),
+                    2i32 => lang::dialog(g, 79i32, false),
+                    3i32 => lang::dialog(g, 80i32, false),
+                    _ => lang::dialog(g, 81i32, false),
+                })
+            });
+        }
+        if player::has_item_i32(g, &main::get_local_player(g), 5275i32) {
+            result = crate::given::text(g, &Str::new("StardewTalk.PlayerHasColaButIsNotHoldingIt"), &[]);
+        }
+    } else if (this.type_.get() == 37i32) {
+        if (!g.main.day_time.get() || g.main.remix_world.get()) {
+            result = (if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() < 300i32)
+                || (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_defense.get() < 10i32))
+            {
+                (match g.rand().next_i32(4i32) {
+                    0i32 => lang::dialog(g, 85i32, false),
+                    1i32 => lang::dialog(g, 86i32, false),
+                    2i32 => lang::dialog(g, 87i32, false),
+                    _ => lang::dialog(g, 88i32, false),
+                })
+            } else {
+                (match g.rand().next_i32(4i32) {
+                    0i32 => lang::dialog(g, 89i32, false),
+                    1i32 => lang::dialog(g, 90i32, false),
+                    2i32 => lang::dialog(g, 91i32, false),
+                    _ => lang::dialog(g, 92i32, false),
+                })
+            });
+        } else {
+            result = (match g.rand().next_i32(3i32) {
+                0i32 => lang::dialog(g, 82i32, false),
+                1i32 => lang::dialog(g, 83i32, false),
+                _ => lang::dialog(g, 84i32, false),
+            });
+        }
+    } else if (this.type_.get() == 38i32) {
+        if npc::has_special_event_text(g, this, Str::new("Demolitionist"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (!g.npc.downed_boss2.get() && (g.rand().next_i32(3i32) == 0i32)) {
+            result = lang::dialog(g, 93i32, false);
+        } else if g.main.blood_moon.get() {
+            result = (match g.rand().next_i32(3i32) {
+                0i32 => lang::dialog(g, 94i32, false),
+                1i32 => lang::dialog(g, 95i32, false),
+                _ => lang::dialog(g, 96i32, false),
+            });
+        } else if ((g.dd2_event.downed_invasion_t1.get() || g.dd2_event.ongoing.get()) && (g.rand().next_i32(5i32) == 0i32)) {
+            result = crate::given::text(g, &Str::new("DemolitionistSpecialText.AfterDD2Start"), &[]);
+        } else if (flag3 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 97i32, false);
+        } else if (flag3 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 98i32, false);
+        } else if (flag2 && (g.rand().next_i32(4i32) == 0i32)) {
+            result = lang::dialog(g, 99i32, false);
+        } else if (flag4 && (g.rand().next_i32(4i32) == 0i32)) {
+            result = lang::dialog(g, 100i32, false);
+        } else {
+            result = (if !g.main.day_time.get() {
+                (match g.rand().next_i32(4i32) {
+                    0i32 => lang::dialog(g, 101i32, false),
+                    1i32 => lang::dialog(g, 102i32, false),
+                    2i32 => lang::dialog(g, 103i32, false),
+                    _ => lang::dialog(g, 104i32, false),
+                })
+            } else {
+                (match g.rand().next_i32(5i32) {
+                    0i32 => lang::dialog(g, 105i32, false),
+                    1i32 => lang::dialog(g, 106i32, false),
+                    2i32 => lang::dialog(g, 107i32, false),
+                    3i32 => lang::dialog(g, 108i32, false),
+                    _ => lang::dialog(g, 109i32, false),
+                })
+            });
+        }
+    } else if (this.type_.get() == 54i32) {
+        if npc::has_special_event_text(g, this, Str::new("Clothier"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (!flag7 && (g.rand().next_i32(2i32) == 0i32)) {
+            result = lang::dialog(g, 110i32, false);
+        } else if (flag10 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 237i32, false);
+        } else if g.main.blood_moon.get() {
+            result = lang::dialog(g, 111i32, false);
+        } else if (flag2 && (g.rand().next_i32(4i32) == 0i32)) {
+            result = lang::dialog(g, 112i32, false);
+        } else {
+            result = (if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().head.get() == 24i32) {
+                lang::dialog(g, 113i32, false)
+            } else {
+                (match g.rand().next_i32(6i32) {
+                    0i32 => lang::dialog(g, 114i32, false),
+                    1i32 => lang::dialog(g, 115i32, false),
+                    2i32 => lang::dialog(g, 116i32, false),
+                    3i32 => lang::dialog(g, 117i32, false),
+                    4i32 => lang::dialog(g, 118i32, false),
+                    _ => lang::dialog(g, 119i32, false),
+                })
+            });
+        }
+    } else if (this.type_.get() == 105i32) {
+        result = lang::dialog(g, 120i32, false);
+    } else if (this.type_.get() == 107i32) {
+        if this.homeless.get() {
+            result = (match g.rand().next_i32(5i32) {
+                0i32 => lang::dialog(g, 121i32, false),
+                1i32 => lang::dialog(g, 122i32, false),
+                2i32 => lang::dialog(g, 123i32, false),
+                3i32 => lang::dialog(g, 124i32, false),
+                _ => lang::dialog(g, 125i32, false),
+            });
+        } else if npc::has_special_event_text(g, this, Str::new("GoblinTinkerer"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (flag7 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 126i32, false);
+        } else if (flag15 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 309i32, false);
+        } else {
+            let mut array2: Arr<Str> = crate::given::find_texts(g, &Str::new("GoblinTinkererChatter."), true);
+            let mut num4: i32 = g.rand().next_i32((array2.len() + 5i32));
+            if (num4 >= 5i32) {
+                result = array2.at((num4 - 5i32) as usize).get();
+            } else {
+                result = (if !g.main.day_time.get() {
+                    (match num4 {
+                        0i32 => lang::dialog(g, 127i32, false),
+                        1i32 => lang::dialog(g, 128i32, false),
+                        2i32 => lang::dialog(g, 129i32, false),
+                        3i32 => lang::dialog(g, 130i32, false),
+                        _ => lang::dialog(g, 131i32, false),
+                    })
+                } else {
+                    (match num4 {
+                        0i32 => lang::dialog(g, 132i32, false),
+                        1i32 => lang::dialog(g, 133i32, false),
+                        2i32 => lang::dialog(g, 134i32, false),
+                        3i32 => lang::dialog(g, 135i32, false),
+                        _ => lang::dialog(g, 136i32, false),
+                    })
+                });
+            }
+        }
+    } else if (this.type_.get() == 106i32) {
+        result = lang::dialog(g, 137i32, false);
+    } else if (this.type_.get() == 108i32) {
+        if this.homeless.get() {
+            let mut num5: i32 = g.rand().next_i32(3i32);
+            if (num5 == 0i32) {
+                result = lang::dialog(g, 138i32, false);
+            } else if ((num5 == 1i32) && !player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())) {
+                result = lang::dialog(g, 139i32, false);
+            } else {
+                match num5 {
+                    1i32 => {
+                        result = lang::dialog(g, 140i32, false);
+                    }
+                    2i32 => {
+                        result = lang::dialog(g, 141i32, false);
+                    }
+                    _ => {}
+                }
+            }
+        } else if npc::has_luck_text_for_wizard(g, this, &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if npc::has_special_event_text(g, this, Str::new("Wizard"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (g.dd2_event.downed_invasion_t1.get() && (g.rand().next_i32(6i32) == 0i32)) {
+            result = crate::given::text(g, &Str::new("WizardSpecialText.AfterDD2Tier1"), &[]);
+        } else if ((player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) & flag16)
+            && (g.rand().next_i32(6i32) == 0i32))
+        {
+            result = lang::dialog(g, 142i32, false);
+        } else if ((player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) & flag6)
+            && (g.rand().next_i32(6i32) == 0i32))
+        {
+            result = lang::dialog(g, 143i32, false);
+        } else if ((player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) & flag8)
+            && (g.rand().next_i32(6i32) == 0i32))
+        {
+            result = lang::dialog(g, 144i32, false);
+        } else if ((!player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) & flag2)
+            && (g.rand().next_i32(6i32) == 0i32))
+        {
+            result = lang::dialog(g, 145i32, false);
+        } else if ((!player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) & flag7)
+            && (g.rand().next_i32(6i32) == 0i32))
+        {
+            result = lang::dialog(g, 146i32, false);
+        } else if ((!player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) & flag4)
+            && (g.rand().next_i32(6i32) == 0i32))
+        {
+            result = lang::dialog(g, 147i32, false);
+        } else if g.main.day_time.get() {
+            result = (match g.rand().next_i32(5i32) {
+                0i32 => lang::dialog(g, 151i32, false),
+                1i32 => lang::dialog(g, 152i32, false),
+                2i32 => lang::dialog(g, 153i32, false),
+                3i32 => lang::dialog(g, 154i32, false),
+                _ => lang::dialog(g, 155i32, false),
+            });
+        } else {
+            match g.rand().next_i32(3i32) {
+                0i32 => {
+                    result = lang::dialog(g, 148i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 149i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 150i32, false);
+                }
+                _ => {}
+            }
+        }
+    } else if (this.type_.get() == 123i32) {
+        result = lang::dialog(g, 156i32, false);
+    } else if (this.type_.get() == 124i32) {
+        if this.homeless.get() {
+            result = (match g.rand().next_i32(4i32) {
+                0i32 => lang::dialog(g, 157i32, false),
+                1i32 => lang::dialog(g, 158i32, false),
+                2i32 => lang::dialog(g, 159i32, false),
+                _ => lang::dialog(g, 160i32, false),
+            });
+        } else if npc::has_special_event_text(g, this, Str::new("Mechanic"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if g.main.blood_moon.get() {
+            result = (match g.rand().next_i32(4i32) {
+                0i32 => lang::dialog(g, 161i32, false),
+                1i32 => lang::dialog(g, 162i32, false),
+                2i32 => lang::dialog(g, 163i32, false),
+                _ => lang::dialog(g, 164i32, false),
+            });
+        } else if (flag8 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 165i32, false);
+        } else if (flag3 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 166i32, false);
+        } else {
+            let mut array3: Arr<Str> = crate::given::find_texts(g, &Str::new("MechanicChatter."), true);
+            let mut num6: i32 = g.rand().next_i32((3i32 + array3.len()));
+            result = (if (num6 >= 3i32) {
+                array3.at((num6 - 3i32) as usize).get()
+            } else {
+                (match num6 {
+                    0i32 => lang::dialog(g, 167i32, false),
+                    1i32 => lang::dialog(g, 168i32, false),
+                    _ => lang::dialog(g, 169i32, false),
+                })
+            });
+        }
+    } else if (this.type_.get() == 22i32) {
+        if npc::has_special_event_text(g, this, Str::new("Guide"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if g.main.blood_moon.get() {
+            result = (match g.rand().next_i32(3i32) {
+                0i32 => lang::dialog(g, 170i32, false),
+                1i32 => lang::dialog(g, 171i32, false),
+                _ => lang::dialog(g, 172i32, false),
+            });
+        } else if (lantern_night::get_lanterns_up(g) && !g.npc.downed_moonlord.get()) {
+            result = crate::given::text(g, &Str::new("GuideSpecialText.Lantern1"), &[]);
+        } else if (lantern_night::get_lanterns_up(g) && g.npc.downed_moonlord.get()) {
+            result = crate::given::text(g, &Str::new("GuideSpecialText.Lantern2"), &[]);
+        } else if g.main.eclipse.get() {
+            result = crate::given::text(g, &Str::new("GuideSpecialText.Eclipse"), &[]);
+        } else if g.main.slime_rain.get() {
+            result = crate::given::text(g, &Str::new("GuideSpecialText.SlimeRain"), &[]);
+        } else if g.main.day_time.get() {
+            if ((g.main.hard_mode.get() & flag17) && (g.rand().next_i32(8i32) == 0i32)) {
+                result = crate::given::text(g, &Str::new("GuideChatter.Chatter_1"), &[]);
+            } else {
+                result = (if (g.main.hard_mode.get() && (g.rand().next_i32(8i32) == 0i32)) {
+                    crate::given::text(g, &Str::new("GuideChatter.Chatter_2"), &[])
+                } else {
+                    (match g.rand().next_i32(3i32) {
+                        0i32 => lang::dialog(g, 174i32, false),
+                        1i32 => lang::dialog(g, 175i32, false),
+                        _ => lang::dialog(g, 176i32, false),
+                    })
+                });
+            }
+        } else {
+            result = lang::dialog(g, 173i32, false);
+        }
+    } else if (this.type_.get() == 142i32) {
+        let mut num7: i32 = g.rand().next_i32(3i32);
+        if npc::has_special_event_text(g, this, Str::new("Santa"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else {
+            match num7 {
+                0i32 => {
+                    result = lang::dialog(g, 224i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 225i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 226i32, false);
+                }
+                _ => {}
+            }
+        }
+    } else if (this.type_.get() == 160i32) {
+        let mut num8: i32 = g.rand().next_i32(6i32);
+        if npc::has_special_event_text(g, this, Str::new("Truffle"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (flag4 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 232i32, false);
+        } else if (flag9 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 236i32, false);
+        } else {
+            match num8 {
+                0i32 => {
+                    result = lang::dialog(g, 231i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 233i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 234i32, false);
+                }
+                3i32 => {
+                    result = lang::dialog(g, 235i32, false);
+                }
+                4i32 => {
+                    result = lang::dialog(g, 240i32, false);
+                }
+                5i32 => {
+                    result = lang::dialog(g, 241i32, false);
+                }
+                _ => {}
+            }
+        }
+    } else if (this.type_.get() == 178i32) {
+        let mut num9: i32 = g.rand().next_i32(5i32);
+        if npc::has_special_event_text(g, this, Str::new("Steampunker"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (g.main.blood_moon.get() && (g.rand().next_i32(3i32) == 0i32)) {
+            result = lang::dialog(g, 245i32, false);
+        } else if (flag13 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 246i32, false);
+        } else if (flag12 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 247i32, false);
+        } else {
+            match num9 {
+                0i32 => {
+                    result = lang::dialog(g, 242i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 243i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 244i32, false);
+                }
+                3i32 => {
+                    result = lang::dialog(g, 248i32, false);
+                }
+                4i32 => {
+                    result = lang::dialog(g, 249i32, false);
+                }
+                _ => {}
+            }
+        }
+    } else if (this.type_.get() == 207i32) {
+        let mut num10: i32 = g.rand().next_i32(3i32);
+        if npc::has_special_event_text(g, this, Str::new("DyeTrader"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (flag12 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 260i32, false);
+        } else {
+            match num10 {
+                0i32 => {
+                    result = lang::dialog(g, 257i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 258i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 259i32, false);
+                }
+                _ => {}
+            }
+        }
+    } else if (this.type_.get() == 208i32) {
+        let mut num11: i32 = g.rand().next_i32(7i32);
+        if npc::has_special_event_text(g, this, Str::new("PartyGirl"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (g.dd2_event.downed_invasion_t1.get() && (g.rand().next_i32(5i32) == 0i32)) {
+            result = crate::given::text(g, &Str::new("PartyGirlSpecialText.AfterDD2Tier1"), &[]);
+        } else if (player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 268i32, false);
+        } else if (flag15 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 310i32, false);
+        } else {
+            match num11 {
+                0i32 => {
+                    result = lang::dialog(g, 265i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 266i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 267i32, false);
+                }
+                3i32 => {
+                    result = lang::dialog(g, 269i32, false);
+                }
+                4i32 => {
+                    result = lang::dialog(g, 270i32, false);
+                }
+                5i32 => {
+                    result = lang::dialog(g, 271i32, false);
+                }
+                6i32 => {
+                    result = lang::dialog(g, 272i32, false);
+                }
+                _ => {}
+            }
+        }
+    } else if (this.type_.get() == 209i32) {
+        if npc::has_special_event_text(g, this, Str::new("Cyborg"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (flag12 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 284i32, false);
+        } else if (flag11 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 283i32, false);
+        } else {
+            let mut array4: Arr<Str> = crate::given::find_texts(g, &Str::new("CyborgChatter."), true);
+            let mut num12: i32 = g.rand().next_i32((5i32 + array4.len()));
+            if (num12 >= 5i32) {
+                result = array4.at((num12 - 5i32) as usize).get();
+            } else {
+                match num12 {
+                    0i32 => {
+                        result = lang::dialog(g, 280i32, false);
+                    }
+                    1i32 => {
+                        result = lang::dialog(g, 281i32, false);
+                    }
+                    2i32 => {
+                        result = lang::dialog(g, 282i32, false);
+                    }
+                    3i32 => {
+                        result = lang::dialog(g, 285i32, false);
+                    }
+                    4i32 => {
+                        result = lang::dialog(g, 286i32, false);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    } else if (this.type_.get() == 227i32) {
+        let mut num13: i32 = g.rand().next_i32(5i32);
+        if npc::has_special_event_text(g, this, Str::new("Painter"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (g.main.hard_mode.get() && (g.rand().next_i32(7i32) == 0i32)) {
+            result = lang::dialog(g, 250i32, false);
+        } else if (flag14 && (g.rand().next_i32(6i32) == 0i32)) {
+            result = lang::dialog(g, 251i32, false);
+        } else {
+            match num13 {
+                0i32 => {
+                    result = lang::dialog(g, 252i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 253i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 254i32, false);
+                }
+                3i32 => {
+                    result = lang::dialog(g, 255i32, false);
+                }
+                4i32 => {
+                    result = lang::dialog(g, 256i32, false);
+                }
+                _ => {}
+            }
+        }
+    } else if (this.type_.get() == 228i32) {
+        let mut num14: i32 = g.rand().next_i32(4i32);
+        if npc::has_special_event_text(g, this, Str::new("WitchDoctor"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (flag2 && (g.rand().next_i32(4i32) == 0i32)) {
+            result = lang::dialog(g, 263i32, false);
+        } else {
+            match num14 {
+                0i32 => {
+                    result = lang::dialog(g, 261i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 262i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 264i32, false);
+                }
+                3i32 => {
+                    result = crate::given::text(g, &Str::new("WitchDoctorSpecialText.AfterDD2Tier1"), &[]);
+                }
+                _ => {}
+            }
+        }
+    } else if (this.type_.get() == 229i32) {
+        let mut array5: Arr<Str> = crate::given::find_texts(g, &Str::new("PirateChatter."), true);
+        let mut num15: i32 = g.rand().next_i32((6i32 + array5.len()));
+        if (num15 >= 6i32) {
+            result = array5.at((num15 - 6i32) as usize).get();
+        } else if npc::has_special_event_text(g, this, Str::new("Pirate"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (!player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 276i32, false);
+        } else {
+            match num15 {
+                0i32 => {
+                    result = lang::dialog(g, 273i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 274i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 275i32, false);
+                }
+                3i32 => {
+                    result = lang::dialog(g, 277i32, false);
+                }
+                4i32 => {
+                    result = lang::dialog(g, 278i32, false);
+                }
+                5i32 => {
+                    result = lang::dialog(g, 279i32, false);
+                }
+                _ => {}
+            }
+        }
+    } else if (this.type_.get() == 354i32) {
+        result = lang::dialog(g, g.rand().next_i32_i32(315i32, 319i32), false);
+    } else if (this.type_.get() == 353i32) {
+        if npc::has_special_event_text(g, this, Str::new("Stylist"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if g.main.blood_moon.get() {
+            match g.rand().next_i32(3i32) {
+                0i32 => {
+                    result = lang::dialog(g, 304i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 305i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 306i32, false);
+                }
+                _ => {}
+            }
+        } else if ((g.main.day_time.get() && (g.main.time.get() < 16200.0f64)) && (g.rand().next_i32(3i32) == 0i32)) {
+            result = lang::dialog(g, 311i32, false);
+        } else if (player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && (g.rand().next_i32(3i32) == 0i32)) {
+            match g.rand().next_i32(2i32) {
+                0i32 => {
+                    result = lang::dialog(g, 293i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 300i32, false);
+                }
+                _ => {}
+            }
+        } else if (!player::get_male(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && (g.rand().next_i32(3i32) == 0i32)) {
+            match g.rand().next_i32(3i32) {
+                0i32 => {
+                    result = lang::dialog(g, 291i32, false);
+                }
+                1i32 => {
+                    result = lang::dialog(g, 292i32, false);
+                }
+                2i32 => {
+                    result = lang::dialog(g, 312i32, false);
+                }
+                _ => {}
+            }
+        } else if ((((flag14 & flag7) & flag2) & flag3) && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 307i32, false);
+        } else if (flag14 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 302i32, false);
+        } else if (flag6 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 303i32, false);
+        } else if (flag13 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 308i32, false);
+        } else {
+            let mut array6: Arr<Str> = crate::given::find_texts(g, &Str::new("StylistChatter."), true);
+            let mut num16: i32 = (if (g.main.moon_phase.get() < 3i32) { 5i32 } else { 4i32 });
+            let mut num17: i32 = g.rand().next_i32((num16 + array6.len()));
+            if (num17 >= num16) {
+                result = array6.at((num17 - num16) as usize).get();
+            } else if (g.main.moon_phase.get() < 3i32) {
+                match num17 {
+                    0i32 => {
+                        result = lang::dialog(g, 287i32, false);
+                    }
+                    1i32 => {
+                        result = lang::dialog(g, 288i32, false);
+                    }
+                    2i32 => {
+                        result = lang::dialog(g, 289i32, false);
+                    }
+                    3i32 => {
+                        result = lang::dialog(g, 290i32, false);
+                    }
+                    4i32 => {
+                        result = lang::dialog(g, 294i32, false);
+                    }
+                    _ => {}
+                }
+            } else if (g.main.moon_phase.get() < 6i32) {
+                match num17 {
+                    0i32 => {
+                        result = lang::dialog(g, 295i32, false);
+                    }
+                    1i32 => {
+                        result = lang::dialog(g, 296i32, false);
+                    }
+                    2i32 => {
+                        result = lang::dialog(g, 297i32, false);
+                    }
+                    3i32 => {
+                        result = lang::dialog(g, 298i32, false);
+                    }
+                    _ => {}
+                }
+            } else {
+                match num17 {
+                    0i32 => {
+                        result = lang::dialog(g, 299i32, false);
+                    }
+                    1i32 => {
+                        result = lang::dialog(g, 301i32, false);
+                    }
+                    2i32 => {
+                        result = lang::dialog(g, 313i32, false);
+                    }
+                    3i32 => {
+                        result = lang::dialog(g, 314i32, false);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    } else if (this.type_.get() == 368i32) {
+        if npc::has_special_event_text(g, this, Str::new("TravellingMerchant"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if (flag16 && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 319i32, false);
+        } else if (flag && (g.rand().next_i32(5i32) == 0i32)) {
+            result = lang::dialog(g, 320i32, false);
+        } else {
+            result = (if (!flag9 || (g.rand().next_i32(5i32) != 0i32)) {
+                lang::dialog(g, g.rand().next_i32_i32(322i32, 331i32), false)
+            } else {
+                lang::dialog(g, 321i32, false)
+            });
+        }
+    } else if (this.type_.get() == 376i32) {
+        result = lang::dialog(g, g.rand().next_i32_i32(353i32, 356i32), false);
+    } else if (this.type_.get() == 369i32) {
+        if ((g.rand().next_i32(5i32) == 0i32) && (main::get_local_player(g).angler_quests_finished.get() > 1i32)) {
+            result = lang::angler_quest_count_chat(g);
+        } else if npc::has_special_event_text(g, this, Str::new("Angler"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if g.main.blood_moon.get() {
+            if (g.rand().next_i32(3i32) != 0i32) {
+                result = (if g.main.angler_quest_finished.get() {
+                    lang::dialog(g, g.rand().next_i32_i32(350i32, 353i32), false)
+                } else {
+                    lang::dialog(g, g.rand().next_i32_i32(348i32, 350i32), false)
+                });
+            } else {
+                result = crate::given::select_text(g, &Str::new("AnglerSpecialText.BloodMoonFishing"), true);
+            }
+        } else if g.main.angler_quest_finished.get() {
+            result = (if (!flag4 || (g.rand().next_i32(5i32) != 0i32)) {
+                crate::given::select_text(g, &Str::new("AnglerChatter."), true)
+            } else {
+                lang::dialog(g, 347i32, false)
+            });
+        } else {
+            result = lang::dialog(g, g.rand().next_i32_i32(334i32, 338i32), false);
+        }
+    } else if (this.type_.get() == 453i32) {
+        if npc::has_special_event_text(g, this, Str::new("SkeletonMerchant"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else {
+            let mut num18: i32 = 8i32;
+            let mut category_size: i32 = crate::given::category_size(g, &Str::new("SkeletonMerchantChatter"));
+            let mut num19: i32 = g.rand().next_i32((num18 + category_size));
+            result = (if (num19 >= num18) {
+                crate::given::random_from(g, Str::new("SkeletonMerchantChatter"), &[])
+            } else {
+                lang::dialog(g, (356i32 + num19), false)
+            });
+        }
+    } else if (this.type_.get() == 441i32) {
+        if npc::has_special_event_text(g, this, Str::new("TaxCollector"), &mut special_event_text) {
+            result = special_event_text.clone();
+        } else if ((g.rand().next_i32(6i32) == 0i32) & flag4) {
+            result = lang::dialog(g, 371i32, false);
+        } else if ((g.rand().next_i32(6i32) == 0i32) & flag3) {
+            result = lang::dialog(g, 372i32, false);
+        } else if ((g.rand().next_i32(6i32) == 0i32) & flag6) {
+            result = lang::dialog(g, 373i32, false);
+        } else {
+            result = (if !((g.rand().next_i32(6i32) == 0i32) & flag) {
+                lang::dialog(g, g.rand().next_i32_i32(364i32, 371i32), false)
+            } else {
+                lang::dialog(g, 374i32, false)
+            });
+        }
+    } else if (this.type_.get() == 579i32) {
+        result = crate::given::text(g, &Str::new("BartenderSpecialText.FirstMeeting"), &[]);
+    } else if (this.type_.get() == 550i32) {
+        result = (if !npc::has_special_event_text(g, this, Str::new("Bartender"), &mut special_event_text) {
+            lang::bartender_chat(g)
+        } else {
+            special_event_text.clone()
+        });
+    } else if (this.type_.get() == 589i32) {
+        result = (if (g.rand().next_i32(2i32) != 0i32) {
+            crate::given::text(g, &Str::new("GolferSpecialText.FirstMeeting2"), &[])
+        } else {
+            crate::given::text(g, &Str::new("GolferSpecialText.FirstMeeting1"), &[])
+        });
+    } else if (this.type_.get() == 588i32) {
+        if ((g.rand().next_i32(3i32) != 0i32) && npc::has_special_event_text(g, this, Str::new("Golfer"), &mut special_event_text)) {
+            result = special_event_text.clone();
+        } else if (g.rand().next_i32(3i32) == 0i32) {
+            let mut text2: Str = Default::default();
+            if (main::get_local_player(g).golfer_score_accumulated.get() >= 2000i32) {
+                text2 = Str::new("GolferQuestsChatterMaster");
+            } else if (main::get_local_player(g).golfer_score_accumulated.get() >= 1000i32) {
+                text2 = Str::new("GolferQuestsChatterJourneyman");
+            } else {
+                text2 = (if (main::get_local_player(g).golfer_score_accumulated.get() < 500i32) {
+                    Str::new("GolferQuestsChatterBeginner")
+                } else {
+                    Str::new("GolferQuestsChatterApprentice")
+                });
+            }
+            result = crate::given::select_text(g, &crate::given::join(&[&text2.clone(), &Str::new(".")]), true);
+        } else {
+            result = lang::golfer_chat(g);
+        }
+    } else if (this.type_.get() == 633i32) {
+        result = (if (npc::should_bestiary_girl_be_lycantrope(g) || !npc::has_special_event_text(g, this, Str::new("BestiaryGirl"), &mut special_event_text)) {
+            lang::bestiary_girl_chat(g)
+        } else {
+            special_event_text.clone()
+        });
+    } else if (this.type_.get() == 663i32) {
+        result = (if !npc::has_special_event_text(g, this, Str::new("Princess"), &mut special_event_text) {
+            lang::princess_chat(g)
+        } else {
+            special_event_text.clone()
+        });
+    } else if (this.type_.get() == 637i32) {
+        result = (if !npc::has_special_event_text(g, this, Str::new("Cat"), &mut special_event_text) { lang::cat_chat(g) } else { special_event_text.clone() });
+    } else if (this.type_.get() == 638i32) {
+        result = (if !npc::has_special_event_text(g, this, Str::new("Dog"), &mut special_event_text) { lang::dog_chat(g) } else { special_event_text.clone() });
+    } else if (this.type_.get() == 656i32) {
+        result =
+            (if !npc::has_special_event_text(g, this, Str::new("Bunny"), &mut special_event_text) { lang::bunny_chat(g) } else { special_event_text.clone() });
+    } else if unsafe { g.npcid_sets.is_town_slime.r() }.at((this.type_.get()) as usize).get() {
+        result = (if !npc::has_special_event_text(g, this, Str::new("Slime"), &mut special_event_text) {
+            lang::slime_chat(g, this.clone())
+        } else {
+            special_event_text.clone()
+        });
+    }
+    return result.clone();
+}
+
 /// `NPC.get_CountsAsACritter` (NPC.cs:6920).
 #[inline]
 pub fn get_counts_as_a_critter<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
@@ -93454,6 +94557,21 @@ pub fn get_fairy_treasure_coords<'a>(g: &'a Gen, this: &Ref<npc::Object>, treasu
         }
     }
     return (num2 != (-1i32));
+}
+
+/// `NPC.GetFirstNPCNameOrNull` (NPC.cs:7442).
+#[inline]
+pub fn get_first_npc_name_or_null<'a>(g: &'a Gen, mut npc_type: i32) -> Str {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() && (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == npc_type)) {
+                return npc::get_given_or_type_name(g, &unsafe { g.main.npc.r() }.at((i) as usize).get());
+            }
+            i += 1;
+        }
+    }
+    return Default::default();
 }
 
 /// `NPC.get_FullName` (NPC.cs:6762).
@@ -94131,6 +95249,37 @@ pub fn get_party_hat_color<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
     return num;
 }
 
+/// `NPC.GetPettingInfo` (NPC.cs:81847).
+pub fn get_petting_info<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut player: Ref<player::Object>) -> player_petting_info::Struct {
+    let mut num: i32 = (if (npc::entity_get_center(g, this).x > player::entity_get_center(g, &player).x) { 1i32 } else { (-1i32) });
+    let mut num2: i32 = 36i32;
+    let mut is_pet_small: bool = false;
+    match this.type_.get() {
+        637i32 => {
+            is_pet_small = true;
+            num2 = 28i32;
+        }
+        656i32 => {
+            is_pet_small = true;
+            num2 = 24i32;
+        }
+        670i32 | 678i32 | 679i32 | 680i32 | 681i32 | 683i32 => {
+            is_pet_small = true;
+            num2 = 26i32;
+        }
+        682i32 => {
+            is_pet_small = true;
+            num2 = 22i32;
+        }
+        684i32 => {
+            is_pet_small = true;
+            num2 = 20i32;
+        }
+        _ => {}
+    }
+    return player_petting_info::new_npc_vector2_bool(g, this.clone(), Vector2::new_f32_f32((((-num) * num2) as f32), 0.0f32), is_pet_small);
+}
+
 /// `NPC.getRect` (NPC.cs:91299).
 #[inline]
 pub fn get_rect<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Rectangle {
@@ -94294,6 +95443,17 @@ pub fn get_spawn_source_npc_hurt<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Ref
 #[inline]
 pub fn get_spawn_source_npc_release<'a>(g: &'a Gen, mut who_released_it: i32) -> Ref<i_entity_source::Object> {
     return entity_source_parent::new(g, Entity::from(unsafe { g.main.player.r() }.at((who_released_it) as usize).get()));
+}
+
+/// `NPC.GetSpecialEventTextIfNotEmpty` (NPC.cs:96542).
+#[inline]
+pub fn get_special_event_text_if_not_empty<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut special_text_key: Str, special_event_text: &mut Str) -> bool {
+    let mut localized_text: Str = crate::given::select_text(g, &special_text_key.clone(), true);
+    if !localized_text.same(&Str::new("")) {
+        (*special_event_text) = localized_text.clone();
+        return true;
+    }
+    return false;
 }
 
 /// `NPC.GetStatScalingFactors` (NPC.cs:18764).
@@ -94604,6 +95764,163 @@ pub fn get_zenith_seed_adjustments_before_everything<'a>(g: &'a Gen, this: &Ref<
     let mut num: i32 = this.type_.get();
     if ((((num - 125i32) as u32) <= 6u32) || (num == 139i32)) {
         this.life_max.set(i32_f64((((this.life_max.get() as f32) * 0.8f32) as f64)));
+    }
+}
+
+/// `NPC.HasLuckTextForWizard` (NPC.cs:96471).
+pub fn has_luck_text_for_wizard<'a>(g: &'a Gen, this: &Ref<npc::Object>, special_event_text: &mut Str) -> bool {
+    (*special_event_text) = Default::default();
+    if (g.rand().next_i32(3i32) == 0i32) {
+        let mut normalized_luck: f32 = player::get_normalized_luck(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get());
+        if (normalized_luck == 0.0f32) {
+            return false;
+        }
+        let mut text: Str = Default::default();
+        if (normalized_luck < (-0.6f32)) {
+            text = Str::new("WizardSpecialText.LuckIsCursed");
+        } else if (normalized_luck < (-0.4f32)) {
+            text = Str::new("WizardSpecialText.LuckIsTerrible");
+        } else if (normalized_luck < (-0.2f32)) {
+            text = Str::new("WizardSpecialText.LuckIsPoor");
+        } else if (normalized_luck < 0.0f32) {
+            text = Str::new("WizardSpecialText.LuckIsBad");
+        } else if (normalized_luck < 0.25f32) {
+            text = Str::new("WizardSpecialText.LuckIsGood");
+        } else if (normalized_luck < 0.5f32) {
+            text = Str::new("WizardSpecialText.LuckIsGreat");
+        } else {
+            text = (if !(normalized_luck < 0.75f32) { Str::new("WizardSpecialText.LuckIsGodly") } else { Str::new("WizardSpecialText.LuckIsAmazing") });
+        }
+        (*special_event_text) = crate::given::select_text(g, &text.clone(), true);
+        return true;
+    }
+    return false;
+}
+
+/// `NPC.HasSpecialEventText` (NPC.cs:96516).
+#[inline]
+pub fn has_special_event_text<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut special_text_category_key: Str, special_event_text: &mut Str) -> bool {
+    (*special_event_text) = Default::default();
+    if ((player::get_zone_graveyard(g, &main::get_local_player(g)) && (g.rand().next_i32(3i32) == 0i32))
+        && npc::get_special_event_text_if_not_empty(
+            g,
+            this,
+            crate::given::join(&[&special_text_category_key.clone(), &Str::new("SpecialText.Graveyard")]),
+            &mut (*special_event_text),
+        ))
+    {
+        return true;
+    }
+    if (((birthday_party::get_party_is_up(g) && (g.rand().next_i32(3i32) == 0i32))
+        && !unsafe { g.npcid_sets.has_no_party_text.r() }.at((this.type_.get()) as usize).get())
+        && npc::get_special_event_text_if_not_empty(
+            g,
+            this,
+            crate::given::join(&[&special_text_category_key.clone(), &Str::new("SpecialText.Party")]),
+            &mut (*special_event_text),
+        ))
+    {
+        return true;
+    }
+    if (((g.main.raining.get() && !main::get_is_it_storming(g)) && (g.rand().next_i32(3i32) == 0i32))
+        && npc::get_special_event_text_if_not_empty(
+            g,
+            this,
+            crate::given::join(&[&special_text_category_key.clone(), &Str::new("SpecialText.Rain")]),
+            &mut (*special_event_text),
+        ))
+    {
+        return true;
+    }
+    if ((main::get_is_it_a_happy_windy_day(g) && (g.rand().next_i32(3i32) == 0i32))
+        && npc::get_special_event_text_if_not_empty(
+            g,
+            this,
+            crate::given::join(&[&special_text_category_key.clone(), &Str::new("SpecialText.Windy")]),
+            &mut (*special_event_text),
+        ))
+    {
+        return true;
+    }
+    if ((main::get_is_it_storming(g) && (g.rand().next_i32(3i32) == 0i32))
+        && npc::get_special_event_text_if_not_empty(
+            g,
+            this,
+            crate::given::join(&[&special_text_category_key.clone(), &Str::new("SpecialText.Storm")]),
+            &mut (*special_event_text),
+        ))
+    {
+        return true;
+    }
+    return false;
+}
+
+/// `NPC.HaveDryadDoStardewAnimation` (NPC.cs:19227).
+pub fn have_dryad_do_stardew_animation<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.max_np_cs.get()) {
+            'c1: {
+                let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+                if (!n_pc.active.get() || (n_pc.type_.get() != 20i32)) {
+                    break 'c1;
+                }
+                unsafe { n_pc.local_ai.r() }.at((2i32) as usize).set(480.0f32);
+                unsafe { n_pc.ai.r() }.at((0i32) as usize).set(24.0f32);
+                unsafe { n_pc.ai.r() }.at((1i32) as usize).set(480.0f32);
+                unsafe { n_pc.ai.r() }.at((2i32) as usize).set(0.0f32);
+                unsafe { n_pc.local_ai.r() }.at((3i32) as usize).set(0.0f32);
+                n_pc.net_update.set(true);
+                n_pc.direction.set(1i32);
+                n_pc.sprite_direction.set(1i32);
+                let mut vector: Vector2 = Vector2::op_addition(npc::entity_get_bottom(g, &n_pc), Vector2::new_f32_f32(100.0f32, 0.0f32));
+                let mut p: Point = utils::to_tile_coordinates_vector2(g, vector);
+                p.y = math::clamp((p.y - 10i32), 10i32, (g.main.max_tiles_y.get() - 10i32));
+                let mut y: i32 = p.y;
+                let mut num: i32 = 15i32;
+                let mut num2: i32 = (p.y + num);
+                let mut flag: bool = false;
+                {
+                    let mut j: i32 = p.y;
+                    'l2: while (j < num2) {
+                        let mut tile: TileRef<'a> = g.grid.at(p.x, j);
+                        p.y = j;
+                        if (tile::active(g, tile) && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()) {
+                            if (j == y) {
+                                flag = true;
+                            }
+                            break 'l2;
+                        }
+                        j += 1;
+                    }
+                }
+                let mut vector2: Vector2 = Vector2::new_f32_f32(0.0f32, (-52.0f32));
+                let mut vector3: Vector2 = utils::to_world_coordinates_point_f32_f32(g, p, 8.0f32, 0.0f32);
+                if flag {
+                    vector3 = vector;
+                }
+                projectile::new_projectile_i_entity_source_vector2_vector2_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                    g,
+                    {
+                        let o_ = Ref::new(i_entity_source::Object::default());
+                        o_.kind.set(i_entity_source::KIND_ENTITY_SOURCE_DEBUG_COMMAND);
+                        o_
+                    },
+                    Vector2::op_addition(vector3, vector2),
+                    Vector2::zero(),
+                    995i32,
+                    0i32,
+                    0.0f32,
+                    g.main.my_player.get(),
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    Default::default(),
+                );
+                break 'l1;
+            }
+            i += 1;
+        }
     }
 }
 
@@ -95533,7 +96850,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                     );
                     unsafe { g.main.gore.r() }.at((num35) as usize).get().velocity.set(Vector2::new_f32_f32(
                         ((((g.rand().next_i32_i32(1i32, 10i32) as f32) * 0.3f32) * 2.5f32) * (hit_direction as f32)),
-                        (-(3.0f32 + ((g.rand().next_i32(4i32) as f32) * 0.3f32))),
+                        (0.0f32 - (3.0f32 + ((g.rand().next_i32(4i32) as f32) * 0.3f32))),
                     ));
                     num34 += 1;
                 }
@@ -95552,7 +96869,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                     );
                     unsafe { g.main.gore.r() }.at((num37) as usize).get().velocity.set(Vector2::new_f32_f32(
                         ((((g.rand().next_i32_i32(1i32, 10i32) as f32) * 0.3f32) * 2.0f32) * (hit_direction as f32)),
-                        (-(2.5f32 + ((g.rand().next_i32(4i32) as f32) * 0.3f32))),
+                        (0.0f32 - (2.5f32 + ((g.rand().next_i32(4i32) as f32) * 0.3f32))),
                     ));
                     num36 += 1;
                 }
@@ -100757,7 +102074,7 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                         let mut vector21: Vector2 = Vector2::op_multiply_vector2_f32(
                             utils::rotated_by_vector2_f64_vector2(
                                 g,
-                                Vector2::new_f32_f32(0.0f32, (((-utils::next_float_unified_random(g, g.rand().clone())) * 0.5f32) - 0.5f32)),
+                                Vector2::new_f32_f32(0.0f32, (((0.0f32 - utils::next_float_unified_random(g, g.rand().clone())) * 0.5f32) - 0.5f32)),
                                 (num199 as f64),
                                 Default::default(),
                             ),
@@ -115923,8 +117240,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                             this.width.get(),
                             this.height.get(),
                             15i32,
-                            ((-this.velocity.get().x) * 0.2f32),
-                            ((-this.velocity.get().y) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().y) * 0.2f32),
                             100i32,
                             Default::default(),
                             1.8f32,
@@ -115940,8 +117257,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                             this.width.get(),
                             this.height.get(),
                             26i32,
-                            ((-this.velocity.get().x) * 0.2f32),
-                            ((-this.velocity.get().y) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().y) * 0.2f32),
                             0i32,
                             Default::default(),
                             0.9f32,
@@ -115963,8 +117280,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                             this.width.get(),
                             this.height.get(),
                             15i32,
-                            ((-this.velocity.get().x) * 0.2f32),
-                            ((-this.velocity.get().y) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().y) * 0.2f32),
                             100i32,
                             Default::default(),
                             1.8f32,
@@ -115980,8 +117297,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                             this.width.get(),
                             this.height.get(),
                             26i32,
-                            ((-this.velocity.get().x) * 0.2f32),
-                            ((-this.velocity.get().y) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().y) * 0.2f32),
                             0i32,
                             Default::default(),
                             0.9f32,
@@ -116005,8 +117322,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                             this.width.get(),
                             this.height.get(),
                             181i32,
-                            ((-this.velocity.get().x) * 0.2f32),
-                            ((-this.velocity.get().y) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().y) * 0.2f32),
                             100i32,
                             Default::default(),
                             1.8f32,
@@ -116029,8 +117346,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                             this.width.get(),
                             this.height.get(),
                             181i32,
-                            ((-this.velocity.get().x) * 0.2f32),
-                            ((-this.velocity.get().y) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                            ((0.0f32 - this.velocity.get().y) * 0.2f32),
                             100i32,
                             Default::default(),
                             1.8f32,
@@ -117283,8 +118600,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                         this.width.get(),
                         this.height.get(),
                         6i32,
-                        ((-this.velocity.get().x) * 0.2f32),
-                        ((-this.velocity.get().y) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().y) * 0.2f32),
                         100i32,
                         Default::default(),
                         2.0f32,
@@ -117299,8 +118616,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                         this.width.get(),
                         this.height.get(),
                         6i32,
-                        ((-this.velocity.get().x) * 0.2f32),
-                        ((-this.velocity.get().y) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().y) * 0.2f32),
                         100i32,
                         Default::default(),
                         1.0f32,
@@ -117322,8 +118639,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                         this.width.get(),
                         this.height.get(),
                         172i32,
-                        ((-this.velocity.get().x) * 0.2f32),
-                        ((-this.velocity.get().y) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().y) * 0.2f32),
                         100i32,
                         Default::default(),
                         1.2f32,
@@ -117338,8 +118655,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                         this.width.get(),
                         this.height.get(),
                         172i32,
-                        ((-this.velocity.get().x) * 0.2f32),
-                        ((-this.velocity.get().y) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().y) * 0.2f32),
                         100i32,
                         Default::default(),
                         0.6f32,
@@ -117718,8 +119035,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                         this.width.get(),
                         this.height.get(),
                         27i32,
-                        ((-this.velocity.get().x) * 0.2f32),
-                        ((-this.velocity.get().y) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().y) * 0.2f32),
                         100i32,
                         Default::default(),
                         2.0f32,
@@ -117734,8 +119051,8 @@ pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i3
                         this.width.get(),
                         this.height.get(),
                         27i32,
-                        ((-this.velocity.get().x) * 0.2f32),
-                        ((-this.velocity.get().y) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().x) * 0.2f32),
+                        ((0.0f32 - this.velocity.get().y) * 0.2f32),
                         100i32,
                         Default::default(),
                         1.0f32,
@@ -131269,7 +132586,6 @@ pub fn strike_npc<'a>(
     if !from_net {
         {
             if !g.npc.current_strike_pending_damage.get().is_null() {
-                ();
                 return 0i32;
             }
             crate::sync::send_data(
@@ -131317,7 +132633,6 @@ pub fn strike_npc_inner<'a>(
     if (this.taken_damage_multiplier.get() > 1.0f32) {
         num = i32_f64((((num as f32) * this.taken_damage_multiplier.get()) as f64));
     }
-    ();
     num = math::max_i32(1i32, num);
     if (!flag && (this.life_max.get() > 1i32)) {
         if this.friendly.get() {
@@ -131353,7 +132668,7 @@ pub fn strike_npc_inner<'a>(
     }
     this.just_hit.set(true);
     if ((this.type_.get() == 438i32) || (this.type_.get() == 379i32)) {
-        let mut num2: i32 = i32_f64((((-unsafe { this.ai.r() }.at((3i32) as usize).get()) - 1.0f32) as f64));
+        let mut num2: i32 = i32_f64((((0.0f32 - unsafe { this.ai.r() }.at((3i32) as usize).get()) - 1.0f32) as f64));
         if ((num2 > (-1i32)) && (unsafe { unsafe { g.main.npc.r() }.at((num2) as usize).get().local_ai.r() }.at((0i32) as usize).get() == 0.0f32)) {
             unsafe { unsafe { g.main.npc.r() }.at((num2) as usize).get().local_ai.r() }.at((0i32) as usize).set(1.0f32);
         }
@@ -131482,7 +132797,7 @@ pub fn strike_npc_inner<'a>(
             num8 = (num * 15i32);
         }
         if (num8 > this.life_max.get()) {
-            if ((hit_direction < 0i32) && (this.velocity.get().x > (-num3))) {
+            if ((hit_direction < 0i32) && (this.velocity.get().x > (0.0f32 - num3))) {
                 if (this.velocity.get().x > 0.0f32) {
                     {
                         let v_ = &this.velocity;
@@ -131499,10 +132814,10 @@ pub fn strike_npc_inner<'a>(
                     t_.x = n_;
                     v_.set(t_);
                 }
-                if (this.velocity.get().x < (-num3)) {
+                if (this.velocity.get().x < (0.0f32 - num3)) {
                     {
                         let v_ = &this.velocity;
-                        let w_ = (-num3);
+                        let w_ = (0.0f32 - num3);
                         let mut t_ = v_.get();
                         t_.x = w_;
                         v_.set(t_);
@@ -131561,7 +132876,7 @@ pub fn strike_npc_inner<'a>(
             if !this.no_gravity.get() {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (((-num3) * 0.75f32) * this.knock_back_resist.get());
+                    let w_ = (((0.0f32 - num3) * 0.75f32) * this.knock_back_resist.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -131569,7 +132884,7 @@ pub fn strike_npc_inner<'a>(
             } else {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (((-num3) * 0.5f32) * this.knock_back_resist.get());
+                    let w_ = (((0.0f32 - num3) * 0.5f32) * this.knock_back_resist.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -131855,6 +133170,35 @@ pub fn transform_copper_slime<'a>(g: &'a Gen, mut npc_index: i32) {
                     o_.position_in_world = npc::entity_get_center(g, &n_pc);
                     o_.movement_vector = Vector2::zero();
                     o_.unique_info_piece = 1i32;
+                    o_
+                },
+                None,
+            );
+        }
+    }
+}
+
+/// `NPC.TransformElderSlime` (NPC.cs:19179).
+#[inline]
+pub fn transform_elder_slime<'a>(g: &'a Gen, mut npc_index: i32) {
+    if (!g.npc.unlocked_slime_old_spawn.get() && {
+        let k_ = npc_index;
+        k_ >= 0 && k_ < g.main.npc.get().len()
+    }) {
+        let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((npc_index) as usize).get();
+        if (n_pc.type_.get() == 685i32) {
+            g.npc.unlocked_slime_old_spawn.set(true);
+            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            npc::transform(g, &n_pc, 679i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, true);
+            crate::effects::particles(
+                g,
+                false,
+                26u8,
+                {
+                    let mut o_ = particle_orchestra_settings::Struct::default();
+                    o_.position_in_world = npc::entity_get_center(g, &n_pc);
+                    o_.movement_vector = Vector2::zero();
+                    o_.unique_info_piece = 2i32;
                     o_
                 },
                 None,

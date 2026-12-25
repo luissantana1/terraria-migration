@@ -22,6 +22,15 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.LucyAxeMessage._messageCooldownsByType", || g.lucy_axe_message.message_cooldowns_by_type.set(Arr::<i32>::new(7i32)));
 }
 
+/// `GameContent.LucyAxeMessage.CountsAsStorage` (LucyAxeMessage.cs:107).
+#[inline]
+pub fn counts_as_storage<'a>(g: &'a Gen, mut item_slot_context: i32) -> bool {
+    if (((item_slot_context == 3i32) || (item_slot_context == 6i32)) || (item_slot_context == 15i32)) {
+        return true;
+    }
+    return false;
+}
+
 /// `GameContent.LucyAxeMessage.Create` (LucyAxeMessage.cs:125).
 #[inline]
 pub fn create<'a>(g: &'a Gen, mut source: i32, mut position: Vector2, mut velocity: Vector2) {
@@ -72,6 +81,29 @@ pub fn hooks_on_enter_world<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
 /// `GameContent.LucyAxeMessage.Initialize` (LucyAxeMessage.cs:42).
 #[inline]
 pub fn initialize<'a>(g: &'a Gen) {}
+
+/// `GameContent.LucyAxeMessage.ItemSlot_OnItemTransferred` (LucyAxeMessage.cs:77).
+#[inline]
+pub fn item_slot_on_item_transferred<'a>(g: &'a Gen, mut info: item_slot_item_transfer_info::Struct) {
+    if (info.item_type != 5095i32) {
+        return;
+    }
+    let mut flag: bool = lucy_axe_message::counts_as_storage(g, info.from_contenxt);
+    let mut flag2: bool = lucy_axe_message::counts_as_storage(g, info.to_context);
+    if (flag != flag2) {
+        let mut message_source: i32 = (if !flag { 1i32 } else { 3i32 });
+        if (unsafe { g.lucy_axe_message.message_cooldowns_by_type.r() }.at((message_source) as usize).get() <= 0i32) {
+            lucy_axe_message::put_message_type_on_cooldown(g, message_source, 420i32);
+            let mut local_player: Ref<player::Object> = main::get_local_player(g);
+            lucy_axe_message::create(
+                g,
+                message_source,
+                player::entity_get_top(g, &local_player),
+                Vector2::new_f32_f32(((local_player.direction.get() * 7i32) as f32), (-2.0f32)),
+            );
+        }
+    }
+}
 
 /// `GameContent.LucyAxeMessage.PlaySound` (LucyAxeMessage.cs:152).
 #[inline]

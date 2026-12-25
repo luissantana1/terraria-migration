@@ -201,11 +201,12 @@ internal static class StateDump
 		byte tag = Tag(t);
 		if (tag != 0) { w.Write(tag); Prim(w, v, tag); return; }
 		if (v is string s) { w.Write((byte)13); Str(w, s); return; }
+		if (v is Terraria.Localization.LocalizedText lt) { w.Write((byte)13); Str(w, lt.Key); return; }
 		// A delegate is written as the name of its method.
 		if (v is Delegate d) { w.Write((byte)13); Str(w, (d.Method.DeclaringType?.Name ?? "") + "." + d.Method.Name); return; }
-		// A player slot nobody plays in holds nothing but fresh objects, a thousand items each (the start states have the first and the last of them);
+		// A player slot nobody plays in holds nothing but fresh objects, a thousand items each (the start states have the first and the last of them); The last slot is the game's own: kites fly from its hand.
 		// the tiles have their own place.
-		bool closed = Outside(t) || v is Player { active: false } p && p.whoAmI is >= 0 and < 256 && ReferenceEquals(Main.player[p.whoAmI], p) && !(_noTiles && p.whoAmI is 0 or 255) || v is Tile || v is Tile[,] || v is Pointer;
+		bool closed = Outside(t) || v is Player { active: false } p && p.whoAmI is >= 0 and < 256 && ReferenceEquals(Main.player[p.whoAmI], p) && !(p.whoAmI == 255 || _noTiles && p.whoAmI == 0) || v is Tile || v is Tile[,] || v is Pointer;
 		if (!closed && t.IsValueType && !(v is IntPtr) && !(v is UIntPtr)) { w.Write((byte)15); Str(w, t.FullName); Fields(w, v, t); return; }
 		if (!closed && (t.IsArray || Collection(t) != 0 || t.Assembly == typeof(Main).Assembly))
 		{
@@ -290,8 +291,8 @@ internal static class StateDump
 			int statics = 0, objects = 0;
 			long at = w.BaseStream.Position;
 			w.Write(0);
-			// Of `Main.instance` only these three are part of the state.
-			var held = Main.instance == null ? Enumerable.Empty<FieldInfo>() : new[] { "ChumBucketProjectileHelper", "shop", "_achievements" }.Select(n => typeof(Main).GetField(n, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
+			// Of `Main.instance` only these are part of the state.
+			var held = Main.instance == null ? Enumerable.Empty<FieldInfo>() : new[] { "ChumBucketProjectileHelper", "SpelunkerProjectileHelper", "shop", "_achievements" }.Select(n => typeof(Main).GetField(n, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
 			foreach (FieldInfo f in Roots().Concat(held))
 			{
 				m.SetLength(0);

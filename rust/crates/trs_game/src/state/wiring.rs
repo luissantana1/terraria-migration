@@ -2815,11 +2815,7 @@ pub fn hopper<'a>(g: &'a Gen, mut source_x: i32, mut source_y: i32) {
         }
     }
     if flag {
-        {
-            let n2_: bool = false;
-            let n3_: bool = false;
-            crate::given::note(g, "UI.ItemSorting.SortInventory", &[n2_ as u8 as f64, n3_ as u8 as f64]);
-        };
+        item_sorting::sort_inventory_chest_bool_bool(g, chest.clone(), false, false);
     }
 }
 

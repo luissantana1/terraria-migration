@@ -61,7 +61,7 @@ pub fn angle_towards<'a>(g: &'a Gen, mut cur_angle: f32, mut target_angle: f32, 
     } else if ((cur_angle - target_angle) > 3.1415927f32) {
         cur_angle = (cur_angle - 6.2831855f32);
     }
-    cur_angle = (cur_angle + math_helper::clamp((target_angle - cur_angle), (-max_change), max_change));
+    cur_angle = (cur_angle + math_helper::clamp((target_angle - cur_angle), (0.0f32 - max_change), max_change));
     return math_helper::wrap_angle(cur_angle);
 }
 
@@ -441,6 +441,25 @@ pub fn closest_point_on_line_vector2_vector2_vector2<'a>(g: &'a Gen, mut p: Vect
     return Vector2::op_addition(a, Vector2::op_multiply_vector2_f32(vector, num2));
 }
 
+/// `Utils.CoinsCombineStacks` (Utils.cs:1097).
+#[inline]
+pub fn coins_combine_stacks<'a>(g: &'a Gen, over_flowing: &mut bool, mut coin_counts: Arr<i64>) -> i64 {
+    let mut num: i64 = 0i64;
+    {
+        let s1_ = coin_counts.clone();
+        for i1_ in 0..s1_.len() {
+            let mut num2: i64 = s1_.at(i1_ as usize).get();
+            num = (num + num2);
+            if (num >= 9999999999i64) {
+                (*over_flowing) = true;
+                return 9999999999i64;
+            }
+        }
+    }
+    (*over_flowing) = false;
+    return num;
+}
+
 /// `Utils.CoinsCount` (Utils.cs:1054).
 pub fn coins_count<'a>(g: &'a Gen, over_flowing: &mut bool, mut inv: Arr<Ref<item::Object>>, mut ignore_slots: Arr<i32>) -> i64 {
     let mut list: List<i32> = ignore_slots.to_list().copy();
@@ -607,8 +626,9 @@ pub fn does_fit_in_cone<'a>(
     mut maximum_angle: f32,
 ) -> bool {
     let mut spinningpoint: Vector2 = Vector2::op_subtraction(point, cone_center);
-    let mut num: f32 = utils::to_rotation_vector2_(g, utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((-cone_rotation) as f64), Default::default()));
-    if ((num < (-maximum_angle)) || (num > maximum_angle)) {
+    let mut num: f32 =
+        utils::to_rotation_vector2_(g, utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((0.0f32 - cone_rotation) as f64), Default::default()));
+    if ((num < (0.0f32 - maximum_angle)) || (num > maximum_angle)) {
         return false;
     }
     return (spinningpoint.length() < cone_length);
@@ -738,7 +758,7 @@ pub fn get_chase_results<'a>(
     } else {
         let mut a: f32 = ((chaser_speed * chaser_speed) - (num2 * num2));
         let mut b: f32 = (2.0f32 * Vector2::dot_vector2_vector2(value, runner_velocity));
-        let mut c: f32 = ((-num) * num);
+        let mut c: f32 = ((0.0f32 - num) * num);
         let mut result2: f32 = Default::default();
         let mut result3: f32 = Default::default();
         if !utils::solve_quadratic(g, a, b, c, &mut result2, &mut result3) {
@@ -825,8 +845,9 @@ pub fn intersects_cone_fast_inaccurate<'a>(
 ) -> bool {
     let mut point: Vector2 = Vector2::op_addition(cone_center, Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, cone_rotation), cone_length));
     let mut spinningpoint: Vector2 = Vector2::op_subtraction(utils::closest_point_in_rect(g, target_rect, point), cone_center);
-    let mut num: f32 = utils::to_rotation_vector2_(g, utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((-cone_rotation) as f64), Default::default()));
-    if ((num < (-maximum_angle)) || (num > maximum_angle)) {
+    let mut num: f32 =
+        utils::to_rotation_vector2_(g, utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((0.0f32 - cone_rotation) as f64), Default::default()));
+    if ((num < (0.0f32 - maximum_angle)) || (num > maximum_angle)) {
         return false;
     }
     return (spinningpoint.length() < cone_length);
@@ -1113,7 +1134,7 @@ pub fn plot_tile_line_vector2_d_vector2_d_f64_tile_action_attempt<'a>(
     let mut num: f64 = (width / 2.0f64);
     let mut val: Vector2D = Vector2D::op_subtraction(end, start);
     let mut val2: Vector2D = Vector2D::op_division_vector2_d_f64(val, val.length());
-    let mut val3: Vector2D = Vector2D::op_multiply_vector2_d_f64(Vector2D::new_f64_f64((-val2.y), val2.x), num);
+    let mut val3: Vector2D = Vector2D::op_multiply_vector2_d_f64(Vector2D::new_f64_f64((0.0f64 - val2.y), val2.x), num);
     let mut point: Point = utils::to_tile_coordinates_vector2_d(g, Vector2D::op_subtraction(start, val3));
     let mut point2: Point = utils::to_tile_coordinates_vector2_d(g, Vector2D::op_addition(start, val3));
     let mut point3: Point = utils::to_tile_coordinates_vector2_d(g, start);
@@ -1351,15 +1372,15 @@ pub fn solve_quadratic<'a>(g: &'a Gen, mut a: f32, mut b: f32, mut c: f32, resul
     (*result1) = 0.0f32;
     (*result2) = 0.0f32;
     if (num > 0.0f32) {
-        (*result1) = (((-b) + (math::sqrt((num as f64)) as f32)) / (2.0f32 * a));
-        (*result2) = (((-b) - (math::sqrt((num as f64)) as f32)) / (2.0f32 * a));
+        (*result1) = (((0.0f32 - b) + (math::sqrt((num as f64)) as f32)) / (2.0f32 * a));
+        (*result2) = (((0.0f32 - b) - (math::sqrt((num as f64)) as f32)) / (2.0f32 * a));
         return true;
     }
     if (num < 0.0f32) {
         return false;
     }
     (*result1) = {
-        let x_ = (((-b) + (math::sqrt((num as f64)) as f32)) / (2.0f32 * a));
+        let x_ = (((0.0f32 - b) + (math::sqrt((num as f64)) as f32)) / (2.0f32 * a));
         (*result2) = x_;
         x_
     };

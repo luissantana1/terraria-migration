@@ -681,11 +681,11 @@ pub fn slope_collision<'a>(
             i += 1;
         }
     }
-    let mut position: Vector2 = position;
-    let mut velocity: Vector2 = Vector2::op_subtraction(vector2, position);
-    let mut vector5: Vector2 = collision::tile_collision(g, position, velocity, width, height, false, false, 1i32, false, false, true);
-    if (vector5.y > velocity.y) {
-        let mut num9: f32 = (velocity.y - vector5.y);
+    let mut position_v2: Vector2 = position;
+    let mut velocity_v2: Vector2 = Vector2::op_subtraction(vector2, position);
+    let mut vector5: Vector2 = collision::tile_collision(g, position_v2, velocity_v2, width, height, false, false, 1i32, false, false, true);
+    if (vector5.y > velocity_v2.y) {
+        let mut num9: f32 = (velocity_v2.y - vector5.y);
         vector2.y = (position.y + vector5.y);
         if bits_byte::get_item(g, &mut bits_byte, 1i32) {
             vector2.x = (position.x - num9);
@@ -696,8 +696,8 @@ pub fn slope_collision<'a>(
         vector3.x = 0.0f32;
         vector3.y = 0.0f32;
         g.collision.up.set(false);
-    } else if (vector5.y < velocity.y) {
-        let mut num10: f32 = (vector5.y - velocity.y);
+    } else if (vector5.y < velocity_v2.y) {
+        let mut num10: f32 = (vector5.y - velocity_v2.y);
         vector2.y = (position.y + vector5.y);
         if bits_byte::get_item(g, &mut bits_byte, 3i32) {
             vector2.x = (position.x - num10);

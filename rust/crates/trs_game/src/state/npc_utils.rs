@@ -134,14 +134,7 @@ pub fn target_closest_betsy<'a>(g: &'a Gen, mut searcher: Ref<npc::Object>, mut 
 /// `Utilities.NPCUtils.TargetClosestCommon` (NPCUtils.cs:312).
 #[inline]
 pub fn target_closest_common<'a>(g: &'a Gen, mut searcher: Ref<npc::Object>, mut face_target: bool, mut check_position: Option<Vector2>) {
-    if (g.main.net_mode.get() == 0i32) {
-        {
-            let n1_: bool = npc::get_supports_npc_targets(g, &searcher);
-            let _ = npc::get_type_name(g, &searcher);
-            let n2_: i32 = searcher.net_id.get();
-            crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64, n2_ as f64]);
-        };
-    }
+    if (g.main.net_mode.get() == 0i32) {}
     npc::target_closest(g, &searcher, face_target);
 }
 
@@ -174,14 +167,7 @@ pub fn target_closest_downwind_from_npc<'a>(
 /// `Utilities.NPCUtils.TargetClosestNonBees` (NPCUtils.cs:280).
 #[inline]
 pub fn target_closest_non_bees<'a>(g: &'a Gen, mut searcher: Ref<npc::Object>, mut face_target: bool, mut check_position: Option<Vector2>) {
-    if (g.main.net_mode.get() == 0i32) {
-        {
-            let n1_: bool = npc::get_supports_npc_targets(g, &searcher);
-            let _ = npc::get_type_name(g, &searcher);
-            let n2_: i32 = searcher.net_id.get();
-            crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64, n2_ as f64]);
-        };
-    }
+    if (g.main.net_mode.get() == 0i32) {}
     let mut search_results: npc_utils_target_search_results::Struct =
         npc_utils::search_for_target_npc_target_search_flag_search_filter_player_search_filter_npc(
             g,
@@ -202,14 +188,7 @@ pub fn target_closest_non_bees<'a>(g: &'a Gen, mut searcher: Ref<npc::Object>, m
 /// `Utilities.NPCUtils.TargetClosestOldOnesInvasion` (NPCUtils.cs:262).
 #[inline]
 pub fn target_closest_old_ones_invasion<'a>(g: &'a Gen, mut searcher: Ref<npc::Object>, mut face_target: bool, mut check_position: Option<Vector2>) {
-    if (g.main.net_mode.get() == 0i32) {
-        {
-            let n1_: bool = npc::get_supports_npc_targets(g, &searcher);
-            let _ = npc::get_type_name(g, &searcher);
-            let n2_: i32 = searcher.net_id.get();
-            crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64, n2_ as f64]);
-        };
-    }
+    if (g.main.net_mode.get() == 0i32) {}
     let mut search_results: npc_utils_target_search_results::Struct =
         npc_utils::search_for_target_npc_target_search_flag_search_filter_player_search_filter_npc(
             g,

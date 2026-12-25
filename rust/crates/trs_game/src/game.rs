@@ -3,6 +3,7 @@
 //! Like the generator's state it is always shared and never `&mut` (trs_worldgen's rt.rs says why), and it belongs to one thread. The native gameplay
 //! modules work on plain records; the host copies an object into its record and back around them, as the C# host does today.
 
+use crate::state::conditional_dialogue::KIND_CONDITIONAL_DIALOGUE_FREE_CAKE_DIALOGUE;
 use crate::state::statics::Statics;
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -33,6 +34,14 @@ pub struct Game {
     pub language: RefCell<Option<trs_lang::data::Localization>>,
     /// `Main.instance.ChumBucketProjectileHelper`, `shop` and `Main.Achievements`.
     pub chum: Var<Ref<crate::state::chum_bucket_projectile_helper::Object>>,
+    /// `Main.DiscoStyle`: which colour the disco lights go to.
+    pub disco_style: Var<i32>,
+    /// The research page of the Journey menu is open (`CreativeUI.IsShowingResearchMenu`): the client's window.
+    pub research_menu: std::cell::Cell<bool>,
+    /// The player holds a shift or a control key (`Main.keyState`): the client's keyboard.
+    pub shift_key: std::cell::Cell<bool>,
+    pub control_key: std::cell::Cell<bool>,
+    pub spelunker: Var<Ref<crate::state::spelunker_projectile_helper::Object>>,
     pub shop: Var<Arr<Ref<crate::state::chest::Object>>>,
     pub achievements: Var<Ref<crate::state::achievement_manager::Object>>,
     /// `WorldFile.LastThrownLoadException` as text.
@@ -58,7 +67,7 @@ impl Game {
 
     /// An empty world; every static field is zero or null.
     pub fn new(width: i32, height: i32) -> Game {
-        Game { grid: Grid::new(width, height), statics: Statics::default(), sync: Default::default(), effects: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), language: Default::default(), chum: Var::new(Ref::new(Default::default())), shop: Var::new(Arr::new(100)), achievements: Var::new(Ref::new(Default::default())), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
+        Game { grid: Grid::new(width, height), statics: Statics::default(), disco_style: Default::default(), research_menu: Default::default(), shift_key: Default::default(), control_key: Default::default(), spelunker: Default::default(), sync: Default::default(), effects: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), language: Default::default(), chum: Var::new(Ref::new(Default::default())), shop: Var::new(Arr::new(100)), achievements: Var::new(Ref::new(Default::default())), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
     }
 
     /// The game without a world: every class has started (plan 75, 15b-2a).
@@ -128,6 +137,7 @@ impl Game {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
         self.statics.visit(f);
         f("Terraria.Main.instance.ChumBucketProjectileHelper", &self.chum);
+        f("Terraria.Main.instance.SpelunkerProjectileHelper", &self.spelunker);
         f("Terraria.Main.instance.shop", &self.shop);
         f("Terraria.Main.instance._achievements", &self.achievements);
     }
@@ -156,6 +166,13 @@ impl Game {
         }
         g.hit_tile.rand.set(cracks.0);
         g.hit_tile.last_crack.set(cracks.1);
+        // The one dialogue there is (`ConditionalDialogue.Init`) holds a function written inside its constructor, which the file cannot name.
+        let dialogues = g.conditional_dialogue.registry.get();
+        for list in (0..if dialogues.is_null() { 0 } else { dialogues.len() }).map(|i| dialogues.at(i as usize).get()).filter(|l| !l.is_null()) {
+            for d in list.to_vec().iter().filter(|d| d.kind.get() == KIND_CONDITIONAL_DIALOGUE_FREE_CAKE_DIALOGUE) {
+                d.conditions_met.set(crate::state::conditional_dialogue_free_cake_dialogue::new(&g).conditions_met.get());
+            }
+        }
         g
     }
 
@@ -166,9 +183,16 @@ impl Game {
 
     /// The differences, and the fields of the host's objects that the native classes do not have.
     pub fn compare(&self, s: &State) -> (Vec<String>, Vec<String>) {
+        self.compare_without(s, &[])
+    }
+
+    /// The same without some static fields: they are not walked either, so an object they share with the rest is compared where the rest has it (a dust
+    /// can point at a projectile).
+    pub fn compare_without(&self, s: &State, skip: &[&str]) -> (Vec<String>, Vec<String>) {
         let mut c = Checker::new(s);
         c.find = Some(crate::state::delegates::find);
         self.visit(&mut |name, field| match s.static_field(name) {
+            _ if skip.contains(&name) => {}
             Some(v) => field.check(&v, &mut c, name),
             // Without an instance of `Main`.
             None if name.starts_with("Terraria.Main.instance.") => {}

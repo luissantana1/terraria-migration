@@ -77,6 +77,12 @@ pub fn load<'a>(g: &'a Gen, this: &Ref<items_sacrificed_unlocks_tracker::Object>
     }
 }
 
+/// `GameContent.Creative.ItemsSacrificedUnlocksTracker.MarkContentsDirty` (ItemsSacrificedUnlocksTracker.cs:222).
+#[inline]
+pub fn mark_contents_dirty<'a>(g: &'a Gen, this: &Ref<items_sacrificed_unlocks_tracker::Object>) {
+    this.last_edit_id.set(this.last_edit_id.get() + 1);
+}
+
 /// `GameContent.Creative.ItemsSacrificedUnlocksTracker..ctor` (ItemsSacrificedUnlocksTracker.cs:30).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<items_sacrificed_unlocks_tracker::Object> {
@@ -90,6 +96,48 @@ pub fn new<'a>(g: &'a Gen) -> Ref<items_sacrificed_unlocks_tracker::Object> {
     this.last_edit_id.set(0i32);
 
     this_.clone()
+}
+
+/// `GameContent.Creative.ItemsSacrificedUnlocksTracker.RegisterItemSacrifice` (ItemsSacrificedUnlocksTracker.cs:116).
+pub fn register_item_sacrifice<'a>(
+    g: &'a Gen,
+    this: &Ref<items_sacrificed_unlocks_tracker::Object>,
+    mut item_id: i32,
+    mut amount: i32,
+    mut teammate_name: Str,
+) {
+    let mut value: i32 = Default::default();
+    if g.content_samples.creative_research_item_persistent_id_override.get().try_get_value(&item_id, &mut value) {
+        item_id = value;
+    }
+    let mut value2: Str = Default::default();
+    let mut amount_needed: i32 = Default::default();
+    if (!g.content_samples.item_persistent_ids_by_net_ids.get().try_get_value(&item_id, &mut value2)
+        || !creative_item_sacrifices_catalog::try_get_sacrifice_count_cap_to_unlock_infinite_items(
+            g,
+            &g.creative_item_sacrifices_catalog.instance.get(),
+            item_id,
+            &mut amount_needed,
+        ))
+    {
+        return;
+    }
+    let mut value3: i32 = Default::default();
+    this.sacrifice_count_by_item_persistent_id.get().try_get_value(&value2.clone(), &mut value3);
+    if (value3 >= amount_needed) {
+        return;
+    }
+    value3 = math::min_i32((value3 + amount), amount_needed);
+    this.sacrifice_count_by_item_persistent_id.get().set(value2.clone(), value3);
+    this.sacrifices_count_by_item_id_cache.get().set(item_id, value3);
+    items_sacrificed_unlocks_tracker::mark_contents_dirty(g, this);
+    if (value3 >= amount_needed) {
+        this.newly_unlocked.get().add(item_id);
+        if !teammate_name.is_null() {
+            this.any_new_unlocks_from_teammates.set(true);
+            this.unlocked_by_teammate.get().set(item_id, teammate_name.clone());
+        }
+    }
 }
 
 /// `GameContent.Creative.ItemsSacrificedUnlocksTracker.Save` (ItemsSacrificedUnlocksTracker.cs:157).

@@ -49,6 +49,58 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
 }
 
+/// `GameContent.Achievements.AchievementsHelper.HandleAnglerService` (AchievementsHelper.cs:411).
+pub fn handle_angler_service<'a>(g: &'a Gen) {
+    achievement_condition::v_complete(
+        g,
+        &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("SERVANT_IN_TRAINING"), Str::new("Finish")),
+    );
+    {
+        let i1_ = {
+            let c_ = achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("GOOD_LITTLE_SLAVE"), Str::new("Finish"));
+            if c_.is_null() || custom_int_condition::is(&c_) {
+                c_
+            } else {
+                throw("InvalidCastException")
+            }
+        };
+        custom_int_condition::set_value2(g, &i1_.clone(), (custom_int_condition::get_value2(g, &i1_.clone()) + 1));
+    }
+    {
+        let i2_ = {
+            let c_ = achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("TROUT_MONKEY"), Str::new("Finish"));
+            if c_.is_null() || custom_int_condition::is(&c_) {
+                c_
+            } else {
+                throw("InvalidCastException")
+            }
+        };
+        custom_int_condition::set_value2(g, &i2_.clone(), (custom_int_condition::get_value2(g, &i2_.clone()) + 1));
+    }
+    {
+        let i3_ = {
+            let c_ = achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("FAST_AND_FISHIOUS"), Str::new("Finish"));
+            if c_.is_null() || custom_int_condition::is(&c_) {
+                c_
+            } else {
+                throw("InvalidCastException")
+            }
+        };
+        custom_int_condition::set_value2(g, &i3_.clone(), (custom_int_condition::get_value2(g, &i3_.clone()) + 1));
+    }
+    {
+        let i4_ = {
+            let c_ = achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("SUPREME_HELPER_MINION"), Str::new("Finish"));
+            if c_.is_null() || custom_int_condition::is(&c_) {
+                c_
+            } else {
+                throw("InvalidCastException")
+            }
+        };
+        custom_int_condition::set_value2(g, &i4_.clone(), (custom_int_condition::get_value2(g, &i4_.clone()) + 1));
+    }
+}
+
 /// `GameContent.Achievements.AchievementsHelper.HandleMining` (AchievementsHelper.cs:425).
 #[inline]
 pub fn handle_mining<'a>(g: &'a Gen) {
@@ -63,6 +115,92 @@ pub fn handle_mining<'a>(g: &'a Gen) {
         };
         custom_int_condition::set_value2(g, &i1_.clone(), (custom_int_condition::get_value2(g, &i1_.clone()) + 1));
     }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.HandleNurseService` (AchievementsHelper.cs:406).
+#[inline]
+pub fn handle_nurse_service<'a>(g: &'a Gen, mut coins_spent: i32) {
+    {
+        let i1_ = {
+            let c_ = achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("FREQUENT_FLYER"), Str::new("Pay"));
+            if c_.is_null() || custom_float_condition::is(&c_) {
+                c_
+            } else {
+                throw("InvalidCastException")
+            }
+        };
+        custom_float_condition::set_value2(g, &i1_.clone(), (custom_float_condition::get_value2(g, &i1_.clone()) + (coins_spent as f32)));
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.HandleOnEquip` (AchievementsHelper.cs:239).
+pub fn handle_on_equip<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut item: Ref<item::Object>, mut context: i32) {
+    if (context == 16i32) {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("HOLD_ON_TIGHT"), Str::new("Equip")),
+        );
+    }
+    if (context == 17i32) {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("THE_CAVALRY"), Str::new("Equip")),
+        );
+    }
+    if (((context == 10i32) || (context == 11i32)) && ((item.wing_slot.get() as i32) > 0i32)) {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("HEAD_IN_THE_CLOUDS"), Str::new("Equip")),
+        );
+    }
+    if ((((context == 8i32) && (unsafe { player.armor.r() }.at((0i32) as usize).get().stack.get() > 0i32))
+        && (unsafe { player.armor.r() }.at((1i32) as usize).get().stack.get() > 0i32))
+        && (unsafe { player.armor.r() }.at((2i32) as usize).get().stack.get() > 0i32))
+    {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("MATCHING_ATTIRE"), Str::new("Equip")),
+        );
+    }
+    if ((((context == 9i32) && (unsafe { player.armor.r() }.at((10i32) as usize).get().stack.get() > 0i32))
+        && (unsafe { player.armor.r() }.at((11i32) as usize).get().stack.get() > 0i32))
+        && (unsafe { player.armor.r() }.at((12i32) as usize).get().stack.get() > 0i32))
+    {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("FASHION_STATEMENT"), Str::new("Equip")),
+        );
+    }
+    if ((context != 12i32) && (context != 33i32)) {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < 10i32) {
+            if (player::is_item_slot_unlocked_and_usable(g, &player, i)
+                && ((unsafe { player.dye.r() }.at((i) as usize).get().type_.get() < 1i32)
+                    || (unsafe { player.dye.r() }.at((i) as usize).get().stack.get() < 1i32)))
+            {
+                return;
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { player.misc_dyes.r() }.len()) {
+            if ((unsafe { player.misc_dyes.r() }.at((j) as usize).get().type_.get() < 1i32)
+                || (unsafe { player.misc_dyes.r() }.at((j) as usize).get().stack.get() < 1i32))
+            {
+                return;
+            }
+            j += 1;
+        }
+    }
+    achievement_condition::v_complete(
+        g,
+        &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("DYE_HARD"), Str::new("Equip")),
+    );
 }
 
 /// `GameContent.Achievements.AchievementsHelper.HandleRunning` (AchievementsHelper.cs:420).
@@ -324,6 +462,18 @@ pub fn mecha_mayhem_start<'a>(g: &'a Gen) {
     let mut found_twins: bool = Default::default();
     achievements_helper::scan_for_mechs(g, &mut found_skeletron_prime, &mut found_destroyer, &mut found_twins);
     g.achievements_helper.mayhem_ok.set(((found_skeletron_prime & found_destroyer) & found_twins));
+}
+
+/// `GameContent.Achievements.AchievementsHelper.NotifyItemCraft` (AchievementsHelper.cs:73).
+#[inline]
+pub fn notify_item_craft<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>) {
+    {
+        {
+            let e0_ = (recipe.create_item.get().type_.get() as i16);
+            let e1_ = recipe.create_item.get().stack.get();
+            item_craft_condition::item_craft_listener(g, e0_, e1_);
+        };
+    }
 }
 
 /// `GameContent.Achievements.AchievementsHelper.NotifyItemPickup` (AchievementsHelper.cs:57).

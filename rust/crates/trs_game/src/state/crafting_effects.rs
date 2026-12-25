@@ -20,3 +20,39 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `GameContent.CraftingEffects.OnCraft` (CraftingEffects.cs:16).
+#[inline]
+pub fn on_craft<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>, mut quick_craft: bool) {
+    g.crafting_effects.just_crafted_item_type.set(recipe.create_item.get().type_.get());
+    let mut create_item: Ref<item::Object> = recipe.create_item.get();
+    crafting_effects::spawn_effects_before_granting_item(g, recipe.clone(), create_item.clone());
+    if !quick_craft {
+        g.crafting_effects.mouse_item_glow.set(1.0f32);
+    }
+}
+
+/// `GameContent.CraftingEffects.OnCraftItemGranted` (CraftingEffects.cs:27).
+#[inline]
+pub fn on_craft_item_granted<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>, mut result: Ref<item::Object>, mut quick_craft: bool) {
+    crate::effects::popup_item(
+        g,
+        4i32,
+        &result.clone(),
+        player::entity_get_center(g, &main::get_local_player(g)),
+        recipe.create_item.get().stack.get(),
+        false,
+        false,
+    );
+    crafting_effects::spawn_effects_after_granting_item(g, recipe.clone(), result.clone(), quick_craft);
+}
+
+/// `GameContent.CraftingEffects.SpawnEffects_AfterGrantingItem` (CraftingEffects.cs:55).
+#[inline]
+pub fn spawn_effects_after_granting_item<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>, mut result: Ref<item::Object>, mut quick_craft: bool) {}
+
+/// `GameContent.CraftingEffects.SpawnEffects_BeforeGrantingItem` (CraftingEffects.cs:50).
+#[inline]
+pub fn spawn_effects_before_granting_item<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>, mut result: Ref<item::Object>) {
+    crate::effects::sound_of_near(g, 7i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+}

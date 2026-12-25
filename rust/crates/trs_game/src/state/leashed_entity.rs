@@ -823,7 +823,6 @@ pub fn add_new_entity_leashed_entity_point16<'a>(g: &'a Gen, mut e: Ref<leashed_
 /// `GameContent.LeashedEntity.AddNewEntity` (LeashedEntity.cs:390).
 #[inline]
 pub fn add_new_entity_leashed_entity_point16_i32<'a>(g: &'a Gen, mut e: Ref<leashed_entity::Object>, mut anchor_pos: point16::Struct, mut slot: i32) {
-    ();
     e.anchor_position.set(anchor_pos);
     e.active.set(true);
     e.who_am_i.set(slot);
@@ -930,90 +929,48 @@ pub fn nearby_sections_missing<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object
 /// `GameContent.LeashedEntity.NewInstance` (LeashedEntity.cs:532).
 pub fn new_instance<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Ref<leashed_entity::Object> {
     let mut leashed_entity: Ref<leashed_entity::Object> = match this.kind.get() {
-        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
-        leashed_entity::KIND_BIRD_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_BIRD_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
-        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_CRAWLER_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
-        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
-        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => aquatic_walker_leashed_critter::new(g),
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => bird_leashed_critter::new(g),
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => crawler_leashed_critter::new(g),
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => crawling_fly_leashed_critter::new(g),
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => dragonfly_leashed_critter::new(g),
         leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
+            let n_ = {
+                let o_ = Ref::new(leashed_entity::Object::default());
+                o_.kind.set(leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER);
+                o_.leashed_critter_scale.set(1.0f32);
+                o_.leashed_critter_draw_bubble.set(true);
+                o_
+            };
+            flyer_leashed_critter::init(g, &n_);
+            n_
         }
-        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_FAIRY_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => fairy_leashed_critter::new(g),
         leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_FIREFLY_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
+            let n_ = {
+                let o_ = Ref::new(leashed_entity::Object::default());
+                o_.kind.set(leashed_entity::KIND_FIREFLY_LEASHED_CRITTER);
+                o_.leashed_critter_scale.set(1.0f32);
+                o_.leashed_critter_draw_bubble.set(true);
+                o_
+            };
+            flyer_leashed_critter::init(g, &n_);
+            n_
         }
-        leashed_entity::KIND_FISH_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_FISH_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
-        leashed_entity::KIND_FLYER_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_FLYER_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => fish_leashed_critter::new(g),
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => flyer_leashed_critter::new(g),
         leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
+            let n_ = {
+                let o_ = Ref::new(leashed_entity::Object::default());
+                o_.kind.set(leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER);
+                o_.leashed_critter_scale.set(1.0f32);
+                o_.leashed_critter_draw_bubble.set(true);
+                o_
+            };
+            flyer_leashed_critter::init(g, &n_);
+            n_
         }
-        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_JUMPER_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => jumper_leashed_critter::new(g),
         leashed_entity::KIND_LEASHED_ENTITY => {
             let o_ = Ref::new(leashed_entity::Object::default());
             o_.kind.set(leashed_entity::KIND_LEASHED_ENTITY);
@@ -1027,61 +984,43 @@ pub fn new_instance<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Ref<l
             o_
         }
         leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
+            let n_ = {
+                let o_ = Ref::new(leashed_entity::Object::default());
+                o_.kind.set(leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER);
+                o_.leashed_critter_scale.set(1.0f32);
+                o_.leashed_critter_draw_bubble.set(true);
+                o_
+            };
+            flyer_leashed_critter::init(g, &n_);
+            n_
         }
-        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_RUNNER_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => runner_leashed_critter::new(g),
         leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
+            let n_ = {
+                let o_ = Ref::new(leashed_entity::Object::default());
+                o_.kind.set(leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER);
+                o_.leashed_critter_scale.set(1.0f32);
+                o_.leashed_critter_draw_bubble.set(true);
+                o_
+            };
+            flyer_leashed_critter::init(g, &n_);
+            n_
         }
         leashed_entity::KIND_SNAIL_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_SNAIL_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
+            let n_ = {
+                let o_ = Ref::new(leashed_entity::Object::default());
+                o_.kind.set(leashed_entity::KIND_SNAIL_LEASHED_CRITTER);
+                o_.leashed_critter_scale.set(1.0f32);
+                o_.leashed_critter_draw_bubble.set(true);
+                o_
+            };
+            crawler_leashed_critter::init(g, &n_);
+            n_
         }
-        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_TURTLE_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
-        leashed_entity::KIND_WALKER_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_WALKER_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
-        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
-        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => {
-            let o_ = Ref::new(leashed_entity::Object::default());
-            o_.kind.set(leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER);
-            o_.leashed_critter_scale.set(1.0f32);
-            o_.leashed_critter_draw_bubble.set(true);
-            o_
-        }
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => turtle_leashed_critter::new(g),
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => walker_leashed_critter::new(g),
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => waterfowl_leashed_critter::new(g),
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => water_strider_leashed_critter::new(g),
         _ => throw("no such kind"),
     };
     leashed_entity.type_.set(this.type_.get());
@@ -1096,7 +1035,6 @@ pub fn recheck_active_sections<'a>(g: &'a Gen) {
         let mut i: i32 = 0i32;
         while (i < unsafe { g.leashed_entity.active_section_list.r() }.count()) {
             let mut section_entity_list: Ref<leashed_entity_section_entity_list::Object> = unsafe { g.leashed_entity.active_section_list.r() }.get(i);
-            ();
             leashed_entity_section_entity_list::compact_if_necesary(g, &section_entity_list);
             if !active_sections::is_section_active(g, section_entity_list.coordinates.get()) {
                 leashed_entity_section_entity_list::deactivate(g, &section_entity_list);

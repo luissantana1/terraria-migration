@@ -8,3 +8,101 @@ pub struct Struct {
     pub slot_id: i32,
 }
 trs_worldgen::struct_val!(Struct { player = "Player", slot_id = "SlotId" });
+
+/// `ID.PlayerItemSlotID+SlotReference.get_Item` (PlayerItemSlotID.cs:15).
+#[inline]
+pub fn get_item<'a>(g: &'a Gen, this: &mut player_item_slot_id_slot_reference::Struct) -> Ref<item::Object> {
+    if (this.slot_id == g.player_item_slot_id.trash_item.get()) {
+        return this.player.trash_item.get();
+    }
+    let mut arr: Arr<Ref<item::Object>> = Default::default();
+    let mut slot: i32 = Default::default();
+    if !player_item_slot_id_slot_reference::try_get_array_slot(g, this, &mut arr, &mut slot) {
+        throw("IndexOutOfRangeException");
+    }
+    return arr.at((slot) as usize).get();
+}
+
+/// `ID.PlayerItemSlotID+SlotReference..ctor` (PlayerItemSlotID.cs:7).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut slot: i32) -> player_item_slot_id_slot_reference::Struct {
+    let mut this = Struct::default();
+
+    this.player = player.clone();
+    this.slot_id = slot;
+
+    this
+}
+
+/// `ID.PlayerItemSlotID+SlotReference.set_Item` (PlayerItemSlotID.cs:27).
+#[inline]
+pub fn set_item<'a>(g: &'a Gen, this: &mut player_item_slot_id_slot_reference::Struct, mut value: Ref<item::Object>) {
+    if (this.slot_id == g.player_item_slot_id.trash_item.get()) {
+        this.player.trash_item.set(value.clone());
+        return;
+    }
+    let mut arr: Arr<Ref<item::Object>> = Default::default();
+    let mut slot: i32 = Default::default();
+    if !player_item_slot_id_slot_reference::try_get_array_slot(g, this, &mut arr, &mut slot) {
+        throw("IndexOutOfRangeException");
+    }
+    arr.at((slot) as usize).set(value.clone());
+}
+
+/// `ID.PlayerItemSlotID+SlotReference.TryGetArraySlot` (PlayerItemSlotID.cs:42).
+pub fn try_get_array_slot<'a>(g: &'a Gen, this: &mut player_item_slot_id_slot_reference::Struct, arr: &mut Arr<Ref<item::Object>>, slot: &mut i32) -> bool {
+    if (this.slot_id >= g.player_item_slot_id.loadout3_dye_0.get()) {
+        (*slot) = (this.slot_id - g.player_item_slot_id.loadout3_dye_0.get());
+        (*arr) = unsafe { this.player.loadouts.r() }.at((2i32) as usize).get().dye.get();
+    } else if (this.slot_id >= g.player_item_slot_id.loadout3_armor_0.get()) {
+        (*slot) = (this.slot_id - g.player_item_slot_id.loadout3_armor_0.get());
+        (*arr) = unsafe { this.player.loadouts.r() }.at((2i32) as usize).get().armor.get();
+    } else if (this.slot_id >= g.player_item_slot_id.loadout2_dye_0.get()) {
+        (*slot) = (this.slot_id - g.player_item_slot_id.loadout2_dye_0.get());
+        (*arr) = unsafe { this.player.loadouts.r() }.at((1i32) as usize).get().dye.get();
+    } else if (this.slot_id >= g.player_item_slot_id.loadout2_armor_0.get()) {
+        (*slot) = (this.slot_id - g.player_item_slot_id.loadout2_armor_0.get());
+        (*arr) = unsafe { this.player.loadouts.r() }.at((1i32) as usize).get().armor.get();
+    } else if (this.slot_id >= g.player_item_slot_id.loadout1_dye_0.get()) {
+        (*slot) = (this.slot_id - g.player_item_slot_id.loadout1_dye_0.get());
+        (*arr) = unsafe { this.player.loadouts.r() }.at((0i32) as usize).get().dye.get();
+    } else if (this.slot_id >= g.player_item_slot_id.loadout1_armor_0.get()) {
+        (*slot) = (this.slot_id - g.player_item_slot_id.loadout1_armor_0.get());
+        (*arr) = unsafe { this.player.loadouts.r() }.at((0i32) as usize).get().armor.get();
+    } else if (this.slot_id >= g.player_item_slot_id.bank4_0.get()) {
+        (*slot) = (this.slot_id - g.player_item_slot_id.bank4_0.get());
+        (*arr) = this.player.bank4.get().item.get();
+    } else if (this.slot_id >= g.player_item_slot_id.bank3_0.get()) {
+        (*slot) = (this.slot_id - g.player_item_slot_id.bank3_0.get());
+        (*arr) = this.player.bank3.get().item.get();
+    } else {
+        if (this.slot_id >= g.player_item_slot_id.trash_item.get()) {
+            (*slot) = 0i32;
+            (*arr) = Default::default();
+            return false;
+        }
+        if (this.slot_id >= g.player_item_slot_id.bank2_0.get()) {
+            (*slot) = (this.slot_id - g.player_item_slot_id.bank2_0.get());
+            (*arr) = this.player.bank2.get().item.get();
+        } else if (this.slot_id >= g.player_item_slot_id.bank1_0.get()) {
+            (*slot) = (this.slot_id - g.player_item_slot_id.bank1_0.get());
+            (*arr) = this.player.bank.get().item.get();
+        } else if (this.slot_id >= g.player_item_slot_id.misc_dye0.get()) {
+            (*slot) = (this.slot_id - g.player_item_slot_id.misc_dye0.get());
+            (*arr) = this.player.misc_dyes.get();
+        } else if (this.slot_id >= g.player_item_slot_id.misc0.get()) {
+            (*slot) = (this.slot_id - g.player_item_slot_id.misc0.get());
+            (*arr) = this.player.misc_equips.get();
+        } else if (this.slot_id >= g.player_item_slot_id.dye0.get()) {
+            (*slot) = (this.slot_id - g.player_item_slot_id.dye0.get());
+            (*arr) = this.player.dye.get();
+        } else if (this.slot_id >= g.player_item_slot_id.armor0.get()) {
+            (*slot) = (this.slot_id - g.player_item_slot_id.armor0.get());
+            (*arr) = this.player.armor.get();
+        } else {
+            (*slot) = (this.slot_id - g.player_item_slot_id.inventory0.get());
+            (*arr) = this.player.inventory.get();
+        }
+    }
+    return true;
+}

@@ -48,10 +48,226 @@ pub fn does_position_have_enough_np_cs<'a>(g: &'a Gen, mut necessary_npc_count: 
     return false;
 }
 
+/// `GameContent.TeleportPylonsSystem.DoesPylonAcceptTeleportation` (TeleportPylonsSystem.cs:254).
+pub fn does_pylon_accept_teleportation<'a>(
+    g: &'a Gen,
+    this: &Ref<teleport_pylons_system::Object>,
+    mut info: teleport_pylon_info::Struct,
+    mut player: Ref<player::Object>,
+) -> bool {
+    match info.type_of_pylon {
+        0u8 => {
+            let mut flag: bool = ((info.position_in_tiles.y as f64) <= g.main.world_surface.get());
+            if g.main.remix_world.get() {
+                flag = (((info.position_in_tiles.y as f64) > g.main.rock_layer.get())
+                    && ((info.position_in_tiles.y as i32) < (g.main.max_tiles_y.get() - 350i32)));
+            }
+            let mut flag2: bool = (((info.position_in_tiles.x as i32) >= (g.main.max_tiles_x.get() - 380i32)) || ((info.position_in_tiles.x as i32) <= 380i32));
+            if (!flag | flag2) {
+                return false;
+            }
+            if ((((((scene_metrics::get_enough_tiles_for_jungle(g, &this.scene_metrics.get())
+                || scene_metrics::get_enough_tiles_for_snow(g, &this.scene_metrics.get()))
+                || scene_metrics::get_enough_tiles_for_desert(g, &this.scene_metrics.get()))
+                || scene_metrics::get_enough_tiles_for_glowing_mushroom(g, &this.scene_metrics.get()))
+                || scene_metrics::get_enough_tiles_for_hallow(g, &this.scene_metrics.get()))
+                || scene_metrics::get_enough_tiles_for_crimson(g, &this.scene_metrics.get()))
+                || scene_metrics::get_enough_tiles_for_corruption(g, &this.scene_metrics.get()))
+            {
+                return false;
+            }
+            return true;
+        }
+        1u8 => {
+            return scene_metrics::get_enough_tiles_for_jungle(g, &this.scene_metrics.get());
+        }
+        6u8 => {
+            return scene_metrics::get_enough_tiles_for_snow(g, &this.scene_metrics.get());
+        }
+        5u8 => {
+            return scene_metrics::get_enough_tiles_for_desert(g, &this.scene_metrics.get());
+        }
+        4u8 => {
+            let mut flag3: bool = (((info.position_in_tiles.y as f64) <= g.main.world_surface.get())
+                && ((info.position_in_tiles.y as f64) > (g.main.world_surface.get() * 0.3499999940395355f64)));
+            let mut flag4: bool = (((info.position_in_tiles.x as i32) >= (g.main.max_tiles_x.get() - 380i32)) || ((info.position_in_tiles.x as i32) <= 380i32));
+            if g.main.remix_world.get() {
+                flag3 = (flag3
+                    | (((info.position_in_tiles.y as f64) > g.main.rock_layer.get())
+                        && ((info.position_in_tiles.y as i32) < (g.main.max_tiles_y.get() - 350i32))));
+                flag4 = (flag4
+                    | (((info.position_in_tiles.x as f64) < ((g.main.max_tiles_x.get() as f64) * 0.43f64))
+                        || ((info.position_in_tiles.x as f64) > ((g.main.max_tiles_x.get() as f64) * 0.57f64))));
+            }
+            return (flag4 & flag3);
+        }
+        7u8 => {
+            if (g.main.remix_world.get() && ((info.position_in_tiles.y as i32) >= (g.main.max_tiles_y.get() - 200i32))) {
+                return false;
+            }
+            return scene_metrics::get_enough_tiles_for_glowing_mushroom(g, &this.scene_metrics.get());
+        }
+        2u8 => {
+            return scene_metrics::get_enough_tiles_for_hallow(g, &this.scene_metrics.get());
+        }
+        3u8 => {
+            return ((info.position_in_tiles.y as f64) >= g.main.world_surface.get());
+        }
+        8u8 => {
+            return true;
+        }
+        9u8 => {
+            return ((info.position_in_tiles.y as i32) >= main::get_underworld_layer(g));
+        }
+        10u8 => {
+            return scene_metrics::get_enough_tiles_for_shimmer(g, &this.scene_metrics.get());
+        }
+        _ => {
+            return true;
+        }
+    }
+}
+
+/// `GameContent.TeleportPylonsSystem.DoesPylonHaveEnoughNPCsAroundIt` (TeleportPylonsSystem.cs:214).
+#[inline]
+pub fn does_pylon_have_enough_np_cs_around_it<'a>(
+    g: &'a Gen,
+    this: &Ref<teleport_pylons_system::Object>,
+    mut info: teleport_pylon_info::Struct,
+    mut necessary_npc_count: i32,
+) -> bool {
+    if (necessary_npc_count <= 0i32) {
+        return true;
+    }
+    let mut position_in_tiles: point16::Struct = info.position_in_tiles;
+    return teleport_pylons_system::does_position_have_enough_np_cs(g, necessary_npc_count, position_in_tiles);
+}
+
 /// `GameContent.TeleportPylonsSystem.get_Pylons` (TeleportPylonsSystem.cs:25).
 #[inline]
 pub fn get_pylons2<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) -> List<teleport_pylon_info::Struct> {
     return this.pylons.get();
+}
+
+/// `GameContent.TeleportPylonsSystem.HandleTeleportRequest` (TeleportPylonsSystem.cs:100).
+pub fn handle_teleport_request<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>, mut info: teleport_pylon_info::Struct, mut player_index: i32) {
+    let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((player_index) as usize).get();
+    let mut key: Str = Default::default();
+    let mut flag: bool = true;
+    if flag {
+        flag = (flag & teleport_pylons_system::is_player_near_a_pylon(g, player.clone()));
+        if !flag {
+            key = Str::new("Net.CannotTeleportToPylonBecausePlayerIsNotNearAPylon");
+        }
+    }
+    if flag {
+        let mut necessary_npc_count: i32 = teleport_pylons_system::how_many_np_cs_does_pylon_need(g, this, info, player.clone());
+        flag = (flag & teleport_pylons_system::does_pylon_have_enough_np_cs_around_it(g, this, info, necessary_npc_count));
+        if !flag {
+            key = Str::new("Net.CannotTeleportToPylonBecauseNotEnoughNPCs");
+        }
+    }
+    if flag {
+        if ((!g.npc.downed_plant_boss.get() && ((info.position_in_tiles.y as f64) > g.main.world_surface.get()))
+            && ((framing::get_tile_safely_i32_i32(g, (info.position_in_tiles.x as i32), (info.position_in_tiles.y as i32)).wall.get() as i32) == 87i32))
+        {
+            flag = false;
+        }
+        if !flag {
+            key = Str::new("Net.CannotTeleportToPylonBecauseAccessingLihzahrdTempleEarly");
+        }
+    }
+    if flag {
+        scene_metrics::scan(g, &this.scene_metrics.get(), {
+            let mut o_ = scene_metrics_scan_settings::Struct::default();
+            o_.biome_scan_center_position_in_world = utils::to_world_coordinates_point16_f32_f32(g, info.position_in_tiles, 8.0f32, 8.0f32);
+            o_
+        });
+        flag = teleport_pylons_system::does_pylon_accept_teleportation(g, this, info, player.clone());
+        if !flag {
+            key = Str::new("Net.CannotTeleportToPylonBecauseNotMeetingBiomeRequirements");
+        }
+    }
+    if flag {
+        let mut flag2: bool = false;
+        let mut num: i32 = 0i32;
+        {
+            let mut i: i32 = 0i32;
+            'l1: while (i < unsafe { this.pylons.r() }.count()) {
+                'c1: {
+                    let mut info2: teleport_pylon_info::Struct = unsafe { this.pylons.r() }.get(i);
+                    if !player::in_tile_entity_interaction_range(
+                        g,
+                        &player,
+                        (info2.position_in_tiles.x as i32),
+                        (info2.position_in_tiles.y as i32),
+                        3i32,
+                        4i32,
+                        g.tile_reach_check_settings.pylons.get(),
+                    ) {
+                        break 'c1;
+                    }
+                    if (num < 1i32) {
+                        num = 1i32;
+                    }
+                    let mut necessary_npc_count2: i32 = teleport_pylons_system::how_many_np_cs_does_pylon_need(g, this, info2, player.clone());
+                    if teleport_pylons_system::does_pylon_have_enough_np_cs_around_it(g, this, info2, necessary_npc_count2) {
+                        if (num < 2i32) {
+                            num = 2i32;
+                        }
+                        scene_metrics::scan(g, &this.scene_metrics.get(), {
+                            let mut o_ = scene_metrics_scan_settings::Struct::default();
+                            o_.biome_scan_center_position_in_world = utils::to_world_coordinates_point16_f32_f32(g, info2.position_in_tiles, 8.0f32, 8.0f32);
+                            o_
+                        });
+                        if teleport_pylons_system::does_pylon_accept_teleportation(g, this, info2, player.clone()) {
+                            flag2 = true;
+                            break 'l1;
+                        }
+                    }
+                }
+                i += 1;
+            }
+        }
+        if !flag2 {
+            flag = false;
+            key = (match num {
+                1i32 => Str::new("Net.CannotTeleportToPylonBecauseNotEnoughNPCsAtCurrentPylon"),
+                2i32 => Str::new("Net.CannotTeleportToPylonBecauseNotMeetingBiomeRequirements"),
+                _ => Str::new("Net.CannotTeleportToPylonBecausePlayerIsNotNearAPylon"),
+            });
+        }
+    }
+    if flag {
+        let mut new_pos: Vector2 = Vector2::op_subtraction(
+            utils::to_world_coordinates_point16_f32_f32(g, info.position_in_tiles, 8.0f32, 8.0f32),
+            Vector2::new_f32_f32(0.0f32, (player::get_height_offset_boost(g, &player) as f32)),
+        );
+        let mut num2: i32 = 9i32;
+        let mut type_of_pylon: i32 = (info.type_of_pylon as i32);
+        let mut number: i32 = 0i32;
+        player::teleport(g, &player, new_pos, num2, type_of_pylon);
+        player.velocity.set(Vector2::zero());
+        if (g.main.net_mode.get() == 2i32) {
+            crate::sync::check_section(g, player.who_am_i.get(), player.position.get(), 1i32);
+            crate::sync::send_data(
+                g,
+                65i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                0i32,
+                (player.who_am_i.get() as f32),
+                new_pos.x,
+                new_pos.y,
+                num2,
+                number,
+                type_of_pylon,
+            );
+        }
+    } else {
+        crate::sync::send_chat_message_to_client(g, crate::given::text(g, &key.clone(), &[]), g.chat_colors.server_message.get(), player_index);
+    }
 }
 
 /// `GameContent.TeleportPylonsSystem.HasPylonOfType` (TeleportPylonsSystem.cs:41).
@@ -67,6 +283,27 @@ pub fn has_pylon_of_type<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Obje
         };
         q1_.any_where(|x_| f1_.f()(g, x_))
     };
+}
+
+/// `GameContent.TeleportPylonsSystem.HowManyNPCsDoesPylonNeed` (TeleportPylonsSystem.cs:314).
+#[inline]
+pub fn how_many_np_cs_does_pylon_need<'a>(
+    g: &'a Gen,
+    this: &Ref<teleport_pylons_system::Object>,
+    mut info: teleport_pylon_info::Struct,
+    mut player: Ref<player::Object>,
+) -> i32 {
+    let mut type_of_pylon: u8 = info.type_of_pylon;
+    if (type_of_pylon != 8u8) {
+        return 2i32;
+    }
+    return 0i32;
+}
+
+/// `GameContent.TeleportPylonsSystem.IsPlayerNearAPylon` (TeleportPylonsSystem.cs:209).
+#[inline]
+pub fn is_player_near_a_pylon<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> bool {
+    return player::is_tile_type_in_interaction_range(g, &player, 597i32, g.tile_reach_check_settings.pylons.get());
 }
 
 /// `GameContent.TeleportPylonsSystem.RequestImmediateUpdate` (TeleportPylonsSystem.cs:51).

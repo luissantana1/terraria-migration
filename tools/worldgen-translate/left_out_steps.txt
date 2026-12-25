@@ -32,7 +32,6 @@ Terraria.Player+Hooks.OnEnterWorld	15b-5
 # NPCs and projectiles
 Terraria.GameContent.InvasionDamageTracker.*	15b-6
 Terraria.GameContent.NPCDamageTracker*	15b-6
-Terraria.GameContent.OneTimeDialogue.*	15b-6
 
 # Events and small systems
 Terraria.Achievements.*	15b-7
@@ -93,3 +92,5 @@ Terraria.Main.OnRenderTargets*	client
 Terraria.Main.OnResolutionChanged	client
 Terraria.GameInput.PlayerInput.On*	client
 Terraria.GameInput.PlayerInputProfile.InputModes	client
+Terraria.UI.ItemSlot.OnItemTransferred	client: the axe Lucy talks (LucyAxeMessage)
+Terraria.UI.ItemSorting+ItemSortingLayer.SortingMethod	done: kept by the layer's name

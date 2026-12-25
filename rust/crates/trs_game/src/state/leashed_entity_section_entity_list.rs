@@ -129,7 +129,6 @@ pub fn new<'a>(g: &'a Gen, mut coordinates: Point) -> Ref<leashed_entity_section
 /// `GameContent.LeashedEntity+SectionEntityList.Remove` (LeashedEntity.cs:193).
 #[inline]
 pub fn remove<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>, mut e: Ref<leashed_entity::Object>) {
-    ();
     unsafe { this.list.r() }.at((e.section_slot.get()) as usize).set(Default::default());
     this.empty_slots.set(this.empty_slots.get() + 1);
 }

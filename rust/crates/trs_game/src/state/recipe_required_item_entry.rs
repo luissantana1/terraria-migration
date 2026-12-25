@@ -21,6 +21,15 @@ pub fn get_recipe_group<'a>(g: &'a Gen, this: &mut recipe_required_item_entry::S
     return g.recipe_group.recipe_groups.get().get(&(this.item_id_or_recipe_group - g.recipe_group.fake_item_id_offset.get()));
 }
 
+/// `Recipe+RequiredItemEntry.Matches` (Recipe.cs:36).
+#[inline]
+pub fn matches<'a>(g: &'a Gen, this: &mut recipe_required_item_entry::Struct, mut item_type: i32) -> bool {
+    if !recipe_required_item_entry::get_is_recipe_group(g, this) {
+        return (this.item_id_or_recipe_group == item_type);
+    }
+    return recipe_group::contains(g, &recipe_required_item_entry::get_recipe_group(g, this), item_type);
+}
+
 /// `Recipe+RequiredItemEntry..ctor` (Recipe.cs:30).
 #[inline]
 pub fn new_i32_i32<'a>(g: &'a Gen, mut item_id_or_recipe_group: i32, mut stack: i32) -> recipe_required_item_entry::Struct {

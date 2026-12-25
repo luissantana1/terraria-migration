@@ -38,10 +38,6 @@ impl Statics {
 /// `Achievements.Achievement.AddCondition` (Achievement.cs:86).
 #[inline]
 pub fn add_condition<'a>(g: &'a Gen, this: &Ref<achievement::Object>, mut condition: Ref<achievement_condition::Object>) {
-    {
-        let n1_: bool = !this.conditions.get().contains_key(&condition.name.get());
-        crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64]);
-    };
     this.conditions.get().set(condition.name.get(), condition.clone());
 }
 
@@ -124,7 +120,6 @@ pub fn new<'a>(g: &'a Gen, mut name: Str) -> Ref<achievement::Object> {
 #[inline]
 pub fn on_condition_complete<'a>(g: &'a Gen, this: &Ref<achievement::Object>, mut condition: Ref<achievement_condition::Object>) {
     this.completed_count.set(this.completed_count.get() + 1);
-    ();
     if (this.completed_count.get() == unsafe { this.conditions.r() }.count()) {
         crate::achievements::on_completed(g, this);
     }

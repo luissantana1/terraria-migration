@@ -25,18 +25,17 @@ pub fn reset<'a>(g: &'a Gen) {
     g.credits_roll_event.credits_roll_remaining_time.set(0i32);
 }
 
+/// `GameContent.Events.CreditsRollEvent.SetRemainingTimeDirect` (CreditsRollEvent.cs:45).
+#[inline]
+pub fn set_remaining_time_direct<'a>(g: &'a Gen, mut time: i32) {
+    g.credits_roll_event.credits_roll_remaining_time.set(math::clamp(time, 0i32, 28800i32));
+}
+
 /// `GameContent.Events.CreditsRollEvent.TryStartingCreditsRoll` (CreditsRollEvent.cs:14).
 #[inline]
 pub fn try_starting_credits_roll<'a>(g: &'a Gen) {
     g.credits_roll_event.credits_roll_remaining_time.set(28800i32);
-    let mut credits_roll_sky: Cut = Default::default();
-    if {
-        let p1_ = Cut;
-        credits_roll_sky::is(&p1_) && {
-            credits_roll_sky = p1_.clone();
-            true
-        }
-    } {
+    if true {
         g.credits_roll_event.credits_roll_remaining_time.set(crate::given::CREDITS_TIME);
     }
     if (g.main.net_mode.get() == 2i32) {

@@ -16,3 +16,14 @@ pub fn v_on_creation<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
         _ => cut("ASharedButtonPower.OnCreation of a class the generator does not make"),
     }
 }
+
+/// The virtual `GameContent.Creative.CreativePowers+ASharedButtonPower.UsePower`.
+pub fn v_use_power<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
+    match this.kind.get() {
+        i_creative_power::KIND_CREATIVE_POWERS_START_DAY_IMMEDIATELY => creative_powers_start_day_immediately::use_power(g, this),
+        i_creative_power::KIND_CREATIVE_POWERS_START_NIGHT_IMMEDIATELY => creative_powers_start_night_immediately::use_power(g, this),
+        i_creative_power::KIND_CREATIVE_POWERS_START_NOON_IMMEDIATELY => creative_powers_start_noon_immediately::use_power(g, this),
+        i_creative_power::KIND_CREATIVE_POWERS_START_MIDNIGHT_IMMEDIATELY => creative_powers_start_midnight_immediately::use_power(g, this),
+        _ => cut("ASharedButtonPower.UsePower of a class the generator does not make"),
+    }
+}

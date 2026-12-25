@@ -54,10 +54,6 @@ pub fn new<'a>(g: &'a Gen, mut path: Str, mut is_cloud: bool) -> Ref<favorites_f
 /// `IO.FavoritesFile.SaveFavorite` (FavoritesFile.cs:27).
 #[inline]
 pub fn save_favorite<'a>(g: &'a Gen, this: &Ref<favorites_file::Object>, mut file_data: Ref<file_data::Object>) {
-    {
-        let n1_: bool = (file_data::get_is_cloud_save2(g, &file_data) == this.is_cloud_save.get());
-        crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64]);
-    };
     if !this.data.get().contains_key(&file_data.type_.get()) {
         this.data.get().add(file_data.type_.get(), Map::<Str, bool>::new());
     }

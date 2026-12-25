@@ -187,3 +187,28 @@ pub fn save<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut writer: S
         }
     }
 }
+
+/// `GameContent.TownRoomManager.SetRoom` (TownRoomManager.cs:57).
+#[inline]
+pub fn set_room_i32_i32_i32<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut npc_id: i32, mut x: i32, mut y: i32) {
+    unsafe { this.has_room.r() }.at((npc_id) as usize).set(true);
+    town_room_manager::set_room_i32_point(g, this, npc_id, Point::new(x, y));
+}
+
+/// `GameContent.TownRoomManager.SetRoom` (TownRoomManager.cs:63).
+#[inline]
+pub fn set_room_i32_point<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut npc_id: i32, mut pt: Point) {
+    {
+        {
+            let q1_ = this.room_location_pairs.get();
+            let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<Pair<i32, Point>>) -> bool> = {
+                let npc_id = npc_id.clone();
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<Pair<i32, Point>>| -> bool {
+                    return (x.item1.get() == npc_id);
+                }))
+            };
+            q1_.remove_all(|x_| f1_.f()(g, x_))
+        };
+        this.room_location_pairs.get().add(Ref::new(Pair { item1: Var::new(npc_id), item2: Var::new(pt) }));
+    }
+}

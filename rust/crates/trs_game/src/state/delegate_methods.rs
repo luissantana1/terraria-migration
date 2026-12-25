@@ -115,6 +115,12 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.DelegateMethods.tileCutIgnore", || g.delegate_methods.tile_cut_ignore.set(Default::default()));
 }
 
+/// `DelegateMethods.CompareYReverse` (DelegateMethods.cs:1008).
+#[inline]
+pub fn compare_y_reverse<'a>(g: &'a Gen, mut a: Point, mut b: Point) -> i32 {
+    return ((b.y).cmp(&(a.y)) as i32);
+}
+
 /// `DelegateMethods.CutTiles` (DelegateMethods.cs:871).
 #[inline]
 pub fn cut_tiles<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {

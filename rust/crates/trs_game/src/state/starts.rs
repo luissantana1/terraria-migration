@@ -141,6 +141,7 @@ pub fn start(g: &Gen) {
     town_room_manager::class_start(g);
     tree_paint_system_data::class_start(g);
     tree_tops_info_area_id::class_start(g);
+    custom_currency_manager::class_start(g);
     emote_bubble::class_start(g);
     emote_id::class_start(g);
     wires_ui_settings::class_start(g);
@@ -275,7 +276,15 @@ pub fn start(g: &Gen) {
     test_high_fps_issues::class_start(g);
     world_update_stepper::class_start(g);
     tile_object::class_start(g);
+    chest_ui::class_start(g);
+    chest_ui_button_id::class_start(g);
+    item_slot::class_start(g);
+    item_slot_alternate_click_action::class_start(g);
+    item_slot_context::class_start(g);
     item_slot_options::class_start(g);
+    item_slot_pulse_effect::class_start(g);
+    item_sorting::class_start(g);
+    item_sorting_item_sorting_layers::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
     wiring::class_start(g);

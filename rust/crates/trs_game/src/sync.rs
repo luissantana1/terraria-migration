@@ -77,9 +77,14 @@ pub fn send_data(g: &crate::game::Game, message: i32, to: i32, except: i32, text
                 s.clear_range(0, s.len());
             }
         }
+        // The player's program says when it has seen the teleport.
+        65 if g.main.net_mode.get() == 2 && number == 0 && n2 != except as f32 => {
+            let waits = g.main.player.get().at(n2 as usize).get();
+            waits.unacknowledged_teleports.set(waits.unacknowledged_teleports.get() + 1);
+        }
         _ => {}
     }
-    g.sync.push(SyncEvent { message, to, except, number, numbers: [n2, n3, n4], more: [n5, n6, n7], text: None });
+    g.sync.push(SyncEvent { message, to, except, number, numbers: [n2, n3, n4], more: [n5, n6, n7], text: text.0.as_deref().map(str::to_string) });
 }
 
 /// Vanilla's number for a message of a net module.

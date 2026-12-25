@@ -8,8 +8,8 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use trs_game::entity::Body;
 use trs_game::game::Game;
-use trs_game::state::{entity_source_wiring, item, main as vanilla, mount, npc, player, player_selected_item_state};
-use trs_game::{effects, given, input};
+use trs_game::state::{birthday_party, credits_roll_event, cultist_ritual, dd2_event, lantern_night, leashed_kite, sandstorm, world_gen, entity_source_wiring, item, main as vanilla, mount, npc, player, player_selected_item_state, projectile};
+use trs_game::{achievements, commands, effects, given, input};
 use trs_worldgen::dump::State;
 use trs_worldgen::rt::{Arr, Cut, Exception, NotPorted, Rand};
 use trs_worldgen::vals::Vector2;
@@ -35,7 +35,7 @@ impl Hash {
         self.0 = (self.0 ^ v as u32 as u64).wrapping_mul(1099511628211);
     }
     fn f(&mut self, v: f32) {
-        self.i(v.to_bits() as i32);
+        self.i(if v.is_nan() { 0x7fc0_0000 } else { v.to_bits() as i32 });
     }
     fn body(&mut self, who: i32, e: &impl Body, direction: i32, wet: bool) {
         self.i(who);
@@ -96,6 +96,9 @@ fn hashes(g: &Game) -> BTreeMap<String, String> {
         h.i(n.frame.get());
     }
     r.insert("projectiles".into(), h.done());
+    let (mut h, m, item) = (Hash::new(), &g.main, g.main.mouse_item.get());
+    [m.player_inventory.get() as i32, p.chest.get(), p.sign.get(), p.talk_npc.get(), m.npc_shop.get(), m.edit_sign.get() as i32, m.edit_chest.get() as i32, m.map_fullscreen.get() as i32, item.type_.get(), item.stack.get()].map(|v| h.i(v));
+    r.insert("screen".into(), h.done());
     let mut h = Hash::new();
     for n in all(&g.main.item.get()).iter().filter(|n| n.inner.get().type_.get() != 0) {
         h.body(n.who_am_i.get(), n, n.direction.get(), n.wet.get());
@@ -103,6 +106,40 @@ fn hashes(g: &Game) -> BTreeMap<String, String> {
         [i.type_.get(), i.stack.get(), i.prefix.get() as i32].map(|v| h.i(v));
     }
     r.insert("items".into(), h.done());
+    let mut h = Hash::new();
+    for e in g.leashed_entity.by_who_am_i.get().to_vec().iter().filter(|e| !e.is_null()) {
+        h.i(e.who_am_i.get());
+        let (p, v) = (e.position.get(), e.velocity.get());
+        [p.x, p.y, v.x, v.y].map(|v| h.f(v));
+        if leashed_kite::is(e) {
+            h.f(e.leashed_kite_rotation.get());
+            h.i(e.leashed_kite_sprite_direction.get());
+            h.f(e.leashed_kite_wind_current.get());
+            let old = e.leashed_kite_old_rot.get();
+            h.f(if old.is_null() { 0.0 } else { old.at(0).get() });
+        }
+    }
+    r.insert("leashed".into(), h.done());
+    r
+}
+
+/// `StatePlay.Holding`: after a click.
+fn holding(g: &Game) -> BTreeMap<String, String> {
+    let (m, p) = (&g.main, g.main.player.get().at(0).get());
+    let mut h = Hash::new();
+    let mut lists = vec![p.inventory.get(), p.armor.get(), p.dye.get(), p.misc_equips.get(), p.misc_dyes.get(), p.bank.get().item.get(), p.bank2.get().item.get(), p.bank3.get().item.get(), p.bank4.get().item.get()];
+    lists.push(Arr::from_vec(vec![p.trash_item.get(), m.mouse_item.get(), m.guide_item.get(), m.reforge_item.get()]));
+    if p.chest.get() >= 0 {
+        lists.push(m.chest.get().at(p.chest.get() as usize).get().item.get());
+    }
+    for i in lists.iter().flat_map(all) {
+        [i.type_.get(), i.stack.get(), i.prefix.get() as i32, i.favorited.get() as i32, i.new_and_shiny.get() as i32].map(|v| h.i(v));
+    }
+    let mut r = hashes(g);
+    r.insert("held".into(), h.done());
+    let mut h = Hash::new();
+    m.npc_chat_text.get().0.as_deref().unwrap_or("").encode_utf16().for_each(|c| h.i(c as i32));
+    r.insert("said".into(), h.done());
     r
 }
 
@@ -142,6 +179,32 @@ fn call(g: &Game, kind: &str, [a, b, c, d]: [i32; 4]) {
         "n" => {
             let at = player::entity_get_center(g, &p);
             drop(npc::new_npc(g, entity_source_wiring::new(g, 0, 0), at.x as i32 + b, at.y as i32 + c, a, 0, 0.0, 0.0, 0.0, 0.0, 255))
+        }
+        "p" => {
+            let at = player::entity_get_center(g, &p);
+            drop(projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                g,
+                entity_source_wiring::new(g, 0, 0),
+                at.x,
+                at.y - 30.0,
+                b as f32 / 10.0,
+                c as f32 / 10.0,
+                a,
+                d,
+                2.0,
+                0,
+                0.0,
+                0.0,
+                0.0,
+                Default::default(),
+            ))
+        }
+        "e" => event(g, &p, a, b),
+        "u" if a >= 98 => commands::scene(g, &p, a, b, c),
+        "u" => drop(commands::run(g, &p, a, [b, c, d])),
+        "c" => {
+            all(&m.npc.get()).iter().for_each(|n| n.active.set(false));
+            all(&m.projectile.get()).iter().for_each(|n| n.active.set(false));
         }
         "t" => {
             p.position.set(Vector2 { x: (a * 16 + 8 - p.width.get() / 2) as f32, y: (b * 16 - p.height.get()) as f32 });
@@ -185,6 +248,40 @@ fn call(g: &Game, kind: &str, [a, b, c, d]: [i32; 4]) {
     }
 }
 
+/// `StatePlay.Event`.
+fn event(g: &Game, p: &trs_worldgen::rt::Ref<player::Object>, kind: i32, with: i32) {
+    let m = &g.main;
+    let at = player::entity_get_center(g, p);
+    match kind {
+        0 => {
+            vanilla::start_invasion(g, with);
+            m.invasion_x.set(m.spawn_tile_x.get() as f64)
+        }
+        1 => vanilla::start_pumpkin_moon(g),
+        2 => vanilla::start_snow_moon(g),
+        4 => m.blood_moon.set(true),
+        5 => m.eclipse.set(true),
+        6 => vanilla::start_slime_rain(g, true),
+        7 => vanilla::start_rain(g, false, None, false),
+        8 => sandstorm::start_sandstorm(g),
+        9 => birthday_party::toggle_manual_party(g),
+        10 => lantern_night::toggle_manual_lanterns(g),
+        11 => {
+            npc::new_npc(g, entity_source_wiring::new(g, 0, 0), at.x as i32, at.y as i32, 548, 0, 0.0, 0.0, 0.0, 0.0, 255);
+            dd2_event::start_invasion(g, with)
+        }
+        12 => drop(world_gen::drop_meteor(g, false)),
+        13 => world_gen::trigger_lunar_apocalypse(g),
+        14 => drop(cultist_ritual::try_spawning(g, (at.x / 16.0) as i32, (at.y / 16.0) as i32, true)),
+        15 => world_gen::spawn_travel_npc(g),
+        16 => credits_roll_event::set_remaining_time_direct(g, 700),
+        18 => m.halloween.set(with != 0),
+        19 => m.x_mas.set(with != 0),
+        _ if m.day_time.get() => m.fast_forward_time_to_dusk.set(true),
+        _ => m.fast_forward_time_to_dawn.set(true),
+    }
+}
+
 /// The recorded game, with the English texts as vanilla has them.
 fn load(s: &State) -> Game {
     let g = Game::load(s);
@@ -224,6 +321,7 @@ fn check() -> i32 {
         let p = g.main.player.get().at(0).get();
         let at = p.position.get();
         p.position.set(Vector2 { x: at.x + 1.0, y: at.y });
+        g.rand().next_i32(2);
     }
     let trace = has("--trace");
     std::panic::set_hook(Box::new(move |i| {
@@ -251,9 +349,9 @@ fn check() -> i32 {
                     println!("group {group}: no state file");
                     return 1;
                 }
-                let (mut d, missing) = g.compare(&s);
                 // How dust and gore move on is the client's.
-                d.retain(|d| !["Terraria.Main.gore[", "Terraria.Main.dust[", "UpdateGores", "UpdateDust", "Terraria.Audio.SoundStyle._random", "Terraria.Audio.LegacySoundStyle.Random", "Time._dateData", "dpsEnd._dateData", "dpsStart._dateData", "dpsLastHit._dateData", "Terraria.Main.clientPlayer."].iter().any(|n| d.contains(n)));
+                let (mut d, missing) = g.compare_without(&s, &["Terraria.Main.gore", "Terraria.Main.dust", "Terraria.Main.clientPlayer"]);
+                d.retain(|d| !["UpdateGores", "UpdateDust", "Terraria.Audio.SoundStyle._random", "Terraria.Audio.LegacySoundStyle.Random", "Terraria.HitTile.rand", "Terraria.HitTile.lastCrack", ".crackStyle", "Time._dateData", "dpsEnd._dateData", "dpsStart._dateData", "dpsLastHit._dateData"].iter().any(|n| d.contains(n)));
                 d.retain(|d| !(d.to_lowercase().contains("givenname") && d.contains("Names")));
                 println!("group {group}: {}{}", if d.is_empty() && missing.is_empty() { "the whole state is the same".into() } else { format!("{} DIFFERENCES", d.len() + missing.len()) }, std::mem::take(&mut lines));
                 if !lost || show > 12 {
@@ -299,7 +397,16 @@ fn check() -> i32 {
             continue;
         }
         let vanilla: Vec<(&str, &str)> = f[5..].iter().filter_map(|x| x.split_once('=')).filter(|(k, _)| !matches!(*k, "UpdateGores" | "UpdateDust")).collect();
-        let now = if f[0] == "I" { hashes(&g) } else { BTreeMap::new() };
+        let now = match f[0] {
+            "I" => hashes(&g),
+            "u" => {
+                if trace {
+                    println!("said {number}: {}", g.main.npc_chat_text.get().0.as_deref().unwrap_or(""));
+                }
+                holding(&g)
+            }
+            _ => BTreeMap::new(),
+        };
         let wrong: Vec<&str> = vanilla.iter().filter(|(k, v)| now.get(*k).map(|n| n != v).unwrap_or(true)).map(|(k, _)| *k).collect();
         let same_end = threw.as_ref().is_some_and(|t| t.starts_with("threw")) == line.contains(" throws ") && !threw.as_ref().is_some_and(|t| !t.starts_with("threw"));
         if wrong.is_empty() && same_end {
@@ -311,6 +418,16 @@ fn check() -> i32 {
             lines += &format!("\n  line {number}: {} {a:?}: different {wrong:?}; {}; item in hand {held}", f[0], threw.as_deref().unwrap_or("ended"));
             lost = true;
         }
+    }
+    if let Ok(file) = std::fs::read(dir.join("achievements.dat")) {
+        // The last state holds what the file was written from: the same bytes, and what is read from them writes them again.
+        let done = |g: &Game| g.achievements.get().achievements.get().to_vec().iter().map(|(_, a)| a.completed_count.get()).sum::<i32>();
+        let same = achievements::to_bytes(&g) == file;
+        let fresh = Game::start("");
+        achievements::load(&fresh);
+        let again = achievements::from_bytes(&fresh, &file) && achievements::to_bytes(&fresh) == file && done(&fresh) == done(&g);
+        println!("achievements.dat, {} conditions met: {}, read again {}", done(&g), if same { "the same bytes" } else { "DIFFERENT" }, if again { "the same" } else { "DIFFERENT" });
+        bad += (!same || !again) as usize;
     }
     stops.iter().for_each(|(n, k)| println!("{k} x {n:.200}"));
     println!("{good} ticks the same, {bad} different or not reached; {ticks} ticks made, {:.2} ms each, the slowest {:.1} ms", took.as_secs_f64() * 1000.0 / ticks.max(1) as f64, slowest.as_secs_f64() * 1000.0);

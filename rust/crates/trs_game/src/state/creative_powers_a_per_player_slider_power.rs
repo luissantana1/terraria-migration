@@ -24,9 +24,6 @@ pub fn get_remapped_slider_value_for<'a>(g: &'a Gen, this: &Ref<i_creative_power
 pub fn push_change<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut new_slider_value: f32) {
     this.creative_powers_a_per_player_slider_power_needs_to_commit_change.set(false);
     this.creative_powers_a_per_player_slider_power_slider_current_value_cache.set(new_slider_value);
-    let mut packet: Cut = cut::<Cut>("GameContent.NetModules.NetCreativePowersModule.PreparePacket");
-    cut::<Stream>("Net.NetPacket.Writer").write_u8((g.main.my_player.get() as u8));
-    cut::<Stream>("Net.NetPacket.Writer").write_f32(new_slider_value);
     cut::<()>("Net.NetManager.SendToServerOrLoopback");
 }
 

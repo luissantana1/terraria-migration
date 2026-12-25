@@ -18,6 +18,15 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Creative.CreativeUI.CloseMenu` (CreativeUI.cs:183).
+#[inline]
+pub fn close_menu<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>) {
+    if this.enabled.get() {
+        this.enabled.set(false);
+        ();
+    }
+}
+
 /// `GameContent.Creative.CreativeUI.get_Blocked` (CreativeUI.cs:49).
 #[inline]
 pub fn get_blocked<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>) -> bool {
@@ -46,6 +55,34 @@ pub fn get_item_by_index<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>, mut it
         return Default::default();
     }
     return unsafe { this.item_slots_for_ui.r() }.at((item_slot_context) as usize).get();
+}
+
+/// `GameContent.Creative.CreativeUI.GetSacrificeNumbers` (CreativeUI.cs:266).
+#[inline]
+pub fn get_sacrifice_numbers<'a>(
+    g: &'a Gen,
+    this: &Ref<creative_ui::Object>,
+    item_id_checked: &mut i32,
+    amount_we_have: &mut i32,
+    amount_needed_total: &mut i32,
+) -> bool {
+    (*amount_we_have) = 0i32;
+    (*amount_needed_total) = 0i32;
+    (*item_id_checked) = 0i32;
+    let mut item: Ref<item::Object> = unsafe { this.item_slots_for_ui.r() }.at((0i32) as usize).get();
+    if !item::get_is_air(g, &item) {
+        (*item_id_checked) = item.type_.get();
+    }
+    if !items_sacrificed_unlocks_tracker::try_get_sacrifice_numbers(
+        g,
+        &main::get_local_player_creative_tracker(g).item_sacrifices.get(),
+        item.type_.get(),
+        &mut (*amount_we_have),
+        &mut (*amount_needed_total),
+    ) {
+        return false;
+    }
+    return true;
 }
 
 /// `GameContent.Creative.CreativeUI..ctor` (CreativeUI.cs:67).
@@ -83,12 +120,89 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>) {
     this.enabled.set(false);
 }
 
+/// `GameContent.Creative.CreativeUI.SacrificeItem` (CreativeUI.cs:283).
+#[inline]
+pub fn sacrifice_item_ref_i32<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>, amount_we_sacrificed: &mut i32) -> i32 {
+    return {
+        let f1_ = &unsafe { this.item_slots_for_ui.r() }.at((0i32) as usize);
+        let mut m1_ = f1_.get();
+        let r_ = creative_ui::sacrifice_item_ref_item_ref_i32_bool_bool(g, this, &mut m1_, &mut (*amount_we_sacrificed), true, false);
+        f1_.set(m1_);
+        r_
+    };
+}
+
+/// `GameContent.Creative.CreativeUI.SacrificeItem` (CreativeUI.cs:288).
+pub fn sacrifice_item_ref_item_ref_i32_bool_bool<'a>(
+    g: &'a Gen,
+    this: &Ref<creative_ui::Object>,
+    item: &mut Ref<item::Object>,
+    amount_we_sacrificed: &mut i32,
+    mut spawn_excess_item: bool,
+    mut only_sacrifice_if_it_would_finish_research: bool,
+) -> i32 {
+    let mut amount_needed_total: i32 = 0i32;
+    let mut amount_we_have: i32 = 0i32;
+    (*amount_we_sacrificed) = 0i32;
+    if !items_sacrificed_unlocks_tracker::try_get_sacrifice_numbers(
+        g,
+        &main::get_local_player_creative_tracker(g).item_sacrifices.get(),
+        (*item).type_.get(),
+        &mut amount_we_have,
+        &mut amount_needed_total,
+    ) {
+        return 0i32;
+    }
+    let mut num: i32 = math::clamp((amount_needed_total - amount_we_have), 0i32, amount_needed_total);
+    if (num == 0i32) {
+        return 0i32;
+    }
+    let mut num2: i32 = math::min_i32(num, (*item).stack.get());
+    let mut flag: bool = (num2 == num);
+    if (only_sacrifice_if_it_would_finish_research && !flag) {
+        return 0i32;
+    }
+    ();
+    if !g.main.server_side_character.get() {
+        items_sacrificed_unlocks_tracker::register_item_sacrifice(
+            g,
+            &main::get_local_player_creative_tracker(g).item_sacrifices.get(),
+            (*item).type_.get(),
+            num2,
+            Default::default(),
+        );
+    }
+    (*item).stack.set(((*item).stack.get() - num2));
+    if ((*item).stack.get() <= 0i32) {
+        item::turn_to_air(g, &(*item));
+    }
+    (*amount_we_sacrificed) = num2;
+    if (((*item).stack.get() > 0i32) & spawn_excess_item) {
+        (*item) = player::get_item(g, &main::get_local_player(g), (*item).clone(), g.get_item_settings.return_item_from_slot.get());
+    }
+    if !flag {
+        return 1i32;
+    }
+    return 2i32;
+}
+
 /// `GameContent.Creative.CreativeUI.SetItembyIndex` (CreativeUI.cs:138).
 #[inline]
 pub fn set_itemby_index<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>, mut item: Ref<item::Object>, mut item_slot_context: i32) {
     if (item_slot_context == 0i32) {
         unsafe { this.item_slots_for_ui.r() }.at((item_slot_context) as usize).set(item.clone());
     }
+}
+
+/// `GameContent.Creative.CreativeUI.SwapItem` (CreativeUI.cs:178).
+#[inline]
+pub fn swap_item<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>, item: &mut Ref<item::Object>) {
+    {
+        let s_ = (*item).clone();
+        let w_ = unsafe { this.item_slots_for_ui.r() }.at((0i32) as usize).get();
+        (*item) = w_;
+        unsafe { this.item_slots_for_ui.r() }.at((0i32) as usize).set(s_);
+    };
 }
 
 /// `GameContent.Creative.CreativeUI.ToggleMenu` (CreativeUI.cs:198).

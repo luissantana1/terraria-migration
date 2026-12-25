@@ -2796,6 +2796,30 @@ pub fn allow_shimmer_dodge<'a>(g: &'a Gen, mut damage_source: Ref<player_death_r
     return true;
 }
 
+/// `Player.AllowsRespawnTimerSkip` (Player.cs:39350).
+#[inline]
+pub fn allows_respawn_timer_skip<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    if this.ghost.get() {
+        return false;
+    }
+    if this.pvp_death.get() {
+        return false;
+    }
+    if (this.dead_time.get() < g.player.dead_skip_lockout_time.get()) {
+        return false;
+    }
+    if player::near_any_np_cs_that_block_respawn(g, this) {
+        return false;
+    }
+    if player::any_boss_hinders_respawn_time(g, this) {
+        return false;
+    }
+    if ((g.main.snow_moon.get() || g.main.pumpkin_moon.get()) || g.dd2_event.ongoing.get()) {
+        return false;
+    }
+    return true;
+}
+
 /// `Player.AnimatePlayerAndGetItemFrame` (Player.cs:43790).
 #[inline]
 pub fn animate_player_and_get_item_frame<'a>(g: &'a Gen, this: &Ref<player::Object>, mut mount_offset: f32, mut s_item: Ref<item::Object>) -> Rectangle {
@@ -5138,7 +5162,7 @@ pub fn apply_npc_on_hit_effects<'a>(
                     let mut k: i32 = 0i32;
                     while (k < num10) {
                         vector3 = Vector2::op_subtraction(vector3, spinningpoint);
-                        spinningpoint = utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (((-num6) / (num8 as f32)) as f64), Default::default());
+                        spinningpoint = utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (((0.0f32 - num6) / (num8 as f32)) as f64), Default::default());
                         k += 1;
                     }
                 }
@@ -5263,7 +5287,7 @@ pub fn apply_range_compensation<'a>(
     let mut num: f32 = v.length();
     num = ((math::pow(((num / 700.0f32) as f64), 2.0f64) as f32) * 700.0f32);
     target_pos.y = (target_pos.y + (((vector.y * num) * range_compensation) * 1.0f32));
-    target_pos.x = (target_pos.x + ((((-vector.x) * num) * range_compensation) * 1.0f32));
+    target_pos.x = (target_pos.x + ((((0.0f32 - vector.x) * num) * range_compensation) * 1.0f32));
     return target_pos;
 }
 
@@ -5555,7 +5579,7 @@ pub fn apply_touch_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut tile_i
     let mut flag: bool = false;
     let mut num: i32 = unsafe { g.tile_id_sets.touch_damage_immediate.r() }.at((tile_id) as usize).get();
     if (num > 0i32) {
-        num = main::damage_var(g, (num as f32), (-this.luck.get()));
+        num = main::damage_var(g, (num as f32), (0.0f32 - this.luck.get()));
         if (player::hurt(
             g,
             this,
@@ -6023,6 +6047,130 @@ pub fn buff_handle_spawn_pet_if_needed_and_set_time<'a>(
 ) {
     unsafe { this.buff_time.r() }.at((buff_index) as usize).set(buff_time_to_give);
     player::buff_handle_spawn_pet_if_needed(g, this, &mut (*pet_bool), pet_proj_id, buff_index);
+}
+
+/// `Player.BuyItem` (Player.cs:35748).
+pub fn buy_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut price: i64, mut custom_currency: i32) -> bool {
+    if (custom_currency != (-1i32)) {
+        return custom_currency_manager::buy_item(g, this.clone(), price, custom_currency);
+    }
+    let mut over_flowing: bool = Default::default();
+    let mut num: i64 = utils::coins_count(g, &mut over_flowing, this.inventory.get(), Arr::<i32>::from_vec(vec![58i32, 57i32, 56i32, 55i32, 54i32]));
+    let mut num2: i64 = utils::coins_count(g, &mut over_flowing, this.bank.get().item.get(), Arr::<i32>::from_vec(vec![]));
+    let mut num3: i64 = utils::coins_count(g, &mut over_flowing, this.bank2.get().item.get(), Arr::<i32>::from_vec(vec![]));
+    let mut num4: i64 = utils::coins_count(g, &mut over_flowing, this.bank3.get().item.get(), Arr::<i32>::from_vec(vec![]));
+    let mut num5: i64 = utils::coins_count(g, &mut over_flowing, this.bank4.get().item.get(), Arr::<i32>::from_vec(vec![]));
+    if (utils::coins_combine_stacks(g, &mut over_flowing, Arr::<i64>::from_vec(vec![num, num2, num3, num4, num5])) < price) {
+        return false;
+    }
+    let mut list: List<Arr<Ref<item::Object>>> = List::<Arr<Ref<item::Object>>>::new();
+    let mut dictionary: Map<i32, List<i32>> = Map::<i32, List<i32>>::new();
+    let mut list2: List<Point> = List::<Point>::new();
+    let mut list3: List<Point> = List::<Point>::new();
+    let mut list4: List<Point> = List::<Point>::new();
+    let mut list5: List<Point> = List::<Point>::new();
+    let mut list6: List<Point> = List::<Point>::new();
+    let mut list7: List<Point> = List::<Point>::new();
+    list.add(this.inventory.get());
+    list.add(this.bank.get().item.get());
+    list.add(this.bank2.get().item.get());
+    list.add(this.bank3.get().item.get());
+    list.add(this.bank4.get().item.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < list.count()) {
+            dictionary.set(i, List::<i32>::new());
+            i += 1;
+        }
+    }
+    dictionary.set(0i32, {
+        let mut o_ = List::<i32>::new();
+        o_.add(58i32);
+        o_.add(57i32);
+        o_.add(56i32);
+        o_.add(55i32);
+        o_.add(54i32);
+        o_
+    });
+    {
+        let mut j: i32 = 0i32;
+        while (j < list.count()) {
+            {
+                let mut k: i32 = 0i32;
+                while (k < list.get(j).len()) {
+                    if (!dictionary.get(&j).contains(&k) && item::get_is_a_coin(g, &list.get(j).at((k) as usize).get())) {
+                        list3.add(Point::new(j, k));
+                    }
+                    k += 1;
+                }
+            }
+            j += 1;
+        }
+    }
+    let mut num6: i32 = 0i32;
+    {
+        let mut num7: i32 = (list.get(num6).len() - 1i32);
+        while (num7 >= 0i32) {
+            if (!dictionary.get(&num6).contains(&num7)
+                && ((list.get(num6).at((num7) as usize).get().type_.get() == 0i32) || (list.get(num6).at((num7) as usize).get().stack.get() == 0i32)))
+            {
+                list2.add(Point::new(num6, num7));
+            }
+            num7 -= 1;
+        }
+    }
+    num6 = 1i32;
+    {
+        let mut num8: i32 = (list.get(num6).len() - 1i32);
+        while (num8 >= 0i32) {
+            if (!dictionary.get(&num6).contains(&num8)
+                && ((list.get(num6).at((num8) as usize).get().type_.get() == 0i32) || (list.get(num6).at((num8) as usize).get().stack.get() == 0i32)))
+            {
+                list4.add(Point::new(num6, num8));
+            }
+            num8 -= 1;
+        }
+    }
+    num6 = 2i32;
+    {
+        let mut num9: i32 = (list.get(num6).len() - 1i32);
+        while (num9 >= 0i32) {
+            if (!dictionary.get(&num6).contains(&num9)
+                && ((list.get(num6).at((num9) as usize).get().type_.get() == 0i32) || (list.get(num6).at((num9) as usize).get().stack.get() == 0i32)))
+            {
+                list5.add(Point::new(num6, num9));
+            }
+            num9 -= 1;
+        }
+    }
+    num6 = 3i32;
+    {
+        let mut num10: i32 = (list.get(num6).len() - 1i32);
+        while (num10 >= 0i32) {
+            if (!dictionary.get(&num6).contains(&num10)
+                && ((list.get(num6).at((num10) as usize).get().type_.get() == 0i32) || (list.get(num6).at((num10) as usize).get().stack.get() == 0i32)))
+            {
+                list6.add(Point::new(num6, num10));
+            }
+            num10 -= 1;
+        }
+    }
+    num6 = 4i32;
+    {
+        let mut num11: i32 = (list.get(num6).len() - 1i32);
+        while (num11 >= 0i32) {
+            if (!dictionary.get(&num6).contains(&num11)
+                && ((list.get(num6).at((num11) as usize).get().type_.get() == 0i32) || (list.get(num6).at((num11) as usize).get().stack.get() == 0i32)))
+            {
+                list7.add(Point::new(num6, num11));
+            }
+            num11 -= 1;
+        }
+    }
+    if player::try_purchasing(g, price, list.clone(), list3.clone(), list2.clone(), list4.clone(), list5.clone(), list6.clone(), list7.clone()) {
+        return false;
+    }
+    return true;
 }
 
 /// `Player.CalculateCoinLuck` (Player.cs:18229).
@@ -6632,10 +6780,10 @@ pub fn carpet_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             flag = true;
             this.carpet_time.set(this.carpet_time.get() - 1);
             let mut num: f32 = this.gravity.get();
-            if ((this.grav_dir.get() == 1.0f32) && (this.velocity.get().y > (-num))) {
+            if ((this.grav_dir.get() == 1.0f32) && (this.velocity.get().y > (0.0f32 - num))) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-(num + 1e-06f32));
+                    let w_ = (0.0f32 - (num + 1e-06f32));
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -7130,6 +7278,7 @@ pub fn chest_change_events<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             let mut x2: i32 = unsafe { g.main.chest.r() }.at((this.chest.get()) as usize).get().x.get();
             let mut y2: i32 = unsafe { g.main.chest.r() }.at((this.chest.get()) as usize).get().y.get();
             projectile::gas_trap_check(g, x2, y2, this.clone());
+            g.item_slot.force_clear_glows_on_chest.set(true);
         }
         this.last_chest.set(this.chest.get());
     }
@@ -8593,7 +8742,7 @@ pub fn dash_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
         door_opening_helper::allow_opening_doors_by_velocity_alone_for_a_time(g, &this.door_helper.get(), (num17 * 3i32));
         this.vortex_stealth_active.set(false);
-        if ((this.velocity.get().x > num13) || (this.velocity.get().x < (-num13))) {
+        if ((this.velocity.get().x > num13) || (this.velocity.get().x < (0.0f32 - num13))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x * num14);
@@ -8603,7 +8752,7 @@ pub fn dash_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             }
             return;
         }
-        if ((this.velocity.get().x > num15) || (this.velocity.get().x < (-num15))) {
+        if ((this.velocity.get().x > num15) || (this.velocity.get().x < (0.0f32 - num15))) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x * num16);
@@ -8617,7 +8766,7 @@ pub fn dash_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         if ((this.velocity.get().x < 0.0f32) || ((this.velocity.get().x == 0.0f32) && this.control_left.get())) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-num15);
+                let w_ = (0.0f32 - num15);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -10633,7 +10782,7 @@ pub fn double_jump_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             16i32,
-            ((-this.velocity.get().x) * 0.5f32),
+            ((0.0f32 - this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             100i32,
             Default::default(),
@@ -10698,7 +10847,7 @@ pub fn double_jump_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     ((this.position.get().x + ((this.width.get() / 2i32) as f32)) - 18.0f32),
                     (this.position.get().y + ((num3 / 2i32) as f32)),
                 ),
-                Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
+                Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
                 g.rand().next_i32_i32(220i32, 223i32),
                 num4,
             );
@@ -10724,7 +10873,7 @@ pub fn double_jump_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             188i32,
-            ((-this.velocity.get().x) * 0.5f32),
+            ((0.0f32 - this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             100i32,
             Default::default(),
@@ -10945,6 +11094,95 @@ pub fn double_jump_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             m += 1;
         }
     }
+}
+
+/// `Player.DropAnglerAccByMissing` (Player.cs:57400).
+pub fn drop_angler_acc_by_missing<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut item_ids_of_accs_we_want: List<i32>,
+    mut total_chance: f32,
+    bothered_rolling_for_a_drop: &mut bool,
+    item_id_to_drop: &mut i32,
+) -> bool {
+    (*bothered_rolling_for_a_drop) = false;
+    (*item_id_to_drop) = 0i32;
+    let mut list: List<i32> = item_ids_of_accs_we_want.copy();
+    let mut array: Arr<Ref<item::Object>> = this.inventory.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            player::remove_angler_acc_options_from_reward_pool(g, this, list.clone(), array.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    array = this.armor.get();
+    {
+        let mut j: i32 = 0i32;
+        while (j < array.len()) {
+            player::remove_angler_acc_options_from_reward_pool(g, this, list.clone(), array.at((j) as usize).get());
+            j += 1;
+        }
+    }
+    array = this.bank.get().item.get();
+    {
+        let mut k: i32 = 0i32;
+        while (k < array.len()) {
+            player::remove_angler_acc_options_from_reward_pool(g, this, list.clone(), array.at((k) as usize).get());
+            k += 1;
+        }
+    }
+    array = this.bank2.get().item.get();
+    {
+        let mut l: i32 = 0i32;
+        while (l < array.len()) {
+            player::remove_angler_acc_options_from_reward_pool(g, this, list.clone(), array.at((l) as usize).get());
+            l += 1;
+        }
+    }
+    array = this.bank3.get().item.get();
+    {
+        let mut m: i32 = 0i32;
+        while (m < array.len()) {
+            player::remove_angler_acc_options_from_reward_pool(g, this, list.clone(), array.at((m) as usize).get());
+            m += 1;
+        }
+    }
+    array = this.bank4.get().item.get();
+    {
+        let mut n: i32 = 0i32;
+        while (n < array.len()) {
+            player::remove_angler_acc_options_from_reward_pool(g, this, list.clone(), array.at((n) as usize).get());
+            n += 1;
+        }
+    }
+    {
+        let mut num: i32 = 0i32;
+        while (num < unsafe { this.loadouts.r() }.len()) {
+            array = unsafe { this.loadouts.r() }.at((num) as usize).get().armor.get();
+            {
+                let mut num2: i32 = 0i32;
+                while (num2 < array.len()) {
+                    player::remove_angler_acc_options_from_reward_pool(g, this, list.clone(), array.at((num2) as usize).get());
+                    num2 += 1;
+                }
+            }
+            num += 1;
+        }
+    }
+    if (list.count() == 0i32) {
+        return false;
+    }
+    let mut flag: bool = false;
+    if (g.rand().next_double() < (total_chance as f64)) {
+        flag = true;
+    }
+    (*bothered_rolling_for_a_drop) = true;
+    if flag {
+        (*item_id_to_drop) = g.rand().next_from_list(&list.to_array());
+        return true;
+    }
+    return false;
 }
 
 /// `Player.DropCoins` (Player.cs:55049).
@@ -11435,7 +11673,7 @@ pub fn dry_collision<'a>(g: &'a Gen, this: &Ref<player::Object>, mut fall_throug
             if (vector4.y > this.gravity.get()) {
                 falling = true;
             }
-            if (vector4.y < (-this.gravity.get())) {
+            if (vector4.y < (0.0f32 - this.gravity.get())) {
                 falling = true;
             }
             this.velocity.set(vector4);
@@ -11817,6 +12055,23 @@ pub fn find_closest<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut h
     return result;
 }
 
+/// `Player.FindItem` (Player.cs:56787).
+#[inline]
+pub fn find_item_bools<'a>(g: &'a Gen, this: &Ref<player::Object>, mut validtypes: Arr<bool>) -> i32 {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 58i32) {
+            if ((unsafe { this.inventory.r() }.at((i) as usize).get().stack.get() > 0i32)
+                && validtypes.at((unsafe { this.inventory.r() }.at((i) as usize).get().type_.get()) as usize).get())
+            {
+                return i;
+            }
+            i += 1;
+        }
+    }
+    return (-1i32);
+}
+
 /// `Player.FindItem` (Player.cs:56763).
 #[inline]
 pub fn find_item_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) -> i32 {
@@ -11847,6 +12102,21 @@ pub fn find_item_i32_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_
         }
     }
     return (-1i32);
+}
+
+/// `Player.FindItemInInventoryOrOpenVoidBag` (Player.cs:56811).
+#[inline]
+pub fn find_item_in_inventory_or_open_void_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, in_void_bag: &mut bool) -> i32 {
+    (*in_void_bag) = false;
+    let mut num: i32 = player::find_item_i32(g, this, type_);
+    if ((num == (-1i32)) && player::use_void_bag(g, this)) {
+        num = player::find_item_i32_items(g, this, type_, this.bank4.get().item.get());
+        if (num == (-1i32)) {
+            return (-1i32);
+        }
+        (*in_void_bag) = true;
+    }
+    return num;
 }
 
 /// `Player.FindNewestAI_164Minion` (Player.cs:12348).
@@ -12373,7 +12643,7 @@ pub fn fix_loaded_data_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
 #[inline]
 pub fn flip_item_location_and_rotation_for_gravity<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if (this.grav_dir.get() == (-1.0f32)) {
-        this.item_rotation.set((-this.item_rotation.get()));
+        this.item_rotation.set((0.0f32 - this.item_rotation.get()));
         let mut num: f32 = (this.position.get().y - this.item_location.get().y);
         {
             let v_ = &this.item_location;
@@ -12608,7 +12878,6 @@ pub fn free_up_pets_and_minions<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
             ) {
                 list.add(proj.who_am_i.get());
             } else {
-                ();
             }
         }
         {
@@ -12648,7 +12917,6 @@ pub fn free_up_pets_and_minions<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
                             unsafe { obj.ai.r() }.at((1i32) as usize).set(1.0f32);
                             obj.net_update.set(true);
                         } else {
-                            ();
                         }
                     }
                     projectile::kill(g, &unsafe { g.main.projectile.r() }.at((list.get(n)) as usize).get());
@@ -12702,6 +12970,312 @@ pub fn get_adjusted_item_scale<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i
         player::apply_melee_scale(g, this, &mut scale);
     }
     return scale;
+}
+
+/// `Player.GetAnglerReward` (Player.cs:57097).
+#[inline]
+pub fn get_angler_reward<'a>(g: &'a Gen, this: &Ref<player::Object>, mut angler: Ref<npc::Object>, mut quest_item_type: i32) {
+    let mut source: Ref<i_entity_source::Object> = entity_source_gift::new(g, Entity::from(angler.clone()));
+    let mut quests_done: i32 = this.angler_quests_finished.get();
+    let mut angler_reward_rarity_multiplier: f32 = player::get_angler_reward_rarity_multiplier(g, quests_done);
+    angler_reward_rarity_multiplier = (angler_reward_rarity_multiplier * ((this.current_shopping_settings.get().price_adjustment + 1.0f32) / 2.0f32));
+    player::get_angler_reward_main_reward(g, this, source.clone(), quests_done, angler_reward_rarity_multiplier, quest_item_type);
+    player::get_angler_reward_decoration(g, this, source.clone(), quests_done, angler_reward_rarity_multiplier);
+    player::get_angler_reward_money(g, this, source.clone(), quests_done, angler_reward_rarity_multiplier);
+    player::get_angler_reward_bait(g, this, source.clone(), quests_done, angler_reward_rarity_multiplier);
+}
+
+/// `Player.GetAnglerReward_Bait` (Player.cs:57311).
+pub fn get_angler_reward_bait<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut source: Ref<i_entity_source::Object>,
+    mut quests_done: i32,
+    mut rarity_reduction: f32,
+) {
+    if (g.rand().next_i32(i32_f64(((100.0f32 * rarity_reduction) as f64))) <= 50i32) {
+        let mut item: Ref<item::Object> = item::new(g);
+        if (g.rand().next_i32(i32_f64(((15.0f32 * rarity_reduction) as f64))) == 0i32) {
+            crate::given::item_set_defaults(g, &item, 2676i32, Default::default());
+        } else if (g.rand().next_i32(i32_f64(((5.0f32 * rarity_reduction) as f64))) == 0i32) {
+            crate::given::item_set_defaults(g, &item, 2675i32, Default::default());
+        } else {
+            crate::given::item_set_defaults(g, &item, 2674i32, Default::default());
+        }
+        if (g.rand().next_i32(25i32) <= quests_done) {
+            item.stack.set(item.stack.get() + 1);
+        }
+        if (g.rand().next_i32(50i32) <= quests_done) {
+            item.stack.set(item.stack.get() + 1);
+        }
+        if (g.rand().next_i32(100i32) <= quests_done) {
+            item.stack.set(item.stack.get() + 1);
+        }
+        if (g.rand().next_i32(150i32) <= quests_done) {
+            item.stack.set(item.stack.get() + 1);
+        }
+        if (g.rand().next_i32(200i32) <= quests_done) {
+            item.stack.set(item.stack.get() + 1);
+        }
+        if (g.rand().next_i32(250i32) <= quests_done) {
+            item.stack.set(item.stack.get() + 1);
+        }
+        player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item.clone(), g.get_item_settings.gift_recieved.get());
+    }
+}
+
+/// `Player.GetAnglerReward_Decoration` (Player.cs:57276).
+pub fn get_angler_reward_decoration<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut source: Ref<i_entity_source::Object>,
+    mut quests_done: i32,
+    mut rarity_reduction: f32,
+) {
+    let mut value: f32 = (1.0f32 - rarity_reduction);
+    let mut num: i32 = 100i32;
+    let mut num2: f32 = math_helper::lerp(value, 1.0f32, math::min_f32(1.0f32, ((quests_done as f32) / (num as f32))));
+    if ((num2 >= 1.0f32) || (utils::next_float_unified_random(g, g.rand().clone()) <= num2)) {
+        let mut item: Ref<item::Object> = item::new(g);
+        item.type_.set(0i32);
+        crate::given::item_set_defaults(
+            g,
+            &item,
+            (match g.rand().next_i32(19i32) {
+                1i32 => 2443i32,
+                2i32 => 2444i32,
+                3i32 => 2445i32,
+                4i32 => 2497i32,
+                5i32 => 2495i32,
+                6i32 => 2446i32,
+                7i32 => 2447i32,
+                8i32 => 2448i32,
+                9i32 => 2449i32,
+                10i32 => 2490i32,
+                11i32 => 2496i32,
+                12i32 => 5235i32,
+                13i32 => 5252i32,
+                14i32 => 5256i32,
+                15i32 => 5259i32,
+                16i32 => 5263i32,
+                17i32 => 5264i32,
+                18i32 => 5265i32,
+                _ => 2442i32,
+            }),
+            Default::default(),
+        );
+        player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item.clone(), g.get_item_settings.gift_recieved.get());
+    }
+}
+
+/// `Player.GetAnglerReward_MainReward` (Player.cs:57127).
+pub fn get_angler_reward_main_reward<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut source: Ref<i_entity_source::Object>,
+    mut quests_done: i32,
+    mut rarity_reduction: f32,
+    mut quest_item_type: i32,
+) {
+    let mut item: Ref<item::Object> = item::new(g);
+    item.type_.set(0i32);
+    's1: {
+        match quests_done {
+            5i32 => {
+                crate::given::item_set_defaults(g, &item, 2428i32, Default::default());
+            }
+            10i32 => {
+                crate::given::item_set_defaults(g, &item, 2367i32, Default::default());
+            }
+            15i32 => {
+                crate::given::item_set_defaults(g, &item, 2368i32, Default::default());
+            }
+            20i32 => {
+                crate::given::item_set_defaults(g, &item, 2369i32, Default::default());
+            }
+            25i32 => {
+                crate::given::item_set_defaults(g, &item, 3031i32, Default::default());
+            }
+            30i32 => {
+                crate::given::item_set_defaults(g, &item, 2294i32, Default::default());
+            }
+            _ => {
+                if ((quest_item_type == 2451i32) && g.main.hard_mode.get()) {
+                    crate::given::item_set_defaults(g, &item, (if (g.rand().next_i32(2i32) == 0i32) { 5303i32 } else { 5302i32 }), Default::default());
+                    break 's1;
+                }
+                if (((quest_item_type == 2451i32) && !g.main.hard_mode.get()) && (g.rand().next_i32(2i32) == 0i32)) {
+                    crate::given::item_set_defaults(g, &item, (if (g.rand().next_i32(2i32) == 0i32) { 5303i32 } else { 5302i32 }), Default::default());
+                    break 's1;
+                }
+                let mut list: List<i32> = {
+                    let mut o_ = List::<i32>::new();
+                    o_.add(2373i32);
+                    o_.add(2374i32);
+                    o_.add(2375i32);
+                    o_.add(3120i32);
+                    o_.add(3037i32);
+                    o_.add(3096i32);
+                    o_.add(5139i32);
+                    o_
+                };
+                let mut num: f32 = 1.0f32;
+                {
+                    let mut i: i32 = 0i32;
+                    while (i < 3i32) {
+                        num = (num * (1.0f32 - (1.0f32 / (i32_f64(((40.0f32 * rarity_reduction) as f64)) as f32))));
+                        i += 1;
+                    }
+                }
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < 3i32) {
+                        num = (num * (1.0f32 - (1.0f32 / (i32_f64(((30.0f32 * rarity_reduction) as f64)) as f32))));
+                        j += 1;
+                    }
+                }
+                num = (num * (1.0f32 - (1.0f32 / (i32_f64(((25.0f32 * rarity_reduction) as f64)) as f32))));
+                let mut num2: f32 = (1.0f32 - num);
+                num2 = (num2 * 0.8f32);
+                if ((quests_done > 75i32) && (g.rand().next_i32(i32_f64(((250.0f32 * rarity_reduction) as f64))) == 0i32)) {
+                    crate::given::item_set_defaults(g, &item, 2294i32, Default::default());
+                    break 's1;
+                }
+                if ((g.main.hard_mode.get() && (quests_done > 25i32)) && (g.rand().next_i32(i32_f64(((100.0f32 * rarity_reduction) as f64))) == 0i32)) {
+                    crate::given::item_set_defaults(g, &item, 2422i32, Default::default());
+                    break 's1;
+                }
+                if ((g.main.hard_mode.get() && (quests_done > 10i32)) && (g.rand().next_i32(i32_f64(((70.0f32 * rarity_reduction) as f64))) == 0i32)) {
+                    crate::given::item_set_defaults(g, &item, 2494i32, Default::default());
+                    break 's1;
+                }
+                if ((quests_done > 10i32) && (g.rand().next_i32(i32_f64(((70.0f32 * rarity_reduction) as f64))) == 0i32)) {
+                    crate::given::item_set_defaults(g, &item, 3031i32, Default::default());
+                    break 's1;
+                }
+                if ((quests_done > 10i32) && (g.rand().next_i32(i32_f64(((70.0f32 * rarity_reduction) as f64))) == 0i32)) {
+                    crate::given::item_set_defaults(g, &item, 3032i32, Default::default());
+                    break 's1;
+                }
+                if (g.rand().next_i32(i32_f64(((80.0f32 * rarity_reduction) as f64))) == 0i32) {
+                    crate::given::item_set_defaults(g, &item, 3183i32, Default::default());
+                    break 's1;
+                }
+                if (g.rand().next_i32(i32_f64(((60.0f32 * rarity_reduction) as f64))) == 0i32) {
+                    crate::given::item_set_defaults(g, &item, 2360i32, Default::default());
+                    break 's1;
+                }
+                if (g.rand().next_i32(i32_f64(((60.0f32 * rarity_reduction) as f64))) == 0i32) {
+                    crate::given::item_set_defaults(g, &item, 4067i32, Default::default());
+                    break 's1;
+                }
+                if (g.rand().next_i32(i32_f64(((80.0f32 * rarity_reduction) as f64))) == 0i32) {
+                    crate::given::item_set_defaults(g, &item, 2417i32, Default::default());
+                    break 's1;
+                }
+                if (g.rand().next_i32(i32_f64(((80.0f32 * rarity_reduction) as f64))) == 0i32) {
+                    crate::given::item_set_defaults(g, &item, 2498i32, Default::default());
+                    break 's1;
+                }
+                let mut bothered_rolling_for_a_drop: bool = Default::default();
+                let mut item_id_to_drop: i32 = Default::default();
+                if player::drop_angler_acc_by_missing(g, this, list.clone(), num2, &mut bothered_rolling_for_a_drop, &mut item_id_to_drop) {
+                    crate::given::item_set_defaults(g, &item, item_id_to_drop, Default::default());
+                    break 's1;
+                }
+                if (!bothered_rolling_for_a_drop && (g.rand().next_double() < (num2 as f64))) {
+                    let mut type_: i32 = g.rand().next_from_list(&list.to_array());
+                    crate::given::item_set_defaults(g, &item, type_, Default::default());
+                    break 's1;
+                }
+                match g.rand().next_i32(3i32) {
+                    0i32 => {
+                        crate::given::item_set_defaults(g, &item, 2354i32, Default::default());
+                        item.stack.set(g.rand().next_i32_i32(2i32, 6i32));
+                    }
+                    1i32 => {
+                        crate::given::item_set_defaults(g, &item, 2355i32, Default::default());
+                        item.stack.set(g.rand().next_i32_i32(2i32, 6i32));
+                    }
+                    _ => {
+                        crate::given::item_set_defaults(g, &item, 2356i32, Default::default());
+                        item.stack.set(g.rand().next_i32_i32(2i32, 6i32));
+                    }
+                }
+            }
+        }
+    }
+    player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item.clone(), g.get_item_settings.gift_recieved.get());
+    if (item.type_.get() == 2417i32) {
+        let mut item2: Ref<item::Object> = item::new(g);
+        let mut item3: Ref<item::Object> = item::new(g);
+        crate::given::item_set_defaults(g, &item2, 2418i32, Default::default());
+        player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item2.clone(), g.get_item_settings.gift_recieved.get());
+        crate::given::item_set_defaults(g, &item3, 2419i32, Default::default());
+        player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item3.clone(), g.get_item_settings.gift_recieved.get());
+    } else if (item.type_.get() == 2498i32) {
+        let mut item4: Ref<item::Object> = item::new(g);
+        let mut item5: Ref<item::Object> = item::new(g);
+        crate::given::item_set_defaults(g, &item4, 2499i32, Default::default());
+        player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item4.clone(), g.get_item_settings.gift_recieved.get());
+        crate::given::item_set_defaults(g, &item5, 2500i32, Default::default());
+        player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item5.clone(), g.get_item_settings.gift_recieved.get());
+    }
+}
+
+/// `Player.GetAnglerReward_Money` (Player.cs:57356).
+pub fn get_angler_reward_money<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut source: Ref<i_entity_source::Object>,
+    mut quests_done: i32,
+    mut rarity_reduction: f32,
+) {
+    let mut item: Ref<item::Object> = item::new(g);
+    let mut num: i32 = ((quests_done + 50i32) / 2i32);
+    num = i32_f64(((((num * g.rand().next_i32_i32(50i32, 201i32)) as f32) * 0.015f32) as f64));
+    num = i32_f64(((num as f64) * 1.5f64));
+    if g.main.hard_mode.get() {
+        num = (num * 2i32);
+    }
+    if main::get_expert_mode(g) {
+        num = (num * 2i32);
+    }
+    if (num > 100i32) {
+        num = (num / 100i32);
+        if (num > 10i32) {
+            num = 10i32;
+        }
+        if (num < 1i32) {
+            num = 1i32;
+        }
+        crate::given::item_set_defaults(g, &item, 73i32, Default::default());
+        item.stack.set(num);
+    } else {
+        if (num > 99i32) {
+            num = 99i32;
+        }
+        if (num < 1i32) {
+            num = 1i32;
+        }
+        crate::given::item_set_defaults(g, &item, 72i32, Default::default());
+        item.stack.set(num);
+    }
+    player::quick_spawn_item_i_entity_source_item_get_item_settings(g, this, source.clone(), item.clone(), g.get_item_settings.gift_recieved.get());
+}
+
+/// `Player.GetAnglerRewardRarityMultiplier` (Player.cs:57109).
+#[inline]
+pub fn get_angler_reward_rarity_multiplier<'a>(g: &'a Gen, mut quests_done: i32) -> f32 {
+    let mut num: f32 = 1.0f32;
+    if (quests_done <= 50i32) {
+        num = (num - ((quests_done as f32) * 0.01f32));
+    } else if (quests_done <= 100i32) {
+        num = (0.5f32 - (((quests_done - 50i32) as f32) * 0.005f32));
+    } else {
+        num = (if (quests_done > 150i32) { 0.15f32 } else { (0.25f32 - (((quests_done - 100i32) as f32) * 0.002f32)) });
+    }
+    return (num * 0.9f32);
 }
 
 /// `Player.GetArmPosition` (Player.cs:51294).
@@ -12926,6 +13500,69 @@ pub fn get_directions<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
     return Vector2::new_f32_f32((this.direction.get() as f32), this.grav_dir.get());
 }
 
+/// `Player.GetDyeTraderReward` (Player.cs:57500).
+pub fn get_dye_trader_reward<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dye_trader: Ref<npc::Object>) {
+    let mut num: i32 = (-1i32);
+    let mut list: List<i32> = {
+        let mut o_ = List::<i32>::new();
+        o_.add(3560i32);
+        o_.add(3028i32);
+        o_.add(3041i32);
+        o_.add(3040i32);
+        o_.add(3025i32);
+        o_.add(3190i32);
+        o_.add(3027i32);
+        o_.add(3026i32);
+        o_.add(3554i32);
+        o_.add(3553i32);
+        o_.add(3555i32);
+        o_.add(2872i32);
+        o_.add(3534i32);
+        o_.add(2871i32);
+        o_
+    };
+    if g.main.hard_mode.get() {
+        list.add(3039i32);
+        list.add(3038i32);
+        list.add(3598i32);
+        list.add(3597i32);
+        list.add(3600i32);
+        list.add(3042i32);
+        list.add(3533i32);
+        list.add(3561i32);
+        if g.npc.downed_mech_boss_any.get() {
+            list.add(2883i32);
+            list.add(2869i32);
+            list.add(2873i32);
+            list.add(2870i32);
+        }
+        if g.npc.downed_plant_boss.get() {
+            list.add(2878i32);
+            list.add(2879i32);
+            list.add(2884i32);
+            list.add(2885i32);
+        }
+        if g.npc.downed_martians.get() {
+            list.add(2864i32);
+            list.add(3556i32);
+        }
+        if g.npc.downed_moonlord.get() {
+            list.add(3024i32);
+        }
+    }
+    num = list.get(g.rand().next_i32(list.count()));
+    let mut item: Ref<item::Object> = item::new(g);
+    crate::given::item_set_defaults(g, &item, num, Default::default());
+    item.stack.set(6i32);
+    player::quick_spawn_item_i_entity_source_item_get_item_settings(
+        g,
+        this,
+        entity_source_gift::new(g, Entity::from(dye_trader.clone())),
+        item.clone(),
+        g.get_item_settings.gift_recieved.get(),
+    );
+}
+
 /// `Player.GetEffectiveArmor` (Player.cs:5678).
 #[inline]
 pub fn get_effective_armor_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut slot: i32) -> Ref<item::Object> {
@@ -13142,8 +13779,8 @@ pub fn get_grappling_forces<'a>(
                     if ((Vector2::dot_vector2_vector2(value, vector3) < 0.0f32) && (vector3.length() >= 600.0f32)) {
                         num5 = 0.0f32;
                     }
-                    num = (num + ((-vector3.x) + (value.x * num5)));
-                    num2 = (num2 + ((-vector3.y) + (value.y * num5)));
+                    num = (num + ((0.0f32 - vector3.x) + (value.x * num5)));
+                    num2 = (num2 + ((0.0f32 - vector3.y) + (value.y * num5)));
                 } else if (projectile.type_.get() == 865i32) {
                     let mut vector5: Vector2 =
                         utils::safe_normalize_vector2_vector2(g, utils::to_rotation_vector2(g, (projectile.rotation.get() - 1.5707964f32)), Vector2::unit_y());
@@ -13439,6 +14076,38 @@ pub fn get_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<it
 #[inline]
 pub fn get_item_animation_just_started<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return (this.item_animation.get() == (this.item_animation_max.get() - 1i32));
+}
+
+/// `Player.GetItemExpectedPrice` (Player.cs:35707).
+pub fn get_item_expected_price<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>, calc_for_selling: &mut i64, calc_for_buying: &mut i64) {
+    if (item.shop_special_currency.get() != (-1i32)) {
+        custom_currency_manager::get_prices(g, item.clone(), &mut (*calc_for_selling), &mut (*calc_for_buying));
+        return;
+    }
+    let mut store_value: i32 = item::get_store_value(g, &item);
+    (*calc_for_selling) = (store_value as i64);
+    (*calc_for_buying) = (store_value as i64);
+    if this.discount_available.get() {
+        if !item.buy_once.get() {
+            (*calc_for_buying) = (i32_f64(((((*calc_for_buying) as f32) * 0.8f32) as f64)) as i64);
+        }
+        if item.is_a_shop_item.get() {
+            (*calc_for_selling) = (*calc_for_buying);
+        }
+    }
+    if item.buy_once.get() {
+        (*calc_for_buying) = (i32_f64(math::round(((((*calc_for_buying) as f32) / this.current_shopping_settings.get().price_adjustment) as f64))) as i64);
+        (*calc_for_selling) = (i32_f64(math::round(((((*calc_for_selling) as f32) / this.current_shopping_settings.get().price_adjustment) as f64))) as i64);
+    } else {
+        (*calc_for_buying) = (i32_f64(math::round(((((*calc_for_buying) as f32) * this.current_shopping_settings.get().price_adjustment) as f64))) as i64);
+        (*calc_for_selling) = (i32_f64(math::round(((((*calc_for_selling) as f32) / this.current_shopping_settings.get().price_adjustment) as f64))) as i64);
+    }
+    if item.buy_once.get() {
+        (*calc_for_buying) = ((*calc_for_buying) / 5i64);
+        if ((store_value != 0i32) && ((*calc_for_buying) < 1i64)) {
+            (*calc_for_buying) = 1i64;
+        }
+    }
 }
 
 /// `Player.GetItem_FillEmptyInventorySlot` (Player.cs:39948).
@@ -13783,7 +14452,7 @@ pub fn get_lady_bug_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
         return ((this.lady_bug_luck_time_left.get() as f32) / (g.npc.lady_bug_good_luck_time.get() as f32));
     }
     if (this.lady_bug_luck_time_left.get() < 0i32) {
-        return ((-(this.lady_bug_luck_time_left.get() as f32)) / (g.npc.lady_bug_bad_luck_time.get() as f32));
+        return ((0.0f32 - (this.lady_bug_luck_time_left.get() as f32)) / (g.npc.lady_bug_bad_luck_time.get() as f32));
     }
     return 0.0f32;
 }
@@ -13890,6 +14559,18 @@ pub fn get_mouth_position<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Option<
 #[inline]
 pub fn get_nano_flask_damage_boost<'a>(g: &'a Gen) -> f32 {
     return 1.05f32;
+}
+
+/// `Player.get_NormalizedLuck` (Player.cs:4093).
+#[inline]
+pub fn get_normalized_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
+    let mut value: f32 = 0.0f32;
+    if (this.luck.get() > 0.0f32) {
+        value = (this.luck.get() / this.luck_maximum_cap.get());
+    } else if (this.luck.get() < 0.0f32) {
+        value = (0.0f32 - (this.luck.get() / this.luck_minimum_cap.get()));
+    }
+    return math_helper::clamp(value, (-1.0f32), 1.0f32);
 }
 
 /// `Player.GetNPCSource_TileInteraction` (Player.cs:9932).
@@ -14972,10 +15653,10 @@ pub fn ghost<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             t_.y = n_;
             v_.set(t_);
         }
-        if (this.velocity.get().y < (-num)) {
+        if (this.velocity.get().y < (0.0f32 - num)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-num);
+                let w_ = (0.0f32 - num);
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -15041,10 +15722,10 @@ pub fn ghost<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             t_.x = n_;
             v_.set(t_);
         }
-        if (this.velocity.get().x < (-num)) {
+        if (this.velocity.get().x < (0.0f32 - num)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-num);
+                let w_ = (0.0f32 - num);
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -15076,7 +15757,7 @@ pub fn ghost<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 v_.set(t_);
             }
         }
-    } else if ((this.velocity.get().x < (-num2)) || (this.velocity.get().x > num2)) {
+    } else if ((this.velocity.get().x < (0.0f32 - num2)) || (this.velocity.get().x > num2)) {
         {
             let v_ = &this.velocity;
             let n_ = (v_.get().x * 0.9f32);
@@ -15204,7 +15885,6 @@ pub fn grab_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         while (j < 400i32) {
             'c1: {
                 let mut world_item: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((j) as usize).get();
-                ();
                 if (((((!world_item::get_active(g, &world_item) || (world_item.shimmer_time.get() != 0.0f32))
                     || ((world_item.grab_delay_time.get() > 0i32)
                         && ((world_item.grab_delay_player.get() == i) || (world_item.grab_delay_player.get() == 255i32))))
@@ -16222,7 +16902,7 @@ pub fn grapple_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             if flag4 {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-g.player.jump_speed.get());
+                    let w_ = (0.0f32 - g.player.jump_speed.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -16636,6 +17316,15 @@ pub fn has_item_in_inventory_or_open_void_bag<'a>(g: &'a Gen, this: &Ref<player:
     return true;
 }
 
+/// `Player.HasLockedInventory` (Player.cs:23271).
+#[inline]
+pub fn has_locked_inventory<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    if !player::is_stacking_items(g, this) {
+        return main::local_player_has_pending_inventory_actions(g);
+    }
+    return true;
+}
+
 /// `Player.HasNPCBannerBuff` (Player.cs:44635).
 #[inline]
 pub fn has_npc_banner_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut banner_type: i32) -> bool {
@@ -16860,7 +17549,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         num3 = (num3 + 0.01f32);
         {
             let v_ = &this.velocity;
-            let w_ = (-num3);
+            let w_ = (0.0f32 - num3);
             let mut t_ = v_.get();
             t_.y = w_;
             v_.set(t_);
@@ -16880,7 +17569,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         if flag {
             num2 = (num2 * 0.8f32);
             let mut num4: f32 = 0.072f32;
-            num2 = math_helper::clamp(num2, (-num4), num4);
+            num2 = math_helper::clamp(num2, (0.0f32 - num4), num4);
         }
         flag2 = true;
         if (math::sign_i32(this.direction.get()) != math::sign_f32(num2)) {
@@ -16897,10 +17586,10 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
         this.track_boost.set(0.0f32);
         if (this.velocity.get().x < 0.0f32) {
-            if (this.velocity.get().x < (-this.max_run_speed.get())) {
+            if (this.velocity.get().x < (0.0f32 - this.max_run_speed.get())) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-this.max_run_speed.get());
+                    let w_ = (0.0f32 - this.max_run_speed.get());
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -16929,7 +17618,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             player::change_dir(g, this, num5);
         }
     }
-    if (this.control_left.get() && (this.velocity.get().x > (-this.max_run_speed.get()))) {
+    if (this.control_left.get() && (this.velocity.get().x > (0.0f32 - this.max_run_speed.get()))) {
         if ((!mount::get_active2(g, &this.mount.get()) || !mount::get_cart(g, &this.mount.get())) || (this.velocity.get().y == 0.0f32)) {
             if (this.velocity.get().x > this.run_slowdown.get()) {
                 {
@@ -16949,7 +17638,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             }
         }
         if this.on_wrong_ground.get() {
-            if (this.velocity.get().x < (-this.run_slowdown.get())) {
+            if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x + this.run_slowdown.get());
@@ -17054,7 +17743,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
     } else if (this.control_right.get() && (this.velocity.get().x < this.max_run_speed.get())) {
         if ((!mount::get_active2(g, &this.mount.get()) || !mount::get_cart(g, &this.mount.get())) || (this.velocity.get().y == 0.0f32)) {
-            if (this.velocity.get().x < (-this.run_slowdown.get())) {
+            if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x + this.run_slowdown.get());
@@ -17175,7 +17864,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 );
             }
         }
-    } else if ((this.control_left.get() && (this.velocity.get().x > (-this.acc_run_speed.get()))) && (this.dash_delay.get() >= 0i32)) {
+    } else if ((this.control_left.get() && (this.velocity.get().x > (0.0f32 - this.acc_run_speed.get()))) && (this.dash_delay.get() >= 0i32)) {
         if (((this.velocity.get().y == 0.0f32) || (this.wings_logic.get() > 0i32)) || mount::can_fly(g, &this.mount.get(), this.clone())) {
             if (this.velocity.get().x > this.run_slowdown.get()) {
                 {
@@ -17222,12 +17911,12 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 }
             }
         }
-        if (((this.velocity.get().x < (-num)) && (this.velocity.get().y == 0.0f32)) && !mount::get_active2(g, &this.mount.get())) {
+        if (((this.velocity.get().x < (0.0f32 - num)) && (this.velocity.get().y == 0.0f32)) && !mount::get_active2(g, &this.mount.get())) {
             player::spawn_fast_run_particles(g, this);
         }
     } else if ((this.control_right.get() && (this.velocity.get().x < this.acc_run_speed.get())) && (this.dash_delay.get() >= 0i32)) {
         if (((this.velocity.get().y == 0.0f32) || (this.wings_logic.get() > 0i32)) || mount::can_fly(g, &this.mount.get(), this.clone())) {
-            if (this.velocity.get().x < (-this.run_slowdown.get())) {
+            if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().x + this.run_slowdown.get());
@@ -17296,7 +17985,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     }
                 }
             } else if (this.velocity.get().x < 0.0f32) {
-                if (this.velocity.get().x < (-this.run_slowdown.get())) {
+                if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
                     {
                         let v_ = &this.velocity;
                         let n_ = (v_.get().x + this.run_slowdown.get());
@@ -17324,10 +18013,10 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 v_.set(t_);
             }
         }
-        if (this.velocity.get().x < (-this.max_run_speed.get())) {
+        if (this.velocity.get().x < (0.0f32 - this.max_run_speed.get())) {
             {
                 let v_ = &this.velocity;
-                let w_ = (-this.max_run_speed.get());
+                let w_ = (0.0f32 - this.max_run_speed.get());
                 let mut t_ = v_.get();
                 t_.x = w_;
                 v_.set(t_);
@@ -17342,7 +18031,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-        } else if (this.velocity.get().x < (-this.run_slowdown.get())) {
+        } else if (this.velocity.get().x < (0.0f32 - this.run_slowdown.get())) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x + this.run_slowdown.get());
@@ -17368,7 +18057,7 @@ pub fn horizontal_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 t_.x = n_;
                 v_.set(t_);
             }
-        } else if ((this.velocity.get().x as f64) < (((-this.run_slowdown.get()) as f64) * 0.5f64)) {
+        } else if ((this.velocity.get().x as f64) < (((0.0f32 - this.run_slowdown.get()) as f64) * 0.5f64)) {
             {
                 let v_ = &this.velocity;
                 let n_ = (v_.get().x + (this.run_slowdown.get() * 0.5f32));
@@ -18349,6 +19038,29 @@ pub fn is_projectile_interactable_and_in_interaction_range<'a>(
     return true;
 }
 
+/// `Player.IsStackingItems` (Player.cs:23285).
+#[inline]
+pub fn is_stacking_items<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.inventory_chest_stack.r() }.len()) {
+            if unsafe { this.inventory_chest_stack.r() }.at((i) as usize).get() {
+                if ((unsafe { this.inventory.r() }.at((i) as usize).get().type_.get() != 0i32)
+                    && (unsafe { this.inventory.r() }.at((i) as usize).get().stack.get() != 0i32))
+                {
+                    return true;
+                }
+                unsafe { this.inventory_chest_stack.r() }.at((i) as usize).set(false);
+            }
+            i += 1;
+        }
+    }
+    if (this.disable_void_bag.get() >= 0i32) {
+        return true;
+    }
+    return false;
+}
+
 /// `Player.IsTargetTileInItemRange` (Player.cs:46789).
 #[inline]
 pub fn is_target_tile_in_item_range<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> bool {
@@ -18389,6 +19101,51 @@ pub fn is_tile_poundable<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target_
         return unsafe { g.tile_id_sets.is_living_fire.r() }.at((target_tile.type_.get() as i32) as usize).get();
     }
     return true;
+}
+
+/// `Player.IsTileTypeInInteractionRange` (Player.cs:36050).
+pub fn is_tile_type_in_interaction_range<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut target_tile_type: i32,
+    mut settings: tile_reach_check_settings::Struct,
+) -> bool {
+    tile_reach_check_settings::get_ranges(g, &mut settings, &mut Default::default(), &mut Default::default());
+    let mut lx: i32 = Default::default();
+    let mut ly: i32 = Default::default();
+    let mut hx: i32 = Default::default();
+    let mut hy: i32 = Default::default();
+    tile_reach_check_settings::get_tile_region_player_ref_i32_ref_i32_ref_i32_ref_i32_i32(
+        g,
+        &mut settings,
+        this.clone(),
+        &mut lx,
+        &mut ly,
+        &mut hx,
+        &mut hy,
+        0i32,
+    );
+    lx = math::clamp(lx, 0i32, (g.main.max_tiles_x.get() - 1i32));
+    hx = math::clamp(hx, 0i32, (g.main.max_tiles_x.get() - 1i32));
+    ly = math::clamp(ly, 0i32, (g.main.max_tiles_y.get() - 1i32));
+    hy = math::clamp(hy, 0i32, (g.main.max_tiles_y.get() - 1i32));
+    {
+        let mut i: i32 = lx;
+        while (i <= hx) {
+            {
+                let mut j: i32 = ly;
+                while (j <= hy) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if ((!tile.is_null() && tile::active(g, tile)) && ((tile.type_.get() as i32) == target_tile_type)) {
+                        return true;
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
 }
 
 /// `Player.IsWithinSnappngRangeToTile` (Player.cs:17479).
@@ -19566,7 +20323,7 @@ pub fn item_check_apply_hold_style<'a>(
         }
         this.item_rotation.set(0.0f32);
         if (this.grav_dir.get() == (-1.0f32)) {
-            this.item_rotation.set((-this.item_rotation.get()));
+            this.item_rotation.set((0.0f32 - this.item_rotation.get()));
             {
                 let v_ = &this.item_location;
                 let w_ = (((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y)) + mount_offset);
@@ -19605,7 +20362,7 @@ pub fn item_check_apply_hold_style<'a>(
                 this.fall_start.set(i32_f64(((this.position.get().y / 16.0f32) as f64)));
             }
             if (this.grav_dir.get() == (-1.0f32)) {
-                this.item_rotation.set((-this.item_rotation.get()));
+                this.item_rotation.set((0.0f32 - this.item_rotation.get()));
                 {
                     let v_ = &this.item_location;
                     let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -19648,7 +20405,7 @@ pub fn item_check_apply_hold_style<'a>(
             }
             this.item_rotation.set((0.79f32 * ((-this.direction.get()) as f32)));
             if (this.grav_dir.get() == (-1.0f32)) {
-                this.item_rotation.set((-this.item_rotation.get()));
+                this.item_rotation.set((0.0f32 - this.item_rotation.get()));
                 {
                     let v_ = &this.item_location;
                     let w_ = ((this.position.get().y + (this.height.get() as f32)) + (this.position.get().y - this.item_location.get().y));
@@ -20365,7 +21122,7 @@ pub fn item_check_check_fishing_bobber_pull_bobber<'a>(g: &'a Gen, this: &Ref<pl
         unsafe { bobber.ai.r() }.at((0i32) as usize).set(2.0f32);
     } else if (unsafe { bobber.local_ai.r() }.at((1i32) as usize).get() < 0.0f32) {
         let mut point: Point = Point::new(i32_f64((bobber.position.get().x as f64)), i32_f64((bobber.position.get().y as f64)));
-        let mut num: i32 = i32_f64(((-unsafe { bobber.local_ai.r() }.at((1i32) as usize).get()) as f64));
+        let mut num: i32 = i32_f64(((0.0f32 - unsafe { bobber.local_ai.r() }.at((1i32) as usize).get()) as f64));
         if (num == 618i32) {
             point.y = (point.y + 64i32);
         }
@@ -20487,7 +21244,7 @@ pub fn item_check_emit_drink_particles<'a>(g: &'a Gen, this: &Ref<player::Object
         if mouth_position.is_some() {
             let mut vector: Vector2 =
                 Vector2::op_addition(mouth_position.expect("InvalidOperationException"), utils::next_vector2_square(g, g.rand().clone(), (-4.0f32), 4.0f32));
-            let mut spinningpoint: Vector2 = Vector2::new_f32_f32(((this.direction.get() as f32) * 0.1f32), ((-this.grav_dir.get()) * 0.1f32));
+            let mut spinningpoint: Vector2 = Vector2::new_f32_f32(((this.direction.get() as f32) * 0.1f32), ((0.0f32 - this.grav_dir.get()) * 0.1f32));
             dust::new_dust_perfect(
                 g,
                 vector,
@@ -20523,7 +21280,7 @@ pub fn item_check_emit_food_particles<'a>(g: &'a Gen, this: &Ref<player::Object>
         if mouth_position.is_some() {
             let mut vector: Vector2 =
                 Vector2::op_addition(mouth_position.expect("InvalidOperationException"), utils::next_vector2_square(g, g.rand().clone(), (-4.0f32), 4.0f32));
-            let mut spinningpoint: Vector2 = Vector2::new_f32_f32((this.direction.get() as f32), ((-this.grav_dir.get()) * 0.8f32));
+            let mut spinningpoint: Vector2 = Vector2::new_f32_f32((this.direction.get() as f32), ((0.0f32 - this.grav_dir.get()) * 0.8f32));
             dust::new_dust_perfect(
                 g,
                 vector,
@@ -21208,9 +21965,7 @@ pub fn item_check_emit_held_item_light<'a>(g: &'a Gen, this: &Ref<player::Object
         this.spelunker_timer.set(this.spelunker_timer.get() + 1);
         if ((this.spelunker_timer.get() as i32) >= 10i32) {
             this.spelunker_timer.set(0u8);
-            {
-                let _ = player::entity_get_center(g, this);
-            };
+            spelunker_projectile_helper::add_spot_to_check(g, &g.spelunker.get(), player::entity_get_center(g, this));
         }
     }
     if ((s_item.type_.get() == 286i32) && !this.pulley.get()) {
@@ -22524,7 +23279,7 @@ pub fn item_check_get_melee_hitbox_particles<'a>(g: &'a Gen, this: &Ref<player::
                     .get();
                 obj.no_gravity.set(true);
                 obj.position.set(vector3);
-                obj.velocity.set(Vector2::new_f32_f32(0.0f32, ((-this.grav_dir.get()) * 2.0f32)));
+                obj.velocity.set(Vector2::new_f32_f32(0.0f32, ((0.0f32 - this.grav_dir.get()) * 2.0f32)));
                 obj.scale.set(1.2f32);
                 obj.alpha.set(200i32);
                 num2 = (num2 + 0.2f32);
@@ -23395,10 +24150,7 @@ pub fn item_check_owner_only_code<'a>(
         return;
     }
     if player::anyone_to_spectate(g, this) {
-        {
-            let n2_: bool = false;
-            crate::given::note(g, "UI.IngameUIWindows.CloseAll", &[n2_ as u8 as f64]);
-        };
+        ingame_ui_windows::close_all(g, false);
         crate::effects::sound_near(g, &g.sound_id.item197.get(), (-1i32), (-1i32), 0.0f32, 1.0f32);
         player::spectate_next_player(g, this, 1i32, false);
         return;
@@ -24976,7 +25728,7 @@ pub fn item_check_shoot<'a>(
                             (((result.x * 16i32) + 8i32) as f32),
                             ((((result.y * 16i32) + 8i32) - 16i32) as f32),
                             0.0f32,
-                            (-num54),
+                            (0.0f32 - num54),
                             proj_to_shoot,
                             damage_v2,
                             knock_back,
@@ -25281,7 +26033,7 @@ pub fn item_check_shoot<'a>(
             vector35 = Vector2::op_multiply_vector2_f32(vector35, (-1.0f32));
         }
         if (math::abs_f32(vector35.y) < 0.5f32) {
-            vector35.y = (((-utils::next_float_unified_random(g, g.rand().clone())) * 0.5f32) - 0.5f32);
+            vector35.y = (((0.0f32 - utils::next_float_unified_random(g, g.rand().clone())) * 0.5f32) - 0.5f32);
         }
         vector35 = Vector2::op_multiply_vector2_f32(vector35, (vector34.length() * 2.0f32));
         projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
@@ -27045,7 +27797,7 @@ pub fn item_check_shoot<'a>(
                                 utils::rotated_by_vector2_f64_vector2(
                                     g,
                                     utils::safe_normalize_vector2_vector2(g, vector60, Vector2::zero()),
-                                    (((-num182) * ((utils::next_float_unified_random(g, g.rand().clone()) * 0.5f32) + 0.5f32)) as f64),
+                                    (((0.0f32 - num182) * ((utils::next_float_unified_random(g, g.rand().clone()) * 0.5f32) + 0.5f32)) as f64),
                                     Default::default(),
                                 ),
                                 utils::next_float_direction(g, g.rand().clone()),
@@ -27415,7 +28167,7 @@ pub fn item_check_shoot<'a>(
             utils::rotated_by_vector2_f64_vector2(
                 g,
                 utils::safe_normalize_vector2_vector2(g, v6, Vector2::unit_y()),
-                (((-num190) - num186) as f64),
+                (((0.0f32 - num190) - num186) as f64),
                 Default::default(),
             ),
             num187,
@@ -28018,7 +28770,7 @@ pub fn item_check_shoot<'a>(
                         let mut vector72: Vector2 = utils::rotated_by_vector2_f64_vector2(
                             g,
                             Vector2::new_f32_f32(num4, num5),
-                            ((num213 * (((-num212) * 0.5f32) + (num215 as f32))) as f64),
+                            ((num213 * (((0.0f32 - num212) * 0.5f32) + (num215 as f32))) as f64),
                             Default::default(),
                         );
                         projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
@@ -28307,8 +29059,8 @@ pub fn item_check_shoot<'a>(
                         projectile_source_item_with_potential_ammo.clone(),
                         point_position.x,
                         point_position.y,
-                        (-num4),
-                        (-num5),
+                        (0.0f32 - num4),
+                        (0.0f32 - num5),
                         item.shoot.get(),
                         player::get_weapon_damage(g, this, item.clone()),
                         player::get_weapon_knockback(g, this, item.clone(), item.knock_back.get()),
@@ -29190,7 +29942,7 @@ pub fn item_check_use_mining_tools_actually_use_mining_tool<'a>(
                     g,
                     this,
                     player_death_reason::by_other(g, 3i32),
-                    main::damage_var(g, 6.0f32, (-this.luck.get())),
+                    main::damage_var(g, 6.0f32, (0.0f32 - this.luck.get())),
                     0i32,
                     false,
                     false,
@@ -30500,7 +31252,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             } else {
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -30605,7 +31357,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 }
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -30660,7 +31412,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -30674,7 +31426,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -30689,7 +31441,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -30762,7 +31514,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_at(g, &g.sound_id.item16.get(), this.position.get(), 0.0f32, 1.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -30778,7 +31530,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             102i32,
                             32i32,
                             188i32,
-                            ((-this.velocity.get().x) * 0.5f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.5f32),
                             (this.velocity.get().y * 0.5f32),
                             100i32,
                             Default::default(),
@@ -30810,7 +31562,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         ((this.position.get().x + ((this.width.get() / 2i32) as f32)) - 16.0f32),
                         ((this.position.get().y + (num9 as f32)) - 16.0f32),
                     ),
-                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
+                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
                     g.rand().next_i32_i32(435i32, 438i32),
                     1.0f32,
                 );
@@ -30834,7 +31586,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     g,
                     gore::new_gore,
                     Vector2::new_f32_f32((this.position.get().x - 36.0f32), ((this.position.get().y + (num9 as f32)) - 16.0f32)),
-                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
+                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
                     g.rand().next_i32_i32(435i32, 438i32),
                     1.0f32,
                 );
@@ -30858,7 +31610,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     g,
                     gore::new_gore,
                     Vector2::new_f32_f32(((this.position.get().x + (this.width.get() as f32)) + 4.0f32), ((this.position.get().y + (num9 as f32)) - 16.0f32)),
-                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
+                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
                     g.rand().next_i32_i32(435i32, 438i32),
                     1.0f32,
                 );
@@ -30886,7 +31638,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -30946,7 +31698,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -31006,7 +31758,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -31067,7 +31819,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -31083,7 +31835,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             102i32,
                             32i32,
                             4i32,
-                            ((-this.velocity.get().x) * 0.5f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.5f32),
                             (this.velocity.get().y * 0.5f32),
                             100i32,
                             Color::new_i32_i32_i32_i32(250i32, 230i32, 230i32, 150i32),
@@ -31113,7 +31865,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             102i32,
                             32i32,
                             6i32,
-                            ((-this.velocity.get().x) * 0.5f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.5f32),
                             (this.velocity.get().y * 0.5f32),
                             20i32,
                             Default::default(),
@@ -31153,7 +31905,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             g,
                             gore::new_gore,
                             vector8,
-                            Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
+                            Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
                             g.rand().next_i32_i32(61i32, 63i32),
                             1.0f32,
                         );
@@ -31194,7 +31946,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 crate::effects::sound_of_near(g, 16i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * this.grav_dir.get());
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * this.grav_dir.get());
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -31210,7 +31962,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             102i32,
                             32i32,
                             16i32,
-                            ((-this.velocity.get().x) * 0.5f32),
+                            ((0.0f32 - this.velocity.get().x) * 0.5f32),
                             (this.velocity.get().y * 0.5f32),
                             100i32,
                             Default::default(),
@@ -31242,7 +31994,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                         ((this.position.get().x + ((this.width.get() / 2i32) as f32)) - 16.0f32),
                         ((this.position.get().y + (num25 as f32)) - 16.0f32),
                     ),
-                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
+                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
                     g.rand().next_i32_i32(11i32, 14i32),
                     1.0f32,
                 );
@@ -31266,7 +32018,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     g,
                     gore::new_gore,
                     Vector2::new_f32_f32((this.position.get().x - 36.0f32), ((this.position.get().y + (num25 as f32)) - 16.0f32)),
-                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
+                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
                     g.rand().next_i32_i32(11i32, 14i32),
                     1.0f32,
                 );
@@ -31290,7 +32042,7 @@ pub fn jump_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     g,
                     gore::new_gore,
                     Vector2::new_f32_f32(((this.position.get().x + (this.width.get() as f32)) + 4.0f32), ((this.position.get().y + (num25 as f32)) - 16.0f32)),
-                    Vector2::new_f32_f32((-this.velocity.get().x), (-this.velocity.get().y)),
+                    Vector2::new_f32_f32((0.0f32 - this.velocity.get().x), (0.0f32 - this.velocity.get().y)),
                     g.rand().next_i32_i32(11i32, 14i32),
                     1.0f32,
                 );
@@ -32670,7 +33422,7 @@ pub fn mow_the_lawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         0i32,
         31i32,
         0.0f32,
-        ((-this.grav_dir.get()) * 0.25f32),
+        ((0.0f32 - this.grav_dir.get()) * 0.25f32),
         127i32,
         Default::default(),
         1.0f32,
@@ -32707,6 +33459,40 @@ pub fn mow_the_lawn<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             player::mow_grass_tile(g, this, Vector2::op_addition(vector, Vector2::new_f32_f32(0.0f32, (16.0f32 * this.grav_dir.get()))));
         }
     }
+}
+
+/// `Player.NearAnyNPCsThatBlockRespawn` (Player.cs:39379).
+pub fn near_any_np_cs_that_block_respawn<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    let mut rectangle: Rectangle =
+        utils::centered_rectangle_vector2_vector2(g, player::entity_get_center(g, this), utils::to_vector2_point(g, g.main.max_world_view_size.get()));
+    let mut rectangle2: Rectangle = rectangle;
+    let mut num: i32 = 320i32;
+    rectangle.inflate(num, num);
+    rectangle2.inflate(num, num);
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            'c1: {
+                let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+                if !n_pc.active.get() {
+                    break 'c1;
+                }
+                let mut flag: bool = unsafe { g.npcid_sets.danger_that_prevents_other_dangers.r() }.at((n_pc.type_.get()) as usize).get();
+                let mut value: Rectangle = (if flag { rectangle2 } else { rectangle });
+                if npc::entity_get_hitbox(g, &n_pc).intersects_rectangle(value) {
+                    let mut n_pc_invasion_group: i32 = npc::get_npc_invasion_group(g, n_pc.type_.get());
+                    if ((n_pc_invasion_group > 0i32) && (n_pc_invasion_group == g.main.invasion_type.get())) {
+                        return true;
+                    }
+                    if flag {
+                        return true;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
 }
 
 /// `Player.NebulaLevelup` (Player.cs:57848).
@@ -33524,15 +34310,631 @@ pub fn on_kill_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, attempt: &mut npc
     }
 }
 
+/// `Player.OpenBossBag` (Player.cs:7206).
+pub fn open_boss_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) {
+    let mut master_mode: bool = main::get_master_mode(g);
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, type_);
+    match type_ {
+        3318i32 => {
+            if (g.rand().next_i32(2i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2430i32, 1i32);
+            }
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2493i32, 1i32);
+            }
+            let mut num3: i32 = g.rand().next_i32_i32(256i32, 259i32);
+            let mut num4: i32 = Default::default();
+            {
+                num4 = g.rand().next_i32_i32(256i32, 259i32);
+                while (num4 == num3) {
+                    num4 = g.rand().next_i32_i32(256i32, 259i32);
+                }
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num3, 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num4, 1i32);
+            if (g.rand().next_i32(2i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2610i32, 1i32);
+            } else {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2585i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 998i32, 1i32);
+            if (g.rand().next_i32(30i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1309i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3090i32, 1i32);
+        }
+        3319i32 => {
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2112i32, 1i32);
+            }
+            if (g.rand().next_i32(30i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1299i32, 1i32);
+            }
+            let mut item: i16 = ((if g.world_gen.crimson.get() { 880i32 } else { 56i32 }) as i16);
+            let mut num9: i32 = (g.rand().next_i32(21i32) + 10i32);
+            num9 = (num9 + (g.rand().next_i32(21i32) + 10i32));
+            num9 = (num9 + (g.rand().next_i32(21i32) + 10i32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), (item as i32), num9);
+            item = ((if g.world_gen.crimson.get() { 2171i32 } else { 59i32 }) as i16);
+            num9 = (g.rand().next_i32(3i32) + 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), (item as i32), num9);
+            num9 = (g.rand().next_i32(31i32) + 20i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 47i32, num9);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3097i32, 1i32);
+        }
+        3320i32 => {
+            let mut num5: i32 = g.rand().next_i32_i32(15i32, 30i32);
+            if master_mode {
+                num5 = g.rand().next_i32_i32(110i32, 136i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 56i32, num5);
+            } else {
+                num5 = g.rand().next_i32_i32(80i32, 111i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 56i32, num5);
+            }
+            if master_mode {
+                num5 = g.rand().next_i32_i32(30i32, 51i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 86i32, num5);
+            } else {
+                num5 = g.rand().next_i32_i32(20i32, 41i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 86i32, num5);
+            }
+            if (g.rand().next_i32(20i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 994i32, 1i32);
+            }
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2111i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3224i32, 1i32);
+        }
+        3321i32 => {
+            let mut num6: i32 = g.rand().next_i32_i32(20i32, 46i32);
+            if master_mode {
+                num6 = g.rand().next_i32_i32(110i32, 136i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 880i32, num6);
+            } else {
+                num6 = g.rand().next_i32_i32(80i32, 111i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 880i32, num6);
+            }
+            if master_mode {
+                num6 = g.rand().next_i32_i32(30i32, 51i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1329i32, num6);
+            } else {
+                num6 = g.rand().next_i32_i32(20i32, 41i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1329i32, num6);
+            }
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2104i32, 1i32);
+            }
+            if (g.rand().next_i32(20i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3060i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3223i32, 1i32);
+        }
+        3322i32 => {
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2108i32, 1i32);
+            }
+            let mut num7: i32 = g.rand().next_i32(3i32);
+            match num7 {
+                0i32 => {
+                    num7 = 1121i32;
+                }
+                1i32 => {
+                    num7 = 1123i32;
+                }
+                2i32 => {
+                    num7 = 2888i32;
+                }
+                _ => {}
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num7, 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3333i32, 1i32);
+            if (g.rand().next_i32(3i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1132i32, 1i32);
+            }
+            if (g.rand().next_i32(9i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1170i32, 1i32);
+            }
+            if (g.rand().next_i32(9i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2502i32, 1i32);
+            }
+            if (g.rand().next_i32(9i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5483i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1129i32, 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), g.rand().next_i32_i32(842i32, 845i32), 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1130i32, g.rand().next_i32_i32(10i32, 31i32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2431i32, g.rand().next_i32_i32(17i32, 31i32));
+        }
+        3323i32 => {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3245i32, 1i32);
+            match g.rand().next_i32(3i32) {
+                0i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1281i32, 1i32);
+                }
+                1i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1273i32, 1i32);
+                }
+                _ => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1313i32, 1i32);
+                }
+            }
+        }
+        3324i32 => {
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2105i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 367i32, 1i32);
+            if !this.extra_accessory.get() {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3335i32, 1i32);
+            }
+            let mut num8: i32 = g.rand().next_i32(4i32);
+            num8 = (if (num8 != 3i32) { (489i32 + num8) } else { 2998i32 });
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num8, 1i32);
+            match g.rand().next_i32(4i32) {
+                0i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 514i32, 1i32);
+                }
+                1i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 426i32, 1i32);
+                }
+                2i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 434i32, 1i32);
+                }
+                3i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4912i32, 1i32);
+                }
+                _ => {}
+            }
+        }
+        3325i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2113i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 548i32, g.rand().next_i32_i32(25i32, 41i32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1225i32, g.rand().next_i32_i32(20i32, 36i32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3355i32, 1i32);
+        }
+        3326i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2106i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 549i32, g.rand().next_i32_i32(25i32, 41i32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1225i32, g.rand().next_i32_i32(20i32, 36i32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3354i32, 1i32);
+        }
+        3327i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2107i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 547i32, g.rand().next_i32_i32(25i32, 41i32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1225i32, g.rand().next_i32_i32(20i32, 36i32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3356i32, 1i32);
+        }
+        3328i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2109i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1141i32, 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3336i32, 1i32);
+            if (g.rand().next_i32(15i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1182i32, 1i32);
+            }
+            if (g.rand().next_i32(20i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1305i32, 1i32);
+            }
+            if (g.rand().next_i32(2i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1157i32, 1i32);
+            }
+            if (g.rand().next_i32(10i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3021i32, 1i32);
+            }
+            match g.rand().next_i32(8i32) {
+                0i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 758i32, 1i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 771i32, g.rand().next_i32_i32(50i32, 151i32));
+                }
+                1i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1255i32, 1i32);
+                }
+                2i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 788i32, 1i32);
+                }
+                3i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1178i32, 1i32);
+                }
+                4i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1259i32, 1i32);
+                }
+                5i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1155i32, 1i32);
+                }
+                6i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3018i32, 1i32);
+                }
+                7i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5477i32, 1i32);
+                }
+                _ => {}
+            }
+        }
+        3329i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3337i32, 1i32);
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2110i32, 1i32);
+            }
+            if (g.rand().next_i32(6i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 6158i32, 1i32);
+            }
+            if (g.rand().next_i32(3i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1294i32, 1i32);
+            }
+            match g.rand().next_i32(7i32) {
+                0i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1258i32, 1i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1261i32, g.rand().next_i32_i32(60i32, 181i32));
+                }
+                1i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1122i32, 1i32);
+                }
+                2i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 899i32, 1i32);
+                }
+                3i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1248i32, 1i32);
+                }
+                4i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1295i32, 1i32);
+                }
+                5i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1296i32, 1i32);
+                }
+                _ => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1297i32, 1i32);
+                }
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2218i32, g.rand().next_i32_i32(18i32, 24i32));
+        }
+        3330i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3367i32, 1i32);
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2588i32, 1i32);
+            }
+            if (g.rand().next_i32(10i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2609i32, 1i32);
+            }
+            match g.rand().next_i32(7i32) {
+                0i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5526i32, 1i32);
+                }
+                1i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2624i32, 1i32);
+                }
+                2i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2622i32, 1i32);
+                }
+                3i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2621i32, 1i32);
+                }
+                4i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5478i32, 1i32);
+                }
+                5i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3291i32, 1i32);
+                }
+                6i32 => {
+                    if g.main.remix_world.get() {
+                        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 157i32, 1i32);
+                    } else {
+                        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2623i32, 1i32);
+                    }
+                }
+                _ => {}
+            }
+        }
+        3331i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3372i32, 1i32);
+            }
+        }
+        3860i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3863i32, 1i32);
+            }
+            match g.rand().next_i32(4i32) {
+                0i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3859i32, 1i32);
+                }
+                1i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3827i32, 1i32);
+                }
+                2i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3870i32, 1i32);
+                }
+                _ => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3858i32, 1i32);
+                }
+            }
+            if (g.rand().next_i32(4i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3883i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3817i32, g.rand().next_i32_i32(30i32, 51i32));
+        }
+        4782i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4989i32, 1i32);
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4784i32, 1i32);
+            }
+            if (g.rand().next_i32(10i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4823i32, 1i32);
+            }
+            if (g.rand().next_i32(20i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4715i32, 1i32);
+            }
+            if (g.rand().next_i32(4i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4778i32, 3i32);
+            }
+            if (g.rand().next_i32(20i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5075i32, 1i32);
+            }
+            match g.rand().next_i32(4i32) {
+                0i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4923i32, 1i32);
+                }
+                1i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4952i32, 1i32);
+                }
+                2i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4953i32, 1i32);
+                }
+                3i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4914i32, 1i32);
+                }
+                _ => {}
+            }
+        }
+        4957i32 => {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4987i32, 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4986i32, g.rand().next_i32_i32(25i32, 76i32));
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4959i32, 1i32);
+            }
+            if (g.rand().next_i32(2i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4981i32, 1i32);
+            }
+            if (g.rand().next_i32(3i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4758i32, 1i32);
+            }
+            if (g.rand().next_i32(2i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4980i32, 1i32);
+            }
+            let mut num: i32 = g.rand().next_i32_i32(4982i32, 4985i32);
+            let mut num2: i32 = g.rand().next_i32_i32(4982i32, 4985i32);
+            while (num2 == num) {
+                num = g.rand().next_i32_i32(4982i32, 4985i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num, 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num2, 1i32);
+        }
+        _ => {}
+    }
+    match type_ {
+        5111i32 => {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5100i32, 1i32);
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5109i32, 1i32);
+            }
+            if (g.rand().next_i32(14i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5385i32, 1i32);
+            }
+            if (g.rand().next_i32(3i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5098i32, 1i32);
+            }
+            if (g.rand().next_i32(3i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5101i32, 1i32);
+            }
+            if (g.rand().next_i32(3i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5113i32, 1i32);
+            }
+            match g.rand().next_i32(4i32) {
+                0i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5117i32, 1i32);
+                }
+                1i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5118i32, 1i32);
+                }
+                2i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5119i32, 1i32);
+                }
+                3i32 => {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5095i32, 1i32);
+                }
+                _ => {}
+            }
+        }
+        3332i32 => {
+            player::try_getting_dev_armor(g, this, item_source_open_item.clone());
+            if (g.rand().next_i32(7i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3373i32, 1i32);
+            }
+            if (g.rand().next_i32(10i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4469i32, 1i32);
+            }
+            if !player::has_item_i32(g, this, 3384i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3384i32, 1i32);
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3460i32, g.rand().next_i32_i32(90i32, 111i32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1131i32, 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3577i32, 1i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4954i32, 1i32);
+            let mut list: List<i32> = {
+                let mut o_ = List::<i32>::new();
+                o_.add(3063i32);
+                o_.add(3389i32);
+                o_.add(3065i32);
+                o_.add(1553i32);
+                o_.add(3930i32);
+                o_.add(3541i32);
+                o_.add(3570i32);
+                o_.add(3571i32);
+                o_.add(3569i32);
+                o_.add(5480i32);
+                o_
+            };
+            {
+                let mut i: i32 = 0i32;
+                while (i < 2i32) {
+                    let mut index: i32 = g.rand().next_i32(list.count());
+                    let mut item2: i32 = list.get(index);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item2, 1i32);
+                    list.remove_at(index);
+                    i += 1;
+                }
+            }
+        }
+        _ => {}
+    }
+    let mut num10: i32 = (-1i32);
+    if (type_ == 3318i32) {
+        num10 = 50i32;
+    }
+    if (type_ == 3319i32) {
+        num10 = 4i32;
+    }
+    if (type_ == 3320i32) {
+        num10 = 13i32;
+    }
+    if (type_ == 3321i32) {
+        num10 = 266i32;
+    }
+    if (type_ == 3322i32) {
+        num10 = 222i32;
+    }
+    if (type_ == 3323i32) {
+        num10 = 35i32;
+    }
+    if (type_ == 3324i32) {
+        num10 = 113i32;
+    }
+    if (type_ == 3325i32) {
+        num10 = 134i32;
+    }
+    if (type_ == 3326i32) {
+        num10 = 125i32;
+    }
+    if (type_ == 3327i32) {
+        num10 = 127i32;
+    }
+    if (type_ == 3328i32) {
+        num10 = 262i32;
+    }
+    if (type_ == 3329i32) {
+        num10 = 245i32;
+    }
+    if (type_ == 3330i32) {
+        num10 = 370i32;
+    }
+    if (type_ == 3331i32) {
+        num10 = 439i32;
+    }
+    if (type_ == 3332i32) {
+        num10 = 398i32;
+    }
+    if (type_ == 3860i32) {
+        num10 = 551i32;
+    }
+    if (type_ == 3861i32) {
+        num10 = 576i32;
+    }
+    if (type_ == 3862i32) {
+        num10 = 564i32;
+    }
+    if (type_ == 4782i32) {
+        num10 = 636i32;
+    }
+    if (type_ == 4957i32) {
+        num10 = 657i32;
+    }
+    if (type_ == 5111i32) {
+        num10 = 668i32;
+    }
+    if (num10 <= 0i32) {
+        return;
+    }
+    let mut n_pc: Ref<npc::Object> = npc::new(g);
+    npc::set_defaults(g, &n_pc, num10, Default::default());
+    let mut value: f32 = n_pc.value.get();
+    value = (value * (1.0f32 + ((g.rand().next_i32_i32((-20i32), 21i32) as f32) * 0.01f32)));
+    if (g.rand().next_i32(5i32) == 0i32) {
+        value = (value * (1.0f32 + ((g.rand().next_i32_i32(5i32, 11i32) as f32) * 0.01f32)));
+    }
+    if (g.rand().next_i32(10i32) == 0i32) {
+        value = (value * (1.0f32 + ((g.rand().next_i32_i32(10i32, 21i32) as f32) * 0.01f32)));
+    }
+    if (g.rand().next_i32(15i32) == 0i32) {
+        value = (value * (1.0f32 + ((g.rand().next_i32_i32(15i32, 31i32) as f32) * 0.01f32)));
+    }
+    if (g.rand().next_i32(20i32) == 0i32) {
+        value = (value * (1.0f32 + ((g.rand().next_i32_i32(20i32, 41i32) as f32) * 0.01f32)));
+    }
+    'l26: while (i32_f64((value as f64)) > 0i32) {
+        if (value > 1000000.0f32) {
+            let mut num11: i32 = i32_f64(((value / 1000000.0f32) as f64));
+            value = (value - ((1000000i32 * num11) as f32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 74i32, num11);
+            continue 'l26;
+        }
+        if (value > 10000.0f32) {
+            let mut num12: i32 = i32_f64(((value / 10000.0f32) as f64));
+            value = (value - ((10000i32 * num12) as f32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 73i32, num12);
+            continue 'l26;
+        }
+        if (value > 100.0f32) {
+            let mut num13: i32 = i32_f64(((value / 100.0f32) as f64));
+            value = (value - ((100i32 * num13) as f32));
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 72i32, num13);
+            continue 'l26;
+        }
+        let mut num14: i32 = i32_f64((value as f64));
+        if (num14 < 1i32) {
+            num14 = 1i32;
+        }
+        value = (value - (num14 as f32));
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 71i32, num14);
+    }
+}
+
+/// `Player.OpenCanofWorms` (Player.cs:9529).
+#[inline]
+pub fn open_canof_worms<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_item_type: i32) {
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, source_item_type);
+    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2002i32, g.rand().next_i32_i32(5i32, 9i32));
+    if (g.rand().next_i32(10i32) < 3i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3191i32, g.rand().next_i32_i32(1i32, 3i32));
+    }
+    if (g.rand().next_i32(20i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2895i32, 1i32);
+    }
+}
+
 /// `Player.OpenChest` (Player.cs:33836).
+#[inline]
 pub fn open_chest<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: i32, mut new_chest: i32) {
     this.chest.set(new_chest);
     if ((this.chest.get() != (-1i32)) && (g.main.my_player.get() == this.who_am_i.get())) {
         let mut current_container: Ref<chest::Object> = player::get_current_container(g, this);
         if !current_container.is_null() {
-            {
-                crate::given::note(g, "UI.ItemSlot.SetGlowForChest", &[]);
-            };
+            item_slot::set_glow_for_chest(g, current_container.clone());
         }
     }
     {
@@ -33553,6 +34955,1359 @@ pub fn open_chest<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y:
     this.chest_y.set(y);
 }
 
+/// `Player.OpenChilletEgg` (Player.cs:9577).
+#[inline]
+pub fn open_chillet_egg<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) {
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, item_type);
+    let mut item: i16 = 5665i16;
+    if (g.rand().next_i32(2i32) == 0i32) {
+        item = 5666i16;
+    }
+    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), (item as i32), 1i32);
+}
+
+/// `Player.OpenFishingCrate` (Player.cs:8052).
+pub fn open_fishing_crate<'a>(g: &'a Gen, this: &Ref<player::Object>, mut crate_item_id: i32) {
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, crate_item_id);
+    let mut flag: bool = unsafe { g.item_id_sets.is_fishing_crate_hardmode.r() }.at((crate_item_id) as usize).get();
+    match crate_item_id {
+        2334i32 | 3979i32 => {
+            let mut flag3: bool = true;
+            while flag3 {
+                if ((flag & flag3) && (g.rand().next_i32(200i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3064i32, 1i32);
+                    flag3 = false;
+                }
+                if (flag3 && (g.rand().next_i32(40i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3200i32, 1i32);
+                    flag3 = false;
+                }
+                if (flag3 && (g.rand().next_i32(40i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3201i32, 1i32);
+                    flag3 = false;
+                }
+                if ((flag & flag3) && (g.rand().next_i32(25i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2424i32, 1i32);
+                    flag3 = false;
+                }
+                if (g.rand().next_i32(20i32) == 0i32) {
+                    let mut num4: i32 = g.rand().next_i32(6i32);
+                    match num4 {
+                        0i32 => {
+                            num4 = 285i32;
+                        }
+                        1i32 => {
+                            num4 = 953i32;
+                        }
+                        2i32 => {
+                            num4 = 4341i32;
+                        }
+                        3i32 => {
+                            num4 = 3068i32;
+                        }
+                        4i32 => {
+                            num4 = 3084i32;
+                        }
+                        5i32 => {
+                            num4 = 6165i32;
+                        }
+                        _ => {}
+                    }
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num4, 1i32);
+                    flag3 = false;
+                }
+                if ((!flag & flag3) && (g.rand().next_i32(50i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 997i32, 1i32);
+                    flag3 = false;
+                }
+                if (g.rand().next_i32(7i32) == 0i32) {
+                    let mut item4: i32 = Default::default();
+                    let mut stack7: i32 = Default::default();
+                    if (g.rand().next_i32(3i32) == 0i32) {
+                        item4 = 73i32;
+                        stack7 = g.rand().next_i32_i32(1i32, 6i32);
+                    } else {
+                        item4 = 72i32;
+                        stack7 = g.rand().next_i32_i32(20i32, 91i32);
+                    }
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item4, stack7);
+                    flag3 = false;
+                }
+                if (g.rand().next_i32(7i32) == 0i32) {
+                    let mut num5: i32 = g.rand().next_i32(4i32);
+                    match num5 {
+                        0i32 => {
+                            num5 = 12i32;
+                        }
+                        1i32 => {
+                            num5 = 699i32;
+                        }
+                        2i32 => {
+                            num5 = 11i32;
+                        }
+                        3i32 => {
+                            num5 = 700i32;
+                        }
+                        _ => {}
+                    }
+                    if ((g.rand().next_i32(2i32) == 0i32) & flag) {
+                        num5 = g.rand().next_i32(2i32);
+                        match num5 {
+                            0i32 => {
+                                num5 = 364i32;
+                            }
+                            1i32 => {
+                                num5 = 1104i32;
+                            }
+                            _ => {}
+                        }
+                    }
+                    let mut stack8: i32 = g.rand().next_i32_i32(4i32, 16i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num5, stack8);
+                    flag3 = false;
+                } else if (g.rand().next_i32(8i32) == 0i32) {
+                    let mut num6: i32 = g.rand().next_i32(4i32);
+                    match num6 {
+                        0i32 => {
+                            num6 = 20i32;
+                        }
+                        1i32 => {
+                            num6 = 703i32;
+                        }
+                        2i32 => {
+                            num6 = 22i32;
+                        }
+                        3i32 => {
+                            num6 = 704i32;
+                        }
+                        4i32 => {
+                            num6 = 21i32;
+                        }
+                        5i32 => {
+                            num6 = 705i32;
+                        }
+                        6i32 => {
+                            num6 = 19i32;
+                        }
+                        7i32 => {
+                            num6 = 706i32;
+                        }
+                        _ => {}
+                    }
+                    let mut stack9: i32 = g.rand().next_i32_i32(2i32, 6i32);
+                    if ((g.rand().next_i32(2i32) == 0i32) & flag) {
+                        num6 = g.rand().next_i32(2i32);
+                        match num6 {
+                            0i32 => {
+                                num6 = 381i32;
+                            }
+                            1i32 => {
+                                num6 = 1184i32;
+                            }
+                            2i32 => {
+                                num6 = 382i32;
+                            }
+                            3i32 => {
+                                num6 = 1191i32;
+                            }
+                            4i32 => {
+                                num6 = 391i32;
+                            }
+                            5i32 => {
+                                num6 = 1198i32;
+                            }
+                            _ => {}
+                        }
+                        stack9 = g.rand().next_i32_i32(2i32, 4i32);
+                    }
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num6, stack9);
+                    flag3 = false;
+                }
+                if (g.rand().next_i32(7i32) == 0i32) {
+                    let mut num7: i32 = g.rand().next_i32(10i32);
+                    match num7 {
+                        0i32 => {
+                            num7 = 288i32;
+                        }
+                        1i32 => {
+                            num7 = 290i32;
+                        }
+                        2i32 => {
+                            num7 = 292i32;
+                        }
+                        3i32 => {
+                            num7 = 299i32;
+                        }
+                        4i32 => {
+                            num7 = 298i32;
+                        }
+                        5i32 => {
+                            num7 = 304i32;
+                        }
+                        6i32 => {
+                            num7 = 291i32;
+                        }
+                        7i32 => {
+                            num7 = 2322i32;
+                        }
+                        8i32 => {
+                            num7 = 2323i32;
+                        }
+                        9i32 => {
+                            num7 = 2329i32;
+                        }
+                        _ => {}
+                    }
+                    let mut stack10: i32 = g.rand().next_i32_i32(1i32, 4i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num7, stack10);
+                    flag3 = false;
+                }
+            }
+            if (g.rand().next_i32(3i32) == 0i32) {
+                let mut num8: i32 = g.rand().next_i32(2i32);
+                match num8 {
+                    0i32 => {
+                        num8 = 28i32;
+                    }
+                    1i32 => {
+                        num8 = 110i32;
+                    }
+                    _ => {}
+                }
+                let mut stack11: i32 = g.rand().next_i32_i32(5i32, 16i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num8, stack11);
+            }
+            if (g.rand().next_i32(3i32) == 0i32) {
+                let mut item5: i32 = (if (g.rand().next_i32(3i32) != 0i32) { 2674i32 } else { 2675i32 });
+                let mut stack12: i32 = g.rand().next_i32_i32(1i32, 5i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item5, stack12);
+            }
+            return;
+        }
+        2335i32 | 3980i32 => {
+            let mut flag4: bool = true;
+            while flag4 {
+                if ((flag & flag4) && (g.rand().next_i32(60i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3064i32, 1i32);
+                    flag4 = false;
+                }
+                if (flag4 && (g.rand().next_i32(25i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2501i32, 1i32);
+                    flag4 = false;
+                }
+                if (flag4 && (g.rand().next_i32(20i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2587i32, 1i32);
+                    flag4 = false;
+                }
+                if (flag4 && (g.rand().next_i32(15i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2608i32, 1i32);
+                    flag4 = false;
+                }
+                if (flag4 && (g.rand().next_i32(20i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3200i32, 1i32);
+                    flag4 = false;
+                }
+                if (flag4 && (g.rand().next_i32(20i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3201i32, 1i32);
+                    flag4 = false;
+                }
+                if (g.rand().next_i32(4i32) == 0i32) {
+                    let mut item6: i32 = 73i32;
+                    let mut stack13: i32 = g.rand().next_i32_i32(5i32, 11i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item6, stack13);
+                    flag4 = false;
+                }
+                if (g.rand().next_i32(6i32) == 0i32) {
+                    let mut num9: i32 = g.rand().next_i32(6i32);
+                    match num9 {
+                        0i32 => {
+                            num9 = 12i32;
+                        }
+                        1i32 => {
+                            num9 = 699i32;
+                        }
+                        2i32 => {
+                            num9 = 11i32;
+                        }
+                        3i32 => {
+                            num9 = 700i32;
+                        }
+                        4i32 => {
+                            num9 = 14i32;
+                        }
+                        5i32 => {
+                            num9 = 701i32;
+                        }
+                        _ => {}
+                    }
+                    if ((g.rand().next_i32(2i32) == 0i32) & flag) {
+                        num9 = g.rand().next_i32(4i32);
+                        match num9 {
+                            0i32 => {
+                                num9 = 364i32;
+                            }
+                            1i32 => {
+                                num9 = 1104i32;
+                            }
+                            2i32 => {
+                                num9 = 365i32;
+                            }
+                            3i32 => {
+                                num9 = 1105i32;
+                            }
+                            _ => {}
+                        }
+                    }
+                    let mut stack14: i32 = g.rand().next_i32_i32(12i32, 22i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num9, stack14);
+                    flag4 = false;
+                } else if (g.rand().next_i32(4i32) == 0i32) {
+                    let mut num10: i32 = g.rand().next_i32(6i32);
+                    match num10 {
+                        0i32 => {
+                            num10 = 20i32;
+                        }
+                        1i32 => {
+                            num10 = 703i32;
+                        }
+                        2i32 => {
+                            num10 = 22i32;
+                        }
+                        3i32 => {
+                            num10 = 704i32;
+                        }
+                        4i32 => {
+                            num10 = 21i32;
+                        }
+                        5i32 => {
+                            num10 = 705i32;
+                        }
+                        _ => {}
+                    }
+                    let mut num11: i32 = g.rand().next_i32_i32(4i32, 8i32);
+                    if ((g.rand().next_i32(3i32) != 0i32) & flag) {
+                        num10 = g.rand().next_i32(4i32);
+                        match num10 {
+                            0i32 => {
+                                num10 = 381i32;
+                            }
+                            1i32 => {
+                                num10 = 1184i32;
+                            }
+                            2i32 => {
+                                num10 = 382i32;
+                            }
+                            3i32 => {
+                                num10 = 1191i32;
+                            }
+                            _ => {}
+                        }
+                        num11 = (num11 - g.rand().next_i32(2i32));
+                    }
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num10, num11);
+                    flag4 = false;
+                }
+                if (g.rand().next_i32(4i32) == 0i32) {
+                    let mut num12: i32 = g.rand().next_i32(8i32);
+                    match num12 {
+                        0i32 => {
+                            num12 = 288i32;
+                        }
+                        1i32 => {
+                            num12 = 296i32;
+                        }
+                        2i32 => {
+                            num12 = 304i32;
+                        }
+                        3i32 => {
+                            num12 = 305i32;
+                        }
+                        4i32 => {
+                            num12 = 2322i32;
+                        }
+                        5i32 => {
+                            num12 = 2323i32;
+                        }
+                        6i32 => {
+                            num12 = 2324i32;
+                        }
+                        7i32 => {
+                            num12 = 2327i32;
+                        }
+                        _ => {}
+                    }
+                    let mut stack15: i32 = g.rand().next_i32_i32(2i32, 5i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num12, stack15);
+                    flag4 = false;
+                }
+            }
+            if (g.rand().next_i32(2i32) == 0i32) {
+                let mut item7: i32 = g.rand().next_i32_i32(188i32, 190i32);
+                let mut stack16: i32 = g.rand().next_i32_i32(5i32, 16i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item7, stack16);
+            }
+            if (g.rand().next_i32(2i32) == 0i32) {
+                let mut item8: i32 = (if (g.rand().next_i32(3i32) != 0i32) { 2675i32 } else { 2676i32 });
+                let mut stack17: i32 = g.rand().next_i32_i32(2i32, 5i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item8, stack17);
+            }
+            return;
+        }
+        2336i32 | 3981i32 => {
+            let mut flag2: bool = true;
+            'l29: while flag2 {
+                if ((flag & flag2) && (g.rand().next_i32(20i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 3064i32, 1i32);
+                    flag2 = false;
+                }
+                if (flag2 && (g.rand().next_i32(8i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 29i32, 1i32);
+                    flag2 = false;
+                }
+                if (flag2 && (g.rand().next_i32(10i32) == 0i32)) {
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 2491i32, 1i32);
+                    flag2 = false;
+                }
+                if (g.rand().next_i32(3i32) == 0i32) {
+                    let mut item: i32 = 73i32;
+                    let mut stack: i32 = g.rand().next_i32_i32(8i32, 21i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item, stack);
+                    flag2 = false;
+                }
+                if (g.rand().next_i32(5i32) == 0i32) {
+                    let mut num: i32 = g.rand().next_i32(4i32);
+                    match num {
+                        0i32 => {
+                            num = 14i32;
+                        }
+                        1i32 => {
+                            num = 701i32;
+                        }
+                        2i32 => {
+                            num = 13i32;
+                        }
+                        3i32 => {
+                            num = 702i32;
+                        }
+                        _ => {}
+                    }
+                    if ((g.rand().next_i32(2i32) == 0i32) & flag) {
+                        num = g.rand().next_i32(4i32);
+                        match num {
+                            0i32 => {
+                                num = 365i32;
+                            }
+                            1i32 => {
+                                num = 1105i32;
+                            }
+                            2i32 => {
+                                num = 366i32;
+                            }
+                            3i32 => {
+                                num = 1106i32;
+                            }
+                            _ => {}
+                        }
+                    }
+                    let mut stack2: i32 = g.rand().next_i32_i32(25i32, 35i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num, stack2);
+                    flag2 = false;
+                } else {
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        continue 'l29;
+                    }
+                    let mut num2: i32 = g.rand().next_i32(4i32);
+                    match num2 {
+                        0i32 => {
+                            num2 = 21i32;
+                        }
+                        1i32 => {
+                            num2 = 19i32;
+                        }
+                        2i32 => {
+                            num2 = 705i32;
+                        }
+                        3i32 => {
+                            num2 = 706i32;
+                        }
+                        _ => {}
+                    }
+                    if ((g.rand().next_i32(3i32) != 0i32) & flag) {
+                        num2 = g.rand().next_i32(4i32);
+                        match num2 {
+                            0i32 => {
+                                num2 = 382i32;
+                            }
+                            1i32 => {
+                                num2 = 391i32;
+                            }
+                            2i32 => {
+                                num2 = 1191i32;
+                            }
+                            3i32 => {
+                                num2 = 1198i32;
+                            }
+                            _ => {}
+                        }
+                    }
+                    let mut stack3: i32 = g.rand().next_i32_i32(8i32, 12i32);
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num2, stack3);
+                    flag2 = false;
+                }
+            }
+            if (g.rand().next_i32(3i32) == 0i32) {
+                let mut num3: i32 = g.rand().next_i32(5i32);
+                match num3 {
+                    0i32 => {
+                        num3 = 288i32;
+                    }
+                    1i32 => {
+                        num3 = 296i32;
+                    }
+                    2i32 => {
+                        num3 = 305i32;
+                    }
+                    3i32 => {
+                        num3 = 2322i32;
+                    }
+                    4i32 => {
+                        num3 = 2323i32;
+                    }
+                    _ => {}
+                }
+                let mut stack4: i32 = g.rand().next_i32_i32(2i32, 6i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num3, stack4);
+            }
+            if (g.rand().next_i32(2i32) == 0i32) {
+                let mut item2: i32 = g.rand().next_i32_i32(188i32, 190i32);
+                let mut stack5: i32 = g.rand().next_i32_i32(5i32, 21i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item2, stack5);
+            }
+            if (g.rand().next_i32(3i32) != 0i32) {
+                let mut item3: i32 = 2676i32;
+                let mut stack6: i32 = g.rand().next_i32_i32(3i32, 8i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item3, stack6);
+            }
+            if ((g.rand().next_i32(30i32) == 0i32) && !flag) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 989i32, 1i32);
+            }
+            if ((g.rand().next_i32(15i32) == 0i32) & flag) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 989i32, 1i32);
+            }
+            return;
+        }
+        _ => {}
+    }
+    let mut max_value: i32 = 1i32;
+    let mut flag5: bool = true;
+    'l40: while flag5 {
+        if ((((crate_item_id == 5002i32) || (crate_item_id == 5003i32)) && flag5) && (g.rand().next_i32(max_value) == 0i32)) {
+            let mut num13: i32 = g.rand().next_i32(4i32);
+            num13 = (if (g.rand().next_i32(10i32) == 0i32) {
+                863i32
+            } else {
+                (match num13 {
+                    0i32 => 186i32,
+                    1i32 => 4404i32,
+                    2i32 => 277i32,
+                    _ => 187i32,
+                })
+            });
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num13, 1i32);
+            flag5 = false;
+        }
+        if ((((crate_item_id == 3203i32) || (crate_item_id == 3982i32)) && flag5) && (g.rand().next_i32(max_value) == 0i32)) {
+            player::quick_spawn_item_i_entity_source_i32_i32(
+                g,
+                this,
+                item_source_open_item.clone(),
+                (match g.rand().next_i32(5i32) {
+                    0i32 => 162i32,
+                    1i32 => 111i32,
+                    2i32 => 96i32,
+                    3i32 => 115i32,
+                    _ => 64i32,
+                }),
+                1i32,
+            );
+            flag5 = false;
+        }
+        if ((((crate_item_id == 3204i32) || (crate_item_id == 3983i32)) && flag5) && (g.rand().next_i32(max_value) == 0i32)) {
+            player::quick_spawn_item_i_entity_source_i32_i32(
+                g,
+                this,
+                item_source_open_item.clone(),
+                (match g.rand().next_i32(5i32) {
+                    0i32 => 800i32,
+                    1i32 => 802i32,
+                    2i32 => 1256i32,
+                    3i32 => 1290i32,
+                    _ => 3062i32,
+                }),
+                1i32,
+            );
+            flag5 = false;
+        }
+        if ((((crate_item_id == 3205i32) || (crate_item_id == 3984i32)) && flag5) && (g.rand().next_i32(max_value) == 0i32)) {
+            let mut item9: i32 = 3085i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item9, 1i32);
+            flag5 = false;
+            if (g.rand().next_i32(2i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 149i32, g.rand().next_i32_i32(5i32, 16i32));
+            }
+            if (g.rand().next_i32(2i32) == 0i32) {
+                let mut item10: i32 = (match g.rand().next_i32(3i32) {
+                    0i32 => 134i32,
+                    1i32 => 137i32,
+                    _ => 139i32,
+                });
+                let mut stack18: i32 = g.rand().next_i32_i32(25i32, 51i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item10, stack18);
+            }
+        }
+        if ((((crate_item_id == 3206i32) || (crate_item_id == 3985i32)) && flag5) && (g.rand().next_i32(max_value) == 0i32)) {
+            player::quick_spawn_item_i_entity_source_i32_i32(
+                g,
+                this,
+                item_source_open_item.clone(),
+                (match g.rand().next_i32(4i32) {
+                    0i32 => 158i32,
+                    1i32 => 65i32,
+                    2i32 => 159i32,
+                    _ => 2219i32,
+                }),
+                1i32,
+            );
+            flag5 = false;
+        }
+        if ((((crate_item_id == 3208i32) || (crate_item_id == 3987i32)) && flag5) && (g.rand().next_i32(max_value) == 0i32)) {
+            if (g.rand().next_i32(20i32) == 0i32) {
+                let mut num14: i32 = g.rand().next_i32(5i32);
+                num14 = 3017i32;
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num14, 1i32);
+                flag5 = false;
+            } else {
+                player::quick_spawn_item_i_entity_source_i32_i32(
+                    g,
+                    this,
+                    item_source_open_item.clone(),
+                    (match g.rand().next_i32(5i32) {
+                        0i32 => 212i32,
+                        1i32 => 964i32,
+                        2i32 => 211i32,
+                        3i32 => 213i32,
+                        _ => 2292i32,
+                    }),
+                    1i32,
+                );
+                flag5 = false;
+            }
+        }
+        if ((((crate_item_id == 4405i32) || (crate_item_id == 4406i32)) && flag5) && (g.rand().next_i32(max_value) == 0i32)) {
+            let mut num15: i16 = g.rand().next_from_list(&Arr::<i16>::from_vec(vec![670i16, 724i16, 950i16, 1319i16, 987i16, 1579i16, 6153i16]));
+            if (g.main.remix_world.get() && ((num15 as i32) == 1319i32)) {
+                num15 = 725i16;
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), (num15 as i32), 1i32);
+            flag5 = false;
+        }
+        if ((crate_item_id == 4407i32) || (crate_item_id == 4408i32)) {
+            if (flag5 && (g.rand().next_i32(max_value) == 0i32)) {
+                player::quick_spawn_item_i_entity_source_i32_i32(
+                    g,
+                    this,
+                    item_source_open_item.clone(),
+                    (match g.rand().next_i32(8i32) {
+                        0i32 => 4056i32,
+                        1i32 => 4442i32,
+                        2i32 => 4055i32,
+                        3i32 => 4061i32,
+                        4i32 => 4062i32,
+                        5i32 => 4276i32,
+                        6i32 => 4262i32,
+                        _ => 4263i32,
+                    }),
+                    1i32,
+                );
+                flag5 = false;
+            }
+            if (g.rand().next_i32(4i32) == 0i32) {
+                let mut item11: i32 = 4423i32;
+                let mut stack19: i32 = g.rand().next_i32_i32(4i32, 7i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item11, stack19);
+                flag5 = false;
+            }
+            if (g.rand().next_i32(2i32) == 0i32) {
+                let mut item12: i32 = 3380i32;
+                let mut stack20: i32 = g.rand().next_i32_i32(10i32, 17i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item12, stack20);
+                flag5 = false;
+            }
+            if (g.rand().next_i32(35i32) == 0i32) {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 857i32, 1i32);
+                flag5 = false;
+            }
+        }
+        if ((crate_item_id == 4877i32) || (crate_item_id == 4878i32)) {
+            if (flag5 && (g.rand().next_i32(max_value) == 0i32)) {
+                if (g.rand().next_i32(20i32) == 0i32) {
+                    let mut num16: i32 = g.rand().next_i32(5i32);
+                    num16 = 906i32;
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num16, 1i32);
+                    flag5 = false;
+                } else {
+                    player::quick_spawn_item_i_entity_source_i32_i32(
+                        g,
+                        this,
+                        item_source_open_item.clone(),
+                        (match g.rand().next_i32(5i32) {
+                            0i32 => 4822i32,
+                            1i32 => 4828i32,
+                            2i32 => 4880i32,
+                            3i32 => 4881i32,
+                            _ => 4868i32,
+                        }),
+                        1i32,
+                    );
+                    flag5 = false;
+                }
+                if (g.rand().next_i32(4i32) == 0i32) {
+                    let mut item13: i32 = 4858i32;
+                    let mut stack21: i32 = 2i32;
+                    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item13, stack21);
+                    flag5 = false;
+                }
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4879i32, 1i32);
+            flag5 = false;
+            if (g.rand().next_i32(3i32) == 0i32) {
+                let mut item14: i32 = 4824i32;
+                let mut stack22: i32 = g.rand().next_i32_i32(7i32, 11i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item14, stack22);
+                flag5 = false;
+            }
+            if (g.rand().next_i32(2i32) == 0i32) {
+                let mut num17: i32 = g.rand().next_i32(5i32);
+                match num17 {
+                    0i32 => {
+                        num17 = 4902i32;
+                    }
+                    1i32 => {
+                        num17 = 4903i32;
+                    }
+                    2i32 => {
+                        num17 = 4904i32;
+                    }
+                    3i32 => {
+                        num17 = 4905i32;
+                    }
+                    4i32 => {
+                        num17 = 4906i32;
+                    }
+                    _ => {}
+                }
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num17, 1i32);
+                flag5 = false;
+            }
+        }
+        if (g.rand().next_i32(4i32) == 0i32) {
+            let mut item15: i32 = 73i32;
+            let mut stack23: i32 = g.rand().next_i32_i32(5i32, 13i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item15, stack23);
+            flag5 = false;
+        }
+        if (g.rand().next_i32(7i32) == 0i32) {
+            let mut num18: i32 = g.rand().next_i32(8i32);
+            match num18 {
+                0i32 => {
+                    num18 = 12i32;
+                }
+                1i32 => {
+                    num18 = 699i32;
+                }
+                2i32 => {
+                    num18 = 11i32;
+                }
+                3i32 => {
+                    num18 = 700i32;
+                }
+                4i32 => {
+                    num18 = 14i32;
+                }
+                5i32 => {
+                    num18 = 701i32;
+                }
+                6i32 => {
+                    num18 = 13i32;
+                }
+                7i32 => {
+                    num18 = 702i32;
+                }
+                _ => {}
+            }
+            if ((crate_item_id == 4877i32) || (crate_item_id == 4878i32)) {
+                num18 = 174i32;
+            }
+            if ((g.rand().next_i32(2i32) == 0i32) & flag) {
+                num18 = g.rand().next_i32(6i32);
+                match num18 {
+                    0i32 => {
+                        num18 = 364i32;
+                    }
+                    1i32 => {
+                        num18 = 1104i32;
+                    }
+                    2i32 => {
+                        num18 = 365i32;
+                    }
+                    3i32 => {
+                        num18 = 1105i32;
+                    }
+                    4i32 => {
+                        num18 = 366i32;
+                    }
+                    5i32 => {
+                        num18 = 1106i32;
+                    }
+                    _ => {}
+                }
+            }
+            let mut stack24: i32 = g.rand().next_i32_i32(20i32, 36i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num18, stack24);
+            flag5 = false;
+        }
+        if (g.rand().next_i32(4i32) != 0i32) {
+            continue 'l40;
+        }
+        let mut num19: i32 = g.rand().next_i32(6i32);
+        match num19 {
+            0i32 => {
+                num19 = 22i32;
+            }
+            1i32 => {
+                num19 = 21i32;
+            }
+            2i32 => {
+                num19 = 19i32;
+            }
+            3i32 => {
+                num19 = 704i32;
+            }
+            4i32 => {
+                num19 = 705i32;
+            }
+            5i32 => {
+                num19 = 706i32;
+            }
+            _ => {}
+        }
+        let mut num20: i32 = g.rand().next_i32_i32(6i32, 17i32);
+        if ((crate_item_id == 4877i32) || (crate_item_id == 4878i32)) {
+            num19 = 175i32;
+        }
+        if ((g.rand().next_i32(3i32) != 0i32) & flag) {
+            num19 = g.rand().next_i32(6i32);
+            match num19 {
+                0i32 => {
+                    num19 = 381i32;
+                }
+                1i32 => {
+                    num19 = 382i32;
+                }
+                2i32 => {
+                    num19 = 391i32;
+                }
+                3i32 => {
+                    num19 = 1184i32;
+                }
+                4i32 => {
+                    num19 = 1191i32;
+                }
+                5i32 => {
+                    num19 = 1198i32;
+                }
+                _ => {}
+            }
+            num20 = (num20 - g.rand().next_i32(2i32));
+        }
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num19, num20);
+        flag5 = false;
+    }
+    if (g.rand().next_i32(4i32) == 0i32) {
+        let mut num21: i32 = g.rand().next_i32(6i32);
+        match num21 {
+            0i32 => {
+                num21 = 288i32;
+            }
+            1i32 => {
+                num21 = 296i32;
+            }
+            2i32 => {
+                num21 = 304i32;
+            }
+            3i32 => {
+                num21 = 305i32;
+            }
+            4i32 => {
+                num21 = 2322i32;
+            }
+            5i32 => {
+                num21 = 2323i32;
+            }
+            _ => {}
+        }
+        let mut stack25: i32 = g.rand().next_i32_i32(2i32, 5i32);
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num21, stack25);
+        flag5 = false;
+    }
+    if (g.rand().next_i32(2i32) == 0i32) {
+        let mut item16: i32 = g.rand().next_i32_i32(188i32, 190i32);
+        let mut stack26: i32 = g.rand().next_i32_i32(5i32, 18i32);
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item16, stack26);
+    }
+    if (g.rand().next_i32(2i32) == 0i32) {
+        let mut item17: i32 = (if (g.rand().next_i32(2i32) != 0i32) { 2675i32 } else { 2676i32 });
+        let mut stack27: i32 = g.rand().next_i32_i32(2i32, 7i32);
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item17, stack27);
+    }
+    if ((crate_item_id == 5002i32) || (crate_item_id == 5003i32)) {
+        if (g.rand().next_i32(5i32) == 0i32) {
+            let mut item18: i32 = 5527i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item18, 1i32);
+        }
+        if (g.rand().next_i32(3i32) == 0i32) {
+            let mut item19: i32 = 4090i32;
+            let mut stack28: i32 = g.rand().next_i32_i32(20i32, 51i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item19, stack28);
+        }
+        if (g.rand().next_i32(10i32) == 0i32) {
+            let mut item20: i32 = 4460i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item20, 1i32);
+        }
+        if (g.rand().next_i32(10i32) == 0i32) {
+            let mut item21: i32 = 4425i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item21, 1i32);
+        }
+    }
+    if (((crate_item_id == 3205i32) || (crate_item_id == 3984i32)) && (g.rand().next_i32(2i32) == 0i32)) {
+        let mut num22: i32 = g.rand().next_i32(25i32);
+        match num22 {
+            0i32 => {
+                num22 = 1438i32;
+            }
+            1i32 => {
+                num22 = 1375i32;
+            }
+            2i32 => {
+                num22 = 1573i32;
+            }
+            3i32 => {
+                num22 = 1420i32;
+            }
+            4i32 => {
+                num22 = 1435i32;
+            }
+            5i32 => {
+                num22 = 1434i32;
+            }
+            6i32 => {
+                num22 = 1421i32;
+            }
+            7i32 => {
+                num22 = 5234i32;
+            }
+            8i32 => {
+                num22 = 1374i32;
+            }
+            9i32 => {
+                num22 = 1425i32;
+            }
+            10i32 => {
+                num22 = 1372i32;
+            }
+            11i32 => {
+                num22 = 1441i32;
+            }
+            12i32 => {
+                num22 = 1373i32;
+            }
+            13i32 => {
+                num22 = 1433i32;
+            }
+            14i32 => {
+                num22 = 1436i32;
+            }
+            15i32 => {
+                num22 = 1426i32;
+            }
+            16i32 => {
+                num22 = 1424i32;
+            }
+            17i32 => {
+                num22 = 1419i32;
+            }
+            18i32 => {
+                num22 = 2995i32;
+            }
+            19i32 => {
+                num22 = 1422i32;
+            }
+            20i32 => {
+                num22 = 1439i32;
+            }
+            21i32 => {
+                num22 = 1502i32;
+            }
+            22i32 => {
+                num22 = 1423i32;
+            }
+            23i32 => {
+                num22 = 1437i32;
+            }
+            24i32 => {
+                num22 = 1500i32;
+            }
+            _ => {}
+        }
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num22, 1i32);
+    }
+    if ((crate_item_id == 3208i32) || (crate_item_id == 3987i32)) {
+        if (g.rand().next_i32(3i32) == 0i32) {
+            let mut item22: i32 = 4564i32;
+            let mut stack29: i32 = g.rand().next_i32_i32(20i32, 51i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item22, stack29);
+        }
+        if (g.rand().next_i32(20i32) == 0i32) {
+            let mut item23: i32 = 753i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item23, 1i32);
+        }
+    }
+    if (((crate_item_id == 4405i32) || (crate_item_id == 4406i32)) && (g.rand().next_i32(20i32) == 0i32)) {
+        let mut item24: i32 = 669i32;
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item24, 1i32);
+    }
+    if (((crate_item_id == 4407i32) || (crate_item_id == 4408i32)) && (g.rand().next_i32(2i32) == 0i32)) {
+        let mut num23: i32 = g.rand().next_i32(14i32);
+        match num23 {
+            0i32 => {
+                num23 = 4639i32;
+            }
+            1i32 => {
+                num23 = 4627i32;
+            }
+            2i32 => {
+                num23 = 4628i32;
+            }
+            3i32 => {
+                num23 = 4632i32;
+            }
+            4i32 => {
+                num23 = 4630i32;
+            }
+            5i32 => {
+                num23 = 4638i32;
+            }
+            6i32 => {
+                num23 = 4629i32;
+            }
+            7i32 => {
+                num23 = 4633i32;
+            }
+            8i32 => {
+                num23 = 4634i32;
+            }
+            9i32 => {
+                num23 = 4635i32;
+            }
+            10i32 => {
+                num23 = 4636i32;
+            }
+            11i32 => {
+                num23 = 4637i32;
+            }
+            12i32 => {
+                num23 = 4631i32;
+            }
+            13i32 => {
+                num23 = 4626i32;
+            }
+            _ => {}
+        }
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num23, 1i32);
+    }
+    if ((crate_item_id == 3206i32) || (crate_item_id == 3985i32)) {
+        if (g.rand().next_i32(2i32) == 0i32) {
+            let mut num24: i32 = g.rand().next_i32(6i32);
+            match num24 {
+                0i32 => {
+                    num24 = 5226i32;
+                }
+                1i32 => {
+                    num24 = 5254i32;
+                }
+                2i32 => {
+                    num24 = 5238i32;
+                }
+                3i32 => {
+                    num24 = 5258i32;
+                }
+                4i32 => {
+                    num24 = 5255i32;
+                }
+                5i32 => {
+                    num24 = 5388i32;
+                }
+                _ => {}
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num24, 1i32);
+        }
+        if (g.rand().next_i32(2i32) == 0i32) {
+            let mut item25: i32 = 751i32;
+            let mut stack30: i32 = g.rand().next_i32_i32(50i32, 101i32);
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item25, stack30);
+        }
+        if (g.rand().next_i32(40i32) == 0i32) {
+            let mut item26: i32 = 4978i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item26, 1i32);
+        }
+        if (g.world_gen_skyblock.low_tiles.get() && (g.rand().next_i32(3i32) == 0i32)) {
+            let mut item27: i32 = 2197i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item27, 1i32);
+        }
+    }
+    if ((crate_item_id == 4877i32) || (crate_item_id == 4878i32)) {
+        if (g.rand().next_i32(2i32) == 0i32) {
+            let mut num25: i32 = g.rand().next_i32(12i32);
+            match num25 {
+                0i32 => {
+                    num25 = 1497i32;
+                }
+                1i32 => {
+                    num25 = 1475i32;
+                }
+                2i32 => {
+                    num25 = 1479i32;
+                }
+                3i32 => {
+                    num25 = 1542i32;
+                }
+                4i32 => {
+                    num25 = 1476i32;
+                }
+                5i32 => {
+                    num25 = 1538i32;
+                }
+                6i32 => {
+                    num25 = 1501i32;
+                }
+                7i32 => {
+                    num25 = 1478i32;
+                }
+                8i32 => {
+                    num25 = 1539i32;
+                }
+                9i32 => {
+                    num25 = 1540i32;
+                }
+                10i32 => {
+                    num25 = 1499i32;
+                }
+                11i32 => {
+                    num25 = 1541i32;
+                }
+                _ => {}
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num25, 1i32);
+        }
+        if (g.rand().next_i32(20i32) == 0i32) {
+            let mut item28: i32 = 221i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item28, 1i32);
+        }
+        if (g.rand().next_i32(20i32) == 0i32) {
+            let mut item29: i32 = 4443i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item29, 1i32);
+        }
+        if (g.rand().next_i32(20i32) == 0i32) {
+            let mut item30: i32 = 4737i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item30, 1i32);
+        }
+        if (g.rand().next_i32(20i32) == 0i32) {
+            let mut item31: i32 = 4551i32;
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item31, 1i32);
+        }
+    }
+    if (!flag || (((crate_item_id != 3982i32) && (crate_item_id != 3986i32)) && (crate_item_id != 3983i32))) {
+        return;
+    }
+    if (g.rand().next_i32(2i32) == 0i32) {
+        let mut item32: i32 = 521i32;
+        if (crate_item_id == 3986i32) {
+            item32 = 520i32;
+        }
+        let mut stack31: i32 = g.rand().next_i32_i32(2i32, 6i32);
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item32, stack31);
+    }
+    if (g.rand().next_i32(2i32) == 0i32) {
+        let mut item33: i32 = 522i32;
+        let mut stack32: i32 = g.rand().next_i32_i32(2i32, 6i32);
+        match crate_item_id {
+            3983i32 => {
+                item33 = 1332i32;
+            }
+            3986i32 => {
+                item33 = 502i32;
+                stack32 = g.rand().next_i32_i32(4i32, 11i32);
+            }
+            _ => {}
+        }
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item33, stack32);
+    }
+}
+
+/// `Player.OpenGoodieBag` (Player.cs:9588).
+pub fn open_goodie_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) {
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, item_type);
+    if (g.rand().next_i32(150i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1810i32, 1i32);
+        return;
+    }
+    if (g.rand().next_i32(150i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1800i32, 1i32);
+        return;
+    }
+    if (g.rand().next_i32(4i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1809i32, g.rand().next_i32_i32(10i32, 41i32));
+        return;
+    }
+    if (g.rand().next_i32(10i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), g.rand().next_i32_i32(1846i32, 1851i32), 1i32);
+        return;
+    }
+    match g.rand().next_i32(19i32) {
+        0i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1749i32, 1750i32, 1751i32);
+        }
+        1i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1746i32, 1747i32, 1748i32);
+        }
+        2i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1752i32, 1753i32);
+        }
+        3i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1767i32, 1768i32, 1769i32);
+        }
+        4i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1770i32, 1771i32);
+        }
+        5i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1772i32, 1773i32);
+        }
+        6i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1754i32, 1755i32, 1756i32);
+        }
+        7i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1757i32, 1758i32, 1759i32);
+        }
+        8i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1760i32, 1761i32, 1762i32);
+        }
+        9i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1763i32, 1764i32, 1765i32);
+        }
+        10i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1766i32, 1775i32, 1776i32);
+        }
+        11i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1777i32, 1778i32);
+        }
+        12i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1779i32, 1780i32, 1781i32);
+        }
+        13i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1819i32, 1820i32);
+        }
+        14i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1821i32, 1822i32, 1823i32);
+        }
+        15i32 => {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1824i32, 1i32);
+        }
+        16i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1838i32, 1839i32, 1840i32);
+        }
+        17i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32_i32(g, this, item_source_open_item.clone(), 1841i32, 1842i32, 1843i32);
+        }
+        18i32 => {
+            player::quick_spawn_item_costume_set_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1851i32, 1852i32);
+        }
+        _ => {}
+    }
+}
+
+/// `Player.OpenHerbBag` (Player.cs:9453).
+pub fn open_herb_bag<'a>(g: &'a Gen, this: &Ref<player::Object>, mut bag_type: i32) {
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, bag_type);
+    let mut num: i32 = g.rand().next_i32_i32(2i32, 5i32);
+    if (g.rand().next_i32(3i32) == 0i32) {
+        num += 1;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut num2: i32 = g.rand().next_i32(14i32);
+            if (num2 == 0i32) {
+                num2 = 313i32;
+            }
+            if (num2 == 1i32) {
+                num2 = 314i32;
+            }
+            if (num2 == 2i32) {
+                num2 = 315i32;
+            }
+            if (num2 == 3i32) {
+                num2 = 317i32;
+            }
+            if (num2 == 4i32) {
+                num2 = 316i32;
+            }
+            if (num2 == 5i32) {
+                num2 = 318i32;
+            }
+            if (num2 == 6i32) {
+                num2 = 2358i32;
+            }
+            if (num2 == 7i32) {
+                num2 = 307i32;
+            }
+            if (num2 == 8i32) {
+                num2 = 308i32;
+            }
+            if (num2 == 9i32) {
+                num2 = 309i32;
+            }
+            if (num2 == 10i32) {
+                num2 = 311i32;
+            }
+            if (num2 == 11i32) {
+                num2 = 310i32;
+            }
+            if (num2 == 12i32) {
+                num2 = 312i32;
+            }
+            if (num2 == 13i32) {
+                num2 = 2357i32;
+            }
+            let mut num3: i32 = g.rand().next_i32_i32(2i32, 5i32);
+            if (g.rand().next_i32(3i32) == 0i32) {
+                num3 = (num3 + g.rand().next_i32_i32(1i32, 5i32));
+            }
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num2, num3);
+            i += 1;
+        }
+    }
+}
+
 /// `Player.OpenInventory` (Player.cs:5071).
 #[inline]
 pub fn open_inventory<'a>(g: &'a Gen, mut quiet: bool) {
@@ -33565,13 +36320,179 @@ pub fn open_inventory<'a>(g: &'a Gen, mut quiet: bool) {
     }
 }
 
+/// `Player.OpenLegacyPresent` (Player.cs:7156).
+#[inline]
+pub fn open_legacy_present<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) {
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, item_type);
+    let mut num: i32 = g.rand().next_i32(14i32);
+    if ((num == 0i32) && g.main.hard_mode.get()) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 602i32, 1i32);
+    } else if (num <= 7i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 586i32, g.rand().next_i32_i32(20i32, 50i32));
+    } else {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 591i32, g.rand().next_i32_i32(20i32, 50i32));
+    }
+}
+
+/// `Player.OpenLockBox` (Player.cs:9416).
+pub fn open_lock_box<'a>(g: &'a Gen, this: &Ref<player::Object>, mut lockbox_item_type: i32) {
+    let mut flag: bool = true;
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, lockbox_item_type);
+    while flag {
+        flag = false;
+        let mut num: i32 = 0i32;
+        player::quick_spawn_item_i_entity_source_i32_i32(
+            g,
+            this,
+            item_source_open_item.clone(),
+            (match g.rand().next_i32(7i32) {
+                1i32 => 3317i32,
+                2i32 => 155i32,
+                3i32 => 156i32,
+                4i32 => (if !g.main.remix_world.get() { 157i32 } else { 2623i32 }),
+                5i32 => 163i32,
+                6i32 => 113i32,
+                _ => 164i32,
+            }),
+            1i32,
+        );
+        if (g.rand().next_i32(3i32) == 0i32) {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 329i32, 1i32);
+        }
+        if (g.rand().next_i32(8i32) == 0i32) {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5465i32, 1i32);
+        }
+        if (g.main.get_good_world.get() && (g.rand().next_i32(5i32) == 0i32)) {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5515i32, 1i32);
+        }
+        if (g.rand().next_i32(4i32) == 0i32) {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 6156i32, 1i32);
+        }
+    }
+}
+
+/// `Player.OpenOyster` (Player.cs:9543).
+#[inline]
+pub fn open_oyster<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source_item_type: i32) {
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, source_item_type);
+    if (g.rand().next_i32(4i32) == 0i32) {
+        if (g.rand().next_i32(10i32) == 0i32) {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4414i32, 1i32);
+        } else if (g.rand().next_i32(3i32) == 0i32) {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4413i32, 1i32);
+        } else {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4412i32, 1i32);
+        }
+    }
+    player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 4411i32, 1i32);
+}
+
+/// `Player.OpenPresent` (Player.cs:7035).
+pub fn open_present<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_type: i32) {
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, item_type);
+    if ((g.rand().next_i32(15i32) == 0i32) && g.main.hard_mode.get()) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 602i32, 1i32);
+    } else if (g.rand().next_i32(30i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1922i32, 1i32);
+    } else if (g.rand().next_i32(400i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1927i32, 1i32);
+    } else if (g.rand().next_i32(150i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1870i32, 1i32);
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 97i32, g.rand().next_i32_i32(30i32, 61i32));
+    } else if (g.rand().next_i32(150i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1909i32, 1i32);
+    } else if (g.rand().next_i32(150i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1917i32, 1i32);
+    } else if (g.rand().next_i32(150i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1915i32, 1i32);
+    } else if (g.rand().next_i32(150i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1918i32, 1i32);
+    } else if (g.rand().next_i32(150i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1921i32, 1i32);
+    } else if (g.rand().next_i32(300i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1923i32, 1i32);
+    } else if (g.rand().next_i32(40i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1907i32, 1i32);
+    } else if (g.rand().next_i32(10i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1908i32, 1i32);
+    } else if (g.rand().next_i32(15i32) == 0i32) {
+        match g.rand().next_i32(5i32) {
+            0i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1932i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1933i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1934i32, 1i32);
+            }
+            1i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1935i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1936i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1937i32, 1i32);
+            }
+            2i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1940i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1941i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1942i32, 1i32);
+            }
+            3i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1938i32, 1i32);
+            }
+            4i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1939i32, 1i32);
+            }
+            _ => {}
+        }
+    } else if (g.rand().next_i32(7i32) == 0i32) {
+        let mut num: i32 = g.rand().next_i32(3i32);
+        if (num == 0i32) {
+            num = 1911i32;
+        }
+        if (num == 1i32) {
+            num = 1919i32;
+        }
+        if (num == 2i32) {
+            num = 1920i32;
+        }
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), num, 1i32);
+    } else if (g.rand().next_i32(8i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1912i32, g.rand().next_i32_i32(1i32, 4i32));
+    } else if (g.rand().next_i32(9i32) == 0i32) {
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1913i32, g.rand().next_i32_i32(20i32, 41i32));
+    } else {
+        match g.rand().next_i32(3i32) {
+            0i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 1872i32, g.rand().next_i32_i32(20i32, 50i32));
+            }
+            1i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 586i32, g.rand().next_i32_i32(20i32, 50i32));
+            }
+            _ => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 591i32, g.rand().next_i32_i32(20i32, 50i32));
+            }
+        }
+    }
+}
+
+/// `Player.OpenShadowLockbox` (Player.cs:9396).
+#[inline]
+pub fn open_shadow_lockbox<'a>(g: &'a Gen, this: &Ref<player::Object>, mut box_type: i32) {
+    let mut flag: bool = true;
+    let mut item_source_open_item: Ref<i_entity_source::Object> = player::get_item_source_open_item(g, this, box_type);
+    while flag {
+        flag = false;
+        let mut item: i32 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![274i16, 220i16, 112i16, 218i16, 3019i16])) as i32);
+        if g.main.remix_world.get() {
+            item = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![274i16, 220i16, 683i16, 218i16, 3019i16])) as i32);
+        }
+        player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), item, 1i32);
+        if (g.rand().next_i32(5i32) == 0i32) {
+            player::quick_spawn_item_i_entity_source_i32_i32(g, this, item_source_open_item.clone(), 5010i32, 1i32);
+        }
+    }
+}
+
 /// `Player.OpenSign` (Player.cs:33873).
 #[inline]
 pub fn open_sign<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s: i32) {
-    {
-        let n1_: bool = true;
-        crate::given::note(g, "UI.IngameUIWindows.CloseAll", &[n1_ as u8 as f64]);
-    };
+    ingame_ui_windows::close_all(g, true);
     if (s >= 0i32) {
         crate::effects::sound_of_near(g, 10i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
         this.sign.set(s);
@@ -33619,6 +36540,52 @@ pub fn pay_dd2_crystals_before_use<'a>(g: &'a Gen, this: &Ref<player::Object>, m
             player::consume_item(g, this, 3822i32, true, false);
             i += 1;
         }
+    }
+}
+
+/// `Player.PetAnimal` (Player.cs:33688).
+pub fn pet_animal<'a>(g: &'a Gen, this: &Ref<player::Object>, mut info: player_petting_info::Struct) {
+    let mut target: Entity = Default::default();
+    if !player_petting_info::try_get_target(g, &mut info, &mut target) {
+        return;
+    }
+    let mut vector: Vector2 = player::entity_get_bottom(g, this);
+    if !target.is_null() {
+        vector = utils::floor(g, Vector2::op_addition(any_entity::entity_get_bottom(g, &target), info.offset_from_pet));
+        let mut offset: Vector2 = Vector2::op_subtraction(vector, player::entity_get_bottom(g, this));
+        if (!player::can_snap_to_position(g, this, offset)
+            || !world_gen::solid_tile_allow_bottom_slope(g, (i32_f64((vector.x as f64)) / 16i32), (i32_f64((vector.y as f64)) / 16i32)))
+        {
+            return;
+        }
+    }
+    if (this.petting.get().is_petting && Vector2::op_equality(player::entity_get_bottom(g, this), vector)) {
+        player::stop_petting_animal(g, this);
+        return;
+    }
+    player::stop_vanity_actions(g, this, true);
+    player::remove_all_grappling_hooks(g, this);
+    if (!info.mount && mount::get_active2(g, &this.mount.get())) {
+        mount::try_dismount(g, &this.mount.get(), this.clone());
+    }
+    player::entity_set_bottom(g, this, vector);
+    let mut num: i32 = math::sign_f32((0.0f32 - info.offset_from_pet.x));
+    if (num == 0i32) {
+        num = this.direction.get();
+    }
+    player::change_dir(g, this, num);
+    this.velocity.set(Vector2::zero());
+    this.grav_dir.set(1.0f32);
+    this.petting.set(info);
+    {
+        let v_ = &this.petting;
+        let w_ = true;
+        let mut t_ = v_.get();
+        t_.is_petting = w_;
+        v_.set(t_);
+    }
+    if (this.who_am_i.get() == g.main.my_player.get()) {
+        achievements_helper::handle_special_event(g, this.clone(), 21i32);
     }
 }
 
@@ -36608,7 +39575,7 @@ pub fn play_hurt_sound<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         return;
     }
     let mut num: f32 = 0.7f32;
-    let mut pitch_offset: f32 = utils::remap_f32_f32_f32_f32_f32_bool(g, this.voice_pitch_offset.get(), (-1.0f32), 1.0f32, (-num), num, true);
+    let mut pitch_offset: f32 = utils::remap_f32_f32_f32_f32_f32_bool(g, this.voice_pitch_offset.get(), (-1.0f32), 1.0f32, (0.0f32 - num), num, true);
     match this.voice_variant.get() {
         1i32 => {
             crate::effects::sound_of_at(g, 1i32, vector, 1i32, pitch_offset);
@@ -38517,7 +41484,7 @@ pub fn pull_item_common<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_
             }
         }
     } else {
-        if (item_to_pick_up.velocity.get().x > ((-g.player.item_grab_speed_max.get()) + this.velocity.get().x)) {
+        if (item_to_pick_up.velocity.get().x > ((0.0f32 - g.player.item_grab_speed_max.get()) + this.velocity.get().x)) {
             {
                 let v_ = &item_to_pick_up.velocity;
                 let n_ = (v_.get().x - g.player.item_grab_speed.get());
@@ -38558,7 +41525,7 @@ pub fn pull_item_common<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item_to_
             }
         }
     } else {
-        if (item_to_pick_up.velocity.get().y > (-g.player.item_grab_speed_max.get())) {
+        if (item_to_pick_up.velocity.get().y > (0.0f32 - g.player.item_grab_speed_max.get())) {
             {
                 let v_ = &item_to_pick_up.velocity;
                 let n_ = (v_.get().y - g.player.item_grab_speed.get());
@@ -39541,6 +42508,34 @@ pub fn quick_mount_get_item_to_use<'a>(g: &'a Gen, this: &Ref<player::Object>) -
     return item.clone();
 }
 
+/// `Player.QuickSpawnItem_CostumeSet` (Player.cs:9571).
+#[inline]
+pub fn quick_spawn_item_costume_set_i_entity_source_i32_i32<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut source: Ref<i_entity_source::Object>,
+    mut item1: i32,
+    mut item2: i32,
+) {
+    player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), item1, 1i32);
+    player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), item2, 1i32);
+}
+
+/// `Player.QuickSpawnItem_CostumeSet` (Player.cs:9564).
+#[inline]
+pub fn quick_spawn_item_costume_set_i_entity_source_i32_i32_i32<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut source: Ref<i_entity_source::Object>,
+    mut item1: i32,
+    mut item2: i32,
+    mut item3: i32,
+) {
+    player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), item1, 1i32);
+    player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), item2, 1i32);
+    player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), item3, 1i32);
+}
+
 /// `Player.QuickSpawnItem` (Player.cs:7174).
 #[inline]
 pub fn quick_spawn_item_i_entity_source_i32_i32<'a>(
@@ -39581,6 +42576,15 @@ pub fn quick_spawn_item_i_entity_source_item_get_item_settings<'a>(
 ) {
     item.new_and_shiny.set(true);
     player::get_or_drop_item(g, this, item.clone(), settings.clone());
+}
+
+/// `Player.QuickStackAllChests` (Player.cs:23366).
+#[inline]
+pub fn quick_stack_all_chests<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    if !player::has_locked_inventory(g, this) {
+        let mut smart_stack: bool = (g.player_settings.stack_to_chests_preferred_mode.get() == 1u8);
+        quick_stacking::quick_stack_to_nearby_inventories(g, this.clone(), smart_stack);
+    }
 }
 
 /// `Player.RecalculateLuck` (Player.cs:29391).
@@ -39890,6 +42894,36 @@ pub fn remove_all_grappling_hooks<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                 projectile::kill(g, &unsafe { g.main.projectile.r() }.at((i) as usize).get());
             }
             i += 1;
+        }
+    }
+}
+
+/// `Player.RemoveAnglerAccOptionsFromRewardPool` (Player.cs:57461).
+#[inline]
+pub fn remove_angler_acc_options_from_reward_pool<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut item_ids_of_accs_we_want: List<i32>,
+    mut item_to_test_against: Ref<item::Object>,
+) {
+    if !item::get_is_air(g, &item_to_test_against) {
+        match item_to_test_against.type_.get() {
+            3721i32 | 5064i32 => {
+                item_ids_of_accs_we_want.remove(&2373i32);
+                item_ids_of_accs_we_want.remove(&2375i32);
+                item_ids_of_accs_we_want.remove(&2374i32);
+            }
+            3036i32 | 3123i32 | 3124i32 | 5358i32 | 5359i32 | 5360i32 | 5361i32 => {
+                item_ids_of_accs_we_want.remove(&3120i32);
+                item_ids_of_accs_we_want.remove(&3037i32);
+                item_ids_of_accs_we_want.remove(&3096i32);
+            }
+            5140i32 | 5141i32 | 5142i32 | 5143i32 | 5144i32 | 5145i32 | 5146i32 => {
+                item_ids_of_accs_we_want.remove(&5139i32);
+            }
+            _ => {
+                item_ids_of_accs_we_want.remove(&item_to_test_against.type_.get());
+            }
         }
     }
 }
@@ -40879,7 +43913,7 @@ pub fn rotated_relative_point<'a>(
     mut add_gfx_off_y: bool,
     mut push_from_origin_hack: i32,
 ) -> Vector2 {
-    let mut num: f32 = (if reverse_rotation { (-this.full_rotation.get()) } else { this.full_rotation.get() });
+    let mut num: f32 = (if reverse_rotation { (0.0f32 - this.full_rotation.get()) } else { this.full_rotation.get() });
     if this.sleeping.get().is_sleeping {
         num = 0.0f32;
     }
@@ -40933,6 +43967,193 @@ pub fn save_temporary_item_slot_contents<'a>(g: &'a Gen, this: &Ref<player::Obje
     if bits_byte::get_item(g, &mut bits_byte, 3i32) {
         item::serialize(g, &g.main.reforge_item.get(), writer.clone(), false);
     }
+}
+
+/// `Player.SellItem` (Player.cs:35516).
+pub fn sell_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>, mut stack: i32) -> bool {
+    let mut calc_for_selling: i64 = Default::default();
+    let mut calc_for_buying: i64 = Default::default();
+    player::get_item_expected_price(g, this, item.clone(), &mut calc_for_selling, &mut calc_for_buying);
+    if (calc_for_selling <= 0i64) {
+        return false;
+    }
+    if (stack == (-1i32)) {
+        stack = item.stack.get();
+    }
+    let mut array: Arr<Ref<item::Object>> = Arr::<Ref<item::Object>>::new(58i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 58i32) {
+            array.at((i) as usize).set(unsafe { this.inventory.r() }.at((i) as usize).get().copy());
+            i += 1;
+        }
+    }
+    let mut num: i64 = (calc_for_selling / 5i64);
+    if (num < 1i64) {
+        num = 1i64;
+    }
+    let mut num2: i64 = num;
+    num = (num * (stack as i64));
+    let mut amount: i32 = item_shop_sellback_helper::get_amount(g, &g.main.shop_sellback_helper.get(), item.clone());
+    if (amount > 0i32) {
+        num = (num + (((-num2) + calc_for_buying) * (math::min_i32(amount, item.stack.get()) as i64)));
+    }
+    let mut flag: bool = false;
+    'l2: while ((num >= 1000000i64) && !flag) {
+        let mut num3: i32 = (-1i32);
+        {
+            let mut num4: i32 = 53i32;
+            while (num4 >= 0i32) {
+                if ((num3 == (-1i32))
+                    && ((unsafe { this.inventory.r() }.at((num4) as usize).get().type_.get() == 0i32)
+                        || (unsafe { this.inventory.r() }.at((num4) as usize).get().stack.get() == 0i32)))
+                {
+                    num3 = num4;
+                }
+                while (((unsafe { this.inventory.r() }.at((num4) as usize).get().type_.get() == 74i32)
+                    && (unsafe { this.inventory.r() }.at((num4) as usize).get().stack.get()
+                        < unsafe { this.inventory.r() }.at((num4) as usize).get().max_stack.get()))
+                    && (num >= 1000000i64))
+                {
+                    unsafe { this.inventory.r() }.at((num4) as usize).get().stack.set(unsafe { this.inventory.r() }.at((num4) as usize).get().stack.get() + 1);
+                    num = (num - 1000000i64);
+                    player::do_coins(g, this, num4);
+                    if ((unsafe { this.inventory.r() }.at((num4) as usize).get().stack.get() == 0i32) && (num3 == (-1i32))) {
+                        num3 = num4;
+                    }
+                }
+                num4 -= 1;
+            }
+        }
+        if (num >= 1000000i64) {
+            if (num3 == (-1i32)) {
+                flag = true;
+                continue 'l2;
+            }
+            crate::given::item_set_defaults(g, &unsafe { this.inventory.r() }.at((num3) as usize).get(), 74i32, Default::default());
+            num = (num - 1000000i64);
+        }
+    }
+    'l5: while ((num >= 10000i64) && !flag) {
+        let mut num5: i32 = (-1i32);
+        {
+            let mut num6: i32 = 53i32;
+            while (num6 >= 0i32) {
+                if ((num5 == (-1i32))
+                    && ((unsafe { this.inventory.r() }.at((num6) as usize).get().type_.get() == 0i32)
+                        || (unsafe { this.inventory.r() }.at((num6) as usize).get().stack.get() == 0i32)))
+                {
+                    num5 = num6;
+                }
+                while (((unsafe { this.inventory.r() }.at((num6) as usize).get().type_.get() == 73i32)
+                    && (unsafe { this.inventory.r() }.at((num6) as usize).get().stack.get()
+                        < unsafe { this.inventory.r() }.at((num6) as usize).get().max_stack.get()))
+                    && (num >= 10000i64))
+                {
+                    unsafe { this.inventory.r() }.at((num6) as usize).get().stack.set(unsafe { this.inventory.r() }.at((num6) as usize).get().stack.get() + 1);
+                    num = (num - 10000i64);
+                    player::do_coins(g, this, num6);
+                    if ((unsafe { this.inventory.r() }.at((num6) as usize).get().stack.get() == 0i32) && (num5 == (-1i32))) {
+                        num5 = num6;
+                    }
+                }
+                num6 -= 1;
+            }
+        }
+        if (num >= 10000i64) {
+            if (num5 == (-1i32)) {
+                flag = true;
+                continue 'l5;
+            }
+            crate::given::item_set_defaults(g, &unsafe { this.inventory.r() }.at((num5) as usize).get(), 73i32, Default::default());
+            num = (num - 10000i64);
+        }
+    }
+    'l8: while ((num >= 100i64) && !flag) {
+        let mut num7: i32 = (-1i32);
+        {
+            let mut num8: i32 = 53i32;
+            while (num8 >= 0i32) {
+                if ((num7 == (-1i32))
+                    && ((unsafe { this.inventory.r() }.at((num8) as usize).get().type_.get() == 0i32)
+                        || (unsafe { this.inventory.r() }.at((num8) as usize).get().stack.get() == 0i32)))
+                {
+                    num7 = num8;
+                }
+                while (((unsafe { this.inventory.r() }.at((num8) as usize).get().type_.get() == 72i32)
+                    && (unsafe { this.inventory.r() }.at((num8) as usize).get().stack.get()
+                        < unsafe { this.inventory.r() }.at((num8) as usize).get().max_stack.get()))
+                    && (num >= 100i64))
+                {
+                    unsafe { this.inventory.r() }.at((num8) as usize).get().stack.set(unsafe { this.inventory.r() }.at((num8) as usize).get().stack.get() + 1);
+                    num = (num - 100i64);
+                    player::do_coins(g, this, num8);
+                    if ((unsafe { this.inventory.r() }.at((num8) as usize).get().stack.get() == 0i32) && (num7 == (-1i32))) {
+                        num7 = num8;
+                    }
+                }
+                num8 -= 1;
+            }
+        }
+        if (num >= 100i64) {
+            if (num7 == (-1i32)) {
+                flag = true;
+                continue 'l8;
+            }
+            crate::given::item_set_defaults(g, &unsafe { this.inventory.r() }.at((num7) as usize).get(), 72i32, Default::default());
+            num = (num - 100i64);
+        }
+    }
+    'l11: while ((num >= 1i64) && !flag) {
+        let mut num9: i32 = (-1i32);
+        {
+            let mut num10: i32 = 53i32;
+            while (num10 >= 0i32) {
+                if ((num9 == (-1i32))
+                    && ((unsafe { this.inventory.r() }.at((num10) as usize).get().type_.get() == 0i32)
+                        || (unsafe { this.inventory.r() }.at((num10) as usize).get().stack.get() == 0i32)))
+                {
+                    num9 = num10;
+                }
+                while (((unsafe { this.inventory.r() }.at((num10) as usize).get().type_.get() == 71i32)
+                    && (unsafe { this.inventory.r() }.at((num10) as usize).get().stack.get()
+                        < unsafe { this.inventory.r() }.at((num10) as usize).get().max_stack.get()))
+                    && (num >= 1i64))
+                {
+                    unsafe { this.inventory.r() }
+                        .at((num10) as usize)
+                        .get()
+                        .stack
+                        .set(unsafe { this.inventory.r() }.at((num10) as usize).get().stack.get() + 1);
+                    num -= 1;
+                    player::do_coins(g, this, num10);
+                    if ((unsafe { this.inventory.r() }.at((num10) as usize).get().stack.get() == 0i32) && (num9 == (-1i32))) {
+                        num9 = num10;
+                    }
+                }
+                num10 -= 1;
+            }
+        }
+        if (num >= 1i64) {
+            if (num9 == (-1i32)) {
+                flag = true;
+                continue 'l11;
+            }
+            crate::given::item_set_defaults(g, &unsafe { this.inventory.r() }.at((num9) as usize).get(), 71i32, Default::default());
+            num -= 1;
+        }
+    }
+    if flag {
+        {
+            let mut j: i32 = 0i32;
+            while (j < 58i32) {
+                unsafe { this.inventory.r() }.at((j) as usize).set(array.at((j) as usize).get());
+                j += 1;
+            }
+        }
+        return false;
+    }
+    return true;
 }
 
 /// `Player.Serialize` (Player.cs:55538).
@@ -41363,7 +44584,7 @@ pub fn set_armor_effect_visuals<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
 #[inline]
 pub fn set_composite_arm_back<'a>(g: &'a Gen, this: &Ref<player::Object>, mut enabled: bool, mut stretch: i32, mut rotation: f32) {
     if (this.grav_dir.get() == (-1.0f32)) {
-        rotation = (-rotation);
+        rotation = (0.0f32 - rotation);
     }
     this.composite_back_arm.set(player_composite_arm_data::new(g, enabled, stretch, rotation));
 }
@@ -41372,7 +44593,7 @@ pub fn set_composite_arm_back<'a>(g: &'a Gen, this: &Ref<player::Object>, mut en
 #[inline]
 pub fn set_composite_arm_front<'a>(g: &'a Gen, this: &Ref<player::Object>, mut enabled: bool, mut stretch: i32, mut rotation: f32) {
     if (this.grav_dir.get() == (-1.0f32)) {
-        rotation = (-rotation);
+        rotation = (0.0f32 - rotation);
     }
     this.composite_front_arm.set(player_composite_arm_data::new(g, enabled, stretch, rotation));
 }
@@ -42287,6 +45508,12 @@ pub fn silently_shoot_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_ite
     player::item_check_shoot(g, this, this.who_am_i.get(), s_item.clone(), 0i32, false);
 }
 
+/// `Player.SkipRespawnTime` (Player.cs:39411).
+#[inline]
+pub fn skip_respawn_time<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    this.respawn_timer.set(1i32);
+}
+
 /// `Player.SlopeDownMovement` (Player.cs:23602).
 pub fn slope_down_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     this.sloping.set(false);
@@ -43081,7 +46308,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             186i32,
-            ((-this.velocity.get().x) * 0.5f32),
+            ((0.0f32 - this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             50i32,
             Default::default(),
@@ -43100,7 +46327,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             186i32,
-            ((-this.velocity.get().x) * 0.5f32),
+            ((0.0f32 - this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             50i32,
             Default::default(),
@@ -43123,7 +46350,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     (this.width.get() + 8i32),
                     this.height.get(),
                     253i32,
-                    ((-this.velocity.get().x) * 0.5f32),
+                    ((0.0f32 - this.velocity.get().x) * 0.5f32),
                     (this.velocity.get().y * 0.5f32),
                     100i32,
                     Default::default(),
@@ -43166,7 +46393,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             32i32,
-            ((-this.velocity.get().x) * 0.5f32),
+            ((0.0f32 - this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             0i32,
             Default::default(),
@@ -43256,7 +46483,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     (this.width.get() + 8i32),
                     4i32,
                     type_,
-                    ((-this.velocity.get().x) * 0.5f32),
+                    ((0.0f32 - this.velocity.get().x) * 0.5f32),
                     (this.velocity.get().y * 0.5f32),
                     alpha,
                     Default::default(),
@@ -43287,7 +46514,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             6i32,
-            ((-this.velocity.get().x) * 0.5f32),
+            ((0.0f32 - this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             50i32,
             Default::default(),
@@ -43320,7 +46547,7 @@ pub fn spawn_fast_run_particles<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             (this.width.get() + 8i32),
             4i32,
             16i32,
-            ((-this.velocity.get().x) * 0.5f32),
+            ((0.0f32 - this.velocity.get().x) * 0.5f32),
             (this.velocity.get().y * 0.5f32),
             50i32,
             Default::default(),
@@ -47211,10 +50438,7 @@ pub fn toggle_creative_menu<'a>(g: &'a Gen, this: &Ref<player::Object>) {
             return;
         }
         let mut flag: bool = !g.main.player_inventory.get();
-        {
-            let n1_: bool = flag;
-            crate::given::note(g, "UI.IngameUIWindows.CloseAll", &[n1_ as u8 as f64]);
-        };
+        ingame_ui_windows::close_all(g, flag);
         player::open_inventory(g, !flag);
         creative_ui::toggle_menu(g, &g.main.creative_menu.get());
     }
@@ -47312,6 +50536,38 @@ pub fn toggle_inv<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
     if grapple_and_interact_are_shared {
         player::gamepad_enable_grapple_cooldown(g, this);
+    }
+}
+
+/// `Player.ToggleLight` (Player.cs:17465).
+#[inline]
+pub fn toggle_light<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    {
+        let v_ = &this.hide_misc;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 1i32, !bits_byte::get_item(g, &mut { this.hide_misc.get() }, 1i32));
+        v_.set(t_);
+    };
+    if bits_byte::get_item(g, &mut { this.hide_misc.get() }, 1i32) {
+        player::clear_buff(g, this, unsafe { this.misc_equips.r() }.at((1i32) as usize).get().buff_type.get());
+        if (unsafe { this.misc_equips.r() }.at((1i32) as usize).get().buff_type.get() == 27i32) {
+            player::clear_buff(g, this, 102i32);
+            player::clear_buff(g, this, 101i32);
+        }
+    }
+}
+
+/// `Player.TogglePet` (Player.cs:17456).
+#[inline]
+pub fn toggle_pet<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    {
+        let v_ = &this.hide_misc;
+        let mut t_ = v_.get();
+        bits_byte::set_item(g, &mut t_, 0i32, !bits_byte::get_item(g, &mut { this.hide_misc.get() }, 0i32));
+        v_.set(t_);
+    };
+    if bits_byte::get_item(g, &mut { this.hide_misc.get() }, 0i32) {
+        player::clear_buff(g, this, unsafe { this.misc_equips.r() }.at((0i32) as usize).get().buff_type.get());
     }
 }
 
@@ -47625,7 +50881,7 @@ pub fn try_bouncing_blocks<'a>(g: &'a Gen, this: &Ref<player::Object>, mut falli
             vector.y = (vector.y * (-1.0f32));
         }
         vector.y = ((vector.y * 0.5f32) + (-0.5f32));
-        let mut num4: f32 = (-vector.y);
+        let mut num4: f32 = (0.0f32 - vector.y);
         if (num4 < 0.0f32) {
             num4 = 0.0f32;
         }
@@ -47921,6 +51177,148 @@ pub fn try_floating_in_fluid<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
+/// `Player.TryGettingDevArmor` (Player.cs:7909).
+pub fn try_getting_dev_armor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut source: Ref<i_entity_source::Object>) {
+    if (g.rand().next_i32((if g.main.tenth_anniversary_world.get() { 8i32 } else { 16i32 })) == 0i32) {
+        match g.rand().next_i32(21i32) {
+            0i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 666i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 667i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 668i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 665i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3287i32, 1i32);
+            }
+            1i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1554i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1555i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1556i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1586i32, 1i32);
+            }
+            2i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1554i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1587i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1588i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1586i32, 1i32);
+            }
+            3i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1557i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1558i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1559i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1585i32, 1i32);
+            }
+            4i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1560i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1561i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1562i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1584i32, 1i32);
+            }
+            5i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1563i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1564i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1565i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3582i32, 1i32);
+            }
+            6i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1566i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1567i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1568i32, 1i32);
+            }
+            7i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1580i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1581i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1582i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 1583i32, 1i32);
+            }
+            8i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3226i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3227i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3228i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3288i32, 1i32);
+            }
+            9i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3583i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3581i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3578i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3579i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3580i32, 1i32);
+            }
+            10i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3585i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3586i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3587i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3588i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3024i32, 4i32);
+            }
+            11i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3589i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3590i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3591i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3592i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3599i32, 4i32);
+            }
+            12i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3368i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3921i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3922i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3923i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3924i32, 1i32);
+            }
+            13i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3925i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3926i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3927i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3928i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 3929i32, 1i32);
+            }
+            14i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4732i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4733i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4734i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4730i32, 1i32);
+            }
+            15i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4747i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4748i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4749i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4746i32, 1i32);
+            }
+            16i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4751i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4752i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4753i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4750i32, 1i32);
+            }
+            17i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4755i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4756i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4757i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 4754i32, 1i32);
+            }
+            18i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 5583i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 5584i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 5585i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 5586i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 5587i32, 1i32);
+            }
+            19i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 5683i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 5684i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 5685i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 5686i32, 1i32);
+            }
+            20i32 => {
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 6137i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 6138i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 6139i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 6140i32, 1i32);
+                player::quick_spawn_item_i_entity_source_i32_i32(g, this, source.clone(), 6141i32, 1i32);
+            }
+            _ => {}
+        }
+    }
+}
+
 /// `Player.TryGettingItemTraderFromBlock` (Player.cs:42106).
 #[inline]
 pub fn try_getting_item_trader_from_block<'a>(g: &'a Gen, mut target_block: TileRef<'a>) -> Ref<item_trader::Object> {
@@ -48205,6 +51603,244 @@ pub fn try_portal_jumping<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     }
 }
 
+/// `Player.TryPurchasing` (Player.cs:35838).
+pub fn try_purchasing<'a>(
+    g: &'a Gen,
+    mut price: i64,
+    mut inv: List<Arr<Ref<item::Object>>>,
+    mut slot_coins: List<Point>,
+    mut slots_empty: List<Point>,
+    mut slot_empty_bank: List<Point>,
+    mut slot_empty_bank2: List<Point>,
+    mut slot_empty_bank3: List<Point>,
+    mut slot_empty_bank4: List<Point>,
+) -> bool {
+    let mut num: i64 = price;
+    let mut dictionary: Map<Point, Ref<item::Object>> = Map::<Point, Ref<item::Object>>::new();
+    let mut result: bool = false;
+    'l1: while (num > 0i64) {
+        let mut num2: i64 = 1000000i64;
+        {
+            let mut i: i32 = 0i32;
+            while (i < 4i32) {
+                if (num >= num2) {
+                    {
+                        let s3_ = slot_coins.clone();
+                        for i3_ in 0..s3_.count() {
+                            let mut slot_coin: Point = s3_.get(i3_);
+                            if (inv.get(slot_coin.x).at((slot_coin.y) as usize).get().type_.get() == (74i32 - i)) {
+                                let mut num3: i64 = (num / num2);
+                                dictionary.set(slot_coin, inv.get(slot_coin.x).at((slot_coin.y) as usize).get().copy());
+                                if (num3 < (inv.get(slot_coin.x).at((slot_coin.y) as usize).get().stack.get() as i64)) {
+                                    inv.get(slot_coin.x)
+                                        .at((slot_coin.y) as usize)
+                                        .get()
+                                        .stack
+                                        .set((inv.get(slot_coin.x).at((slot_coin.y) as usize).get().stack.get() - (num3 as i32)));
+                                } else {
+                                    crate::given::item_set_defaults(g, &inv.get(slot_coin.x).at((slot_coin.y) as usize).get(), 0i32, Default::default());
+                                    slots_empty.add(slot_coin);
+                                }
+                                num = (num
+                                    - (num2
+                                        * ((dictionary.get(&slot_coin).stack.get() - inv.get(slot_coin.x).at((slot_coin.y) as usize).get().stack.get())
+                                            as i64)));
+                            }
+                        }
+                    }
+                }
+                num2 = (num2 / 100i64);
+                i += 1;
+            }
+        }
+        if (num <= 0i64) {
+            continue 'l1;
+        }
+        if (slots_empty.count() > 0i32) {
+            {
+                let f4_: Fun<dyn for<'x> Fn(&'x Gen, Point, Point) -> i32> =
+                    Fun::Method("delegate_methods::compare_y_reverse", Rc::new(delegate_methods::compare_y_reverse));
+                slots_empty.sort(|a_, b_| f4_.f()(g, a_, b_));
+            };
+            let mut item: Point = Point::new((-1i32), (-1i32));
+            {
+                let mut j: i32 = 0i32;
+                'l5: while (j < inv.count()) {
+                    num2 = 10000i64;
+                    {
+                        let mut k: i32 = 0i32;
+                        'l6: while (k < 3i32) {
+                            if (num >= num2) {
+                                {
+                                    let s7_ = slot_coins.clone();
+                                    'l7: for i7_ in 0..s7_.count() {
+                                        let mut slot_coin2: Point = s7_.get(i7_);
+                                        if (((slot_coin2.x == j) && (inv.get(slot_coin2.x).at((slot_coin2.y) as usize).get().type_.get() == (74i32 - k)))
+                                            && (inv.get(slot_coin2.x).at((slot_coin2.y) as usize).get().stack.get() >= 1i32))
+                                        {
+                                            let mut list: List<Point> = slots_empty.clone();
+                                            if ((j == 1i32) && (slot_empty_bank.count() > 0i32)) {
+                                                list = slot_empty_bank.clone();
+                                            }
+                                            if ((j == 2i32) && (slot_empty_bank2.count() > 0i32)) {
+                                                list = slot_empty_bank2.clone();
+                                            }
+                                            if ((j == 3i32) && (slot_empty_bank3.count() > 0i32)) {
+                                                list = slot_empty_bank3.clone();
+                                            }
+                                            if ((j == 4i32) && (slot_empty_bank4.count() > 0i32)) {
+                                                list = slot_empty_bank4.clone();
+                                            }
+                                            if ({
+                                                let hv_ = inv.get(slot_coin2.x).at((slot_coin2.y) as usize).get();
+                                                let v_ = &hv_.stack;
+                                                let mut t_ = v_.get();
+                                                let o_ = t_;
+                                                t_ = o_ - 1;
+                                                v_.set(t_);
+                                                o_ - 1
+                                            } <= 0i32)
+                                            {
+                                                crate::given::item_set_defaults(
+                                                    g,
+                                                    &inv.get(slot_coin2.x).at((slot_coin2.y) as usize).get(),
+                                                    0i32,
+                                                    Default::default(),
+                                                );
+                                                list.add(slot_coin2);
+                                            }
+                                            dictionary.set(list.get(0i32), inv.get(list.get(0i32).x).at((list.get(0i32).y) as usize).get().copy());
+                                            crate::given::item_set_defaults(
+                                                g,
+                                                &inv.get(list.get(0i32).x).at((list.get(0i32).y) as usize).get(),
+                                                (73i32 - k),
+                                                Default::default(),
+                                            );
+                                            inv.get(list.get(0i32).x).at((list.get(0i32).y) as usize).get().stack.set(100i32);
+                                            item = list.get(0i32);
+                                            list.remove_at(0i32);
+                                            break 'l7;
+                                        }
+                                    }
+                                }
+                            }
+                            if ((item.x != (-1i32)) || (item.y != (-1i32))) {
+                                break 'l6;
+                            }
+                            num2 = (num2 / 100i64);
+                            k += 1;
+                        }
+                    }
+                    {
+                        let mut l: i32 = 0i32;
+                        while (l < 2i32) {
+                            'c8: {
+                                if ((item.x != (-1i32)) || (item.y != (-1i32))) {
+                                    break 'c8;
+                                }
+                                {
+                                    let s9_ = slot_coins.clone();
+                                    'l9: for i9_ in 0..s9_.count() {
+                                        let mut slot_coin3: Point = s9_.get(i9_);
+                                        if (((slot_coin3.x == j) && (inv.get(slot_coin3.x).at((slot_coin3.y) as usize).get().type_.get() == (73i32 + l)))
+                                            && (inv.get(slot_coin3.x).at((slot_coin3.y) as usize).get().stack.get() >= 1i32))
+                                        {
+                                            let mut list2: List<Point> = slots_empty.clone();
+                                            if ((j == 1i32) && (slot_empty_bank.count() > 0i32)) {
+                                                list2 = slot_empty_bank.clone();
+                                            }
+                                            if ((j == 2i32) && (slot_empty_bank2.count() > 0i32)) {
+                                                list2 = slot_empty_bank2.clone();
+                                            }
+                                            if ((j == 3i32) && (slot_empty_bank3.count() > 0i32)) {
+                                                list2 = slot_empty_bank3.clone();
+                                            }
+                                            if ((j == 4i32) && (slot_empty_bank4.count() > 0i32)) {
+                                                list2 = slot_empty_bank4.clone();
+                                            }
+                                            if ({
+                                                let hv_ = inv.get(slot_coin3.x).at((slot_coin3.y) as usize).get();
+                                                let v_ = &hv_.stack;
+                                                let mut t_ = v_.get();
+                                                let o_ = t_;
+                                                t_ = o_ - 1;
+                                                v_.set(t_);
+                                                o_ - 1
+                                            } <= 0i32)
+                                            {
+                                                crate::given::item_set_defaults(
+                                                    g,
+                                                    &inv.get(slot_coin3.x).at((slot_coin3.y) as usize).get(),
+                                                    0i32,
+                                                    Default::default(),
+                                                );
+                                                list2.add(slot_coin3);
+                                            }
+                                            dictionary.set(list2.get(0i32), inv.get(list2.get(0i32).x).at((list2.get(0i32).y) as usize).get().copy());
+                                            crate::given::item_set_defaults(
+                                                g,
+                                                &inv.get(list2.get(0i32).x).at((list2.get(0i32).y) as usize).get(),
+                                                (72i32 + l),
+                                                Default::default(),
+                                            );
+                                            inv.get(list2.get(0i32).x).at((list2.get(0i32).y) as usize).get().stack.set(100i32);
+                                            item = list2.get(0i32);
+                                            list2.remove_at(0i32);
+                                            break 'l9;
+                                        }
+                                    }
+                                }
+                            }
+                            l += 1;
+                        }
+                    }
+                    if ((item.x != (-1i32)) && (item.y != (-1i32))) {
+                        slot_coins.add(item);
+                        break 'l5;
+                    }
+                    j += 1;
+                }
+            }
+            {
+                let f10_: Fun<dyn for<'x> Fn(&'x Gen, Point, Point) -> i32> =
+                    Fun::Method("delegate_methods::compare_y_reverse", Rc::new(delegate_methods::compare_y_reverse));
+                slots_empty.sort(|a_, b_| f10_.f()(g, a_, b_));
+            };
+            {
+                let f11_: Fun<dyn for<'x> Fn(&'x Gen, Point, Point) -> i32> =
+                    Fun::Method("delegate_methods::compare_y_reverse", Rc::new(delegate_methods::compare_y_reverse));
+                slot_empty_bank.sort(|a_, b_| f11_.f()(g, a_, b_));
+            };
+            {
+                let f12_: Fun<dyn for<'x> Fn(&'x Gen, Point, Point) -> i32> =
+                    Fun::Method("delegate_methods::compare_y_reverse", Rc::new(delegate_methods::compare_y_reverse));
+                slot_empty_bank2.sort(|a_, b_| f12_.f()(g, a_, b_));
+            };
+            {
+                let f13_: Fun<dyn for<'x> Fn(&'x Gen, Point, Point) -> i32> =
+                    Fun::Method("delegate_methods::compare_y_reverse", Rc::new(delegate_methods::compare_y_reverse));
+                slot_empty_bank3.sort(|a_, b_| f13_.f()(g, a_, b_));
+            };
+            {
+                let f14_: Fun<dyn for<'x> Fn(&'x Gen, Point, Point) -> i32> =
+                    Fun::Method("delegate_methods::compare_y_reverse", Rc::new(delegate_methods::compare_y_reverse));
+                slot_empty_bank4.sort(|a_, b_| f14_.f()(g, a_, b_));
+            };
+            continue 'l1;
+        }
+        {
+            let s15_ = dictionary.clone().to_list();
+            for i15_ in 0..s15_.count() {
+                let mut item2: KeyValue<Point, Ref<item::Object>> = s15_.get(i15_);
+                inv.get(item2.key.clone().x).at((item2.key.clone().y) as usize).set(item2.value.clone().copy());
+            }
+        }
+        result = true;
+        break 'l1;
+    }
+    return result;
+}
+
 /// `Player.TryRecalculatingTorchLuck` (Player.cs:17845).
 pub fn try_recalculating_torch_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     if this.happy_fun_torch_time.get() {
@@ -48411,9 +52047,7 @@ pub fn try_switching_loadout<'a>(g: &'a Gen, this: &Ref<player::Object>, mut loa
         if (this.who_am_i.get() == g.main.my_player.get()) {
             player::client_clone_loadouts(g, this, g.main.client_player.get());
             g.main.mouse_left_release.set(false);
-            {
-                crate::given::note(g, "UI.ItemSlot.RecordLoadoutChange", &[]);
-            };
+            item_slot::record_loadout_change(g);
             crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
             crate::sync::send_data(
                 g,
@@ -49522,7 +53156,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         if flag7 {
             player_input::set_zoom_ui(g);
             let mut y: i32 = ((g.main.screen_height.get() / 2i32) + 60i32);
-            flag7 = Rectangle::new(((g.main.screen_width.get() / 2i32) - (32i32 / 2i32)), y, 32i32, 32i32)
+            flag7 = Rectangle::new(((g.main.screen_width.get() / 2i32) - (534i32 / 2i32)), y, 534i32, 198i32)
                 .contains_point(utils::to_point_vector2(g, main::get_mouse_screen(g)));
             player_input::set_zoom_world(g);
         }
@@ -50100,7 +53734,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     } else if this.shroomite_stealth.get() {
         let mut num24: f32 = 0.1f32;
         num24 = (this.max_run_speed.get() - 0.1f32);
-        if (((((this.velocity.get().x > (-num24)) && (this.velocity.get().x < num24)) && (this.velocity.get().y > (-num24)))
+        if (((((this.velocity.get().x > (0.0f32 - num24)) && (this.velocity.get().x < num24)) && (this.velocity.get().y > (0.0f32 - num24)))
             && (this.velocity.get().y < num24))
             && !mount::get_active2(g, &this.mount.get()))
         {
@@ -50631,7 +54265,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
             this.jump.set(g.player.jump_height.get());
             {
                 let v_ = &this.velocity;
-                let w_ = (-g.player.jump_speed.get());
+                let w_ = (0.0f32 - g.player.jump_speed.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -50994,10 +54628,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().x < (-this.max_run_speed.get())) {
+            if (this.velocity.get().x < (0.0f32 - this.max_run_speed.get())) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = (-this.max_run_speed.get());
+                    let w_ = (0.0f32 - this.max_run_speed.get());
                     let mut t_ = v_.get();
                     t_.x = w_;
                     v_.set(t_);
@@ -51160,7 +54794,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         {
             {
                 let v_ = &this.velocity;
-                let w_ = (-((mount::get_acceleration(g, &this.mount.get()) + this.gravity.get()) + 0.001f32));
+                let w_ = (0.0f32 - ((mount::get_acceleration(g, &this.mount.get()) + this.gravity.get()) + 0.001f32));
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -51189,7 +54823,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
         if ((this.wings_logic.get() > 0i32) || mount::get_active2(g, &this.mount.get())) {
             this.sand_storm.set(false);
         }
-        if ((((this.grav_dir.get() == 1.0f32) && (this.velocity.get().y > (-g.player.jump_speed.get())))
+        if ((((this.grav_dir.get() == 1.0f32) && (this.velocity.get().y > (0.0f32 - g.player.jump_speed.get())))
             || ((this.grav_dir.get() == (-1.0f32)) && (this.velocity.get().y < g.player.jump_speed.get())))
             && (this.velocity.get().y != 0.0f32))
         {
@@ -51362,7 +54996,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                             t_.y = n_;
                             v_.set(t_);
                         }
-                    } else if ((this.velocity.get().y as f64) > (((-g.player.jump_speed.get()) as f64) * 0.5f64)) {
+                    } else if ((this.velocity.get().y as f64) > (((0.0f32 - g.player.jump_speed.get()) as f64) * 0.5f64)) {
                         {
                             let v_ = &this.velocity;
                             let n_ = (v_.get().y - 0.1f32);
@@ -51371,10 +55005,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                             v_.set(t_);
                         }
                     }
-                    if (this.velocity.get().y < ((-g.player.jump_speed.get()) * 1.5f32)) {
+                    if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * 1.5f32)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((-g.player.jump_speed.get()) * 1.5f32);
+                            let w_ = ((0.0f32 - g.player.jump_speed.get()) * 1.5f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -51452,7 +55086,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                                     t_.y = n_;
                                     v_.set(t_);
                                 }
-                            } else if (this.velocity.get().y > ((-num45) * 1.5f32)) {
+                            } else if (this.velocity.get().y > ((0.0f32 - num45) * 1.5f32)) {
                                 {
                                     let v_ = &this.velocity;
                                     let n_ = (v_.get().y - num44);
@@ -51461,10 +55095,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                                     v_.set(t_);
                                 }
                             }
-                            if (this.velocity.get().y < ((-num45) * 1.5f32)) {
+                            if (this.velocity.get().y < ((0.0f32 - num45) * 1.5f32)) {
                                 {
                                     let v_ = &this.velocity;
-                                    let w_ = ((-num45) * 1.5f32);
+                                    let w_ = ((0.0f32 - num45) * 1.5f32);
                                     let mut t_ = v_.get();
                                     t_.y = w_;
                                     v_.set(t_);
@@ -51489,10 +55123,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                                     v_.set(t_);
                                 }
                             }
-                        } else if ((this.velocity.get().y < ((-this.max_fall_speed.get()) / 3.0f32)) && !player::get_trying_to_hover_up(g, this)) {
+                        } else if ((this.velocity.get().y < ((0.0f32 - this.max_fall_speed.get()) / 3.0f32)) && !player::get_trying_to_hover_up(g, this)) {
                             {
                                 let v_ = &this.velocity;
-                                let w_ = ((-this.max_fall_speed.get()) / 3.0f32);
+                                let w_ = ((0.0f32 - this.max_fall_speed.get()) / 3.0f32);
                                 let mut t_ = v_.get();
                                 t_.y = w_;
                                 v_.set(t_);
@@ -51995,10 +55629,10 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                                 v_.set(t_);
                             }
                         }
-                    } else if ((this.velocity.get().y < ((-this.max_fall_speed.get()) / 3.0f32)) && !player::get_trying_to_hover_up(g, this)) {
+                    } else if ((this.velocity.get().y < ((0.0f32 - this.max_fall_speed.get()) / 3.0f32)) && !player::get_trying_to_hover_up(g, this)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((-this.max_fall_speed.get()) / 3.0f32);
+                            let w_ = ((0.0f32 - this.max_fall_speed.get()) / 3.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -52047,31 +55681,32 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                         }
                     }
                 } else {
-                    if (this.velocity.get().y < (-this.max_fall_speed.get())) {
+                    if (this.velocity.get().y < (0.0f32 - this.max_fall_speed.get())) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = (-this.max_fall_speed.get());
+                            let w_ = (0.0f32 - this.max_fall_speed.get());
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
                         }
                     }
-                    if ((this.slow_fall.get() && (this.velocity.get().y < ((-this.max_fall_speed.get()) / 3.0f32)))
+                    if ((this.slow_fall.get() && (this.velocity.get().y < ((0.0f32 - this.max_fall_speed.get()) / 3.0f32)))
                         && !player::get_trying_to_hover_down(g, this))
                     {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((-this.max_fall_speed.get()) / 3.0f32);
+                            let w_ = ((0.0f32 - this.max_fall_speed.get()) / 3.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
                         }
                     }
-                    if ((this.slow_fall.get() && (this.velocity.get().y < ((-this.max_fall_speed.get()) / 5.0f32))) && player::get_trying_to_hover_up(g, this))
+                    if ((this.slow_fall.get() && (this.velocity.get().y < ((0.0f32 - this.max_fall_speed.get()) / 5.0f32)))
+                        && player::get_trying_to_hover_up(g, this))
                     {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((-this.max_fall_speed.get()) / 10.0f32);
+                            let w_ = ((0.0f32 - this.max_fall_speed.get()) / 10.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -53193,7 +56828,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     if (this.velocity.get().y > this.gravity.get()) {
         falling = true;
     }
-    if (this.velocity.get().y < (-this.gravity.get())) {
+    if (this.velocity.get().y < (0.0f32 - this.gravity.get())) {
         falling = true;
     }
     let mut vector4: Vector2 = this.velocity.get();
@@ -53867,8 +57502,8 @@ pub fn update_armor_sets_always_beetle<'a>(g: &'a Gen, this: &Ref<player::Object
             let mut num: f32 = (math::sqrt((((x * x) + (y * y)) as f64)) as f32);
             if (num > 100.0f32) {
                 num = (20.0f32 / num);
-                x = (x * (-num));
-                y = (y * (-num));
+                x = (x * (0.0f32 - num));
+                y = (y * (0.0f32 - num));
                 let mut num2: i32 = 10i32;
                 {
                     let v_ = &unsafe { this.beetle_vel.r() }.at((j) as usize);
@@ -53886,8 +57521,8 @@ pub fn update_armor_sets_always_beetle<'a>(g: &'a Gen, this: &Ref<player::Object
                 }
             } else if (num > 30.0f32) {
                 num = (10.0f32 / num);
-                x = (x * (-num));
-                y = (y * (-num));
+                x = (x * (0.0f32 - num));
+                y = (y * (0.0f32 - num));
                 let mut num3: i32 = 20i32;
                 {
                     let v_ = &unsafe { this.beetle_vel.r() }.at((j) as usize);
@@ -58439,8 +62074,11 @@ pub fn update_npc_collision<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     {
                         num2 = 1i32;
                     }
-                    let mut num3: i32 =
-                        main::damage_var(g, ((unsafe { g.main.npc.r() }.at((i) as usize).get().damage.get() as f32) * damage_multiplier), (-this.luck.get()));
+                    let mut num3: i32 = main::damage_var(
+                        g,
+                        ((unsafe { g.main.npc.r() }.at((i) as usize).get().damage.get() as f32) * damage_multiplier),
+                        (0.0f32 - this.luck.get()),
+                    );
                     let mut effect: item_id_banner_effect::Struct = Default::default();
                     if player::get_banner_buff_effect_npc_ref_banner_effect(g, this, unsafe { g.main.npc.r() }.at((i) as usize).get(), &mut effect) {
                         num3 = i32_f64(
@@ -58629,7 +62267,7 @@ pub fn update_petting_animal<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         player::stop_petting_animal(g, this);
         return;
     }
-    let mut num: i32 = math::sign_f32((-this.petting.get().offset_from_pet.x));
+    let mut num: i32 = math::sign_f32((0.0f32 - this.petting.get().offset_from_pet.x));
     if this.petting.get().mount {
         num = this.direction.get();
     }
@@ -59924,7 +63562,7 @@ pub fn wall_climb_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         } else if (this.grav_dir.get() == (-1.0f32)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (((-num3) + 1e-05f32) * this.grav_dir.get());
+                let w_ = (((0.0f32 - num3) + 1e-05f32) * this.grav_dir.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -59932,7 +63570,7 @@ pub fn wall_climb_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         } else {
             {
                 let v_ = &this.velocity;
-                let w_ = (((-num3) + 1e-05f32) * this.grav_dir.get());
+                let w_ = (((0.0f32 - num3) + 1e-05f32) * this.grav_dir.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -60135,7 +63773,7 @@ pub fn wallslide_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         } else if (this.grav_dir.get() == (-1.0f32)) {
             {
                 let v_ = &this.velocity;
-                let w_ = (((-num3) + 1e-05f32) * this.grav_dir.get());
+                let w_ = (((0.0f32 - num3) + 1e-05f32) * this.grav_dir.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -60143,7 +63781,7 @@ pub fn wallslide_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         } else {
             {
                 let v_ = &this.velocity;
-                let w_ = (((-num3) + 1e-05f32) * this.grav_dir.get());
+                let w_ = (((0.0f32 - num3) + 1e-05f32) * this.grav_dir.get());
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
@@ -61861,7 +65499,7 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     t_.y -= 1.0;
                     v_.set(t_);
                 }
-            } else if (this.velocity.get().y > (-g.player.jump_speed.get())) {
+            } else if (this.velocity.get().y > (0.0f32 - g.player.jump_speed.get())) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().y - 0.2f32);
@@ -61870,10 +65508,10 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().y < ((-g.player.jump_speed.get()) * 3.0f32)) {
+            if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * 3.0f32)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * 3.0f32);
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * 3.0f32);
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);
@@ -61960,7 +65598,7 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             t_.y -= 1.0;
                             v_.set(t_);
                         }
-                    } else if (this.velocity.get().y > (-g.player.jump_speed.get())) {
+                    } else if (this.velocity.get().y > (0.0f32 - g.player.jump_speed.get())) {
                         {
                             let v_ = &this.velocity;
                             let n_ = (v_.get().y - 0.2f32);
@@ -61969,10 +65607,10 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             v_.set(t_);
                         }
                     }
-                    if (this.velocity.get().y < ((-g.player.jump_speed.get()) * 3.0f32)) {
+                    if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * 3.0f32)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((-g.player.jump_speed.get()) * 3.0f32);
+                            let w_ = ((0.0f32 - g.player.jump_speed.get()) * 3.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -62037,7 +65675,7 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             t_.y -= 1.0;
                             v_.set(t_);
                         }
-                    } else if (this.velocity.get().y > (-g.player.jump_speed.get())) {
+                    } else if (this.velocity.get().y > (0.0f32 - g.player.jump_speed.get())) {
                         {
                             let v_ = &this.velocity;
                             let n_ = (v_.get().y - 0.2f32);
@@ -62046,10 +65684,10 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                             v_.set(t_);
                         }
                     }
-                    if (this.velocity.get().y < ((-g.player.jump_speed.get()) * 3.0f32)) {
+                    if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * 3.0f32)) {
                         {
                             let v_ = &this.velocity;
-                            let w_ = ((-g.player.jump_speed.get()) * 3.0f32);
+                            let w_ = ((0.0f32 - g.player.jump_speed.get()) * 3.0f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
                             v_.set(t_);
@@ -62123,7 +65761,7 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     t_.y = n_;
                     v_.set(t_);
                 }
-            } else if (this.velocity.get().y > ((-g.player.jump_speed.get()) * num4)) {
+            } else if (this.velocity.get().y > ((0.0f32 - g.player.jump_speed.get()) * num4)) {
                 {
                     let v_ = &this.velocity;
                     let n_ = (v_.get().y - num5);
@@ -62132,10 +65770,10 @@ pub fn wing_movement<'a>(g: &'a Gen, this: &Ref<player::Object>) {
                     v_.set(t_);
                 }
             }
-            if (this.velocity.get().y < ((-g.player.jump_speed.get()) * num3)) {
+            if (this.velocity.get().y < ((0.0f32 - g.player.jump_speed.get()) * num3)) {
                 {
                     let v_ = &this.velocity;
-                    let w_ = ((-g.player.jump_speed.get()) * num3);
+                    let w_ = ((0.0f32 - g.player.jump_speed.get()) * num3);
                     let mut t_ = v_.get();
                     t_.y = w_;
                     v_.set(t_);

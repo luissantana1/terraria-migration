@@ -16,6 +16,72 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.QuickStacking+MatchingItemTypeDestinationList.Add` (QuickStacking.cs:141).
+#[inline]
+pub fn add<'a>(
+    g: &'a Gen,
+    this: &Ref<quick_stacking_matching_item_type_destination_list::Object>,
+    mut type_: i32,
+    mut value: Ref<quick_stacking_destination_helper::Object>,
+) {
+    let mut num: i32 = quick_stacking_matching_item_type_destination_list::tail(g, this, type_);
+    if (num == 0i32) {
+        this.first_entry_for_type.get().at((type_) as usize).set(quick_stacking_matching_item_type_destination_list::add_entry(g, this, value.clone()));
+    } else if !unsafe { this.entries.r() }.at((num) as usize).get().value.same(&value.clone()) {
+        {
+            let v_ = &unsafe { this.entries.r() }.at((num) as usize);
+            let w_ = quick_stacking_matching_item_type_destination_list::add_entry(g, this, value.clone());
+            let mut t_ = v_.get();
+            t_.next = w_;
+            v_.set(t_);
+        }
+    }
+}
+
+/// `GameContent.QuickStacking+MatchingItemTypeDestinationList.AddEntry` (QuickStacking.cs:154).
+#[inline]
+pub fn add_entry<'a>(
+    g: &'a Gen,
+    this: &Ref<quick_stacking_matching_item_type_destination_list::Object>,
+    mut value: Ref<quick_stacking_destination_helper::Object>,
+) -> i32 {
+    if (this.num_entries.get() == unsafe { this.entries.r() }.len()) {
+        {
+            let z_ = this.entries.get().resized((unsafe { this.entries.r() }.len() * 2i32));
+            this.entries.set(z_);
+        };
+    }
+    let mut result: i32 = this.num_entries.get();
+    crate::given::add_to_listy_array(&this.entries, &this.num_entries, {
+        let mut o_ = quick_stacking_matching_item_type_destination_list_linked_entry::Struct::default();
+        o_.value = value.clone();
+        o_
+    });
+    return result;
+}
+
+/// `GameContent.QuickStacking+MatchingItemTypeDestinationList.Lookup` (QuickStacking.cs:168).
+#[inline]
+pub fn lookup<'a>(
+    g: &'a Gen,
+    this: &Ref<quick_stacking_matching_item_type_destination_list::Object>,
+    mut type_: i32,
+    value: &mut Ref<quick_stacking_destination_helper::Object>,
+) -> bool {
+    (*value) = Default::default();
+    let mut num: i32 = unsafe { this.first_entry_for_type.r() }.at((type_) as usize).get();
+    while (num > 0i32) {
+        let mut linked_entry: quick_stacking_matching_item_type_destination_list_linked_entry::Struct = unsafe { this.entries.r() }.at((num) as usize).get();
+        (*value) = linked_entry.value.clone();
+        if quick_stacking_destination_helper::get_has_free_slots(g, &(*value)) {
+            return true;
+        }
+        num = linked_entry.next;
+        unsafe { this.first_entry_for_type.r() }.at((type_) as usize).set(num);
+    }
+    return false;
+}
+
 /// `GameContent.QuickStacking+MatchingItemTypeDestinationList..ctor` (QuickStacking.cs:115).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<quick_stacking_matching_item_type_destination_list::Object> {
@@ -38,4 +104,17 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<quick_stacking_matching_item_type_destin
     this.first_entry_for_type.get().clear_range(0i32, unsafe { this.first_entry_for_type.r() }.len());
     this.entries.get().clear_range(0i32, unsafe { this.entries.r() }.len());
     this.num_entries.set(1i32);
+}
+
+/// `GameContent.QuickStacking+MatchingItemTypeDestinationList.Tail` (QuickStacking.cs:127).
+#[inline]
+pub fn tail<'a>(g: &'a Gen, this: &Ref<quick_stacking_matching_item_type_destination_list::Object>, mut type_: i32) -> i32 {
+    let mut num: i32 = unsafe { this.first_entry_for_type.r() }.at((type_) as usize).get();
+    if (num == 0i32) {
+        return 0i32;
+    }
+    while (unsafe { this.entries.r() }.at((num) as usize).get().next != 0i32) {
+        num = unsafe { this.entries.r() }.at((num) as usize).get().next;
+    }
+    return num;
 }

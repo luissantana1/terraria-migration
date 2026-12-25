@@ -3887,7 +3887,6 @@ pub fn create_trackable_string_i32_sound_type_i32<'a>(
         g.sound_id.trackable_legacy_sound_path_list.set(List::<Str>::new());
     }
     let mut count: i32 = unsafe { g.sound_id.trackable_legacy_sound_path_list.r() }.count();
-    ();
     if (variations == 1i32) {
         g.sound_id.trackable_legacy_sound_path_list.get().add(name.clone());
     } else {

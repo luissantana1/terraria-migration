@@ -19,7 +19,6 @@ pub fn new<'a>(g: &'a Gen, mut keys: Arr<game_difficulty_data_linear_curve_key::
         let mut i: i32 = 1i32;
         while (i < keys.len()) {
             let mut input: f32 = keys.at((i) as usize).get().input;
-            ();
             num = input;
             i += 1;
         }

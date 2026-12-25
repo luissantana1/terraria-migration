@@ -51,6 +51,50 @@ impl Statics {
     }
 }
 
+/// `Chest.AddItemToShop` (Chest.cs:664).
+pub fn add_item_to_shop<'a>(g: &'a Gen, this: &Ref<chest::Object>, mut new_item: Ref<item::Object>) {
+    let mut num: i32 = item_shop_sellback_helper::remove(g, &g.main.shop_sellback_helper.get(), new_item.clone());
+    if (num >= new_item.stack.get()) {
+        return;
+    }
+    let mut num2: i32 = (new_item.stack.get() - num);
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 39i32) {
+            if (num2 <= 0i32) {
+                break 'l1;
+            }
+            if ((!unsafe { this.item.r() }.at((i) as usize).get().is_null() && unsafe { this.item.r() }.at((i) as usize).get().buy_once.get())
+                && item::can_stack(g, unsafe { this.item.r() }.at((i) as usize).get(), new_item.clone()))
+            {
+                let mut num3: i32 = math::min_i32(
+                    num2,
+                    (unsafe { this.item.r() }.at((i) as usize).get().max_stack.get() - unsafe { this.item.r() }.at((i) as usize).get().stack.get()),
+                );
+                unsafe { this.item.r() }.at((i) as usize).get().stack.set((unsafe { this.item.r() }.at((i) as usize).get().stack.get() + num3));
+                num2 = (num2 - num3);
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        'l2: while (j < 39i32) {
+            if (num2 <= 0i32) {
+                break 'l2;
+            }
+            if (unsafe { this.item.r() }.at((j) as usize).get().is_null() || item::get_is_air(g, &unsafe { this.item.r() }.at((j) as usize).get())) {
+                this.item.get().at((j) as usize).set(new_item.copy());
+                unsafe { this.item.r() }.at((j) as usize).get().favorited.set(false);
+                unsafe { this.item.r() }.at((j) as usize).get().buy_once.set(true);
+                unsafe { this.item.r() }.at((j) as usize).get().stack.set(num2);
+                break 'l2;
+            }
+            j += 1;
+        }
+    }
+}
+
 /// `Chest.AfterPlacement_Hook` (Chest.cs:553).
 #[inline]
 pub fn after_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
@@ -312,10 +356,37 @@ pub fn initialize<'a>(g: &'a Gen) {
     }
 }
 
+/// `Chest.IsEmpty` (Chest.cs:160).
+#[inline]
+pub fn is_empty<'a>(g: &'a Gen, this: &Ref<chest::Object>) -> bool {
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.max_items.get()) {
+            if !item::get_is_air(g, &unsafe { this.item.r() }.at((i) as usize).get()) {
+                return false;
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
 /// `Chest.IsLocked` (Chest.cs:290).
 #[inline]
 pub fn is_locked_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     return chest::is_locked_tile(g, g.grid.at(x, y));
+}
+
+/// `Chest.IsLockedOrInUse` (Chest.cs:172).
+#[inline]
+pub fn is_locked_or_in_use<'a>(g: &'a Gen, this: &Ref<chest::Object>) -> bool {
+    if !this.bank_chest.get() {
+        if !chest::is_player_in_chest(g, this.index.get()) {
+            return chest::is_locked_i32_i32(g, this.x.get(), this.y.get());
+        }
+        return true;
+    }
+    return false;
 }
 
 /// `Chest.IsLocked` (Chest.cs:295).
@@ -336,6 +407,21 @@ pub fn is_locked_tile<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
     }
     if ((t.type_.get() as i32) == 467i32) {
         return (((t.frame_x.get() as i32) / 36i32) == 13i32);
+    }
+    return false;
+}
+
+/// `Chest.IsPlayerInChest` (Chest.cs:265).
+#[inline]
+pub fn is_player_in_chest<'a>(g: &'a Gen, mut i: i32) -> bool {
+    {
+        let mut j: i32 = 0i32;
+        while (j < 255i32) {
+            if (unsafe { g.main.player.r() }.at((j) as usize).get().chest.get() == i) {
+                return true;
+            }
+            j += 1;
+        }
     }
     return false;
 }
@@ -6771,4 +6857,25 @@ pub fn visualize_chest_transfer<'a>(
         },
         None,
     );
+}
+
+/// `Chest.VisualizeChestTransfer_CoinsBatch` (Chest.cs:323).
+#[inline]
+pub fn visualize_chest_transfer_coins_batch<'a>(
+    g: &'a Gen,
+    mut position: Vector2,
+    mut chest_position: Vector2,
+    mut coins_moved: i64,
+    mut settings: chest_item_transfer_visualization_settings::Struct,
+) {
+    let mut array: Arr<i32> = utils::coins_split(g, coins_moved);
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            if (array.at((i) as usize).get() >= 1i32) {
+                chest::visualize_chest_transfer(g, position, chest_position, (71i32 + i), settings);
+            }
+            i += 1;
+        }
+    }
 }

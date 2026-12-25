@@ -44557,17 +44557,18 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                             if g.grid.at(i, (j + 1i32)).is_null() {
                                 g.grid.at(i, (j + 1i32)).set_data(g.loose.add().data());
                             }
-                            let mut type_: i32 = (g.grid.at(i, (j + 1i32)).type_.get() as i32);
+                            let mut type_v2: i32 = (g.grid.at(i, (j + 1i32)).type_.get() as i32);
                             if (tile::active(g, g.grid.at(i, (j + 1i32)))
-                                && (((((((((((((type_ == 2i32) || (type_ == 109i32)) || (type_ == 147i32)) || (type_ == 60i32)) || (type_ == 23i32))
-                                    || (type_ == 199i32))
-                                    || (type_ == 661i32))
-                                    || (type_ == 662i32))
-                                    || (type_ == 53i32))
-                                    || (type_ == 234i32))
-                                    || (type_ == 116i32))
-                                    || (type_ == 112i32))
-                                    || (type_ == 633i32)))
+                                && (((((((((((((type_v2 == 2i32) || (type_v2 == 109i32)) || (type_v2 == 147i32)) || (type_v2 == 60i32))
+                                    || (type_v2 == 23i32))
+                                    || (type_v2 == 199i32))
+                                    || (type_v2 == 661i32))
+                                    || (type_v2 == 662i32))
+                                    || (type_v2 == 53i32))
+                                    || (type_v2 == 234i32))
+                                    || (type_v2 == 116i32))
+                                    || (type_v2 == 112i32))
+                                    || (type_v2 == 633i32)))
                             {
                                 world_gen::place1x2(g, i, j, (num as u16), style);
                                 world_gen::square_tile_frame(g, i, j, true);

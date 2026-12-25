@@ -7,7 +7,7 @@ pub fn roll_bad_luck<'a>(g: &'a Gen, mut luck: f32, mut range: i32) -> i32 {
     if ((luck > 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < luck)) {
         return g.rand().next_i32(g.rand().next_i32_i32(range, (range * 2i32)));
     }
-    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (-luck))) {
+    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (0.0f32 - luck))) {
         return g.rand().next_i32(g.rand().next_i32_i32((range / 2i32), range));
     }
     return g.rand().next_i32(range);
@@ -19,7 +19,7 @@ pub fn roll_bad_luck_extreme<'a>(g: &'a Gen, mut luck: f32, mut range: i32) -> i
     if ((luck > 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < luck)) {
         return g.rand().next_i32((range * 10i32));
     }
-    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (-luck))) {
+    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (0.0f32 - luck))) {
         return g.rand().next_i32((range / 10i32));
     }
     return g.rand().next_i32(range);
@@ -31,7 +31,7 @@ pub fn roll_luck<'a>(g: &'a Gen, mut luck: f32, mut range: i32) -> i32 {
     if ((luck > 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < luck)) {
         return g.rand().next_i32(g.rand().next_i32_i32((range / 2i32), range));
     }
-    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (-luck))) {
+    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (0.0f32 - luck))) {
         return g.rand().next_i32(g.rand().next_i32_i32(range, (range * 2i32)));
     }
     return g.rand().next_i32(range);
@@ -40,7 +40,7 @@ pub fn roll_luck<'a>(g: &'a Gen, mut luck: f32, mut range: i32) -> i32 {
 /// `GameContent.Luck.RollOnlyBadLuck` (Luck.cs:31).
 #[inline]
 pub fn roll_only_bad_luck<'a>(g: &'a Gen, mut luck: f32, mut range: i32) -> i32 {
-    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (-luck))) {
+    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (0.0f32 - luck))) {
         return g.rand().next_i32(g.rand().next_i32_i32((range / 2i32), range));
     }
     return g.rand().next_i32(range);
@@ -49,7 +49,7 @@ pub fn roll_only_bad_luck<'a>(g: &'a Gen, mut luck: f32, mut range: i32) -> i32 
 /// `GameContent.Luck.RollOnlyBadLuckExtreme` (Luck.cs:53).
 #[inline]
 pub fn roll_only_bad_luck_extreme<'a>(g: &'a Gen, mut luck: f32, mut range: i32) -> i32 {
-    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (-luck))) {
+    if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (0.0f32 - luck))) {
         return g.rand().next_i32((range / 10i32));
     }
     return (-1i32);

@@ -301,6 +301,12 @@ pub fn on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
 #[inline]
 pub fn on_world_loaded<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
 
+/// `DataStructures.TileEntity.PerformShiftClickAction` (TileEntity.cs:245).
+#[inline]
+pub fn perform_shift_click_action<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr<Ref<item::Object>>, mut context: i32, mut slot: i32) -> bool {
+    return false;
+}
+
 /// `DataStructures.TileEntity.PerformUpdates` (TileEntity.cs:52).
 #[inline]
 pub fn perform_updates<'a>(g: &'a Gen) {
@@ -371,15 +377,13 @@ pub fn remove<'a>(g: &'a Gen, mut entity: Ref<tile_entity::Object>, mut ignore_p
 }
 
 /// `DataStructures.TileEntity.SetInteractionAnchor` (TileEntity.cs:289).
+#[inline]
 pub fn set_interaction_anchor<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut x: i32, mut y: i32, mut id: i32) {
     player.chest.set((-1i32));
     player::set_talk_npc(g, &player, (-1i32));
     if (player.who_am_i.get() == g.main.my_player.get()) {
         let mut flag: bool = (player.tile_entity_anchor.get().interact_entity_id == (-1i32));
-        {
-            let n1_: bool = true;
-            crate::given::note(g, "UI.IngameUIWindows.CloseAll", &[n1_ as u8 as f64]);
-        };
+        ingame_ui_windows::close_all(g, true);
         g.main.player_inventory.set(true);
         g.main.pips_use_grid.set(false);
         if g.player_input.grapple_and_interact_are_shared.get() {
@@ -533,6 +537,24 @@ pub fn v_on_world_loaded<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
         tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::on_world_loaded(g, this),
         tile_entity::KIND_TE_LOGIC_SENSOR => tile_entity::on_world_loaded(g, this),
         _ => cut("TileEntity.OnWorldLoaded of a class the generator does not make"),
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.PerformShiftClickAction`.
+pub fn v_perform_shift_click_action<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, inv: Arr<Ref<item::Object>>, context: i32, slot: i32) -> bool {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_TRAINING_DUMMY => tile_entity::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_KITE_ANCHOR => tile_entity::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => tile_entity::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_DISPLAY_DOLL => te_display_doll::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_HAT_RACK => te_hat_rack::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::perform_shift_click_action(g, this, inv, context, slot),
+        tile_entity::KIND_TE_LOGIC_SENSOR => tile_entity::perform_shift_click_action(g, this, inv, context, slot),
+        _ => cut("TileEntity.PerformShiftClickAction of a class the generator does not make"),
     }
 }
 

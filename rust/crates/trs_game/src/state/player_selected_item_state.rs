@@ -93,14 +93,9 @@ pub fn on_selection_changed<'a>(g: &'a Gen, this: &mut player_selected_item_stat
 /// `Player+SelectedItemState.OverrideSelection` (Player.cs:447).
 #[inline]
 pub fn override_selection<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct, mut item: i32) {
-    {
-        let n1_: bool = this.player.same(&main::get_local_player(g));
-        crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64]);
-    };
     if !player_selected_item_state::get_can_change_selected_item_immediately(g, this) {
         return;
     }
-    ();
     if (item != this.selected) {
         if (this.overridden == (-1i32)) {
             this.overridden = this.selected;

@@ -9,3 +9,11 @@ pub fn on_creation<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
         .set(crate::given::join(&[&this.creative_powers_a_shared_button_power_power_name_key.get(), &Str::new("_Description")]));
     this.creative_powers_a_shared_button_power_icon_location.set(g.creative_powers_helper_creative_power_icon_locations.time_dusk.get());
 }
+
+/// `GameContent.Creative.CreativePowers+StartNightImmediately.UsePower` (CreativePowers.cs:799).
+#[inline]
+pub fn use_power<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
+    {
+        main::skip_to_time(g, 0i32, false);
+    }
+}

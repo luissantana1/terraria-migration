@@ -75,8 +75,6 @@ pub fn op_implicit_to_i32_projectile_key<'a>(g: &'a Gen, mut p: projectile_key::
 /// `DataStructures.ProjectileKey.Pack` (ProjectileKey.cs:27).
 #[inline]
 pub fn pack<'a>(g: &'a Gen, mut spawner: i32, mut index: i32, mut generation: i32) -> u32 {
-    ();
-    ();
     return ((((spawner & 255i32) | (index & 1023i32).wrapping_shl(8i32 as u32)) | (generation & 16383i32).wrapping_shl(18i32 as u32)) as u32);
 }
 
@@ -97,7 +95,6 @@ pub fn try_get_active_bools_ref_projectile<'a>(
     if !projectile_key::try_get_active_ref_projectile(g, this, &mut (*proj)) {
         return false;
     }
-    ();
     if ((*proj).type_.get() >= 0i32) {
         return expected_types.at(((*proj).type_.get()) as usize).get();
     }
@@ -115,7 +112,6 @@ pub fn try_get_active_i32_ref_projectile<'a>(
     if !projectile_key::try_get_active_ref_projectile(g, this, &mut (*proj)) {
         return false;
     }
-    ();
     return ((*proj).type_.get() == expected_type);
 }
 

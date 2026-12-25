@@ -9,6 +9,15 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { can_take_item = "CanTakeItem", item_is_going_to_void_vault = "ItemIsGoingToVoidVault" });
 
+/// `Player+ItemSpaceStatus.get_CanTakeItemToPersonalInventory` (Player.cs:248).
+#[inline]
+pub fn get_can_take_item_to_personal_inventory<'a>(g: &'a Gen, this: &mut player_item_space_status::Struct) -> bool {
+    if this.can_take_item {
+        return !this.item_is_going_to_void_vault;
+    }
+    return false;
+}
+
 /// `Player+ItemSpaceStatus..ctor` (Player.cs:258).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut can_take_item: bool, mut item_is_going_to_void_vault: bool) -> player_item_space_status::Struct {

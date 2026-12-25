@@ -11,12 +11,16 @@ pub struct Object {
     /// The class the object was made as.
     pub kind: Var<u16>,
     pub conditions_met: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<npc::Object>) -> bool>>,
+    pub one_time_dialogue_chat_text: Var<Str>,
     pub one_time_dialogue_rewards: Var<List<Ref<item::Object>>>,
     pub show_indicator: Var<bool>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
         f("ConditionsMet", &self.conditions_met);
+        if matches!(self.kind.get(), KIND_ONE_TIME_DIALOGUE) {
+            f("ChatText", &self.one_time_dialogue_chat_text);
+        }
         if matches!(self.kind.get(), KIND_ONE_TIME_DIALOGUE) {
             f("Rewards", &self.one_time_dialogue_rewards);
         }
@@ -115,4 +119,15 @@ pub fn try_get_pending_dialogue<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, dialo
         }
     }
     return false;
+}
+
+/// The virtual `GameContent.ConditionalDialogue.GetChatAndClearCondition`.
+pub fn v_get_chat_and_clear_condition<'a>(g: &'a Gen, this: &Ref<conditional_dialogue::Object>, npc: Ref<npc::Object>) -> Str {
+    match this.kind.get() {
+        conditional_dialogue::KIND_ONE_TIME_DIALOGUE => one_time_dialogue::get_chat_and_clear_condition(g, this, npc),
+        conditional_dialogue::KIND_CONDITIONAL_DIALOGUE_FREE_CAKE_DIALOGUE => {
+            conditional_dialogue_free_cake_dialogue::get_chat_and_clear_condition(g, this, npc)
+        }
+        _ => cut("ConditionalDialogue.GetChatAndClearCondition of a class the generator does not make"),
+    }
 }

@@ -15,3 +15,25 @@ impl trs_worldgen::check::Fields for Object {
         f("type", &self.type_);
     }
 }
+
+/// `GameContent.ItemShopSellbackHelper+ItemMemo.Matches` (ItemShopSellbackHelper.cs:22).
+#[inline]
+pub fn matches<'a>(g: &'a Gen, this: &Ref<item_shop_sellback_helper_item_memo::Object>, mut item: Ref<item::Object>) -> bool {
+    if item::is_considered_same_item_as_type(g, &item, this.type_.get()) {
+        return ((item.prefix.get() as i32) == this.prefix.get());
+    }
+    return false;
+}
+
+/// `GameContent.ItemShopSellbackHelper+ItemMemo..ctor` (ItemShopSellbackHelper.cs:15).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> Ref<item_shop_sellback_helper_item_memo::Object> {
+    let this_ = Ref::new(item_shop_sellback_helper_item_memo::Object::default());
+    let this = &this_;
+
+    this.type_.set(item.type_.get());
+    this.prefix.set((item.prefix.get() as i32));
+    this.stack.set(item.stack.get());
+
+    this_.clone()
+}

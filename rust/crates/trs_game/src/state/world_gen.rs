@@ -26994,6 +26994,14 @@ pub fn is_tree_type<'a>(g: &'a Gen, mut tree: i32) -> bool {
     return false;
 }
 
+/// `WorldGen.kickOut` (WorldGen.cs:4789).
+#[inline]
+pub fn kick_out<'a>(g: &'a Gen, mut n: i32) {
+    unsafe { g.main.npc.r() }.at((n) as usize).get().homeless.set(true);
+    unsafe { g.main.npc.r() }.at((n) as usize).get().look_for_home_timeout.set(g.npc.kick_out_look_for_home_timeout.get());
+    town_room_manager::kick_out_npc(g, &g.world_gen.town_manager.get(), unsafe { g.main.npc.r() }.at((n) as usize).get());
+}
+
 /// `WorldGen.KillActuator` (WorldGen.cs:58625).
 #[inline]
 pub fn kill_actuator<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
@@ -34294,6 +34302,160 @@ pub fn move_replace_tile_anchor<'a>(g: &'a Gen, x: &mut i32, y: &mut i32, mut ta
         (*x) = ((*x) - (((t.frame_x.get() as i32) % 54i32) / 18i32));
         (*y) = ((*y) - (((t.frame_y.get() as i32) % 36i32) / 18i32));
     }
+}
+
+/// `WorldGen.moveRoom` (WorldGen.cs:4762).
+#[inline]
+pub fn move_room<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut n: i32) {
+    g.world_gen.prioritized_town_npc_type.set(unsafe { g.main.npc.r() }.at((n) as usize).get().type_.get());
+    unsafe { g.main.npc.r() }.at((n) as usize).get().homeless.set(true);
+    unsafe { g.main.npc.r() }.at((n) as usize).get().look_for_home_timeout.set(0i32);
+    world_gen::spawn_town_npc(g, x, y, true);
+    town_room_manager::set_room_i32_i32_i32(
+        g,
+        &g.world_gen.town_manager.get(),
+        unsafe { g.main.npc.r() }.at((n) as usize).get().type_.get(),
+        unsafe { g.main.npc.r() }.at((n) as usize).get().home_tile_x.get(),
+        unsafe { g.main.npc.r() }.at((n) as usize).get().home_tile_y.get(),
+    );
+}
+
+/// `WorldGen.MoveTownNPC` (WorldGen.cs:4602).
+pub fn move_town_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut n: i32, mut feedback: Option<bool>) -> bool {
+    if feedback.clone().is_none() {
+        feedback = Some(true);
+    }
+    let mut stop_on_fail: bool = true;
+    let mut display_text: bool = feedback.clone().unwrap_or_default();
+    ();
+    let mut flag: bool = world_gen::start_room_check(g, x, y, feedback.clone());
+    ();
+    if !flag {
+        let mut new_text: Str = crate::given::lang(g, "inter", 40i32);
+        match g.world_gen.room_check_failure_reason.get() {
+            6i32 => {
+                new_text = crate::given::text(g, &Str::new("TownNPCHousingFailureReasons.RoomHasUnsafeWalls"), &[]);
+            }
+            4i32 => {
+                new_text = crate::given::text(g, &Str::new("TownNPCHousingFailureReasons.HoleInWallIsTooBig"), &[]);
+            }
+            5i32 => {
+                new_text = crate::given::text(g, &Str::new("TownNPCHousingFailureReasons.RoomCheckStartedInASolidTile"), &[]);
+            }
+            2i32 => {
+                new_text = crate::given::text(g, &Str::new("TownNPCHousingFailureReasons.RoomIsTooBig"), &[]);
+            }
+            3i32 => {
+                new_text = crate::given::text(g, &Str::new("TownNPCHousingFailureReasons.RoomIsTooSmall"), &[]);
+            }
+            1i32 => {
+                new_text = crate::given::text(g, &Str::new("TownNPCHousingFailureReasons.TooCloseToWorldEdge"), &[]);
+            }
+            _ => {}
+        }
+        if display_text {
+            crate::sync::new_text(g, new_text.clone(), 255u8, 240u8, 20u8);
+        }
+        if stop_on_fail {
+            return false;
+        }
+    }
+    if !world_gen::room_needs(g) {
+        let mut num: i32 = 0i32;
+        let mut num2: i32 = ((((if !g.world_gen.room_torch.get() { 1i32 } else { 0i32 }) + (if !g.world_gen.room_door.get() { 1i32 } else { 0i32 }))
+            + (if !g.world_gen.room_table.get() { 1i32 } else { 0i32 }))
+            + (if !g.world_gen.room_chair.get() { 1i32 } else { 0i32 }));
+        let mut array: Arr<Str> = Arr::<Str>::new(num2);
+        if !g.world_gen.room_torch.get() {
+            array.at((num) as usize).set(crate::given::text(g, &Str::new("Game.HouseLightSource"), &[]));
+            num += 1;
+        }
+        if !g.world_gen.room_door.get() {
+            array.at((num) as usize).set(crate::given::text(g, &Str::new("Game.HouseDoor"), &[]));
+            num += 1;
+        }
+        if !g.world_gen.room_table.get() {
+            array.at((num) as usize).set(crate::given::text(g, &Str::new("Game.HouseTable"), &[]));
+            num += 1;
+        }
+        if !g.world_gen.room_chair.get() {
+            array.at((num) as usize).set(crate::given::text(g, &Str::new("Game.HouseChair"), &[]));
+            num += 1;
+        }
+        let mut key: Str = crate::given::join(&[&Str::new("Game.HouseMissing_"), &Str::new(&(num2).to_string())]);
+        let mut args: Arr<Str> = crate::given::words_array(&array.clone());
+        let mut text_value: Str = crate::given::text_of_any(g, &key.clone(), args.clone());
+        if (!g.world_gen.room_table.get() || !g.world_gen.room_chair.get()) {
+            g.world_gen.built_house_with_no_furniture.set(true);
+        }
+        if !g.world_gen.room_torch.get() {
+            g.world_gen.built_house_with_no_light.set(true);
+        }
+        if display_text {
+            crate::sync::new_text(g, text_value.clone(), 255u8, 240u8, 20u8);
+        }
+        if stop_on_fail {
+            return false;
+        }
+    }
+    let mut type_: i32 = g.world_gen.prioritized_town_npc_type.get();
+    if (n >= 0i32) {
+        type_ = unsafe { g.main.npc.r() }.at((n) as usize).get().type_.get();
+    }
+    let mut flag2: bool = unsafe { g.npcid_sets.is_town_pet.r() }.at((type_) as usize).get();
+    if (g.world_gen.room_has_stinkbug.get() && !flag2) {
+        if display_text {
+            crate::sync::new_text(g, crate::given::text(g, &Str::new("TownNPCHousingFailureReasons.RoomHasAStinkbug"), &[]), 255u8, 240u8, 20u8);
+        }
+        if stop_on_fail {
+            return false;
+        }
+    }
+    if (g.world_gen.room_has_echo_stinkbug.get() && !flag2) {
+        if display_text {
+            crate::sync::new_text(g, crate::given::text(g, &Str::new("TownNPCHousingFailureReasons.RoomHasAnEchoStinkbug"), &[]), 255u8, 240u8, 20u8);
+        }
+        if stop_on_fail {
+            return false;
+        }
+    }
+    ();
+    world_gen::score_room(g, (-1i32), type_, feedback.clone());
+    ();
+    if (g.world_gen.hi_score.get() <= 0i32) {
+        if display_text {
+            if g.world_gen.room_occupied.get() {
+                crate::sync::new_text(g, crate::given::lang(g, "inter", 41i32), 255u8, 240u8, 20u8);
+            } else if g.world_gen.room_evil.get() {
+                crate::sync::new_text(g, crate::given::lang(g, "inter", 42i32), 255u8, 240u8, 20u8);
+            } else if !g.world_gen.room_has_standing_space.get() {
+                crate::sync::new_text(g, crate::given::text(g, &Str::new("TownNPCHousingFailureReasons.RoomHasNoStandingSpace"), &[]), 255u8, 240u8, 20u8);
+            } else {
+                crate::sync::new_text(g, crate::given::lang(g, "inter", 40i32), 255u8, 240u8, 20u8);
+            }
+        }
+        if stop_on_fail {
+            return false;
+        }
+    }
+    if ((n >= 0i32) && !world_gen::check_special_town_npc_spawning_conditions(g, unsafe { g.main.npc.r() }.at((n) as usize).get().type_.get())) {
+        if display_text {
+            crate::sync::new_text(
+                g,
+                crate::given::join(&[
+                    &crate::given::join(&[&crate::given::lang(g, "inter", 55i32), &Str::new(" ")]),
+                    &npc::get_type_name(g, &unsafe { g.main.npc.r() }.at((n) as usize).get()),
+                ]),
+                255u8,
+                240u8,
+                20u8,
+            );
+        }
+        if stop_on_fail {
+            return false;
+        }
+    }
+    return true;
 }
 
 /// `WorldGen.NearFriendlyWall` (WorldGen.cs:52810).
@@ -42683,7 +42845,6 @@ pub fn shoot_from_cannon<'a>(
     if ((g.main.net_mode.get() == 2i32) & from_wire) {
         owner = g.main.my_player.get();
     }
-    ();
     let mut num9: i32 = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
         g,
         world_gen::get_projectile_source_player_or_wires(g, x, y, from_wire, unsafe { g.main.player.r() }.at((owner) as usize).get()),
@@ -53107,7 +53268,7 @@ pub fn tree_grow_fx<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut height: i32, mut
                         g,
                         gore::new_gore,
                         Vector2::op_subtraction(Vector2::op_addition(vector, Vector2::new_f32_f32((-16.0f32), ((num * 16i32) as f32))), vector2),
-                        utils::random_vector2(g, g.rand().clone(), (-num2), num2),
+                        utils::random_vector2(g, g.rand().clone(), (0.0f32 - num2), num2),
                         tree_gore,
                         (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
                     )) as usize)
@@ -53126,7 +53287,7 @@ pub fn tree_grow_fx<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut height: i32, mut
                         g,
                         gore::new_gore,
                         Vector2::op_subtraction(Vector2::op_addition(vector, Vector2::new_f32_f32(0.0f32, ((num * 16i32) as f32))), vector2),
-                        utils::random_vector2(g, g.rand().clone(), (-num2), num2),
+                        utils::random_vector2(g, g.rand().clone(), (0.0f32 - num2), num2),
                         tree_gore,
                         (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
                     )) as usize)
@@ -53145,7 +53306,7 @@ pub fn tree_grow_fx<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut height: i32, mut
                         g,
                         gore::new_gore,
                         Vector2::op_subtraction(Vector2::op_addition(vector, Vector2::new_f32_f32(16.0f32, ((num * 16i32) as f32))), vector2),
-                        utils::random_vector2(g, g.rand().clone(), (-num2), num2),
+                        utils::random_vector2(g, g.rand().clone(), (0.0f32 - num2), num2),
                         tree_gore,
                         (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
                     )) as usize)

@@ -14,6 +14,26 @@ impl Statics {
     }
 }
 
+/// `GameContent.Tile_Entities.TEDisplayDoll.AcceptedInWeaponSlot` (TEDisplayDoll.cs:687).
+#[inline]
+pub fn accepted_in_weapon_slot<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> bool {
+    if ((item.use_style.get() == 0i32) || (item.mount_type.get() != (-1i32))) {
+        return (item.hold_style.get() != 0i32);
+    }
+    return true;
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.CanQuickSwapIntoDisplayDoll` (TEDisplayDoll.cs:678).
+#[inline]
+pub fn can_quick_swap_into_display_doll<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> bool {
+    if (((((item.head_slot.get() <= 0i32) && (item.body_slot.get() <= 0i32)) && (item.leg_slot.get() <= 0i32)) && !item.accessory.get())
+        && (item.mount_type.get() < 0i32))
+    {
+        return te_display_doll::accepted_in_weapon_slot(g, item.clone());
+    }
+    return true;
+}
+
 /// `GameContent.Tile_Entities.TEDisplayDoll.ChangePose` (TEDisplayDoll.cs:928).
 #[inline]
 pub fn change_pose<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
@@ -183,6 +203,31 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     g.world_gen.destroy_object.set(false);
 }
 
+/// `GameContent.Tile_Entities.TEDisplayDoll.get_AccSlots` (TEDisplayDoll.cs:48).
+#[inline]
+pub fn get_acc_slots<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Segment<Ref<item::Object>> {
+    return Segment { array: this.te_display_doll_equip.get(), offset: 3i32, count: 5i32 };
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.GetAccessoryTargetSlot` (TEDisplayDoll.cs:754).
+#[inline]
+pub fn get_accessory_target_slot<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item: Ref<item::Object>) -> i32 {
+    let mut collision_slot: i32 = Default::default();
+    if item_slot::has_incompatible_accessory(g, item.clone(), true, te_display_doll::get_acc_slots(g, this), &mut collision_slot) {
+        return collision_slot;
+    }
+    {
+        let mut i: i32 = 3i32;
+        while (i < 8i32) {
+            if item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((i) as usize).get()) {
+                return i;
+            }
+            i += 1;
+        }
+    }
+    return 3i32;
+}
+
 /// `GameContent.Tile_Entities.TEDisplayDoll.Hook_AfterPlacement` (TEDisplayDoll.cs:124).
 #[inline]
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
@@ -331,6 +376,23 @@ pub fn on_player_update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut pla
             v_.set(t_);
         };
     }
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.PerformShiftClickAction` (TEDisplayDoll.cs:651).
+#[inline]
+pub fn perform_shift_click_action<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr<Ref<item::Object>>, mut context: i32, mut slot: i32) -> bool {
+    let mut item: Ref<item::Object> = inv.at((slot) as usize).get();
+    if ((g.main.cursor_override.get() == 9i32) && (context == 0i32)) {
+        if ((!item::get_is_air(g, &item) && !item.favorited.get()) && te_display_doll::can_quick_swap_into_display_doll(g, item.clone())) {
+            return te_display_doll::try_fitting(g, this, inv.clone(), slot);
+        }
+    } else if ((g.main.cursor_override.get() == 8i32)
+        && (((((context == 23i32) || (context == 24i32)) || (context == 39i32)) || (context == 25i32)) || (context == 38i32)))
+    {
+        inv.at((slot) as usize).set(player::get_item(g, &main::get_local_player(g), item.clone(), g.get_item_settings.quick_transfer_from_slot.get()));
+        return true;
+    }
+    return false;
 }
 
 /// `GameContent.Tile_Entities.TEDisplayDoll.ReadExtraData` (TEDisplayDoll.cs:217).
@@ -522,6 +584,49 @@ pub fn try_change_pose<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bo
         return true;
     }
     return false;
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.TryFitting` (TEDisplayDoll.cs:696).
+pub fn try_fitting<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut inv: Arr<Ref<item::Object>>, mut slot: i32) -> bool {
+    let mut item: Ref<item::Object> = inv.at((slot) as usize).get();
+    let mut array: Arr<Ref<item::Object>> = this.te_display_doll_equip.get();
+    let mut num: i32 = (-1i32);
+    if (item.head_slot.get() > 0i32) {
+        num = 0i32;
+    } else if (item.body_slot.get() > 0i32) {
+        num = 1i32;
+    } else if (item.leg_slot.get() > 0i32) {
+        num = 2i32;
+    } else if item.accessory.get() {
+        num = te_display_doll::get_accessory_target_slot(g, this, item.clone());
+    } else if (item.mount_type.get() >= 0i32) {
+        num = 8i32;
+    } else if te_display_doll::accepted_in_weapon_slot(g, item.clone()) {
+        array = this.te_display_doll_misc.get();
+        num = 0i32;
+    }
+    if (num == (-1i32)) {
+        return false;
+    }
+    if ((item.stack.get() > 1i32) && !item::get_is_air(g, &array.at((num) as usize).get())) {
+        return true;
+    }
+    crate::effects::sound_of_near(g, 7i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    if (item.stack.get() > 1i32) {
+        item.favorited.set(false);
+        array.at((num) as usize).set(item.copy());
+        array.at((num) as usize).get().stack.set(1i32);
+        item.stack.set(item.stack.get() - 1);
+    } else {
+        inv.at((slot) as usize).get().favorited.set(false);
+        {
+            let s_ = array.at((num) as usize).get();
+            let w_ = inv.at((slot) as usize).get();
+            array.at((num) as usize).set(w_);
+            inv.at((slot) as usize).set(s_);
+        };
+    }
+    return true;
 }
 
 /// `GameContent.Tile_Entities.TEDisplayDoll.WriteExtraData` (TEDisplayDoll.cs:157).

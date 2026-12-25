@@ -115,6 +115,18 @@ pub fn natural_attempt<'a>(g: &'a Gen) {
     }
 }
 
+/// `GameContent.Events.LanternNight.ToggleManualLanterns` (LanternNight.cs:106).
+#[inline]
+pub fn toggle_manual_lanterns<'a>(g: &'a Gen) {
+    let mut lanterns_up: bool = lantern_night::get_lanterns_up(g);
+    {
+        g.lantern_night.manual_lanterns.set(!g.lantern_night.manual_lanterns.get());
+    }
+    if ((lanterns_up != lantern_night::get_lanterns_up(g)) && (g.main.net_mode.get() == 2i32)) {
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
 /// `GameContent.Events.LanternNight.UpdateTime` (LanternNight.cs:127).
 #[inline]
 pub fn update_time<'a>(g: &'a Gen) {

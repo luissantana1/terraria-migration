@@ -85,3 +85,137 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// `GameContent.NPCInteraction.get_LocalPlayer` (NPCInteraction.cs:9).
+#[inline]
+pub fn get_local_player<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> Ref<player::Object> {
+    return main::get_local_player(g);
+}
+
+/// `GameContent.NPCInteraction.get_TalkNPC` (NPCInteraction.cs:11).
+#[inline]
+pub fn get_talk_npc<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> Ref<npc::Object> {
+    return g.main.npc.get().at((npc_interaction::get_local_player(g, this).talk_npc.get()) as usize).get();
+}
+
+/// `GameContent.NPCInteraction.get_TalkNPCType` (NPCInteraction.cs:15).
+#[inline]
+pub fn get_talk_npc_type<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> i32 {
+    if (npc_interaction::get_local_player(g, this).talk_npc.get() == (-1i32)) {
+        return 0i32;
+    }
+    return npc_interaction::get_talk_npc(g, this).type_.get();
+}
+
+/// `GameContent.NPCInteraction.TryAddCoins` (NPCInteraction.cs:31).
+#[inline]
+pub fn try_add_coins<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>, chat_color: &mut Color, coin_value: &mut i32) -> bool {
+    (*coin_value) = 0i32;
+    return false;
+}
+
+/// The virtual `GameContent.NPCInteraction.Condition`.
+pub fn v_condition<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> bool {
+    match this.kind.get() {
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SIGN => npc_interactions_actions_open_sign::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SHOP => npc_interactions_actions_open_shop::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STARDEW_VALLEY_BIT => npc_interactions_actions_stardew_valley_bit::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DRYAD_PURIFICATION => npc_interactions_actions_dryad_purification::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_ANGLER_QUEST => npc_interactions_actions_angler_quest::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PET_ANIMAL => npc_interactions_actions_pet_animal::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OLD_MAN_CURSE => npc_interactions_actions_old_man_curse::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_TIP => npc_interactions_actions_guide_tip::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES => npc_interactions_actions_tax_collector_collect_taxes::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_NURSE_HEAL => npc_interactions_actions_nurse_heal::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_CLOSE_CHAT => npc_interactions_actions_close_chat::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REPORT_HAPPINESS => npc_interactions_actions_report_happiness::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REQUEST_HOME => npc_interactions_actions_request_home::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PARTY_GIRL_MUSIC_SWAP => npc_interactions_actions_party_girl_music_swap::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_REVERSE_CRAFTING => npc_interactions_actions_guide_reverse_crafting::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TINKERER_REFORGE => npc_interactions_actions_tinkerer_reforge::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interactions_actions_stylist_hair_window::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interactions_actions_dye_trader_rare_plant::condition(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interactions_actions_tavernkeep_advice::condition(g, this),
+        _ => cut("NPCInteraction.Condition of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.NPCInteraction.GetText`.
+pub fn v_get_text<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> Str {
+    match this.kind.get() {
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SIGN => npc_interactions_actions_open_sign::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SHOP => npc_interactions_actions_open_shop::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STARDEW_VALLEY_BIT => npc_interactions_actions_stardew_valley_bit::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DRYAD_PURIFICATION => npc_interactions_actions_dryad_purification::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_ANGLER_QUEST => npc_interactions_actions_angler_quest::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PET_ANIMAL => npc_interactions_actions_pet_animal::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OLD_MAN_CURSE => npc_interactions_actions_old_man_curse::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_TIP => npc_interactions_actions_guide_tip::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES => npc_interactions_actions_tax_collector_collect_taxes::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_NURSE_HEAL => npc_interactions_actions_nurse_heal::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_CLOSE_CHAT => npc_interactions_actions_close_chat::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REPORT_HAPPINESS => npc_interactions_actions_report_happiness::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REQUEST_HOME => npc_interactions_actions_request_home::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PARTY_GIRL_MUSIC_SWAP => npc_interactions_actions_party_girl_music_swap::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_REVERSE_CRAFTING => npc_interactions_actions_guide_reverse_crafting::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TINKERER_REFORGE => npc_interactions_actions_tinkerer_reforge::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interactions_actions_stylist_hair_window::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interactions_actions_dye_trader_rare_plant::get_text(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interactions_actions_tavernkeep_advice::get_text(g, this),
+        _ => cut("NPCInteraction.GetText of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.NPCInteraction.Interact`.
+pub fn v_interact<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) {
+    match this.kind.get() {
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SIGN => npc_interactions_actions_open_sign::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SHOP => npc_interactions_actions_open_shop::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STARDEW_VALLEY_BIT => npc_interactions_actions_stardew_valley_bit::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DRYAD_PURIFICATION => npc_interactions_actions_dryad_purification::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_ANGLER_QUEST => npc_interactions_actions_angler_quest::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PET_ANIMAL => npc_interactions_actions_pet_animal::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OLD_MAN_CURSE => npc_interactions_actions_old_man_curse::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_TIP => npc_interactions_actions_guide_tip::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES => npc_interactions_actions_tax_collector_collect_taxes::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_NURSE_HEAL => npc_interactions_actions_nurse_heal::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_CLOSE_CHAT => npc_interactions_actions_close_chat::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REPORT_HAPPINESS => npc_interactions_actions_report_happiness::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REQUEST_HOME => npc_interactions_actions_request_home::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PARTY_GIRL_MUSIC_SWAP => npc_interactions_actions_party_girl_music_swap::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_REVERSE_CRAFTING => npc_interactions_actions_guide_reverse_crafting::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TINKERER_REFORGE => npc_interactions_actions_tinkerer_reforge::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interactions_actions_stylist_hair_window::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interactions_actions_dye_trader_rare_plant::interact(g, this),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interactions_actions_tavernkeep_advice::interact(g, this),
+        _ => cut("NPCInteraction.Interact of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.NPCInteraction.TryAddCoins`.
+pub fn v_try_add_coins<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>, chat_color: &mut Color, coin_value: &mut i32) -> bool {
+    match this.kind.get() {
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SIGN => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SHOP => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STARDEW_VALLEY_BIT => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DRYAD_PURIFICATION => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_ANGLER_QUEST => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PET_ANIMAL => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OLD_MAN_CURSE => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_TIP => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES => {
+            npc_interactions_actions_tax_collector_collect_taxes::try_add_coins(g, this, chat_color, coin_value)
+        }
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_NURSE_HEAL => npc_interactions_actions_nurse_heal::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_CLOSE_CHAT => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REPORT_HAPPINESS => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REQUEST_HOME => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PARTY_GIRL_MUSIC_SWAP => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_REVERSE_CRAFTING => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TINKERER_REFORGE => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        _ => cut("NPCInteraction.TryAddCoins of a class the generator does not make"),
+    }
+}

@@ -550,8 +550,8 @@ pub fn select_good_room_for_hallway<'a>(
             num = (num
                 - ((match {
                     let f6_ = &hall_line.source_point;
-                    let mut m6_ = f6_.get();
                     let f7_ = &hall_line.target_point;
+                    let mut m6_ = f6_.get();
                     let mut m7_ = f7_.get();
                     let r_ = dual_dungeon_layout_provider::get_hallway_connection_points(g, source.room.get(), item.room.get(), &mut m6_, &mut m7_);
                     f6_.set(m6_);

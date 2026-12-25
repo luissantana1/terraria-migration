@@ -18,6 +18,26 @@ impl Statics {
     }
 }
 
+/// `GameContent.FakeCursorItem.Add` (FakeCursorItem.cs:41).
+#[inline]
+pub fn add_i32_i32_i32<'a>(g: &'a Gen, mut item_type: i32, mut item_stack: i32, mut item_prefix: i32) {
+    if (item_stack != 0i32) {
+        if (g.fake_cursor_item.type_.get() == item_type) {
+            g.fake_cursor_item.stack.set((g.fake_cursor_item.stack.get() + item_stack));
+        } else {
+            g.fake_cursor_item.stack.set(item_stack);
+        }
+        g.fake_cursor_item.type_.set(item_type);
+        g.fake_cursor_item.prefix.set(item_prefix);
+    }
+}
+
+/// `GameContent.FakeCursorItem.Add` (FakeCursorItem.cs:58).
+#[inline]
+pub fn add_item<'a>(g: &'a Gen, mut item: Ref<item::Object>) {
+    fake_cursor_item::add_i32_i32_i32(g, item.type_.get(), item.stack.get(), (item.prefix.get() as i32));
+}
+
 /// What `Terraria.GameContent.FakeCursorItem` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.FakeCursorItem") {
@@ -42,4 +62,15 @@ pub fn get_item2<'a>(g: &'a Gen) -> Ref<item::Object> {
     }
     g.fake_cursor_item.item.get().stack.set((g.fake_cursor_item.stack.get() + num));
     return g.fake_cursor_item.item.get();
+}
+
+/// `GameContent.FakeCursorItem.Remove` (FakeCursorItem.cs:63).
+#[inline]
+pub fn remove<'a>(g: &'a Gen, mut item_type: i32, mut item_stack: i32) {
+    if ((item_stack != 0i32) && (g.fake_cursor_item.type_.get() == item_type)) {
+        g.fake_cursor_item.stack.set((g.fake_cursor_item.stack.get() - item_stack));
+        if (g.fake_cursor_item.stack.get() <= 0i32) {
+            g.fake_cursor_item.type_.set(0i32);
+        }
+    }
 }

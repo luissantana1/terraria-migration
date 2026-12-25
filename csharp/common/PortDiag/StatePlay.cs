@@ -1,3 +1,5 @@
+using Terraria.GameContent;
+using Terraria.GameContent.Events;
 // Plan 75, 15b-5 on: vanilla's whole `Main.DoUpdateInWorld` with a character somebody controls; `trs_game`'s game_play_check repeats every tick.
 //   STATE_SCENE=playing with STATE_DUMP_TICKS=load (tools/play-ticks.sh). The scene is in groups; a group starts from a written state.
 // A line of DIR/calls.txt: kind, five numbers, then for a tick (I) what vanilla has after it.
@@ -5,6 +7,7 @@
 //        then hashes: every random stream by name, players, NPCs, projectiles, items in the world
 //   g slot type stack prefix  an item in the inventory     a slot type prefix  armour, accessories     q slot type  hooks, mounts, pets     s slot  the slot in hand
 //   b type time  a buff     n type dx dy  an NPC beside the player     t x y  the player stands on this tile     z  everything around is cleared, the player is well
+//   u kind a b c  a click (StateClicks.cs)
 //   v what value  a value of Main or of the player     W  the state is written
 using System;
 using System.Collections.Generic;
@@ -57,9 +60,13 @@ internal static class StatePlay
 		int mode = Main.netMode; Main.netMode = 0; Initializers.AchievementInitializer.Load(); Main.netMode = mode;
 		// The crafting window is the client's: no tile opens it here.
 		for (int k = 0; k < TileID.Sets.DoesNotOpenCraftingMenuOnInteract.Length; k++) TileID.Sets.DoesNotOpenCraftingMenuOnInteract[k] = true;
+		// The skies are the client's: events only switch these on and off.
+		foreach (string n in new[] { "Slime", "Party", "Lantern", "Martian", "CreditsRoll", "Ambience" }) Terraria.Graphics.Effects.SkyManager.Instance[n] = new NoSky();
 		// No pictures: a gore has no size. Dust and gore live in the client; here they are gone after every tick, as in the native code.
 		var none = typeof(GameContent.TextureAssets).GetField("Gore").GetValue(null) as Array; object empty = none.GetType().GetElementType().GetField("Empty").GetValue(null);
 		for (int k = 0; k < none.Length; k++) none.SetValue(empty, k);
+		foreach (FieldInfo f in typeof(GameContent.TextureAssets).GetFields().Where(f => f.FieldType == empty.GetType() && f.GetValue(null) == null)) f.SetValue(null, empty);
+		PlayerInput.CacheOriginalScreenDimensions();
 		// No fonts here: no floating texts (the native code only notes them).
 		Main.showItemText = false; Swept();
 		PlayerInput.Triggers.Initialize();
@@ -72,9 +79,11 @@ internal static class StatePlay
 			{
 				Written(); _group++;
 				Call('z');
-				switch (part) { case "move": Move(p); break; case "items": Items(p); break; case "wear": Wear(p); break; case "npcs": Npcs(p, n, size); break; default: throw new Exception("no part " + part); }
+				switch (part) { case "move": Move(p); break; case "items": Items(p); break; case "wear": Wear(p); break; case "npcs": Npcs(p, n, size); break; case "fights": Fights(p, n, size); break; case "shots": Shots(p, n, size); break; case "events": Events(p, n, size); break; case "all": Everything(p, n, size); break; case "clicks": Place(false); StateClicks.Scene(p, n, size, Dice, (k, a, b, c, d) => Call(k, a, b, c, d), t => { for (int k = 0; k < t; k++) Input(0, 40, 0); }); break; default: throw new Exception("no part " + part); }
 			}
 		Written();
+		// The achievements' file as vanilla writes it, for the native reader and writer.
+		AchievementsFile(Path.Combine(dir, "achievements.dat"));
 		Console.WriteLine("[SCENE] " + StateScene.Lines.Count + " lines, " + _group + " groups");
 	}
 
@@ -150,6 +159,101 @@ internal static class StatePlay
 		}
 	}
 
+	/// Every kind of NPC in a long fight, by day and by night, with a gun, a sword and a staff.
+	private static void Fights(Player p, int n, int size)
+	{
+		int[] arms = { 98, 3507, 1553, 39, 4672, 744 };
+		for (int type = 1 + n, k = 0; type < NPCID.Count; type += size, k++)
+		{
+			if (k % 6 == 0) { Call('z'); Place(k % 12 == 6); Call('g', 54, 97, 999); Call('g', 55, 40, 999); for (int i = 0; i < arms.Length; i++) Call('g', i, arms[i], 1); Call('s', 0); }
+			Call('v', 0, Dice.Next(2)); Call('v', 1, Dice.Next(20000)); Call('v', 2, Dice.Next(2)); Call('v', 4, 400);
+			Call('n', type, Dice.Next(-300, 301), Dice.Next(-200, 0));
+			for (int r = 0; r < 8; r++)
+			{
+				Call('s', Dice.Next(arms.Length)); Call('v', 5, 400);
+				int bits = Dice.Next(3) switch { 0 => Left, 1 => Right, _ => 0 } | (Dice.Next(6) == 0 ? Down : 0), x = Dice.Next(-300, 301), y = Dice.Next(-200, 101);
+				for (int t = 0; t < 30; t++) Input(bits | (t % 20 < 10 ? Jump : 0) | (r % 4 != 3 ? Use : 0), x, y);
+			}
+			Call('c');
+		}
+	}
+
+	/// Every kind of projectile, shot by the player.
+	private static void Shots(Player p, int n, int size)
+	{
+		for (int type = 1 + n, k = 0; type < ProjectileID.Count; type += size, k++)
+		{
+			if (k % 8 == 0) { Call('z'); Place(k % 16 == 8); Call('g', 0, 3507, 1); Call('s', 0); Call('v', 4, 400); }
+			if (k % 4 == 0) Call('n', Dice.Next(1, 4), Dice.Next(-200, 201), -60);
+			Call('v', 5, 400); Call('p', type, Dice.Next(-90, 91), Dice.Next(-90, 41), 20);
+			int bits = Dice.Next(4) switch { 0 => Left, 1 => Right, 2 => Jump, _ => 0 };
+			for (int t = 0; t < 70; t++) Input(bits, Dice.Next(-300, 301), Dice.Next(-200, 101));
+			Call('c');
+		}
+	}
+
+	/// Every kind of item in turn, used.
+	private static void Everything(Player p, int n, int size)
+	{
+		int[] ammo = { 40, 97, 71, 283, 771, 23, 1261, 949, 1783, 1784, 1785, 169, 370, 3003 };
+		for (int type = 1 + n, k = 0; type < ItemID.Count; type += size, k++)
+		{
+			if (k % 20 == 0) { Call('z'); Place(k % 40 == 20); for (int i = 0; i < 4; i++) Call('g', 54 + i, ammo[Dice.Next(ammo.Length)], 999); for (int i = 0; i < ammo.Length; i++) Call('g', 20 + i, ammo[i], 999); Call('s', 0); Call('v', 4, 400); }
+			Call('g', 0, type, 30, Dice.Next(3) == 0 ? Dice.Next(1, PrefixID.Count) : 0);
+			int x = Dice.Next(-160, 161), y = Dice.Next(-120, 121), bits = Dice.Next(5) switch { 0 => Left, 1 => Right, 2 => Jump, _ => 0 };
+			for (int t = 0; t < 34; t++) Input(bits | (t < 26 ? t % 13 < 11 ? Use : 0 : t % 4 < 2 ? UseTile : 0), x + (t > 13 ? 60 : 0), y);
+		}
+	}
+
+	/// The events by day and by night, each with a player who fights, and then a few quick days.
+	private static void Events(Player p, int n, int size)
+	{
+		int[,] all = { { 0, 1, 1 }, { 0, 2, 1 }, { 0, 3, 1 }, { 0, 4, 1 }, { 1, 0, 0 }, { 2, 0, 0 }, { 4, 0, 0 }, { 5, 0, 1 }, { 6, 0, 1 }, { 7, 0, 1 }, { 8, 0, 1 }, { 9, 0, 1 }, { 10, 0, 0 }, { 11, 1, 1 }, { 11, 2, 1 }, { 11, 3, 0 }, { 12, 0, 0 }, { 13, 0, 1 }, { 14, 0, 1 }, { 15, 0, 1 }, { 16, 0, 1 }, { 18, 1, 0 }, { 19, 1, 0 }, { 20, 0, 0 }, { 20, 0, 1 }, { 20, 0, 0 } };
+		int[] arms = { 98, 3507, 1553, 39, 4672, 744 };
+		for (int k = n; k < all.GetLength(0); k += size)
+		{
+			Call('z'); Call('c'); Place(false); Call('g', 54, 97, 999); Call('g', 55, 40, 999); for (int i = 0; i < arms.Length; i++) Call('g', i, arms[i], 1);
+			Call('v', 0, all[k, 2]); Call('v', 1, 1000); Call('v', 2, Dice.Next(2)); Call('v', 4, 400); Call('v', 5, 400);
+			Call('e', all[k, 0], all[k, 1]);
+			for (int r = 0; r < 50; r++)
+			{
+				if (r % 3 == 0) Call('v', 5, 400);
+				Call('s', Dice.Next(arms.Length));
+				int bits = Dice.Next(3) switch { 0 => Left, 1 => Right, _ => 0 }, x = Dice.Next(-300, 301), y = Dice.Next(-200, 101);
+				for (int t = 0; t < 30; t++) Input(bits | (t % 20 < 10 ? Jump : 0) | Use, x, y);
+			}
+			// The event's end: time runs sixty times as fast to the next change of day and night.
+			Call('v', 4, 400); Call('e', 20, 0);
+			for (int t = 0; t < 900; t++) { if (t % 60 == 0) Call('v', 5, 400); Input(0, 40, 0); }
+		}
+	}
+
+	private static void Event(Player p, int kind, int with)
+	{
+		switch (kind)
+		{
+			case 0: Main.StartInvasion(with); Main.invasionX = Main.spawnTileX; break;
+			case 1: Main.startPumpkinMoon(); break;
+			case 2: Main.startSnowMoon(); break;
+			case 4: Main.bloodMoon = true; break;
+			case 5: Main.eclipse = true; break;
+			case 6: Main.StartSlimeRain(); break;
+			case 7: Main.StartRain(); break;
+			case 8: typeof(Sandstorm).GetMethod("StartSandstorm", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null); break;
+			case 9: BirthdayParty.ToggleManualParty(); break;
+			case 10: LanternNight.ToggleManualLanterns(); break;
+			case 11: NPC.NewNPC(new EntitySource_Wiring(0, 0), (int)p.Center.X, (int)p.Center.Y, 548); DD2Event.StartInvasion(with); break;
+			case 12: WorldGen.dropMeteor(); break;
+			case 13: WorldGen.TriggerLunarApocalypse(); break;
+			case 14: CultistRitual.TrySpawning((int)(p.Center.X / 16f), (int)(p.Center.Y / 16f), true); break;
+			case 15: WorldGen.SpawnTravelNPC(); break;
+			case 16: CreditsRollEvent.SetRemainingTimeDirect(700); break;
+			case 18: Main.halloween = with != 0; break;
+			case 19: Main.xMas = with != 0; break;
+			case 20: if (Main.dayTime) Main.fastForwardTimeToDusk = true; else Main.fastForwardTimeToDawn = true; break;
+		}
+	}
+
 	private static void Place(bool cave)
 	{
 		int x = Main.spawnTileX, y = Main.spawnTileY;
@@ -181,6 +285,10 @@ internal static class StatePlay
 				case 's': p.selectedItemState.Select(a); break;
 				case 'b': p.AddBuff(a, b); break;
 				case 'n': NPC.NewNPC(new EntitySource_Wiring(0, 0), (int)p.Center.X + b, (int)p.Center.Y + c, a); break;
+				case 'p': Projectile.NewProjectile(new EntitySource_Wiring(0, 0), p.Center.X, p.Center.Y - 30f, b / 10f, c / 10f, a, d, 2f, 0); break;
+				case 'e': Event(p, a, b); break;
+				case 'u': StateClicks.Run(p, a, b, c, d); if (Traced) Console.WriteLine($"[SCENE] said {StateScene.Lines.Count}: {Main.npcChatText}"); break;
+				case 'c': foreach (NPC x in Main.npc) x.active = false; foreach (Projectile x in Main.projectile) x.active = false; break;
 				case 't': p.position = new Vector2(a * 16 + 8 - p.width / 2, b * 16 - p.height); p.velocity = Vector2.Zero; p.fallStart = b - 2; p.oldPosition = p.position; break;
 				case 'z': Clear(p); break;
 				case 'v':
@@ -189,8 +297,8 @@ internal static class StatePlay
 					break;
 			}
 		}
-		catch (Exception e) { end = " throws " + e.GetType().Name; if (Environment.GetEnvironmentVariable("STATE_TRACE") is string and not "") Console.WriteLine($"[SCENE] {StateScene.Lines.Count}: {kind} {a} {b} {c} {d}: {e}"); }
-		StateScene.Lines.Add($"{kind} {a} {b} {c} {d}" + (kind == 'I' ? " " + Hashes() : "") + end);
+		catch (Exception e) { end = " throws " + e.GetType().Name; if (Traced) Console.WriteLine($"[SCENE] {StateScene.Lines.Count}: {kind} {a} {b} {c} {d}: {e}"); }
+		StateScene.Lines.Add($"{kind} {a} {b} {c} {d}" + (kind == 'I' ? " " + Hashes() : kind == 'u' ? " " + Holding() : "") + end);
 		if (Stop < 0 || StateScene.Lines.Count < Stop + 2) return;
 		Written();
 		Console.Out.Flush();
@@ -231,10 +339,49 @@ internal static class StatePlay
 
 	private static ulong _h;
 	private static void H(int v) => _h = (_h ^ (uint)v) * 1099511628211UL;
-	private static void H(float v) => H(BitConverter.SingleToInt32Bits(v));
+	private static void H(float v) => H(float.IsNaN(v) ? 0x7fc00000 : BitConverter.SingleToInt32Bits(v));
 	private static void H(Entity e) { H(e.whoAmI); H(e.position.X); H(e.position.Y); H(e.velocity.X); H(e.velocity.Y); H(e.direction); H(e.width); H(e.height); H(e.wet ? 1 : 0); }
 	private static ulong Done() { ulong r = _h; _h = 14695981039346656037UL; return r; }
 	private static ulong Of(UnifiedRandom r) { Done(); H((int)Convert.ToInt64(Inext.GetValue(r))); foreach (int s in (int[])Seeds.GetValue(r)) H(s); return Done(); }
+
+	/// `AchievementManager.Save`. The decompiled classes lost the argument of their `JsonObject` attribute (the original has `OptIn`).
+	private sealed class OptIn : Newtonsoft.Json.Serialization.DefaultContractResolver
+	{
+		protected override IList<Newtonsoft.Json.Serialization.JsonProperty> CreateProperties(Type t, Newtonsoft.Json.MemberSerialization m) => base.CreateProperties(t, Newtonsoft.Json.MemberSerialization.OptIn);
+	}
+	private static void AchievementsFile(string to)
+	{
+		byte[] key = System.Text.Encoding.ASCII.GetBytes("RELOGIC-TERRARIA");
+		using var file = new MemoryStream();
+		using var crypto = new System.Security.Cryptography.CryptoStream(file, new System.Security.Cryptography.RijndaelManaged().CreateEncryptor(key, key), System.Security.Cryptography.CryptoStreamMode.Write);
+		var bson = new Newtonsoft.Json.Bson.BsonWriter(crypto);
+		Newtonsoft.Json.JsonSerializer.Create(new Newtonsoft.Json.JsonSerializerSettings { ContractResolver = new OptIn() }).Serialize(bson, typeof(Achievements.AchievementManager).GetField("_achievements", All).GetValue(Main.Achievements));
+		bson.Flush(); crypto.FlushFinalBlock();
+		File.WriteAllBytes(to, file.ToArray());
+	}
+
+	private sealed class NoSky : Terraria.Graphics.Effects.CustomSky
+	{
+		public override void Update(GameTime t) { }
+		public override void Draw(Microsoft.Xna.Framework.Graphics.SpriteBatch b, float near, float far) { }
+		public override bool IsActive() => false;
+		public override void Reset() { }
+		public override void Activate(Vector2 at, params object[] args) { }
+		public override void Deactivate(params object[] args) { }
+	}
+
+	private static readonly bool Traced = Environment.GetEnvironmentVariable("STATE_TRACE") is string and not "";
+
+	/// What a click can change, and the random streams.
+	private static string Holding()
+	{
+		Player p = Main.player[0]; Done();
+		foreach (Item i in StateClicks.Held(p)) { H(i.type); H(i.stack); H(i.prefix); H(i.favorited ? 1 : 0); H(i.newAndShiny ? 1 : 0); }
+		string held = ((uint)Done()).ToString("x");
+		foreach (char c in Main.npcChatText ?? "") H(c);
+		string said = ((uint)Done()).ToString("x");
+		return Hashes() + " held=" + held + " said=" + said;
+	}
 
 	private static string Hashes()
 	{
@@ -248,7 +395,12 @@ internal static class StatePlay
 		s.Append(" npcs=" + ((uint)Done()).ToString("x"));
 		foreach (Projectile r in Main.projectile) if (r.active) { H(r); H(r.type); H(r.timeLeft); H(r.damage); H(r.knockBack); foreach (float a in r.ai) H(a); foreach (float a in r.localAI) H(a); H(r.rotation); H(r.frame); }
 		s.Append(" projectiles=" + ((uint)Done()).ToString("x"));
+		foreach (int v in new[] { Main.playerInventory ? 1 : 0, p.chest, p.sign, p.talkNPC, Main.npcShop, Main.editSign ? 1 : 0, Main.editChest ? 1 : 0, Main.mapFullscreen ? 1 : 0, Main.mouseItem.type, Main.mouseItem.stack }) H(v);
+		s.Append(" screen=" + ((uint)Done()).ToString("x"));
 		foreach (WorldItem i in Main.item) if (i.active) { H(i); H(i.inner.type); H(i.inner.stack); H(i.inner.prefix); }
-		return s.Append(" items=" + ((uint)Done()).ToString("x")).ToString();
+		s.Append(" items=" + ((uint)Done()).ToString("x"));
+		foreach (LeashedEntity e in (System.Collections.IEnumerable)typeof(LeashedEntity).GetField("ByWhoAmI", All).GetValue(null))
+			if (e != null) { H(e.whoAmI); H(e.position.X); H(e.position.Y); H(e.velocity.X); H(e.velocity.Y); if (e is Terraria.GameContent.LeashedEntities.LeashedKite k) { H(k.rotation); H(k.spriteDirection); H(k.windCurrent); H(k.oldRot == null ? 0f : k.oldRot[0]); } }
+		return s.Append(" leashed=" + ((uint)Done()).ToString("x")).ToString();
 	}
 }

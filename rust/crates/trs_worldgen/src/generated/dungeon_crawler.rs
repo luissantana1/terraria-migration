@@ -1196,8 +1196,8 @@ pub fn setup_dungeon_gen_var_variables<'a>(g: &'a Gen, mut gen_vars: Ref<dungeon
     }
     {
         let f5_ = &gen_vars.inner_potential_dungeon_bounds;
-        let mut m5_ = f5_.get();
         let f6_ = &gen_vars.outer_potential_dungeon_bounds;
+        let mut m5_ = f5_.get();
         let mut m6_ = f6_.get();
         dungeon_utils::create_potential_dungeon_bounds(
             g,

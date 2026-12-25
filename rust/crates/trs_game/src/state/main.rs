@@ -5731,6 +5731,17 @@ pub fn black_fade_camera_teleport<'a>(g: &'a Gen) {
     g.cloud.last_camera_center.set(Default::default());
 }
 
+/// `Main.BuyHairWindow` (Main.cs:44601).
+#[inline]
+pub fn buy_hair_window<'a>(g: &'a Gen) {
+    crate::effects::sound_of_near(g, 18i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    g.main.hair_window.set(false);
+    player::set_talk_npc(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), (-1i32));
+    g.main.npc_chat_corner_item.set(0i32);
+    crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    content_samples::fix_items_using_player_colours(g);
+}
+
 /// `Main.CalculateDamageNPCsTake` (Main.cs:67651).
 #[inline]
 pub fn calculate_damage_np_cs_take<'a>(g: &'a Gen, mut damage: i32, mut defense: i32) -> f64 {
@@ -5764,6 +5775,16 @@ pub fn calculate_damage_players_take_in_pvp<'a>(g: &'a Gen, mut damage: i32, mut
         num = 1.0f64;
     }
     return num;
+}
+
+/// `Main.CanDryadPlayStardewAnimation` (Main.cs:41330).
+#[inline]
+pub fn can_dryad_play_stardew_animation<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut npc: Ref<npc::Object>) -> bool {
+    let mut held_item: Ref<item::Object> = player::get_held_item(g, &player);
+    if ((!item::get_is_air(g, &held_item) && (held_item.type_.get() == 5275i32)) && (unsafe { npc.ai.r() }.at((0i32) as usize).get() != 24.0f32)) {
+        return (npc.type_.get() == 20i32);
+    }
+    return false;
 }
 
 /// `Main.CanStartInvasion` (Main.cs:65896).
@@ -5838,6 +5859,30 @@ pub fn cancel_clothes_window<'a>(g: &'a Gen, mut quiet: bool) {
         g.main.dresser_interface_dummy.get().voice_pitch_offset.set(g.main.old_voice_pitch.get());
         unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().skin_variant.set(g.main.dresser_interface_dummy.get().skin_variant.get());
         unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().voice_variant.set(g.main.dresser_interface_dummy.get().voice_variant.get());
+        content_samples::fix_items_using_player_colours(g);
+    }
+}
+
+/// `Main.CancelHairWindow` (Main.cs:44582).
+#[inline]
+pub fn cancel_hair_window<'a>(g: &'a Gen, mut quiet: bool) {
+    if g.main.hair_window.get() {
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().hair.set(g.main.old_hair_style.get());
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().hair_color.set(g.main.old_hair_color.get());
+        g.main.hair_window.set(false);
+        if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().talk_npc.get() > (-1i32))
+            && (unsafe { g.main.npc.r() }
+                .at((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().talk_npc.get()) as usize)
+                .get()
+                .type_
+                .get()
+                == 353i32))
+        {
+            player::set_talk_npc(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), (-1i32));
+        }
+        if !quiet {
+            crate::effects::sound_of_near(g, 11i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+        }
         content_samples::fix_items_using_player_colours(g);
     }
 }
@@ -6737,6 +6782,20 @@ pub fn clear_world_seed_flags<'a>(g: &'a Gen) {
     g.main.no_lightning_seed.set(false);
 }
 
+/// `Main.CloseNPCChatOrSign` (Main.cs:41561).
+#[inline]
+pub fn close_npc_chat_or_sign<'a>(g: &'a Gen, mut quiet: bool) {
+    player::close_sign(g, &main::get_local_player(g), true);
+    player::set_talk_npc(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), (-1i32));
+    g.main.npc_chat_corner_item.set(0i32);
+    g.main.npc_chat_text.set(Str::new(""));
+    if !quiet {
+        crate::effects::sound_of_near(g, 11i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    }
+    unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().release_mount.set(false);
+    ();
+}
+
 /// `Main.ClosePlayerChat` (Main.cs:18490).
 #[inline]
 pub fn close_player_chat<'a>(g: &'a Gen) {
@@ -6744,6 +6803,130 @@ pub fn close_player_chat<'a>(g: &'a Gen) {
     g.player_input.writing_text.set(false);
     unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().release_hook.set(false);
     unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().release_throw.set(false);
+}
+
+/// `Main.CraftItem_GrantItem` (Main.cs:43509).
+#[inline]
+pub fn craft_item_grant_item<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>, mut result: Ref<item::Object>, mut quick_craft: bool) {
+    result.stack.set((result.stack.get() + g.main.mouse_item.get().stack.get()));
+    g.main.mouse_item.set(result.clone());
+    if (quick_craft && !item::get_is_air(g, &g.main.mouse_item.get())) {
+        if crafting_requests::get_has_pending_requests(g) {
+            player::get_or_drop_item(g, &main::get_local_player(g), g.main.mouse_item.get(), g.get_item_settings.return_item_show_as_new_no_coin_merge.get());
+            g.main.mouse_item.set(item::new(g));
+        } else {
+            g.main.mouse_item.set(player::get_item(
+                g,
+                &main::get_local_player(g),
+                g.main.mouse_item.get(),
+                g.get_item_settings.return_item_show_as_new_no_coin_merge.get(),
+            ));
+        }
+    }
+    crafting_effects::on_craft_item_granted(g, recipe.clone(), result.clone(), quick_craft);
+    main::handle_weird_crafts(g, recipe.clone(), result.clone(), quick_craft);
+    achievements_helper::notify_item_craft(g, recipe.clone());
+    achievements_helper::notify_item_pickup_player_item(g, unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), recipe.create_item.get());
+}
+
+/// `Main.CursorColor` (Main.cs:53581).
+#[inline]
+pub fn cursor_color<'a>(g: &'a Gen) {
+    g.main.cursor_alpha.set((g.main.cursor_alpha.get() + ((g.main.cursor_color_direction.get() as f32) * 0.015f32)));
+    if (g.main.cursor_alpha.get() >= 1.0f32) {
+        g.main.cursor_alpha.set(1.0f32);
+        g.main.cursor_color_direction.set((-1i32));
+    }
+    if ((g.main.cursor_alpha.get() as f64) <= 0.6f64) {
+        g.main.cursor_alpha.set(0.6f32);
+        g.main.cursor_color_direction.set(1i32);
+    }
+    let mut num: f32 = ((g.main.cursor_alpha.get() * 0.3f32) + 0.7f32);
+    let mut r: u8 = (i32_f64(((((g.main.mouse_color.get().r() as i32) as f32) * g.main.cursor_alpha.get()) as f64)) as u8);
+    let mut g_: u8 = (i32_f64(((((g.main.mouse_color.get().g_() as i32) as f32) * g.main.cursor_alpha.get()) as f64)) as u8);
+    let mut b: u8 = (i32_f64(((((g.main.mouse_color.get().b() as i32) as f32) * g.main.cursor_alpha.get()) as f64)) as u8);
+    let mut alpha: u8 = (i32_f64(((255.0f32 * num) as f64)) as u8);
+    g.main.cursor_color.set(Color::new_i32_i32_i32_i32((r as i32), (g_ as i32), (b as i32), (alpha as i32)));
+    g.main.cursor_scale.set((((g.main.cursor_alpha.get() * 0.3f32) + 0.7f32) + 0.1f32));
+}
+
+/// `Main.CursorHasSpaceToCraftRecipe` (Main.cs:43210).
+#[inline]
+pub fn cursor_has_space_to_craft_recipe<'a>(g: &'a Gen, mut current_recipe: Ref<recipe::Object>) -> bool {
+    let mut moved_an_item_to_allow_crafting: bool = Default::default();
+    return main::try_allowing_to_craft_recipe(g, current_recipe.clone(), false, &mut moved_an_item_to_allow_crafting);
+}
+
+/// `Main.CycleClothingStyle` (Main.cs:53500).
+#[inline]
+pub fn cycle_clothing_style<'a>(g: &'a Gen, mut plr: Ref<player::Object>) {
+    main::cycle_clothing_style_inner(g, plr.clone());
+    while !main::is_valid_player_style(g, plr.clone()) {
+        main::cycle_clothing_style_inner(g, plr.clone());
+    }
+}
+
+/// `Main.CycleClothingStyle_Inner` (Main.cs:53519).
+pub fn cycle_clothing_style_inner<'a>(g: &'a Gen, mut plr: Ref<player::Object>) {
+    if player::get_male(g, &plr) {
+        let mut num: i32 = 0i32;
+        let mut variant_order_male: Arr<i32> = g.player_variant_id_sets.variant_order_male.get();
+        {
+            let mut i: i32 = 0i32;
+            'l1: while (i < variant_order_male.len()) {
+                if (variant_order_male.at((i) as usize).get() == plr.skin_variant.get()) {
+                    num = i;
+                    break 'l1;
+                }
+                i += 1;
+            }
+        }
+        if (num == (variant_order_male.len() - 1i32)) {
+            plr.skin_variant.set(variant_order_male.at((0i32) as usize).get());
+        } else {
+            plr.skin_variant.set(variant_order_male.at((num + 1i32) as usize).get());
+        }
+        return;
+    }
+    let mut num2: i32 = 0i32;
+    let mut variant_order_female: Arr<i32> = g.player_variant_id_sets.variant_order_female.get();
+    {
+        let mut j: i32 = 0i32;
+        'l2: while (j < variant_order_female.len()) {
+            if (variant_order_female.at((j) as usize).get() == plr.skin_variant.get()) {
+                num2 = j;
+                break 'l2;
+            }
+            j += 1;
+        }
+    }
+    if (num2 == (variant_order_female.len() - 1i32)) {
+        plr.skin_variant.set(variant_order_female.at((0i32) as usize).get());
+    } else {
+        plr.skin_variant.set(variant_order_female.at((num2 + 1i32) as usize).get());
+    }
+}
+
+/// `Main.CycleVoiceStyle` (Main.cs:53480).
+#[inline]
+pub fn cycle_voice_style<'a>(g: &'a Gen, mut plr: Ref<player::Object>, mut offset: i32) {
+    let mut num: i32 = 0i32;
+    let mut variant_order: Arr<i32> = g.player_voice_id.variant_order.get();
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < variant_order.len()) {
+            if (variant_order.at((i) as usize).get() == plr.voice_variant.get()) {
+                num = i;
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    num = ((num + offset) % variant_order.len());
+    if (num < 0i32) {
+        num = (num + variant_order.len());
+    }
+    plr.voice_variant.set(variant_order.at((num) as usize).get());
 }
 
 /// `Main.DamageVar` (Main.cs:67622).
@@ -6757,7 +6940,7 @@ pub fn damage_var<'a>(g: &'a Gen, mut dmg: f32, mut luck: f32) -> i32 {
                 num = num2;
             }
         }
-    } else if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (-luck))) {
+    } else if ((luck < 0.0f32) && (utils::next_float_unified_random(g, g.rand().clone()) < (0.0f32 - luck))) {
         let mut num3: f32 = (dmg * (1.0f32 + ((g.rand().next_i32_i32((-15i32), 16i32) as f32) * 0.01f32)));
         if (num3 < num) {
             num = num3;
@@ -6770,6 +6953,115 @@ pub fn damage_var<'a>(g: &'a Gen, mut dmg: f32, mut luck: f32) -> i32 {
 #[inline]
 pub fn do_npc_portrait_hop<'a>(g: &'a Gen) {
     g.main.npc_chat_portrait_frame_counter.set(0i32);
+}
+
+/// `Main.DoUpdate_AnimateCursorColors` (Main.cs:18412).
+#[inline]
+pub fn do_update_animate_cursor_colors<'a>(g: &'a Gen) {
+    main::cursor_color(g);
+    g.main.mouse_text_color.set((((g.main.mouse_text_color.get() as i32) + ((g.main.mouse_text_color_change.get() as u8) as i32)) as u8));
+    if ((g.main.mouse_text_color.get() as i32) >= 255i32) {
+        g.main.mouse_text_color_change.set((-1i32));
+    }
+    if ((g.main.mouse_text_color.get() as i32) <= 190i32) {
+        g.main.mouse_text_color_change.set(1i32);
+    }
+    g.main.master_color.set((g.main.master_color.get() + ((g.main.master_color_dir.get() as f32) * 0.05f32)));
+    if (g.main.master_color.get() > 1.0f32) {
+        g.main.master_color.set(1.0f32);
+        g.main.master_color_dir.set((-1i32));
+    }
+    if (g.main.master_color.get() < 0.0f32) {
+        g.main.master_color.set(0.0f32);
+        g.main.master_color_dir.set(1i32);
+    }
+}
+
+/// `Main.DoUpdate_AnimateDiscoRGB` (Main.cs:19793).
+pub fn do_update_animate_disco_rgb<'a>(g: &'a Gen, this: &Cut) {
+    let mut num: i32 = 7i32;
+    if (g.disco_style.get() == 0i32) {
+        g.main.disco_g.set((g.main.disco_g.get() + num));
+        if (g.main.disco_g.get() >= 255i32) {
+            g.main.disco_g.set(255i32);
+            g.disco_style.set(g.disco_style.get() + 1);
+        }
+    }
+    if (g.disco_style.get() == 1i32) {
+        g.main.disco_r.set((g.main.disco_r.get() - num));
+        if (g.main.disco_r.get() <= 0i32) {
+            g.main.disco_r.set(0i32);
+            g.disco_style.set(g.disco_style.get() + 1);
+        }
+    }
+    if (g.disco_style.get() == 2i32) {
+        g.main.disco_b.set((g.main.disco_b.get() + num));
+        if (g.main.disco_b.get() >= 255i32) {
+            g.main.disco_b.set(255i32);
+            g.disco_style.set(g.disco_style.get() + 1);
+        }
+    }
+    if (g.disco_style.get() == 3i32) {
+        g.main.disco_g.set((g.main.disco_g.get() - num));
+        if (g.main.disco_g.get() <= 0i32) {
+            g.main.disco_g.set(0i32);
+            g.disco_style.set(g.disco_style.get() + 1);
+        }
+    }
+    if (g.disco_style.get() == 4i32) {
+        g.main.disco_r.set((g.main.disco_r.get() + num));
+        if (g.main.disco_r.get() >= 255i32) {
+            g.main.disco_r.set(255i32);
+            g.disco_style.set(g.disco_style.get() + 1);
+        }
+    }
+    if (g.disco_style.get() == 5i32) {
+        g.main.disco_b.set((g.main.disco_b.get() - num));
+        if (g.main.disco_b.get() <= 0i32) {
+            g.main.disco_b.set(0i32);
+        }
+    }
+}
+
+/// `Main.DoUpdate_AnimateTileGlows` (Main.cs:18437).
+#[inline]
+pub fn do_update_animate_tile_glows<'a>(g: &'a Gen) {
+    g.main.demon_torch.set((g.main.demon_torch.get() + ((g.main.demon_torch_dir.get() as f32) * 0.01f32)));
+    if (g.main.demon_torch.get() > 1.0f32) {
+        g.main.demon_torch.set(1.0f32);
+        g.main.demon_torch_dir.set((-1i32));
+    }
+    if (g.main.demon_torch.get() < 0.0f32) {
+        g.main.demon_torch.set(0.0f32);
+        g.main.demon_torch_dir.set(1i32);
+    }
+    g.main.martian_light.set((g.main.martian_light.get() + ((g.main.martian_light_dir.get() as f32) * 0.015f32)));
+    if (g.main.martian_light.get() > 1.0f32) {
+        g.main.martian_light.set(1.0f32);
+        g.main.martian_light_dir.set((-1i32));
+    }
+    if (g.main.martian_light.get() < 0.0f32) {
+        g.main.martian_light.set(0.0f32);
+        g.main.martian_light_dir.set(1i32);
+    }
+}
+
+/// `Main.DoUpdate_AnimateVisualPlayerAura` (Main.cs:19771).
+#[inline]
+pub fn do_update_animate_visual_player_aura<'a>(g: &'a Gen) {
+    if ((g.main.g_fade_dir.get() as i32) == 1i32) {
+        g.main.g_fader.set((g.main.g_fader.get() + 0.1f32));
+        g.main.g_fade.set((i32_f64((g.main.g_fader.get() as f64)) as u8));
+        if ((g.main.g_fade.get() as i32) > 150i32) {
+            g.main.g_fade_dir.set(0u8);
+        }
+    } else {
+        g.main.g_fader.set((g.main.g_fader.get() - 0.1f32));
+        g.main.g_fade.set((i32_f64((g.main.g_fader.get() as f64)) as u8));
+        if ((g.main.g_fade.get() as i32) < 100i32) {
+            g.main.g_fade_dir.set(1u8);
+        }
+    }
 }
 
 /// `Main.DoUpdateInWorld` (Main.cs:17925).
@@ -6901,6 +7193,19 @@ pub fn do_update_in_world_inner<'a>(g: &'a Gen, this: &Cut) {
     }
 }
 
+/// `Main.DryadText_Do_StardewValleyBit` (Main.cs:41152).
+#[inline]
+pub fn dryad_text_do_stardew_valley_bit<'a>(g: &'a Gen) {
+    g.npc.prevent_joja_cola_dialog.set(true);
+    g.npc.reroll_dryad_text.set(2i32);
+    player::consume_item(g, &main::get_local_player(g), 5275i32, true, false);
+    {
+        npc::have_dryad_do_stardew_animation(g);
+    }
+    g.main.npc_chat_text.set(crate::given::text(g, &Str::new("StardewTalk.PlayerGivesCola"), &[]));
+    achievements_helper::notify_progression_event(g, 46i32);
+}
+
 /// `Main.FakeLoadInvasionStart` (Main.cs:65970).
 #[inline]
 pub fn fake_load_invasion_start<'a>(g: &'a Gen) {
@@ -6981,6 +7286,205 @@ pub fn get_bestiary_progress_report<'a>(g: &'a Gen) -> bestiary_unlock_progress_
         o_.completion_amount_total = num;
         o_
     };
+}
+
+/// `Main.GetCoinValueText_Nurse` (Main.cs:40723).
+pub fn get_coin_value_text_nurse<'a>(g: &'a Gen, chat_color: &mut Color, heal_cost: &mut i32) -> Str {
+    let mut text: Str = Str::new("");
+    let mut num: i32 = 0i32;
+    let mut num2: i32 = 0i32;
+    let mut num3: i32 = 0i32;
+    let mut num4: i32 = 0i32;
+    let mut num5: i32 = (*heal_cost);
+    if ((num5 > 0i32) && (num5 < 1i32)) {
+        num5 = 1i32;
+    }
+    if (num5 < 0i32) {
+        num5 = 0i32;
+    }
+    (*heal_cost) = num5;
+    if (num5 >= 1000000i32) {
+        num = (num5 / 1000000i32);
+        num5 = (num5 - (num * 1000000i32));
+    }
+    if (num5 >= 10000i32) {
+        num2 = (num5 / 10000i32);
+        num5 = (num5 - (num2 * 10000i32));
+    }
+    if (num5 >= 100i32) {
+        num3 = (num5 / 100i32);
+        num5 = (num5 - (num3 * 100i32));
+    }
+    if (num5 >= 1i32) {
+        num4 = num5;
+    }
+    if (num > 0i32) {
+        text = crate::given::join(&[
+            &crate::given::join(&[
+                &crate::given::join(&[&crate::given::join(&[&text.clone(), &Str::new(&(num).to_string())]), &Str::new(" ")]),
+                &crate::given::lang(g, "inter", 15i32),
+            ]),
+            &Str::new(" "),
+        ]);
+    }
+    if (num2 > 0i32) {
+        text = crate::given::join(&[
+            &crate::given::join(&[
+                &crate::given::join(&[&crate::given::join(&[&text.clone(), &Str::new(&(num2).to_string())]), &Str::new(" ")]),
+                &crate::given::lang(g, "inter", 16i32),
+            ]),
+            &Str::new(" "),
+        ]);
+    }
+    if (num3 > 0i32) {
+        text = crate::given::join(&[
+            &crate::given::join(&[
+                &crate::given::join(&[&crate::given::join(&[&text.clone(), &Str::new(&(num3).to_string())]), &Str::new(" ")]),
+                &crate::given::lang(g, "inter", 17i32),
+            ]),
+            &Str::new(" "),
+        ]);
+    }
+    if (num4 > 0i32) {
+        text = crate::given::join(&[
+            &crate::given::join(&[
+                &crate::given::join(&[&crate::given::join(&[&text.clone(), &Str::new(&(num4).to_string())]), &Str::new(" ")]),
+                &crate::given::lang(g, "inter", 18i32),
+            ]),
+            &Str::new(" "),
+        ]);
+    }
+    let mut num6: f32 = (((g.main.mouse_text_color.get() as i32) as f32) / 255.0f32);
+    if (num > 0i32) {
+        (*chat_color) = Color::new_i32_i32_i32_i32(
+            ((i32_f64(((220.0f32 * num6) as f64)) as u8) as i32),
+            ((i32_f64(((220.0f32 * num6) as f64)) as u8) as i32),
+            ((i32_f64(((198.0f32 * num6) as f64)) as u8) as i32),
+            (g.main.mouse_text_color.get() as i32),
+        );
+    } else if (num2 > 0i32) {
+        (*chat_color) = Color::new_i32_i32_i32_i32(
+            ((i32_f64(((224.0f32 * num6) as f64)) as u8) as i32),
+            ((i32_f64(((201.0f32 * num6) as f64)) as u8) as i32),
+            ((i32_f64(((92.0f32 * num6) as f64)) as u8) as i32),
+            (g.main.mouse_text_color.get() as i32),
+        );
+    } else if (num3 > 0i32) {
+        (*chat_color) = Color::new_i32_i32_i32_i32(
+            ((i32_f64(((181.0f32 * num6) as f64)) as u8) as i32),
+            ((i32_f64(((192.0f32 * num6) as f64)) as u8) as i32),
+            ((i32_f64(((193.0f32 * num6) as f64)) as u8) as i32),
+            (g.main.mouse_text_color.get() as i32),
+        );
+    } else if (num4 > 0i32) {
+        (*chat_color) = Color::new_i32_i32_i32_i32(
+            ((i32_f64(((246.0f32 * num6) as f64)) as u8) as i32),
+            ((i32_f64(((138.0f32 * num6) as f64)) as u8) as i32),
+            ((i32_f64(((96.0f32 * num6) as f64)) as u8) as i32),
+            (g.main.mouse_text_color.get() as i32),
+        );
+    }
+    return text.clone();
+}
+
+/// `Main.GetCoinValueText_TaxCollector` (Main.cs:40795).
+pub fn get_coin_value_text_tax_collector<'a>(g: &'a Gen, chat_color: &mut Color, heal_cost: &mut i32) -> Str {
+    let mut text: Str = Str::new("");
+    let mut num: i32 = 0i32;
+    let mut num2: i32 = 0i32;
+    let mut num3: i32 = 0i32;
+    let mut num4: i32 = 0i32;
+    let mut tax_money: i32 = unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().tax_money.get();
+    tax_money = i32_f64(
+        (((tax_money as f32) / unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().current_shopping_settings.get().price_adjustment)
+            as f64),
+    );
+    if (tax_money < 0i32) {
+        tax_money = 0i32;
+    }
+    (*heal_cost) = tax_money;
+    if (tax_money >= 1000000i32) {
+        num = (tax_money / 1000000i32);
+        tax_money = (tax_money - (num * 1000000i32));
+    }
+    if (tax_money >= 10000i32) {
+        num2 = (tax_money / 10000i32);
+        tax_money = (tax_money - (num2 * 10000i32));
+    }
+    if (tax_money >= 100i32) {
+        num3 = (tax_money / 100i32);
+        tax_money = (tax_money - (num3 * 100i32));
+    }
+    if (tax_money >= 1i32) {
+        num4 = tax_money;
+    }
+    if (num > 0i32) {
+        text = crate::given::join(&[
+            &crate::given::join(&[
+                &crate::given::join(&[&crate::given::join(&[&text.clone(), &Str::new(&(num).to_string())]), &Str::new(" ")]),
+                &crate::given::lang(g, "inter", 15i32),
+            ]),
+            &Str::new(" "),
+        ]);
+    }
+    if (num2 > 0i32) {
+        text = crate::given::join(&[
+            &crate::given::join(&[
+                &crate::given::join(&[&crate::given::join(&[&text.clone(), &Str::new(&(num2).to_string())]), &Str::new(" ")]),
+                &crate::given::lang(g, "inter", 16i32),
+            ]),
+            &Str::new(" "),
+        ]);
+    }
+    if (num3 > 0i32) {
+        text = crate::given::join(&[
+            &crate::given::join(&[
+                &crate::given::join(&[&crate::given::join(&[&text.clone(), &Str::new(&(num3).to_string())]), &Str::new(" ")]),
+                &crate::given::lang(g, "inter", 17i32),
+            ]),
+            &Str::new(" "),
+        ]);
+    }
+    if (num4 > 0i32) {
+        text = crate::given::join(&[
+            &crate::given::join(&[
+                &crate::given::join(&[&crate::given::join(&[&text.clone(), &Str::new(&(num4).to_string())]), &Str::new(" ")]),
+                &crate::given::lang(g, "inter", 18i32),
+            ]),
+            &Str::new(" "),
+        ]);
+    }
+    let mut num5: f32 = (((g.main.mouse_text_color.get() as i32) as f32) / 255.0f32);
+    if (num > 0i32) {
+        (*chat_color) = Color::new_i32_i32_i32_i32(
+            ((i32_f64(((220.0f32 * num5) as f64)) as u8) as i32),
+            ((i32_f64(((220.0f32 * num5) as f64)) as u8) as i32),
+            ((i32_f64(((198.0f32 * num5) as f64)) as u8) as i32),
+            (g.main.mouse_text_color.get() as i32),
+        );
+    } else if (num2 > 0i32) {
+        (*chat_color) = Color::new_i32_i32_i32_i32(
+            ((i32_f64(((224.0f32 * num5) as f64)) as u8) as i32),
+            ((i32_f64(((201.0f32 * num5) as f64)) as u8) as i32),
+            ((i32_f64(((92.0f32 * num5) as f64)) as u8) as i32),
+            (g.main.mouse_text_color.get() as i32),
+        );
+    } else if (num3 > 0i32) {
+        (*chat_color) = Color::new_i32_i32_i32_i32(
+            ((i32_f64(((181.0f32 * num5) as f64)) as u8) as i32),
+            ((i32_f64(((192.0f32 * num5) as f64)) as u8) as i32),
+            ((i32_f64(((193.0f32 * num5) as f64)) as u8) as i32),
+            (g.main.mouse_text_color.get() as i32),
+        );
+    } else if (num4 > 0i32) {
+        (*chat_color) = Color::new_i32_i32_i32_i32(
+            ((i32_f64(((246.0f32 * num5) as f64)) as u8) as i32),
+            ((i32_f64(((138.0f32 * num5) as f64)) as u8) as i32),
+            ((i32_f64(((96.0f32 * num5) as f64)) as u8) as i32),
+            (g.main.mouse_text_color.get() as i32),
+        );
+    }
+    return text.clone();
 }
 
 /// `Main.get_Difficulty` (Main.cs:2789).
@@ -7214,6 +7718,47 @@ pub fn get_mouse_world<'a>(g: &'a Gen) -> Vector2 {
 #[inline]
 pub fn get_no_functional_surface<'a>(g: &'a Gen) -> bool {
     return (g.main.world_surface.get() <= 30.0f64);
+}
+
+/// `Main.GetNurseHealCost` (Main.cs:40924).
+pub fn get_nurse_heal_cost<'a>(g: &'a Gen) -> i32 {
+    let mut num: i32 = (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max2.get()
+        - unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.player.max_buffs.get()) {
+            let mut num2: i32 = unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().buff_type.r() }.at((i) as usize).get();
+            if ((unsafe { g.main.debuff.r() }.at((num2) as usize).get()
+                && (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().buff_time.r() }.at((i) as usize).get() > 60i32))
+                && (((num2 < 0i32) || (num2 >= g.buff_id.count.get())) || !unsafe { g.buff_id_sets.nurse_cannot_remove_debuff.r() }.at((num2) as usize).get()))
+            {
+                num = (num + 100i32);
+            }
+            i += 1;
+        }
+    }
+    if g.npc.downed_golem_boss.get() {
+        num = (num * 200i32);
+    } else if g.npc.downed_plant_boss.get() {
+        num = (num * 150i32);
+    } else if g.npc.downed_mech_boss_any.get() {
+        num = (num * 100i32);
+    } else if g.main.hard_mode.get() {
+        num = (num * 60i32);
+    } else if (g.npc.downed_boss3.get() || g.npc.downed_queen_bee.get()) {
+        num = (num * 25i32);
+    } else if g.npc.downed_boss2.get() {
+        num = (num * 10i32);
+    } else if g.npc.downed_boss1.get() {
+        num = (num * 3i32);
+    }
+    if main::get_expert_mode(g) {
+        num = (num * 2i32);
+    }
+    if main::get_local_player(g).discount_available.get() {
+        num = i32_f64((((num as f32) * 0.8f32) as f64));
+    }
+    return i32_f64((((num as f32) * main::get_local_player(g).current_shopping_settings.get().price_adjustment) as f64));
 }
 
 /// `Main.GetObjectTrackingCameraPan` (Main.cs:64097).
@@ -7511,6 +8056,708 @@ pub fn handle_meteor_fall<'a>(g: &'a Gen) {
     }
 }
 
+/// `Main.HandleWeirdCrafts` (Main.cs:43532).
+#[inline]
+pub fn handle_weird_crafts<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>, mut result: Ref<item::Object>, mut quick_craft: bool) {
+    if (recipe.create_item.get().type_.get() == 6148i32) {
+        main::kill_projectiles_of_type_for_local_player(g, 1093i16);
+    }
+    if (recipe.create_item.get().type_.get() == 6149i32) {
+        main::kill_projectiles_of_type_for_local_player(g, 1094i16);
+    }
+}
+
+/// `Main.HelpText` (Main.cs:39899).
+pub fn help_text<'a>(g: &'a Gen) {
+    let mut flag: bool = false;
+    if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() > 100i32) {
+        flag = true;
+    }
+    let mut flag2: bool = false;
+    if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_mana_max.get() > 20i32) {
+        flag2 = true;
+    }
+    let mut flag3: bool = ((main::get_local_player(g).difficulty.get() as i32) == 3i32);
+    let mut num: i16 = ((if flag3 { 1i32 } else { 3509i32 }) as i16);
+    let mut num2: i16 = ((if flag3 { 10i32 } else { 3506i32 }) as i16);
+    let mut flag4: bool = true;
+    let mut flag5: bool = false;
+    let mut flag6: bool = false;
+    let mut flag7: bool = false;
+    let mut flag8: bool = false;
+    let mut flag9: bool = false;
+    let mut flag10: bool = !item::get_is_air(g, &unsafe { main::get_local_player(g).misc_equips.r() }.at((4i32) as usize).get());
+    let mut flag11: bool = false;
+    let mut flag12: bool = false;
+    let mut flag13: bool = false;
+    let mut flag14: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        while (i < 58i32) {
+            let mut item: Ref<item::Object> = unsafe { main::get_local_player(g).inventory.r() }.at((i) as usize).get();
+            if !item::get_is_air(g, &item) {
+                if ((item.pick.get() > 0i32) && (item.type_.get() != (num as i32))) {
+                    flag4 = false;
+                }
+                if ((item.axe.get() > 0i32) && (item.type_.get() != (num2 as i32))) {
+                    flag4 = false;
+                }
+                if ((item.hammer.get() > 0i32) && (!flag3 || (item.type_.get() != 7i32))) {
+                    flag4 = false;
+                }
+                if ((((((((item.type_.get() == 11i32) || (item.type_.get() == 12i32)) || (item.type_.get() == 13i32)) || (item.type_.get() == 14i32))
+                    || (item.type_.get() == 699i32))
+                    || (item.type_.get() == 700i32))
+                    || (item.type_.get() == 701i32))
+                    || (item.type_.get() == 702i32))
+                {
+                    flag5 = true;
+                }
+                if ((((((((item.type_.get() == 19i32) || (item.type_.get() == 20i32)) || (item.type_.get() == 21i32)) || (item.type_.get() == 22i32))
+                    || (item.type_.get() == 703i32))
+                    || (item.type_.get() == 704i32))
+                    || (item.type_.get() == 705i32))
+                    || (item.type_.get() == 706i32))
+                {
+                    flag6 = true;
+                }
+                if (item.type_.get() == 75i32) {
+                    flag7 = true;
+                }
+                if (item.type_.get() == 38i32) {
+                    flag8 = true;
+                }
+                if ((((((item.type_.get() == 68i32) || (item.type_.get() == 70i32)) || (item.type_.get() == 1330i32)) || (item.type_.get() == 1331i32))
+                    || (item.type_.get() == 67i32))
+                    || (item.type_.get() == 2886i32))
+                {
+                    flag9 = true;
+                }
+                if ((!flag10 && (item.shoot.get() > 0i32)) && unsafe { g.main.proj_hook.r() }.at((item.shoot.get()) as usize).get()) {
+                    flag10 = true;
+                }
+                if (item.type_.get() == 3347i32) {
+                    flag11 = true;
+                }
+                if (item.type_.get() == 174i32) {
+                    flag12 = true;
+                }
+                if (item.type_.get() == 1141i32) {
+                    flag13 = true;
+                }
+                if ((((((item.type_.get() == 1533i32) || (item.type_.get() == 1534i32)) || (item.type_.get() == 1535i32)) || (item.type_.get() == 1536i32))
+                    || (item.type_.get() == 1537i32))
+                    || (item.type_.get() == 4714i32))
+                {
+                    flag14 = true;
+                }
+            }
+            i += 1;
+        }
+    }
+    let mut flag15: bool = false;
+    let mut flag16: bool = false;
+    let mut flag17: bool = false;
+    let mut flag18: bool = false;
+    let mut flag19: bool = false;
+    let mut flag20: bool = false;
+    let mut flag21: bool = false;
+    let mut flag22: bool = false;
+    let mut flag23: bool = false;
+    let mut flag24: bool = false;
+    let mut flag25: bool = false;
+    let mut flag26: bool = false;
+    let mut flag27: bool = false;
+    let mut flag28: bool = false;
+    let mut flag29: bool = false;
+    let mut flag30: bool = false;
+    let mut flag31: bool = false;
+    let mut flag32: bool = false;
+    let mut flag33: bool = false;
+    let mut flag34: bool = false;
+    let mut flag35: bool = false;
+    let mut flag36: bool = false;
+    let mut flag37: bool = false;
+    let mut flag38: bool = false;
+    let mut flag39: bool = false;
+    let mut num3: i32 = 0i32;
+    {
+        let mut j: i32 = 0i32;
+        while (j < g.main.max_np_cs.get()) {
+            if unsafe { g.main.npc.r() }.at((j) as usize).get().active.get() {
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().town_npc.get() && (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() != 37i32))
+                {
+                    num3 += 1;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 17i32) {
+                    flag15 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 18i32) {
+                    flag16 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 19i32) {
+                    flag18 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 20i32) {
+                    flag17 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 54i32) {
+                    flag23 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 124i32) {
+                    flag20 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 38i32) {
+                    flag19 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 108i32) {
+                    flag21 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 107i32) {
+                    flag22 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 228i32) {
+                    flag24 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 178i32) {
+                    flag25 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 209i32) {
+                    flag26 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 353i32) {
+                    flag27 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 633i32) {
+                    flag39 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 369i32) {
+                    flag28 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 441i32) {
+                    flag29 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 229i32) {
+                    flag30 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 207i32) {
+                    flag31 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 160i32) {
+                    flag32 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 588i32) {
+                    flag33 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 227i32) {
+                    flag34 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 208i32) {
+                    flag35 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 550i32) {
+                    flag36 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 368i32) {
+                    flag37 = true;
+                }
+                if (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == 453i32) {
+                    flag38 = true;
+                }
+            }
+            j += 1;
+        }
+    }
+    'l3: loop {
+        g.main.help_text.set(g.main.help_text.get() + 1);
+        if (crate::given::text_exists(
+            &crate::given::join(&[&Str::new("GuideHelpText.Help_"), &Str::new(&(g.main.help_text.get()).to_string())]),
+            include_str!("bestiary_texts.txt"),
+        ) && {
+            let (r_, t_) = crate::given::text_if(g, &crate::given::join(&[&Str::new("GuideHelpText.Help_"), &Str::new(&(g.main.help_text.get()).to_string())]));
+            g.main.npc_chat_text.set(t_);
+            r_
+        }) {
+            return;
+        }
+        if flag4 {
+            if (g.main.help_text.get() == 1i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 177i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 2i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 178i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 3i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 179i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 4i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 180i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 5i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 181i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 6i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 182i32, false));
+                return;
+            }
+        }
+        if (((flag4 && !flag5) && !flag6) && (g.main.help_text.get() == 11i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 183i32, false));
+            return;
+        }
+        if ((flag4 & flag5) && !flag6) {
+            if (g.main.help_text.get() == 21i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 184i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 22i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 185i32, false));
+                return;
+            }
+        }
+        if (flag4 & flag6) {
+            if (g.main.help_text.get() == 31i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 186i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 32i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 187i32, false));
+                return;
+            }
+        }
+        if (!flag && (g.main.help_text.get() == 41i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 188i32, false));
+            return;
+        }
+        if (!flag2 && (g.main.help_text.get() == 42i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 189i32, false));
+            return;
+        }
+        if ((!flag2 && !flag7) && (g.main.help_text.get() == 43i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 190i32, false));
+            return;
+        }
+        if (!flag15 && !flag16) {
+            if (g.main.help_text.get() == 51i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 191i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 52i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 192i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 53i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 193i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 54i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 194i32, false));
+                return;
+            }
+            if (g.main.help_text.get() == 55i32) {
+                g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpText.Help_1065"), &[]));
+                return;
+            }
+        }
+        if (!flag15 && (g.main.help_text.get() == 61i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 195i32, false));
+            return;
+        }
+        if (!flag16 && (g.main.help_text.get() == 62i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 196i32, false));
+            return;
+        }
+        if (!flag18 && (g.main.help_text.get() == 63i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 197i32, false));
+            return;
+        }
+        if (!flag17 && (g.main.help_text.get() == 64i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 198i32, false));
+            return;
+        }
+        if ((!flag20 && (g.main.help_text.get() == 65i32)) && g.npc.downed_boss3.get()) {
+            g.main.npc_chat_text.set(lang::dialog(g, 199i32, false));
+            return;
+        }
+        if ((!flag23 && (g.main.help_text.get() == 66i32)) && g.npc.downed_boss3.get()) {
+            g.main.npc_chat_text.set(lang::dialog(g, 200i32, false));
+            return;
+        }
+        if (!flag19 && (g.main.help_text.get() == 67i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 201i32, false));
+            return;
+        }
+        if ((!flag22 && g.npc.downed_boss2.get()) && (g.main.help_text.get() == 68i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 202i32, false));
+            return;
+        }
+        if ((!flag21 && g.main.hard_mode.get()) && (g.main.help_text.get() == 69i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 203i32, false));
+            return;
+        }
+        if ((!flag24 && (g.main.help_text.get() == 70i32)) && g.npc.downed_boss2.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1100"), &[]));
+            return;
+        }
+        if ((!flag25 && (g.main.help_text.get() == 71i32)) && g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1101"), &[]));
+            return;
+        }
+        if ((((!flag26 && (g.main.help_text.get() == 72i32)) && g.npc.downed_mech_boss1.get()) && g.npc.downed_mech_boss2.get())
+            && g.npc.downed_mech_boss3.get())
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1102"), &[]));
+            return;
+        }
+        if (!flag27 && (g.main.help_text.get() == 73i32)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1103"), &[]));
+            return;
+        }
+        if (!flag28 && (g.main.help_text.get() == 74i32)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1104"), &[]));
+            return;
+        }
+        if ((!flag29 && (g.main.help_text.get() == 75i32)) && g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1105"), &[]));
+            return;
+        }
+        if ((!flag30 && (g.main.help_text.get() == 76i32)) && g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1106"), &[]));
+            return;
+        }
+        if (!flag31 && (g.main.help_text.get() == 77i32)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1107"), &[]));
+            return;
+        }
+        if ((!flag32 && (g.main.help_text.get() == 78i32)) && g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1108"), &[]));
+            return;
+        }
+        if (!flag33 && (g.main.help_text.get() == 79i32)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1109"), &[]));
+            return;
+        }
+        if ((!flag34 && (g.main.help_text.get() == 80i32)) && (num3 >= 5i32)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1110"), &[]));
+            return;
+        }
+        if ((!flag35 && (g.main.help_text.get() == 81i32)) && (num3 >= 17i32)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1111"), &[]));
+            return;
+        }
+        if ((!flag36 && g.npc.downed_boss2.get()) && (g.main.help_text.get() == 82i32)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1112"), &[]));
+            return;
+        }
+        if ((!flag37 && (g.main.help_text.get() == 83i32)) & flag15) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1113"), &[]));
+            return;
+        }
+        if ((!flag38 && (g.main.help_text.get() == 84i32)) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1114"), &[]));
+            return;
+        }
+        if ((!flag39 && (g.main.help_text.get() == 85i32)) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1115"), &[]));
+            return;
+        }
+        if ((flag8 && !g.world_gen.crimson.get()) && (g.main.help_text.get() == 100i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, 204i32, false));
+            return;
+        }
+        if (flag9 && (g.main.help_text.get() == 101i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, (if g.world_gen.crimson.get() { 403i32 } else { 205i32 }), false));
+            return;
+        }
+        if ((flag8 | flag9) && (g.main.help_text.get() == 102i32)) {
+            g.main.npc_chat_text.set(lang::dialog(g, (if g.world_gen.crimson.get() { 402i32 } else { 206i32 }), false));
+            return;
+        }
+        if ((flag8 && g.world_gen.crimson.get()) && (g.main.help_text.get() == 103i32)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1159"), &[]));
+            return;
+        }
+        if ((((!flag10 && (g.main.help_text.get() == 201i32)) && !g.main.hard_mode.get()) && !g.npc.downed_boss3.get()) && !g.npc.downed_boss2.get()) {
+            g.main.npc_chat_text.set(lang::dialog(g, 207i32, false));
+            return;
+        }
+        if (((g.main.help_text.get() == 202i32) && !g.main.hard_mode.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 140i32))
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1120"), &[]));
+            return;
+        }
+        if (((g.main.help_text.get() == 203i32) && g.main.hard_mode.get()) && g.npc.downed_mech_boss_any.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1121"), &[]));
+            return;
+        }
+        if ((((g.main.help_text.get() == 204i32) && !g.npc.downed_goblins.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 200i32))
+            && g.world_gen.shadow_orb_smashed.get())
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1122"), &[]));
+            return;
+        }
+        if ((((g.main.help_text.get() == 205i32) && g.main.hard_mode.get()) && !g.npc.downed_pirates.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 200i32))
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1123"), &[]));
+            return;
+        }
+        if ((((g.main.help_text.get() == 206i32) && g.main.hard_mode.get()) && g.npc.downed_golem_boss.get()) && !g.npc.downed_martians.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1124"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 207i32) && ((g.npc.downed_boss1.get() || g.npc.downed_boss2.get()) || g.npc.downed_boss3.get())) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1125"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 208i32) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1130"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 209i32) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1131"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 210i32) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1132"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 211i32) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1133"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 212i32) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1134"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 213i32) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1135"), &[]));
+            return;
+        }
+        if (((g.main.help_text.get() == 214i32) && !g.main.hard_mode.get()) && (flag5 | flag6)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1136"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 215i32) && (main::get_local_player(g).angler_quests_finished.get() < 1i32)) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1137"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 216i32) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1138"), &[]));
+            return;
+        }
+        if (((g.main.help_text.get() == 1000i32) && !g.npc.downed_boss1.get()) && !g.npc.downed_boss2.get()) {
+            g.main.npc_chat_text.set(lang::dialog(g, 208i32, false));
+            return;
+        }
+        if (((g.main.help_text.get() == 1001i32) && !g.npc.downed_boss1.get()) && !g.npc.downed_boss2.get()) {
+            g.main.npc_chat_text.set(lang::dialog(g, 209i32, false));
+            return;
+        }
+        if ((g.main.help_text.get() == 1002i32) && !g.npc.downed_boss2.get()) {
+            if g.world_gen.crimson.get() {
+                g.main.npc_chat_text.set(lang::dialog(g, 331i32, false));
+            } else {
+                g.main.npc_chat_text.set(lang::dialog(g, 210i32, false));
+            }
+            return;
+        }
+        if (((g.main.help_text.get() == 1050i32) && !g.npc.downed_boss1.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() < 200i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, 211i32, false));
+            return;
+        }
+        if (((g.main.help_text.get() == 1051i32) && !g.npc.downed_boss1.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_defense.get() <= 10i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, 212i32, false));
+            return;
+        }
+        if ((((g.main.help_text.get() == 1052i32) && !g.npc.downed_boss1.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 200i32))
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_defense.get() > 10i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, (if g.world_gen.crimson.get() { 404i32 } else { 213i32 }), false));
+            return;
+        }
+        if ((((g.main.help_text.get() == 1053i32) && g.npc.downed_boss1.get()) && !g.npc.downed_boss2.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() < 300i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, 214i32, false));
+            return;
+        }
+        if (((((g.main.help_text.get() == 1054i32) && g.npc.downed_boss1.get()) && !g.npc.downed_boss2.get()) && !g.world_gen.crimson.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 300i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, 215i32, false));
+            return;
+        }
+        if (((((g.main.help_text.get() == 1055i32) && g.npc.downed_boss1.get()) && !g.npc.downed_boss2.get()) && !g.world_gen.crimson.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 300i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, 216i32, false));
+            return;
+        }
+        if ((((g.main.help_text.get() == 1056i32) && g.npc.downed_boss1.get()) && g.npc.downed_boss2.get()) && !g.npc.downed_boss3.get()) {
+            g.main.npc_chat_text.set(lang::dialog(g, 217i32, false));
+            return;
+        }
+        if ((((((g.main.help_text.get() == 1057i32) && g.npc.downed_boss1.get()) && g.npc.downed_boss2.get()) && g.npc.downed_boss3.get())
+            && !g.main.hard_mode.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() < 400i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, 218i32, false));
+            return;
+        }
+        if ((((((g.main.help_text.get() == 1058i32) && g.npc.downed_boss1.get()) && g.npc.downed_boss2.get()) && g.npc.downed_boss3.get())
+            && !g.main.hard_mode.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 400i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, 219i32, false));
+            return;
+        }
+        if ((((((g.main.help_text.get() == 1059i32) && g.npc.downed_boss1.get()) && g.npc.downed_boss2.get()) && g.npc.downed_boss3.get())
+            && !g.main.hard_mode.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 400i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, 220i32, false));
+            return;
+        }
+        if ((((((g.main.help_text.get() == 1060i32) && g.npc.downed_boss1.get()) && g.npc.downed_boss2.get()) && g.npc.downed_boss3.get())
+            && !g.main.hard_mode.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 400i32))
+        {
+            g.main.npc_chat_text.set(lang::dialog(g, 221i32, false));
+            return;
+        }
+        if (((g.main.help_text.get() == 1061i32) && g.main.hard_mode.get()) && !g.npc.downed_plant_boss.get()) {
+            g.main.npc_chat_text.set(lang::dialog(g, (if g.world_gen.crimson.get() { 401i32 } else { 222i32 }), false));
+            return;
+        }
+        if (((g.main.help_text.get() == 1062i32) && g.main.hard_mode.get()) && !g.npc.downed_plant_boss.get()) {
+            g.main.npc_chat_text.set(lang::dialog(g, 223i32, false));
+            return;
+        }
+        if (((((g.main.help_text.get() == 1140i32) && g.npc.downed_boss1.get()) && !g.npc.downed_boss2.get()) && g.world_gen.crimson.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 300i32))
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1140"), &[]));
+            return;
+        }
+        if (((((g.main.help_text.get() == 1141i32) && g.npc.downed_boss1.get()) && !g.npc.downed_boss2.get()) && g.world_gen.crimson.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 300i32))
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1141"), &[]));
+            return;
+        }
+        if (((g.main.help_text.get() == 1142i32) && g.npc.downed_boss2.get()) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1142"), &[]));
+            return;
+        }
+        if ((((g.main.help_text.get() == 1143i32) && g.npc.downed_boss2.get()) && !g.npc.downed_queen_bee.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 300i32))
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1143"), &[]));
+            return;
+        }
+        if ((g.main.help_text.get() == 1144i32) & flag11) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1144"), &[]));
+            return;
+        }
+        if (((g.main.help_text.get() == 1145i32) & flag12) && !g.main.hard_mode.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1145"), &[]));
+            return;
+        }
+        if (((((g.main.help_text.get() == 1146i32) && g.main.hard_mode.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().wings_logic.get() == 0i32))
+            && !mount::get_active2(g, &main::get_local_player(g).mount.get()))
+            && !g.npc.downed_plant_boss.get())
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1146"), &[]));
+            return;
+        }
+        if ((((g.main.help_text.get() == 1147i32) && g.main.hard_mode.get()) && (g.world_gen_saved_ore_tiers.adamantite.get() == 111i32))
+            && !g.npc.downed_mech_boss_any.get())
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1147"), &[]));
+            return;
+        }
+        if ((((g.main.help_text.get() == 1148i32) && g.main.hard_mode.get()) && (g.world_gen_saved_ore_tiers.adamantite.get() == 223i32))
+            && !g.npc.downed_mech_boss_any.get())
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1148"), &[]));
+            return;
+        }
+        if ((((g.main.help_text.get() == 1149i32) && g.main.hard_mode.get()) && g.npc.downed_mech_boss_any.get())
+            && (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() < 500i32))
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1149"), &[]));
+            return;
+        }
+        if ((((((g.main.help_text.get() == 1150i32) && g.main.hard_mode.get()) && g.npc.downed_mech_boss1.get()) && g.npc.downed_mech_boss2.get())
+            && g.npc.downed_mech_boss3.get())
+            && !g.npc.downed_plant_boss.get())
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1150"), &[]));
+            return;
+        }
+        if (((((g.main.help_text.get() == 1151i32) && g.main.hard_mode.get()) && g.npc.downed_plant_boss.get()) && !g.npc.downed_golem_boss.get()) & flag13) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1151"), &[]));
+            return;
+        }
+        if (((((g.main.help_text.get() == 1152i32) && g.main.hard_mode.get()) && g.npc.downed_plant_boss.get()) && !g.npc.downed_golem_boss.get()) && !flag13) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1152"), &[]));
+            return;
+        }
+        if (((g.main.help_text.get() == 1153i32) && g.main.hard_mode.get()) & flag14) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1153"), &[]));
+            return;
+        }
+        if (((g.main.help_text.get() == 1154i32) && g.main.hard_mode.get()) && !g.npc.downed_fishron.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1154"), &[]));
+            return;
+        }
+        if (((((g.main.help_text.get() == 1155i32) && g.main.hard_mode.get()) && g.npc.downed_golem_boss.get()) && !g.npc.downed_halloween_tree.get())
+            && !g.npc.downed_halloween_king.get())
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1155"), &[]));
+            return;
+        }
+        if ((((((g.main.help_text.get() == 1156i32) && g.main.hard_mode.get()) && g.npc.downed_golem_boss.get()) && !g.npc.downed_christmas_ice_queen.get())
+            && !g.npc.downed_christmas_tree.get())
+            && !g.npc.downed_christmas_santank.get())
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1156"), &[]));
+            return;
+        }
+        if (((((g.main.help_text.get() == 1157i32) && g.main.hard_mode.get()) && g.npc.downed_golem_boss.get()) && npc::any_np_cs(g, 437i32))
+            && !g.npc.downed_moonlord.get())
+        {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1157"), &[]));
+            return;
+        }
+        if ((((g.main.help_text.get() == 1158i32) && g.main.hard_mode.get()) && g.npc.lunar_apocalypse_is_up.get()) && !g.npc.downed_moonlord.get()) {
+            g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1158"), &[]));
+            return;
+        }
+        if ((((g.main.help_text.get() == 1159i32) && g.npc.downed_boss1.get()) && g.npc.downed_boss2.get()) && !g.npc.downed_deerclops.get()) {
+            break 'l3;
+        }
+        if (g.main.help_text.get() > 1200i32) {
+            g.main.help_text.set(0i32);
+        }
+    }
+    g.main.npc_chat_text.set(crate::given::text(g, &Str::new("GuideHelpTextSpecific.Help_1160"), &[]));
+}
+
 /// `Main.hslToRgb` (Main.cs:48995).
 #[inline]
 pub fn hsl_to_rgb_f32_f32_f32_u8<'a>(g: &'a Gen, mut hue: f32, mut saturation: f32, mut luminosity: f32, mut a: u8) -> Color {
@@ -7565,9 +8812,6 @@ pub fn hue2rgb<'a>(g: &'a Gen, mut c: f64, mut t1: f64, mut t2: f64) -> f64 {
 
 /// `Main.Initialize` (Main.cs:6590).
 pub fn initialize<'a>(g: &'a Gen, this: &Cut) {
-    g.starting("Terraria.Main.Initialize 6592", || {
-        ();
-    });
     g.starting("Terraria.Main.Initialize 6593", || {
         unsafe { g.main.music_fade.r() }.at((50i32) as usize).set(1.0f32);
     });
@@ -7875,9 +9119,7 @@ pub fn initialize_almost_everything<'a>(g: &'a Gen, this: &Cut) {
         content_samples::fix_items_after_recipes_are_added(g);
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6785", || {
-        {
-            crate::given::note(g, "UI.ItemSorting.SetupWhiteLists", &[]);
-        };
+        ();
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6786", || {
         content_samples::rebuild_item_creative_sorting_i_ds_after_recipes_are_set_up(g);
@@ -12189,12 +13431,37 @@ pub fn is_tile_spelunkable_u16_i16_i16<'a>(g: &'a Gen, mut type_cache: u16, mut 
     return false;
 }
 
+/// `Main.IsValidPlayerStyle` (Main.cs:53509).
+#[inline]
+pub fn is_valid_player_style<'a>(g: &'a Gen, mut plr: Ref<player::Object>) -> bool {
+    let mut skin_variant: i32 = plr.skin_variant.get();
+    if (((skin_variant - 10i32) as u32) <= 1u32) {
+        return false;
+    }
+    return true;
+}
+
 /// `Main.ItemIconCacheUpdate` (Main.cs:47523).
 #[inline]
 pub fn item_icon_cache_update<'a>(g: &'a Gen, mut selected_item_id: i32) {
     g.main.item_icon_cache_screen_position.set(main::get_mouse_screen(g));
     g.main.item_icon_cache_selected_item_id.set(selected_item_id);
     g.main.item_icon_cache_time.set(10i32);
+}
+
+/// `Main.KillProjectilesOfTypeForLocalPlayer` (Main.cs:43544).
+#[inline]
+pub fn kill_projectiles_of_type_for_local_player<'a>(g: &'a Gen, mut proj_id_tokill: i16) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 1000i32) {
+            let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((i) as usize).get();
+            if ((projectile.active.get() && (projectile.owner.get() == g.main.my_player.get())) && (projectile.type_.get() == (proj_id_tokill as i32))) {
+                projectile::kill(g, &projectile);
+            }
+            i += 1;
+        }
+    }
 }
 
 /// `Main.LocalPlayerHasPendingInventoryActions` (Main.cs:43500).
@@ -12220,7 +13487,308 @@ pub fn moondialing<'a>(g: &'a Gen) {
 #[inline]
 pub fn notify_of_event<'a>(g: &'a Gen, mut type_: i32) {}
 
+/// `Main.NPCChatText_DoAnglerQuest` (Main.cs:41099).
+pub fn npc_chat_text_do_angler_quest<'a>(g: &'a Gen) {
+    g.main.npc_chat_corner_item.set(0i32);
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    let mut flag: bool = false;
+    if (!g.main.angler_quest_finished.get()
+        && !g.main.angler_who_finished_today.get().contains(&unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().name.get()))
+    {
+        let mut num: i32 = player::find_item_i32(
+            g,
+            &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(),
+            unsafe { g.main.angler_quest_item_net_i_ds.r() }.at((g.main.angler_quest.get()) as usize).get(),
+        );
+        if (num != (-1i32)) {
+            unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((num) as usize).get().stack.set(
+                unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((num) as usize).get().stack.get() - 1,
+            );
+            if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((num) as usize).get().stack.get() <= 0i32)
+            {
+                unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.get().at((num) as usize).set(item::new(g));
+            }
+            flag = true;
+            crate::effects::sound_of_near(g, 24i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+            unsafe { g.main.player.r() }
+                .at((g.main.my_player.get()) as usize)
+                .get()
+                .angler_quests_finished
+                .set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().angler_quests_finished.get() + 1);
+            player::get_angler_reward(
+                g,
+                &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(),
+                unsafe { g.main.npc.r() }.at((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().talk_npc.get()) as usize).get(),
+                unsafe { g.main.angler_quest_item_net_i_ds.r() }.at((g.main.angler_quest.get()) as usize).get(),
+            );
+        }
+    }
+    g.main.npc_chat_text.set(lang::angler_quest_chat(g, flag));
+    if flag {
+        g.main.angler_quest_finished.set(true);
+        {
+            g.main.angler_who_finished_today.get().add(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().name.get());
+        }
+        achievements_helper::handle_angler_service(g);
+    }
+    main::do_npc_portrait_hop(g);
+}
+
+/// `Main.NPCChatText_DoNurseHeal` (Main.cs:40974).
+pub fn npc_chat_text_do_nurse_heal<'a>(g: &'a Gen, mut heal_cost: i32) {
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    if (heal_cost > 0i32) {
+        if player::buy_item(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), (heal_cost as i64), (-1i32)) {
+            achievements_helper::handle_nurse_service(g, heal_cost);
+            crate::effects::sound_near(g, &g.sound_id.item4.get(), (-1i32), (-1i32), 0.0f32, 1.0f32);
+            player::heal_effect(
+                g,
+                &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(),
+                (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max2.get()
+                    - unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get()),
+                true,
+            );
+            if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get() as f64)
+                < ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max2.get() as f64) * 0.25f64))
+            {
+                g.main.npc_chat_text.set(lang::dialog(g, 227i32, false));
+            } else if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get() as f64)
+                < ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max2.get() as f64) * 0.5f64))
+            {
+                g.main.npc_chat_text.set(lang::dialog(g, 228i32, false));
+            } else if ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life.get() as f64)
+                < ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max2.get() as f64) * 0.75f64))
+            {
+                g.main.npc_chat_text.set(lang::dialog(g, 229i32, false));
+            } else {
+                g.main.npc_chat_text.set(lang::dialog(g, 230i32, false));
+            }
+            unsafe { g.main.player.r() }
+                .at((g.main.my_player.get()) as usize)
+                .get()
+                .stat_life
+                .set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max2.get());
+            {
+                let mut i: i32 = 0i32;
+                while (i < g.player.max_buffs.get()) {
+                    let mut num: i32 = unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().buff_type.r() }.at((i) as usize).get();
+                    if ((unsafe { g.main.debuff.r() }.at((num) as usize).get()
+                        && (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().buff_time.r() }.at((i) as usize).get() > 0i32))
+                        && (((num < 0i32) || (num >= g.buff_id.count.get()))
+                            || !unsafe { g.buff_id_sets.nurse_cannot_remove_debuff.r() }.at((num) as usize).get()))
+                    {
+                        player::del_buff(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), i);
+                        i = (-1i32);
+                    }
+                    i += 1;
+                }
+            }
+        } else {
+            let mut num2: i32 = g.rand().next_i32(3i32);
+            if (num2 == 0i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 52i32, false));
+            }
+            if (num2 == 1i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 53i32, false));
+            }
+            if (num2 == 2i32) {
+                g.main.npc_chat_text.set(lang::dialog(g, 54i32, false));
+            }
+        }
+    } else {
+        let mut num3: i32 = g.rand().next_i32(3i32);
+        if !g.child_safety.disabled.get() {
+            num3 = g.rand().next_i32_i32(1i32, 3i32);
+        }
+        match num3 {
+            0i32 => {
+                g.main.npc_chat_text.set(lang::dialog(g, 55i32, false));
+            }
+            1i32 => {
+                g.main.npc_chat_text.set(lang::dialog(g, 56i32, false));
+            }
+            2i32 => {
+                g.main.npc_chat_text.set(lang::dialog(g, 57i32, false));
+            }
+            _ => {}
+        }
+    }
+    main::do_npc_portrait_hop(g);
+}
+
+/// `Main.NPCChatText_DoTaxCollector` (Main.cs:41051).
+pub fn npc_chat_text_do_tax_collector<'a>(g: &'a Gen) {
+    if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().tax_money.get() > 0i32) {
+        let mut tax_money: i32 = unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().tax_money.get();
+        tax_money = i32_f64(
+            (((tax_money as f32) / unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().current_shopping_settings.get().price_adjustment)
+                as f64),
+        );
+        'l1: while (tax_money > 0i32) {
+            let mut source: Ref<i_entity_source::Object> = entity_source_gift::new(
+                g,
+                Entity::from(
+                    unsafe { g.main.npc.r() }.at((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().talk_npc.get()) as usize).get(),
+                ),
+            );
+            if (tax_money > 1000000i32) {
+                let mut num: i32 = (tax_money / 1000000i32);
+                tax_money = (tax_money - (1000000i32 * num));
+                item::request_new_item(
+                    g,
+                    source.clone(),
+                    player::entity_get_center(g, &main::get_local_player(g)),
+                    74i32,
+                    num,
+                    0i32,
+                    1i32,
+                    Default::default(),
+                    Default::default(),
+                );
+                continue 'l1;
+            }
+            if (tax_money > 10000i32) {
+                let mut num2: i32 = (tax_money / 10000i32);
+                tax_money = (tax_money - (10000i32 * num2));
+                item::request_new_item(
+                    g,
+                    source.clone(),
+                    player::entity_get_center(g, &main::get_local_player(g)),
+                    73i32,
+                    num2,
+                    0i32,
+                    1i32,
+                    Default::default(),
+                    Default::default(),
+                );
+                continue 'l1;
+            }
+            if (tax_money > 100i32) {
+                let mut num3: i32 = (tax_money / 100i32);
+                tax_money = (tax_money - (100i32 * num3));
+                item::request_new_item(
+                    g,
+                    source.clone(),
+                    player::entity_get_center(g, &main::get_local_player(g)),
+                    72i32,
+                    num3,
+                    0i32,
+                    1i32,
+                    Default::default(),
+                    Default::default(),
+                );
+                continue 'l1;
+            }
+            let mut num4: i32 = tax_money;
+            if (num4 < 1i32) {
+                num4 = 1i32;
+            }
+            tax_money = (tax_money - num4);
+            item::request_new_item(
+                g,
+                source.clone(),
+                player::entity_get_center(g, &main::get_local_player(g)),
+                71i32,
+                num4,
+                0i32,
+                1i32,
+                Default::default(),
+                Default::default(),
+            );
+        }
+        g.main.npc_chat_text.set(lang::dialog(g, g.rand().next_i32_i32(380i32, 384i32), false));
+        unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().tax_money.set(0i32);
+    } else {
+        g.main.npc_chat_text.set(lang::dialog(g, g.rand().next_i32_i32(390i32, 401i32), false));
+    }
+    main::do_npc_portrait_hop(g);
+}
+
+/// `Main.NPCChatText_DyeTraderRarePlant` (Main.cs:40872).
+#[inline]
+pub fn npc_chat_text_dye_trader_rare_plant<'a>(g: &'a Gen) {
+    g.main.npc_chat_corner_item.set(0i32);
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    let mut got_dye: bool = false;
+    let mut num: i32 =
+        player::find_item_bools(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), g.item_id_sets.exotic_plants_for_dye_trade.get());
+    if (num != (-1i32)) {
+        unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }
+            .at((num) as usize)
+            .get()
+            .stack
+            .set(unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((num) as usize).get().stack.get() - 1);
+        if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((num) as usize).get().stack.get() <= 0i32) {
+            unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.get().at((num) as usize).set(item::new(g));
+        }
+        got_dye = true;
+        crate::effects::sound_of_near(g, 24i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+        player::get_dye_trader_reward(
+            g,
+            &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(),
+            unsafe { g.main.npc.r() }.at((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().talk_npc.get()) as usize).get(),
+        );
+    }
+    g.main.npc_chat_text.set(lang::dye_trader_quest_chat(g, got_dye));
+}
+
+/// `Main.NPCChatText_GuideReverseCrafting` (Main.cs:40901).
+#[inline]
+pub fn npc_chat_text_guide_reverse_crafting<'a>(g: &'a Gen) {
+    g.main.player_inventory.set(true);
+    g.main.npc_chat_text.set(Str::new(""));
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    g.main.in_guide_craft_menu.set(true);
+    if (g.player_settings.crafting_grid_control.get() == 0i32) {
+        {
+            let n1_: bool = true;
+            crate::given::note(g, "GameContent.UI.NewCraftingUI.Open", &[n1_ as u8 as f64]);
+        };
+    }
+    main::try_change_pips_page(g, 0i32);
+    {
+        let n2_: i32 = 0i32;
+        crate::given::note(g, "UI.Gamepad.UILinkPointNavigator.GoToDefaultPage", &[n2_ as f64]);
+    };
+}
+
+/// `Main.NPCChatText_PartyGirlSwapMusic` (Main.cs:40915).
+#[inline]
+pub fn npc_chat_text_party_girl_swap_music<'a>(g: &'a Gen) {
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    let mut num: i32 = g.rand().next_i32_i32(1i32, 4i32);
+    g.main.npc_chat_text.set(crate::given::text(g, &crate::given::join(&[&Str::new("PartyGirlSpecialText.Music"), &Str::new(&(num).to_string())]), &[]));
+    g.main.swap_music.set(!g.main.swap_music.get());
+    main::do_npc_portrait_hop(g);
+}
+
+/// `Main.NPCChatText_TavernkeepAdvice` (Main.cs:40864).
+#[inline]
+pub fn npc_chat_text_tavernkeep_advice<'a>(g: &'a Gen) {
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    main::help_text(g);
+    g.main.npc_chat_text.set(lang::bartender_help_text(
+        g,
+        unsafe { g.main.npc.r() }.at((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().talk_npc.get()) as usize).get(),
+    ));
+    main::do_npc_portrait_hop(g);
+}
+
+/// `Main.NPCChatText_TinkererReforge` (Main.cs:40892).
+#[inline]
+pub fn npc_chat_text_tinkerer_reforge<'a>(g: &'a Gen) {
+    g.main.player_inventory.set(true);
+    g.main.npc_chat_text.set(Str::new(""));
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    g.main.in_reforge_menu.set(true);
+    {
+        let n1_: i32 = 0i32;
+        crate::given::note(g, "UI.Gamepad.UILinkPointNavigator.GoToDefaultPage", &[n1_ as f64]);
+    };
+}
+
 /// `Main.OpenClothesWindow` (Main.cs:45064).
+#[inline]
 pub fn open_clothes_window<'a>(g: &'a Gen) {
     if g.main.clothes_window.get() {
         main::cancel_clothes_window(g, false);
@@ -12229,10 +13797,7 @@ pub fn open_clothes_window<'a>(g: &'a Gen) {
     g.main.h_bar.set((-1.0f32));
     g.main.l_bar.set((-1.0f32));
     g.main.s_bar.set((-1.0f32));
-    {
-        let n1_: bool = true;
-        crate::given::note(g, "UI.IngameUIWindows.CloseAll", &[n1_ as u8 as f64]);
-    };
+    ingame_ui_windows::close_all(g, true);
     g.main.clothes_window.set(true);
     crate::effects::sound_of_near(g, 10i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
     g.main.sel_clothes.set(0i32);
@@ -12250,6 +13815,31 @@ pub fn open_clothes_window<'a>(g: &'a Gen) {
     g.main.old_clothes_style.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().skin_variant.get());
     g.main.old_voice_style.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().voice_variant.get());
     g.main.old_voice_pitch.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().voice_pitch_offset.get());
+}
+
+/// `Main.OpenHairWindow` (Main.cs:44569).
+#[inline]
+pub fn open_hair_window<'a>(g: &'a Gen) {
+    g.main.h_bar.set((-1.0f32));
+    g.main.l_bar.set((-1.0f32));
+    g.main.s_bar.set((-1.0f32));
+    g.main.player_inventory.set(false);
+    g.main.npc_chat_text.set(Str::new(""));
+    g.main.old_hair_style.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().hair.get());
+    g.main.old_hair_color.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().hair_color.get());
+    g.main.hair_window.set(true);
+    crate::effects::sound_of_near(g, 10i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+}
+
+/// `Main.OpenShop` (Main.cs:41340).
+#[inline]
+pub fn open_shop<'a>(g: &'a Gen, this: &Cut, mut shop_index: i32) {
+    g.main.player_inventory.set(true);
+    g.main.stack_split.set(9999i32);
+    g.main.npc_chat_text.set(Str::new(""));
+    main::set_npc_shop_index(g, shop_index);
+    chest::setup_shop(g, &unsafe { g.shop.r() }.at((g.main.npc_shop.get()) as usize).get(), g.main.npc_shop.get());
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
 }
 
 /// `Main.PlayInteractiveProjectileOpenCloseSound` (Main.cs:38820).
@@ -12298,8 +13888,82 @@ pub fn post_update_all_projectiles<'a>(g: &'a Gen, this: &Cut) {}
 /// `Main.PreUpdateAllProjectiles` (Main.cs:17734).
 #[inline]
 pub fn pre_update_all_projectiles<'a>(g: &'a Gen, this: &Cut) {
-    {};
+    spelunker_projectile_helper::on_pre_update_all_projectiles(g, &g.spelunker.get());
     chum_bucket_projectile_helper::on_pre_update_all_projectiles(g, &g.chum.get());
+}
+
+/// `Main.ReforgeItemInReforgeSlot` (Main.cs:42796).
+pub fn reforge_item_in_reforge_slot<'a>(g: &'a Gen) {
+    item::reset_prefix(g, &g.main.reforge_item.get());
+    let mut rolled_prefix_is_top_tier: bool = Default::default();
+    crate::given::item_prefix_i32_ref_bool(g, &g.main.reforge_item.get(), (-2i32), &mut rolled_prefix_is_top_tier);
+    crate::effects::popup_item(
+        g,
+        (if rolled_prefix_is_top_tier { 6i32 } else { 3i32 }),
+        &g.main.reforge_item.get(),
+        player::entity_get_center(g, &main::get_local_player(g)),
+        g.main.reforge_item.get().stack.get(),
+        true,
+        false,
+    );
+    if rolled_prefix_is_top_tier {
+        crate::effects::sound_near(g, &g.sound_id.best_reforge.get(), (-1i32), (-1i32), 0.0f32, 1.0f32);
+        g.main.reforge_cooldown.set(60i32);
+        crate::effects::particles(
+            g,
+            true,
+            5u8,
+            {
+                let mut o_ = particle_orchestra_settings::Struct::default();
+                o_.position_in_world = Vector2::op_addition(
+                    player::get_mounted_center(g, &main::get_local_player(g)),
+                    Vector2::new_f32_f32(0.0f32, ((-16.0f32) * main::get_local_player(g).grav_dir.get())),
+                );
+                o_.movement_vector =
+                    Vector2::op_addition(Vector2::new_f32_f32(48.0f32, 0.0f32), utils::next_vector2_circular(g, g.rand().clone(), 16.0f32, 16.0f32));
+                o_
+            },
+            Some(g.main.my_player.get()),
+        );
+        crate::effects::particles(
+            g,
+            true,
+            5u8,
+            {
+                let mut o_ = particle_orchestra_settings::Struct::default();
+                o_.position_in_world = Vector2::op_addition(
+                    player::get_mounted_center(g, &main::get_local_player(g)),
+                    Vector2::new_f32_f32(0.0f32, ((-16.0f32) * main::get_local_player(g).grav_dir.get())),
+                );
+                o_.movement_vector =
+                    Vector2::op_addition(Vector2::new_f32_f32(0.0f32, 16.0f32), utils::next_vector2_circular(g, g.rand().clone(), 5.0f32, 5.0f32));
+                o_
+            },
+            Some(g.main.my_player.get()),
+        );
+        {
+            let mut i: i32 = 0i32;
+            while (i < 3i32) {
+                crate::effects::particles(
+                    g,
+                    true,
+                    18u8,
+                    {
+                        let mut o_ = particle_orchestra_settings::Struct::default();
+                        o_.position_in_world = Vector2::op_addition(
+                            player::get_mounted_center(g, &main::get_local_player(g)),
+                            utils::next_vector2_circular(g, g.rand().clone(), 16.0f32, 16.0f32),
+                        );
+                        o_
+                    },
+                    Some(g.main.my_player.get()),
+                );
+                i += 1;
+            }
+        }
+    } else {
+        crate::effects::sound_near(g, &g.sound_id.item37.get(), (-1i32), (-1i32), 0.0f32, 1.0f32);
+    }
 }
 
 /// `Main.RegisterItemAnimation` (Main.cs:3722).
@@ -12400,6 +14064,15 @@ pub fn rgb_to_hsl<'a>(g: &'a Gen, mut new_color: Color) -> Vector3 {
     return Vector3::new_f32_f32_f32(num4, y, num5);
 }
 
+/// `Main.SaveClothesWindow` (Main.cs:45118).
+#[inline]
+pub fn save_clothes_window<'a>(g: &'a Gen) {
+    content_samples::fix_items_using_player_colours(g);
+    crate::effects::sound_of_near(g, 7i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    g.main.clothes_window.set(false);
+    crate::sync::send_data(g, 4i32, (-1i32), (-1i32), Default::default(), g.main.my_player.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+}
+
 /// `Main.SetCameraLerp` (Main.cs:3235).
 #[inline]
 pub fn set_camera_lerp<'a>(g: &'a Gen, mut lerp: f32, mut time: i32) {
@@ -12414,6 +14087,12 @@ pub fn set_game_mode<'a>(g: &'a Gen, mut value: i32) {
     if game_mode_id::is_valid(g, value) {
         g.main.active_world_file_data.get().world_file_data_game_mode.set(value);
     }
+}
+
+/// `Main.SetNPCShopIndex` (Main.cs:41350).
+#[inline]
+pub fn set_npc_shop_index<'a>(g: &'a Gen, mut index: i32) {
+    g.main.npc_shop.set(index);
 }
 
 /// `Main.SetTileValue` (Main.cs:6545).
@@ -12508,6 +14187,25 @@ pub fn should_show_invisible_blocks_and_walls<'a>(g: &'a Gen) -> bool {
         return main::get_scene_metrics(g).perspective_player.get().can_see_invisible_blocks.get();
     }
     return true;
+}
+
+/// `Main.SkipToTime` (Main.cs:66682).
+#[inline]
+pub fn skip_to_time<'a>(g: &'a Gen, mut time_to_set: i32, mut set_is_day_time: bool) {
+    let _ = g.main.time.get();
+    let _ = g.main.day_time.get();
+    while (set_is_day_time != g.main.day_time.get()) {
+        let mut stop_events: bool = main::should_normal_events_be_able_to_start(g);
+        if g.main.day_time.get() {
+            main::update_time_start_night(g, &mut stop_events);
+        } else {
+            main::update_time_start_day(g, &mut stop_events);
+        }
+    }
+    g.main.time.set((time_to_set as f64));
+    if (g.main.net_mode.get() == 2i32) {
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
 }
 
 /// `Main.StartCameraTransitionForPlayerTeleport` (Main.cs:63946).
@@ -12976,6 +14674,15 @@ pub fn stop_slime_rain<'a>(g: &'a Gen, mut announce: bool) {
         g.main.slime_warning_time.set(g.main.slime_warning_delay.get());
         crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
+}
+
+/// `Main.SubmitSignText` (Main.cs:41575).
+#[inline]
+pub fn submit_sign_text<'a>(g: &'a Gen) {
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    let mut num: i32 = unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().sign.get();
+    sign::text_sign(g, num, g.main.npc_chat_text.get());
+    g.main.edit_sign.set(false);
 }
 
 /// `Main.Sundialing` (Main.cs:6311).
@@ -13487,6 +15194,91 @@ pub fn teleport_effect<'a>(
 #[inline]
 pub fn toggle_gameplay_updates<'a>(g: &'a Gen, mut state: bool) {
     g.main.can_update_gameplay.set(state);
+}
+
+/// `Main.TryAllowingToCraftRecipe` (Main.cs:43216).
+pub fn try_allowing_to_craft_recipe<'a>(
+    g: &'a Gen,
+    mut current_recipe: Ref<recipe::Object>,
+    mut try_fitting_item_in_inventory_to_allow_crafting: bool,
+    moved_an_item_to_allow_crafting: &mut bool,
+) -> bool {
+    (*moved_an_item_to_allow_crafting) = false;
+    let mut item: Ref<item::Object> = g.main.mouse_item.get();
+    let mut flag: bool = false;
+    if !item::get_is_air(g, &fake_cursor_item::get_item2(g)) {
+        item = fake_cursor_item::get_item2(g);
+        flag = true;
+    }
+    if item::get_is_air(g, &item) {
+        return true;
+    }
+    if ((!item::can_have_prefixes(g, &item) && item::can_stack(g, item.clone(), current_recipe.create_item.get()))
+        && ((item.stack.get() + current_recipe.create_item.get().stack.get()) <= item.max_stack.get()))
+    {
+        return true;
+    }
+    if ((try_fitting_item_in_inventory_to_allow_crafting && !flag)
+        && player_item_space_status::get_can_take_item_to_personal_inventory(g, &mut {
+            player::item_space_item(g, &main::get_local_player(g), g.main.mouse_item.get())
+        }))
+    {
+        g.main.mouse_item.set(player::get_item(
+            g,
+            &main::get_local_player(g),
+            g.main.mouse_item.get(),
+            g.get_item_settings.return_item_show_as_new_no_coin_merge.get(),
+        ));
+        if item::get_is_air(g, &g.main.mouse_item.get()) {
+            (*moved_an_item_to_allow_crafting) = true;
+            return true;
+        }
+        if ((!item::can_have_prefixes(g, &g.main.mouse_item.get()) && item::can_stack(g, g.main.mouse_item.get(), current_recipe.create_item.get()))
+            && ((g.main.mouse_item.get().stack.get() + current_recipe.create_item.get().stack.get()) <= g.main.mouse_item.get().max_stack.get()))
+        {
+            (*moved_an_item_to_allow_crafting) = true;
+            return true;
+        }
+    }
+    return false;
+}
+
+/// `Main.TryChangePipsPage` (Main.cs:3779).
+#[inline]
+pub fn try_change_pips_page<'a>(g: &'a Gen, mut mode: i32) -> bool {
+    if (g.main.pips_current_page.get() == mode) {
+        return false;
+    }
+    g.main.pips_current_page.set(mode);
+    g.main.pips_use_grid.set(false);
+    return true;
+}
+
+/// `Main.TryFreeingElderSlime` (Main.cs:44024).
+#[inline]
+pub fn try_freeing_elder_slime<'a>(g: &'a Gen, mut npc_index: i32) -> bool {
+    let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get();
+    let mut type_: i16 = 327i16;
+    let mut in_void_bag: bool = false;
+    let mut num: i32 = player::find_item_in_inventory_or_open_void_bag(g, &player, (type_ as i32), &mut in_void_bag);
+    if (num == (-1i32)) {
+        return false;
+    }
+    let mut item: Ref<item::Object> = Default::default();
+    item =
+        (if !in_void_bag { unsafe { player.inventory.r() }.at((num) as usize).get() } else { unsafe { player.bank4.get().item.r() }.at((num) as usize).get() });
+    if ({
+        let v_ = &item.stack;
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ - 1;
+        v_.set(t_);
+        o_ - 1
+    } <= 0i32)
+    {
+        item::turn_to_air(g, &item);
+    }
+    return true;
 }
 
 /// `Main.UpdateCameraLerp` (Main.cs:18342).

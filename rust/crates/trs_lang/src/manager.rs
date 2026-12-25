@@ -119,6 +119,14 @@ impl LocalizedText {
         Ok(self.text.clone())
     }
 
+    /// `GetValueIfConditionsMet`: `None` when a condition is not met or a name is missing (`formatted` is null then).
+    pub fn value_if_met(&self, globals: &HashMap<String, Arg>) -> Result<Option<String>, FormatError> {
+        match &self.variable {
+            Some(v) => v.try_format(&GlobalsLookup(globals)),
+            None => Ok(Some(self.text.clone())),
+        }
+    }
+
     /// `FormatWith(obj)` with the object lookup: the formatted text, or `Value` when a name is missing.
     pub fn format_with(&self, lookup: &dyn Lookup, globals: &HashMap<String, Arg>) -> Result<String, FormatError> {
         match self.try_format_with(lookup)? {

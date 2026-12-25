@@ -454,6 +454,68 @@ pub fn clear<'a>(g: &'a Gen) {
     g.banner_system.any_new_claimable_banners.set(false);
 }
 
+/// `GameContent.BannerSystem.ClearNewBanner` (BannerSystem.cs:155).
+#[inline]
+pub fn clear_new_banner<'a>(g: &'a Gen, mut banner: i32) {
+    unsafe { g.banner_system.new_banner.r() }.at((banner) as usize).set(false);
+    if g.banner_system.any_new_claimable_banners.get() {
+        banner_system::refresh_any_new_claimable_banners(g);
+    }
+}
+
+/// `GameContent.BannerSystem.HandleBannerClaimRequest` (BannerSystem.cs:295).
+pub fn handle_banner_claim_request<'a>(g: &'a Gen, mut banner: i32, mut amount: u16, mut plr: i32) {
+    if ((amount as i32) < 1i32) {
+        amount = 1u16;
+    }
+    let mut num: u16 = math::min_u16(amount, unsafe { g.banner_system.claimable_banners.r() }.at((banner) as usize).get());
+    if ((num as i32) > 0i32) {
+        {
+            let v_ = &unsafe { g.banner_system.claimable_banners.r() }.at((banner) as usize);
+            let n_ = (((v_.get() as i32) - (num as i32)) as u16);
+            v_.set(n_);
+        }
+        amount = (((amount as i32) - (num as i32)) as u16);
+        if (g.main.net_mode.get() == 2i32) {
+            ();
+        }
+        if ((unsafe { g.banner_system.claimable_banners.r() }.at((banner) as usize).get() as i32) == 0i32) {
+            unsafe { g.banner_system.new_banner.r() }.at((banner) as usize).set(false);
+            if g.banner_system.any_new_claimable_banners.get() {
+                banner_system::refresh_any_new_claimable_banners(g);
+            }
+        }
+        if g.main.net_mode.get() != 2i32 {
+            banner_system::handle_banner_claim_response(g, (banner), (num as i32) as u16, (true));
+        };
+    }
+    if ((amount as i32) > 0i32) {
+        ();
+    }
+}
+
+/// `GameContent.BannerSystem.HandleBannerClaimResponse` (BannerSystem.cs:326).
+#[inline]
+pub fn handle_banner_claim_response<'a>(g: &'a Gen, mut banner: i32, mut amount: u16, mut granted: bool) {
+    let mut num: i32 = banner_system::banner_to_item(g, banner);
+    fake_cursor_item::remove(g, num, (amount as i32));
+    if granted {
+        let mut amount_left_to_add: i32 = (amount as i32);
+        let mut local_player: Ref<player::Object> = main::get_local_player(g);
+        if (((!g.main.player_inventory.get() || local_player.dead.get()) || !item::try_add_stack(g, &g.main.mouse_item.get(), num, &mut amount_left_to_add))
+            && (amount_left_to_add > 0i32))
+        {
+            player::quick_spawn_item_i_entity_source_i32_i32(
+                g,
+                &local_player,
+                player::get_item_source_inventory_overflow(g, &local_player),
+                num,
+                amount_left_to_add,
+            );
+        }
+    }
+}
+
 /// `GameContent.BannerSystem.Load` (BannerSystem.cs:188).
 pub fn load<'a>(g: &'a Gen, mut reader: Stream, mut version: i32) {
     let mut num: i32 = (reader.read_int16() as i32);
@@ -1350,6 +1412,21 @@ pub fn np_cto_banner<'a>(g: &'a Gen, mut i: i32) -> i32 {
         }
         _ => {
             return 0i32;
+        }
+    }
+}
+
+/// `GameContent.BannerSystem.RefreshAnyNewClaimableBanners` (BannerSystem.cs:286).
+#[inline]
+pub fn refresh_any_new_claimable_banners<'a>(g: &'a Gen) {
+    g.banner_system.any_new_claimable_banners.set(false);
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.banner_system.new_banner.r() }.len()) {
+            g.banner_system
+                .any_new_claimable_banners
+                .set((g.banner_system.any_new_claimable_banners.get() | unsafe { g.banner_system.new_banner.r() }.at((i) as usize).get()));
+            i += 1;
         }
     }
 }

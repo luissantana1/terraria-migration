@@ -12,6 +12,23 @@ impl Statics {
     }
 }
 
+/// `GameContent.CraftingRequests.CanCraftLocally` (CraftingRequests.cs:184).
+#[inline]
+pub fn can_craft_locally<'a>(g: &'a Gen, mut req: recipe_required_item_entry::Struct, mut chests: List<Ref<chest::Object>>) -> bool {
+    let mut num: i32 = 0i32;
+    num = (num + crafting_requests::count_matches_required_item_entry_items_i32(g, req, main::get_local_player(g).inventory.get(), 58i32));
+    {
+        let s1_ = chests.clone();
+        for i1_ in 0..s1_.count() {
+            let mut chest: Ref<chest::Object> = s1_.get(i1_);
+            if crafting_requests::is_locally_accessible(g, chest.clone()) {
+                num = (num + crafting_requests::count_matches_required_item_entry_items_i32(g, req, chest.item.get(), chest.max_items.get()));
+            }
+        }
+    }
+    return (num >= req.stack);
+}
+
 /// What `Terraria.GameContent.CraftingRequests` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.CraftingRequests") {
@@ -22,10 +39,263 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.CraftingRequests.Consume` (CraftingRequests.cs:223).
+#[inline]
+pub fn consume<'a>(
+    g: &'a Gen,
+    mut req: recipe_required_item_entry::Struct,
+    mut chests: List<Ref<chest::Object>>,
+    mut consumed_items: List<Ref<item::Object>>,
+    mut from_chests: bool,
+) -> i32 {
+    let mut to_consume: i32 = req.stack;
+    if (g.main.net_mode.get() != 2i32) {
+        crafting_requests::consume_items_from_items_i32_required_item_entry_ref_i32_list_item_i32(
+            g,
+            main::get_local_player(g).inventory.get(),
+            58i32,
+            req,
+            &mut to_consume,
+            consumed_items.clone(),
+            (-1i32),
+        );
+    }
+    {
+        let s1_ = chests.clone();
+        for i1_ in 0..s1_.count() {
+            let mut chest: Ref<chest::Object> = s1_.get(i1_);
+            if (chest.bank_chest.get() | from_chests) {
+                crafting_requests::consume_items_from_chest_required_item_entry_ref_i32_list_item(
+                    g,
+                    chest.clone(),
+                    req,
+                    &mut to_consume,
+                    consumed_items.clone(),
+                );
+            }
+        }
+    }
+    return to_consume;
+}
+
+/// `GameContent.CraftingRequests.ConsumeItemsFrom` (CraftingRequests.cs:240).
+#[inline]
+pub fn consume_items_from_chest_required_item_entry_ref_i32_list_item<'a>(
+    g: &'a Gen,
+    mut chest: Ref<chest::Object>,
+    mut req: recipe_required_item_entry::Struct,
+    to_consume: &mut i32,
+    mut consumed_items: List<Ref<item::Object>>,
+) {
+    crafting_requests::consume_items_from_items_i32_required_item_entry_ref_i32_list_item_i32(
+        g,
+        chest.item.get(),
+        chest.max_items.get(),
+        req,
+        &mut (*to_consume),
+        consumed_items.clone(),
+        (if chest.bank_chest.get() { (-1i32) } else { chest.index.get() }),
+    );
+}
+
+/// `GameContent.CraftingRequests.ConsumeItemsFrom` (CraftingRequests.cs:245).
+pub fn consume_items_from_items_i32_required_item_entry_ref_i32_list_item_i32<'a>(
+    g: &'a Gen,
+    mut inventory: Arr<Ref<item::Object>>,
+    mut max_items: i32,
+    mut req: recipe_required_item_entry::Struct,
+    to_consume: &mut i32,
+    mut consumed_items: List<Ref<item::Object>>,
+    mut chest_index: i32,
+) {
+    if ((*to_consume) <= 0i32) {
+        return;
+    }
+    if (g.main.net_mode.get() == 2i32) {}
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < max_items) {
+            'c1: {
+                let mut item: Ref<item::Object> = inventory.at((i) as usize).get();
+                if !recipe_required_item_entry::matches(g, &mut req, item.type_.get()) {
+                    break 'c1;
+                }
+                if (item.stack.get() > (*to_consume)) {
+                    if !consumed_items.is_null() {
+                        let mut item2: Ref<item::Object> = item.copy();
+                        item2.stack.set((*to_consume));
+                        consumed_items.add(item2.clone());
+                    }
+                    item.stack.set((item.stack.get() - (*to_consume)));
+                    (*to_consume) = 0i32;
+                } else {
+                    (*to_consume) = ((*to_consume) - item.stack.get());
+                    {
+                        let a2_ = consumed_items.clone();
+                        if !a2_.is_null() {
+                            a2_.add(item.clone());
+                        }
+                    };
+                    inventory.at((i) as usize).set(item::new(g));
+                }
+                if (chest_index >= 0i32) {
+                    crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), chest_index, (i as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                }
+                if ((*to_consume) <= 0i32) {
+                    break 'l1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.CraftingRequests.CountMatches` (CraftingRequests.cs:209).
+#[inline]
+pub fn count_matches_required_item_entry_items_i32<'a>(
+    g: &'a Gen,
+    mut req: recipe_required_item_entry::Struct,
+    mut inv: Arr<Ref<item::Object>>,
+    mut max_items: i32,
+) -> i32 {
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < max_items) {
+            let mut item: Ref<item::Object> = inv.at((i) as usize).get();
+            if recipe_required_item_entry::matches(g, &mut req, item.type_.get()) {
+                num = (num + item.stack.get());
+            }
+            i += 1;
+        }
+    }
+    return num;
+}
+
+/// `GameContent.CraftingRequests.CraftItem` (CraftingRequests.cs:97).
+pub fn craft_item<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>, mut qty: i32, mut quick_craft: bool) {
+    let mut local_player: Ref<player::Object> = main::get_local_player(g);
+    let mut chests: List<Ref<chest::Object>> = g.recipe.recipe_chests.get();
+    let mut list: List<recipe_required_item_entry::Struct> = List::<recipe_required_item_entry::Struct>::new();
+    {
+        let mut i: i32 = 0i32;
+        while ((i < qty)
+            && ((i <= 0i32)
+                || (recipe::collected_enough_items_to_craft_recipe(g, recipe.clone()) && main::cursor_has_space_to_craft_recipe(g, recipe.clone()))))
+        {
+            list.clear();
+            recipe::get_ingredients_for_one_craft(g, &recipe, local_player.clone(), list.clone());
+            if ((g.main.net_mode.get() == 0i32) || {
+                let q2_ = list.clone();
+                let f2_: Fun<dyn for<'x> Fn(&'x Gen, recipe_required_item_entry::Struct) -> bool> = {
+                    let chests = chests.clone();
+                    Fun::Known(Rc::new(move |g: &Gen, mut req: recipe_required_item_entry::Struct| -> bool {
+                        return crafting_requests::can_craft_locally(g, req, chests.clone());
+                    }))
+                };
+                q2_.all_where(|x_| f2_.f()(g, x_))
+            }) {
+                crafting_requests::craft_locally(g, recipe.clone(), quick_craft, chests.clone(), list.clone());
+            } else {
+                crafting_requests::craft_via_request(g, recipe.clone(), quick_craft, chests.clone(), list.clone());
+            }
+            {
+                let s3_ = list.clone();
+                for i3_ in 0..s3_.count() {
+                    let mut item: recipe_required_item_entry::Struct = s3_.get(i3_);
+                    recipe::subtract_owned_item(g, item);
+                }
+            }
+            i += 1;
+        }
+    }
+    crafting_effects::on_craft(g, recipe.clone(), quick_craft);
+}
+
+/// `GameContent.CraftingRequests.CraftLocally` (CraftingRequests.cs:133).
+#[inline]
+pub fn craft_locally<'a>(
+    g: &'a Gen,
+    mut recipe: Ref<recipe::Object>,
+    mut quick_craft: bool,
+    mut chests: List<Ref<chest::Object>>,
+    mut ingredients: List<recipe_required_item_entry::Struct>,
+) {
+    {
+        let s1_ = ingredients.clone();
+        for i1_ in 0..s1_.count() {
+            let mut ingredient: recipe_required_item_entry::Struct = s1_.get(i1_);
+            crafting_requests::consume(g, ingredient, chests.clone(), Default::default(), true);
+        }
+    }
+    main::craft_item_grant_item(g, recipe.clone(), crafting_requests::create_result(g, recipe.clone()), quick_craft);
+}
+
+/// `GameContent.CraftingRequests.CraftViaRequest` (CraftingRequests.cs:142).
+pub fn craft_via_request<'a>(
+    g: &'a Gen,
+    mut recipe: Ref<recipe::Object>,
+    mut quick_craft: bool,
+    mut chests: List<Ref<chest::Object>>,
+    mut ingredients: List<recipe_required_item_entry::Struct>,
+) {
+    let mut list: List<Ref<item::Object>> = List::<Ref<item::Object>>::new();
+    let mut list2: List<recipe_required_item_entry::Struct> = List::<recipe_required_item_entry::Struct>::new();
+    {
+        let s1_ = ingredients.clone();
+        for i1_ in 0..s1_.count() {
+            let mut ingredient: recipe_required_item_entry::Struct = s1_.get(i1_);
+            let mut num: i32 = crafting_requests::consume(g, ingredient, chests.clone(), list.clone(), false);
+            if (num > 0i32) {
+                list2.add({
+                    let mut o_ = recipe_required_item_entry::Struct::default();
+                    o_.item_id_or_recipe_group = ingredient.item_id_or_recipe_group;
+                    o_.stack = num;
+                    o_
+                });
+            }
+        }
+    }
+    let mut item: Ref<item::Object> = crafting_requests::create_result(g, recipe.clone());
+    if !quick_craft {
+        fake_cursor_item::add_item(g, item.clone());
+    }
+    g.crafting_requests.pending_crafts.get().enqueue({
+        let mut o_ = crafting_requests_remote_craft_request::Struct::default();
+        o_.recipe = recipe.clone();
+        o_.result = item.clone();
+        o_.consumed = list.clone();
+        o_.requested = list2.clone();
+        o_.quick_craft = quick_craft;
+        o_
+    });
+    ();
+}
+
+/// `GameContent.CraftingRequests.CreateResult` (CraftingRequests.cs:122).
+#[inline]
+pub fn create_result<'a>(g: &'a Gen, mut recipe: Ref<recipe::Object>) -> Ref<item::Object> {
+    let mut item: Ref<item::Object> = recipe.create_item.get().copy();
+    item::on_created(g, &item, recipe_item_creation_context::new(g, recipe.clone()));
+    if (item.stack.get() <= 1i32) {
+        crate::given::item_prefix_i32(g, &item, (-1i32));
+    }
+    return item.clone();
+}
+
 /// `GameContent.CraftingRequests.get_HasPendingRequests` (CraftingRequests.cs:90).
 #[inline]
 pub fn get_has_pending_requests<'a>(g: &'a Gen) -> bool {
     return (unsafe { g.crafting_requests.pending_crafts.r() }.count() > 0i32);
+}
+
+/// `GameContent.CraftingRequests.IsLocallyAccessible` (CraftingRequests.cs:175).
+#[inline]
+pub fn is_locally_accessible<'a>(g: &'a Gen, mut chest: Ref<chest::Object>) -> bool {
+    if !chest.bank_chest.get() {
+        return (chest.index.get() == main::get_local_player(g).chest.get());
+    }
+    return true;
 }
 
 /// `GameContent.CraftingRequests.Refund` (CraftingRequests.cs:338).

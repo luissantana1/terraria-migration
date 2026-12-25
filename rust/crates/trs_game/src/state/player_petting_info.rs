@@ -14,6 +14,22 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { is_petting = "isPetting", npc = "npc", proj = "proj", type_ = "type", mount = "mount", offset_from_pet = "offsetFromPet", is_pet_small = "isPetSmall" });
 
+/// `GameContent.PlayerPettingInfo..ctor` (PlayerPettingInfo.cs:21).
+#[inline]
+pub fn new_npc_vector2_bool<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, mut offset_from_pet: Vector2, mut is_pet_small: bool) -> player_petting_info::Struct {
+    let mut this = Struct::default();
+
+    this.is_petting = false;
+    this.npc = npc.who_am_i.get();
+    this.proj = (-1i32);
+    this.type_ = npc.type_.get();
+    this.offset_from_pet = offset_from_pet;
+    this.is_pet_small = is_pet_small;
+    this.mount = false;
+
+    this
+}
+
 /// `GameContent.PlayerPettingInfo.TryGetTarget` (PlayerPettingInfo.cs:54).
 pub fn try_get_target<'a>(g: &'a Gen, this: &mut player_petting_info::Struct, target: &mut Entity) -> bool {
     if (this.npc >= 0i32) {

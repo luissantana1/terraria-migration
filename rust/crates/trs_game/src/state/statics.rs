@@ -60,6 +60,8 @@ pub struct Statics {
     pub chat_colors: chat_colors::Statics,
     pub chest: chest::Statics,
     pub chest_item_transfer_visualization_settings: chest_item_transfer_visualization_settings::Statics,
+    pub chest_ui: chest_ui::Statics,
+    pub chest_ui_button_id: chest_ui_button_id::Statics,
     pub child_safety: child_safety::Statics,
     pub cloud: cloud::Statics,
     pub cloud_id: cloud_id::Statics,
@@ -85,6 +87,7 @@ pub struct Statics {
     pub credits_roll_event: credits_roll_event::Statics,
     pub cultist_ritual: cultist_ritual::Statics,
     pub custom_currency_id: custom_currency_id::Statics,
+    pub custom_currency_manager: custom_currency_manager::Statics,
     pub dd2_event: dd2_event::Statics,
     pub delegate_methods: delegate_methods::Statics,
     pub delegate_methods_minecart: delegate_methods_minecart::Statics,
@@ -136,7 +139,13 @@ pub struct Statics {
     pub item_id_banner_effect: item_id_banner_effect::Statics,
     pub item_id_sets: item_id_sets::Statics,
     pub item_pickup_condition: item_pickup_condition::Statics,
+    pub item_slot: item_slot::Statics,
+    pub item_slot_alternate_click_action: item_slot_alternate_click_action::Statics,
+    pub item_slot_context: item_slot_context::Statics,
     pub item_slot_options: item_slot_options::Statics,
+    pub item_slot_pulse_effect: item_slot_pulse_effect::Statics,
+    pub item_sorting: item_sorting::Statics,
+    pub item_sorting_item_sorting_layers: item_sorting_item_sorting_layers::Statics,
     pub item_source_id: item_source_id::Statics,
     pub item_trader: item_trader::Statics,
     pub item_variants: item_variants::Statics,
@@ -348,6 +357,8 @@ impl Statics {
         self.chat_colors.visit(f);
         self.chest.visit(f);
         self.chest_item_transfer_visualization_settings.visit(f);
+        self.chest_ui.visit(f);
+        self.chest_ui_button_id.visit(f);
         self.child_safety.visit(f);
         self.cloud.visit(f);
         self.cloud_id.visit(f);
@@ -373,6 +384,7 @@ impl Statics {
         self.credits_roll_event.visit(f);
         self.cultist_ritual.visit(f);
         self.custom_currency_id.visit(f);
+        self.custom_currency_manager.visit(f);
         self.dd2_event.visit(f);
         self.delegate_methods.visit(f);
         self.delegate_methods_minecart.visit(f);
@@ -424,7 +436,13 @@ impl Statics {
         self.item_id_banner_effect.visit(f);
         self.item_id_sets.visit(f);
         self.item_pickup_condition.visit(f);
+        self.item_slot.visit(f);
+        self.item_slot_alternate_click_action.visit(f);
+        self.item_slot_context.visit(f);
         self.item_slot_options.visit(f);
+        self.item_slot_pulse_effect.visit(f);
+        self.item_sorting.visit(f);
+        self.item_sorting_item_sorting_layers.visit(f);
         self.item_source_id.visit(f);
         self.item_trader.visit(f);
         self.item_variants.visit(f);

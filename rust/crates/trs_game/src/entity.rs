@@ -2,6 +2,8 @@
 
 use crate::state::{item, npc, player, projectile, world_item};
 use std::rc::Rc;
+use trs_worldgen::check::{Checker, Loader, Val};
+use trs_worldgen::dump::Value;
 use trs_worldgen::rt::{throw, Ref, Str, Var};
 use trs_worldgen::vals::Vector2;
 
@@ -176,15 +178,60 @@ impl std::fmt::Debug for Any {
     }
 }
 
-/// A state file does not say which class such a field holds: it starts as null, and is not compared.
-macro_rules! unread {
-    ($($t:ty),*) => {$(
-        impl trs_worldgen::check::Val for $t {
-            fn load(_: &trs_worldgen::dump::Value, _: &mut trs_worldgen::check::Loader) -> Self {
-                Default::default()
-            }
-            fn check(&self, _: &trs_worldgen::dump::Value, _: &mut trs_worldgen::check::Checker, _: &str) {}
-        }
-    )*};
+/// The class of the object a state file has in such a field.
+fn class(v: &Value, s: &trs_worldgen::dump::State) -> Option<String> {
+    match v {
+        Value::Object(id) => match &*s.object(*id) {
+            trs_worldgen::dump::Object::Class(name, _) => Some(name.to_string()),
+            _ => None,
+        },
+        _ => None,
+    }
 }
-unread!(Entity, Any, crate::effects::SlotId);
+impl Val for Entity {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        match class(v, l.state).as_deref() {
+            Some("Terraria.Player") => Entity::Player(Val::load(v, l)),
+            Some("Terraria.NPC") => Entity::NPC(Val::load(v, l)),
+            Some("Terraria.Projectile") => Entity::Projectile(Val::load(v, l)),
+            Some("Terraria.WorldItem") => Entity::WorldItem(Val::load(v, l)),
+            Some("Terraria.Item") => Entity::Item(Val::load(v, l)),
+            _ => Entity::Null,
+        }
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        match self {
+            Entity::Player(o) => o.check(v, c, path),
+            Entity::NPC(o) => o.check(v, c, path),
+            Entity::Projectile(o) => o.check(v, c, path),
+            Entity::WorldItem(o) => o.check(v, c, path),
+            Entity::Item(o) => o.check(v, c, path),
+            Entity::Null => {
+                if let Some(n) = class(v, c.state) {
+                    c.differ(path, "null", n);
+                }
+            }
+        }
+    }
+}
+/// `object`: an entity is known by its class. What else can be in such a field starts as null, and is not compared.
+impl Val for Any {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        match Entity::load(v, l) {
+            Entity::Null => Any::Null,
+            e => Any::Entity(e),
+        }
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        if let Any::Entity(e) = self {
+            e.check(v, c, path);
+        }
+    }
+}
+/// Which sound plays is the client's.
+impl Val for crate::effects::SlotId {
+    fn load(_: &Value, _: &mut Loader) -> Self {
+        Default::default()
+    }
+    fn check(&self, _: &Value, _: &mut Checker, _: &str) {}
+}

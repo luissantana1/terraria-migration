@@ -28,6 +28,81 @@ impl Statics {
     }
 }
 
+/// `GameContent.QuickStacking.AddQuickStackableItems` (QuickStacking.cs:391).
+#[inline]
+pub fn add_quick_stackable_items<'a>(
+    g: &'a Gen,
+    mut player: Ref<player::Object>,
+    inventory: &mut quick_stacking_source_inventory::Struct,
+    mut start_slot: i32,
+    mut count: i32,
+) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < count) {
+            let mut slot_reference: player_item_slot_id_slot_reference::Struct = player_item_slot_id_slot_reference::new(g, player.clone(), (start_slot + i));
+            let mut item: Ref<item::Object> = player_item_slot_id_slot_reference::get_item(g, &mut slot_reference);
+            if ((!item::get_is_air(g, &item) && !item.favorited.get()) && !item::get_is_a_coin(g, &item)) {
+                let mut num: i32 = {
+                    let o_ = (*inventory).num_items;
+                    (*inventory).num_items = o_ + 1;
+                    o_
+                };
+                (*inventory).slots.at((num) as usize).set(slot_reference.clone());
+                (*inventory).items.at((num) as usize).set(item.clone());
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.QuickStacking.BuildDestinationMetricsAndStackItems` (QuickStacking.cs:476).
+pub fn build_destination_metrics_and_stack_items<'a>(
+    g: &'a Gen,
+    mut source: quick_stacking_source_inventory::Struct,
+    mut dest: Ref<quick_stacking_destination_helper::Object>,
+    mut destinations_for_item_types: Ref<quick_stacking_matching_item_type_destination_list::Object>,
+) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < dest.item_count.get()) {
+            'c1: {
+                let mut item: Ref<item::Object> = unsafe { dest.items.r() }.at((i) as usize).get();
+                if item::get_is_air(g, &item) {
+                    quick_stacking_destination_helper::add_free_slot(g, &dest, i);
+                    break 'c1;
+                }
+                quick_stacking_destination_helper::add_category_score(g, &dest, quick_stacking::get_category(g, item.type_.get()));
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < source.num_items) {
+                        'c2: {
+                            let mut item2: Ref<item::Object> = source.items.at((j) as usize).get();
+                            if (item2.type_.get() != item.type_.get()) {
+                                break 'c2;
+                            }
+                            if dest.locked.get() {
+                                source.transfer_blocked.at((j) as usize).set(true);
+                                dest.transfer_blocked.set(true);
+                                break 'c2;
+                            }
+                            if (item::can_stack(g, item2.clone(), item.clone()) && (item.stack.get() < item.max_stack.get())) {
+                                quick_stacking::fill_stack(g, item2.clone(), dest.clone(), i, source.position);
+                                if item::get_is_air(g, &item2) {
+                                    break 'c2;
+                                }
+                            }
+                            quick_stacking_matching_item_type_destination_list::add(g, &destinations_for_item_types, item.type_.get(), dest.clone());
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
 /// What `Terraria.GameContent.QuickStacking` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.QuickStacking") {
@@ -52,4 +127,377 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.quick_stacking.dest_helper_pool.set(Arr::<Ref<quick_stacking_destination_helper::Object>>::new(100i32))
     });
     g.starting("Terraria.GameContent.QuickStacking.nextDestHelper", || g.quick_stacking.next_dest_helper.set(0i32));
+}
+
+/// `GameContent.QuickStacking.Consolidate` (QuickStacking.cs:543).
+#[inline]
+pub fn consolidate<'a>(g: &'a Gen, mut source: quick_stacking_source_inventory::Struct, mut i: i32) {
+    let mut item: Ref<item::Object> = source
+        .items
+        .at(({
+            let o_ = i;
+            i = o_ + 1;
+            o_
+        }) as usize)
+        .get();
+    while (i < source.num_items) {
+        let mut item2: Ref<item::Object> = source
+            .items
+            .at(({
+                let o_ = i;
+                i = o_ + 1;
+                o_
+            }) as usize)
+            .get();
+        if item::can_stack(g, item.clone(), item2.clone()) {
+            let mut num: i32 = math::min_i32((item.max_stack.get() - item.stack.get()), item2.stack.get());
+            item.stack.set((item.stack.get() + num));
+            item2.stack.set((item2.stack.get() - num));
+            if (item2.stack.get() == 0i32) {
+                item::turn_to_air(g, &item2);
+            }
+        }
+    }
+}
+
+/// `GameContent.QuickStacking.FillStack` (QuickStacking.cs:528).
+#[inline]
+pub fn fill_stack<'a>(
+    g: &'a Gen,
+    mut item: Ref<item::Object>,
+    mut dest: Ref<quick_stacking_destination_helper::Object>,
+    mut slot_index: i32,
+    mut src_position: Vector2,
+) {
+    let mut item2: Ref<item::Object> = unsafe { dest.items.r() }.at((slot_index) as usize).get();
+    let mut num: i32 = math::min_i32((item2.max_stack.get() - item2.stack.get()), item.stack.get());
+    chest::visualize_chest_transfer(
+        g,
+        src_position,
+        quick_stacking_destination_helper::get_position(g, &dest),
+        item.type_.get(),
+        g.chest_item_transfer_visualization_settings.player_to_chest.get(),
+    );
+    item2.stack.set((item2.stack.get() + num));
+    item.stack.set((item.stack.get() - num));
+    if (item.stack.get() == 0i32) {
+        item::turn_to_air(g, &item);
+    }
+    quick_stacking_destination_helper::sync_slot(g, &dest, slot_index);
+}
+
+/// `GameContent.QuickStacking.GetCategory` (QuickStacking.cs:227).
+#[inline]
+pub fn get_category<'a>(g: &'a Gen, mut type_: i32) -> i32 {
+    return item_sorting::get_sorting_layer_index(g, type_);
+}
+
+/// `GameContent.QuickStacking.GetDestHelperFromPool` (QuickStacking.cs:463).
+#[inline]
+pub fn get_dest_helper_from_pool<'a>(g: &'a Gen) -> Ref<quick_stacking_destination_helper::Object> {
+    if (g.quick_stacking.next_dest_helper.get() == unsafe { g.quick_stacking.dest_helper_pool.r() }.len()) {
+        {
+            let z_ = g.quick_stacking.dest_helper_pool.get().resized((unsafe { g.quick_stacking.dest_helper_pool.r() }.len() * 2i32));
+            g.quick_stacking.dest_helper_pool.set(z_);
+        };
+    }
+    if unsafe { g.quick_stacking.dest_helper_pool.r() }.at((g.quick_stacking.next_dest_helper.get()) as usize).get().is_null() {
+        g.quick_stacking.dest_helper_pool.get().at((g.quick_stacking.next_dest_helper.get()) as usize).set({
+            let o_ = Ref::new(quick_stacking_destination_helper::Object::default());
+            o_.free_slots.set(Arr::<i32>::new(200i32));
+            o_.category_scores.set(Arr::<i32>::new(item_sorting::get_layer_count2(g)));
+            o_
+        });
+    }
+    return g
+        .quick_stacking
+        .dest_helper_pool
+        .get()
+        .at(({
+            let v_ = &g.quick_stacking.next_dest_helper;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_
+        }) as usize)
+        .get();
+}
+
+/// `GameContent.QuickStacking.GetScratchInventory` (QuickStacking.cs:367).
+#[inline]
+pub fn get_scratch_inventory<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> quick_stacking_source_inventory::Struct {
+    return {
+        let mut o_ = quick_stacking_source_inventory::Struct::default();
+        o_.items = g.quick_stacking.inventory_items_scratch.get();
+        o_.num_items = 0i32;
+        o_.slots = g.quick_stacking.slots_scratch.get();
+        o_.transfer_blocked = g.quick_stacking.blocked_slots_scratch.get();
+        o_.position = player::entity_get_center(g, &player);
+        o_
+    };
+}
+
+/// `GameContent.QuickStacking.IndicateBlockedChests` (QuickStacking.cs:270).
+#[inline]
+pub fn indicate_blocked_chests<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut chests: List<i32>) {
+    if !chests.clone().any() {
+        return;
+    }
+    if (g.main.net_mode.get() == 2i32) {
+        crate::sync::send_data(g, 85i32, player.who_am_i.get(), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        return;
+    }
+    {
+        let s1_ = chests.clone();
+        for i1_ in 0..s1_.count() {
+            let mut chest: i32 = s1_.get(i1_);
+            ();
+        }
+    }
+}
+
+/// `GameContent.QuickStacking.InsertIntoFreeSlot` (QuickStacking.cs:562).
+#[inline]
+pub fn insert_into_free_slot<'a>(
+    g: &'a Gen,
+    item: &mut Ref<item::Object>,
+    mut dest: Ref<quick_stacking_destination_helper::Object>,
+    mut src_position: Vector2,
+) {
+    chest::visualize_chest_transfer(
+        g,
+        src_position,
+        quick_stacking_destination_helper::get_position(g, &dest),
+        (*item).type_.get(),
+        g.chest_item_transfer_visualization_settings.player_to_chest.get(),
+    );
+    let mut num: i32 = quick_stacking_destination_helper::consume_free_slot(g, &dest);
+    {
+        let s_ = (*item).clone();
+        let w_ = unsafe { dest.items.r() }.at((num) as usize).get();
+        (*item) = w_;
+        unsafe { dest.items.r() }.at((num) as usize).set(s_);
+    };
+    quick_stacking_destination_helper::sync_slot(g, &dest, num);
+}
+
+/// `GameContent.QuickStacking.PackQuickStackableItems` (QuickStacking.cs:379).
+#[inline]
+pub fn pack_quick_stackable_items<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut include_void_bag: bool) -> quick_stacking_source_inventory::Struct {
+    let mut inventory: quick_stacking_source_inventory::Struct = quick_stacking::get_scratch_inventory(g, player.clone());
+    inventory.transfer_blocked.clear_range(0i32, inventory.transfer_blocked.len());
+    quick_stacking::add_quick_stackable_items(g, player.clone(), &mut inventory, (g.player_item_slot_id.inventory0.get() + 10i32), 40i32);
+    if (player::use_void_bag(g, &player) & include_void_bag) {
+        quick_stacking::add_quick_stackable_items(g, player.clone(), &mut inventory, g.player_item_slot_id.bank4_0.get(), player.bank4.get().max_items.get());
+    }
+    return inventory.clone();
+}
+
+/// `GameContent.QuickStacking.QuickStackToNearbyBanks` (QuickStacking.cs:238).
+#[inline]
+pub fn quick_stack_to_nearby_banks<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
+    let mut banks_in_range_of: List<positioned_chest::Struct> = nearby_chests::get_banks_in_range_of(g, player.clone(), 0.0f32);
+    {
+        let s1_ = banks_in_range_of.clone();
+        for i1_ in 0..s1_.count() {
+            let mut item: positioned_chest::Struct = s1_.get(i1_);
+            let mut coins_moved: i64 = chest_ui::move_coins_items_chest(g, player.inventory.get(), item.chest.clone());
+            chest::visualize_chest_transfer_coins_batch(
+                g,
+                player::entity_get_center(g, &player),
+                item.position,
+                coins_moved,
+                g.chest_item_transfer_visualization_settings.player_to_chest.get(),
+            );
+        }
+    }
+    let mut source_inventory: quick_stacking_source_inventory::Struct = quick_stacking::pack_quick_stackable_items(g, player.clone(), false);
+    let mut blocked_chests: List<i32> = Default::default();
+    quick_stacking::transfer(g, source_inventory.clone(), banks_in_range_of.clone(), &mut blocked_chests, false);
+    quick_stacking::restore_to_player(g, player.clone(), source_inventory.clone());
+}
+
+/// `GameContent.QuickStacking.QuickStackToNearbyChests` (QuickStacking.cs:252).
+#[inline]
+pub fn quick_stack_to_nearby_chests_player_bool<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut smart_stack: bool) {
+    quick_stacking::quick_stack_to_nearby_chests_player_source_inventory_bool(
+        g,
+        player.clone(),
+        quick_stacking::pack_quick_stackable_items(g, player.clone(), true),
+        smart_stack,
+    );
+}
+
+/// `GameContent.QuickStacking.QuickStackToNearbyChests` (QuickStacking.cs:257).
+#[inline]
+pub fn quick_stack_to_nearby_chests_player_source_inventory_bool<'a>(
+    g: &'a Gen,
+    mut player: Ref<player::Object>,
+    mut inventory: quick_stacking_source_inventory::Struct,
+    mut smart_stack: bool,
+) {
+    let mut chests_in_range_of: List<positioned_chest::Struct> = nearby_chests::get_chests_in_range_of(g, player.position.get(), 0.0f32);
+    let mut blocked_chests: List<i32> = Default::default();
+    quick_stacking::transfer(g, inventory.clone(), chests_in_range_of.clone(), &mut blocked_chests, smart_stack);
+    quick_stacking::indicate_blocked_chests(g, player.clone(), blocked_chests.clone());
+    quick_stacking::restore_to_player(g, player.clone(), inventory.clone());
+}
+
+/// `GameContent.QuickStacking.QuickStackToNearbyInventories` (QuickStacking.cs:232).
+#[inline]
+pub fn quick_stack_to_nearby_inventories<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut smart_stack: bool) {
+    quick_stacking::quick_stack_to_nearby_banks(g, player.clone());
+    quick_stacking::quick_stack_to_nearby_chests_player_bool(g, player.clone(), smart_stack);
+}
+
+/// `GameContent.QuickStacking.RestoreToPlayer` (QuickStacking.cs:345).
+#[inline]
+pub fn restore_to_player<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut inventory: quick_stacking_source_inventory::Struct) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < inventory.num_items) {
+            let mut item: Ref<item::Object> = inventory.items.at((i) as usize).get();
+            let mut slot: player_item_slot_id_slot_reference::Struct = inventory.slots.at((i) as usize).get();
+            let mut flag: bool = inventory.transfer_blocked.at((i) as usize).get();
+            {
+                player_item_slot_id_slot_reference::set_item(g, &mut slot, item.clone());
+            }
+            if (g.main.net_mode.get() == 2i32) {
+                crate::sync::send_data(
+                    g,
+                    5i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    player.who_am_i.get(),
+                    (slot.slot_id as f32),
+                    ((if flag { 1i32 } else { 0i32 }) as f32),
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            } else if flag {
+                item_slot::indicate_blocked_slot(g, slot.clone());
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.QuickStacking.Transfer` (QuickStacking.cs:406).
+pub fn transfer<'a>(
+    g: &'a Gen,
+    mut source: quick_stacking_source_inventory::Struct,
+    mut destinations: List<positioned_chest::Struct>,
+    blocked_chests: &mut List<i32>,
+    mut smart_stack: bool,
+) {
+    g.quick_stacking.next_dest_helper.set(0i32);
+    let mut list: List<Ref<quick_stacking_destination_helper::Object>> = g.quick_stacking.dest_helper_list_scratch.get();
+    list.clear();
+    let mut matching_item_type_destination_list: Ref<quick_stacking_matching_item_type_destination_list::Object> =
+        g.quick_stacking.matching_item_type_scratch.get();
+    quick_stacking_matching_item_type_destination_list::reset(g, &matching_item_type_destination_list);
+    {
+        let s1_ = destinations.clone();
+        for i1_ in 0..s1_.count() {
+            let mut destination: positioned_chest::Struct = s1_.get(i1_);
+            if !chest::is_empty(g, &destination.chest) {
+                let mut dest_helper_from_pool: Ref<quick_stacking_destination_helper::Object> = quick_stacking::get_dest_helper_from_pool(g);
+                quick_stacking_destination_helper::reset(g, &dest_helper_from_pool, destination.clone());
+                list.add(dest_helper_from_pool.clone());
+                quick_stacking::build_destination_metrics_and_stack_items(
+                    g,
+                    source.clone(),
+                    dest_helper_from_pool.clone(),
+                    matching_item_type_destination_list.clone(),
+                );
+            }
+        }
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < source.num_items) {
+            let mut item: Ref<item::Object> = source.items.at((i) as usize).get();
+            let mut value: Ref<quick_stacking_destination_helper::Object> = Default::default();
+            if (!item::get_is_air(g, &item)
+                && quick_stacking_matching_item_type_destination_list::lookup(g, &matching_item_type_destination_list, item.type_.get(), &mut value))
+            {
+                quick_stacking::consolidate(g, source.clone(), i);
+                {
+                    let f3_ = &source.items.at((i) as usize);
+                    let mut m3_ = f3_.get();
+                    quick_stacking::insert_into_free_slot(g, &mut m3_, value.clone(), source.position);
+                    f3_.set(m3_);
+                };
+            }
+            i += 1;
+        }
+    }
+    if smart_stack {
+        {
+            let mut j: i32 = 0i32;
+            while (j < source.num_items) {
+                let mut item2: Ref<item::Object> = source.items.at((j) as usize).get();
+                let mut dest: Ref<quick_stacking_destination_helper::Object> = Default::default();
+                if ((!item::get_is_air(g, &item2) && !source.transfer_blocked.at((j) as usize).get())
+                    && quick_stacking::try_get_best_destination_for_category(g, quick_stacking::get_category(g, item2.type_.get()), list.clone(), &mut dest))
+                {
+                    if dest.locked.get() {
+                        source.transfer_blocked.at((j) as usize).set(true);
+                        dest.transfer_blocked.set(true);
+                    } else {
+                        quick_stacking::consolidate(g, source.clone(), j);
+                        {
+                            let f5_ = &source.items.at((j) as usize);
+                            let mut m5_ = f5_.get();
+                            quick_stacking::insert_into_free_slot(g, &mut m5_, dest.clone(), source.position);
+                            f5_.set(m5_);
+                        };
+                    }
+                }
+                j += 1;
+            }
+        }
+    }
+    (*blocked_chests) = g.quick_stacking.blocked_chests.get();
+    (*blocked_chests).clear();
+    {
+        let s6_ = list.clone();
+        for i6_ in 0..s6_.count() {
+            let mut item3: Ref<quick_stacking_destination_helper::Object> = s6_.get(i6_);
+            if item3.transfer_blocked.get() {
+                (*blocked_chests).add(quick_stacking_destination_helper::get_chest_index(g, &item3));
+            }
+        }
+    }
+}
+
+/// `GameContent.QuickStacking.TryGetBestDestinationForCategory` (QuickStacking.cs:513).
+#[inline]
+pub fn try_get_best_destination_for_category<'a>(
+    g: &'a Gen,
+    mut category: i32,
+    mut destinations: List<Ref<quick_stacking_destination_helper::Object>>,
+    dest: &mut Ref<quick_stacking_destination_helper::Object>,
+) -> bool {
+    (*dest) = Default::default();
+    let mut num: i32 = (-2147483648i32);
+    {
+        let s1_ = destinations.clone();
+        for i1_ in 0..s1_.count() {
+            let mut destination: Ref<quick_stacking_destination_helper::Object> = s1_.get(i1_);
+            let mut score: i32 = Default::default();
+            if ((quick_stacking_destination_helper::get_has_free_slots(g, &destination)
+                && quick_stacking_destination_helper::try_get_category_score(g, &destination, category, &mut score))
+                && (score > num))
+            {
+                (*dest) = destination.clone();
+                num = score;
+            }
+        }
+    }
+    return !(*dest).is_null();
 }

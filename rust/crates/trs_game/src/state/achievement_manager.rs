@@ -58,10 +58,6 @@ pub fn register<'a>(g: &'a Gen, this: &Ref<achievement_manager::Object>, mut ach
 /// `Achievements.AchievementManager.RegisterAchievementCategory` (AchievementManager.cs:222).
 #[inline]
 pub fn register_achievement_category<'a>(g: &'a Gen, this: &Ref<achievement_manager::Object>, mut achievement_name: Str, mut category: i32) {
-    {
-        let n1_: bool = this.achievements.get().contains_key(&achievement_name.clone());
-        crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64]);
-    };
     achievement::set_category(g, &this.achievements.get().get(&achievement_name.clone()), category);
 }
 

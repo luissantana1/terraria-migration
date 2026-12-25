@@ -1,0 +1,353 @@
+//! What the player clicks in the windows: the command records of the link (kind and three numbers, layouts in terraria_rs/src/player.rs,
+//! `PLAYER_LOCAL_CMD_*`, and terraria_rs/src/player/*_cmd.rs). The client draws the windows and finds out what was clicked; here vanilla's own
+//! method runs, between two ticks, where vanilla's draw runs it (csharp/common/PortDiag/PlayerSlotCalls.cs does the same for the linked host).
+//!
+//! The words with facts the client looked up (window open, clicked, in reach) are not needed: the state itself is asked again.
+
+use crate::effects;
+use crate::game::Game;
+use crate::state::*;
+
+type Items = Arr<Ref<item::Object>>;
+
+/// The slots a context of `ItemSlot` stands for.
+fn slots(g: &Game, p: &Ref<player::Object>, context: i32) -> Option<Items> {
+    let m = &g.main;
+    let at = |a: Arr<Ref<chest::Object>>, i: i32| (i >= 0 && i < a.len()).then(|| a.at(i as usize).get()).filter(|c| !c.is_null()).map(|c| c.item.get());
+    Some(match context {
+        0..=2 => p.inventory.get(),
+        3 => return at(m.chest.get(), p.chest.get()),
+        4 | 32 => match (context, p.chest.get()) {
+            (4, -2) => p.bank.get(),
+            (4, -3) => p.bank2.get(),
+            (4, -4) => p.bank3.get(),
+            (32, -5) => p.bank4.get(),
+            _ => return None,
+        }
+        .item
+        .get(),
+        8..=11 => p.armor.get(),
+        12 => p.dye.get(),
+        15 if m.npc_shop.get() > 0 => return at(g.shop.get(), m.npc_shop.get()),
+        16..=20 => p.misc_equips.get(),
+        33 => p.misc_dyes.get(),
+        _ => return None,
+    })
+}
+
+/// One command. `false`: it does not fit the state (a window that closed meanwhile), nothing happened.
+pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) -> bool {
+    let m = &g.main;
+    match kind {
+        1 => p.hb_locked.set(!p.hb_locked.get()),
+        // The slots: a left click, a right click; with the pointer that marks a favourite (3) or throws away (6).
+        // An item of the shop goes into the chat line: the client's.
+        10 if c >> 16 & 1 != 0 => return false,
+        2..=6 | 10 => {
+            let (context, slot, right) = if kind == 10 { (15, a, b == 1) } else { (a, b, kind == 4 || kind == 6) };
+            let Some(inv) = slots(g, p, context) else { return false };
+            if slot < 0 || slot >= inv.len() {
+                return false;
+            }
+            let mouse = [&m.mouse_left, &m.mouse_left_release, &m.mouse_right, &m.mouse_right_release];
+            let was = mouse.map(|v| v.get());
+            let on = if kind == 10 { true } else { c & 1 != 0 };
+            let fresh = if kind == 10 { c & 0xff <= 1 } else { c & 2 != 0 };
+            mouse[if right { 2 } else { 0 }].set(on);
+            mouse[if right { 3 } else { 1 }].set(fresh);
+            match kind {
+                4 => {
+                    m.super_fast_stack.set(c >> 8 & 0xff);
+                    m.stack_delay.set(c >> 16 & 0xff);
+                    m.stack_split.set(c >> 24 & 0xff);
+                }
+                10 => {
+                    m.stack_split.set(c & 0xff);
+                    m.super_fast_stack.set(c >> 8 & 0xff);
+                }
+                _ => {}
+            }
+            m.cursor_override.set(match kind {
+                2 => 3,
+                5 => 6,
+                _ => -1,
+            });
+            if right {
+                item_slot::right_click(g, inv, context, slot);
+            } else {
+                item_slot::left_click(g, inv, context, slot);
+            }
+            m.cursor_override.set(-1);
+            mouse.iter().zip(was).for_each(|(v, w)| v.set(w));
+        }
+        // The eyes beside the equipment.
+        7 => match a {
+            0 if (0..p.hide_visible_accessory.get().len()).contains(&b) => {
+                let v = p.hide_visible_accessory.get();
+                v.at(b as usize).set(!v.at(b as usize).get());
+            }
+            1 if b == 0 => player::toggle_pet(g, p),
+            1 if b == 1 => player::toggle_light(g, p),
+            2 => p.enabled_super_cart.set(!p.enabled_super_cart.get()),
+            _ => return false,
+        },
+        8 if p.chest.get() == -1 => return false,
+        8 => match a {
+            0 => chest_ui::loot_all(g),
+            1 => chest_ui::deposit_all(g),
+            2 => chest_ui::quick_stack(g, false),
+            3 => chest_ui::restock(g),
+            4 => item_sorting::sort_chest(g),
+            _ => return false,
+        },
+        9 => item_sorting::sort_inventory(g),
+        11 => {
+            let recipes = m.recipe.get();
+            if a < 0 || a >= recipes.len() || c < 0 {
+                return false;
+            }
+            m.stack_split.set(c & 0xff);
+            m.super_fast_stack.set(c >> 8 & 0xff);
+            m.stack_delay.set(c >> 17 & 0xff);
+            let quick = c >> 27 & 1 != 0;
+            let n = if quick { 1 } else { (m.super_fast_stack.get() + 1) * if c >> 26 & 1 != 0 { 10 } else { 1 } };
+            crafting_requests::craft_item(g, recipes.at(a as usize).get(), n, quick);
+        }
+        12 => {
+            let price = (b as i64) << 32 | a as u32 as i64;
+            if price < 0 || !m.in_reforge_menu.get() || m.reforge_item.get().type_.get() <= 0 || !player::buy_item(g, p, price, -1) {
+                return false;
+            }
+            main::reforge_item_in_reforge_slot(g);
+        }
+        13 => {
+            if !p.dead.get() || !player::allows_respawn_timer_skip(g, p) {
+                return false;
+            }
+            p.release_jump.set(false);
+            player::skip_respawn_time(g, p);
+        }
+        14 | 15 => {
+            let npcs = m.npc.get();
+            if a < 0 || a >= npcs.len() || p.dead.get() || p.talk_npc.get() == a || p.tile_interaction_happened.get() {
+                return false;
+            }
+            let n = npcs.at(a as usize).get();
+            if !n.active.get() || npc::currently_shimmer_transparent(g, &n) || (n.type_.get() == 685) != (kind == 15) {
+                return false;
+            }
+            m.npc_chat_release.set(false);
+            if kind == 15 {
+                if !main::try_freeing_elder_slime(g, a) {
+                    return false;
+                }
+                npc::transform_elder_slime(g, a);
+                sound(g, 22);
+            } else {
+                ingame_ui_windows::close_all(g, true);
+                player::drop_item_check(g, p);
+                player::set_talk_npc(g, p, a);
+                m.npc_chat_text.set(npc::get_chat(g, &n));
+                sound(g, 24);
+            }
+        }
+        16 | 17 => {
+            let talk = p.talk_npc.get();
+            if !m.hair_window.get() || talk < 0 || m.npc.get().at(talk as usize).get().type_.get() != 353 || a < 0 {
+                return false;
+            }
+            if kind == 17 && (c <= 0 || !player::buy_item(g, p, c as i64, -1)) {
+                return false;
+            }
+            p.hair.set(a);
+            p.hair_color.set(Color::new_i32_i32_i32(b >> 16 & 0xff, b >> 8 & 0xff, b & 0xff));
+            if kind == 17 {
+                main::buy_hair_window(g);
+            }
+        }
+        18 if !m.clothes_window.get() => return false,
+        18 => match a {
+            1 => main::save_clothes_window(g),
+            2 => main::cancel_clothes_window(g, c & 8 != 0),
+            // The voice sample is a sound only.
+            3 => crate::given::note(g, "voice sample", &[b as f64]),
+            _ => return false,
+        },
+        19 => {
+            let system = m.pylon_system.get();
+            let list = system.pylons.get();
+            if a < 0 || a >= list.count() {
+                return false;
+            }
+            m.mouse_left_release.set(false);
+            m.map_fullscreen.set(false);
+            teleport_pylons_system::handle_teleport_request(g, &system, list.get(a), p.who_am_i.get());
+            sound(g, 11);
+        }
+        20 => emote_bubble::make_local_player_emote(g, a),
+        21 => return power(g, a, b),
+        22 => {
+            let menu = m.creative_menu.get();
+            let mut n = 0;
+            if !main::get_is_journey_mode(g) || menu.item_slots_for_ui.get().at(0).get().type_.get() != a {
+                return false;
+            }
+            creative_ui::sacrifice_item_ref_i32(g, &menu, &mut n);
+            return n > 0;
+        }
+        23 => {
+            let Some(inv) = slots(g, p, a) else { return false };
+            if b < 0 || b >= inv.len() || main::local_player_has_pending_inventory_actions(g) {
+                return false;
+            }
+            inv.at(b as usize).get().new_and_shiny.set(false);
+        }
+        24 if (0..10).contains(&a) && !p.hb_locked.get() => p.change_item.set(a),
+        25 => {
+            if a < 0 || a >= g.banner_system.claimable_banners.get().len() || b < 0 || b > 65535 || b == 0 && c & 1 == 0 {
+                return false;
+            }
+            if b > 0 {
+                banner_system::handle_banner_claim_request(g, a, b as u16, p.who_am_i.get());
+            }
+            if c & 1 != 0 {
+                banner_system::clear_new_banner(g, a);
+            }
+        }
+        26 => player::quick_stack_all_chests(g, p),
+        27 => {
+            let all = g.npc_interactions.all.get();
+            if p.talk_npc.get() == -1 || a < 0 || a >= all.count() {
+                return false;
+            }
+            let i = all.get(a);
+            if i.kind.get() == npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SIGN || !npc_interaction::v_condition(g, &i) {
+                return false;
+            }
+            npc_interaction::v_interact(g, &i);
+        }
+        28 | 29 => {
+            let n = if kind == 28 { a } else { c };
+            let query = kind == 29 && n == -1;
+            if !query && (n < 0 || n >= m.npc.get().len() || { let n = m.npc.get().at(n as usize).get(); !n.active.get() || !n.town_npc.get() }) {
+                return false;
+            }
+            if kind == 28 {
+                world_gen::kick_out(g, n);
+            } else if !world_gen::in_world_i32_i32_i32(g, a, b, 10) {
+                return false;
+            } else if world_gen::move_town_npc(g, a, b, n, None) {
+                if query {
+                    crate::sync::new_text(g, crate::given::text(g, &Str::new("LegacyInterface.39"), &[]), 255, 240, 20);
+                } else {
+                    world_gen::move_room(g, a, b, n);
+                }
+            } else {
+                return query;
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// A power of the Journey menu: vanilla's own packet comes back to the only player there is.
+fn power(g: &Game, id: i32, value: i32) -> bool {
+    use i_creative_power as k;
+    let powers = g.creative_power_manager.instance.get().powers_by_id.get();
+    if id < 0 || id > 65535 || !powers.contains_key(&(id as u16)) {
+        return false;
+    }
+    let p = powers.get(&(id as u16));
+    let me = g.main.my_player.get();
+    if !creative_powers_helper::is_available_for_player(g, p.clone(), me) {
+        return false;
+    }
+    let slider = f32::from_bits(value as u32);
+    let fits = value >= 0 && (0.0..=1.0).contains(&slider);
+    match p.kind.get() {
+        k::KIND_CREATIVE_POWERS_FREEZE_TIME
+        | k::KIND_CREATIVE_POWERS_FREEZE_RAIN_POWER
+        | k::KIND_CREATIVE_POWERS_FREEZE_WIND_DIRECTION_AND_STRENGTH
+        | k::KIND_CREATIVE_POWERS_STOP_BIOME_SPREAD_POWER
+            if value == 0 || value == 1 =>
+        {
+            creative_powers_a_shared_toggle_power::set_power_info(g, &p, value == 1)
+        }
+        k::KIND_CREATIVE_POWERS_GODMODE_POWER | k::KIND_CREATIVE_POWERS_FAR_PLACEMENT_RANGE_POWER if value == 0 || value == 1 => {
+            creative_powers_a_per_player_toggle_power::set_enabled_state(g, &p, me, value == 1)
+        }
+        k::KIND_CREATIVE_POWERS_START_DAY_IMMEDIATELY
+        | k::KIND_CREATIVE_POWERS_START_NOON_IMMEDIATELY
+        | k::KIND_CREATIVE_POWERS_START_NIGHT_IMMEDIATELY
+        | k::KIND_CREATIVE_POWERS_START_MIDNIGHT_IMMEDIATELY
+            if value == 1 =>
+        {
+            creative_powers_a_shared_button_power::v_use_power(g, &p)
+        }
+        k::KIND_CREATIVE_POWERS_MODIFY_TIME_RATE
+        | k::KIND_CREATIVE_POWERS_MODIFY_WIND_DIRECTION_AND_STRENGTH
+        | k::KIND_CREATIVE_POWERS_MODIFY_RAIN_POWER
+        | k::KIND_CREATIVE_POWERS_DIFFICULTY_SLIDER_POWER
+            if fits =>
+        {
+            p.creative_powers_a_shared_slider_power_needs_to_commit_change.set(false);
+            p.creative_powers_a_shared_slider_power_current_target_value.set(slider);
+            p.creative_powers_a_shared_slider_power_slider_current_value_cache.set(slider);
+            creative_powers_a_shared_slider_power::v_update_info_from_slider_value_cache(g, &p)
+        }
+        k::KIND_CREATIVE_POWERS_SPAWN_RATE_SLIDER_PER_PLAYER_POWER if fits => {
+            p.creative_powers_a_per_player_slider_power_slider_current_value_cache.set(slider);
+            p.creative_powers_a_per_player_slider_power_current_target_value.set(slider);
+            p.creative_powers_a_per_player_slider_power_needs_to_commit_change.set(false);
+            p.creative_powers_a_per_player_slider_power_cache_per_player.get().at(me as usize).set(slider)
+        }
+        _ => return false,
+    }
+    true
+}
+
+fn sound(g: &Game, id: i32) {
+    effects::sound_of_near(g, id, -1, -1, 1, 1.0, 0.0);
+}
+
+/// What only the scene of csharp/common/PortDiag/StateClicks.cs does (kinds from 98).
+pub fn scene(g: &Game, p: &Ref<player::Object>, kind: i32, a: i32, b: i32) {
+    let m = &g.main;
+    match kind {
+        98 => {
+            player::set_talk_npc(g, p, -1);
+            main::cancel_hair_window(g, false);
+        }
+        99 => {
+            g.player_settings.crafting_grid_control.set(1);
+            g.player_settings.show_loadout_share_hint.set(false);
+        }
+        100 => player::kill_me(g, p, player_death_reason::by_other(g, 0), 9999.0, 0, false),
+        101 => main::open_clothes_window(g),
+        102 => g.banner_system.claimable_banners.get().at(a as usize).set(b as u16),
+        103 => {
+            main::set_game_mode(g, a);
+            p.difficulty.set(b as u8);
+        }
+        104 => {
+            let i = m.creative_menu.get().item_slots_for_ui.get().at(0).get();
+            crate::given::item_set_defaults(g, &i, a, Default::default());
+            i.stack.set(b);
+        }
+        105 if a >= 0 => {
+            let c = m.chest.get().at(a as usize).get();
+            player::open_chest(g, p, c.x.get(), c.y.get(), a);
+        }
+        105 => {
+            let at = player::entity_get_center(g, p);
+            m.player_inventory.set(true);
+            p.chest.set(a);
+            p.chest_x.set((at.x / 16.0) as i32);
+            p.chest_y.set((at.y / 16.0) as i32);
+        }
+        106 => m.player_inventory.set(a != 0),
+        107 => crate::given::item_set_defaults(g, &m.reforge_item.get(), a, Default::default()),
+        _ => panic!("no command {kind}"),
+    }
+}

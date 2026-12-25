@@ -8,3 +8,14 @@ pub struct Struct {
     pub position: Vector2,
 }
 trs_worldgen::struct_val!(Struct { chest = "chest", position = "position" });
+
+/// `GameContent.PositionedChest..ctor` (PositionedChest.cs:5).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut chest: Ref<chest::Object>, mut position: Vector2) -> positioned_chest::Struct {
+    let mut this = Struct::default();
+
+    this.chest = chest.clone();
+    this.position = position;
+
+    this
+}

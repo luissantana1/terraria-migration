@@ -1423,14 +1423,14 @@ pub fn check_aab_bv_line_collision_vector2_vector2_vector2_vector2_f32_ref_f32<'
         position.x = (position.x - num);
     } else {
         position.x = (position.x + (dimensions.x - num));
-        dimensions.x = ((-dimensions.x) + line_width);
+        dimensions.x = ((0.0f32 - dimensions.x) + line_width);
     }
     if (dimensions.y > 0.0f32) {
         dimensions.y = (dimensions.y + line_width);
         position.y = (position.y - num);
     } else {
         position.y = (position.y + (dimensions.y - num));
-        dimensions.y = ((-dimensions.y) + line_width);
+        dimensions.y = ((0.0f32 - dimensions.y) + line_width);
     }
     if !collision::check_aab_bv_aabb_collision(g, object_position, object_dimensions, position, dimensions) {
         return false;
@@ -1443,10 +1443,10 @@ pub fn check_aab_bv_line_collision_vector2_vector2_vector2_vector2_f32_ref_f32<'
     let mut num2: f32 = vector2.length();
     let mut num3: f32 = (math::atan2((vector2.y as f64), (vector2.x as f64)) as f32);
     let mut array: Arr<Vector2> = Arr::<Vector2>::from_vec(vec![
-        utils::rotated_by_vector2_f64_vector2(g, vector, ((-num3) as f64), Default::default()),
-        utils::rotated_by_vector2_f64_vector2(g, spinningpoint3, ((-num3) as f64), Default::default()),
-        utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((-num3) as f64), Default::default()),
-        utils::rotated_by_vector2_f64_vector2(g, spinningpoint2, ((-num3) as f64), Default::default()),
+        utils::rotated_by_vector2_f64_vector2(g, vector, ((0.0f32 - num3) as f64), Default::default()),
+        utils::rotated_by_vector2_f64_vector2(g, spinningpoint3, ((0.0f32 - num3) as f64), Default::default()),
+        utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((0.0f32 - num3) as f64), Default::default()),
+        utils::rotated_by_vector2_f64_vector2(g, spinningpoint2, ((0.0f32 - num3) as f64), Default::default()),
     ]);
     (*collision_point) = num2;
     let mut result: bool = false;
@@ -1464,8 +1464,8 @@ pub fn check_aab_bv_line_collision_vector2_vector2_vector2_vector2_f32_ref_f32<'
     }
     let mut vector3: Vector2 = Vector2::new_f32_f32(0.0f32, num);
     let mut vector4: Vector2 = Vector2::new_f32_f32(num2, num);
-    let mut vector5: Vector2 = Vector2::new_f32_f32(0.0f32, (-num));
-    let mut vector6: Vector2 = Vector2::new_f32_f32(num2, (-num));
+    let mut vector5: Vector2 = Vector2::new_f32_f32(0.0f32, (0.0f32 - num));
+    let mut vector6: Vector2 = Vector2::new_f32_f32(num2, (0.0f32 - num));
     {
         let mut j: i32 = 0i32;
         while (j < array.len()) {
@@ -1529,7 +1529,7 @@ pub fn check_linev_line<'a>(g: &'a Gen, mut a1: Vector2, mut a2: Vector2, mut b1
     let mut num: f32 = (((b2.x - b1.x) * (a1.y - b1.y)) - ((b2.y - b1.y) * (a1.x - b1.x)));
     let mut num2: f32 = (((a2.x - a1.x) * (a1.y - b1.y)) - ((a2.y - a1.y) * (a1.x - b1.x)));
     let mut num3: f32 = (((b2.y - b1.y) * (a2.x - a1.x)) - ((b2.x - b1.x) * (a2.y - a1.y)));
-    if (!((-g.collision.epsilon.get()) < num3) || !(num3 < g.collision.epsilon.get())) {
+    if (!((0.0f32 - g.collision.epsilon.get()) < num3) || !(num3 < g.collision.epsilon.get())) {
         let mut num4: f32 = (num / num3);
         let mut num5: f32 = (num2 / num3);
         if ((((0.0f32 <= num4) && (num4 <= 1.0f32)) && (0.0f32 <= num5)) && (num5 <= 1.0f32)) {
@@ -1537,8 +1537,8 @@ pub fn check_linev_line<'a>(g: &'a Gen, mut a1: Vector2, mut a2: Vector2, mut b1
         }
         return Arr::<Vector2>::new(0i32);
     }
-    if ((((-g.collision.epsilon.get()) < num) && (num < g.collision.epsilon.get()))
-        || (((-g.collision.epsilon.get()) < num2) && (num2 < g.collision.epsilon.get())))
+    if ((((0.0f32 - g.collision.epsilon.get()) < num) && (num < g.collision.epsilon.get()))
+        || (((0.0f32 - g.collision.epsilon.get()) < num2) && (num2 < g.collision.epsilon.get())))
     {
         if a1.equals_vector2(a2) {
             return collision::one_dimensional_intersection(g, b1, b2, a1, a2);
@@ -2896,7 +2896,7 @@ pub fn is_clear_spot_test<'a>(
             return false;
         }
         vector = Vector2::op_multiply_vector2_f32(Vector2::op_unary_negation(Vector2::unit_x()), test_magnitude);
-        vector2 = Vector4::new_vector2_f32_f32(position, (-test_magnitude), 0.0f32);
+        vector2 = Vector4::new_vector2_f32_f32(position, (0.0f32 - test_magnitude), 0.0f32);
         if Vector4::op_inequality(collision::slope_collision(g, position, vector, width, height, (grav_dir as f32), fall_through, false), vector2) {
             return false;
         }
@@ -2906,7 +2906,7 @@ pub fn is_clear_spot_test<'a>(
             return false;
         }
         vector = Vector2::op_multiply_vector2_f32(Vector2::op_unary_negation(Vector2::unit_y()), test_magnitude);
-        vector2 = Vector4::new_vector2_f32_f32(position, 0.0f32, (-test_magnitude));
+        vector2 = Vector4::new_vector2_f32_f32(position, 0.0f32, (0.0f32 - test_magnitude));
         if Vector4::op_inequality(collision::slope_collision(g, position, vector, width, height, (grav_dir as f32), fall_through, false), vector2) {
             return false;
         }

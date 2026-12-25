@@ -133,7 +133,7 @@ impl VariableText {
         }
         let mut args = Vec::with_capacity(self.variables.len());
         for name in &self.variables {
-            args.push(lookup.lookup(name)?);
+            args.push(lookup.lookup(name).filter(|a| !matches!(a, Arg::Null))?);
         }
         Some(args)
     }

@@ -116,3 +116,11 @@ in Terraria.GameContent.Drawing.ParticleOrchestraType
 in Terraria.GameContent.UI.EmoteBubble
 in Terraria.GameContent.UI.WorldUIAnchor
 in Terraria.GameContent.UI.EmoteID
+# 15b-8: the clicks of the player on slots, chests and shops (the client draws them), and what is paid with other things than coins.
+in Terraria.UI.ItemSlot
+in Terraria.UI.IngameUIWindows
+in Terraria.UI.ItemSorting
+in Terraria.UI.ChestUI
+in Terraria.GameContent.UI.CustomCurrencyManager
+in Terraria.GameContent.UI.CustomCurrencySystem
+in Terraria.GameContent.UI.CustomCurrencySingleCoin

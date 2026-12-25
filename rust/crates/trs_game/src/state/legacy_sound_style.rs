@@ -52,7 +52,6 @@ pub fn init_i32_i32_i32_sound_type_f32_f32_i32<'a>(
     mut max_tracked_instances: i32,
 ) {
     sound_style::init_f32_f32_sound_type(g, this, volume, pitch_variance, type_);
-    ();
     this.legacy_sound_style_style.set(style);
     this.legacy_sound_style_variations.set(variations);
     this.legacy_sound_style_sound_id.set(sound_id);
@@ -91,7 +90,6 @@ pub fn init_i32_i32_i32_sound_type_i32<'a>(
     mut max_tracked_instances: i32,
 ) {
     sound_style::init_sound_type(g, this, type_);
-    ();
     this.legacy_sound_style_style.set(style);
     this.legacy_sound_style_variations.set(variations);
     this.legacy_sound_style_sound_id.set(sound_id);

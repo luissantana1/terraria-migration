@@ -55,6 +55,12 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.RecipeGroup.recipeGroups", || g.recipe_group.recipe_groups.set(Map::<i32, Ref<recipe_group::Object>>::new()));
 }
 
+/// `RecipeGroup.Contains` (RecipeGroup.cs:96).
+#[inline]
+pub fn contains<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>, mut item_type: i32) -> bool {
+    return this.valid_items.get().contains(&item_type);
+}
+
 /// `RecipeGroup.GetGroupFakeItemId` (RecipeGroup.cs:91).
 #[inline]
 pub fn get_group_fake_item_id<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>) -> i32 {

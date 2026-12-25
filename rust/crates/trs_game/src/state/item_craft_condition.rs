@@ -36,6 +36,21 @@ pub fn create_i16s<'a>(g: &'a Gen, mut items: Arr<i16>) -> Ref<achievement_condi
     return item_craft_condition::new_i16s(g, items.clone());
 }
 
+/// `GameContent.Achievements.ItemCraftCondition.ItemCraftListener` (ItemCraftCondition.cs:47).
+#[inline]
+pub fn item_craft_listener<'a>(g: &'a Gen, mut item_id: i16, mut count: i32) {
+    if !g.item_craft_condition.listeners.get().contains_key(&item_id) {
+        return;
+    }
+    {
+        let s1_ = g.item_craft_condition.listeners.get().get(&item_id);
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<achievement_condition::Object> = s1_.get(i1_);
+            achievement_condition::v_complete(g, &item);
+        }
+    }
+}
+
 /// `GameContent.Achievements.ItemCraftCondition.ListenForCraft` (ItemCraftCondition.cs:30).
 #[inline]
 pub fn listen_for_craft<'a>(g: &'a Gen, mut condition: Ref<achievement_condition::Object>) {

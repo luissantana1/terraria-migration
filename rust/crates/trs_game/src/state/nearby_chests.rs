@@ -19,3 +19,156 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
     g.starting("Terraria.GameContent.NearbyChests._scratch", || g.nearby_chests.scratch.set(List::<positioned_chest::Struct>::new()));
 }
+
+/// `GameContent.NearbyChests.ContainerIndexToPlayerBank` (NearbyChests.cs:105).
+pub fn container_index_to_player_bank<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut container: i32, bank: &mut Ref<chest::Object>) -> bool {
+    (*bank) = Default::default();
+    match container {
+        (-2i32) => {
+            (*bank) = player.bank.get();
+            return true;
+        }
+        (-3i32) => {
+            (*bank) = player.bank2.get();
+            return true;
+        }
+        (-4i32) => {
+            (*bank) = player.bank3.get();
+            return true;
+        }
+        (-5i32) => {
+            (*bank) = player.bank4.get();
+            {
+                let mut i: i32 = 0i32;
+                while (i < 58i32) {
+                    if ((unsafe { player.inventory.r() }.at((i) as usize).get().stack.get() > 0i32)
+                        && (unsafe { player.inventory.r() }.at((i) as usize).get().type_.get() == 5325i32))
+                    {
+                        return false;
+                    }
+                    i += 1;
+                }
+            }
+            return true;
+        }
+        _ => {
+            return false;
+        }
+    }
+}
+
+/// `GameContent.NearbyChests.Contains` (NearbyChests.cs:93).
+#[inline]
+pub fn contains<'a>(g: &'a Gen, mut list: List<positioned_chest::Struct>, mut chest: Ref<chest::Object>) -> bool {
+    {
+        let s1_ = list.clone();
+        for i1_ in 0..s1_.count() {
+            let mut item: positioned_chest::Struct = s1_.get(i1_);
+            if item.chest.same(&chest.clone()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/// `GameContent.NearbyChests.GetBanksInRangeOf` (NearbyChests.cs:33).
+pub fn get_banks_in_range_of<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut range: f32) -> List<positioned_chest::Struct> {
+    if (range <= 0.0f32) {
+        range = 600.0f32;
+    }
+    let mut scratch: List<positioned_chest::Struct> = g.nearby_chests.scratch.get();
+    scratch.clear();
+    let mut num: i32 = i32_f64((((range / 16.0f32) + 2.0f32) as f64));
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, player::entity_get_center(g, &player));
+    let mut rectangle: Rectangle = Rectangle::new((point.x - num), (point.y - num), ((num * 2i32) + 1i32), ((num * 2i32) + 1i32));
+    {
+        let mut i: i32 = 0i32;
+        while (i < 1000i32) {
+            'c1: {
+                let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((i) as usize).get();
+                if !projectile.active.get() {
+                    break 'c1;
+                }
+                let mut container_index: i32 = (-1i32);
+                if projectile::try_get_container_index(g, &projectile, &mut container_index) {
+                    let mut vec: Vector2 =
+                        utils::closest_point_in_rect(g, projectile::entity_get_hitbox(g, &projectile), player::entity_get_center(g, &player));
+                    let mut bank: Ref<chest::Object> = Default::default();
+                    if ((rectangle.contains_point(utils::to_tile_coordinates_vector2(g, vec))
+                        && nearby_chests::container_index_to_player_bank(g, player.clone(), container_index, &mut bank))
+                        && !nearby_chests::contains(g, scratch.clone(), bank.clone()))
+                    {
+                        scratch.add(positioned_chest::new(g, bank.clone(), projectile::entity_get_center(g, &projectile)));
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = rectangle.left();
+        while (j < rectangle.right()) {
+            {
+                let mut k: i32 = rectangle.top();
+                while (k < rectangle.bottom()) {
+                    if world_gen::in_world_i32_i32_i32(g, j, k, 0i32) {
+                        let mut container: i32 = 0i32;
+                        match (g.grid.at(j, k).type_.get() as i32) {
+                            29i32 => {
+                                container = (-2i32);
+                            }
+                            97i32 => {
+                                container = (-3i32);
+                            }
+                            463i32 => {
+                                container = (-4i32);
+                            }
+                            491i32 => {
+                                container = (-5i32);
+                            }
+                            _ => {}
+                        }
+                        let mut bank2: Ref<chest::Object> = Default::default();
+                        if (nearby_chests::container_index_to_player_bank(g, player.clone(), container, &mut bank2)
+                            && !nearby_chests::contains(g, scratch.clone(), bank2.clone()))
+                        {
+                            scratch.add(positioned_chest::new(
+                                g,
+                                bank2.clone(),
+                                Vector2::new_f32_f32((((j * 16i32) + 16i32) as f32), (((k * 16i32) + 16i32) as f32)),
+                            ));
+                        }
+                    }
+                    k += 1;
+                }
+            }
+            j += 1;
+        }
+    }
+    return scratch.clone();
+}
+
+/// `GameContent.NearbyChests.GetChestsInRangeOf` (NearbyChests.cs:10).
+#[inline]
+pub fn get_chests_in_range_of<'a>(g: &'a Gen, mut position: Vector2, mut range: f32) -> List<positioned_chest::Struct> {
+    if (range <= 0.0f32) {
+        range = 600.0f32;
+    }
+    let mut scratch: List<positioned_chest::Struct> = g.nearby_chests.scratch.get();
+    scratch.clear();
+    {
+        let mut i: i32 = 0i32;
+        while (i < 8000i32) {
+            let mut chest: Ref<chest::Object> = unsafe { g.main.chest.r() }.at((i) as usize).get();
+            if !chest.is_null() {
+                let mut vector: Vector2 = Vector2::new_f32_f32((((chest.x.get() * 16i32) + 16i32) as f32), (((chest.y.get() * 16i32) + 16i32) as f32));
+                if !(Vector2::distance_vector2_vector2(vector, position) > range) {
+                    scratch.add(positioned_chest::new(g, chest.clone(), vector));
+                }
+            }
+            i += 1;
+        }
+    }
+    return scratch.clone();
+}
