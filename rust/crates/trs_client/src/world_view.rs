@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use rayon::prelude::*;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::draw::{self, Area, DrawCmd, DrawEnv, Tex, TreeDraw};
 use trs_world::frame::{Framer, SECTION_H, SECTION_W};
@@ -60,6 +61,9 @@ pub struct WorldView {
     trees: Vec<TreeDraw>,
     /// Plan 72, 10a.11 follow-up 7c: the time spent in each part of [`Self::draw`], summed over the frames drawn (the benchmark reads it).
     pub timings: DrawTimings,
+    /// The threads that make the draw lists.
+    pool: rayon::ThreadPool,
+    check: bool,
     /// Benchmarks and tests: every draw uses this texture and never asks the content.
     pub fixed_texture: Option<TextureId>,
 }
@@ -68,15 +72,14 @@ pub struct WorldView {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DrawTimings {
     pub frames: u64,
-    pub liquid_back: u64,
-    pub walls: u64,
-    pub tiles_non_solid: u64,
-    pub tiles_solid: u64,
-    pub trees: u64,
-    pub liquid_front: u64,
+    /// What is drawn where, made on several threads.
+    pub lists: u64,
+    /// The sprites of it.
     pub sprites: u64,
     pub light: u64,
     pub sprite_count: u64,
+    /// Frames whose list was not the one a single thread makes (`TRS_DRAW_CHECK=1`).
+    pub wrong: u64,
 }
 
 /// vanilla's `TileDrawing.Update` step of `_treeWindCounter` for one tick (TileDrawing.cs 377):
@@ -140,6 +143,13 @@ pub fn paint_sprite(p: trs_world::draw::PaintPass) -> (trs_render::ShaderId, [f3
     (trs_render::ShaderId::tile(p.pass as u16), [s.min_hue, s.max_hue, s.min_sat, s.max_sat, s.hue_test_offset, invert, 0.0, 0.0])
 }
 
+/// Four threads, fewer on a small computer: the game, the graphics driver and the sound want theirs too. `TRS_DRAW_THREADS=N`: so many.
+fn draw_pool() -> rayon::ThreadPool {
+    let n = std::env::var("TRS_DRAW_THREADS").ok().and_then(|v| v.parse().ok()).filter(|n| *n > 0);
+    let n = n.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |c| (c.get() / 2).clamp(1, 4)));
+    rayon::ThreadPoolBuilder::new().num_threads(n).thread_name(|i| format!("draw {i}")).build().expect("threads to draw")
+}
+
 impl WorldView {
     pub fn new(world: World, seed: i32) -> Self {
         let sections_x = (world.width as i32 + SECTION_W - 1) / SECTION_W;
@@ -171,6 +181,8 @@ impl WorldView {
             paint_passes: crate::switches::layer_on("TRS_PAINT", &["1"]),
             trees: Vec::new(),
             timings: DrawTimings::default(),
+            pool: draw_pool(),
+            check: std::env::var("TRS_DRAW_CHECK").is_ok_and(|v| v == "1"),
             fixed_texture: None,
         }
     }
@@ -370,35 +382,18 @@ impl WorldView {
         let liquid_area = area.grown(12, mx, my);
         let style = self.water_style;
         // Main's order: background liquid, walls, non-solid tiles, solid tiles (with liquid behind them), liquid.
-        let mut clock = std::time::Instant::now();
-        let mut lap = |slot: &mut u64| {
-            *slot += clock.elapsed().as_micros() as u64;
-            clock = std::time::Instant::now();
-        };
-        let liquid_prep = draw::prepare_liquid(&self.world, liquid_area);
-        draw::draw_liquid_prepared(&self.world, &self.env, &liquid_prep, style, true, &mut self.cmds);
-        lap(&mut self.timings.liquid_back);
-        draw::draw_walls(&self.world, &self.env, area, &mut self.cmds);
-        let wall_cracks: Vec<draw::CrackIn> = self.cracks.iter().filter(|c| c.0).map(|c| c.1).collect();
-        draw::draw_cracks(&self.world, &self.env, &wall_cracks, true, &mut self.cmds);
-        lap(&mut self.timings.walls);
-        let after_walls = self.cmds.len();
-        draw::draw_tiles(&self.world, &self.env, area, false, style, &mut self.cmds);
-        lap(&mut self.timings.tiles_non_solid);
-        draw::draw_tiles(&self.world, &self.env, area, true, style, &mut self.cmds);
-        lap(&mut self.timings.tiles_solid);
-        let tile_cracks: Vec<draw::CrackIn> = self.cracks.iter().filter(|c| !c.0).map(|c| c.1).collect();
-        draw::draw_cracks(&self.world, &self.env, &tile_cracks, false, &mut self.cmds);
-        // The special-tile queue after the tiles (vanilla's `DrawTrees`, plan 72 10a.4): tree tops, branches, palm tops.
-        let after_solid = self.cmds.len();
-        self.trees.clear();
-        draw::draw_trees(&self.world, &self.env, area, &mut self.trees);
-        lap(&mut self.timings.trees);
-        draw::draw_liquid_prepared(&self.world, &self.env, &liquid_prep, style, false, &mut self.cmds);
-        lap(&mut self.timings.liquid_front);
-        if let Some(wi) = self.wires {
-            draw::draw_wires(&self.world, &self.env, area, &wi, &mut self.cmds);
+        // The stand-in for the underground is in the list already.
+        let before = self.cmds.len();
+        let clock = std::time::Instant::now();
+        let (after_walls, after_solid) = self.lists(area, liquid_area, self.pool.current_num_threads() * 2);
+        self.timings.lists += clock.elapsed().as_micros() as u64;
+        if self.check {
+            let was = (std::mem::take(&mut self.cmds), std::mem::take(&mut self.trees));
+            let again = self.lists(area, liquid_area, 1);
+            self.timings.wrong += (was.0[before..] != self.cmds[..] || was.1 != self.trees || again != (after_walls - before, after_solid - before)) as u64;
+            (self.cmds, self.trees) = was;
         }
+        let clock = std::time::Instant::now();
         self.waiting = 0;
         // Vanilla draws the world at 1× at integer screen positions (`(int)screenPosition`), then scales the result by
         // the zoom about the screen centre; scaling each quad's destination gives the same pixels with nearest sampling.
@@ -407,6 +402,9 @@ impl WorldView {
         let trees = std::mem::take(&mut self.trees);
         let mut behind = Some(std::mem::take(&mut self.behind));
         let mut front: Vec<Sprite> = Vec::new();
+        // Most draws have the texture of the one before.
+        let mut same: Option<(Tex, TextureId)> = None;
+        out.reserve(self.cmds.len());
         for i in 0..=self.cmds.len() {
             if i == after_walls {
                 out.extend(behind.take().unwrap_or_default());
@@ -420,7 +418,14 @@ impl WorldView {
             }
             let Some(c) = self.cmds.get(i).copied() else { break };
             let to_front = i >= after_solid;
-            let Some(tex) = self.texture_for(c.tex, content, renderer) else { continue };
+            let tex = match same {
+                Some((of, id)) if of == c.tex => id,
+                _ => {
+                    let Some(id) = self.texture_for(c.tex, content, renderer) else { continue };
+                    same = Some((c.tex, id));
+                    id
+                }
+            };
             let [sx, sy, sw, sh] = c.src.map(|v| v as f32);
             let src = if c.flip_x { [sx + sw, sy, -sw, sh] } else { [sx, sy, sw, sh] };
             let color = c.color.map(|v| v as f32 / 255.0);
@@ -440,9 +445,79 @@ impl WorldView {
         self.front_liquid = front;
         out.extend(behind.take().unwrap_or_default());
         self.trees = trees;
-        lap(&mut self.timings.sprites);
+        self.timings.sprites += clock.elapsed().as_micros() as u64;
         self.timings.frames += 1;
         self.timings.sprite_count += out.len() as u64;
+    }
+
+    /// Fills `cmds` and `trees` with what `area` shows, and says where the walls and the solid tiles end. The rows are drawn in `parts` parts side by
+    /// side and put together in their order: the lists do not depend on `parts` or on the number of threads.
+    fn lists(&mut self, area: Area, liquid_area: Area, parts: usize) -> (usize, usize) {
+        let (w, env, style, cracks, wires) = (&self.world, &self.env, self.water_style, &self.cracks, self.wires);
+        let split = |rows: std::ops::Range<i32>| -> Vec<std::ops::Range<i32>> {
+            let (n, all) = (parts as i32, (rows.end - rows.start).max(0));
+            (0..n).map(|k| rows.start + all * k / n..rows.start + all * (k + 1) / n).collect()
+        };
+        let tiles = |solid: bool| -> Vec<draw::TileRows> { split(draw::tile_rows(w, area)).into_par_iter().map(|r| draw::draw_tile_rows(w, env, area, r, solid, style)).collect() };
+        let liquid = |prep: &draw::LiquidPrep, back: bool| {
+            let mut l = Vec::new();
+            draw::draw_liquid_itself(w, env, prep, style, back, &mut l);
+            l
+        };
+        let behind = || -> Vec<Vec<DrawCmd>> {
+            let one = |r| {
+                let mut l = Vec::new();
+                draw::draw_behind_rows(w, env, liquid_area, r, style, &mut l);
+                l
+            };
+            split(liquid_area.y0..liquid_area.y1 + 4).into_par_iter().map(one).collect()
+        };
+        let trees = || -> Vec<Vec<TreeDraw>> {
+            let one = |r| {
+                let mut l = Vec::new();
+                draw::draw_tree_rows(w, env, area, r, &mut l);
+                l
+            };
+            split(draw::tile_rows(w, area)).into_par_iter().map(one).collect()
+        };
+        let ((walls, (soft, solid)), ((back, front), (behind, trees))) = self.pool.install(|| {
+            rayon::join(
+                || {
+                    rayon::join(
+                        || -> Vec<_> { split(area.y0..area.y1).into_par_iter().map(|r| draw::draw_wall_rows(w, env, Area { y0: r.start, y1: r.end, ..area })).collect() },
+                        || rayon::join(|| tiles(false), || tiles(true)),
+                    )
+                },
+                || {
+                    rayon::join(
+                        || {
+                            let prep = draw::prepare_liquid(w, liquid_area);
+                            rayon::join(|| liquid(&prep, true), || liquid(&prep, false))
+                        },
+                        || rayon::join(behind, trees),
+                    )
+                },
+            )
+        });
+        let out = &mut self.cmds;
+        let crack = |on_wall: bool| -> Vec<draw::CrackIn> { cracks.iter().filter(|c| c.0 == on_wall).map(|c| c.1).collect() };
+        // Main's order: background liquid, walls, non-solid tiles, solid tiles (with liquid behind them), the special-tile queue (vanilla's `DrawTrees`:
+        // tree tops, branches, palm tops), liquid, wires.
+        behind.into_iter().for_each(|l| out.extend(l));
+        out.extend(back);
+        draw::join_walls(walls, out);
+        draw::draw_cracks(w, env, &crack(true), true, out);
+        let after_walls = out.len();
+        draw::join_tiles(soft, out);
+        draw::join_tiles(solid, out);
+        draw::draw_cracks(w, env, &crack(false), false, out);
+        let after_solid = out.len();
+        out.extend(front);
+        if let Some(wi) = wires {
+            draw::draw_wires(w, env, area, &wi, out);
+        }
+        self.trees = trees.concat();
+        (after_walls, after_solid)
     }
 
     /// Sets the wire overlay's inputs (`None`: not drawn).
@@ -478,6 +553,45 @@ impl WorldView {
                     None
                 }
             },
+        }
+    }
+}
+
+#[cfg(test)]
+mod thread_tests {
+    use super::*;
+
+    /// A world with everything next to everything, in and out of the light: the lists are the same however many parts and threads make them.
+    #[test]
+    fn the_lists_do_not_depend_on_the_threads() {
+        let mut rng = UnifiedRandom::new(77);
+        let mut w = World::new(160, 140);
+        w.world_surface = 60.0;
+        for x in 0..160 {
+            for y in 0..140 {
+                let t = w.tile_mut(x, y);
+                t.set_active(rng.next_max(3) > 0);
+                t.tile_type = [0, 1, 2, 4, 5, 19, 30, 51, 52, 82, 136, 189, 323][rng.next_max(13) as usize];
+                (t.frame_x, t.frame_y) = (rng.next_max(6) as i16 * 22, rng.next_max(12) as i16 * 22);
+                t.wall = [0, 0, 1, 2, 44, 63][rng.next_max(6) as usize];
+                t.liquid = if rng.next_max(4) == 0 { rng.next_max(256) as u8 } else { 0 };
+            }
+        }
+        let mut v = WorldView::new(w, 1);
+        let area = Area { x0: 10, x1: 130, y0: 10, y1: 110 };
+        let colors = (0..120 * 100).map(|i| if i / 7 % 3 == 0 { [0.0; 3] } else { [0.5; 3] }).collect();
+        v.env.light = Some(trs_world::light::LightView { area: Rect { x: 10, y: 10, w: 120, h: 100 }, colors });
+        let mut made = Vec::new();
+        for (threads, parts) in [(1, 1), (1, 2), (2, 4), (4, 8), (8, 16), (4, 300)] {
+            v.pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+            (v.cmds, v.trees) = Default::default();
+            let ends = v.lists(area, area.grown(12, 160, 140), parts);
+            made.push((threads, parts, ends, std::mem::take(&mut v.cmds), std::mem::take(&mut v.trees)));
+        }
+        let one = &made[0];
+        assert!(one.3.iter().filter(|c| c.tex == Tex::BlackTile).count() > 100 && one.4.len() > 100 && one.3.len() > 5000, "{} draws, {} trees", one.3.len(), one.4.len());
+        for m in &made[1..] {
+            assert!(m.2 == one.2 && m.3 == one.3 && m.4 == one.4, "{} threads, {} parts", m.0, m.1);
         }
     }
 }

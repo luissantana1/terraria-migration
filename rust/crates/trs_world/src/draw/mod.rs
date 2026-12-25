@@ -31,11 +31,11 @@ mod walls;
 
 pub use cracks::{draw_cracks, CrackIn};
 pub use wires::{draw_wires, WireIn};
-pub use liquid::{draw_liquid, draw_liquid_behind_tile, draw_liquid_prepared, prepare_liquid, LiquidPrep};
+pub use liquid::{draw_liquid, draw_liquid_behind_tile, draw_behind_rows, draw_liquid_itself, draw_liquid_prepared, prepare_liquid, LiquidPrep};
 pub use paint::PaintPass;
-pub use tiles::draw_tiles;
-pub use trees::{draw_trees, TreeDraw};
-pub use walls::draw_walls;
+pub use tiles::{draw_tile_rows, draw_tiles, join_tiles, tile_rows, TileRows};
+pub use trees::{draw_tree_rows, draw_trees, TreeDraw};
+pub use walls::{draw_wall_rows, draw_walls, join_walls};
 
 /// A texture the draw commands use, by content key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -155,6 +155,8 @@ pub struct BlackStrips {
     y: i32,
     start_x: i32,
     end_x: i32,
+    /// How long the list was when the first strip began: where the last strip of the rows above goes, had they been drawn in one go.
+    first: Option<usize>,
 }
 
 impl BlackStrips {
@@ -164,6 +166,7 @@ impl BlackStrips {
             self.end_x += 1;
             return;
         }
+        self.first.get_or_insert(out.len());
         self.flush(out);
         self.y = y;
         self.start_x = x;

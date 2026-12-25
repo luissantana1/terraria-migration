@@ -330,3 +330,29 @@ pub fn achievement_trackers(g: &Game, out: List<u8>) {
     }
     out.add_range(List::from_vec([&n.to_le_bytes()[..], &b].concat()));
 }
+
+/// The shots `Projectile.Colliding` asks more of than whether the two rectangles meet: every `type ==` in it.
+const SPECIAL: [bool; 1200] = {
+    let all = [
+        76, 77, 78, 85, 121, 122, 123, 124, 125, 126, 294, 301, 452, 454, 455, 461, 464, 466, 537, 554, 580, 597, 598, 607,
+        611, 614, 623, 632, 636, 642, 661, 684, 686, 687, 697, 698, 699, 707, 711, 756, 758, 802, 842, 871, 872, 877, 878, 879,
+        919, 923, 927, 932, 933, 938, 939, 940, 941, 942, 943, 944, 945, 961, 963, 965, 973, 974, 985, 1041, 1093, 1100, 1106, 1112,
+        1115, 1116, 1117, 1118, 1124, 1125, 1127,
+    ];
+    let (mut b, mut i) = ([false; 1200], 0);
+    while i < all.len() {
+        b[all[i]] = true;
+        i += 1;
+    }
+    b
+};
+
+/// Whether a shot may touch an NPC: asked in `Damage_PVE` before everything else about the pair (a rule in NetSource.cs), since most pairs are far
+/// apart. Only what surely ends at `Colliding` without having changed anything is refused.
+pub fn in_reach(g: &Game, shot: Ref<projectile::Object>, npc: Ref<npc::Object>, hit: Rectangle) -> bool {
+    let r = npc::get_rect(g, &npc);
+    // One NPC (414) is hit 8 further out.
+    let near = r.x - 8 < hit.x + hit.width && hit.x < r.x + r.width + 8 && r.y - 8 < hit.y + hit.height && hit.y < r.y + r.height + 8;
+    let (kind, way) = (shot.type_.get() as usize, shot.ai_style.get());
+    near || npc.net_offset.get() != Vector2::zero() || SPECIAL.get(kind) != Some(&false) || matches!(way, 15 | 19 | 137 | 190 | 203) || g.projectile_id_sets.is_a_whip.get().at(kind).get()
+}

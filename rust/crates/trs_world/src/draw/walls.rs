@@ -53,6 +53,20 @@ fn solid_tile(t: &crate::Tile) -> bool {
 
 /// Appends the walls of `area` in vanilla's order (rows top to bottom, then columns).
 pub fn draw_walls(w: &World, env: &DrawEnv, area: Area, out: &mut Vec<DrawCmd>) {
+    join_walls(vec![draw_wall_rows(w, env, area)], out);
+}
+
+/// Puts the walls of areas one below the other together: the same list as if they had been one area.
+pub fn join_walls(mut parts: Vec<[Vec<DrawCmd>; 2]>, out: &mut Vec<DrawCmd>) {
+    parts.iter_mut().for_each(|p| out.append(&mut p[0]));
+    // Vanilla's black strips share the wall batch; they never overlap a drawn wall, so their place in the order does
+    // not change the picture.
+    parts.iter_mut().for_each(|p| out.append(&mut p[1]));
+}
+
+/// The walls of `area` and its black strips.
+pub fn draw_wall_rows(w: &World, env: &DrawEnv, area: Area) -> [Vec<DrawCmd>; 2] {
+    let mut out = Vec::new();
     // `DrawWalls`' outline thresholds at gfxQuality 1: (int)(120 × 0 + 40 × 1) = 40, then × 0.4, 0.35, 0.3.
     let q = 40;
     let (o_r, o_g, o_b) = ((q as f32 * 0.4) as u8, (q as f32 * 0.35) as u8, (q as f32 * 0.3) as u8);
@@ -141,7 +155,5 @@ pub fn draw_walls(w: &World, env: &DrawEnv, area: Area, out: &mut Vec<DrawCmd>) 
         }
     }
     blacks.flush(&mut black_out);
-    // Vanilla's black strips share the wall batch; they never overlap a drawn wall, so their place in the order does
-    // not change the picture.
-    out.extend(black_out);
+    [out, black_out]
 }

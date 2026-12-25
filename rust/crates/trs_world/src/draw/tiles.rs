@@ -314,10 +314,48 @@ impl Out<'_> {
 /// Appends the tiles of one layer (vanilla draws non-solid first, then solid) for `area`.
 /// `water_style` is the liquid style for the liquid drawn behind solid tiles (`DrawTile_LiquidBehindTile`).
 pub fn draw_tiles(w: &World, env: &DrawEnv, area: Area, solid_layer: bool, water_style: i32, out: &mut Vec<DrawCmd>) {
+    join_tiles(vec![draw_tile_rows(w, env, area, tile_rows(w, area), solid_layer, water_style)], out);
+}
+
+/// The rows [`draw_tiles`] draws (`Draw`: from y0 to y1 + 4).
+pub fn tile_rows(w: &World, area: Area) -> std::ops::Range<i32> {
+    area.y0..(area.y1 + 4).min(w.height as i32 - 1)
+}
+
+/// Some of the rows of [`draw_tiles`], drawn apart from the others.
+pub struct TileRows {
+    layers: [Vec<DrawCmd>; 4],
+    blacks: BlackStrips,
+}
+
+/// Puts rows drawn apart together, from the top: the same list as if they had been drawn in one go.
+pub fn join_tiles(parts: Vec<TileRows>, out: &mut Vec<DrawCmd>) {
+    let mut last = BlackStrips::default();
+    let mut all: Vec<[Vec<DrawCmd>; 4]> = Vec::with_capacity(parts.len());
+    for TileRows { mut layers, blacks } in parts {
+        // The last black strip of the rows above is drawn when the next one begins.
+        if let Some(at) = blacks.first {
+            let mut strip = Vec::new();
+            last.flush(&mut strip);
+            layers[LAYER_TILES].splice(at..at, strip);
+            last = blacks;
+        }
+        all.push(layers);
+    }
+    if let Some(l) = all.last_mut() {
+        last.flush(&mut l[LAYER_TILES]);
+    }
+    for layer in [3, LAYER_BEHIND, LAYER_TILES, LAYER_OVER] {
+        all.iter_mut().for_each(|l| out.append(&mut l[layer]));
+    }
+}
+
+/// [`draw_tiles`] for `rows`, a part of [`tile_rows`].
+pub fn draw_tile_rows(w: &World, env: &DrawEnv, area: Area, rows: std::ops::Range<i32>, solid_layer: bool, water_style: i32) -> TileRows {
     let mut layers: [Vec<DrawCmd>; 4] = Default::default();
     let mut blacks = BlackStrips::default();
-    // `Draw`: rows from y0 to y1 + 4, columns from x0 - 2 to x1 + 2.
-    for y in area.y0..(area.y1 + 4).min(w.height as i32 - 1) {
+    // Columns from x0 - 2 to x1 + 2.
+    for y in rows {
         for x in (area.x0 - 2).max(1)..(area.x1 + 2).min(w.width as i32 - 1) {
             let t = w.tile(x, y);
             if !t.active() || draws_in_solid_layer(t.tile_type) != solid_layer || draws_nothing(t.tile_type) {
@@ -331,11 +369,7 @@ pub fn draw_tiles(w: &World, env: &DrawEnv, area: Area, solid_layer: bool, water
             draw_single_tile(w, env, x, y, rest.try_into().unwrap(), &mut blacks);
         }
     }
-    blacks.flush(&mut layers[LAYER_TILES]);
-    let [behind, tiles, over, liquid] = layers;
-    for l in [liquid, behind, tiles, over] {
-        out.extend(l);
-    }
+    TileRows { layers, blacks }
 }
 
 /// `TileDrawing.DrawSingleTile`'s test for drawing a tile at all: visible, and lit, glowing or bright (a fullbright or

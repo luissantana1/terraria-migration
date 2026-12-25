@@ -45,9 +45,9 @@ One at a time, each on the user's go; stop and report after each. Lines are esti
 |---|---|---|---|
 | 12-0 | Measure, plan | done | |
 | 12a | The head on the map only when it changed; the waste in the packing ("12a status") | done | |
-| 12b | **The search for hits:** a shot passes over NPCs it cannot touch before the long questions; same order, same random numbers. A source rule for the translator, not a hand edit | 50-150 | `tools/play-ticks.sh` equal to the original in the three modes; `--crowd` |
-| 12c | **Tiles on several threads:** strips of the screen, joined in the old order; a small pool (`rayon`, decided 2026-11-18) | 300-600 | same list of draws with 1, 2 and 8 threads |
-| 12d | **Gate:** the tables above again; slow frames and slow ticks as in 11d; notes for step 14 on what a mod may do on other threads | - | full checks; the user plays |
+| 12b | The search for hits: shots pass over NPCs out of reach ("12b to 12d status") | done | |
+| 12c | Tiles, walls, trees and liquids on several threads | done | |
+| 12d | Gate | done; the user still plays | |
 
 **Goals:** 200 NPCs and 1,000 arrows under 10 ms, packing included; the main thread under 4 ms a frame at p99 in the forest. They are goals, not promises: 12b depends on how much of the time is real hits.
 
@@ -71,6 +71,28 @@ One at a time, each on the user's go; stop and report after each. Lines are esti
 
 **For 12b:** the tick with the crowd is 7 ms, so the goal of 10 with packing is met; what is left in it is not measured. **For 12c:** tiles are now the largest part of a frame (2.0 ms mean, 4.0 p99, 7.5 longest). Left over: the first tick's packing takes 7-27 ms once, while the world opens.
 
+## 12b to 12d status (2026-12-25, done; step 12 is built and checked)
+
+| | 12-0 | Now |
+|---|---|---|
+| 200 NPCs and 1,000 arrows: tick and packing, mean | 16.3 ms | **5.1 ms** (3.84 + 1.26) |
+| the same, tick p99 | 13.7 to 16 | 5.0 |
+| Forest, tiles: mean / p99 | 1.90 / 7.49 (4.0 in 12a's run) | **1.39 / 2.10** |
+| Forest, main thread without the waiting: mean / p99 | about 7.4 / 11 | **4.0 / 5.2** |
+| Big fight, the same | about 5 | 3.6 / 4.6 |
+
+- **12b:** `Projectile.Damage_PVE` asks `crate::tell::in_reach` before anything else about a pair (one rule in `NetSource.cs`, one line of `projectile.rs`). It only refuses what surely ends at `Projectile.Colliding` with nothing changed: the rectangles are apart (8 to spare), the NPC is not drawn beside itself (`netOffset`), and the shot is none that `Colliding` treats in a way of its own (every `type ==` and `aiStyle ==` in it, and whips). **A mod's shot with a hit test of its own must go into that list** (step 14).
+- **12c:** `WorldView::lists` cuts the rows into strips and joins them in the old order, on 4 threads (`rayon`; half the processor's threads if fewer; `TRS_DRAW_THREADS=N`). One thread takes 1.5 ms for the lists, four 1.0, six no less: preparing the liquids (0.47) stays in one piece, and making the sprites from the lists (0.4) stays on the main thread. `TRS_DRAW_CHECK=1` makes every list a second time in one piece and counts the frames that differ.
+- **Goals:** the crowd under 10 ms: met. The main thread under 4 ms at p99 in the forest: **not met, 5.2**. What is left is many small parts; chunk caching (O1) is the next large one.
+- **Not split:** AI, packing, dust, network messages (numbers above). A mod may work on other threads only with copies of what it reads: the state belongs to one thread.
+
+**Checks:**
+- The bytes sent over 900 ticks, quiet and with the crowd, are those from before step 12.
+- New recordings of the original program (shots on two worlds, fights, server, client): 352,892 ticks, no difference.
+- 0 frames of the forest and the fight with a list unlike a single thread's; a unit test with a made-up world, 1 to 8 threads and up to 300 strips.
+- `pair-check`, `server-check`, `join-check`, `game-calls` pass; 1,242 unit tests pass.
+- **The recordings in `~/.cache/trs-state/play` (18 GB with the rest) are out of date** and differ: they come from the rebuilt program with the wrong sign of zero, or from before the network's fields. Record anew.
+
 ## Later: optimizations to try (list asked for by the user, 2026-12-25)
 
 Ideas only: none is planned, sized or measured, and the sub-steps above do not change. Try one at a time, measure before and after, keep it only if the gain shows and the game and picture stay the same.
@@ -85,7 +107,7 @@ Ideas only: none is planned, sized or measured, and the sub-steps above do not c
 | O4 | Backgrounds and interface kept as a picture until they change | graphics card, interface 0.15-0.3 ms | same pictures; graphics card timing |
 | O5 | Lower inner resolution or fewer effects as an option for weak graphics cards | graphics card | changes the look: off by default, the user decides |
 | **Game** | | | |
-| O6 | A grid of who is where, for hits, targets and homing shots | NPCs times shots, 11.8 ms at the worst | `tools/play-ticks.sh` equal in the three modes; `--crowd` |
+| O6 | (12b did most of this without a grid) A grid of who is where, for hits, targets and homing shots | NPCs times shots, 11.8 ms at the worst | `tools/play-ticks.sh` equal in the three modes; `--crowd` |
 | O7 | Lists of the used slots, in slot order, instead of passing over all 200 and 1,000 | quiet ticks, small | as O6; slots used or freed during the pass must count as in vanilla |
 | O8 | Often read values of an entity side by side in memory | passes over many entities | as O6; large change to generated code, so last |
 | O9 | Off-screen dust and gore not stepped | dust, 0.3 ms | only where it cannot come back into view or use the shared random numbers |

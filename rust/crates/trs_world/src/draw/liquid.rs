@@ -1008,16 +1008,26 @@ pub fn draw_liquid_prepared(
     background: bool,
     out: &mut Vec<DrawCmd>,
 ) {
-    let (prep, area) = (&p.prep, p.area);
     if background {
-        for y in area.y0..area.y1 + 4 {
-            for x in area.x0 - 2..area.x1 + 2 {
-                if world.in_bounds(x, y) {
-                    liquid_behind_tile(world, env, false, water_style, x, y, out);
-                }
+        draw_behind_rows(world, env, p.area, p.area.y0..p.area.y1 + 4, water_style, out);
+    }
+    draw_liquid_itself(world, env, p, water_style, background, out);
+}
+
+/// The first part of the background pass (`DrawLiquidBehindTiles`) for `rows`, a part of the area's rows and the four below.
+pub fn draw_behind_rows(world: &World, env: &DrawEnv, area: Area, rows: std::ops::Range<i32>, water_style: i32, out: &mut Vec<DrawCmd>) {
+    for y in rows {
+        for x in area.x0 - 2..area.x1 + 2 {
+            if world.in_bounds(x, y) {
+                liquid_behind_tile(world, env, false, water_style, x, y, out);
             }
         }
     }
+}
+
+/// [`draw_liquid_prepared`] without [`draw_behind_rows`].
+pub fn draw_liquid_itself(world: &World, env: &DrawEnv, p: &LiquidPrep, water_style: i32, background: bool, out: &mut Vec<DrawCmd>) {
+    let prep = &p.prep;
     let mut late = Vec::new();
     draw_normal_liquids(world, env, prep, water_style, background, out, &mut late);
     draw_shimmer(world, env, prep, background, out, &mut late);

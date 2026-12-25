@@ -72655,7 +72655,7 @@ pub fn damage_pve<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut proj_recta
         let mut i: i32 = 0i32;
         while ((i < g.main.max_np_cs.get()) & keep_iterating) {
             let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
-            if n_pc.active.get() {
+            if (n_pc.active.get() && crate::tell::in_reach(g, this.clone(), n_pc.clone(), proj_rectangle)) {
                 let mut flag2: bool = (((!this.uses_local_npc_immunity.get() && !this.uses_id_static_npc_immunity.get())
                     || (this.uses_local_npc_immunity.get() && (array.at((i) as usize).get() == 0i32)))
                     || (this.uses_id_static_npc_immunity.get() && projectile::is_npc_index_immune_to_projectile_type(g, this.immunity_identity.get(), i)));

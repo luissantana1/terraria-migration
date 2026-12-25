@@ -3468,6 +3468,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         eprintln!("[client] tile feed: {} tiles applied, {} chunks stale (not refreshed for {} frames)", f.tiles_applied, f.stale_chunks(), trs_client::tile_feed::STALE_FRAMES);
     }
     stages.report();
+    if let Some(t) = world.as_ref().map(|v| &v.timings).filter(|t| t.frames > 0) {
+        println!("[STAGE] tiles draw: lists {:.3} ms, sprites {:.3} ms on average; {} frames unlike a single thread's", t.lists as f64 / t.frames as f64 / 1e3, t.sprites as f64 / t.frames as f64 / 1e3, t.wrong);
+    }
     trs_client::stages::line("graphics card", renderer.card_ms());
     if world_frames > 0 {
         eprintln!(

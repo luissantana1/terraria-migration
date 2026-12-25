@@ -24,6 +24,9 @@ trs_input = { path = "../trs_input" }
 # Workspace-internal (plan 70, 8h9): the audio driver and the sound request adaptors. No external crate.
 trs_audio = { path = "../trs_audio" }
 
+# Plan 77, 12c: the tiles are drawn on several threads (decided 2026-11-18, PLATFORM_ARCHITECTURE.md).
+rayon = "1.12"
+
 # The write guard (plan 72, 10a.12 close-out 2a): no write under the real saves. No external crate.
 trs_saveguard = { path = "../trs_saveguard" }
 

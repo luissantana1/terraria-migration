@@ -76,7 +76,7 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// `Host.HostWrite+WorldSnap.Write` (HostWrite.cs:2076).
+/// `Host.HostWrite+WorldSnap.Write` (HostWrite.cs:2077).
 pub fn write<'a>(g: &'a Gen, this: &Ref<host_write_world_snap::Object>, mut b: List<u8>) {
     host_write::u32(g, b.clone(), this.tick.get());
     host_write::f64(g, b.clone(), this.time.get());

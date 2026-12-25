@@ -275,8 +275,13 @@ fn tree_color(env: &DrawEnv, x: i32, y: i32, t: &Tile) -> [u8; 4] {
 
 /// Appends the tree tops, branches and palm tops of the visible tiles of `area`, as `TileDrawing.DrawTrees` draws them.
 pub fn draw_trees(w: &World, env: &DrawEnv, area: Area, out: &mut Vec<TreeDraw>) {
+    draw_tree_rows(w, env, area, super::tile_rows(w, area), out);
+}
+
+/// [`draw_trees`] for `rows`, a part of [`super::tile_rows`].
+pub fn draw_tree_rows(w: &World, env: &DrawEnv, area: Area, rows: std::ops::Range<i32>, out: &mut Vec<TreeDraw>) {
     // The same tile range as `draw_tiles` (the special queue is filled by the same loop).
-    for y in area.y0..(area.y1 + 4).min(w.height as i32 - 1) {
+    for y in rows {
         for x in (area.x0 - 2).max(1)..(area.x1 + 2).min(w.width as i32 - 1) {
             let t = *w.tile(x, y);
             if !t.active() {

@@ -32,6 +32,7 @@ public static class HostWrite
 	private const byte ItemOwnerNone = 255, ItemListChest = 13, ItemListReforge = 14, ItemListGuide = 15;
 
 	/// By hand in crate::tell: the achievements are a table there, and texts are what is read.
+	public static extern bool InReach(Projectile shot, NPC npc, Rectangle hit);
 	private static extern int AchievementCount();
 	/// `Main.UnpausedUpdateSeed = Utils.RandomNextSeed(Main.UnpausedUpdateSeed)`.
 	private static extern void NextSeed();
