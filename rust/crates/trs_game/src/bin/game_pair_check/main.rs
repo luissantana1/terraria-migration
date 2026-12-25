@@ -4,8 +4,11 @@
 //!   game_pair_check SCENE WORLD.wld PLAYER.plr [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]
 //! Scenes: work (digging, building, chests, items, chat), fight (NPCs, a boss, shots, death), doors (passwords, a full server, cuts, joining again),
 //! wire (the same over TCP), hostile (guests who send rubbish). `--tcp` plays work and fight over TCP. `visit HOST:PORT` joins a `trs_server`.
+//! `traffic [--players=4,16,64] [--sleeper]` measures what a server with many players sends (`traffic.rs`).
 //! World and character are only read, but give copies. The last line has a fingerprint of the run: the same arguments give the same one. `--mistake`
 //! changes one tile at a player's computer: it must be found. PAIR_TRACE=1 shows where a panic came from. Exit 0: everything is equal.
+
+mod traffic;
 
 use std::time::Instant;
 use trs_game::game::Game;
@@ -38,6 +41,8 @@ struct Options {
     seed: i32,
     log: bool,
     tcp: bool,
+    /// So many NPCs at least in `traffic`.
+    npcs: usize,
     /// A tile to follow.
     watch: Option<(i32, i32)>,
 }
@@ -944,17 +949,21 @@ fn check() -> i32 {
     let number = |name: &str, or: u64| a.iter().find_map(|x| x.strip_prefix(name)).and_then(|v| v.parse().ok()).unwrap_or(or);
     let words: Vec<&String> = a.iter().filter(|x| !x.starts_with("--")).collect();
     let [scene, world, character] = words[..] else {
-        eprintln!("game_pair_check work|fight|doors|among|wire|hostile WORLD.wld PLAYER.plr, or visit HOST:PORT PLAYER.plr [--name=X] [--password=X]   [--tcp] [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]");
+        eprintln!("game_pair_check work|fight|doors|among|wire|hostile|traffic WORLD.wld PLAYER.plr, or visit HOST:PORT PLAYER.plr [--name=X] [--password=X]   [--tcp] [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]");
         return 2;
     };
     let seed = number("--seed=", 1);
     let line = Line { delay: number("--delay=", 5), jitter: number("--jitter=", 3), seed, local: false };
     let has = |x: &str| a.iter().any(|y| y == x);
     given::FIXED.store(seed as u64 + 1, std::sync::atomic::Ordering::Relaxed);
-    let o = Options { world: world.clone(), player: character.clone(), ticks: number("--ticks=", 3600) as u32, line, seed: seed as i32, log: has("--log"), tcp: has("--tcp") || matches!(scene.as_str(), "wire" | "hostile"), watch: a.iter().find_map(|x| x.strip_prefix("--watch=")?.split_once(',')).map(|w| (w.0.parse().unwrap_or(0), w.1.parse().unwrap_or(0))) };
+    let o = Options { world: world.clone(), player: character.clone(), ticks: number("--ticks=", 3600) as u32, line, seed: seed as i32, log: has("--log"), npcs: number("--npcs=", 0) as usize, tcp: has("--tcp") || matches!(scene.as_str(), "wire" | "hostile"), watch: a.iter().find_map(|x| x.strip_prefix("--watch=")?.split_once(',')).map(|w| (w.0.parse().unwrap_or(0), w.1.parse().unwrap_or(0))) };
     if scene == "visit" {
         let word = |name: &str| a.iter().find_map(|x| x.strip_prefix(name)).unwrap_or("").to_string();
         return visit(&o, &word("--name="), &word("--password="));
+    }
+    if scene == "traffic" {
+        let players: Vec<usize> = a.iter().find_map(|x| x.strip_prefix("--players=")).unwrap_or("4,16,64").split(',').filter_map(|n| n.parse().ok()).collect();
+        return traffic::traffic(&o, &players, has("--sleeper"));
     }
     let begin = Instant::now();
     let doors_scene = matches!(scene.as_str(), "doors" | "wire" | "hostile");

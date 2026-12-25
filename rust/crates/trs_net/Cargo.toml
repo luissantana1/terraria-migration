@@ -6,3 +6,4 @@ publish.workspace = true
 
 # Connections between a server and its players (plans/76-step-13-network.md): bytes, nothing of the game.
 [dependencies]
+flate2 = "1.1.10"

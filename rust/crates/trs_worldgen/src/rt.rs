@@ -9,6 +9,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 /// A C# variable that lives in an object, an array or a static field.
+#[repr(transparent)]
 pub struct Var<T>(UnsafeCell<T>);
 
 impl<T: Clone> Var<T> {
@@ -153,6 +154,18 @@ impl<T> Clone for Arr<T> {
 impl<T> Default for Arr<T> {
     fn default() -> Self {
         Arr(None)
+    }
+}
+
+impl Arr<bool> {
+    /// The values as bytes, 0 or 1, without a copy.
+    ///
+    /// # Safety
+    /// Nobody may write into the array while the bytes are held.
+    pub unsafe fn bytes(&self) -> &[u8] {
+        let a = self.0.as_deref().unwrap_or_else(|| throw("NullReferenceException"));
+        // SAFETY: `Var<bool>` is laid out as `bool`, which is one byte; the caller sees to the rest.
+        unsafe { std::slice::from_raw_parts(a.as_ptr().cast(), a.len()) }
     }
 }
 

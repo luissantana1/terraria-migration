@@ -162,8 +162,9 @@ impl Joined {
 
     /// After the tick: what the game has sent. False: the connection has ended; `Net::status` says why.
     pub fn after(&mut self, g: &Game) -> bool {
-        for p in g.net.take() {
-            self.wire.send(&p.bytes);
+        let all: Vec<_> = g.net.take().into_iter().map(|p| p.bytes).collect();
+        if !all.is_empty() {
+            self.wire.send_all(&all);
         }
         if g.netplay.disconnect.get() {
             self.leave(g);

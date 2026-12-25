@@ -1,15 +1,22 @@
 //! A connection over TCP (plan 76, 13-4): two threads for each, one reads and one writes, so neither a slow line nor a long tick holds up the other
 //! side. On the line are the game's messages as they are, their length (u16) in front; a length of 0 means one of ours, which one is the next byte.
+//! If both sides can (the ability [`SQUEEZE`]), all of that is one deflate stream in each direction, flushed after every write.
 
 use crate::hello::{answer, knock, Abilities, Me, Refusal};
 use crate::{Connection, Message};
 use std::collections::{HashMap, VecDeque};
+use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress};
 use std::io::{BufReader, ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+
+/// The ability to read a deflate stream.
+const SQUEEZE: &str = "deflate";
+/// Half the bytes for some microseconds a tick; higher levels gain little (plan 76, 13-8).
+const LEVEL: u32 = 3;
 
 const PING: u8 = 0;
 const END: u8 = 1;
@@ -77,8 +84,72 @@ struct In {
     deaf: bool,
 }
 
+/// What arrives, unsqueezed.
+struct Inflow<'a> {
+    from: Counted<'a>,
+    z: Decompress,
+    squeezed: Vec<u8>,
+    at: usize,
+}
+impl Read for Inflow<'_> {
+    fn read(&mut self, to: &mut [u8]) -> std::io::Result<usize> {
+        if to.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            // First what the stream still holds: waiting for more on the line could be waiting for ever.
+            let (a, b) = (self.z.total_in(), self.z.total_out());
+            self.z.decompress(&self.squeezed[self.at..], to, FlushDecompress::None).map_err(|e| std::io::Error::new(ErrorKind::InvalidData, e))?;
+            self.at += (self.z.total_in() - a) as usize;
+            let n = (self.z.total_out() - b) as usize;
+            if n > 0 {
+                return Ok(n);
+            }
+            if self.at < self.squeezed.len() {
+                // Neither eaten nor given: the stream has ended, which ours never do.
+                if self.z.total_in() == a {
+                    return Err(std::io::Error::new(ErrorKind::InvalidData, "broken data"));
+                }
+                continue;
+            }
+            self.squeezed.resize(16 << 10, 0);
+            self.at = 0;
+            let n = self.from.read(&mut self.squeezed);
+            self.squeezed.truncate(*n.as_ref().unwrap_or(&0));
+            if n? == 0 {
+                return Ok(0);
+            }
+        }
+    }
+}
+struct Counted<'a>(&'a TcpStream, &'a AtomicU64);
+impl Read for Counted<'_> {
+    fn read(&mut self, to: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.0.read(to)?;
+        self.1.fetch_add(n as u64, SeqCst);
+        Ok(n)
+    }
+}
+
+/// Everything in, and all of it can be read at the other end.
+fn squeeze(z: &mut Compress, b: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(b.len() / 2 + 64);
+    let begin = z.total_in();
+    loop {
+        let eaten = (z.total_in() - begin) as usize;
+        // Cannot fail: the stream is never finished.
+        let _ = z.compress_vec(&b[eaten..], &mut out, FlushCompress::Sync);
+        if (z.total_in() - begin) as usize == b.len() && out.len() < out.capacity() {
+            return out;
+        }
+        out.reserve(b.len() / 2 + 64);
+    }
+}
+
 struct Shared {
     stream: TcpStream,
+    /// Bytes on the line, out and in.
+    line: (AtomicU64, AtomicU64),
     out: Mutex<Out>,
     work: Condvar,
     inward: Mutex<In>,
@@ -105,8 +176,14 @@ impl Shared {
         self.room.notify_all();
     }
 
-    fn write(&self) -> std::io::Result<()> {
-        let mut to = &self.stream;
+    fn write(&self, squeezes: bool) -> std::io::Result<()> {
+        let mut z = squeezes.then(|| Compress::new(Compression::new(LEVEL), false));
+        let mut put = |b: &[u8]| {
+            let small = z.as_mut().map(|z| squeeze(z, b));
+            let b = small.as_deref().unwrap_or(b);
+            self.line.0.fetch_add(b.len() as u64, SeqCst);
+            (&self.stream).write_all(b)
+        };
         loop {
             let (batch, closing) = {
                 let mut o = lock(&self.out);
@@ -118,10 +195,10 @@ impl Shared {
             if self.ended.load(SeqCst) {
                 return Ok(());
             }
-            to.write_all(if batch.is_empty() && !closing { &[0, 0, PING] } else { &batch })?;
+            put(if batch.is_empty() && !closing { &[0, 0, PING] } else { &batch })?;
             if closing {
-                to.write_all(&[0, 0, END])?;
-                to.shutdown(Shutdown::Write)?;
+                put(&[0, 0, END])?;
+                self.stream.shutdown(Shutdown::Write)?;
                 // The other side reads to the end and goes; who does not is left.
                 let o = lock(&self.out);
                 drop(self.work.wait_timeout_while(o, Duration::from_secs(2), |_| !self.ended.load(SeqCst)));
@@ -131,12 +208,18 @@ impl Shared {
         }
     }
 
-    fn read(&self, limited: bool) -> Result<(), String> {
-        let mut from = BufReader::new(&self.stream);
+    fn read(&self, limited: bool, squeezed: bool) -> Result<(), String> {
+        let line = Counted(&self.stream, &self.line.1);
+        let mut from: BufReader<Box<dyn Read + '_>> = BufReader::new(if squeezed {
+            Box::new(Inflow { from: line, z: Decompress::new(false), squeezed: vec![], at: 0 })
+        } else {
+            Box::new(line)
+        });
         let (mut left, mut last) = ((MOST_A_SECOND.0 * 4.0, MOST_A_SECOND.1 * 4.0), Instant::now());
         let line = |e: std::io::Error| match e.kind() {
             ErrorKind::WouldBlock | ErrorKind::TimedOut => "no answer".to_string(),
             ErrorKind::UnexpectedEof => "the line broke".to_string(),
+            ErrorKind::InvalidData => "broken data".to_string(),
             _ => e.to_string(),
         };
         loop {
@@ -189,21 +272,23 @@ pub struct Tcp {
 
 impl Tcp {
     /// A connection whose first words are over.
-    fn start(stream: TcpStream, slot_of: SlotOf, limited: bool) -> std::io::Result<Tcp> {
+    fn start(stream: TcpStream, slot_of: SlotOf, limited: bool, theirs: &Abilities) -> std::io::Result<Tcp> {
         stream.set_nodelay(true)?;
         stream.set_read_timeout(Some(SILENCE))?;
         stream.set_write_timeout(Some(SILENCE))?;
         let from = stream.peer_addr()?;
         let from = SocketAddr::new(from.ip().to_canonical(), from.port());
         let local = from.ip().is_loopback();
-        let shared = Arc::new(Shared { stream, out: Default::default(), work: Condvar::new(), inward: Default::default(), room: Condvar::new(), ended: AtomicBool::new(false), why: Mutex::new(None) });
+        let shared = Arc::new(Shared { stream, line: Default::default(), out: Default::default(), work: Condvar::new(), inward: Default::default(), room: Condvar::new(), ended: AtomicBool::new(false), why: Mutex::new(None) });
         let (r, w) = (shared.clone(), shared.clone());
+        // Both always say what they can, so either both do it or neither.
+        let squeezes = theirs.contains_key(SQUEEZE);
         std::thread::Builder::new().name("net read".into()).spawn(move || {
-            let e = r.read(limited).err().unwrap_or_default();
+            let e = r.read(limited, squeezes).err().unwrap_or_default();
             r.end(&e);
         })?;
         std::thread::Builder::new().name("net write".into()).spawn(move || {
-            if let Err(e) = w.write() {
+            if let Err(e) = w.write(squeezes) {
                 w.end(&format!("sending: {e}"));
             }
         })?;
@@ -217,12 +302,18 @@ impl Tcp {
 }
 
 impl Connection for Tcp {
+    fn on_line(&self) -> (u64, u64) {
+        (self.shared.line.0.load(SeqCst), self.shared.line.1.load(SeqCst))
+    }
     fn send(&mut self, m: &Message) {
+        self.send_all(std::slice::from_ref(m));
+    }
+    fn send_all(&mut self, all: &[Message]) {
         let mut o = lock(&self.shared.out);
         if o.closing || self.shared.ended.load(SeqCst) {
             return;
         }
-        o.push(m, (self.slot_of)(m));
+        all.iter().for_each(|m| o.push(m, (self.slot_of)(m)));
         let much = o.bytes > MOST_QUEUED;
         drop(o);
         if much {
@@ -289,7 +380,8 @@ pub struct Door {
 }
 
 impl Door {
-    pub fn open(address: impl ToSocketAddrs, me: Me, slot_of: SlotOf) -> std::io::Result<Door> {
+    pub fn open(address: impl ToSocketAddrs, mut me: Me, slot_of: SlotOf) -> std::io::Result<Door> {
+        me.abilities.insert(SQUEEZE.into(), vec![]);
         let listener = TcpListener::bind(address)?;
         let (address, shut) = (listener.local_addr()?, Arc::new(AtomicBool::new(false)));
         let (to, arrived) = channel();
@@ -360,7 +452,7 @@ fn watch(listener: TcpListener, me: Arc<Mutex<Me>>, slot_of: SlotOf, to: Sender<
         let _ = std::thread::Builder::new().name("net hello".into()).spawn(move || {
             let _here = here;
             let r = answer(&mut stream, &me).map_err(|e| e.to_string());
-            let r = r.and_then(|abilities| Ok(Arrived { wire: Tcp::start(stream, slot_of, true).map_err(|e| e.to_string())?, from, abilities }));
+            let r = r.and_then(|abilities| Ok(Arrived { wire: Tcp::start(stream, slot_of, true, &abilities).map_err(|e| e.to_string())?, from, abilities }));
             let _ = to.send(r.map_err(|e| format!("{from}: {e}")));
         });
     }
@@ -371,7 +463,8 @@ pub struct Joining(Receiver<Result<(Tcp, Abilities), Refusal>>);
 
 impl Joining {
     /// `address` is "name:port".
-    pub fn start(address: &str, me: Me, slot_of: SlotOf) -> Joining {
+    pub fn start(address: &str, mut me: Me, slot_of: SlotOf) -> Joining {
+        me.abilities.insert(SQUEEZE.into(), vec![]);
         let (to, from) = channel();
         let address = address.to_string();
         let lost = to.clone();
@@ -392,7 +485,7 @@ fn join(address: &str, me: &Me, slot_of: SlotOf) -> Result<(Tcp, Abilities), Ref
         match TcpStream::connect_timeout(&a, Duration::from_secs(10)) {
             Ok(mut s) => {
                 let abilities = knock(&mut s, me)?;
-                return Ok((Tcp::start(s, slot_of, false)?, abilities));
+                return Ok((Tcp::start(s, slot_of, false, &abilities)?, abilities));
             }
             Err(e) => last = e.into(),
         }
@@ -412,7 +505,9 @@ mod tests {
         (m[2] == 1).then_some(m[3] as u64)
     }
     fn m(kind: u8, thing: u8, n: u32, len: usize) -> Message {
-        let mut b = vec![0; len];
+        // Noise: what can be squeezed to nothing never fills a line.
+        let mut x = n | 1;
+        let mut b: Vec<u8> = (0..len).map(|_| { x ^= x << 13; x ^= x >> 17; x ^= x << 5; x as u8 }).collect();
         b[..2].copy_from_slice(&(len as u16).to_le_bytes());
         b[2] = kind;
         b[3] = thing;
@@ -469,6 +564,7 @@ mod tests {
             }
         }
         assert_eq!(n, 5000);
+        assert_eq!((a.on_line().0, a.on_line().1), (b.on_line().1, b.on_line().0));
         assert_eq!(b.why().as_deref(), Some("the other side ended it"));
     }
 
@@ -531,6 +627,18 @@ mod tests {
             s.write_all(nonsense).unwrap();
             let b = wait("arrived", || d.next()).unwrap().wire;
             wait("nonsense", || (!b.is_open()).then_some(()));
+            assert_eq!(b.why().as_deref(), Some("broken data"));
+        }
+        // The same where the stream is squeezed: no stream at all, one that ends, one with rubbish in it.
+        let mut can = me("v", "key");
+        can.abilities.insert(SQUEEZE.into(), vec![]);
+        let mut z = Compress::new(Compression::fast(), false);
+        for nonsense in [vec![0xff; 40], vec![3, 0, 1, 2, 3, 4, 5], squeeze(&mut z, &[0, 0, 9])] {
+            let mut s = TcpStream::connect(d.address).unwrap();
+            knock(&mut s, &can).unwrap();
+            s.write_all(&nonsense).unwrap();
+            let b = wait("arrived", || d.next()).unwrap().wire;
+            wait("squeezed nonsense", || (!b.is_open()).then_some(()));
             assert_eq!(b.why().as_deref(), Some("broken data"));
         }
         let (a, b) = both(&d);

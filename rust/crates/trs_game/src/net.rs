@@ -154,7 +154,11 @@ pub fn trimmed(_: &Game, text: Str) -> Str {
     Str::new(text.0.as_deref().unwrap_or("").trim())
 }
 
-/// `NetMessage.CompressTileBlock`: a raw deflate, as .NET's `DeflateStream`. The bytes are another compressor's than vanilla's; unpacked they are the same.
+/// From here on a part of the world might not fit in one message as it is.
+const MOST_UNSQUEEZED: usize = 60_000;
+
+/// `NetMessage.CompressTileBlock`: a raw deflate, as .NET's `DeflateStream`; unpacked the bytes are vanilla's. Only in form: the connection squeezes all
+/// it sends, on its own thread, and the tick goes on (plan 76, rule 5).
 pub fn tile_block(g: &Game, w: Stream, x: i32, y: i32, width: i16, height: i16) {
     use std::io::Write;
     let s = Stream::new();
@@ -163,8 +167,10 @@ pub fn tile_block(g: &Game, w: Stream, x: i32, y: i32, width: i16, height: i16) 
     s.write_i16(width);
     s.write_i16(height);
     net_message::compress_tile_block_inner(g, s.clone(), x, y, width as i32, height as i32);
-    let mut z = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
-    let packed = z.write_all(&s.to_vec()).and_then(|()| z.finish()).unwrap_or_else(|_| throw("IOException"));
+    let s = s.to_vec();
+    let level = if s.len() > MOST_UNSQUEEZED { flate2::Compression::default() } else { flate2::Compression::none() };
+    let mut z = flate2::write::DeflateEncoder::new(Vec::new(), level);
+    let packed = z.write_all(&s).and_then(|()| z.finish()).unwrap_or_else(|_| throw("IOException"));
     w.write_bytes(&trs_worldgen::rt::Arr::from_vec(packed));
 }
 /// `NetMessage.DecompressTileBlock`.

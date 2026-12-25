@@ -244,9 +244,15 @@ impl Server {
 
     /// Hands out what the game has sent.
     fn send(&mut self) {
+        let mut of_each: Vec<Vec<trs_net::Message>> = vec![vec![]; self.slots.len()];
         for p in self.g.net.take() {
-            if let Some(Some(s)) = self.slots.get_mut(p.to as usize) {
-                s.wire.send(&p.bytes);
+            if let Some(all) = of_each.get_mut(p.to as usize) {
+                all.push(p.bytes);
+            }
+        }
+        for (s, all) in self.slots.iter_mut().zip(of_each).filter(|(_, all)| !all.is_empty()) {
+            if let Some(s) = s {
+                s.wire.send_all(&all);
             }
         }
     }

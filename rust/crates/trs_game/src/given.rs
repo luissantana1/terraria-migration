@@ -93,8 +93,9 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
     let wanted = if variant.is_null() { None } else { Some(known.iter().position(|k| k.get().same(&variant)).unwrap_or_else(|| throw("an item variant nobody knows")) as u8 + 1) };
     let mechdusa = m.remix_world.get() && m.get_good_world.get();
     let on = [m.remix_world.get(), m.get_good_world.get(), mechdusa, m.skyblock_world.get()];
-    let bytes = |a: &Arr<bool>| (0..a.len() as usize).map(|i| a.at(i).get() as u8).collect::<Vec<u8>>();
-    let (hook, material) = (bytes(&m.proj_hook.get()), bytes(&g.item_id_sets.is_a_material.get()));
+    let (hook, material) = (m.proj_hook.get(), g.item_id_sets.is_a_material.get());
+    // SAFETY: `run_defaults` only knows the item's record and these inputs.
+    let (hook, material) = unsafe { (hook.bytes(), material.bytes()) };
     let mut asked = [type_, type_];
     let mut r = item.record();
     let (before, mut result) = (r, None);
@@ -103,8 +104,8 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
         r = before;
         let inputs = Inputs {
             item_count: VANILLA_ITEM_COUNT,
-            proj_hook: &hook,
-            is_a_material: &material,
+            proj_hook: hook,
+            is_a_material: material,
             conditions: on.iter().enumerate().filter(|c| *c.1).map(|c| 1 << c.0).sum(),
             infected_seed: m.infected_seed.get(),
             dye_types: asked,

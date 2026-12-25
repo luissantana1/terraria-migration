@@ -247,6 +247,26 @@ Also: 17,220 ticks each as single player, client and server equal to the origina
 - **Checks:** `tools/server-check.sh` (new, about a minute): a config file makes a world, commands, a visitor is banned and stays out, the server starts again with the world; a world made, one deleted and one chosen at the console. Also `tools/pair-check.sh`, `tools/join-check.sh`, `tools/new-world-check.sh`.
 - **Not checked:** `journeypermission_` lines with a Journey player, the ten minutes' autosave in the running program, the process priority, the ban from another computer.
 
+## 13-8 status (2026-12-25): done
+
+`game_pair_check traffic WORLD PLAYER [--players=4,16,64] [--npcs=N] [--tcp] [--sleeper]` (`game_pair_check/traffic.rs`): one player is played for real and what their computer sends is recorded; N copies then join a fresh server, 4 ticks apart, and send the same. They all stand together, which is the most such a server has to send. Measured over 600 ticks, on the development machine.
+
+| Players (about 140 NPCs, over TCP) | Server's tick: mean, worst | One player gets | On the line | Server sends (before squeezing) |
+|---|---|---|---|---|
+| 4 | 0.57 ms, 1.30 | 3.1 messages, 90 bytes a tick | 61%: 3.3 KB/s | 0.02 MB/s |
+| 16 | 0.88 ms, 1.50 | 4.6 messages, 114 bytes a tick | 57%: 3.8 KB/s | 0.10 MB/s |
+| 64 | 2.29 ms, 3.92 | 11.7 messages, 216 bytes a tick | 44%: 5.6 KB/s | 0.79 MB/s |
+
+- **What it is made of (64):** NPCs (23) 45%, players' movement (13) 28%, tiles (17) 7%, items in slots (5) 5%. The whole program with all 64 players' ends uses 7.5 ms of processor a tick.
+- **Batching:** a tick's messages go to the connection in one call (`Connection::send_all`), so into one write if the line is free.
+- **Compression:** each direction of a TCP line is one deflate stream (level 3), done by the network threads. Both sides say in the handshake that they can (`Abilities`, "deflate"); without that the line is as before. Damaged data ends the connection ("broken data").
+- **Parts of the world** (message 10) are no longer packed in the tick, only put in deflate's form; the connection squeezes them (rule 5). Above 60,000 bytes they are still packed in the tick, to fit in one message.
+- **Joining:** the worst tick was 95 ms with 64 players and 33 ms with 16; now 44 and 16. Besides the packing, `item_set_defaults` copied two tables for every item. What is left is over a tick (16.7 ms) only when somebody joins a server with dozens of players: a short hitch then. It is not known in detail what it is made of (no profiler here).
+- **Sending only what changed: not done**, the numbers do not ask for it. Nor is `tokio`.
+- **A slow player:** one of 16 whose game never takes its messages: the server's tick stays as it was and the others stay in. That the server lets go of a line that is too slow is checked by the unit test in `tcp.rs`, not by this scene (its 11 seconds do not fill the queue).
+- **Checks:** `tools/pair-check.sh` (now with 16 players over TCP) all equal; `tools/join-check.sh`; `tools/server-check.sh`; unit tests of `trs_net` and `trs_worldgen`.
+- **Not checked:** a real line between two computers; players far apart, or in a boss fight.
+
 ## Differences for later (user, 2026-12-25: fix and validate them together, in 13-9)
 
 Rule for 13-4 to 13-8: a difference that does not stop the sub-step is written here with what was seen and how to repeat it, and not traced. Only what breaks joining, playing or saving, or loses data, is fixed at once.

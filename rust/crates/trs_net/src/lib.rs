@@ -14,6 +14,14 @@ pub type Message = Arc<[u8]>;
 /// One end of a connection.
 pub trait Connection {
     fn send(&mut self, message: &Message);
+    /// All of a tick at once, so that it goes in as few pieces as it can.
+    fn send_all(&mut self, messages: &[Message]) {
+        messages.iter().for_each(|m| self.send(m));
+    }
+    /// Bytes that went out on the line and came in, squeezed as they are.
+    fn on_line(&self) -> (u64, u64) {
+        (0, 0)
+    }
     /// The next message that has arrived.
     fn receive(&mut self) -> Option<Message>;
     /// Whether something can still arrive: what was sent before an orderly end is received first.
