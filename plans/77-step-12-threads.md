@@ -52,3 +52,35 @@ One at a time, each on the user's go; stop and report after each. Lines are esti
 **Goals:** 200 NPCs and 1,000 arrows under 10 ms, packing included; the main thread under 4 ms a frame at p99 in the forest. They are goals, not promises: 12b depends on how much of the time is real hits.
 
 **Not in this step, with the number that says so:** NPC and projectile AI on threads (above); dust (0.3 ms); packing messages for each player on threads (64 players: 2.3 ms a tick, plan 76 "13-8 status").
+
+## Later: optimizations to try (list asked for by the user, 2026-12-25)
+
+Ideas only: none is planned, sized or measured, and the sub-steps above do not change. Try one at a time, measure before and after, keep it only if the gain shows and the game and picture stay the same.
+`FUTURE_CHUNK_OPTIMIZATION_GUIDE.md` has more on the chunk ideas and on how to measure.
+
+| # | Idea | What it could help | How to test |
+|---|---|---|---|
+| **Drawing** | | | |
+| O1 | Chunk caching: keep the draw list of a block of tiles until a tile in it changes; light applied apart, animated tiles left out | tiles, 1.9 ms a frame, peaks 7.5 | same draw list with and without; `TRS_STAGES` while walking, digging, standing |
+| O2 | Smaller sprite records for the graphics card (plain tiles need no turn, dye or shader values) | copying, memory traffic | same pictures; `render` in `TRS_STAGES` |
+| O3 | Tiles built on the graphics card from a small table of tiles | tiles, almost all of it | same pictures; needs graphics card timing first |
+| O4 | Backgrounds and interface kept as a picture until they change | graphics card, interface 0.15-0.3 ms | same pictures; graphics card timing |
+| O5 | Lower inner resolution or fewer effects as an option for weak graphics cards | graphics card | changes the look: off by default, the user decides |
+| **Game** | | | |
+| O6 | A grid of who is where, for hits, targets and homing shots | NPCs times shots, 11.8 ms at the worst | `tools/play-ticks.sh` equal in the three modes; `--crowd` |
+| O7 | Lists of the used slots, in slot order, instead of passing over all 200 and 1,000 | quiet ticks, small | as O6; slots used or freed during the pass must count as in vanilla |
+| O8 | Often read values of an entity side by side in memory | passes over many entities | as O6; large change to generated code, so last |
+| O9 | Off-screen dust and gore not stepped | dust, 0.3 ms | only where it cannot come back into view or use the shared random numbers |
+| **Between the programs, network** | | | |
+| O10 | Send the client only what changed | packing, 0.6-5 ms a tick | rebuilt state equal to the full one on every tick |
+| O11 | Shared memory in place of the local connection | copying, waiting | same frames; `wait for the tick` in `TRS_STAGES` |
+| O12 | Far players and NPCs sent less often | server traffic | changes what others see: the user decides; `tools/pair-check.sh`, `traffic` |
+| **Loading, memory, build** | | | |
+| O13 | World sections and textures prepared ahead of the player on another thread | peaks while walking or teleporting | `TRS_FRAME_CSV`, p99 and longest frame |
+| O14 | Reused memory in place of new lists on every tick and frame | peaks (packing up to 30 ms once) | count of allocations; p99 and longest |
+| O15 | One copy of the world shared by game and client | about 280 MB in a large world | memory in use; needs O11 |
+| O16 | Unused chunks compressed in memory | memory only, costs time | memory in use and tick time; only if memory is short |
+| O17 | Build tuned by a recorded play session (PGO), whole-program linking (LTO), SIMD for hot loops | everything a little | same checks as a release build; rounding must stay equal |
+
+**Missing for the tests:** timing on the graphics card (O2-O5), a count of allocations (O14), a crowd scene in the client (`--crowd` only runs the game).
+**First to try:** O6 if 12b is not enough, then O1, then O10.
