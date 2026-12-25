@@ -1,9 +1,12 @@
 //! Connections between a server and its players (plan 76, step 13): whole messages, in order, nothing of what they mean. The game cannot tell the
-//! kinds apart: [`memory`] joins two games in one program (tests, with delay and cuts made on purpose), TCP comes with 13-4.
+//! kinds apart: [`memory`] joins two games in one program (tests, with delay and cuts made on purpose), [`tcp`] two computers.
 
 use std::sync::Arc;
 
+pub mod hello;
 pub mod memory;
+mod sha;
+pub mod tcp;
 
 /// One message, its length in front. Everybody it goes to shares the bytes.
 pub type Message = Arc<[u8]>;
@@ -19,4 +22,12 @@ pub trait Connection {
     fn close(&mut self);
     /// Whether the other end is a program on this computer.
     fn is_local(&self) -> bool;
+    /// Whether the connection has checked the password and watches by itself that the other end is alive; else the game does both, as in vanilla.
+    fn is_guarded(&self) -> bool {
+        false
+    }
+    /// Why it has ended, for the log.
+    fn why(&self) -> Option<String> {
+        None
+    }
 }

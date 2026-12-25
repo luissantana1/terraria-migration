@@ -85,6 +85,8 @@ impl Server {
         };
         self.reset(i);
         self.g.net.connect(i as i32, true, wire.is_local());
+        // The connection watches by itself; a player whose computer is loading is not silent.
+        self.g.main.stop_time_outs.set(wire.is_guarded());
         self.slots[i] = Some(Slot { wire, since: Since::new(), bad: 0 });
         Some(i as i32)
     }
@@ -137,6 +139,21 @@ impl Server {
         self.send();
     }
 
+    /// `WorldGen.saveAndPlay` of a server.
+    pub fn save(&self) -> Result<(), String> {
+        world_file::set_temp_to_ongoing(&self.g);
+        files::save_world(&self.g, false, true)
+    }
+    /// The slots with somebody in the world, and their names.
+    pub fn names(&self) -> Vec<(i32, String)> {
+        let name = |i: i32| self.g.main.player.get().at(i as usize).get().name.get().0.as_deref().unwrap_or("").to_string();
+        (0..255).filter(|i| self.stage(*i) == Some(Stage::Playing)).map(|i| (i, name(i))).collect()
+    }
+    /// Sends a player away, with the reason.
+    pub fn kick(&self, who: i32, why: Str) {
+        net_message::boot_player(&self.g, who, why);
+    }
+
     /// `Netplay.UpdateConnectedClients`.
     fn update_slots(&mut self) {
         let mut playing = false;
@@ -153,6 +170,9 @@ impl Server {
                 continue;
             }
             if !s.wire.is_open() {
+                if let Some(why) = s.wire.why() {
+                    self.log.push(format!("slot {i}: {why}"));
+                }
                 c.pending_termination.set(true);
                 continue;
             }

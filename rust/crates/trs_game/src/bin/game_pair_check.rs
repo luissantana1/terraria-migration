@@ -2,7 +2,8 @@
 //! the server for fingerprints of the world all the while (`net/compare.rs`), and at the end, when everything has arrived, every tile and
 //! chest the players know is compared directly.
 //!   game_pair_check SCENE WORLD.wld PLAYER.plr [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]
-//! Scenes: work (digging, building, chests, items, chat), fight (NPCs, a boss, shots, death), doors (passwords, a full server, cuts, joining again).
+//! Scenes: work (digging, building, chests, items, chat), fight (NPCs, a boss, shots, death), doors (passwords, a full server, cuts, joining again),
+//! wire (the same over TCP), hostile (guests who send rubbish). `--tcp` plays work and fight over TCP. `visit HOST:PORT` joins a `trs_server`.
 //! World and character are only read, but give copies. The last line has a fingerprint of the run: the same arguments give the same one. `--mistake`
 //! changes one tile at a player's computer: it must be found. PAIR_TRACE=1 shows where a panic came from. Exit 0: everything is equal.
 
@@ -14,7 +15,11 @@ use trs_game::net::server::Server;
 use trs_game::net::stage::Stage;
 use trs_game::state::{chest, entity_source_wiring, host_write, npc, player};
 use trs_game::{achievements, chat, commands, effects, files, given, input};
-use trs_net::memory::{pair, Clock, Cutter, Line};
+use trs_game::net::{slot_of, VERSION};
+use trs_net::hello::{Me, Refusal};
+use trs_net::memory::{pair, Clock, Line};
+use trs_net::tcp::{Door, Joining, Tcp};
+use trs_net::{Connection, Message};
 use trs_worldgen::rt::{Rand, Ref, Str};
 use trs_worldgen::vals::Vector2;
 
@@ -32,6 +37,7 @@ struct Options {
     line: Line,
     seed: i32,
     log: bool,
+    tcp: bool,
     /// A tile to follow.
     watch: Option<(i32, i32)>,
 }
@@ -80,7 +86,9 @@ struct Room {
     clock: Clock,
     s: Server,
     seats: Vec<Option<Seat>>,
-    cutters: Vec<Cutter>,
+    cutters: Vec<Box<dyn Fn()>>,
+    /// Over TCP instead of the line in memory; then the password is the door's.
+    door: Option<Door>,
     bad: Vec<String>,
     line: Line,
     log: bool,
@@ -94,11 +102,12 @@ struct Room {
 
 impl Room {
     fn new(o: &Options, password: &str, most: i32) -> Room {
-        let s = Server::start(&o.world, "/nonexistent", password, most, Rand::new(o.seed)).unwrap_or_else(|e| panic!("{e}"));
+        let door = o.tcp.then(|| Door::open("127.0.0.1:0", me(password), slot_of).expect("a port"));
+        let s = Server::start(&o.world, "/nonexistent", if o.tcp { "" } else { password }, most, Rand::new(o.seed)).unwrap_or_else(|e| panic!("{e}"));
         s.g.main.unpaused_update_seed.set(o.seed as u64);
         s.g.main.ignore_errors.set(false);
         let ground = ground(&s.g);
-        Room { clock: Clock::default(), s, seats: vec![], cutters: vec![], bad: vec![], line: o.line, log: o.log, watch: o.watch, server_ms: vec![], ground, came_back: false, asked: 0 }
+        Room { clock: Clock::default(), s, seats: vec![], cutters: vec![], door, bad: vec![], line: o.line, log: o.log, watch: o.watch, server_ms: vec![], ground, came_back: false, asked: 0 }
     }
     fn connect(&mut self, o: &Options, name: &str, password: Option<&str>) -> usize {
         let n = self.seats.len();
@@ -108,12 +117,39 @@ impl Room {
     /// A computer joins, for the first time or again.
     fn sit(&mut self, g: Game, password: Option<&str>) -> usize {
         let n = self.seats.len();
+        if self.door.is_some() {
+            let (here, slot) = self.knock(me(password.unwrap_or(""))).unwrap_or_else(|e| panic!("not let in: {e}"));
+            self.cutters.push(Box::new(here.cutter()));
+            let j = Joined::start(&g, Box::new(here), None);
+            self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], worst: 0.0, ticks: 0 }));
+            return n;
+        }
         let (here, there, cutter) = pair(&self.clock, Line { seed: self.line.seed + 10 * n as u64, ..self.line });
         let slot = self.s.accept(Box::new(there)).unwrap_or(-1);
         let j = Joined::start(&g, Box::new(here), password);
         self.seats.push(Some(Seat { g, j, slot, held: (0, 40, 0), plays: false, lines: vec![], worst: 0.0, ticks: 0 }));
-        self.cutters.push(cutter);
+        self.cutters.push(Box::new(move || cutter.cut()));
         n
+    }
+    /// To the door of the server and through it: the player's end, and the slot.
+    fn knock(&mut self, me: Me) -> Result<(Tcp, i32), Refusal> {
+        let door = self.door.as_ref().expect("a door");
+        let j = Joining::start(&door.address.to_string(), me, slot_of);
+        let here = loop {
+            match j.poll() {
+                Some(r) => break r,
+                None => std::thread::sleep(std::time::Duration::from_millis(1)),
+            }
+        };
+        let there = loop {
+            match door.next() {
+                Some(r) => break r,
+                None => std::thread::sleep(std::time::Duration::from_millis(1)),
+            }
+        };
+        let (here, _) = here?;
+        let slot = self.s.accept(Box::new(there.expect("both sides agree").wire)).unwrap_or(-1);
+        Ok((here, slot))
     }
     fn seat(&mut self, i: usize) -> &mut Seat {
         self.seats[i].as_mut().expect("a player who is there")
@@ -125,6 +161,10 @@ impl Room {
 
     fn tick(&mut self) {
         self.clock.tick();
+        if self.door.is_some() {
+            // The threads of the connections need a moment, a tick takes none here.
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
         for (i, s) in self.seats.iter_mut().enumerate() {
             let Some(s) = s else { continue };
             if s.g.netplay.disconnect.get() {
@@ -603,7 +643,7 @@ fn doors(r: &mut Room, o: &Options) {
     r.wait_playing(again);
     r.until("Boris is back", 600, |r| there(r, a, "Boris") && there(r, c, "Boris"));
     // A line that breaks.
-    r.cutters[c].cut();
+    r.cutters[c]();
     r.until("Clara's computer notices", 600, |r| r.stage(c) == Stage::Closing);
     println!("cut: {:?}", r.why(c));
     r.until("and the others", 600, |r| !there(r, a, "Clara"));
@@ -626,27 +666,208 @@ fn doors(r: &mut Room, o: &Options) {
     r.expect("lines of the chat came", left > 4);
 }
 
+fn me(password: &str) -> Me {
+    Me { version: VERSION.into(), password: password.into(), abilities: Default::default() }
+}
+fn there(r: &Room, i: usize, name: &str) -> bool {
+    (0..255).any(|k| {
+        let p = r.seats[i].as_ref().unwrap().g.main.player.get().at(k).get();
+        p.active.get() && p.name.get() == Str::new(name)
+    })
+}
+
+/// 13-4: joining, leaving, joining again, a cut and a kick over TCP.
+fn wire(r: &mut Room, o: &Options) {
+    let refused = |r: &mut Room, me: Me| r.knock(me).err();
+    let (wrong, none, old) = (refused(r, me("lock")), refused(r, me("")), refused(r, Me { version: "Terraria1".into(), ..me("key") }));
+    println!("refused: {wrong:?}, {none:?}, {old:?}");
+    r.expect("each is refused for its reason", wrong == Some(Refusal::WrongPassword) && none == Some(Refusal::PasswordNeeded) && old == Some(Refusal::Version(VERSION.into())));
+    let (a, b) = (r.connect(o, "Anna", Some("key")), r.connect(o, "Boris", Some("key")));
+    if !r.wait_playing(a) || !r.wait_playing(b) {
+        return;
+    }
+    r.run(120);
+    chat::say(&r.seat(a).g, "hello over there");
+    r.until("the line reached the other", 600, |r| r.heard(b, "hello over there"));
+    r.ask();
+    r.run(200);
+    let s = r.seats[b].as_mut().unwrap();
+    s.j.leave(&s.g);
+    r.until("Anna sees that Boris left", 600, |r| !there(r, a, "Boris"));
+    let g = r.seats[b].take().unwrap().g;
+    let b = r.sit(g, Some("key"));
+    r.wait_playing(b);
+    r.until("Boris is back", 600, |r| there(r, a, "Boris"));
+    r.cutters[b]();
+    r.until("Boris' computer notices the cut", 600, |r| r.stage(b) == Stage::Closing);
+    println!("cut: {:?}", r.why(b));
+    r.until("and Anna", 600, |r| !there(r, a, "Boris"));
+    // What a cut is called is no failure here.
+    r.bad.retain(|l| !l.contains("the connection:"));
+    let g = r.seats[b].take().unwrap().g;
+    let b = r.sit(g, Some("key"));
+    r.wait_playing(b);
+    r.s.kick(r.seats[b].as_ref().unwrap().slot, given::text(&r.s.g, &Str::new("CLI.KickMessage"), &[]));
+    r.until("Boris is thrown out", 600, |r| r.stage(b) == Stage::Closing);
+    println!("thrown out: {:?}", r.why(b));
+    r.expect("with the reason", !r.why(b).is_empty() && r.why(b) != given::text(&r.s.g, &Str::new("Net.LostConnection"), &[]).0.as_deref().unwrap_or(""));
+    r.until("and gone", 600, |r| !there(r, a, "Boris"));
+    r.expect("Anna still plays", r.stage(a) == Stage::Playing);
+    for _ in 0..4 {
+        r.ask();
+        r.run(60);
+    }
+}
+
+/// 13-4: guests who send rubbish, from the beginning or once they play. The server and the one who plays go on.
+fn hostile(r: &mut Room, o: &Options) {
+    let a = r.connect(o, "Anna", Some("key"));
+    if !r.wait_playing(a) {
+        return;
+    }
+    r.s.g.main.ignore_errors.set(true);
+    r.seat(a).g.main.ignore_errors.set(true);
+    let mut seed = o.seed as u64 * 2 + 1;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed >> 11
+    };
+    let mut rubbish = move || -> Message {
+        // Often small numbers: they are what gets past the first question.
+        let n = 3 + next() as usize % if next() % 8 == 0 { 3000 } else { 60 };
+        let small = next() % 2 == 0;
+        let mut m: Vec<u8> = (0..n).map(|_| if small && next() % 4 != 0 { (next() % 3) as u8 } else { next() as u8 }).collect();
+        m[..2].copy_from_slice(&(n as u16).to_le_bytes());
+        m[2] = (next() % 162) as u8;
+        m.into()
+    };
+    for _ in 0..3 {
+        let (mut w, slot) = r.knock(me("key")).unwrap_or_else(|e| panic!("{e}"));
+        w.send(&rubbish());
+        r.until("rubbish instead of hello ends it", 600, |r| r.s.stage(slot).is_none());
+    }
+    let (mut sent, mut guest) = (0, None);
+    for round in 0..o.ticks / 300 {
+        let g = guest.take().unwrap_or_else(|| computer(o, "Rubbish", 77));
+        g.main.ignore_errors.set(true);
+        let b = r.sit(g, Some("key"));
+        if !r.wait_playing(b) {
+            return;
+        }
+        for _ in 0..300 {
+            if r.stage(b) == Stage::Closing {
+                break;
+            }
+            for _ in 0..6 {
+                let m = rubbish();
+                r.seat(b).j.wire().send(&m);
+                sent += 1;
+            }
+            r.tick();
+        }
+        println!("guest {round}: {} messages so far, {:?} {:?}", sent, r.stage(b), r.why(b));
+        let s = r.seats[b].as_mut().unwrap();
+        s.j.leave(&s.g);
+        let slot = s.slot;
+        r.until("the guest is gone", 600, |r| r.s.stage(slot).is_none());
+        guest = Some(r.seats[b].take().unwrap().g);
+    }
+    r.run(120);
+    // Rubbish fails, that is no finding; what the server's own tick says is worth reading.
+    let odd: std::collections::BTreeSet<String> = r.bad.iter().filter(|b| b.contains("EXCEPTION")).cloned().collect();
+    odd.iter().take(10).for_each(|b| println!("  seen: {b}"));
+    r.bad.retain(|b| b.contains("not so"));
+    r.expect("Anna still plays", r.stage(a) == Stage::Playing);
+    let was = r.s.g.main.time.get();
+    r.run(60);
+    r.expect("the server's world goes on", r.s.g.main.time.get() != was);
+}
+
+/// A player at a server that is another program: walks about, says a line, leaves.
+fn visit(o: &Options, name: &str, password: &str) -> i32 {
+    let mut g = computer(o, if name.is_empty() { "Visitor" } else { name }, o.seed + 100);
+    let door = Joining::start(&o.world, me(password), slot_of);
+    let wire = loop {
+        match door.poll() {
+            Some(Ok((w, _))) => break w,
+            Some(Err(e)) => {
+                println!("visit: refused: {e}");
+                return 1;
+            }
+            None => std::thread::sleep(std::time::Duration::from_millis(5)),
+        }
+    };
+    let mut j = Joined::start(&g, Box::new(wire), None);
+    let (begin, mut ticks, mut lines) = (Instant::now(), 0u32, vec![]);
+    let mut next = Instant::now();
+    while ticks < o.ticks && begin.elapsed().as_secs() < 30 + o.ticks as u64 / 30 {
+        if j.before(&mut g) {
+            ticks += 1;
+            if ticks == 1 {
+                println!("visit: in the world after {:.1} s", begin.elapsed().as_secs_f64());
+            }
+            if ticks == 60 {
+                chat::say(&g, "hello from a visitor");
+            }
+            let me = g.main.player.get().at(g.main.my_player.get() as usize).get();
+            input::hold(&g, &me, if ticks / 120 % 2 == 0 { RIGHT } else { LEFT }, 40, 0);
+            host_write::clocks(&g, ticks as i64);
+            host_write::tick(&g);
+            effects::sweep(&g);
+            g.effects.take();
+            g.tell.clear();
+            lines.extend(g.sync.take().into_iter().filter_map(|e| e.text));
+        }
+        if !j.after(&g) {
+            break;
+        }
+        next += std::time::Duration::from_micros(16_667);
+        std::thread::sleep(next.saturating_duration_since(Instant::now()));
+    }
+    let ended = g.netplay.disconnect.get();
+    println!("visit: {ticks} ticks, {}, status {:?}, log {:?}", if ended { "sent away" } else { "leaves" }, g.net.status.borrow(), j.log);
+    lines.iter().for_each(|l| println!("  heard: {l}"));
+    if !ended {
+        j.leave(&g);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+    }
+    (ticks == 0) as i32
+}
+
 fn check() -> i32 {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let number = |name: &str, or: u64| a.iter().find_map(|x| x.strip_prefix(name)).and_then(|v| v.parse().ok()).unwrap_or(or);
     let words: Vec<&String> = a.iter().filter(|x| !x.starts_with("--")).collect();
     let [scene, world, character] = words[..] else {
-        eprintln!("game_pair_check work|fight|doors WORLD.wld PLAYER.plr [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]");
+        eprintln!("game_pair_check work|fight|doors|wire|hostile WORLD.wld PLAYER.plr, or visit HOST:PORT PLAYER.plr [--name=X] [--password=X]   [--tcp] [--ticks=N] [--delay=N] [--jitter=N] [--seed=N] [--mistake] [--log] [--watch=X,Y]");
         return 2;
     };
     let seed = number("--seed=", 1);
     let line = Line { delay: number("--delay=", 5), jitter: number("--jitter=", 3), seed, local: false };
     let has = |x: &str| a.iter().any(|y| y == x);
     given::FIXED.store(seed as u64 + 1, std::sync::atomic::Ordering::Relaxed);
-    let o = Options { world: world.clone(), player: character.clone(), ticks: number("--ticks=", 3600) as u32, line, seed: seed as i32, log: has("--log"), watch: a.iter().find_map(|x| x.strip_prefix("--watch=")?.split_once(',')).map(|w| (w.0.parse().unwrap_or(0), w.1.parse().unwrap_or(0))) };
+    let o = Options { world: world.clone(), player: character.clone(), ticks: number("--ticks=", 3600) as u32, line, seed: seed as i32, log: has("--log"), tcp: has("--tcp") || matches!(scene.as_str(), "wire" | "hostile"), watch: a.iter().find_map(|x| x.strip_prefix("--watch=")?.split_once(',')).map(|w| (w.0.parse().unwrap_or(0), w.1.parse().unwrap_or(0))) };
+    if scene == "visit" {
+        let word = |name: &str| a.iter().find_map(|x| x.strip_prefix(name)).unwrap_or("").to_string();
+        return visit(&o, &word("--name="), &word("--password="));
+    }
     let begin = Instant::now();
-    let doors_scene = scene == "doors";
+    let doors_scene = matches!(scene.as_str(), "doors" | "wire" | "hostile");
     let mut r = Room::new(&o, if doors_scene { "key" } else { "" }, if doors_scene { 3 } else { 255 });
     println!("{scene}: server ready after {:.1} s", begin.elapsed().as_secs_f64());
     match scene.as_str() {
         "work" => work(&mut r, &o),
         "fight" => fight(&mut r, &o),
         "doors" => doors(&mut r, &o),
+        "wire" => wire(&mut r, &o),
+        "hostile" => {
+            hostile(&mut r, &o);
+            r.bad.iter().take(20).for_each(|b| println!("  {b}"));
+            println!("hostile: {} in {:.0} s", if r.bad.is_empty() { "the server stands" } else { "FAILED" }, begin.elapsed().as_secs_f64());
+            return !r.bad.is_empty() as i32;
+        }
         _ => return 2,
     }
     r.hands_off();

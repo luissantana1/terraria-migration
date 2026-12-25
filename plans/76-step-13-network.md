@@ -1,6 +1,6 @@
 # Plan 76: step 13, the network
 
-Written 2026-12-25, planning only; reworked the same day after two trial translations (below). **13-1, 13-2 and 13-3 are done (2026-12-25, status at the end); every further sub-step needs the user's go.** Both decisions below: as recommended (user, 2026-12-25, "Start networking"). Decided before: own protocol, vanilla programs cannot join
+Written 2026-12-25, planning only; reworked the same day after two trial translations (below). **13-1 to 13-4 are done (2026-12-25, status at the end); every further sub-step needs the user's go.** Both decisions below: as recommended (user, 2026-12-25, "Start networking"). Decided before: own protocol, vanilla programs cannot join
 (2026-12-02, `NETCODE_AND_WORLDGEN_GUIDE.md` Part 1); no Steam (15b); room for mods and for server-side mods in the handshake (`PLATFORM_ARCHITECTURE.md` 14f, 14h).
 
 ## What is there (measured 2026-12-25)
@@ -201,6 +201,17 @@ The scenes were short (a minute each) and fought no full boss fights on the serv
 Also: 17,220 ticks each as single player, client and server equal to the original's recordings after the change (`tools/play-ticks.sh`), a short client run, unit tests.
 
 **Open:** birds and other things in the sky that vanilla's server sends (`AmbienceServer`) are not in the port; passwords travel readable, as in vanilla, until 13-4; the look of ground that has just arrived is checked with the client in 13-5.
+
+## 13-4 status (2026-12-25): done
+
+- **`trs_net`** (small, builds in seconds, `cargo test --release -p trs_net` 8 tests): `tcp.rs` (`Door`, `Joining`, `Tcp`: a reading and a writing thread per connection), `hello.rs` (the handshake), `sha.rs` (SHA-256 and HMAC, checked against the published examples; no new dependency).
+- **On the line:** the game's messages as they are; length 0 marks ours (0 alive, 1 the end). Alive is told every 2 s by the writing thread, 30 s of silence end the connection. Vanilla's own time limit is off for such connections (`stopTimeOuts`).
+- **Handshake:** protocol, game version (`net::VERSION`), abilities by name, passwords as HMAC over two random numbers. A wrong password, another version, another program: refused with its reason, 10 s at most. It is not encryption: who listens on the line can still try words against what they heard.
+- **Limits:** a player may send 3,000 messages and 2 MB a second (four times that for a moment); 16 MB waiting to be sent ends a connection ("too slow"); 8 at the door from one address, 64 together.
+- **States** (`net::slot_of`: 13, 23, 27) make older ones go away only when 64 KB wait. NPCs are told apart by generation too, and one that has just appeared counts as an event.
+- **`trs_server`** (`src/bin/trs_server.rs`): `-world -port -ip -password -players -savedirectory`; console `playing, say, kick, save, exit, exit-nosave`; saves every ten minutes, when the last player leaves, at `exit` and on Ctrl+C. About 270 MB, 7 % of one core with two players.
+- **Checks:** `tools/pair-check.sh` now also plays over TCP: `work --tcp`, `wire` (refusals, joining, leaving, cut, kick, joining again), `hostile` (guests sending random messages; 190 guests with 26,000 messages did no harm). `game_pair_check visit HOST:PORT PLAYER.plr` joins a `trs_server` from another program.
+- **Left for their sub-steps:** bans and the console showing chat and who joins (13-7); parts of the world are still packed in the tick, not by the network thread (rule 5), about 25 ms at worst when somebody joins (13-8).
 
 ## Differences for later (user, 2026-12-25: fix and validate them together, in 13-9)
 

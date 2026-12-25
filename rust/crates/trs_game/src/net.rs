@@ -27,6 +27,24 @@ const TEXT: i32 = 1;
 /// No world section comes near this size unpacked; a longer one is not one.
 const MOST_UNPACKED: u64 = 16 << 20;
 
+/// Both sides must have the same (message 1 says it again).
+pub const VERSION: &str = "Terraria326";
+
+/// Which thing a message tells the state of: a newer one about the same thing makes it worthless (plan 76, rule 4). Everything else is an event.
+pub fn slot_of(m: &Message) -> Option<u64> {
+    let of = |n: u32| (m[2] as u64) << 32 | n as u64;
+    match *m.get(2)? {
+        // A player: its keys, place and speed.
+        13 => Some(of(*m.get(3)? as u32)),
+        // An NPC, by slot and generation: the news that one has died is not lost if another takes its slot. The one with the news that it has
+        // just appeared (`spawnNeedsSyncing`) is an event.
+        23 if m.get(24)? & 8 == 0 => Some(of(m[3] as u32 | (m[4] as u32) << 8)),
+        // A projectile, by its key.
+        27 => Some(of(u32::from_le_bytes(m.get(3..7)?.try_into().ok()?))),
+        _ => None,
+    }
+}
+
 /// Bytes on their way: a whole message, its length in front.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Packet {
@@ -95,7 +113,7 @@ pub fn is_connected(g: &Game, who: i32) -> bool {
 pub fn is_local(g: &Game, who: i32) -> bool {
     g.net.local[who as usize].get()
 }
-/// Who is banned does not get as far as a message (13-4).
+/// Who is banned does not get as far as a message: the server program closes the door before (13-7).
 pub fn is_banned(_: &Game, _: i32) -> bool {
     false
 }

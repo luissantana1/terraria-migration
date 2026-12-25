@@ -47,7 +47,13 @@ impl Joined {
         *g.net.status.borrow_mut() = None;
         g.net.take();
         g.net.connect(SERVER, true, wire.is_local());
+        g.main.stop_time_outs.set(wire.is_guarded());
         Joined { wire, since: Since::new(), log: vec![], comparer: Default::default() }
+    }
+
+    /// The bare connection (checks send broken data over it).
+    pub fn wire(&mut self) -> &mut dyn Connection {
+        &mut *self.wire
     }
 
     pub fn stage(&self, g: &Game) -> Stage {
@@ -89,6 +95,7 @@ impl Joined {
             }
         }
         if !g.netplay.disconnect.get() && !self.wire.is_open() {
+            self.log.extend(self.wire.why().map(|w| format!("the connection: {w}")));
             super::status(g, given::text(g, &Str::new("Net.LostConnection"), &[]));
             g.netplay.disconnect.set(true);
         }
