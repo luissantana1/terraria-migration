@@ -2,7 +2,7 @@
 
 `tools/build-windows.sh` makes `dist/Terraria-port-beta-windows-x86_64.zip` on Linux: one folder with `terraria-rs.exe` (start this one), `trs_client.exe`,
 `trs_host.exe`, `trs_server.exe`, `SDL3.dll` and `data/` (tables, SDL's licence). As in plan 78 nothing of Terraria is in it; the first start asks for the
-player's own copy. Everything lies in `%APPDATA%\terraria-rs`.
+player's own copy. Everything lies in `Terraria-port-data` beside `terraria-rs.exe` (plan 78, end).
 
 **Needs, once:** `mingw-w64-gcc`; `rustup target add x86_64-pc-windows-gnu`; SDL's `SDL3-devel-3.4.22-mingw.tar.gz` (github.com/libsdl-org/SDL) with its
 SHA256SUMS in `~/.cache/trs-windows`, unpacked in `sdl/`. The script refuses libraries that are neither Windows' own nor in the folder.

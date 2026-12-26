@@ -200,7 +200,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mode = match env("TRS_WINDOW_MODE").as_deref() {
         Some("borderless") => WindowMode::Borderless,
         Some("fullscreen") => WindowMode::Fullscreen,
-        Some("config") if config_window.is_some_and(|c| c.fullscreen) => WindowMode::Fullscreen,
+        // Without a saved choice the game starts in full screen (user, 2026-12-26).
+        Some("config") if settings_file.as_ref().and_then(|f| f.fullscreen()).unwrap_or(true) => WindowMode::Fullscreen,
         _ => WindowMode::Windowed,
     };
     let options = Options {
@@ -483,7 +484,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut options_fullscreen = false;
     // Plan 72, 10a.12 close-out 2e: `Fullscreen` is written only when the config's value was applied (`TRS_WINDOW_MODE=config`) or the player
     // toggled it. A language chosen in the title menu is written with that frame's SaveSettings.
-    let mode_from_config = env("TRS_WINDOW_MODE").as_deref() == Some("config") && config_window.is_some();
+    let mode_from_config = env("TRS_WINDOW_MODE").as_deref() == Some("config");
     let mut fullscreen_toggled = false;
     // Plan 72, 10a.9f decision 10: the window's "Save and Quit" (`MenuClient::return_to_title`, after the draw).
     let mut options_save_quit = false;
@@ -980,7 +981,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         };
         stages.lap("scene scan");
         if let Some(a) = audio.as_mut() {
-            match &scene_out {
+            let l = loader.as_ref();
+            a.set_title(l.map_or(true, |l| l.loaded()), l.is_some_and(|l| l.active()), menu.state.menu_mode, menu_facts.grabbing_sun_or_moon);
+            // The world behind the title menu is not heard.
+            match scene_out.as_ref().filter(|_| !(menu_on && menu.running())) {
                 Some(out) => a.set_frame(out.clone()),
                 None => a.clear_frame(),
             }
@@ -1844,10 +1848,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             let settings_before = options.settings().clone();
             menu.settings = settings_before.clone();
+            menu_facts.full_screen = platform.mode() == trs_platform::WindowMode::Fullscreen;
             let frame = menu.tick(loc, ui_bridge.assets(), fonts.as_deref(), [dw as i32, dh as i32], &menu_facts, mouse, lists_now);
             if menu.settings != settings_before {
                 options.set_settings(menu.settings.clone());
             }
+            options_fullscreen |= std::mem::take(&mut menu.fullscreen_requested);
             // Plan 72, 10a.10: the volume settings the menu wrote this frame go to the audio driver.
             if std::mem::take(&mut menu.volumes_changed) {
                 let mut s = options.settings().clone();
@@ -1877,6 +1883,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             block_mouse.menu_frame();
             if let Err(e) = menu.draw(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {
                 trs_client::debug_eprintln!("[menu] draw: {e:?}");
+            }
+            // `DrawMenu`'s last draws: the pointer (not while the sun or the moon is dragged).
+            if ui_bridge.ready() {
+                if let Err(e) = trs_client::hud::draw_menu_cursor(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, menu_facts.grabbing_sun_or_moon) {
+                    trs_client::debug_eprintln!("[menu] cursor: {e:?}");
+                }
             }
             let mut clouds = Vec::new();
             sprites.clear();

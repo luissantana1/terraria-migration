@@ -10,5 +10,6 @@ path = "src/main.rs"
 
 [dependencies]
 trs_platform = { path = "../trs_platform" }
+trs_saveguard = { path = "../trs_saveguard" }
 trs_assets = { path = "../trs_assets" }
 trs_worldgen = { path = "../trs_worldgen" }

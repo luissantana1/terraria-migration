@@ -50,11 +50,13 @@ impl MusicBank {
         Some(self.sound_bank.sounds.get(sound)?.wave_index as usize)
     }
 
+    /// The bank's sounds are simple ones, which have no loop count: a cue plays its wave once, whatever loop region the wave has, and the game
+    /// starts it again (`UpdateCommonTrack`, which counts the times). The loading music (50) and the rainbow boulder's start (102) rely on it.
     /// `SoundBank.GetCue(name)`'s source: an unknown name is an error (XNA throws `InvalidOperationException`).
     pub fn source_for_cue(&self, cue_name: &str) -> AudioResult<Box<dyn TrackSource>> {
         let wave = self.wave_index(cue_name).ok_or_else(|| AudioError::new(&format!("System.InvalidOperationException: unknown cue {cue_name}")))?;
         let src = XwbAdpcmSource::new(self.src.clone(), self.waves.clone(), wave).map_err(|e| AudioError::new(&e.to_string()))?;
-        Ok(Box::new(src))
+        Ok(Box::new(src.once()))
     }
 
     /// The volume law of the first cue. `StreamMusicBackend` holds one law for every cue, which is right for this game's
@@ -107,7 +109,7 @@ mod tests {
         seen.sort_unstable();
         assert_eq!(seen, (0..104).collect::<Vec<_>>());
         assert!(b.laws_all_equal());
-        assert!(b.source_for_cue("Music_1").is_ok());
+        assert_eq!(b.source_for_cue("Music_50").unwrap().info().loop_length, 0);
         assert!(b.source_for_cue("Music_0").is_err());
     }
 }

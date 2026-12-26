@@ -764,6 +764,8 @@ pub struct AudioHarness {
     frame: Option<crate::audio_scene::SceneOut>,
     focused: bool,
     acc: f64,
+    /// The music written to the log last.
+    logged: i32,
     #[cfg(feature = "audio")]
     _out: Option<trs_platform::audio::AudioOutput>,
 }
@@ -812,12 +814,13 @@ impl AudioHarness {
             let scene = MusicScene {
                 game_menu: true,
                 music_volume: volumes.music,
-                is_async_load_complete: true,
+                is_async_load_complete: false,
+                show_splash: true,
                 screen_width: 1920,
                 screen_height: 1080,
                 ..MusicScene::default()
             };
-            Some(AudioHarness { live, scene, tracker: TrackerFacts { game_menu: true, ..TrackerFacts::default() }, frame: None, focused: true, acc: 0.0, _out: out })
+            Some(AudioHarness { live, scene, tracker: TrackerFacts { game_menu: true, ..TrackerFacts::default() }, frame: None, focused: true, acc: 0.0, logged: -1, _out: out })
         }
     }
 
@@ -843,6 +846,14 @@ impl AudioHarness {
         self.frame = None;
     }
 
+    /// The title screen's inputs: whether everything is loaded (until then the loading music plays, `_isAsyncLoadComplete`), whether the
+    /// splash is still there, the menu's page (3000: the credits), and `alreadyGrabbingSunOrMoon`, after which the old title music plays.
+    pub fn set_title(&mut self, loaded: bool, splash: bool, menu_mode: i32, grabbing: bool) {
+        let s = &mut self.scene;
+        (s.is_async_load_complete, s.show_splash, s.menu_mode) = (loaded, splash, menu_mode);
+        s.play_old_tile |= grabbing;
+    }
+
     /// The volume settings the driver uses now (`Main.soundVolume`, `ambientVolume`, `musicVolume`).
     pub fn volumes(&self) -> Volumes {
         self.live.audio.volumes
@@ -865,6 +876,7 @@ impl AudioHarness {
                 None => {
                     let mut m = MusicEnv { game_menu: true, ..MusicEnv::default() };
                     m.surface_atmospherics = false;
+                    m.show_splash = self.scene.show_splash;
                     (self.scene.clone(), m, AmbienceEnv::default(), true)
                 }
             };
@@ -879,6 +891,12 @@ impl AudioHarness {
                 tracker: &tracker,
             };
             self.live.audio.tick(&inp);
+            // In `last-run.log`: which music is on.
+            let now = self.live.audio.music_state().cur_music;
+            if now != self.logged {
+                self.logged = now;
+                eprintln!("[audio] music {now} ({})", if game_menu { "menu" } else { "world" });
+            }
         }
     }
 }

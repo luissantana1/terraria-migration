@@ -95,6 +95,14 @@ impl XwbAdpcmSource {
     }
 }
 
+impl XwbAdpcmSource {
+    /// Without the wave's loop region.
+    pub fn once(mut self) -> Self {
+        self.info.loop_length = 0;
+        self
+    }
+}
+
 impl TrackSource for XwbAdpcmSource {
     fn info(&self) -> TrackInfo {
         self.info

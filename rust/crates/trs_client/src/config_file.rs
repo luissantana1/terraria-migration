@@ -137,6 +137,11 @@ impl SettingsFile {
         self.loaded
     }
 
+    /// `Fullscreen`, when the file has it.
+    pub fn fullscreen(&self) -> Option<bool> {
+        self.prefs.contains("Fullscreen").then(|| self.prefs.get_bool("Fullscreen", false))
+    }
+
     /// The window values, when the file holds them.
     pub fn window(&self) -> Option<WindowFacts> {
         let p = &self.prefs;

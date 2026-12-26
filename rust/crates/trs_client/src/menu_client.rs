@@ -262,6 +262,8 @@ pub struct MenuFacts {
     pub sound_volume: f32,
     pub ambient_volume: f32,
     pub bg_scroll: i32,
+    /// `graphics.IsFullScreen`.
+    pub full_screen: bool,
 }
 
 impl Default for MenuFacts {
@@ -278,6 +280,7 @@ impl Default for MenuFacts {
             sound_volume: 0.5,
             ambient_volume: 0.5,
             bg_scroll: 0,
+            full_screen: false,
         }
     }
 }
@@ -457,6 +460,8 @@ pub struct MenuClient {
     pub settings: MenuSettings,
     /// `SaveSettings()` was asked this frame (the caller writes `config.json`).
     pub save_settings_requested: bool,
+    /// `ToggleFullScreen()` of the display page.
+    pub fullscreen_requested: bool,
     /// Plan 72, 10a.12 close-out 2e: `LanguageManager.SetLanguage(n)` was asked (the legacy id 1-12; the caller persists the culture name
     /// as `Language`; the client has the English tables only, so the text stays English until the language data is ported).
     pub language_requested: Option<i32>,
@@ -533,6 +538,7 @@ impl MenuClient {
             volumes_changed: false,
             settings: MenuSettings::default(),
             save_settings_requested: false,
+            fullscreen_requested: false,
             language_requested: None,
             voice_preview_frame: None,
         }
@@ -745,6 +751,8 @@ impl MenuClient {
             }
             None => menu::fixture_measure(&version),
         };
+        let mut g = trs_ui::menu_modes_g::GInput::default();
+        g.display.is_full_screen = facts.full_screen;
         MenuInput {
             screen_width: screen[0],
             screen_height: screen[1],
@@ -781,7 +789,7 @@ impl MenuClient {
             player_list_count: self.lists.players.len(),
             settings_unlock_world_evil: facts.settings_unlock_world_evil,
             cave_parallax: facts.cave_parallax,
-            g: Default::default(),
+            g,
             h: trs_ui::menu_modes_h::HInput {
                 ip: self.net.ip.clone(),
                 ip_typed: self.net.now(self.state.menu_mode, &[mode::JOIN_IP]),
@@ -1429,6 +1437,7 @@ impl MenuClient {
                     crate::audio::apply_menu_volume(&mut self.volumes, e);
                     self.volumes_changed = true;
                 }
+                MenuEvent::ToggleFullScreen => self.fullscreen_requested = true,
                 MenuEvent::SaveSettings => self.save_settings_requested = true,
                 MenuEvent::SetLanguage(n) => self.language_requested = Some(*n),
                 MenuEvent::SetOption(o) => {

@@ -222,6 +222,15 @@ pub fn draw_cursor_layer(state: &HudState, batch: &mut UiBatch, assets: &Assets,
     Ok(Some(out))
 }
 
+/// The title menu's pointer (`DrawMenu`: `DrawCursor(DrawThickCursor())`), at the menu's UI scale 1.
+pub fn draw_menu_cursor(state: &HudState, batch: &mut UiBatch, assets: &Assets, screen: &HudScreen, grabbing_sun_moon: bool) -> Result<CursorOut, UiError> {
+    let env = CursorEnv { game_menu: true, grabbing_sun_moon, ..cursor_env(screen, None, &Snapshot::default()) };
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
+    let out = cursor_layer(batch, assets, &env, &state.cursor)?;
+    batch.end()?;
+    Ok(out)
+}
+
 /// Layer 30 "Hotbar" (`DrawInterface_30_Hotbar` = `Main.GUIHotbarDrawInner`): the selected name, the ten slots and the selected
 /// overlay. The hover and click outputs are returned, not applied: the click (`changeItem`) waits for the senders (10a.6) and
 /// `mouseInterface` for the input feedback (10a.11). The frame comes from [`crate::hud_inputs::hotbar_frame`].

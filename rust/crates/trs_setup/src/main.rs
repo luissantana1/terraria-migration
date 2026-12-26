@@ -1,14 +1,17 @@
 //! What a player starts (plan 78): the first time it asks for their copy of Terraria and prepares the data folder, then it starts the client.
 //!
-//! `terraria-rs [--setup] [--from FOLDER]`
+//! `terraria-rs [--setup] [--from FOLDER] [--to FOLDER]`
 //! - `--setup`: asks again and copies again (after an update of Terraria, or for another copy). Characters and worlds stay.
 //! - `--from FOLDER`: prepares from that folder without a window, then starts.
 //!
-//! Everything lies in one folder (`trs_assets::root::data_dir`: `~/.local/share/terraria-rs`, on Windows `%APPDATA%\terraria-rs`, or `$TRS_DATA`): `Content`, `lang`, `menu.wld`,
+//! - `--to FOLDER`: where the port's own folder goes (with `--from`).
+//!
+//! Everything lies in one folder: `Terraria-port-data` beside the AppImage or `terraria-rs.exe`, or where the player chose ([`place`]), or `$TRS_DATA`: `Content`, `lang`, `menu.wld`,
 //! `Saves` (characters, worlds, settings) and `last-run.log`. Vanilla's own saves are not touched.
 // Windows: no console window beside the game.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod place;
 mod prepare;
 mod screen;
 
@@ -30,33 +33,51 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
-    let (mut again, mut from) = (false, None);
+    let (mut again, mut from, mut to) = (false, None, None);
     let mut args = std::env::args_os().skip(1);
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--setup") => again = true,
             Some("--from") => from = Some(PathBuf::from(args.next().ok_or("--from needs a folder")?)),
-            _ => return Err(format!("unknown argument {a:?}\nusage: terraria-rs [--setup] [--from FOLDER]")),
+            Some("--to") => to = Some(PathBuf::from(args.next().ok_or("--to needs a folder")?)),
+            _ => return Err(format!("unknown argument {a:?}\nusage: terraria-rs [--setup] [--from FOLDER] [--to FOLDER]")),
         }
     }
-    let data = trs_assets::root::data_dir().ok_or("There is no home folder to keep the game's data in (HOME is not set).")?;
-    let data = std::path::absolute(&data).map_err(|e| format!("{}: {e}", data.display()))?;
     let programs = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).ok_or("The game does not find its own folder.")?;
     // In the AppImage, in the Windows folder; a build from the source tree takes the tables that `tools/gen-lang-data.sh` made.
-    let ids = [programs.join("../share/terraria-rs"), programs.join("data"), data.join("lang/en-US")].into_iter().find(|p| p.join("netids.tsv").is_file());
+    let places = place::Places { program: place::program_folder(&programs), user: trs_assets::root::data_dir() };
+    // `TRS_DATA` is an order: nothing else is looked at or written down.
+    let fixed = std::env::var_os("TRS_DATA").filter(|p| !p.is_empty()).map(PathBuf::from);
+    let mut place = match (&to, &fixed) {
+        (Some(t), _) => place::Place { data: place::within(t), old: None },
+        (None, Some(f)) => place::Place { data: f.clone(), old: None },
+        (None, None) => places.find(),
+    };
+    place.data = std::path::absolute(&place.data).map_err(|e| format!("{}: {e}", place.data.display()))?;
+    let ids = [programs.join("../share/terraria-rs"), programs.join("data"), place.data.join("lang/en-US")].into_iter().find(|p| p.join("netids.tsv").is_file());
     let ids = || ids.clone().ok_or("The package is not complete: netids.tsv is missing.");
     if let Some(folder) = from {
+        place::check(&place.data)?;
         let mut last = String::new();
-        prepare::prepare(&prepare::look(&folder)?, &data, &ids()?, &mut |what, _| {
+        prepare::prepare(&prepare::look(&folder)?, &place.data, &ids()?, &mut |what, _| {
             if what != last {
                 eprintln!("{what}");
                 last = what.into();
             }
         })?;
-    } else if (again || !prepare::ready(&data)) && !screen::run(&data, &ids()?)? {
-        return Ok(());
+        if let Some(old) = &place.old {
+            place::bring_saves(old, &place.data)?;
+        }
+    } else if again || place.old.is_some() || !prepare::ready(&place.data) {
+        match screen::run(&place, fixed.is_none(), &ids()?)? {
+            Some(data) => place.data = data,
+            None => return Ok(()),
+        }
     }
-    play(&data, &programs)
+    if fixed.is_none() {
+        places.remember(&place.data)?;
+    }
+    play(&place.data, &programs)
 }
 
 /// The host's command splits at spaces outside of double quotes (`trs_client::host_link::cmd_words`).

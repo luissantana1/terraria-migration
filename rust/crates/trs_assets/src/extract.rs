@@ -76,6 +76,13 @@ pub fn tree_size(dir: &Path) -> u64 {
     entries.filter_map(|e| std::fs::metadata(e.path()).ok().map(|m| if m.is_dir() { tree_size(&e.path()) } else { m.len() })).sum()
 }
 
+/// Copies a folder with everything in it, telling `copied` how many bytes are there after each file. Files of the same name are replaced.
+pub fn copy_folder(src: &Path, dst: &Path, copied: &mut dyn FnMut(u64)) -> Result<u64, String> {
+    let (mut files, mut bytes) = (0, 0);
+    copy_tree(src, dst, &mut files, &mut bytes, copied)?;
+    Ok(files)
+}
+
 fn copy_tree(src: &Path, dst: &Path, files: &mut u64, bytes: &mut u64, copied: &mut dyn FnMut(u64)) -> Result<(), String> {
     std::fs::create_dir_all(dst).map_err(|e| format!("{}: {e}", dst.display()))?;
     let mut entries: Vec<_> = std::fs::read_dir(src)

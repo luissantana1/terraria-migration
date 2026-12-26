@@ -221,12 +221,15 @@ impl Platform {
     pub fn poll_events(&mut self, out: &mut Vec<Event>) {
         use sdl3::event::{Event as E, WindowEvent as W};
         let mut size_changed = false;
+        // SDL reports the mouse in the window's units; the picture and everything in it are in pixels (a screen scale of 125 %).
+        let ((pw, ph), (uw, uh)) = (self.window.size_in_pixels(), self.window.size());
+        let scale = (pw as f32 / uw.max(1) as f32, ph as f32 / uh.max(1) as f32);
         for e in self.events.poll_iter() {
             if let Some(p) = self.pads.as_mut() {
                 p.on_event(&e);
             }
             if let Some(ev) = translate_input(&e) {
-                out.push(ev);
+                out.push(in_pixels(ev, scale));
                 continue;
             }
             match e {
@@ -274,6 +277,14 @@ impl Platform {
     pub unsafe fn create_surface(&self, instance: vk::Instance) -> Result<vk::SurfaceKHR> {
         let surface = self.window.vulkan_create_surface(instance).map_err(err("SDL Vulkan surface"))?;
         Ok(vk::SurfaceKHR::from_raw(surface.as_raw()))
+    }
+}
+
+fn in_pixels(e: Event, (sx, sy): (f32, f32)) -> Event {
+    match e {
+        Event::MouseMove { x, y, dx, dy } => Event::MouseMove { x: x * sx, y: y * sy, dx: dx * sx, dy: dy * sy },
+        Event::MouseButton { button, pressed, x, y } => Event::MouseButton { button, pressed, x: x * sx, y: y * sy },
+        e => e,
     }
 }
 
@@ -328,6 +339,13 @@ fn button(b: sdl3::mouse::MouseButton) -> Option<MouseButton> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mouse_is_told_in_pixels() {
+        let e = in_pixels(Event::MouseMove { x: 100.0, y: 40.0, dx: 2.0, dy: 4.0 }, (1.25, 1.5));
+        assert_eq!(e, Event::MouseMove { x: 125.0, y: 60.0, dx: 2.5, dy: 6.0 });
+        assert_eq!(in_pixels(Event::FocusLost, (2.0, 2.0)), Event::FocusLost);
+    }
     use sdl3::event::Event as E;
     use sdl3::keyboard::{Keycode, Mod, Scancode};
 

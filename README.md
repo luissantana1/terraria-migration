@@ -8,25 +8,33 @@ Terraria to play: the port takes images, sounds and texts from it.
 
 ## Play it on another computer
 
-A clone of this repository is **not** enough to play (see "Build"). Take one of the two packages, which are made on the development computer in `dist/`
-and are not in git:
+A clone of this repository is **not** enough to play (see "Build"). Download one of the two packages from this repository's
+[Releases](https://github.com/luissantana1/terraria-migration/releases) (sign in: it is private). They are made on the development computer, in `dist/`:
 
 | System | File | Start |
 |---|---|---|
 | Linux, x86_64 | `Terraria-port-beta-x86_64.AppImage` | `chmod +x` the file, then run it |
 | Windows, x86_64 | `Terraria-port-beta-windows-x86_64.zip` | unpack it, then start `terraria-rs.exe` |
 
+Put the program in a folder where it can stay: its files go beside it.
+
 1. Have Terraria installed there, or its folder copied there. Tried: the Linux Steam copy, 1.4.5.8 and 1.4.6.2.
-2. The first start asks where it is: "My Steam copy" or "Another folder". The files are copied once; this takes a moment.
+2. The first start asks where it is: "My Steam copy" or "Another folder". It then shows where the copy, your characters, worlds
+   and settings will be saved, and "Other place" changes that. The files are copied once (740 MB); this takes a moment.
 3. The menu opens. Make a character and a world, or join a game.
 
 **Needs:** a graphics card with Vulkan; on Linux also glibc 2.43 or newer (`ldd --version` shows it), so older distributions cannot run this AppImage.
 
-**Where things are:** `~/.local/share/terraria-rs` on Linux, `%APPDATA%\terraria-rs` on Windows. `Saves` holds characters, worlds and settings,
+**Where things are:** in the folder `Terraria-port-data` beside the AppImage or `terraria-rs.exe`, or where you chose (then `Terraria-port-folder.txt`
+beside the program says where). Move the program and the folder together. Files of a version before 2026-12-26 (`~/.local/share/terraria-rs`,
+`%APPDATA%\terraria-rs`) are offered to be moved at the first start. `Saves` holds characters, worlds and settings,
 `last-run.log` what happened in the last run: send that file along with a report of a fault. The original's saves are never read or written; to use one
 of them, copy it into `Saves/Players` or `Saves/Worlds`.
 
-**After an update of Terraria,** or to choose another copy: start with `--setup`. `--from FOLDER` prepares from a folder without the window.
+**After an update of Terraria,** or to choose another copy: start with `--setup`. `--from FOLDER` prepares from a folder without the window,
+`--to FOLDER` says where to save.
+
+**Full screen:** the game starts in full screen; Settings, Video, Resolution, "Go Windowed" changes it, and the choice is kept.
 
 **Play together:** "Host & Play" in one computer's menu, join by address in the other's. Both need the same version of the port; it does not connect to
 the original game or its servers. `trs_server` is the server without a window.

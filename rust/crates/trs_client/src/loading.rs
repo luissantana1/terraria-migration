@@ -115,6 +115,7 @@ pub struct Loader {
     started: Instant,
     /// The loading finished and the splash is no longer drawn.
     finished: bool,
+    loaded: bool,
     fonts_requested: bool,
     pub localization: Option<Localization>,
     pub report: Report,
@@ -164,6 +165,7 @@ impl Loader {
             set,
             started: now,
             finished: false,
+            loaded: false,
             fonts_requested: false,
             localization: None,
             report: Report::default(),
@@ -171,6 +173,11 @@ impl Loader {
             step_started: now,
             step_times: Vec::new(),
         }
+    }
+
+    /// Everything has arrived (`Main._isAsyncLoadComplete`); the splash may still be there.
+    pub fn loaded(&self) -> bool {
+        self.loaded || self.finished
     }
 
     /// The splash is drawn this frame (the state has not finished).
@@ -216,6 +223,7 @@ impl Loader {
         let dims: [Option<(u32, u32)>; 4] = std::array::from_fn(|i| content.texture_dims(&keys[i]));
         let splash_ready = (0..4).all(|i| ids[i].is_some() || content.failed_key(&keys[i]));
         let loaded = self.next >= self.steps.len() && content.loading_done(&*renderer) && content.fonts_done();
+        self.loaded |= loaded && splash_ready;
         self.draw(&ids, &dims, size, out, loaded && splash_ready);
         if loaded && splash_ready && self.counter > self.timings.n5 {
             self.finished = true;
