@@ -23,7 +23,8 @@ use trs_present::bg_draw::{self, BgDraw, BgLightEnv, Dst, Sheet, UnderworldEnv};
 use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
 use trs_present::bg_state::{self, BgState, BgWorld, DesertSets, Scene, Screen};
 use trs_present::bg_cloud::CloudDraw;
-use trs_present::bg_sky::{SceneArea, SkyDraws, SkyIn, SkyRun, SkySizes};
+use trs_present::bg_horizon::{self, Horizon};
+use trs_present::bg_sky::{MenuMouse, SceneArea, SkyDraws, SkyIn, SkyRun, SkySizes};
 use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash_overlay, SkyCalls, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
 use trs_present::bg_world::WorldBgIds;
 use trs_present::bg_weather::{self, WxEnv, WxState, WxWorld};
@@ -104,6 +105,8 @@ pub struct BgInputs {
     /// `FocusHelper.AllowSkyMovement`, `gameMenu`, `mapFullscreen`, the remix flags. (7f2: the menu and the world flags.)
     pub allow_sky_movement: bool,
     pub game_menu: bool,
+    /// The mouse over the title screen (`crate::menu_scene`).
+    pub menu_mouse: Option<MenuMouse>,
     pub map_fullscreen: bool,
     pub remix_world: bool,
     pub remix_world_gen: bool,
@@ -301,7 +304,7 @@ fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content
             corners: d.corners.map(|cs| cs.map(norm)),
             rot: d.rot,
             origin: d.origin,
-            flip_x: false,
+            flip_x: d.fx & 1 != 0,
             flip_y: false,
             blend: Blend::Alpha,
             shader: trs_render::ShaderId::NONE,
@@ -419,6 +422,7 @@ impl Default for BgInputs {
             shimmer_alpha: 0.0,
             allow_sky_movement: true,
             game_menu: false,
+            menu_mouse: None,
             map_fullscreen: false,
             remix_world: false,
             remix_world_gen: false,
@@ -511,6 +515,7 @@ pub fn load_sky_sizes() -> SkySizes {
         snow: size("Images/Moon_Snow"),
         star: std::array::from_fn(|i| size(&format!("Images/Star_{i}"))),
         cloud: (0..42).map(|i| size(&format!("Images/Cloud_{i}"))).collect(),
+        flares: [size(bg_horizon::FLARE_1), size(bg_horizon::FLARE_2)],
     }
 }
 
@@ -520,7 +525,7 @@ fn sky_in(i: &BgInputs, v: &WorldView, tl: [f32; 2], px: (u32, u32)) -> SkyIn {
     let ws = v.world.world_surface as f64;
     let colors = trs_world::light::sky::set_back_color(&v.sky);
     // The probe's scene top: `(0 - screenPosition.Y) / (worldSurface * 16 - 600) * 200`, in float.
-    let bg_top_y = ((0f32 - tl[1] as f32) / ((ws as f32) * 16f32 - 600f32) * 200f32) as i32;
+    let bg_top_y = if i.game_menu { 0 } else { ((0f32 - tl[1] as f32) / ((ws as f32) * 16f32 - 600f32) * 200f32) as i32 };
     SkyIn {
         gate_sky: (tl[1] as f64) < ws * 16.0 + 16.0,
         gate_sun: (((tl[1] as f32) / 16f32) as f64) < ws + 2.0,
@@ -553,7 +558,15 @@ fn sky_in(i: &BgInputs, v: &WorldView, tl: [f32; 2], px: (u32, u32)) -> SkyIn {
         day_rate: i.day_rate,
         scene: SceneArea { bg_top_y, total_width: px.0 as i32, total_height: px.1 as i32 },
         temp_mushroom_influence: v.sky.smoothed_mushroom_light_influence,
+        game_menu: i.game_menu,
+        horizon: horizon(v),
+        mouse: i.menu_mouse,
     }
+}
+
+fn horizon(v: &WorldView) -> Horizon {
+    let (sunset, sunrise, celestial) = trs_world::light::sky::horizon_visibilities3(&v.sky);
+    Horizon { phase: trs_world::light::sky::horizon_phase(&v.sky), sunset, sunrise, celestial }
 }
 
 /// The client's `BgLightEnv`: the presented light map (`Lighting.GetColor`'s engine light, 0..1), the world's tiles and
@@ -832,6 +845,40 @@ impl Background {
         true
     }
 
+    /// The layer behind the title screen, with the pictures' sizes of this one and clouds and stars of its own.
+    pub fn for_menu(&self, rng: &mut UnifiedRandom) -> Self {
+        let mut b = Self::new(self.sizes.clone(), BgInputs { game_menu: true, ..BgInputs::default() });
+        (b.uw_sizes, b.sky_sizes) = (self.uw_sizes.clone(), self.sky_sizes.clone());
+        b.sky = SkyRun::for_world(rng.next() as u64, rng.next());
+        (b.state.alpha_front_layer[0], b.state.alpha_far_back_layer[0]) = (1.0, 1.0);
+        b
+    }
+
+    /// The world is left: its sky and hills stay behind the title screen.
+    pub fn leave_world(&mut self) {
+        let i = &mut self.inputs;
+        (i.scene, i.game_menu, i.map_fullscreen) = (BgInputs::default().scene, true, false);
+        (i.shimmer_alpha, i.graveyard_visual_intensity, i.player_velocity_x) = (0.0, 0.0, 0.0);
+        self.amb = None;
+    }
+
+    /// `WorldGen.setBG`'s results.
+    pub fn set_ids(&mut self, ids: &WorldBgIds) {
+        let i = &mut self.inputs;
+        (i.jungle_bg, i.hallow_bg, i.tree_bg) = (ids.jungle_style, ids.hallow_style, ids.tree_bg);
+        (i.desert, i.ids) = (ids.desert_sets(), ids.surface_ids());
+        self.state.tree_mnt_bg_set = ids.tree_mnt_bg_set;
+    }
+
+    #[cfg(test)]
+    pub fn for_test_sun(&mut self, size: i32) {
+        self.sky_sizes.sun = (size, size);
+    }
+
+    pub fn sky(&mut self) -> &mut SkyRun {
+        &mut self.sky
+    }
+
     /// A game with others: what its server has let into the sky since the last call. `who` gives the middle of a player.
     pub fn sky_of_server(&mut self, new: impl Iterator<Item = crate::online::InSky>, who: impl Fn(u8) -> Option<[f32; 2]>) {
         let Some(a) = &mut self.amb else { return };
@@ -886,6 +933,7 @@ impl Background {
         let screen = Screen { x: tl[0], y: tl[1], width: px.0 as i32, height: px.1 as i32 };
         let i = &self.inputs;
         let w = BgWorld {
+            menu_day: i.game_menu.then_some(v.sky.day_time),
             world_surface: v.world.world_surface,
             rock_layer: v.world.rock_layer,
             max_tiles_y: v.world.height as i32,
@@ -903,6 +951,7 @@ impl Background {
             background_enabled: true,
         };
         let env = SurfaceEnv {
+            horizon: horizon(v),
             screen_x: screen.x,
             screen_y: screen.y,
             screen_width: screen.width,
@@ -941,6 +990,10 @@ impl Background {
         // ColorOfTheSkies: SetBackColor's colour from the view (7f4a; the atmosphere fade is not fed yet, see plan 69).
         self.state.color_of_the_skies = u32::from_le_bytes(v.sky_color);
         self.sky_gradient = sky_gradient(&self.sizes, screen.x, screen.y, px, v.world.world_surface, i.game_menu, v.sky_color);
+        if f64::from(screen.y) < w.world_surface * 16.0 + 16.0 {
+            let base = self.state.color_of_surface_backgrounds_base.to_le_bytes();
+            bg_horizon::draw_horizon(&env.horizon, &env, &i.ids, &self.state.alpha_front_layer, base, &mut self.sky_gradient);
+        }
         // Plan 69 (7f5): DoUpdate's stars and clouds (the surface gate), DrawBG's cloud reset, and the sky's draws (the
         // stars, then the sun and moon) for this tick.
         let alpha4 = self.state.alpha_front_layer[4];
@@ -1037,7 +1090,10 @@ impl Background {
             remix_world: i.remix_world,
         });
         let layers_from = dc.as_ref().map_or(0, |d| d.out.len());
-        draw_background_layers(&self.state, &mut self.geo, &w, &screen, &layer_env, &self.sizes, shimmer, &mut dc);
+        // The title screen has no underground (`DrawBackground` is not reached there).
+        if !i.game_menu {
+            draw_background_layers(&self.state, &mut self.geo, &w, &screen, &layer_env, &self.sizes, shimmer, &mut dc);
+        }
         // Without drawToScreen vanilla renders these layers into `backgroundTarget` at `screenPosition - offScreenRange`
         // (WorldSceneLayerTarget.UpdateContent), so every position above carries `+offScreenRange`, and DoDraw draws the target
         // back at `Position - screenPosition` (Main.cs 63580-63582; the parallax term is 0 for a target rendered this frame).

@@ -253,6 +253,8 @@ pub struct MenuFacts {
     pub world_surface: f64,
     pub tile_color_r: u8,
     pub day_time: bool,
+    /// `alreadyGrabbingSunOrMoon`.
+    pub grabbing_sun_or_moon: bool,
     pub settings_unlock_world_evil: bool,
     pub cave_parallax: f32,
     pub world_backup_exists: bool,
@@ -268,6 +270,7 @@ impl Default for MenuFacts {
             world_surface: 150.0,
             tile_color_r: 100,
             day_time: true,
+            grabbing_sun_or_moon: false,
             settings_unlock_world_evil: false,
             cave_parallax: 0.0,
             world_backup_exists: false,
@@ -752,7 +755,7 @@ impl MenuClient {
             drunk_world_gen: false,
             not_the_bees: false,
             no_traps_world: false,
-            already_grabbing_sun_or_moon: false,
+            already_grabbing_sun_or_moon: facts.grabbing_sun_or_moon,
             star_game: false,
             menu_chat: false,
             slime_rain: false,
@@ -1496,6 +1499,9 @@ impl MenuClient {
                 | MenuEvent::SetBgScroll(_)
                 | MenuEvent::SetCaveParallax(_)
                 | MenuEvent::ClearTextInput
+                | MenuEvent::ResetWorldScene
+                | MenuEvent::UpdateStarsAndClouds
+                | MenuEvent::SetBackground(_)
                 | MenuEvent::ClearBackupConfirmation => {}
                 other => {
                     let text = format!("{other:?}");

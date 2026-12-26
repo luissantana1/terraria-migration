@@ -62,6 +62,7 @@ impl SkyLog {
         let text = std::fs::read_to_string(path).expect("read sweep log");
         let mut log = SkyLog {
             sizes: SkySizes {
+                flares: [(1, 1); 2],
                 sun: (0, 0),
                 sun2: (0, 0),
                 sun3: (0, 0),
@@ -191,6 +192,9 @@ pub fn read_tick_in(m: &BTreeMap<String, String>, day_rate: i32) -> (SkyIn, (i32
     let db = m.get("db").expect("db").as_bytes().to_vec();
     let maxw: Vec<i32> = m.get("maxw").expect("maxw").split(',').map(|x| x.parse().unwrap()).collect();
     let inp = SkyIn {
+        game_menu: false,
+        horizon: Default::default(),
+        mouse: None,
         gate_sky: flag(m, "gateSky"),
         gate_sun: flag(m, "gateSun"),
         day_time: flag(m, "day"),

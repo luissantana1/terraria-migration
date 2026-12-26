@@ -22,4 +22,10 @@ source was compared with the files: all there. Host command words may be quoted 
 `TRS_DATA` and `XDG_DATA_HOME` too.
 
 **Limits:** needs glibc 2.43 or newer (built on this computer; an older base system would widen that), x86_64, Vulkan. Only the Linux Steam copy was tried. English
-only. The black background of the main menu is an old gap (visual parity).
+only. The menu lacks the original's social links and Resource Packs row (old gaps).
+
+**The scene behind the menu (2026-12-26, asked for by the user):** `trs_client/src/menu_scene.rs`: sky, sun, moon, stars, clouds and hills pass by, with
+the original's clock (a day in 27 s), its change of hills out of sight, and the sun and moon that can be dragged; after a world its own sky and hills go
+on. `trs_present/src/bg_horizon.rs` adds the colours of sunrise and sunset, in worlds too, and mirrored background pictures are now mirrored. Compared with
+the original at the same moments: `CAP_SCENE=title` of `reference/capture/VanillaCaptureProbe.cs`, with the lines `[menu scene]` the client prints at each
+grab. Not there: the lens flare, the special looks while a secret-seed world is made, and the achievement for dragging the sun.

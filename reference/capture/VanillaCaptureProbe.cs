@@ -128,6 +128,26 @@ public static class VanillaCaptureProgram
 		catch (Exception e) { Fatal("world entry", e); }
 	}
 
+	// CAP_SCENE=title: the title screen. Each line of CAP_TITLE is one picture: "name day|night time x tree corrupt moon phase clouds wind",
+	// the moments the port reported for its own pictures ("[menu scene] ..."). A moment is held for 120 updates before it is taken.
+	private static string[] _titles;
+	private static long _titleFrom = -1;
+	private static void Title()
+	{
+		if (global::Terraria.Main.menuMode != 0 || global::Terraria.Main.showSplash) return;
+		if (_titles == null) { _titles = File.ReadAllLines(Environment.GetEnvironmentVariable("CAP_TITLE")); _titleFrom = _updates; Console.WriteLine("[VC] title: worldSurface " + global::Terraria.Main.worldSurface + " maxTilesY " + global::Terraria.Main.maxTilesY + " drawToScreen " + global::Terraria.Main.drawToScreen + " wind " + global::Terraria.Main.windSpeedCurrent + " clouds " + global::Terraria.Main.numClouds); }
+		long n = _updates - _titleFrom; int i = (int)(n / 120);
+		if (i >= _titles.Length) { Console.WriteLine("[VC] title done"); Environment.Exit(0); }
+		string[] t = _titles[i].Split(' ');
+		double F(int k) => double.Parse(t[k], CultureInfo.InvariantCulture);
+		global::Terraria.Main.lockMenuBGChange = true;
+		if (n % 120 == 0) { WorldGen.setBG(0, (int)F(4)); WorldGen.setBG(1, (int)F(5)); global::Terraria.Main.numClouds = (int)F(8); global::Terraria.Main.windSpeedCurrent = (float)F(9); }
+		global::Terraria.Main.dayTime = t[1] == "day"; global::Terraria.Main.time = F(2);
+		global::Terraria.Main.screenPosition.X = (float)F(3);
+		global::Terraria.Main.moonType = (int)F(6); global::Terraria.Main.moonPhase = (int)F(7);
+		if (n % 120 == 119) _pendingGrab = t[0];
+	}
+
 	// The port's stand-in character (LinkedLocal.cs: SyntheticPlayer.Activate + GiveStartingKit): a plain `new Player()` in slot 0 with the
 	// copper shortsword, pickaxe and axe, 100 life and 20 mana, at the spawn.
 	private static void StandIn()
@@ -167,6 +187,7 @@ public static class VanillaCaptureProgram
 		_updates++;
 		global::Terraria.Main.FrameSkipMode = FrameSkipMode.Off;
 		global::Terraria.Main.ThrottleWhenInactive = false;
+		if (_scene == "title") { Title(); return; }
 		if (global::Terraria.Main.gameMenu)
 		{
 			if (!_entered) { if (_warm == 0) _warm = 120; EnterWorld(); if (!_entered && _updates % 120 == 1) Console.WriteLine("[VC] waiting: update " + _updates + " menuMode " + global::Terraria.Main.menuMode + " renderers " + (global::Terraria.Main.instance?.TilesRenderer != null)); }

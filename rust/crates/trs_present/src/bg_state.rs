@@ -67,6 +67,8 @@ pub struct DesertSets {
 /// variants, the world's background ids (the forest ones are `WorldGen.treeBG1..4`, read by `GetCurrentBackgroundOfStyle`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BgWorld {
+    /// Behind the title screen: `Main.dayTime`, which picks the style there.
+    pub menu_day: Option<bool>,
     pub world_surface: f64,
     pub rock_layer: f64,
     pub max_tiles_y: i32,
@@ -394,6 +396,12 @@ pub fn draw_bg_state(st: &mut BgState, w: &BgWorld, s: &Scene, screen: &Screen) 
         handle_transition(st, w, preferred);
     } else if st.bg_delay > 0 {
         st.bg_delay -= 1;
+    }
+    let mut preferred = preferred;
+    if let Some(day) = w.menu_day {
+        st.background_layer_transition_speed = 0.02;
+        st.bg_style = if day { 0 } else { 1 };
+        preferred = st.bg_style;
     }
     if st.instant_bg_transition_counter > 0 {
         st.instant_bg_transition_counter -= 1;

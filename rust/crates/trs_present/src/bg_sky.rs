@@ -2,8 +2,7 @@
 //! `StarFall`) and `Main.cs` 64225-64553 (`DrawSunAndMoon`, `DrawStarsInBackground`, `DrawStar`).
 //!
 //! The stars' spawn uses vanilla's `FastRandom` (Guid-seeded in the game; the probe seeds it per state, and the client keeps
-//! its own seed). Draw time calls no random function (checked by grep of Main.cs 64225-64553). Not here: the title screen's
-//! grab of the sun and moon (`gameMenu`), `starGame` (the fallen-stars event), `drunkWorldGen`'s smiley moon, the shimmer
+//! its own seed). Draw time calls no random function (checked by grep of Main.cs 64225-64553). Not here: `starGame` (the fallen-stars event), `drunkWorldGen`'s smiley moon, the shimmer
 //! branches of the stars (shimmer is a client stand-in until 7f2 closes), and `LastCelestialBodyPosition` (read by other
 //! code, not by these draws). Each of these asserts that it is off.
 
@@ -37,6 +36,8 @@ pub struct SkySizes {
     pub star: [(i32, i32); 4],
     /// `TextureAssets.Cloud[i]`, indexed by the cloud type.
     pub cloud: Vec<(i32, i32)>,
+    /// The two pictures of the glow around the sun (`bg_horizon`).
+    pub flares: [(i32, i32); 2],
 }
 
 /// Vanilla's `Star` fields.
@@ -357,6 +358,16 @@ pub struct SkyEnv<'a> {
     pub temp_mushroom_influence: f32,
     pub scene: SceneArea,
     pub sizes: &'a SkySizes,
+    pub horizon: crate::bg_horizon::Horizon,
+    pub mouse: Option<MenuMouse>,
+}
+
+/// The mouse over the title screen, where the sun and the moon can be dragged.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct MenuMouse {
+    pub x: i32,
+    pub y: i32,
+    pub left: bool,
 }
 
 /// The sun and moon state the draw writes: `sunModY`, `moonModY`, `starsHit`.
@@ -367,11 +378,13 @@ pub struct SkyState {
     pub stars_hit: i32,
     /// `LastCelestialBodyPosition * ScreenSize` (pixels) of the last sun or moon draw; zero before the first.
     pub celestial_px: [f32; 2],
+    /// `alreadyGrabbingSunOrMoon`, and the time the dragged sun or moon stands for.
+    pub grabbing: bool,
+    pub grabbed_time: Option<f64>,
 }
 
-/// `Main.DrawSunAndMoon` (Main.cs 64225-64407), without the title screen's grab and the event branches (asserted off).
+/// `Main.DrawSunAndMoon` (Main.cs 64225-64407), without the event branches (asserted off).
 pub fn draw_sun_and_moon(st: &mut SkyState, env: &SkyEnv, out: &mut Vec<BgDraw>) {
-    assert!(!env.game_menu, "the title screen's sun and moon grab is not ported (7f5)");
     assert!(!env.star_game, "starGame is not ported (7f5)");
     let sizes = env.sizes;
     let num = env.moon_type.clamp(0, 8) as usize;
@@ -429,12 +442,11 @@ pub fn draw_sun_and_moon(st: &mut SkyState, env: &SkyEnv, out: &mut Vec<BgDraw>)
         if flag {
             color2 = [cs_byte(s[0] as f32 * num12), cs_byte(s[1] as f32 * num12), cs_byte(s[2] as f32 * num12), cs_byte((s[2] as i32 - 60) as f32 * num12)];
         }
-        let _ = (sun_h, sun_w);
         let origin = [value.0 as f32 / 2f32, value.1 as f32 / 2f32];
         let vector = [num3 as f32, (num4 + st.sun_mod_y as i32) as f32];
         out.push(sprite_rot(sheet, vector, None, color, rotation, origin, num5));
         out.push(sprite_rot(sheet, vector, None, color2, rotation, origin, num5));
-        // `HorizonRenderer.DrawSun` (the horizon's sun glow, a shader pass): 7g1, not in the record.
+        crate::bg_horizon::draw_sun_glow(&env.horizon, vector, sizes.flares, out);
         if flag2 {
             let color3 = [color[0], color[1], color[2], 100];
             out.push(sprite_rot(Sheet::Sky(SkySheet::Extra280), vector, None, color3, rotation, origin, num5));
@@ -481,8 +493,30 @@ pub fn draw_sun_and_moon(st: &mut SkyState, env: &SkyEnv, out: &mut Vec<BgDraw>)
             ));
         }
     }
+    let hit = if env.day_time {
+        let half = |v: i32| v as f64 * 0.5 * num5 as f64;
+        [(num3 as f64 - half(sun_w)) as i32, (num4 as f64 - half(sun_h) + st.sun_mod_y as f64) as i32, (sun_w as f32 * num5) as i32]
+    } else {
+        let half = moon_w as f64 * 0.5 * num8 as f64;
+        [(num6 as f64 - half) as i32, (num7 as f64 - half + st.moon_mod_y as f64) as i32, (moon_w as f32 * num8) as i32]
+    };
     st.sun_mod_y = ((st.sun_mod_y as f64) * 0.999) as i16;
     st.moon_mod_y = ((st.moon_mod_y as f64) * 0.999) as i16;
+    st.grabbed_time = None;
+    if let Some(m) = env.mouse {
+        let over = (hit[0]..hit[0] + hit[2]).contains(&m.x) && (hit[1]..hit[1] + hit[2]).contains(&m.y);
+        st.grabbing = m.left && (over || st.grabbing);
+        if st.grabbing {
+            let (length, w) = if env.day_time { (54000.0, sun_w) } else { (32400.0, moon_w) };
+            let time = length * ((m.x + w) as f32 / (env.scene.total_width as f32 + (w * 2) as f32)) as f64;
+            if env.day_time {
+                st.sun_mod_y = (m.y - num4) as i16;
+            } else {
+                st.moon_mod_y = (m.y - num7) as i16;
+            }
+            st.grabbed_time = Some(time.min(length - 10.0).max(10.0));
+        }
+    }
     // Main.cs 64404 (after the decay at 64361): `LastCelestialBodyPosition` in pixels, before the division by ScreenSize.
     // Not set on the remix early return above (vanilla returns before it too).
     st.celestial_px = if env.day_time { [num3 as f32, (num4 + st.sun_mod_y as i32) as f32] } else { [num6 as f32, (num7 + st.moon_mod_y as i32) as f32] };
@@ -638,6 +672,9 @@ pub struct SkyIn {
     pub scene: SceneArea,
     /// `tempMushroomInfluence` (the sweep: 0).
     pub temp_mushroom_influence: f32,
+    pub game_menu: bool,
+    pub horizon: crate::bg_horizon::Horizon,
+    pub mouse: Option<MenuMouse>,
 }
 
 /// The stars, clouds and sun/moon state a world carries across ticks, with the streams that move them.
@@ -672,7 +709,7 @@ impl SkyRun {
             clouds: vec![crate::bg_cloud::Cloud::default(); crate::bg_cloud::CLOUD_COUNT],
             cloud_rng: UnifiedRandom::new(20261209 + sn),
             star_rng: FastRandom::new(seed ^ 0xA5A5_A5A5),
-            sky: SkyState { sun_mod_y: (sn % 11 - 5) as i16, moon_mod_y: (sn % 13 - 6) as i16, stars_hit: 0, celestial_px: [0.0; 2] },
+            sky: SkyState { sun_mod_y: (sn % 11 - 5) as i16, moon_mod_y: (sn % 13 - 6) as i16, stars_hit: 0, ..SkyState::default() },
             reset_pending: true,
         }
     }
@@ -686,7 +723,7 @@ impl SkyRun {
             clouds: vec![crate::bg_cloud::Cloud::default(); crate::bg_cloud::CLOUD_COUNT],
             cloud_rng: UnifiedRandom::new(cloud_seed),
             star_rng: FastRandom::new(star_seed ^ 0xA5A5_A5A5),
-            sky: SkyState { sun_mod_y: 0, moon_mod_y: 0, stars_hit: 0, celestial_px: [0.0; 2] },
+            sky: SkyState { sun_mod_y: 0, moon_mod_y: 0, stars_hit: 0, ..SkyState::default() },
             reset_pending: true,
         }
     }
@@ -697,7 +734,7 @@ impl SkyRun {
             screen_height: inp.scene.total_height,
             wind_speed_current: inp.wind,
             player_velocity_x: inp.player_velocity_x,
-            game_menu: false,
+            game_menu: inp.game_menu,
             cloud_alpha: inp.cloud_alpha,
             cloud_bg_active: inp.cloud_bg_active,
             num_clouds: inp.num_clouds,
@@ -724,7 +761,7 @@ impl SkyRun {
         let tick = StarTick {
             day_time: inp.day_time,
             time: inp.time,
-            game_menu: false,
+            game_menu: inp.game_menu,
             generating_world: false,
             secret_seed_active: false,
             star_game: false,
@@ -780,7 +817,7 @@ impl SkyRun {
                 snow_moon: inp.snow_moon,
                 eclipse: inp.eclipse,
                 head12: inp.head12,
-                game_menu: false,
+                game_menu: inp.game_menu,
                 remix_world: inp.remix_world,
                 remix_world_gen: false,
                 star_game: false,
@@ -791,6 +828,8 @@ impl SkyRun {
                 temp_mushroom_influence: inp.temp_mushroom_influence,
                 scene: inp.scene,
                 sizes,
+                horizon: inp.horizon,
+                mouse: inp.mouse,
             };
             draw_sun_and_moon(&mut self.sky, &env, &mut out.sun);
             out.sun_called = true;
@@ -841,6 +880,9 @@ mod tests {
             day_rate: 1,
             scene: SceneArea { bg_top_y: -30, total_width: 960, total_height: 540 },
             temp_mushroom_influence: 0.0,
+            game_menu: false,
+            horizon: Default::default(),
+            mouse: None,
         };
         let mut run = SkyRun::for_world(1, 1);
         let out = run.draw(&inp, &sizes);

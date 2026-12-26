@@ -36,6 +36,7 @@ pub mod bg_draw;
 pub mod bg_layers;
 pub mod bg_offsets_table;
 pub mod bg_state;
+pub mod bg_horizon;
 pub mod bg_sky;
 pub mod bg_surface;
 pub mod bg_weather;

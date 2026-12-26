@@ -568,7 +568,7 @@ fn dont_starve_modify_night_color(i: &SkyInputs, bg: &mut [u8; 4]) {
 }
 
 /// `Main.HorizonPhase`.
-fn horizon_phase(i: &SkyInputs) -> i32 {
+pub fn horizon_phase(i: &SkyInputs) -> i32 {
     let mut num = i.moon_phase;
     if i.day_time && i.time < 27000.0 {
         num -= 1;

@@ -168,6 +168,7 @@ fn label_inputs(label: &str) -> (Scene, Screen) {
 
 fn world() -> BgWorld {
     BgWorld {
+        menu_day: None,
         world_surface: 150.0,
         rock_layer: 230.0,
         max_tiles_y: MAX_TILES_Y,
@@ -312,6 +313,7 @@ fn surface_inputs(r: &BTreeMap<String, String>, screen: &Screen, sizes: &trs_pre
     let tm = [tree("treeBGSet1"), tree("treeBGSet2"), tree("treeBGSet3"), tree("treeBGSet4")];
     let variant = |p: &str| DesertVariant { backgrounds: { let v = ints(r, p); [v[0], v[1], v[2]] }, has_any: flag(r, &format!("{p}Any")) };
     let env = SurfaceEnv {
+        horizon: Default::default(),
         screen_x: screen.x,
         screen_y: screen.y,
         screen_width: screen.width,

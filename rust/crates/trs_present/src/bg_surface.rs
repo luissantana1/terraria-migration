@@ -118,6 +118,8 @@ pub struct SurfaceIds {
 /// sky and the settings).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SurfaceEnv {
+    /// The sun near the horizon (`HorizonRenderer`).
+    pub horizon: crate::bg_horizon::Horizon,
     /// `Main.screenPosition` (x, y) and the screen size.
     pub screen_x: f32,
     pub screen_y: f32,
@@ -1545,6 +1547,7 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
             }
         }
     }
+    crate::bg_horizon::draw_haze(&env.horizon, env, out);
     // The fog (DrawSurfaceBG_GetFogPower): max(cloudAlpha, GraveyardVisualIntensity * 0.92), drawn as the background 49 sheet.
     let num20 = env.cloud_alpha.max(env.graveyard_visual_intensity * 0.92f32);
     if flag && num20 > 0f32 && !env.game_menu && (env.screen_y as f64) < env.world_surface * 16.0 + 16.0 {

@@ -41,6 +41,7 @@ pub mod info_text;
 pub mod info_inputs;
 pub mod link_points;
 pub mod menu_client;
+pub mod menu_scene;
 pub mod mouse_text_client;
 pub mod item_tooltip_client;
 pub mod item_defaults;

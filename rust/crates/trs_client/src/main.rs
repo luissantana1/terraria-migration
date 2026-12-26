@@ -482,7 +482,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut ui_batch = trs_render::ui::UiBatch::new();
     // Plan 72, 10a.8a (TRS_MENU=1): the title menu runs before the world (menu_client.rs). `TRS_MENU_SEED` seeds its stream.
     let menu_on = env_flag("TRS_MENU", false);
-    let mut menu = trs_client::menu_client::MenuClient::new(env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or_else(|| if grab_mode { 1 } else { trs_client::new_world::Moment::now().random }));
+    let menu_seed = env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or_else(|| if grab_mode { 1 } else { trs_client::new_world::Moment::now().random });
+    let mut menu = trs_client::menu_client::MenuClient::new(menu_seed);
+    // What passes by behind it; its pictures are asked for now, so they are there with the menu.
+    let mut menu_scene = bg.as_ref().filter(|_| menu_on).map(|b| trs_client::menu_scene::MenuScene::new(b, menu_seed));
+    if let Some(s) = &mut menu_scene {
+        s.advance(platform.drawable_size(), Default::default(), false, true, true);
+        s.draw(&mut content, &renderer, &|id| renderer.texture_size(id), &mut Vec::new());
+    }
     menu.worlds_folder = trs_client::host_link::cmd_value(&host_cmd, "-savedirectory").map(|d| std::path::Path::new(d).join("Worlds"));
     let servers_file = menu.worlds_folder.as_ref().and_then(|w| w.parent()).map(|d| d.join("servers.dat"));
     menu.net.recent = servers_file.as_deref().map(trs_client::online::recent).unwrap_or_default();
@@ -502,7 +509,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     if let Some(a) = audio.as_ref() {
         menu.volumes = a.volumes();
     }
-    let menu_facts = trs_client::menu_client::MenuFacts::default();
+    let mut menu_facts = trs_client::menu_client::MenuFacts::default();
     let mut menu_report = trs_client::menu_client::MenuDrawReport::default();
     let mut menu_draws_seen = 0u64;
     // Plan 72, 10a.8 follow-up item 3: the OS text input runs while a menu text box is open.
@@ -1652,6 +1659,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
             menu.feed_text(&typed, &keys);
+            if let Some(s) = &mut menu_scene {
+                let at = trs_present::bg_sky::MenuMouse { x: mouse.x, y: mouse.y, left: mouse.left };
+                s.advance((dw, dh), at, menu.making.is_some(), menu.state.menu_mode == 0, grab_mode);
+                s.tell(&mut menu_facts);
+            }
             if menu.creation.is_some() || menu.world_creation.is_some() || menu.world_select.is_some() {
                 menu.clipboard = platform.clipboard_text();
             }
@@ -1691,8 +1703,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Err(e) = menu.draw(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {
                 trs_client::debug_eprintln!("[menu] draw: {e:?}");
             }
-            let out = ui_bridge.finish(&mut ui_batch, &mut content, &mut renderer);
-            renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &out, misc: &[], screen: &[] })?;
+            let mut clouds = Vec::new();
+            sprites.clear();
+            if let Some(s) = &mut menu_scene {
+                clouds = s.draw(&mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
+            }
+            sprites.extend(ui_bridge.finish(&mut ui_batch, &mut content, &mut renderer));
+            let clouds: Vec<_> = clouds.iter().map(|c| c.draw()).collect();
+            renderer.set_view_flip(false);
+            renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &clouds, screen: &[] })?;
+            if let Some(s) = menu_scene.as_ref().filter(|_| grabs.first().is_some_and(|g| g.0 <= loop_frame)) {
+                eprintln!("[menu scene] {}", s.report());
+            }
             grab_hook!('main, (dw, dh), world);
             if !menu.running() {
                 eprintln!("[menu] end: {:?} after {} frames; mode {}", menu.outcome, menu.frames, trs_client::menu_client::mode_label(&menu.state));
@@ -1718,6 +1740,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let mut old = sim.take();
                 if let Some(s) = &mut old {
                     save_game(s);
+                }
+                if let (Some(v), Some(b)) = (&world, bg.take()) {
+                    menu_scene = Some(trs_client::menu_scene::MenuScene::after_world(v, b, menu_seed));
                 }
                 (world, tile_feed, effects, map_client) = (None, None, None, None);
                 opening = Some((open_host(link_port, menu_world.clone(), old, None, online.take()), None));
