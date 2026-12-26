@@ -105,7 +105,7 @@ pub struct TailState {
 
 impl Default for TailState {
     fn default() -> Self {
-        Self { item_scale: [0.0; MAX_MENU_ITEMS], block_mouse: false, picker: PickerBars::default(), right_hover: -1, right_lock: -1 }
+        Self { item_scale: [0.8; MAX_MENU_ITEMS], block_mouse: false, picker: PickerBars::default(), right_hover: -1, right_lock: -1 }
     }
 }
 

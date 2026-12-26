@@ -107,6 +107,17 @@ impl Figures {
         scaled(out, [e.width, e.height], scale)
     }
 
+    /// While another page is up: one of the figures the next pages begin with, in turn, so that its answer and its sheets are there by then.
+    pub fn ahead(&mut self, players: &[PlayerIn], turn: usize) {
+        let who = match players.get(turn % (players.len() + 1)) {
+            Some(p) => Who::Saved(p.id.clone().into(), p.last_played),
+            None => Who::New { cloth: 0, direction: 1, armor: [0; 3] },
+        };
+        if let Some(d) = self.of(who) {
+            self.body(&d, false, 0.0, 1.0);
+        }
+    }
+
     /// The characters of the list.
     pub fn list(&mut self, s: &mut CharSelectScreen, players: &[PlayerIn], seconds: f32) {
         s.set_figures(&mut |ask| {

@@ -35,12 +35,13 @@ use crate::achievements_client::{self, AchievementsClient};
 use crate::controls_client::{self, ControlsClient, ControlsEffect};
 use trs_ui::character_select::{CharSelectInput, CharSelectOut, CharSelectScreen, CharSelectTexts};
 use trs_ui::draw::DrawInput;
+use trs_ui::game_tips::TipWorldMode;
 use trs_ui::menu_tail_a::{TailInput, TailMouse, TailTextures};
 use trs_ui::textdraw::{self, FontId, TextFonts, TextInput};
 use trs_ui::user_interface::FrameInput;
 
 use crate::menu_lists::HostMenuLists;
-use crate::new_world::{Made, Making, Moment, SeedOptions};
+use crate::new_world::{Made, Making, Moment, SeedOptions, Tips};
 use crate::text_entry::{feed, EntryKey, EntryTarget, TextEntry, CHARACTER_NAME_MAX, SEED_BOX_NO_LIMIT, WORLD_NAME_MAX};
 use trs_ui::text_box_panel::{NamingOut, NamingWords, TextBoxPanel};
 
@@ -492,6 +493,11 @@ pub struct MenuClient {
     new_world_prefix: String,
     /// `Lang.gen[51]`: the status text of a world that loads.
     load_text: String,
+    /// `Lang.gen[49]`.
+    save_text: String,
+    /// The tips of the pages that wait (`Main.gameTips`), and whether this frame's page shows them.
+    tips: Option<Tips>,
+    tips_shown: bool,
     /// The creation screens' presentation stream.
     pub creation_rng: CreationRng,
     /// The creation record (see [`CreationRecord`]).
@@ -585,6 +591,9 @@ impl MenuClient {
             pending_world_name: String::new(),
             new_world_prefix: String::new(),
             load_text: String::new(),
+            save_text: String::new(),
+            tips: None,
+            tips_shown: false,
             creation_rng: CreationRng(UnifiedRandom::new(seed)),
             record: CreationRecord::default(),
             random_names: RandomWorldNames::default(),
@@ -665,6 +674,8 @@ impl MenuClient {
             figures.creation(c, seconds);
         } else if let Some(s) = self.char_select.as_mut() {
             figures.list(s, &self.lists.players, seconds);
+        } else if self.opening.is_none() {
+            figures.ahead(&self.lists.players, self.frames as usize);
         }
     }
 
@@ -796,6 +807,9 @@ impl MenuClient {
             }
             if let Some(t) = gen.get(51) {
                 self.load_text = t.clone();
+            }
+            if let Some(t) = gen.get(49) {
+                self.save_text = t.clone();
             }
         }
         if !self.text.menu.is_empty() {
@@ -1050,6 +1064,13 @@ impl MenuClient {
         };
         self.pending_keys = frame.missing_text.iter().filter(|k| !k.starts_with("Lang.menu[")).cloned().collect();
         self.route(&frame);
+        self.tips_shown = frame.draws.contains(&MenuDraw::Hook(MenuHook::GameTipsDraw));
+        if frame.events.contains(&MenuEvent::GameTipsClear) {
+            self.tips.iter_mut().for_each(Tips::clear);
+        }
+        if self.tips_shown && loc.is_some() {
+            self.tips.get_or_insert_with(|| Tips::new(loc)).update(self.frame_time.total_ms / 1000.0, loc, &mut self.rng);
+        }
         if let (true, Some(loc)) = (std::mem::take(&mut self.want_credits), loc) {
             self.credits.start(&|name| {
                 let start = format!("CreditsRollCategory_{name}.");
@@ -1731,7 +1752,11 @@ impl MenuClient {
         }
         draw_frame(batch, assets, fonts, frame, report, &mut ui)?;
         batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
-        let drawn = self.draw_over(batch, fonts);
+        let tips = match (self.tips.as_ref().filter(|_| self.tips_shown), fonts) {
+            (Some(t), Some(f)) => t.draw(self.box_screen, f, false, TipWorldMode::Plain, &mut self.rng, batch),
+            _ => Ok(()),
+        };
+        let drawn = tips.and_then(|_| self.draw_over(batch, fonts));
         batch.end()?;
         drawn
     }
@@ -1778,6 +1803,19 @@ impl MenuClient {
         self.sounds.clear();
         self.text = MenuText::default();
         self.box_panel = None;
+    }
+
+    /// `WorldGen.SaveAndQuit`: the page that waits (mode 10) until the world is written.
+    pub fn saving(&mut self) {
+        self.opening = Some(self.save_text.clone());
+        self.tips.iter_mut().for_each(Tips::clear);
+    }
+
+    /// The end of `SaveAndQuitCallBack`: sound 10, then the title.
+    pub fn saved(&mut self) {
+        self.opening = None;
+        self.sounds.push(10);
+        self.state.menu_mode = mode::MAIN;
     }
 }
 

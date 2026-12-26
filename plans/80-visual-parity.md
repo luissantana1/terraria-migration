@@ -127,3 +127,11 @@ wings (11, 40, 44, 47, 51), mount 54, the animated held items, stealth and the g
 - **Sounds that go on** (fuses, motors, sizzling): the game cannot know whether one still plays and asks again every tick; the client keeps one going per place and ends it when the asking stops (`audio.rs`, `Kept`). The original fades or bends some of them (`ActiveSound.Volume`, `Pitch`); that is left.
 - **Found while checking it:** the sound of a struck or broken tile was cut by the translator (`Main.dedServ` counted as true in `WorldGen.KillTile`; now an exception in `Translate.cs`, three lines of `state/world_gen.rs`); a window's sound could play twice (the client's at the click and the game's answer: `ClientAudio::own`); the hair styles of a new character were empty (`creation_hairstyles`, as `RebuildList`); the hints of the creation screen showed their keys, in black; Escape on the full map or in the chat also opened the inventory.
 - Checked with scripted runs on a copy of the user's save: the pages by picture, music 18 by day, and the sounds in the log (`TRS_DEBUG_LOG=1` names each). Not listened to.
+
+## Opening and closing a world (2026-12-26, reported by the user)
+
+- **The character's box was empty at first:** his figure was asked for when the list opened, and the first draw built the list anew without it. The figures the next pages begin with are now made ready while another page is up (`Figures::ahead`).
+- **Closing** (`WorldGen.SaveAndQuit`): the page "Saving world data" stands until the world is written, then sound 10 and the title (`MenuClient::saving`, `saved`). The game is saved on the thread that ends the host; a window closed meanwhile waits for it. The rows of a page opened from outside the chain had scale 0 (`menuItemScale` starts at 0.8).
+- **Tips:** the pages that wait show `Main.gameTips` (`new_world::Tips`; the text was ported, not wired).
+- **Black ground on entering:** the original loads a sheet the moment it needs it, the client on a thread. The loading page now stands until the sheets of the first view (tiles, background, NPCs, the map's frame) are there, at most 3 s (`Arriving`, `WorldView::sheets_ready`). It costs one more tick before the world is shown.
+- Left: the percentage beside "Loading world data" and "Saving world data" (the host would have to tell it).

@@ -608,6 +608,16 @@ impl WorldView {
         self.liquid_alpha
     }
 
+    /// Before the world is shown: asks for the sheets of this view (drawn into `scratch`), and whether all of them are there. The original
+    /// loads a sheet the moment it needs it; here the ground would stay black until its sheets have come.
+    pub fn sheets_ready(&mut self, view: (u32, u32), content: &mut Content, renderer: &dyn Renderer, scratch: &mut Vec<Sprite>) -> bool {
+        scratch.clear();
+        self.update_light(view, None);
+        self.draw(view, content, renderer, scratch);
+        scratch.clear();
+        self.waiting == 0
+    }
+
     /// Loads the sheets of the items on furniture.
     pub fn prepare_items(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
         for c in self.env.contents.values() {

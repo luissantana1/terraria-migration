@@ -358,6 +358,8 @@ impl CharSelectScreen {
 
     /// Hands every character's box its body: `figure_of` gives the quads and whether he has a pet.
     pub fn set_figures(&mut self, figure_of: &mut dyn FnMut(&BodyDraw) -> Option<(Vec<trs_render::Sprite>, bool)>) {
+        // The draw would build the list anew, without them.
+        self.refresh_favorites();
         let mut nodes = Vec::new();
         self.ui.tree.walk(self.root, &mut nodes);
         for id in nodes {
@@ -760,6 +762,20 @@ mod tests {
         handle(&mut s, ev(MouseKind::MouseOut, a, play));
         assert_eq!(item_data(&s.ui.tree, a).unwrap().panel.background_color, color_mul(item::ITEM_BASE, 0.7));
         assert!(matches!(&s.ui.tree.get(preview).widget, Widget::CharacterPreview(p) if !p.animated));
+    }
+
+    /// The first draw after the opening must not build the list anew: the boxes would be empty for a frame.
+    #[test]
+    fn the_first_draw_keeps_the_figures() {
+        let mut s = screen(fixture());
+        s.open(&frame());
+        s.set_figures(&mut |_| Some((vec![trs_render::Sprite::solid(0.0, 0.0, 1.0, 1.0, [1.0; 4])], false)));
+        let mut batch = crate::character_list_item::test_support::open_batch();
+        s.draw(&DrawInput::default(), &mut batch).expect("draw");
+        let mut nodes = Vec::new();
+        s.ui.tree.walk(s.root, &mut nodes);
+        let figures: Vec<usize> = nodes.iter().filter_map(|&n| if let Widget::CharacterPreview(p) = &s.ui.tree.get(n).widget { Some(p.figure.len()) } else { None }).collect();
+        assert!(!figures.is_empty() && figures.iter().all(|&n| n == 1), "{figures:?}");
     }
 
     #[test]

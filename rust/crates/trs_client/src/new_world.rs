@@ -90,6 +90,41 @@ pub enum Made {
     Failed(String),
 }
 
+/// `Main.gameTips`: the tips at the bottom of a page that waits.
+pub struct Tips {
+    provider: GameTipsProvider,
+    display: GameTipsDisplay,
+}
+
+impl Tips {
+    pub fn new(loc: Option<&Localization>) -> Tips {
+        let tips = |prefix: &str| -> Vec<LocalizedTip> {
+            let all = loc.map_or(&[][..], |l| l.manager.entries()).iter().filter(|t| t.key().starts_with(prefix));
+            all.map(|t| LocalizedTip { key: t.key().into(), text: t.unformatted().into(), conditions_met: t.conditions_met_with(&|_: &str| None::<trs_lang::Arg>) }).collect()
+        };
+        Tips { provider: GameTipsProvider::new(tips("LoadingTips_Default."), tips("LoadingTips_GamePad."), tips("LoadingTips_Keyboard.")), display: GameTipsDisplay::new() }
+    }
+
+    pub fn clear(&mut self) {
+        self.display.clear_tips();
+    }
+
+    pub fn update(&mut self, seconds: f64, loc: Option<&Localization>, rng: &mut dyn MenuRandom) {
+        let provider = &mut self.provider;
+        self.display.update(seconds, &mut || provider.roll_available_tip(false, &mut |n| rng.next_max(n)), &|k| loc.and_then(|l| l.manager.get_text_value(k).ok()));
+    }
+
+    pub fn draw(&self, screen: [i32; 2], f: &TextFonts, hot_pink: bool, world: TipWorldMode, rng: &mut dyn MenuRandom, batch: &mut UiBatch) -> Result<(), UiError> {
+        let at = TipDrawInput { screen_width: screen[0], screen_height: screen[1], hot_pink, world };
+        let wrap = |t: &str, w: f32| {
+            let units: Vec<u16> = t.encode_utf16().collect();
+            String::from_utf16_lossy(&trs_ui::fonts::create_wrapped_text(f.font(FontId::MouseText), &units, w, 0.0, f.break_most))
+        };
+        let records = self.display.draw_records(&at, &wrap, &|t| measure_mouse_text(f, t), &mut || drunk_text(rng));
+        draw_tips(batch, f, &records)
+    }
+}
+
 /// A world in the making and its screen (`UIWorldLoad`).
 pub struct Making {
     watch: Arc<Watch>,
@@ -98,8 +133,7 @@ pub struct Making {
     flags: WorldGenFlags,
     messages: std::collections::HashMap<String, String>,
     vampirism: Option<String>,
-    provider: GameTipsProvider,
-    tips: GameTipsDisplay,
+    tips: Tips,
     seconds: f64,
 }
 
@@ -118,10 +152,6 @@ fn make(new: NewWorld, folder: PathBuf, watch: Arc<Watch>) -> Made {
 impl Making {
     pub fn start(new: NewWorld, folder: PathBuf, options: &SeedOptions, screen: [i32; 2], assets: &Assets, loc: Option<&Localization>, input: &FrameInput) -> Making {
         let text = |k: &str| loc.and_then(|l| l.manager.get_text_value(k).ok()).unwrap_or_default();
-        let tips = |prefix: &str| -> Vec<LocalizedTip> {
-            let all = loc.map_or(&[][..], |l| l.manager.entries()).iter().filter(|t| t.key().starts_with(prefix));
-            all.map(|t| LocalizedTip { key: t.key().into(), text: t.unformatted().into(), conditions_met: t.conditions_met_with(&|_: &str| None::<trs_lang::Arg>) }).collect()
-        };
         let mut s = WorldLoadScreen::new([screen[0] as f32, screen[1] as f32], 1.0, assets, WorldLoadTexts { canceling: text("UI.Canceling"), generating_bees: text("UI.WorldGenEasterEgg_GeneratingBees") });
         s.open(input);
         let zenith = options.is_on("_Everything");
@@ -142,8 +172,7 @@ impl Making {
         let watch = Arc::new(Watch::default());
         let w = watch.clone();
         let thread = std::thread::Builder::new().name("new world".into()).spawn(move || make(new, folder, w)).ok();
-        let provider = GameTipsProvider::new(tips("LoadingTips_Default."), tips("LoadingTips_GamePad."), tips("LoadingTips_Keyboard."));
-        Making { watch, thread, screen: s, flags, messages, vampirism, provider, tips: GameTipsDisplay::new(), seconds: 0.0 }
+        Making { watch, thread, screen: s, flags, messages, vampirism, tips: Tips::new(loc), seconds: 0.0 }
     }
 
     fn frame(&mut self, screen: [i32; 2], escape: bool, loc: Option<&Localization>) -> WorldLoadFrame {
@@ -174,8 +203,7 @@ impl Making {
         }
         sounds.extend(self.screen.ui.tree.sounds.drain(..).map(i32::from));
         self.seconds += input.elapsed_ms / 1000.0;
-        let provider = &mut self.provider;
-        self.tips.update(self.seconds, &mut || provider.roll_available_tip(false, &mut |n| rng.next_max(n)), &|k| loc.and_then(|l| l.manager.get_text_value(k).ok()));
+        self.tips.update(self.seconds, loc, rng);
         if self.thread.as_ref().is_some_and(|t| !t.is_finished()) {
             return None;
         }
@@ -191,13 +219,7 @@ impl Making {
         let (true, Some(f)) = (drawn.draw_tips, fonts) else { return Ok(()) };
         let flags = self.flags;
         let world = TipWorldMode::from_flags(self.vampirism.is_some(), flags.get_good_world_gen, flags.drunk_world_gen_text, self.vampirism.as_deref().unwrap_or(""));
-        let at = TipDrawInput { screen_width: screen[0], screen_height: screen[1], hot_pink: flags.tenth_anniversary_world_gen && !flags.zenith_world, world };
-        let wrap = |t: &str, w: f32| {
-            let units: Vec<u16> = t.encode_utf16().collect();
-            String::from_utf16_lossy(&trs_ui::fonts::create_wrapped_text(f.font(FontId::MouseText), &units, w, 0.0, f.break_most))
-        };
-        let records = self.tips.draw_records(&at, &wrap, &|t| measure_mouse_text(f, t), &mut || drunk_text(rng));
-        draw_tips(batch, f, &records)
+        self.tips.draw(screen, f, flags.tenth_anniversary_world_gen && !flags.zenith_world, world, rng, batch)
     }
 }
 

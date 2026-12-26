@@ -48,6 +48,7 @@
 // Windows: no console window beside the game.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use trs_client::online::{JoinEnd, LocalServer, NetOrder, Online};
 use std::time::{Duration, Instant};
@@ -90,7 +91,7 @@ fn env_flag(name: &str, default: bool) -> bool {
 }
 
 /// The live world of a linked host and its view (one priming tick sizes it).
-fn open_live_view(s: &mut SimLink<trs_client::host_link::HostLink>) -> Result<(WorldView, trs_client::tile_feed::TileFeed), Box<dyn std::error::Error>> {
+fn open_live_view(s: &mut SimLink<trs_client::host_link::HostLink>, view: Option<(u32, u32)>) -> Result<(WorldView, trs_client::tile_feed::TileFeed), Box<dyn std::error::Error>> {
     let (w, mut feed) = trs_client::tile_feed::open_live_world(s)?;
     eprintln!("[client] live world {}x{} from the host link (tile feed)", w.width, w.height);
     let mut v = WorldView::new(w, 1);
@@ -108,15 +109,56 @@ fn open_live_view(s: &mut SimLink<trs_client::host_link::HostLink>) -> Result<(W
     // Plan 72, 10a.11 follow-up 7d: after the priming full request, the view's chunks come as delta requests (the host answers only
     // the chunks that changed since it last sent them). `TRS_TILE_DELTA=0` keeps the full request every frame (the comparison switch).
     s.set_tile_delta(env("TRS_TILE_DELTA").as_deref() != Some("0"));
+    let Some(view) = view else { return Ok((v, feed)) };
+    // The place where the player stands, so that its sheets can be loaded before it is shown.
+    if let Some((_, row)) = s.snapshot().and_then(|snap| trs_client::hud_inputs::local_player(&snap.players, &snap.entities)) {
+        v.camera = trs_client::world_view::follow_camera([row.x + 10.0, row.y + 21.0], view, v.zoom, (v.world.width as f32 * 16.0, v.world.height as f32 * 16.0));
+    }
+    feed.begin_frame();
+    let rect = feed.request_rect(v.area(view));
+    s.tick_with(Some(rect))?;
+    for block in s.events().iter().filter_map(|e| e.tiles.as_ref()) {
+        feed.apply(&mut v.world, block)?;
+    }
+    v.frame_regions(&feed.take_frame_regions());
+    if let Some(snap) = s.snapshot() {
+        let w = &snap.world;
+        v.set_sky_from_snapshot(w.time, w.day_time != 0, w.moon_phase, w.cloud_alpha, false, false);
+    }
     Ok((v, feed))
 }
 
+/// A world that is open but not shown yet: the menu's page stays until the sheets of its first view are there.
+struct Arriving {
+    sim: SimLink<trs_client::host_link::HostLink>,
+    view: WorldView,
+    feed: trs_client::tile_feed::TileFeed,
+    bg: Option<Background>,
+    npcs: Option<Npcs>,
+    path: String,
+    who: Option<String>,
+    since: Instant,
+    /// The frames in a row with every sheet there.
+    calm: u32,
+}
+
+/// The longest wait for those sheets (a sheet that cannot be read never comes).
+const ARRIVING_MOST: Duration = Duration::from_secs(3);
+
 type HostThread = std::thread::JoinHandle<Result<trs_client::host_link::HostLink, String>>;
 
-/// Starts a host with `world` on a thread, after the one that runs (or still starts) has ended and written its files.
-fn open_host(port: u16, world: String, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>, online: Option<Arc<Online>>) -> HostThread {
+/// Starts a host with `world` on a thread, after the one that runs (or still starts) has ended and written its files. With `saved` the game of
+/// the old one is saved first, and `saved` is set when it is written.
+fn open_host(port: u16, world: String, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>, online: Option<Arc<Online>>, saved: Option<Arc<AtomicBool>>) -> HostThread {
     std::thread::spawn(move || {
+        let mut old = old;
+        if let (Some(s), Some(_)) = (&mut old, &saved) {
+            save_game(s);
+        }
         drop(old);
+        if let Some(done) = saved {
+            done.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
         drop(starting.map(|t| t.join()));
         // The own server after its player: it saves the world, and the menu's host reads the list anew.
         if let Some(o) = online {
@@ -314,6 +356,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let link_port = frame::port_from_env(env(trs_client::host_link::ENV_HOST_PORT).as_deref(), Some(host_cmd.as_str()).filter(|c| !c.is_empty()))?.unwrap_or(frame::DEFAULT_HOST_PORT);
     // The host that starts, with the world a Play asked for (none: the host behind the menu).
     let mut opening: Option<(HostThread, Option<String>)> = None;
+    let mut arriving: Option<Arriving> = None;
+    // Save and Quit: set once the game is written.
+    let mut saving: Option<Arc<AtomicBool>> = None;
     // A game is being played (not the title menu), and Save and Quit was pressed.
     let (mut in_world, mut leave_world) = (!env_flag("TRS_MENU", false), false);
     let mut map_save: Option<trs_client::map_save::MapSave> = None;
@@ -347,7 +392,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut tile_feed: Option<trs_client::tile_feed::TileFeed> = None;
     let mut reveal_ready_frames: u32 = 0;
     if let (None, Some(s)) = (&world, sim.as_mut()) {
-        let (v, feed) = open_live_view(s)?;
+        let (v, feed) = open_live_view(s, None)?;
         world = Some(v);
         tile_feed = Some(feed);
     }
@@ -2009,15 +2054,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 if let (Some(mc), Some(f)) = (&map_client, &mut map_save) {
                     f.save(&mc.store);
                 }
-                let mut old = sim.take();
-                if let Some(s) = &mut old {
-                    save_game(s);
-                }
+                let old = sim.take();
+                let done = Arc::new(AtomicBool::new(false));
+                saving = Some(done.clone());
                 if let (Some(v), Some(b)) = (&world, bg.take()) {
                     menu_scene = Some(trs_client::menu_scene::MenuScene::after_world(v, b, menu_seed));
                 }
                 (world, tile_feed, effects, map_client) = (None, None, None, None);
-                opening = Some((open_host(link_port, menu_world.clone(), old, None, online.take()), None));
+                opening = Some((open_host(link_port, menu_world.clone(), old, None, online.take(), Some(done)), None));
+            }
+            if saving.as_ref().is_some_and(|s| s.load(std::sync::atomic::Ordering::SeqCst)) {
+                saving = None;
+                if menu.opening.is_some() {
+                    menu.saved();
+                }
             }
             // Plan 72, 10a.12: the menu's file actions go to the host (favourite, rename, delete). The character comes with the world (below).
             menu.host_actions.retain(|a| !matches!(a, trs_client::profile_actions::ProfileAction::SelectCharacter(_)));
@@ -2061,7 +2111,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let (old, before) = (sim.take(), opening.take().map(|(t, _)| t));
                 (world, tile_feed, effects) = (None, None, None);
                 eprintln!("[client] the host opens {path}");
-                opening = Some((open_host(link_port, path.clone(), old, before, online.take()), Some(path)));
+                opening = Some((open_host(link_port, path.clone(), old, before, online.take(), None), Some(path)));
             }
             if opening.as_ref().is_some_and(|(t, p)| t.is_finished() && p.is_none()) {
                 let (thread, _) = opening.take().expect("just seen");
@@ -2074,6 +2124,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Err(e) => eprintln!("[client] no host behind the menu: {e}"),
                 }
             }
+            let mut arrived = None;
             if opening.as_ref().is_some_and(|(t, _)| t.is_finished()) {
                 let (thread, path) = opening.take().map(|(t, p)| (t, p.unwrap_or_default())).expect("just seen");
                 // Who joins has brought the character along.
@@ -2085,9 +2136,52 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let Some(id) = &character {
                         s.queue_profile(trs_client::profile_actions::ProfileAction::SelectCharacter(id.clone()));
                     }
-                    open_live_view(&mut s).map(|(v, feed)| (s, v, feed)).map_err(|e| e.to_string())
+                    open_live_view(&mut s, Some((dw, dh))).map(|(v, feed)| (s, v, feed)).map_err(|e| e.to_string())
                 });
-                let opened = match &online {
+                match opened {
+                    Ok((sim, view, feed)) => {
+                        let mut bg = Background::from_env();
+                        if let Some(b) = bg.as_mut() {
+                            b.lock_step = true;
+                            b.set_world(&view.world);
+                            if let Some(snap) = sim.snapshot() {
+                                b.feed_snapshot(snap, 0);
+                            }
+                        }
+                        ui_bridge.assets().get(&trs_ui::minimap_frame::frame_asset("Default"));
+                        let mut npcs = Npcs::from_env();
+                        if let (Some(n), Some(snap)) = (&mut npcs, sim.snapshot()) {
+                            n.feed_snapshot(snap);
+                        }
+                        arriving = Some(Arriving { sim, view, feed, bg, npcs, path, who, since: Instant::now(), calm: 0 });
+                    }
+                    Err(e) => arrived = Some((path, who, Err(e))),
+                }
+            }
+            if let Some(a) = &mut arriving {
+                let ready = a.view.sheets_ready((dw, dh), &mut content, &renderer, &mut sprites);
+                if let Some(b) = &mut a.bg {
+                    b.advance(&a.view, (dw, dh), Duration::from_secs_f64(1.0 / 60.0));
+                    b.draw(a.view.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
+                    b.take_misc();
+                    sprites.clear();
+                }
+                if let Some(n) = &mut a.npcs {
+                    n.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
+                    n.prepare_misc(&mut content, &mut renderer);
+                }
+                a.calm = if ready && content.loading_done(&renderer) { a.calm + 1 } else { 0 };
+                let canceled = online.as_ref().is_some_and(|o| o.canceled.load(std::sync::atomic::Ordering::SeqCst));
+                if canceled || a.calm > 4 || a.since.elapsed() > ARRIVING_MOST {
+                    trs_client::debug_eprintln!("[client] the first view was ready after {:?}, {} sheets missing", a.since.elapsed(), a.view.waiting);
+                    arrived = arriving.take().map(|a| {
+                        (bg, npcs) = (a.bg, a.npcs);
+                        (a.path, a.who, Ok((a.sim, a.view, a.feed)))
+                    });
+                }
+            }
+            if let Some((path, who, opened)) = arrived {
+                let opened: Result<_, String> = match &online {
                     Some(o) if o.canceled.load(std::sync::atomic::Ordering::SeqCst) => opened.and_then(|_| Err("canceled".into())),
                     _ => opened,
                 };
@@ -2105,18 +2199,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 match opened {
                     Err(e) => {
                         eprintln!("[client] {path} did not open: {e}");
-                        opening = Some((open_host(link_port, menu_world.clone(), None, None, online.take()), None));
+                        opening = Some((open_host(link_port, menu_world.clone(), None, None, online.take(), None), None));
                     }
                     Ok((s, v, feed)) => {
                         effects = Effects::from_env().map(|mut fx| {
                             fx.load_world(&v.world);
                             fx
                         });
-                        bg = Background::from_env();
-                        if let Some(b) = bg.as_mut() {
-                            b.lock_step = true;
-                            b.set_world(&v.world);
-                        }
                         let mut mc = trs_client::map_client::MapClient::new(v.world.width, v.world.height);
                         mc.net_mode = online.is_some() as i32;
                         // The world of a server has no file here: what it is called came with the news that the join is done.
@@ -2134,7 +2223,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         }
                         (map_client, in_world, autosave_last) = (Some(mc), true, Instant::now());
                         (sim, world, tile_feed) = (Some(s), Some(v), Some(feed));
-                        (npcs, projs, players) = (Npcs::from_env(), Projs::from_env(), PlayerLayer::from_env());
+                        (projs, players) = (Projs::from_env(), PlayerLayer::from_env());
                         entity_lights = trs_client::lights::EntityLights::from_env();
                         scene_driver = trs_client::audio_scene::SceneDriver::new();
                         lightning_state = trs_client::lightning::Lightning::new();
@@ -3578,6 +3667,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if std::mem::take(&mut options_save_quit) && menu_on {
             leave_world = true;
             menu.return_to_title();
+            // The world of a server is not saved here.
+            if online.is_none() {
+                menu.saving();
+            }
         }
         if std::mem::take(&mut options_fullscreen) {
             fullscreen_toggled = true;
@@ -3712,6 +3805,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             let ok = f.save(options.settings(), Some(window));
             let profiles_ok = menu.controls.save_profile_file(ok);
             eprintln!("[client] settings saved at exit: {ok} (controls profile file: {profiles_ok})");
+        }
+    }
+    // Closed while a game is being written: it is written first.
+    if let (Some(done), Some((thread, _))) = (&saving, &opening) {
+        while !done.load(std::sync::atomic::Ordering::SeqCst) && !thread.is_finished() {
+            std::thread::sleep(Duration::from_millis(10));
         }
     }
     // Plan 72, 10a.12: the game is saved on exit, not what runs behind the title menu.
