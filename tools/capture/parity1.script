@@ -1,0 +1,16 @@
+# Visual parity, plan 80: dropped items, then the Moon Lord with his sky (run with an absolute SCRIPT_OVERRIDE through
+# tools/capture-port.sh arena and tools/capture-vanilla.sh arena, side by side: about 15 s)
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 200 200 20 20
+110 drop 200 -20 520 1
+110 drop 120 -20 3507 1
+110 drop -140 -20 8 20
+111 witems
+118 grab vp_d
+120 npc 398 0 -250 0
+140 witems
+220 grab vp_c
+240 end
