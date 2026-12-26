@@ -8,6 +8,8 @@
 //!   the home of the process's user in `/etc/passwd` (so a changed `$HOME` does not hide the real folder);
 //! - `<home>/.cache/ref-sandbox-1` (the sandbox originals);
 //! - any path with the components `.local/share/Terraria` in a row, or a component `ref-sandbox-1`, wherever it is.
+//! - Windows: `Documents\My Games\Terraria` of the user (vanilla's folder there), and any path with `My Games\Terraria` in a row,
+//!   in any case of letters, so also when Documents was moved to another drive or to OneDrive.
 //!
 //! The path is made absolute, `.` and `..` are folded, and symbolic links are resolved through the longest part that exists, so
 //! a link into a forbidden folder is caught too. The host has the same rule in `csharp/common/PortDiag/SaveGuard.cs`.
@@ -49,7 +51,11 @@ impl Roots {
                 homes.push(h);
             }
         }
-        Roots::new(&homes, std::env::var_os("XDG_DATA_HOME").as_deref().map(Path::new))
+        let mut roots = Roots::new(&homes, std::env::var_os("XDG_DATA_HOME").as_deref().map(Path::new));
+        if let Some(h) = std::env::var_os("USERPROFILE").filter(|h| cfg!(windows) && !h.is_empty()) {
+            roots.dirs.push(Path::new(&h).join(r"Documents\My Games\Terraria"));
+        }
+        roots
     }
 }
 
@@ -106,6 +112,9 @@ fn resolved(path: &Path) -> PathBuf {
 fn has_forbidden_components(path: &Path) -> bool {
     let names: Vec<String> = path.components().filter_map(|c| if let Component::Normal(n) = c { Some(n.to_string_lossy().into_owned()) } else { None }).collect();
     if names.iter().any(|n| n == "ref-sandbox-1") {
+        return true;
+    }
+    if names.windows(2).any(|w| w[0].eq_ignore_ascii_case("My Games") && w[1].eq_ignore_ascii_case("Terraria")) {
         return true;
     }
     names.windows(3).any(|w| w[0] == ".local" && w[1] == "share" && w[2] == "Terraria")
@@ -256,6 +265,7 @@ mod tests {
         assert!(check_write_with(&home.join(".local/share/Terraria/config.json"), &r, true).is_ok());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_symbolic_link_into_a_forbidden_folder_is_caught() {
         let home = scratch("link");
@@ -276,6 +286,8 @@ mod tests {
         let r = Roots::default();
         assert!(check_write_with(Path::new("/elsewhere/.local/share/Terraria/config.json"), &r, false).is_err());
         assert!(check_write_with(Path::new("/elsewhere/ref-sandbox-1/Players/a.plr"), &r, false).is_err());
+        assert!(check_write_with(Path::new("/d/OneDrive/Documents/my games/Terraria/Players/a.plr"), &r, false).is_err());
+        assert!(check_write_with(Path::new("/d/Documents/My Games/Terraria port/a.plr"), &r, false).is_ok());
         assert!(check_write_with(Path::new("/elsewhere/ref-sandbox-slots/x/a.plr"), &r, false).is_ok());
     }
 

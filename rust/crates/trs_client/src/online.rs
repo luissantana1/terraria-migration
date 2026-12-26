@@ -4,7 +4,7 @@
 use crate::host_link::SnapshotFrame;
 use crate::hud_inputs::HudScreen;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -391,7 +391,7 @@ impl LocalServer {
         crate::host_link::guard_scratch(world)?;
         let program = std::env::var_os("TRS_SERVER_BIN").map_or_else(|| std::path::Path::new(host).with_file_name("trs_server"), Into::into);
         let port = std::env::var("TRS_SERVER_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(PORT);
-        let child = Command::new(&program)
+        let child = crate::host_link::quiet(&program)
             .args(["-world", world, "-port", &port.to_string(), "-players", "255", "-savedirectory", saves, "-autoshutdown"])
             .env("TRS_JOIN_PASSWORD", password)
             .stdin(Stdio::piped())

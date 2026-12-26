@@ -45,6 +45,8 @@
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
 //! while loading took longer than the spike budget (33.3 ms, plans/66-assets.md).
+// Windows: no console window beside the game.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 use std::sync::Arc;
 use trs_client::online::{JoinEnd, LocalServer, NetOrder, Online};

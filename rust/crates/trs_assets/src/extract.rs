@@ -90,7 +90,8 @@ fn copy_tree(src: &Path, dst: &Path, files: &mut u64, bytes: &mut u64, copied: &
         if meta.is_dir() {
             copy_tree(&from, &to, files, bytes, copied)?;
         } else if meta.is_file() {
-            let n = std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
+            // Not `fs::copy`: on Windows its count comes from a callback, which Wine does not call.
+            let n = std::fs::File::open(&from).and_then(|mut r| std::io::copy(&mut r, &mut std::fs::File::create(&to)?)).map_err(|e| format!("{}: {e}", from.display()))?;
             if n != meta.len() {
                 return Err(format!("{}: copied {n} of {} bytes", from.display(), meta.len()));
             }

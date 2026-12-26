@@ -4,8 +4,10 @@
 //! - `--setup`: asks again and copies again (after an update of Terraria, or for another copy). Characters and worlds stay.
 //! - `--from FOLDER`: prepares from that folder without a window, then starts.
 //!
-//! Everything lies in one folder (`trs_assets::root::data_dir`: `~/.local/share/terraria-rs`, or `$TRS_DATA`): `Content`, `lang`, `menu.wld`,
+//! Everything lies in one folder (`trs_assets::root::data_dir`: `~/.local/share/terraria-rs`, on Windows `%APPDATA%\terraria-rs`, or `$TRS_DATA`): `Content`, `lang`, `menu.wld`,
 //! `Saves` (characters, worlds, settings) and `last-run.log`. Vanilla's own saves are not touched.
+// Windows: no console window beside the game.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod prepare;
 mod screen;
@@ -40,8 +42,8 @@ fn run() -> Result<(), String> {
     let data = trs_assets::root::data_dir().ok_or("There is no home folder to keep the game's data in (HOME is not set).")?;
     let data = std::path::absolute(&data).map_err(|e| format!("{}: {e}", data.display()))?;
     let programs = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).ok_or("The game does not find its own folder.")?;
-    // In the package; a build from the source tree takes the tables that `tools/gen-lang-data.sh` made.
-    let ids = [programs.join("../share/terraria-rs"), data.join("lang/en-US")].into_iter().find(|p| p.join("netids.tsv").is_file());
+    // In the AppImage, in the Windows folder; a build from the source tree takes the tables that `tools/gen-lang-data.sh` made.
+    let ids = [programs.join("../share/terraria-rs"), programs.join("data"), data.join("lang/en-US")].into_iter().find(|p| p.join("netids.tsv").is_file());
     let ids = || ids.clone().ok_or("The package is not complete: netids.tsv is missing.");
     if let Some(folder) = from {
         let mut last = String::new();

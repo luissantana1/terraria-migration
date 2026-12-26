@@ -52,10 +52,15 @@ pub fn get_file_name(p: &Str, ending: bool) -> Str {
 
 /// `File.GetCreationTime`: as Mono does it, the older of the last write and the last change of the file's data. A missing file: the year 1601.
 pub fn get_creation_time(p: &Str) -> DateTime {
-    use std::os::unix::fs::MetadataExt;
     let Ok(m) = std::fs::metadata(path(p)) else { return DateTime::missing_file() };
-    let at = |s: i64, n: i64| std::time::UNIX_EPOCH + std::time::Duration::new(s.max(0) as u64, n as u32);
-    DateTime::of_file(at(m.mtime(), m.mtime_nsec()).min(at(m.ctime(), m.ctime_nsec()))).local()
+    #[cfg(not(unix))]
+    return m.created().or(m.modified()).map_or(DateTime::missing_file(), DateTime::of_file).local();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let at = |s: i64, n: i64| std::time::UNIX_EPOCH + std::time::Duration::new(s.max(0) as u64, n as u32);
+        DateTime::of_file(at(m.mtime(), m.mtime_nsec()).min(at(m.ctime(), m.ctime_nsec()))).local()
+    }
 }
 
 pub fn get_last_write_time_utc(p: &Str) -> DateTime {
@@ -429,7 +434,7 @@ pub fn load_player(g: &Game, file: &Str) -> Ref<file_data::Object> {
     bare.name.set(if named && name.0.as_deref().unwrap_or("").encode_utf16().count() <= 20 {
         name
     } else {
-        Str::new(path(file).to_str().unwrap_or("").rsplit('/').next().unwrap_or("").split('.').next().unwrap_or(""))
+        Str::new(path(file).to_str().unwrap_or("").rsplit(['/', '\\']).next().unwrap_or("").split('.').next().unwrap_or(""))
     });
     set_player(&data, &bare);
     data

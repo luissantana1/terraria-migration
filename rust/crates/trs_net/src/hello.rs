@@ -150,6 +150,17 @@ fn refuse(s: &mut TcpStream, mut w: Vec<u8>, kind: u8, word: &str, why: Refusal)
 /// Numbers nobody can know before: the system's, or what the standard library seeds its tables with.
 fn random() -> [u8; 32] {
     let mut b = [0; 32];
+    #[cfg(windows)]
+    {
+        #[link(name = "bcrypt")]
+        extern "system" {
+            fn BCryptGenRandom(algorithm: *mut std::ffi::c_void, buffer: *mut u8, length: u32, flags: u32) -> i32;
+        }
+        // SAFETY: the buffer is `b`; flag 2 asks for the system's own generator.
+        if unsafe { BCryptGenRandom(std::ptr::null_mut(), b.as_mut_ptr(), b.len() as u32, 2) } == 0 {
+            return b;
+        }
+    }
     if std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).is_err() {
         use std::hash::{BuildHasher, Hasher};
         b.chunks_exact_mut(8).for_each(|c| c.copy_from_slice(&std::collections::hash_map::RandomState::new().build_hasher().finish().to_le_bytes()));

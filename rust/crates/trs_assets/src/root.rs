@@ -164,10 +164,33 @@ fn env_candidate() -> Vec<PathBuf> {
     }
 }
 
+/// Where Steam says it is installed (`HKEY_CURRENT_USER\Software\Valve\Steam`, `SteamPath`).
+#[cfg(windows)]
+fn steam_folder() -> Option<PathBuf> {
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn RegGetValueW(key: isize, path: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u16, bytes: *mut u32) -> i32;
+    }
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (path, name) = (wide(r"Software\Valve\Steam"), wide("SteamPath"));
+    let mut text = [0u16; 1024];
+    let mut bytes = std::mem::size_of_val(&text) as u32;
+    // SAFETY: the names end with a zero, `bytes` is the size of `text`. -0x7FFFFFFF: HKEY_CURRENT_USER; 2: only a text.
+    let end = unsafe { RegGetValueW(-0x7FFF_FFFF, path.as_ptr(), name.as_ptr(), 2, std::ptr::null_mut(), text.as_mut_ptr(), &mut bytes) };
+    let text = String::from_utf16_lossy(&text[..text.iter().position(|c| *c == 0).unwrap_or(0)]);
+    // `components` turns Steam's `c:/program files` into the usual spelling.
+    (end == 0 && !text.is_empty()).then(|| Path::new(&text).components().collect())
+}
+#[cfg(not(windows))]
+fn steam_folder() -> Option<PathBuf> {
+    None
+}
+
 fn install_candidates() -> Vec<PathBuf> {
     let mut v = Vec::new();
     let home = std::env::var("HOME").map(PathBuf::from).unwrap_or_default();
     if cfg!(target_os = "windows") {
+        v.extend(steam_folder().map(|s| s.join(r"steamapps\common\Terraria")));
         v.push(PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps\common\Terraria"));
     } else if cfg!(target_os = "macos") {
         v.push(home.join("Library/Application Support/Steam/steamapps/common/Terraria/Terraria.app/Contents/Resources"));

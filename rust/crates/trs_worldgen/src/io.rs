@@ -320,6 +320,21 @@ const EPOCH: i64 = 621355968000000000;
 const SECOND: i64 = 10_000_000;
 
 /// How far the clocks here are ahead of UTC at a time given in ticks of UTC.
+#[cfg(windows)]
+fn offset(utc: i64) -> i64 {
+    /// `struct tm` of the Windows C library.
+    type Tm = [i32; 9];
+    extern "C" {
+        fn _localtime64_s(out: *mut Tm, t: *const i64) -> i32;
+        fn _mkgmtime64(tm: *mut Tm) -> i64;
+    }
+    let (mut tm, t) = (Tm::default(), (utc - EPOCH).div_euclid(SECOND));
+    // SAFETY: both pointers are to live values of the types the C library expects. The local time, read as if it were UTC.
+    if unsafe { _localtime64_s(&mut tm, &t) } != 0 { 0 } else { (unsafe { _mkgmtime64(&mut tm) } - t) * SECOND }
+}
+
+/// How far the clocks here are ahead of UTC at a time given in ticks of UTC.
+#[cfg(not(windows))]
 fn offset(utc: i64) -> i64 {
     /// `struct tm` of glibc.
     #[repr(C)]

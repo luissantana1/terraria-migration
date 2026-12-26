@@ -30,7 +30,7 @@ impl Localization {
 /// The folder of the English tables: `lang/en-US` under the port's data folder (`trs_assets::root::data_dir`'s rule).
 pub fn english_folder() -> std::path::PathBuf {
     let var = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
-    let data = var("TRS_DATA").unwrap_or_else(|| var("XDG_DATA_HOME").unwrap_or_else(|| var("HOME").unwrap_or_default().join(".local/share")).join("terraria-rs"));
+    let data = var("TRS_DATA").unwrap_or_else(|| var(if cfg!(windows) { "APPDATA" } else { "XDG_DATA_HOME" }).unwrap_or_else(|| var("HOME").unwrap_or_default().join(".local/share")).join("terraria-rs"));
     data.join("lang/en-US")
 }
 

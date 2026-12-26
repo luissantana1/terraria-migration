@@ -1712,6 +1712,15 @@ pub fn cmd_words(cmd: &str) -> Vec<&str> {
     words
 }
 
+/// A command that opens no console window on Windows.
+pub(crate) fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut c = Command::new(program);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000); // CREATE_NO_WINDOW
+    c
+}
+
 /// The value after `flag` in a host command.
 pub fn cmd_value<'a>(cmd: &'a str, flag: &str) -> Option<&'a str> {
     cmd_words(cmd).into_iter().skip_while(|w| *w != flag).nth(1)
@@ -1815,7 +1824,7 @@ impl HostLink {
 
     fn spawn_args(mut parts: impl Iterator<Item = String>, port: u16, password: &str) -> Result<Self, String> {
         let program = parts.next().ok_or_else(|| format!("{ENV_HOST_CMD} is empty"))?;
-        let mut child = Command::new(&program)
+        let mut child = quiet(&program)
             .args(parts)
             .env(ENV_HOST_PORT, port.to_string())
             .env("SIM_INTERFACE", "1")
