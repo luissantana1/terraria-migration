@@ -1,5 +1,5 @@
 //! Makes a new world from the player's choices, the way the game does it: start, all passes, the world file (`WorldGen.GenerateWorld`, then
-//! `WorldFile.SaveNewWorld`). The client calls [`create`]; the C# host runs the program `trs_worldgen` (bin/trs_worldgen.rs).
+//! `WorldFile.SaveNewWorld`). The client calls [`create`].
 
 use crate::generated::statics::Gen;
 use crate::given::enable_secret_seed;

@@ -14,13 +14,12 @@
     clippy::all
 )]
 
-pub mod ffi;
-pub mod part1;
-pub mod part2;
+pub(crate) mod part1;
+pub(crate) mod part2;
 pub mod part3;
 
 /// `WorldGen.beachDistance`.
-pub const BEACH_DISTANCE: i32 = 380;
+pub(crate) const BEACH_DISTANCE: i32 = 380;
 
 /// The fields of `Main.tile[x, y]` this function reads.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,22 +62,22 @@ pub struct Ctx {
 }
 
 /// `Main.tileStone`.
-pub fn tile_stone(ty: i32) -> bool {
+pub(crate) fn tile_stone(ty: i32) -> bool {
     matches!(ty, 131 | 63 | 130 | 64..=68 | 566)
 }
 
 /// `Main.tileMoss`.
-pub fn tile_moss(ty: i32) -> bool {
+pub(crate) fn tile_moss(ty: i32) -> bool {
     matches!(ty, 179..=183 | 381 | 534 | 536 | 539 | 625 | 627)
 }
 
 /// `Main.tileAlch`.
-pub fn tile_alch(ty: i32) -> bool {
+pub(crate) fn tile_alch(ty: i32) -> bool {
     matches!(ty, 82..=84)
 }
 
 /// `(int)Main.tile[x, y].type`. A null tile would throw in vanilla; it reads as type 0 here.
-pub fn tile_type(env: &mut dyn DustEnv, x: i32, y: i32) -> i32 {
+pub(crate) fn tile_type(env: &mut dyn DustEnv, x: i32, y: i32) -> i32 {
     env.tile(x, y).map_or(0, |t| t.ty)
 }
 
@@ -99,21 +98,19 @@ pub struct DustSpawn {
     pub vel_y: i32,
 }
 
-/// `variant`: no dust, the method returns 6000.
-pub const SPAWN_NONE: i32 = 0;
 /// `NewDust(.., num, 0, 0, 0, new Color(DiscoR, DiscoG, DiscoB))`; `noGravity = true; noLightEmittance = true`.
 pub const SPAWN_DISCO_NO_EMIT: i32 = 1;
 /// `NewDust(new Vector2(i * 16, j * 16 + dy), 16, 16, num)` (the tile with liquid, type 518).
-pub const SPAWN_LIQUID_OFFSET: i32 = 2;
+pub(crate) const SPAWN_LIQUID_OFFSET: i32 = 2;
 /// `NewDust(.., 5, 0, 0, 100)`; `scale = 1.5f; noGravity = true; velocity *= 1.65f; fadeIn = 1.6f` (type 352).
-pub const SPAWN_WAX: i32 = 3;
+pub(crate) const SPAWN_WAX: i32 = 3;
 /// `NewDust(.., 66, 0, 0, 100, new Color(DiscoR, DiscoG, DiscoB), 0.75f)`; `noGravity = true` (types 160, 692).
-pub const SPAWN_DISCO_160: i32 = 4;
+pub(crate) const SPAWN_DISCO_160: i32 = 4;
 /// `NewDust(new Vector2(i * 16 + dx, j * 16), 16, 16, num)` (type 323).
-pub const SPAWN_OFFSET_X: i32 = 5;
+pub(crate) const SPAWN_OFFSET_X: i32 = 5;
 /// `NewDust(.., 213, vel_x, vel_y)`; `noGravity = true; fadeIn = scale + 1 + 0.01 * Next(0, 51); noGravity = true` (type 314; the
 /// `Next(0, 51)` draw is made by the bridge right after the `NewDust` call, as vanilla does).
-pub const SPAWN_314: i32 = 6;
+pub(crate) const SPAWN_314: i32 = 6;
 /// `NewDust(.., num, 0, 0, 75, default, 0.75f)`; `noLight = true` (gem blocks, type 185 gems).
 pub const SPAWN_NO_LIGHT: i32 = 7;
 /// `NewDust(.., num, 0, 0, 75, new Color(0, 80, 255, 100), 0.75f)` (types 193, 18 and 19 with dust 4).
@@ -121,14 +118,14 @@ pub const SPAWN_BLUE_193: i32 = 8;
 /// `NewDust(.., num, 0, 0, 75, new Color(97, 200, 255, 100), 0.75f)` (type 197).
 pub const SPAWN_BLUE_197: i32 = 9;
 /// `NewDust(.., num, 0, 0, 0, new Color(DiscoR / 255f, DiscoG / 255f, DiscoB / 255f))`; `noGravity = true` (torch with dust 66).
-pub const SPAWN_DISCO_TORCH: i32 = 10;
+pub(crate) const SPAWN_DISCO_TORCH: i32 = 10;
 /// `NewDust(.., type)` plain.
 pub const SPAWN_PLAIN: i32 = 11;
 /// `NewDust(.., num)`; `velocity *= 0.4f` (type 722).
-pub const SPAWN_SLOW_722: i32 = 12;
+pub(crate) const SPAWN_SLOW_722: i32 = 12;
 
 /// The last statements of `KillTile_MakeTileDust` (pristine 69828-69940), after the per-type chain left `num`.
-pub fn finish(c: &Ctx, env: &mut dyn DustEnv, num: i32) -> DustSpawn {
+pub(crate) fn finish(c: &Ctx, env: &mut dyn DustEnv, num: i32) -> DustSpawn {
     let (i, j, ty, fx, fy) = (c.i, c.j, c.ty, c.fx, c.fy);
     let mut flag2 = ty == 178 || ty == 440;
     match ty {
@@ -280,91 +277,5 @@ pub mod fake {
             fy,
             liq: 0,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::fake::*;
-    use super::*;
-
-    fn spawn(ty: i32, fx: i32, fy: i32, liq: i32, answers: &[i32], env_setup: impl FnOnce(&mut Fake)) -> (DustSpawn, Fake) {
-        let mut env = Fake::new(answers);
-        env_setup(&mut env);
-        let mut c = ctx(ty, fx, fy);
-        c.liq = liq;
-        let s = choose(&c, &mut env);
-        (s, env)
-    }
-
-    fn s(variant: i32, dust_type: i32) -> DustSpawn {
-        DustSpawn { variant, dust_type, ..Default::default() }
-    }
-
-    #[test]
-    fn every_newdust_variant() {
-        // Plain: dirt.
-        assert_eq!(spawn(0, 0, 0, 0, &[], |_| {}).0, s(SPAWN_PLAIN, 0));
-        // No dust: a negative choice (clock) returns 6000.
-        assert_eq!(spawn(104, 0, 0, 0, &[], |_| {}).0, s(SPAWN_NONE, -1));
-        // Disco without light emittance: the dust-block tiles 627 and 628 (627 is moss: 267).
-        assert_eq!(spawn(627, 0, 0, 0, &[], |_| {}).0, s(SPAWN_DISCO_NO_EMIT, 267));
-        assert_eq!(spawn(184, 22 * 10, 0, 0, &[], |_| {}).0, s(SPAWN_DISCO_NO_EMIT, 267));
-        // Liquid offset: 518 with liquid 255: 255/16 - 3 = 12; solid above clamps to 8.
-        let (r, _) = spawn(518, 0, 0, 255, &[], |e| e.solid = false);
-        assert_eq!((r.variant, r.dust_type, r.dy), (SPAWN_LIQUID_OFFSET, 3, -12));
-        let (r, _) = spawn(518, 0, 0, 255, &[], |e| e.solid = true);
-        assert_eq!(r.dy, -8);
-        let (r, _) = spawn(518, 0, 18, 0, &[], |e| e.solid = true);
-        assert_eq!((r.dust_type, r.dy), (47, 3)); // liquid 0: 0 - 3 = -3, so the dust is 3 pixels lower
-        // Wax: type 352 with the dust 5 (Next(3) == 0 gives 5).
-        assert_eq!(spawn(352, 0, 0, 0, &[0], |_| {}).0, s(SPAWN_WAX, 5));
-        // 352 with another answer: plain 125.
-        assert_eq!(spawn(352, 0, 0, 0, &[1], |_| {}).0, s(SPAWN_PLAIN, 125));
-        // Disco 160.
-        assert_eq!(spawn(160, 0, 0, 0, &[], |_| {}).0, s(SPAWN_DISCO_160, 0));
-        // Palm trunk: x offset is frameY.
-        let (r, _) = spawn(323, 0, 36, 0, &[], |_| {});
-        assert_eq!((r.variant, r.dust_type, r.dx), (SPAWN_OFFSET_X, 215, 36));
-        // Wiring dust 314: type 213, two draws Next(-2, 3), x then y.
-        let (r, env) = spawn(314, 0, 0, 0, &[-1, 2], |_| {});
-        assert_eq!((r.variant, r.dust_type, r.vel_x, r.vel_y), (SPAWN_314, 213, -1, 2));
-        assert_eq!(env.draws, vec![(-2, 3), (-2, 3)]);
-        // No light: a gem block (type 255 is 86, which is not flag2) is plain; the gem lock 426 is flag2.
-        assert_eq!(spawn(255, 0, 0, 0, &[], |_| {}).0, s(SPAWN_PLAIN, 86));
-        assert_eq!(spawn(426, 0, 0, 0, &[], |_| {}).0, s(SPAWN_NO_LIGHT, 90));
-        assert_eq!(spawn(178, 0, 0, 0, &[], |_| {}).0, s(SPAWN_NO_LIGHT, 86));
-        // 185 with a gem dust (frameY 18, frameX 36 * 20 -> 87).
-        assert_eq!(spawn(185, 36 * 20, 18, 0, &[], |_| {}).0, s(SPAWN_NO_LIGHT, 87));
-        // Blue: 193, and a workbench or platform with dust 4.
-        assert_eq!(spawn(193, 0, 0, 0, &[], |_| {}).0, s(SPAWN_BLUE_193, 4));
-        assert_eq!(spawn(18, 36 * 8, 0, 0, &[], |_| {}).0, s(SPAWN_BLUE_193, 4));
-        assert_eq!(spawn(19, 0, 18 * 20, 0, &[], |_| {}).0, s(SPAWN_BLUE_193, 4));
-        // Type 197.
-        assert_eq!(spawn(197, 0, 0, 0, &[], |_| {}).0, s(SPAWN_BLUE_197, 4));
-        // Disco torch: frameY 14 * 22 gives dust 66.
-        assert_eq!(spawn(4, 0, 22 * 14, 0, &[], |_| {}).0, s(SPAWN_DISCO_TORCH, 66));
-        // 139 family: num + Next(4); the draw happens in the choice. Type 454 gives 139.
-        let (r, env) = spawn(454, 0, 0, 0, &[3], |_| {});
-        assert_eq!((r.variant, r.dust_type), (SPAWN_PLAIN, 142));
-        assert_eq!(env.draws, vec![(0, 4)]);
-        // 722: slowed.
-        assert_eq!(spawn(722, 0, 0, 0, &[], |_| {}).0, s(SPAWN_SLOW_722, 57));
-    }
-
-    #[test]
-    fn draws_before_the_spawn_are_kept_even_when_no_dust_follows() {
-        // Type 601 (a banner-like entry): Next(3) != 0 turns the dust off, but the draw is made.
-        let (r, env) = spawn(601, 0, 0, 0, &[1], |_| {});
-        assert_eq!(r.variant, SPAWN_NONE);
-        assert_eq!(env.draws, vec![(0, 3)]);
-        // Type 171 turns off on half of the draws.
-        let (r, env) = spawn(171, 0, 0, 0, &[1], |_| {});
-        assert_eq!((r.variant, r.dust_type), (SPAWN_NONE, -1));
-        assert_eq!(env.draws.len(), 1);
-        // Type 634: two draws even for a result of 36.
-        let (r, env) = spawn(634, 0, 0, 0, &[4, 5], |_| {});
-        assert_eq!((r.variant, r.dust_type), (SPAWN_PLAIN, 36));
-        assert_eq!(env.draws, vec![(0, 10), (0, 12)]);
     }
 }

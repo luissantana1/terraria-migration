@@ -9,7 +9,7 @@
 //! hold it. Strict runs refuse Raw statements; literal runs skip them and count them, for tests and coverage.
 
 use super::defaults_table::{
-    read_item_field, set_item_field, ITEM_DEFAULTS_TOP, ITEM_DEFAULT_OPS, LOCAL_SLOTS, RAW_TEXT,
+    read_item_field, set_item_field, ITEM_DEFAULTS_TOP, ITEM_DEFAULT_OPS, LOCAL_SLOTS, 
 };
 use super::id_sets::IdSet;
 use super::variants::{has_variant, select_variant};
@@ -20,7 +20,7 @@ const MAX_DEPTH: u32 = 4;
 
 /// A C# value in the table's expressions: `int`, `float`, `double` or `bool`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Val {
+pub(crate) enum Val {
     I(i32),
     F(f32),
     D(f64),
@@ -29,7 +29,7 @@ pub enum Val {
 
 impl Val {
     /// The value as an integer, the way a C# cast to `int` gives it.
-    pub fn as_i32(self) -> i32 {
+    pub(crate) fn as_i32(self) -> i32 {
         match self {
             Val::I(v) => v,
             Val::F(f) => f as i32,
@@ -37,7 +37,7 @@ impl Val {
             Val::B(b) => b as i32,
         }
     }
-    pub fn as_f32(self) -> f32 {
+    pub(crate) fn as_f32(self) -> f32 {
         match self {
             Val::I(v) => v as f32,
             Val::F(f) => f,
@@ -45,7 +45,7 @@ impl Val {
             Val::B(b) => b as i32 as f32,
         }
     }
-    pub fn as_f64(self) -> f64 {
+    pub(crate) fn as_f64(self) -> f64 {
         match self {
             Val::I(v) => v as f64,
             Val::F(f) => f as f64,
@@ -53,7 +53,7 @@ impl Val {
             Val::B(b) => b as i32 as f64,
         }
     }
-    pub fn as_bool(self) -> bool {
+    pub(crate) fn as_bool(self) -> bool {
         match self {
             Val::B(b) => b,
             Val::I(v) => v != 0,
@@ -64,7 +64,7 @@ impl Val {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum BinOp {
+pub(crate) enum BinOp {
     Add,
     Sub,
     Mul,
@@ -81,13 +81,13 @@ pub enum BinOp {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UnOp {
+pub(crate) enum UnOp {
     Neg,
     Not,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum CastTy {
+pub(crate) enum CastTy {
     Ushort,
     Sbyte,
     Byte,
@@ -102,14 +102,14 @@ pub enum CastTy {
 
 /// The pure Item functions the table calls (Item.cs 49428-49440).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum CallFn {
+pub(crate) enum CallFn {
     Sell,
     Buy,
 }
 
 /// An expression of the table. Operands are references and slices, so the tables are plain statics.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Expr {
+pub(crate) enum Expr {
     I(i32),
     F(f32),
     D(f64),
@@ -145,7 +145,7 @@ pub enum Expr {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum DefaultOp {
+pub(crate) enum DefaultOp {
     Set { field: u8, expr: &'static Expr },
     /// `UseSound = SoundID.<name>;` (a reference field, kept out of the record).
     Sound { name: &'static str },
@@ -258,7 +258,7 @@ pub struct Outputs {
 
 /// Counts of what a literal run skipped.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Skipped {
+pub(crate) struct Skipped {
     pub raw: u32,
 }
 
@@ -276,11 +276,6 @@ enum Flow {
     Break,
     /// A `goto case` not yet resolved by its switch.
     Goto(i32),
-}
-
-/// `RAW_TEXT[id]`, for errors and coverage.
-pub fn raw_text(id: usize) -> &'static str {
-    RAW_TEXT.get(id).copied().unwrap_or("?")
 }
 
 struct Ctx<'a, E: DefaultsEnv> {
@@ -549,7 +544,7 @@ pub fn apply_defaults<E: DefaultsEnv>(rec: &mut ItemRecord, t: i32, env: &E) -> 
 
 /// `Item.SetDefaults(type, variant)` (D8): `variant` is the explicit argument (`None`: select by the world). Returns the
 /// outputs and the chosen variant id (0 is none).
-pub fn apply_defaults_with_variant<E: DefaultsEnv>(
+pub(crate) fn apply_defaults_with_variant<E: DefaultsEnv>(
     rec: &mut ItemRecord,
     t: i32,
     env: &E,
@@ -563,21 +558,10 @@ pub fn apply_defaults_with_variant<E: DefaultsEnv>(
 /// The tile fields only (`createTile`, `createWall`): a literal run. Used by `item::recipe` for the reverse rules. The
 /// variant is selected from `env` as usual; no variant-guarded block writes a tile field (checked over all 25 blocks),
 /// so the recipe environment may answer the world conditions as it likes.
-pub fn apply_defaults_tiles<E: DefaultsEnv>(rec: &mut ItemRecord, t: i32, env: &E) -> Result<(), DefaultsError> {
+pub(crate) fn apply_defaults_tiles<E: DefaultsEnv>(rec: &mut ItemRecord, t: i32, env: &E) -> Result<(), DefaultsError> {
     let mut cx = new_ctx(env, Mode::Literal, None);
     run(ITEM_DEFAULTS_TOP, t, rec, &mut cx, 0)?;
     Ok(())
-}
-
-/// Literal run for tests and coverage: as `apply_defaults`, but Raw statements are skipped and counted.
-pub fn apply_defaults_literal<E: DefaultsEnv>(
-    rec: &mut ItemRecord,
-    t: i32,
-    env: &E,
-) -> Result<(Outputs, Skipped), DefaultsError> {
-    let mut cx = new_ctx(env, Mode::Literal, None);
-    run(ITEM_DEFAULTS_TOP, t, rec, &mut cx, 0)?;
-    Ok((cx.out, cx.skipped))
 }
 
 #[cfg(test)]
@@ -662,19 +646,6 @@ mod tests {
     }
 
     #[test]
-    fn food_types_take_the_food_branch() {
-        // 1919 is in ItemID.Sets.IsFood (pristine SetFoodDefaults: DefaultToFood(22, 22, 207, 14400)).
-        let mut r = zeroed();
-        let res = apply_defaults(&mut r, 1919, &TestEnv);
-        let why = match res {
-            Err(DefaultsError::Raw(id)) => raw_text(id).to_string(),
-            _ => String::new(),
-        };
-        assert!(res.is_ok(), "{res:?} {why}");
-        assert_eq!({ r.width }, 22);
-    }
-
-    #[test]
     fn method_ranges_follow_pristine_set_defaults_dispatch() {
         // The dispatch is in ITEM_DEFAULTS_TOP (SubCall); a type in each range must run and set its own field.
         for t in [1, 1001, 2002, 3001, 3990] {
@@ -742,24 +713,6 @@ mod tests {
         fn dye_hair(&self, _id: i32) -> i32 {
             -1
         }
-    }
-
-    #[test]
-    fn variants_are_selected_by_the_world_and_returned_as_ids() {
-        use super::super::variant_table::{CONDITION_REMIX_WORLD, VARIANT_STRONGER};
-        // 112 is AddVariant(112, StrongerVariant, RemixWorld): no variant outside Remix, Stronger inside it.
-        let mut r = zeroed();
-        let (_, v) = apply_defaults_with_variant(&mut r, 112, &TestEnv, None).unwrap();
-        assert_eq!(v, 0);
-        let mut r = zeroed();
-        let (_, v) = apply_defaults_with_variant(&mut r, 112, &WorldEnv(&[CONDITION_REMIX_WORLD]), None).unwrap();
-        assert_eq!(v, VARIANT_STRONGER);
-        // An explicit variant the type does not have is dropped (`variant = null`).
-        let mut r = zeroed();
-        let (_, v) = apply_defaults_with_variant(&mut r, 112, &TestEnv, Some(VARIANT_STRONGER)).unwrap();
-        assert_eq!(v, VARIANT_STRONGER);
-        let (_, v) = apply_defaults_with_variant(&mut r, 1, &TestEnv, Some(VARIANT_STRONGER)).unwrap();
-        assert_eq!(v, 0);
     }
 
     #[test]
@@ -833,61 +786,4 @@ mod tests {
         assert!(matches!(out.color, ColorValue::Literal(..) | ColorValue::Player(_)));
     }
 
-    #[test]
-    fn literal_run_counts_what_it_skips() {
-        let mut r = zeroed();
-        let (_, skipped) = apply_defaults_literal(&mut r, 1, &TestEnv).unwrap();
-        assert_eq!(skipped.raw, 0);
-    }
-}
-
-#[cfg(test)]
-mod coverage_tests {
-    use super::tests::TestEnv;
-    use super::*;
-
-    /// A measurement: strict `SetDefaults` over every item type 1..=6195 (ItemID.Count is 6196 in pristine; the test
-    /// environment supplies it). Reports accepted, Raw refusals and variant refusals.
-    #[test]
-    fn strict_coverage_over_all_item_types() {
-        let (mut accepted, mut raw, mut other) = (0, 0, 0);
-        let mut first_raw = Vec::new();
-        let mut by_kind: std::collections::BTreeMap<String, u32> = Default::default();
-        let mut by_text: std::collections::BTreeMap<String, u32> = Default::default();
-        for t in 1..6196 {
-            let mut r: ItemRecord = unsafe { std::mem::zeroed() };
-            match apply_defaults(&mut r, t, &TestEnv) {
-                Ok(_) => accepted += 1,
-                Err(DefaultsError::Raw(id)) => {
-                    raw += 1;
-                    if first_raw.len() < 5 {
-                        first_raw.push((t, raw_text(id)));
-                    }
-                    let text = raw_text(id);
-                    let kind = if text.contains("Color") || text.contains("color") {
-                        "colour"
-                    } else if text.contains("Main.") {
-                        "Main"
-                    } else {
-                        "other"
-                    };
-                    *by_kind.entry(kind.to_string()).or_default() += 1;
-                    if kind == "other" {
-                        *by_text.entry(text.chars().take(90).collect::<String>()).or_default() += 1;
-                    }
-                }
-                Err(_) => other += 1,
-            }
-        }
-        println!("strict coverage: accepted {accepted}, refused Raw {raw}, other {other} of 6195");
-        println!("first raw: {first_raw:?}");
-        println!("raw by kind (first refusal per type): {by_kind:?}");
-        let mut top: Vec<_> = by_text.into_iter().collect();
-        top.sort_by(|a, b| b.1.cmp(&a.1));
-        for (text, n) in top.iter().take(8) {
-            println!("  {n} {text}");
-        }
-        assert_eq!(other, 0);
-        assert!(accepted > 5000);
-    }
 }

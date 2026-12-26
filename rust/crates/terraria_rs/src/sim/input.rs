@@ -30,15 +30,6 @@ pub const IN_MAP_ALPHA_UP: u32 = 1 << 20;
 pub const IN_MAP_ALPHA_DOWN: u32 = 1 << 21;
 pub const IN_MAP_FULL_SCREEN: u32 = 1 << 22;
 pub const IN_MAP_STYLE: u32 = 1 << 23;
-/// `pulley` (case 13 bit 0 of the second byte); the direction is [`PlayerInput::pulley_dir`].
-pub const IN_PULLEY: u32 = 1 << 24;
-/// `TryTogglingShield(true)` (case 13).
-pub const IN_SHIELD: u32 = 1 << 25;
-/// `controlDownHold` (case 13).
-pub const IN_DOWN_HOLD: u32 = 1 << 26;
-/// `tryKeepingHoveringUp` / `tryKeepingHoveringDown` (case 13).
-pub const IN_HOVER_UP: u32 = 1 << 27;
-pub const IN_HOVER_DOWN: u32 = 1 << 28;
 /// The client's reading of `DontStarveDarknessDamageDealer.IsPlayerSafe` is present (plan 69, 7g6 s6; user decision
 /// 2026-12-11: the darkness is read on the client, as vanilla's multiplayer does, and reaches the sim as input).
 pub const IN_DARK_KNOWN: u32 = 1 << 29;
@@ -87,10 +78,6 @@ pub const REQ_MOUSE_INTERFACE: u32 = 1 << 17;
 /// was free.
 pub const REQ_BLOCK_MOUSE: u32 = 1 << 18;
 
-/// Where the input came from (the host's three sources).
-pub const SOURCE_LOCAL: u8 = 0;
-pub const SOURCE_NETWORK: u8 = 1;
-pub const SOURCE_SCRIPT: u8 = 2;
 
 /// One player's input for one tick.
 #[repr(C, packed)]
@@ -130,7 +117,7 @@ pub const LB_PLAYER_DARK: u8 = 1 << 1;
 pub const LB_CUBE_KNOWN: u8 = 1 << 2;
 pub const LB_CUBE_DARK: u8 = 1 << 3;
 /// `wing_light` is present (`Player.HeroicisWingDust`).
-pub const LB_WING_KNOWN: u8 = 1 << 4;
+pub(crate) const LB_WING_KNOWN: u8 = 1 << 4;
 /// `Player.SmartCursorSettings.SmartAxeAfterPickaxe` (the client's option; plan 70, 8c1 part 6, decision 2026-12-12).
 pub const LB_SMART_AXE_AFTER_PICKAXE: u8 = 1 << 5;
 /// `Main.IsCameraTrackingObject` (the client's camera; plan 70, 8c1 part 6, decision 2026-12-12).
@@ -162,8 +149,9 @@ impl PlayerInput {
         self.light_bits & LB_CAMERA_TRACKING_OBJECT != 0
     }
 
+    #[cfg(test)]
     /// `SmartCursorSettings.SmartBlocksEnabled` of the owning client (`Step_BlocksLines`).
-    pub fn smart_blocks_enabled(&self) -> bool {
+    pub(crate) fn smart_blocks_enabled(&self) -> bool {
         self.light_bits & LB_SMART_BLOCKS != 0
     }
 
@@ -207,22 +195,24 @@ impl PlayerInput {
         ((self.requests & REQ_TOOL_MODE_MASK) >> REQ_TOOL_MODE_SHIFT) as i32
     }
 
-    pub fn has(&self, bit: u32) -> bool {
+    pub(crate) fn has(&self, bit: u32) -> bool {
         let c = self.controls;
         c & bit != 0
     }
 
+    #[cfg(test)]
     /// The client's darkness reading: `Some(safe)` when the input carries one.
-    pub fn dark_safe(&self) -> Option<bool> {
+    pub(crate) fn dark_safe(&self) -> Option<bool> {
         self.has(IN_DARK_KNOWN).then(|| self.has(IN_DARK_SAFE))
     }
 }
 
+#[cfg(test)]
 /// The state-sync part of `MessageBuffer` case 13 (a remote player's authoritative state, not input). The netcode
 /// rewrite (step 13) replaces it.
 #[repr(C, packed)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct PlayerSync {
+pub(crate) struct PlayerSync {
     pub tick: u32,
     pub player: i32,
     pub position_x: f32,
@@ -235,17 +225,20 @@ pub struct PlayerSync {
     pub vortex_stealth_active: u8,
 }
 
+#[cfg(test)]
 /// The inputs of one tick, in the order the host applied them.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct TickInput {
+pub(crate) struct TickInput {
     pub tick: u32,
     pub players: Vec<PlayerInput>,
     pub syncs: Vec<PlayerSync>,
 }
 
+#[cfg(test)]
 impl TickInput {
+    #[cfg(test)]
     /// The last input of `player` this tick, if any.
-    pub fn of(&self, player: i32) -> Option<&PlayerInput> {
+    pub(crate) fn of(&self, player: i32) -> Option<&PlayerInput> {
         self.players.iter().rev().find(|i| { i.player } == player)
     }
 }

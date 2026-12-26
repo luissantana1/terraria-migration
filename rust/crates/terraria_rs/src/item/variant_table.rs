@@ -7,11 +7,6 @@
 
 #![allow(clippy::all)]
 
-pub const VARIANT_STRONGER: u8 = 1;
-pub const VARIANT_WEAKER: u8 = 2;
-pub const VARIANT_REBALANCED: u8 = 3;
-pub const VARIANT_ENABLED: u8 = 4;
-pub const VARIANT_DISABLED_BOSS_SUMMON: u8 = 5;
 pub const CONDITION_REMIX_WORLD: u8 = 1;
 pub const CONDITION_GET_GOOD_WORLD: u8 = 2;
 pub const CONDITION_MECHDUSA_WORLD: u8 = 3;

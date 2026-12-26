@@ -40,7 +40,7 @@ pub struct PrefixMult {
 }
 
 /// Rows for the prefixes whose switch case changes a multiplier, sorted by prefix id (defaults elsewhere).
-pub static PREFIX_MULT_ROWS: &[(i32, PrefixMult)] = &[
+pub(crate) static PREFIX_MULT_ROWS: &[(i32, PrefixMult)] = &[
     (1, PrefixMult { dmg: 1.0f32, kb: 1.0f32, spd: 1.0f32, size: 1.12f32, shtspd: 1.0f32, mcst: 1.0f32, crt: 0, tagdmg: 0, arpen: 0 }),
     (2, PrefixMult { dmg: 1.0f32, kb: 1.0f32, spd: 1.0f32, size: 1.18f32, shtspd: 1.0f32, mcst: 1.0f32, crt: 0, tagdmg: 0, arpen: 0 }),
     (3, PrefixMult { dmg: 1.05f32, kb: 1.0f32, spd: 1.0f32, size: 1.05f32, shtspd: 1.0f32, mcst: 1.0f32, crt: 2, tagdmg: 0, arpen: 0 }),

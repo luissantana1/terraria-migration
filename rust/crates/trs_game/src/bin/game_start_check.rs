@@ -1,4 +1,4 @@
-//! Plan 75, 15b-2: `Game::start()` against the start states the C# host wrote (tools/start-state.sh).
+//! Plan 75, 15b-2: `Game::start()` against the start states the recorder wrote (tools/start-state.sh).
 //!   game_start_check [--all] [--initialize]
 //! First the static fields when every class has started, then with the empty entities. `--initialize`: against the state after vanilla's whole
 //! `Main.Initialize` instead. The meter is the number of static fields that are not the same yet, by class. Exit 0: only the ones on `LATER` differ.

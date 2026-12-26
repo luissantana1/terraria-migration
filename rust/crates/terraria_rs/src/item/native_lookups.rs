@@ -8,19 +8,10 @@
 //! No table here is sized by a content count: the generated ones are sorted sparse sets, the material set is built from
 //! the recipe rows, and the projectile table is indexed by the type the caller asks for.
 
-use std::collections::BTreeSet;
-
 use super::lookup_table::{DYE_ARMOR, DYE_HAIR, LIGHT_PET, VANITY_PET};
-use super::recipe_export::book;
 
 /// `aiStyle` of a projectile that `Main.projHook` marks (`Main.Initialize`, `aiStyle == 7`).
 const HOOK_AI_STYLE: i32 = 7;
-
-/// `ItemID.Sets.IsAMaterial[id]`, or the recipe book's error.
-pub fn is_a_material(id: i32) -> Result<bool, i32> {
-    let materials: &BTreeSet<i32> = &book()?.materials;
-    Ok(materials.contains(&id))
-}
 
 /// `Main.projHook[id]`: false for a type outside the native projectile table.
 pub fn proj_hook(id: i32) -> bool {
@@ -84,12 +75,4 @@ mod tests {
         assert!(!proj_hook(-1));
     }
 
-    #[test]
-    fn wood_and_gel_are_materials_from_the_torch_recipe() {
-        let _ = crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT);
-        // The first recipe (torch) takes Gel (23) and Wood (9): both are materials, nothing else in the row is named here.
-        assert_eq!(is_a_material(9), Ok(true));
-        assert_eq!(is_a_material(23), Ok(true));
-        assert_eq!(is_a_material(0), Ok(false));
-    }
 }

@@ -11,7 +11,7 @@
 use super::*;
 
 /// The statements from `int num = 0;` to the `switch` on the tile type that follows the `tileCache.type == 440` chain; returns `num`.
-pub fn run(c: &Ctx, env: &mut dyn DustEnv) -> i32 {
+pub(crate) fn run(c: &Ctx, env: &mut dyn DustEnv) -> i32 {
     let (i, j, ty, fx, fy) = (c.i, c.j, c.ty, c.fx, c.fy);
     let mut num: i32 = 0;
     if ty == 216 {

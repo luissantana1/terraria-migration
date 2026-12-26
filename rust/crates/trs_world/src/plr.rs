@@ -1,10 +1,10 @@
-//! The native `.plr` reader (plan 72, 10a.12; the writer stays the managed host until step 15, decision Q5). Pristine `Player.LoadPlayer`
+//! The native `.plr` reader (plan 72, 10a.12; the writer stays the host until step 15, decision Q5). Pristine `Player.LoadPlayer`
 //! (Player.cs 58747) and `Player.Deserialize` for the current file version 326: AES-128-CBC with `ENCRYPTION_KEY` as key and IV
 //! ([`crate::aes`]), then `BinaryReader` fields: the version, the `FileMetadata` (magic "relogic" plus the file type, a revision and
 //! the favourite flags) and the player. The reader returns what the character screens, the stand-in check and the save compare need:
 //! the identity, the stats, the colours, the equipment, the inventory and the four banks, the buffs. The fields after the buffs
 //! (spawn points, hide flags, the creative tracker, loadouts and the rest) are not read (`tail_unread`); a later version, or a file
-//! older than 135 or than the current one, is refused with a named error (the managed host still reads those).
+//! older than 135 or than the current one, is refused with a named error (the host still reads those).
 
 use crate::aes::decrypt_cbc;
 
@@ -153,7 +153,7 @@ pub fn read_plr(file: &[u8]) -> Result<Plr, PlrError> {
         return Err(PlrError(format!("player file version {} is not read natively (135 to {FILE_VERSION})", p.version)));
     }
     if p.version != FILE_VERSION {
-        return Err(PlrError(format!("player file version {} is older than {FILE_VERSION}: the managed host reads it", p.version)));
+        return Err(PlrError(format!("player file version {} is older than {FILE_VERSION}: the host reads it", p.version)));
     }
     let magic = r.i64()? as u64;
     if magic & 0x00FF_FFFF_FFFF_FFFF != 0x0063_6967_6F6C_6572 {

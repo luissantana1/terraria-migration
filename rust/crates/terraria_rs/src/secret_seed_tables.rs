@@ -54,14 +54,14 @@ pub const SECRET_SEEDS: [SecretSeedDef; 37] = [
 /// One `AWorldGenerationOption` in `WorldGenerationOptions` order: the class, `ServerConfigName`, `SpecialSeedNames`
 /// (plain text, compared after removing non a-z0-9) and `SpecialSeedValues` (compared with `TranslateSeed`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WorldSeedOptionDef {
+pub(crate) struct WorldSeedOptionDef {
     pub class: &'static str,
     pub server_config: Option<&'static str>,
     pub special_names: &'static [&'static str],
     pub special_values: &'static [i32],
 }
 
-pub const WORLD_SEED_OPTIONS: [WorldSeedOptionDef; 10] = [
+pub(crate) const WORLD_SEED_OPTIONS: [WorldSeedOptionDef; 10] = [
     WorldSeedOptionDef { class: "WorldSeedOption_Normal", server_config: None, special_names: &[], special_values: &[] },
     WorldSeedOptionDef { class: "WorldSeedOption_NotTheBees", server_config: Some("notthebees"), special_names: &["notthebees"], special_values: &[] },
     WorldSeedOptionDef { class: "WorldSeedOption_Drunk", server_config: Some("drunk"), special_names: &[], special_values: &[5162020] },
@@ -76,13 +76,13 @@ pub const WORLD_SEED_OPTIONS: [WorldSeedOptionDef; 10] = [
 
 /// `Secrets`' BCrypt salt is the base64 `fT2JQQzNMJl2NRoMbo9RjA==` (16 bytes) and the cost is 4 (both in `Secrets.cs`).
 /// The Blowfish initial state of `BCrypt.Net.BCrypt.CryptRaw` (`POrig`, `SOrig`, `BfCryptCiphertext`).
-pub const BF_P_ORIG: [u32; 18] = [
+pub(crate) const BF_P_ORIG: [u32; 18] = [
     608135816u32, 2242054355u32, 320440878u32, 57701188u32, 2752067618u32, 698298832u32,
     137296536u32, 3964562569u32, 1160258022u32, 953160567u32, 3193202383u32, 887688300u32,
     3232508343u32, 3380367581u32, 1065670069u32, 3041331479u32, 2450970073u32, 2306472731u32,
 ];
 
-pub const BF_S_ORIG: [u32; 1024] = [
+pub(crate) const BF_S_ORIG: [u32; 1024] = [
     3509652390u32, 2564797868u32, 805139163u32, 3491422135u32, 3101798381u32, 1780907670u32, 3128725573u32, 4046225305u32,
     614570311u32, 3012652279u32, 134345442u32, 2240740374u32, 1667834072u32, 1901547113u32, 2757295779u32, 4103290238u32,
     227898511u32, 1921955416u32, 1904987480u32, 2182433518u32, 2069144605u32, 3260701109u32, 2620446009u32, 720527379u32,
@@ -213,4 +213,4 @@ pub const BF_S_ORIG: [u32; 1024] = [
     2429876329u32, 2791104160u32, 1057563949u32, 3255363231u32, 3075367218u32, 3463963227u32, 1469046755u32, 985887462u32,
 ];
 
-pub const BF_CIPHERTEXT: [u32; 6] = [1332899944u32, 1700884034u32, 1701343084u32, 1684370003u32, 1668446532u32, 1869963892u32];
+pub(crate) const BF_CIPHERTEXT: [u32; 6] = [1332899944u32, 1700884034u32, 1701343084u32, 1684370003u32, 1668446532u32, 1869963892u32];

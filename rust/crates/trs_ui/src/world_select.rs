@@ -5,7 +5,7 @@
 //!
 //! Pattern A: an element tree owned by its [`UserInterface`]. Modelled on `character_select.rs`.
 //!
-//! Caller inputs (decision 128: the managed host reads the `.wld` files and sends the list): [`WorldIn`] per file, the texts
+//! Caller inputs (decision 128: the host reads the `.wld` files and sends the list): [`WorldIn`] per file, the texts
 //! ([`WorldSelectTexts`] and the item's [`crate::world_list_item::WorldItemContext`], which also carries `menuMultiplayer` and
 //! the active player's mode), and the id of the newly generated world (`UIWorldSelect.NewlyGeneratedWorld`, set by world
 //! creation through [`WorldSelectScreen::set_newly_generated`]). The host answers [`WorldSelectOut::LoadWorlds`] with

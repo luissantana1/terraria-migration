@@ -4,7 +4,7 @@
 //! pixels below the tile top, or -1 (end), -2 (bumper), -3 (ramp), -4 (open end).
 
 /// Track frames (`Minecart.TotalFrames`).
-pub const TRACK_FRAMES: usize = 36;
+pub(crate) const TRACK_FRAMES: usize = 36;
 /// `_leftSideConnection` / `_rightSideConnection`: -1 none, 0 top, 1 middle, 2 bottom.
 pub static LEFT_SIDE_CONNECTION: [i32; TRACK_FRAMES] = [-1, 1, -1, 1, 2, 1, 1, 0, 0, 2, 2, -1, 0, -1, -1, 1, 2, -1, 0, -1, -1, 1, -1, 1, -1, 1, 2, -1, 0, -1, 1, 1, 0, 2, 0, 2];
 pub static RIGHT_SIDE_CONNECTION: [i32; TRACK_FRAMES] = [-1, 1, 1, -1, 1, 2, 0, 1, 2, 0, -1, 2, -1, 0, 1, -1, -1, 2, -1, 0, -1, 1, 1, -1, 1, -1, -1, 2, -1, 0, 1, 1, 2, 0, 2, 0];

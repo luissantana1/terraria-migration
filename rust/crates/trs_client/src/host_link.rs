@@ -1,4 +1,4 @@
-//! Plan 72, 10a.0 (decision Q1 option (a)): the local transport between the native client and the headless managed host.
+//! Plan 72, 10a.0 (decision Q1 option (a)): the local transport between the native client and the headless host (trs_host).
 //!
 //! The host is the `server/` build (TerrariaServer.exe under mono), started by the client from `TRS_HOST_CMD` on a scratch
 //! copy. It listens on 127.0.0.1 at `TRS_HOST_PORT` (`csharp/common/PortDiag/HostTransport.cs`). Frames are a u32

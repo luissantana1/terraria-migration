@@ -1,4 +1,4 @@
-//! Plan 75, 15b-1: makes the calls of a scene the C# host played (reference/recorder/StateScene.cs) and compares.
+//! Plan 75, 15b-1: makes the calls of a scene the recorder played (reference/recorder/StateScene.cs) and compares.
 //!   game_calls_check DIR [--all] [--mistake]
 //! `--mistake` takes one wire out of the world first: the check must find it.
 //! After every call the random stream and the tiles around it must be vanilla's, after every group of calls the whole state. A group starts from

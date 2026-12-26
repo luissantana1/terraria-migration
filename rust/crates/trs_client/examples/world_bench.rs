@@ -126,16 +126,11 @@ fn main() {
         let d = v.timings;
         let f = d.frames.max(1) as f64;
         println!(
-            "{name:12} {:.0} sprites | per frame us: light {:.0} | draw {:.0} = liquid_back {:.0} walls {:.0} tiles_non_solid {:.0} tiles_solid {:.0} trees {:.0} liquid_front {:.0} sprites {:.0} | total {:.0}",
+            "{name:12} {:.0} sprites | per frame us: light {:.0} | draw {:.0} = lists {:.0} sprites {:.0} | total {:.0}",
             d.sprite_count as f64 / f,
             light_us as f64 / frames as f64,
-            (d.liquid_back + d.walls + d.tiles_non_solid + d.tiles_solid + d.trees + d.liquid_front + d.sprites) as f64 / f,
-            d.liquid_back as f64 / f,
-            d.walls as f64 / f,
-            d.tiles_non_solid as f64 / f,
-            d.tiles_solid as f64 / f,
-            d.trees as f64 / f,
-            d.liquid_front as f64 / f,
+            (d.lists + d.sprites) as f64 / f,
+            d.lists as f64 / f,
             d.sprites as f64 / f,
             total
         );

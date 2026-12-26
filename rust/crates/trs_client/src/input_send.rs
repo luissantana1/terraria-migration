@@ -83,7 +83,7 @@ impl BlockMouse {
 }
 
 /// The settings are memory-only until 10a.12: vanilla's `Main.SaveSettings()` sites (the options toggles, the controls and the volume
-/// sliders) call this and nothing is written. 10a.12 replaces the body with the managed host's config persistence.
+/// sliders) call this and nothing is written. 10a.12 replaces the body with the host's config persistence.
 pub fn save_settings_hook() {}
 
 #[cfg(test)]

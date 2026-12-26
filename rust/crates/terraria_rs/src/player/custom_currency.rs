@@ -86,18 +86,18 @@ impl CustomCurrency {
     }
 
     /// `_valuePerUnit.TryGetValue(item.type)`.
-    pub fn value_of(&self, item_type: i32) -> Option<i32> {
+    pub(crate) fn value_of(&self, item_type: i32) -> Option<i32> {
         self.value_per_unit.iter().find(|(c, _)| *c == item_type).map(|(_, v)| *v)
     }
 
     /// `CustomCurrencySystem.Accepts(item)`.
-    pub fn accepts(&self, item_type: i32) -> bool {
+    pub(crate) fn accepts(&self, item_type: i32) -> bool {
         self.value_of(item_type).is_some()
     }
 
     /// `CountCurrency(out overFlowing, inv, ignoreSlots)`: the units of the coins in `inv`, skipping `ignore`. Returns the cap
     /// (and `true`) as soon as the running total reaches it. The product is an `int` in vanilla (unchecked), so it wraps.
-    pub fn count_currency(&self, inv: &[CurrencyItem], ignore: &[usize]) -> (i64, bool) {
+    pub(crate) fn count_currency(&self, inv: &[CurrencyItem], ignore: &[usize]) -> (i64, bool) {
         let mut num: i64 = 0;
         for (i, item) in inv.iter().enumerate() {
             if ignore.contains(&i) {
@@ -125,15 +125,10 @@ impl CustomCurrency {
         (num, false)
     }
 
-    /// `GetItemExpectedPrice` (base): the store value is both the selling and the buying price.
-    pub fn expected_price(store_value: i32) -> (i64, i64) {
-        (store_value as i64, store_value as i64)
-    }
-
     /// `TryPurchasing(price, inv, slotCoins, slotsEmpty, banks...)`. `inv` is the five item arrays (inventory, bank, bank2,
     /// bank3, bank4), `slot_coins` the coin slots, `empties[k]` the empty slots of array `k` (index 0 is vanilla's
     /// `slotsEmpty`). On failure the arrays are restored.
-    pub fn try_purchasing(&self, price: i64, inv: &mut [Vec<CurrencyItem>], slot_coins: &mut Vec<Point>, empties: &mut [Vec<Point>; 5]) -> bool {
+    pub(crate) fn try_purchasing(&self, price: i64, inv: &mut [Vec<CurrencyItem>], slot_coins: &mut Vec<Point>, empties: &mut [Vec<Point>; 5]) -> bool {
         match self.kind {
             CurrencyKind::Base => purchase_base(price, inv, slot_coins, empties),
             CurrencyKind::SingleCoin => purchase_single(price, inv, slot_coins, empties),
@@ -147,34 +142,12 @@ pub struct CustomCurrencyRegistry {
 }
 
 impl CustomCurrencyRegistry {
-    /// `Initialize()`: the counter restarts and the defender medals are registered first (`DefenderMedals` = 0).
-    pub fn initialize() -> Self {
-        let mut r = CustomCurrencyRegistry::default();
-        let id = r.register(CustomCurrency::single_coin(DEFENDER_MEDAL_ITEM, DEFENDER_MEDAL_CAP));
-        debug_assert_eq!(id, DEFENDER_MEDALS_ID);
-        r
-    }
-
-    /// `RegisterCurrency(collection)`: the next index.
-    pub fn register(&mut self, currency: CustomCurrency) -> i32 {
-        self.currencies.push(currency);
-        (self.currencies.len() - 1) as i32
-    }
 
     /// `_currencies[index]`; `None` where vanilla would throw (an unknown index, such as -1).
-    pub fn get(&self, index: i32) -> Option<&CustomCurrency> {
+    pub(crate) fn get(&self, index: i32) -> Option<&CustomCurrency> {
         usize::try_from(index).ok().and_then(|i| self.currencies.get(i))
     }
 
-    /// `IsCustomCurrency(item)`: any registered currency accepts the item type.
-    pub fn is_custom_currency(&self, item_type: i32) -> bool {
-        self.currencies.iter().any(|c| c.accepts(item_type))
-    }
-
-    /// `GetPrices(item, out calcForSelling, out calcForBuying)` for the item's `shopSpecialCurrency`.
-    pub fn prices(&self, index: i32, store_value: i32) -> Option<(i64, i64)> {
-        self.get(index).map(|_| CustomCurrency::expected_price(store_value))
-    }
 }
 fn at(inv: &mut [Vec<CurrencyItem>], p: Point) -> &mut CurrencyItem {
     &mut inv[p.x][p.y]
@@ -408,20 +381,6 @@ mod tests {
     }
 
     #[test]
-    fn the_medal_registry_has_the_defender_medals_at_index_zero() {
-        let r = CustomCurrencyRegistry::initialize();
-        let c = r.get(DEFENDER_MEDALS_ID).unwrap();
-        assert_eq!(c.value_per_unit, vec![(3817, 1)]);
-        assert_eq!(c.cap, 999);
-        assert!(r.is_custom_currency(3817));
-        assert!(!r.is_custom_currency(74));
-        assert!(r.get(1).is_none());
-        assert!(r.get(-1).is_none());
-        assert_eq!(r.prices(0, 50), Some((50, 50)));
-        assert_eq!(r.prices(7, 50), None);
-    }
-
-    #[test]
     fn include_is_an_upsert_and_count_skips_the_ignored_slots() {
         let mut c = CustomCurrency::base(1000);
         c.include(71, 1);
@@ -529,19 +488,6 @@ mod tests {
         inv[1][0] = coin(3817, 700);
         assert!(can_afford(&medal, 999, &inv));
         assert!(!can_afford(&medal, 1000, &inv), "the total is capped at 999");
-    }
-
-    #[test]
-    fn can_afford_by_registry_id() {
-        let r = CustomCurrencyRegistry::initialize();
-        let mut inv = arrays(59);
-        inv[2][5] = coin(3817, 4);
-        assert!(can_afford_id(&r, DEFENDER_MEDALS_ID, 4, &inv));
-        assert!(!can_afford_id(&r, DEFENDER_MEDALS_ID, 5, &inv));
-        assert!(!can_afford_id(&r, 1, 0, &inv), "an unknown currency is never affordable");
-        assert!(!can_afford_id(&r, -1, 0, &inv));
-        inv[2][5] = coin(74, 100);
-        assert!(!can_afford_id(&r, DEFENDER_MEDALS_ID, 1, &inv), "platinum is not a medal");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! (`GetPopupRarityColor`, `GetPhaseColor`) are presentation and stay managed.
 
 /// `Item.buyPrice(platinum, gold, silver, copper)`: the sum in copper units. Int arithmetic wraps, as unchecked C# does.
-pub fn buy_price(platinum: i32, gold: i32, silver: i32, copper: i32) -> i32 {
+pub(crate) fn buy_price(platinum: i32, gold: i32, silver: i32, copper: i32) -> i32 {
     copper
         .wrapping_add(silver.wrapping_mul(100))
         .wrapping_add(gold.wrapping_mul(100).wrapping_mul(100))
@@ -11,14 +11,8 @@ pub fn buy_price(platinum: i32, gold: i32, silver: i32, copper: i32) -> i32 {
 }
 
 /// `Item.sellPrice(...)`: the buy price times five.
-pub fn sell_price(platinum: i32, gold: i32, silver: i32, copper: i32) -> i32 {
+pub(crate) fn sell_price(platinum: i32, gold: i32, silver: i32, copper: i32) -> i32 {
     buy_price(platinum, gold, silver, copper).wrapping_mul(5)
-}
-
-/// `Item.GetStoreValue()`: the custom shop price when the item has one (`shopCustomPrice`, a nullable the record does
-/// not hold, so the caller passes it), else `value`.
-pub fn store_value(custom_price: Option<i32>, value: i32) -> i32 {
-    custom_price.unwrap_or(value)
 }
 
 /// `Player.GetItemExpectedPrice` (pristine Player.cs 35707-35745) for `calcForBuying`, no custom currency: `store_value` is
@@ -46,7 +40,7 @@ pub fn shop_buy_price(store_value: i32, buy_once: bool, discount: bool, price_ad
 
 /// The `rare` update that `Item.Prefix` applies from the prefix's value factor `num2` (Item.cs 580-595), then the clamp
 /// to [-1, 11] when `rare` is above -11.
-pub fn prefix_rarity(rare: i32, num2: f32) -> i32 {
+pub(crate) fn prefix_rarity(rare: i32, num2: f32) -> i32 {
     let n2 = num2 as f64;
     let mut r = if n2 >= 1.2 {
         rare + 2
@@ -82,12 +76,6 @@ mod tests {
         // sellPrice(0, 1) = 5 * 10000 = 50000 (the shadow orb value, pristine shadowOrbPrice's sibling).
         assert_eq!(sell_price(0, 1, 0, 0), 50_000);
         assert_eq!(sell_price(0, 0, 5, 0), 2_500);
-    }
-
-    #[test]
-    fn store_value_prefers_the_custom_price() {
-        assert_eq!(store_value(Some(7), 100), 7);
-        assert_eq!(store_value(None, 100), 100);
     }
 
     #[test]

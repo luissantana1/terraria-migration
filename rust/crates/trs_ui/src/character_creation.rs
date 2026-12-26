@@ -18,7 +18,7 @@
 //!
 //! The new player is client-kept as a [`PendingCharacter`] (UI-only until the create); vanilla's `Main.PendingPlayer` is a full
 //! `Player`, the port keeps only the appearance fields the screen reads and writes. The writes the host must see are out events
-//! carrying the full record ([`CreationOut`], decision 128: the managed host creates the file). The caller supplies the host's
+//! carrying the full record ([`CreationOut`], decision 128: the host creates the file). The caller supplies the host's
 //! values as input structs ([`CreationInput`], [`CreationCaller`]): the hair style list (`Main.Hairstyles.AvailableHairstyles`
 //! after `UpdateUnlocks`), the localized texts by vanilla key, the clipboard text, the presentation random stream.
 

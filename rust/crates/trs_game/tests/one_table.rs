@@ -1,5 +1,5 @@
 //! Plan 75, 15b-2e: `terraria_rs` and `trs_world` have tables of their own (made from the C# text by the `tools/gen-*.py` scripts), which the
-//! game with the C# host and the client read. `Game::initialize` makes the same tables by running vanilla's code. Until one of the two goes
+//! client reads. `Game::initialize` makes the same tables by running vanilla's code. Until one of the two goes
 //! (plan 75, "15b-2e status"), these tests hold them equal: a change on one side alone fails here.
 
 use std::collections::{BTreeMap, HashMap};
@@ -163,8 +163,8 @@ fn sets(g: &Game, d: &mut Differ) {
         }
     });
     tables.keys().for_each(|n| d.0.push(format!("{n} is not in the game's state")));
-    // Fewer would mean that the files are read wrongly.
-    d.same("enough sets", true, found > 600);
+    // Another number means that the files are read wrongly, or that a set came or went (only sets in use are kept).
+    d.same("the number of sets", 261, found);
 }
 
 fn recipes(g: &Game, d: &mut Differ) {

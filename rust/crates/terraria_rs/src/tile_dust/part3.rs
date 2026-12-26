@@ -12,7 +12,7 @@
 use super::*;
 
 /// `TorchID.Count`.
-pub const TORCH_COUNT: i32 = 24;
+pub(crate) const TORCH_COUNT: i32 = 24;
 /// `TorchID.Dust`.
 pub const TORCH_DUST: [i32; 24] = [
     6, 59, 60, 61, 62, 63, 64, 65, 75, 135, 158, 169, 156, 234, 66, 242, 293, 294, 295, 296, 297,
@@ -20,7 +20,7 @@ pub const TORCH_DUST: [i32; 24] = [
 ];
 
 /// Takes the `num` part 2 left and returns the `num` after this part's statements.
-pub fn run(c: &Ctx, env: &mut dyn DustEnv, mut num: i32) -> i32 {
+pub(crate) fn run(c: &Ctx, env: &mut dyn DustEnv, mut num: i32) -> i32 {
     let (i, j, ty, fx, fy) = (c.i, c.j, c.ty, c.fx, c.fy);
     if ty == 382 {
         num = 3;

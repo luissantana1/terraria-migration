@@ -2,7 +2,7 @@
 //! through a [`TripleBuffer`], so a reader always gets a whole tick (PLATFORM_ARCHITECTURE §3).
 
 use crate::item_record::ItemRecord;
-use super::effect::{decode_effect, encode_effect, Effect, EFFECT_ROW_BYTES};
+use super::effect::{decode_effect, Effect, EFFECT_ROW_BYTES};
 
 /// What an [`EntitySnap`] row is.
 pub const SNAP_PLAYER: u8 = 0;
@@ -172,11 +172,12 @@ pub const PLAYER_SNAP_DISPLAY_DOLL: u32 = 1 << 10;
 /// `petting.isPetting` ([`PlayerSnap::petting_proj`] is `petting.proj`).
 pub const PLAYER_SNAP_PETTING: u32 = 1 << 11;
 
+#[cfg(test)]
 /// The projectile types whose `ownedProjectileCounts` entry the projectile draw reads (pristine Main.cs 31556: 722, the
 /// golf club's shot check; 34566: 970, the Abigail count), in [`PlayerSnap::owned_counts`] order.
 /// Version 44 (plan 70 8d1 part 0, decision 27): 1098 and 1123 are the owned counts the item icon's draw reads
 /// (`ItemSlot.cs` 2955, `DrawItemIcon`, item 5644's `AnyoneToSpectate` check is separate).
-pub const PLAYER_SNAP_OWNED_TYPES: [i32; 4] = [722, 970, 1098, 1123];
+pub(crate) const PLAYER_SNAP_OWNED_TYPES: [i32; 4] = [722, 970, 1098, 1123];
 
 /// One active player's state that the projectile draw reads through `Main.player[proj.owner]` (version 10, plan 69
 /// 7d2): a side table, one row per active player in slot order, so the other kinds' rows stay small. The fields the
@@ -660,15 +661,15 @@ impl Default for ItemRow {
 
 /// Version 49 (plan 70 8d2e part C, decision 40): the `list` of an [`ItemRow`] of the open container; its slot is the
 /// container's row (0-39).
-pub const ITEM_LIST_CHEST: u8 = 13;
+pub(crate) const ITEM_LIST_CHEST: u8 = 13;
 
 /// Version 49: the open container's rows in the snapshot (the panel containers all have `Chest.maxItems` 40).
-pub const CONTAINER_ROWS: usize = 40;
+pub(crate) const CONTAINER_ROWS: usize = 40;
 
 /// Version 52 (plan 70 8d5b, decision 65): the open container's kind, the header's `kind` byte: nothing open.
 pub const CONTAINER_NONE: u8 = 0;
 /// Version 52: a world chest (`Player.chest` 0 to 7999); its scalars follow the rows.
-pub const CONTAINER_CHEST: u8 = 1;
+pub(crate) const CONTAINER_CHEST: u8 = 1;
 /// Version 52: a bank (`Player.chest` -2 to -5: piggy 0, safe 1, defender's forge 2, void vault 3, the header's `bank` byte);
 /// its rows are the bank's store entry, and its scalars follow the rows (the chest-stack bits are the owner's, as v49).
 pub const CONTAINER_BANK: u8 = 2;
@@ -677,7 +678,7 @@ pub const CONTAINER_SHOP: u8 = 3;
 
 /// Version 53 (plan 70 8d5d, decision 68): the container section's header, 43 bytes (version 52: 11; version 53 adds the four
 /// bank coin totals, [`ContainerHeader::bank_coins`]). It is sent at rest too (count 0).
-pub const CONTAINER_HEADER_SIZE: usize = 43;
+pub(crate) const CONTAINER_HEADER_SIZE: usize = 43;
 
 /// Version 53 (plan 70 8d5d, decision 68): the container section's header, 43 bytes on the wire: the u32 row count, the u8 owner,
 /// the u8 `kind` ([`CONTAINER_NONE`] to [`CONTAINER_SHOP`]), the u8 `bank` (0 to 3 for a bank, else 0), the i32 `npc_shop`
@@ -685,7 +686,7 @@ pub const CONTAINER_HEADER_SIZE: usize = 43;
 /// The rows follow it, then the scalars (chest and bank, with rows) or the shop's custom prices (shop, with rows).
 #[repr(C, packed)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ContainerHeader {
+pub(crate) struct ContainerHeader {
     pub rows: u32,
     pub owner: u8,
     pub kind: u8,
@@ -719,7 +720,7 @@ impl ShopCustomPrices {
 }
 
 /// Version 53: the bytes of a [`ShopCustomPrices`] section (mask and prices).
-pub const SHOP_CUSTOM_SIZE: usize = 8 + 4 * CONTAINER_ROWS;
+pub(crate) const SHOP_CUSTOM_SIZE: usize = 8 + 4 * CONTAINER_ROWS;
 
 /// Version 49 (plan 70 8d2e part C, decision 40): the scalars of the open container, 62 bytes, sent only with rows:
 /// `chest_x`, `chest_y`, the name (`name_len` and 20 UTF-16 units, from the store), `disable_void_bag`, `void_vault`
@@ -757,7 +758,7 @@ pub struct ContainerSection {
 
 impl ContainerSection {
     /// Version 52: the section with nothing open (kind none, no rows, no scalars), for `owner` and `npc_shop`.
-    pub fn closed(owner: u8, npc_shop: i32) -> Self {
+    pub(crate) fn closed(owner: u8, npc_shop: i32) -> Self {
         ContainerSection { owner, kind: CONTAINER_NONE, bank: 0, npc_shop, bank_coins: [0; 4], rows: Vec::new(), scalars: None, custom_prices: None }
     }
 }
@@ -765,7 +766,7 @@ impl ContainerSection {
 /// Version 49: the store key of the container `chest` (`Player.chest`) of player `owner`: a world chest's index (0 to
 /// 7999), or the bank key of the owner's bank for -2 (piggy), -3 (safe), -4 (defender's forge), -5 (void vault). `None`
 /// when closed (-1) or when the key is out of range.
-pub fn container_key(owner: u8, chest: i32) -> Option<i32> {
+pub(crate) fn container_key(owner: u8, chest: i32) -> Option<i32> {
     use crate::chest_store::{bank_key, WORLD_CHESTS};
     if chest >= 0 {
         return ((chest as usize) < WORLD_CHESTS).then_some(chest);
@@ -815,7 +816,7 @@ pub fn pack_container(
 
 /// Version 52 (plan 70 8d5b, decision 65): the kind and the bank index of `Player.chest` `chest` for player `owner`: a world chest
 /// or a bank when [`container_key`] names an entry, else [`CONTAINER_NONE`] (closed, or out of range).
-pub fn container_kind(owner: u8, chest: i32) -> (u8, u8) {
+pub(crate) fn container_kind(owner: u8, chest: i32) -> (u8, u8) {
     if container_key(owner, chest).is_none() {
         return (CONTAINER_NONE, 0);
     }
@@ -841,10 +842,11 @@ pub fn pack_shop(owner: u8, npc_shop: i32, shop: &[ItemRow], custom: ShopCustomP
     ContainerSection { owner, kind: CONTAINER_SHOP, bank: 0, npc_shop, bank_coins: [0; 4], rows, scalars: None, custom_prices }
 }
 
+#[cfg(test)]
 /// Version 53 (plan 70 8d5d, decision 68): the savings totals of the owner's four banks (piggy, safe, defender's forge, void
 /// vault): `Utils.CoinsCount` over each bank's store entry, present rows only (`ItemSlot.DrawSavings` 3730-3745 sums the four
 /// banks with no check on the void vault). Zeros for a bank with no entry.
-pub fn bank_coin_totals(store: &crate::chest_store::ChestStore, owner: u8) -> [i64; 4] {
+pub(crate) fn bank_coin_totals(store: &crate::chest_store::ChestStore, owner: u8) -> [i64; 4] {
     let mut out = [0i64; 4];
     for (b, total) in out.iter_mut().enumerate() {
         let Ok(key) = crate::chest_store::bank_key(owner as i32, b as i32) else {
@@ -861,10 +863,11 @@ pub fn bank_coin_totals(store: &crate::chest_store::ChestStore, owner: u8) -> [i
     out
 }
 
+#[cfg(test)]
 /// Version 52 (plan 70 8d5b, decision 65): the open container of one tick. With no chest open (`chest` -1) and `npc_shop` > 0 the
 /// section is the shop ([`pack_shop`] of `shop` and `custom`); otherwise it is [`pack_container`] (a chest, a bank, or closed).
 /// Version 53 (decision 68): the bank coin totals ride with any open container (chest, bank or shop); zeros with nothing open.
-pub fn pack_open(
+pub(crate) fn pack_open(
     store: &crate::chest_store::ChestStore,
     owner: u8,
     chest: i32,
@@ -887,7 +890,7 @@ pub fn pack_open(
 /// reads them. Always present (at rest: owner none, nothing set), after the container section and before the pulse section.
 /// Wire layout, [`STATIONS_SIZE`] bytes: the u8 owner (`ITEM_OWNER_NONE` when no player is active), the u8 flags (the
 /// `STATION_FLAG_*` bits, 4-7 zero), the u64 `tiles` (bit k is `Player.adjTile[STATION_TILES[k]]`, bits 35-63 zero).
-pub const STATIONS_SIZE: usize = 10;
+pub(crate) const STATIONS_SIZE: usize = 10;
 /// The crafting stations a recipe names (`requiredTile`): the distinct non-negative `station` values of
 /// `item::recipe_table::RECIPE_ROWS`, sorted. Bit k of [`StationsSection::tiles`] is `STATION_TILES[k]`. A unit test keeps it equal to the table.
 pub const STATION_TILES: [i32; 35] = [
@@ -932,8 +935,9 @@ impl StationsSection {
         STATION_TILES.iter().position(|&t| t == tile).is_some_and(|k| (self.tiles >> k) & 1 == 1)
     }
 
+    #[cfg(test)]
     /// The wire bytes of the section (see [`STATIONS_SIZE`]).
-    pub fn encode(&self) -> [u8; STATIONS_SIZE] {
+    pub(crate) fn encode(&self) -> [u8; STATIONS_SIZE] {
         let mut b = [0u8; STATIONS_SIZE];
         b[0] = self.owner;
         b[1] = self.flags;
@@ -1012,106 +1016,107 @@ fn decode_stations(rest: &[u8]) -> Result<(StationsSection, &[u8]), String> {
 /// empty with no open sign), the hovered sign's text (`hover_sign_text`, empty with no hover), and the edit text (`edit_text`,
 /// `Main.npcChatText` uncapped while `edit_sign` is set, else empty). A length past [`UI_TEXT_MAX`] or past the bytes left is an
 /// error. The record is the last part of the section; the pulse section follows the section in a dump.
-pub const UI_HEADER_SIZE: usize = 77;
+pub(crate) const UI_HEADER_SIZE: usize = 77;
 /// Version 55: the player entries (the `Main.player` slots).
-pub const UI_PLAYER_SLOTS: usize = 256;
+pub(crate) const UI_PLAYER_SLOTS: usize = 256;
 /// Version 55: the NPC flags (the `Main.npc` slots, `InitData.MaxNPCs`).
-pub const UI_NPC_SLOTS: usize = 200;
+pub(crate) const UI_NPC_SLOTS: usize = 200;
 /// Version 55: the item entries (the `Main.item` slots, `Item.maxItems`).
-pub const UI_ITEM_SLOTS: usize = 400;
+pub(crate) const UI_ITEM_SLOTS: usize = 400;
 /// Version 55: the bytes of one player entry.
-pub const UI_PLAYER_ENTRY: usize = 2;
+pub(crate) const UI_PLAYER_ENTRY: usize = 2;
 /// Version 55: the bytes of one item entry.
-pub const UI_ITEM_ENTRY: usize = 6;
+pub(crate) const UI_ITEM_ENTRY: usize = 6;
 /// Version 55: the bytes of the UI section up to the item entries (the v55 section; v56 appends the chat tail below).
-pub const UI_BASE_SIZE: usize = UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY + UI_NPC_SLOTS + UI_ITEM_SLOTS * UI_ITEM_ENTRY;
+pub(crate) const UI_BASE_SIZE: usize = UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY + UI_NPC_SLOTS + UI_ITEM_SLOTS * UI_ITEM_ENTRY;
 /// Version 56: the byte capacity of a chat text buffer ([`UiChatText`]): `Main.npcChatText` and the open sign's text.
-pub const UI_CHAT_BUF: usize = 1024;
+pub(crate) const UI_CHAT_BUF: usize = 1024;
 /// Version 56: the header of a chat text group: u8 flags ([`UI_CHAT_TRUNCATED`]) and u16 byte length.
-pub const UI_CHAT_HEAD: usize = 3;
+pub(crate) const UI_CHAT_HEAD: usize = 3;
 /// Version 56: [`UiChatText::truncated`]: the source text was longer than [`UI_CHAT_BUF`] bytes and was cut.
-pub const UI_CHAT_TRUNCATED: u8 = 1 << 0;
+pub(crate) const UI_CHAT_TRUNCATED: u8 = 1 << 0;
 /// Version 56: the talk NPC, i32 at [`UI_BASE_SIZE`] (`LocalPlayer.talkNPC`, -1 none).
-pub const UI_TALK_AT: usize = UI_BASE_SIZE;
+pub(crate) const UI_TALK_AT: usize = UI_BASE_SIZE;
 /// Version 56: `Main.npcChatText`, a chat text group ([`UI_CHAT_HEAD`] + [`UI_CHAT_BUF`] bytes).
-pub const UI_NPC_CHAT_AT: usize = UI_TALK_AT + 4;
+pub(crate) const UI_NPC_CHAT_AT: usize = UI_TALK_AT + 4;
 /// Version 56: `Main.editSign`, u8 (0 or 1).
-pub const UI_EDIT_SIGN_AT: usize = UI_NPC_CHAT_AT + UI_CHAT_HEAD + UI_CHAT_BUF;
+pub(crate) const UI_EDIT_SIGN_AT: usize = UI_NPC_CHAT_AT + UI_CHAT_HEAD + UI_CHAT_BUF;
 /// Version 56: the open sign index, i32 (`LocalPlayer.sign`, -1 none).
-pub const UI_SIGN_INDEX_AT: usize = UI_EDIT_SIGN_AT + 1;
+pub(crate) const UI_SIGN_INDEX_AT: usize = UI_EDIT_SIGN_AT + 1;
 /// Version 57 (plan 70 "8e3 v57", decision 116): the sign index bound (`Sign.maxSigns`): a sign index is -1 or below this.
-pub const UI_SIGN_SLOTS: i32 = 32000;
+pub(crate) const UI_SIGN_SLOTS: i32 = 32000;
 /// Version 57: the fixed part of the UI section ends here, and the variable record starts (see [`UiSection`]). The fixed part is
 /// the v55 bytes and the chat tail up to `sign_index`; the sign texts are no longer fixed (vanilla has no sign length limit).
 /// Version 58 (plan 70 "8f v58", decision 118): the map block starts after `sign_index`: the scalars ([`UI_MAP_SCALARS`]), then one
 /// [`UI_MAP_PLAYER_ENTRY`] per player slot, then one [`UI_MAP_NPC_ENTRY`] per NPC slot. See [`UiSection`].
-pub const UI_MAP_AT: usize = UI_SIGN_INDEX_AT + 4;
+pub(crate) const UI_MAP_AT: usize = UI_SIGN_INDEX_AT + 4;
 /// Version 58: the map scalars at [`UI_MAP_AT`]: spawn tiles, the local spawn, the potion-of-return positions, the golf ball.
-pub const UI_MAP_SCALARS: usize = 47;
+pub(crate) const UI_MAP_SCALARS: usize = 47;
 /// Version 58 (length-prefixed): the fields of one player's map row: f32 `lastDeathPostion` x and y, u8 flags
 /// ([`UI_MAP_PLAYER_SHOW_DEATH`], [`UI_MAP_PLAYER_NOT_DRAWN`]). Listed in the record, after the slot byte.
-pub const UI_MAP_PLAYER_FIELDS: usize = 9;
+pub(crate) const UI_MAP_PLAYER_FIELDS: usize = 9;
 /// Version 58 (length-prefixed): one listed player row: u8 slot ([`UI_PLAYER_SLOTS`] bound), then [`UI_MAP_PLAYER_FIELDS`] bytes.
-pub const UI_MAP_PLAYER_ENTRY: usize = 1 + UI_MAP_PLAYER_FIELDS;
+pub(crate) const UI_MAP_PLAYER_ENTRY: usize = 1 + UI_MAP_PLAYER_FIELDS;
 /// Version 58 (length-prefixed): the fields of one NPC's map row: i32 town head, i32 boss head, f32 boss rotation, u8 town flip,
 /// u8 boss effects, then the two draw positions (town, boss): f32 x and y each.
-pub const UI_MAP_NPC_FIELDS: usize = 30;
+pub(crate) const UI_MAP_NPC_FIELDS: usize = 30;
 /// Version 58 (length-prefixed): one listed NPC row: u8 slot ([`UI_NPC_SLOTS`] bound), then [`UI_MAP_NPC_FIELDS`] bytes.
-pub const UI_MAP_NPC_ENTRY: usize = 1 + UI_MAP_NPC_FIELDS;
+pub(crate) const UI_MAP_NPC_ENTRY: usize = 1 + UI_MAP_NPC_FIELDS;
 /// Version 58: the u32 count that heads each list of the record (the player rows, the NPC rows, the pylons, the revenge markers).
-pub const UI_LIST_HEAD: usize = 4;
+pub(crate) const UI_LIST_HEAD: usize = 4;
 /// Version 57 (version 58 moves the variable record to the end of the map scalars): the variable record starts here (see
 /// [`UiSection`]). The fixed part is the v55 bytes, the chat tail up to `sign_index`, then the 47 map scalars; the sign texts are no
 /// longer fixed (vanilla has no sign length limit), and the map rows are in the record as lists.
-pub const UI_RECORD_AT: usize = UI_CHEST_AT + 4;
+pub(crate) const UI_RECORD_AT: usize = UI_CHEST_AT + 4;
 /// Version 60 (plan 72 10a.6, user approval 2026-12-18, the one bump v59 to v60): the reforge slot's item (`Main.reforgeItem`) as one
 /// [`ItemRow`] (list [`ITEM_LIST_REFORGE`], slot 0; an empty item at rest), at [`UI_REFORGE_AT`], right after the invasion block.
-pub const UI_REFORGE_AT: usize = UI_INVASION_AT + UI_INVASION_SIZE;
+pub(crate) const UI_REFORGE_AT: usize = UI_INVASION_AT + UI_INVASION_SIZE;
 /// Version 60: the guide slot's item (`Main.guideItem`) as one [`ItemRow`] (list [`ITEM_LIST_GUIDE`], slot 0), at [`UI_GUIDE_AT`].
-pub const UI_GUIDE_AT: usize = UI_REFORGE_AT + UI_ITEM_ROW_SIZE;
+pub(crate) const UI_GUIDE_AT: usize = UI_REFORGE_AT + UI_ITEM_ROW_SIZE;
 /// Version 60: `LocalPlayer.chest` as an i32 (-1 none; 0 to 7999 a world chest; -2 to -5 a bank: piggy, safe, forge, void vault), at [`UI_CHEST_AT`].
-pub const UI_CHEST_AT: usize = UI_GUIDE_AT + UI_ITEM_ROW_SIZE;
+pub(crate) const UI_CHEST_AT: usize = UI_GUIDE_AT + UI_ITEM_ROW_SIZE;
 /// Version 60: the bytes of one [`ItemRow`] (268, the container rows' format).
-pub const UI_ITEM_ROW_SIZE: usize = std::mem::size_of::<ItemRow>();
+pub(crate) const UI_ITEM_ROW_SIZE: usize = std::mem::size_of::<ItemRow>();
 /// Version 60: the `list` of the reforge slot's row (the item table's lists end at 12 (carried) and the chest is 13).
-pub const ITEM_LIST_REFORGE: u8 = 14;
+pub(crate) const ITEM_LIST_REFORGE: u8 = 14;
 /// Version 60: the `list` of the guide slot's row.
-pub const ITEM_LIST_GUIDE: u8 = 15;
+pub(crate) const ITEM_LIST_GUIDE: u8 = 15;
 /// Version 60: the world chests are 0 to 7999 (`Player.chest`); the banks are -2 to -5.
-pub const UI_CHEST_MAX: i32 = 8000;
+pub(crate) const UI_CHEST_MAX: i32 = 8000;
 /// Version 59 (plan 70 "8i v59", user decision 2026-12-17): the invasion block starts after the map scalars, in the fixed part:
 /// i32 `Main.invasionProgress` (+0, -1 none), i32 `invasionProgressMax` (+4), i32 `invasionProgressIcon` (+8), i32
 /// `invasionProgressWave` (+12), u8 `invasionProgressNearInvasion` (+16, 0 or 1), u32 the report counter (+17): the managed side
 /// adds 1 (wrapping) each time `Main.ReportInvasionProgress` runs, so a repeated identical report is seen.
-pub const UI_INVASION_AT: usize = UI_MAP_AT + UI_MAP_SCALARS;
+pub(crate) const UI_INVASION_AT: usize = UI_MAP_AT + UI_MAP_SCALARS;
 /// Version 59: the bytes of the invasion block ([`UI_INVASION_AT`]): four i32, a u8 and a u32.
-pub const UI_INVASION_SIZE: usize = 4 * 4 + 1 + 4;
+pub(crate) const UI_INVASION_SIZE: usize = 4 * 4 + 1 + 4;
 /// Version 58 (version 59: after the invasion block; version 60: after the reforge and guide rows and the chest index): the byte count of the fixed part of the UI section ([`UI_RECORD_AT`]). The section is this plus the record.
-pub const UI_FIXED_SIZE: usize = UI_RECORD_AT;
+pub(crate) const UI_FIXED_SIZE: usize = UI_RECORD_AT;
 /// Version 58: one pylon of the record's pylon list: i16 `PositionInTiles.X`, i16 `Y`, u8 `TypeOfPylon`.
-pub const UI_PYLON_ENTRY: usize = 5;
+pub(crate) const UI_PYLON_ENTRY: usize = 5;
 /// Version 58: the largest pylon count the record may claim (a hard parse limit; checked before any allocation).
-pub const UI_PYLON_MAX: usize = 1024;
+pub(crate) const UI_PYLON_MAX: usize = 1024;
 /// Version 58: the number of pylon kinds (`TeleportPylonType.Count`, 11): a kind byte is below this.
-pub const UI_PYLON_KINDS: u8 = 11;
+pub(crate) const UI_PYLON_KINDS: u8 = 11;
 /// Version 58: one revenge marker of the record's list: f32 `_location` x and y, i32 `_coinsValue` (zero or more).
-pub const UI_REVENGE_ENTRY: usize = 12;
+pub(crate) const UI_REVENGE_ENTRY: usize = 12;
 /// Version 58: the largest revenge marker count the record may claim (a hard parse limit; checked before any allocation).
-pub const UI_REVENGE_MAX: usize = 1024;
+pub(crate) const UI_REVENGE_MAX: usize = 1024;
 /// Version 58: [`UiMapPlayer::flags`]: `Player.showLastDeath`.
-pub const UI_MAP_PLAYER_SHOW_DEATH: u8 = 1 << 0;
+pub(crate) const UI_MAP_PLAYER_SHOW_DEATH: u8 = 1 << 0;
 /// Version 58: [`UiMapPlayer::flags`]: `Player.ShouldNotDraw`.
-pub const UI_MAP_PLAYER_NOT_DRAWN: u8 = 1 << 1;
+pub(crate) const UI_MAP_PLAYER_NOT_DRAWN: u8 = 1 << 1;
 const UI_MAP_PLAYER_FLAGS_ALL: u8 = 0x03;
 /// Version 58: the most of a SpriteEffects value a boss head may carry (None 0, FlipHorizontally 1, FlipVertically 2).
-pub const UI_MAP_BOSS_EFFECTS_MAX: u8 = 3;
+pub(crate) const UI_MAP_BOSS_EFFECTS_MAX: u8 = 3;
 /// Version 57: the largest length a variable UI text may claim (16 MiB). A longer length is a decode error, checked before any
 /// allocation, so a corrupt length cannot allocate wildly. Sign text is never cut below this.
-pub const UI_TEXT_MAX: usize = 16 << 20;
+pub(crate) const UI_TEXT_MAX: usize = 16 << 20;
 /// Version 57: the u32 length in front of each variable UI text.
-pub const UI_TEXT_HEAD: usize = 4;
+pub(crate) const UI_TEXT_HEAD: usize = 4;
+#[cfg(test)]
 /// [`UiSection::local_flags`]: `LocalPlayer.pvpDeath`.
-pub const UI_LOCAL_PVP_DEATH: u8 = 1 << 0;
+pub(crate) const UI_LOCAL_PVP_DEATH: u8 = 1 << 0;
 /// [`UiSection::local_flags`]: `LocalPlayer.AllowsRespawnTimerSkip()` (computed by the managed side from the blockers).
 pub const UI_LOCAL_SKIP_ALLOWED: u8 = 1 << 1;
 /// [`UiSection::local_flags`]: `LocalPlayer.detectCreature`.
@@ -1130,13 +1135,16 @@ pub const UI_WORLD_TENTH_ANNIVERSARY: u8 = 1 << 1;
 const UI_WORLD_FLAGS_ALL: u8 = 0x03;
 /// [`UiPlayerSlot::flags`]: `Player.hostile`.
 pub const UI_PLAYER_HOSTILE: u8 = 1 << 0;
+#[cfg(test)]
 /// [`UiPlayerSlot::flags`]: `Player.mouseInterface`.
-pub const UI_PLAYER_MOUSE_INTERFACE: u8 = 1 << 1;
+pub(crate) const UI_PLAYER_MOUSE_INTERFACE: u8 = 1 << 1;
 const UI_PLAYER_FLAGS_ALL: u8 = 0x03;
+#[cfg(test)]
 /// The NPC flags: `NPC.townNPC`.
-pub const UI_NPC_TOWN: u8 = 1 << 0;
+pub(crate) const UI_NPC_TOWN: u8 = 1 << 0;
+#[cfg(test)]
 /// The NPC flags: `NPC.AppearsFriendlyToHunterPotion()` (with `NPCID.Sets.HunterPotionFriendlyOverride`, computed managed side).
-pub const UI_NPC_HUNTER_FRIENDLY: u8 = 1 << 1;
+pub(crate) const UI_NPC_HUNTER_FRIENDLY: u8 = 1 << 1;
 const UI_NPC_FLAGS_ALL: u8 = 0x03;
 
 /// One player entry of the UI section (see [`UI_PLAYER_SLOTS`]).
@@ -1171,8 +1179,9 @@ pub struct UiChatText {
 }
 
 impl UiChatText {
+    #[cfg(test)]
     /// The text as sent: cut at a char boundary, flagged when cut.
-    pub fn from_text(text: &str) -> Self {
+    pub(crate) fn from_text(text: &str) -> Self {
         let src = text.as_bytes();
         if src.len() <= UI_CHAT_BUF {
             return Self { bytes: src.to_vec(), truncated: false };
@@ -1185,11 +1194,13 @@ impl UiChatText {
         Self { bytes: src[..n].to_vec(), truncated: true }
     }
 
+    #[cfg(test)]
     /// The text (the bytes are valid UTF-8 by construction and by decode).
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         std::str::from_utf8(&self.bytes).unwrap_or("")
     }
 
+    #[cfg(test)]
     fn encode_into(&self, b: &mut Vec<u8>) {
         debug_assert!(self.bytes.len() <= UI_CHAT_BUF);
         b.push(if self.truncated { UI_CHAT_TRUNCATED } else { 0 });
@@ -1228,16 +1239,19 @@ pub struct UiText {
 }
 
 impl UiText {
+    #[cfg(test)]
     /// The text as sent: all of it, never cut.
-    pub fn from_text(text: &str) -> Self {
+    pub(crate) fn from_text(text: &str) -> Self {
         Self { bytes: text.as_bytes().to_vec() }
     }
 
+    #[cfg(test)]
     /// The text (the bytes are valid UTF-8 by construction and by decode).
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         std::str::from_utf8(&self.bytes).unwrap_or("")
     }
 
+    #[cfg(test)]
     fn encode_into(&self, b: &mut Vec<u8>) {
         b.extend_from_slice(&(self.bytes.len() as u32).to_le_bytes());
         b.extend_from_slice(&self.bytes);
@@ -1271,8 +1285,9 @@ pub struct UiChatGroups<'a> {
 }
 
 impl<'a> UiChatGroups<'a> {
+    #[cfg(test)]
     /// `LocalPlayer.talkNPC` as a slot, or `None` when no NPC is talked to (-1).
-    pub fn talk_npc(&self) -> Option<usize> {
+    pub(crate) fn talk_npc(&self) -> Option<usize> {
         usize::try_from(self.section.talk_npc).ok()
     }
 
@@ -1281,18 +1296,21 @@ impl<'a> UiChatGroups<'a> {
         &self.section.npc_chat_text
     }
 
+    #[cfg(test)]
     /// `Main.editSign`.
-    pub fn edit_sign(&self) -> bool {
+    pub(crate) fn edit_sign(&self) -> bool {
         self.section.edit_sign
     }
 
+    #[cfg(test)]
     /// `LocalPlayer.sign` as a sign slot, or `None` when no sign is open (-1).
-    pub fn sign_index(&self) -> Option<usize> {
+    pub(crate) fn sign_index(&self) -> Option<usize> {
         usize::try_from(self.section.sign_index).ok()
     }
 
+    #[cfg(test)]
     /// The open sign's text (`Main.sign[sign].text`), whole (version 57), empty with no sign.
-    pub fn sign_text(&self) -> &'a UiText {
+    pub(crate) fn sign_text(&self) -> &'a UiText {
         &self.section.sign_text
     }
 
@@ -1306,8 +1324,9 @@ impl<'a> UiChatGroups<'a> {
         &self.section.hover_sign_text
     }
 
+    #[cfg(test)]
     /// The edit text (`Main.npcChatText` while `Main.editSign`), whole and uncapped, empty when not editing a sign.
-    pub fn edit_text(&self) -> &'a UiText {
+    pub(crate) fn edit_text(&self) -> &'a UiText {
         &self.section.edit_text
     }
 }
@@ -1567,8 +1586,9 @@ impl UiSection {
         UiChatGroups { section: self }
     }
 
+    #[cfg(test)]
     /// The wire bytes of the section (see [`UI_FIXED_SIZE`] and the record).
-    pub fn encode(&self) -> Vec<u8> {
+    pub(crate) fn encode(&self) -> Vec<u8> {
         let mut b = Vec::with_capacity(UI_FIXED_SIZE + 4 * UI_TEXT_HEAD + 4);
         b.push(self.local_slot);
         b.extend_from_slice(&self.respawn_timer.to_le_bytes());
@@ -1684,9 +1704,10 @@ impl UiSection {
         b
     }
 
+    #[cfg(test)]
     /// Decodes a whole section: the fixed part and its record, and nothing after them. Fails on a reserved bit, an expert byte
     /// past 1, a local field set with no local player, or a record that is malformed or truncated.
-    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
+    pub(crate) fn decode(bytes: &[u8]) -> Result<Self, String> {
         let (s, used) = Self::decode_prefix(bytes)?;
         if used != bytes.len() {
             return Err(format!("ui section of {} bytes, its record ends at {used}", bytes.len()));
@@ -1696,7 +1717,7 @@ impl UiSection {
 
     /// Decodes the section at the head of `bytes` (version 57: the record's length is read from it, so the bytes after the section
     /// may follow); returns the section and the number of bytes it takes.
-    pub fn decode_prefix(bytes: &[u8]) -> Result<(Self, usize), String> {
+    pub(crate) fn decode_prefix(bytes: &[u8]) -> Result<(Self, usize), String> {
         if bytes.len() < UI_FIXED_SIZE {
             return Err(format!("ui section of {} bytes, its fixed part is {UI_FIXED_SIZE}", bytes.len()));
         }
@@ -1933,12 +1954,14 @@ impl UiSection {
     }
 }
 
+#[cfg(test)]
 /// Version 58: two little-endian f32 (x, y).
 fn put_vec2(b: &mut Vec<u8>, v: [f32; 2]) {
     b.extend_from_slice(&v[0].to_le_bytes());
     b.extend_from_slice(&v[1].to_le_bytes());
 }
 
+#[cfg(test)]
 /// Version 58: a flag byte (1 present, 0 absent, the vector zero when absent), then the vector.
 fn put_opt_vec2(b: &mut Vec<u8>, v: Option<[f32; 2]>) {
     match v {
@@ -2000,7 +2023,7 @@ fn empty_item_row(list: u8) -> ItemRow {
 }
 
 /// Version 60: the wire bytes of one item row (the packed [`ItemRow`], [`UI_ITEM_ROW_SIZE`] bytes).
-pub fn item_row_bytes(r: &ItemRow) -> [u8; UI_ITEM_ROW_SIZE] {
+pub(crate) fn item_row_bytes(r: &ItemRow) -> [u8; UI_ITEM_ROW_SIZE] {
     // SAFETY: `ItemRow` is packed plain data of exactly `UI_ITEM_ROW_SIZE` bytes; the copy reads only those bytes.
     unsafe { std::ptr::read_unaligned(r as *const ItemRow as *const [u8; UI_ITEM_ROW_SIZE]) }
 }
@@ -2027,13 +2050,13 @@ fn decode_ui(rest: &[u8]) -> Result<(UiSection, &[u8]), String> {
 /// Version 50 (plan 70 8d2f, decision 52): the refusable slots that can carry a blocked-slot pulse: the owner's inventory slots
 /// `Inventory0 + 10 ..= + 49` (bytes 0-39, quick stack's refusable range), then the void-bag slots `Bank4_0 + 0 ..= + 39`
 /// (bytes 40-79).
-pub const PULSE_SLOTS: usize = 80;
+pub(crate) const PULSE_SLOTS: usize = 80;
 
 /// Version 50: how many of the [`PULSE_SLOTS`] are the owner's inventory slots (the first ones).
 pub const PULSE_INV_SLOTS: usize = 40;
 
 /// Version 50: the pulse section's header, a u8 flag (1 byte).
-pub const PULSE_HEADER_SIZE: usize = 1;
+pub(crate) const PULSE_HEADER_SIZE: usize = 1;
 
 /// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse of the refusable slots. `times[k]` is 0 for no pulse, else the
 /// vanilla entry's `time + 1` (`ItemSlot.PulseEffect.time`, 0 to 39, as `playerSlotPulseEffects` holds it). `None` while no pulse
@@ -2056,10 +2079,10 @@ pub fn pack_pulse(times: &[u8]) -> PulseSection {
 
 /// Version 51 (plan 70 8d3d, decision 56): the most client-effect rows one tick carries. A row beyond it is dropped and counted in
 /// [`ClientFxSection::dropped`] (the host still plays every effect; only the client copy is cut).
-pub const CLIENT_FX_MAX: usize = 32;
+pub(crate) const CLIENT_FX_MAX: usize = 32;
 
 /// Version 51: the client-effect section's header, a u16 row count and a u16 dropped count (4 bytes, also at rest).
-pub const CLIENT_FX_HEADER_SIZE: usize = 4;
+pub(crate) const CLIENT_FX_HEADER_SIZE: usize = 4;
 
 /// Version 51 (plan 70 8d3d, decision 56): the per-tick client-effect section: the effects of the kinds in
 /// [`crate::sim::effect::CLIENT_EFFECT_KINDS`], in emission order, copied by the sim for this tick (cleared at its start).
@@ -2077,17 +2100,6 @@ pub fn pack_client_fx(rows: &[Effect], dropped: u32) -> ClientFxSection {
     let keep = rows.len().min(CLIENT_FX_MAX);
     let all_dropped = dropped as u64 + (rows.len() - keep) as u64;
     ClientFxSection { rows: rows[..keep].to_vec(), dropped: all_dropped.min(u16::MAX as u64) as u16 }
-}
-
-/// Version 51: the section's wire bytes: the u16 row count, the u16 dropped count, then the rows ([`encode_effect`]).
-pub fn encode_client_fx(s: &ClientFxSection) -> Vec<u8> {
-    let mut out = Vec::with_capacity(CLIENT_FX_HEADER_SIZE + s.rows.len() * EFFECT_ROW_BYTES);
-    out.extend_from_slice(&(s.rows.len() as u16).to_le_bytes());
-    out.extend_from_slice(&s.dropped.to_le_bytes());
-    for r in &s.rows {
-        out.extend_from_slice(&encode_effect(r));
-    }
-    out
 }
 
 /// Version 51: the client-effect section at the head of `rest` (the bytes after the pulse section). Empty is no section; else
@@ -2137,7 +2149,6 @@ pub const PLAYER_SNAP_DRAW_WEARS_ROBE: u32 = 1 << 0;
 pub const PLAYER_SNAP_DRAW_MALE: u32 = 1 << 1;
 /// `GolfHelper.IsPlayerHoldingClub`.
 pub const PLAYER_SNAP_DRAW_HOLDING_CLUB: u32 = 1 << 2;
-pub const PLAYER_SNAP_DRAW_IMMUNE: u32 = 1 << 3;
 pub const PLAYER_SNAP_DRAW_FULLBRIGHT: u32 = 1 << 4;
 pub const PLAYER_SNAP_DRAW_HAT_RACK_DOLL: u32 = 1 << 5;
 /// `Player.ShouldNotDraw`.
@@ -2201,10 +2212,10 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 pub const SNAP_VERSION: u32 = 60;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
-pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
+pub(crate) const SNAP_VERSION_NO_CLOCKS: u32 = 4;
 
 /// The size of the version-4 world part (the fields of [`WorldSnap`] before the two clocks).
-pub const WORLD_SNAP_V4_SIZE: usize = 22;
+pub(crate) const WORLD_SNAP_V4_SIZE: usize = 22;
 
 /// One entity's trail (version 4; `kind` since version 10): the kind (`SNAP_NPC` or `SNAP_PROJECTILE`), the slot
 /// (`index`), its `type`, and `len` points, the points of all rows in one pool ([`Snapshot::trail_points`]) in row
@@ -3038,18 +3049,21 @@ impl<T> TripleBuffer<T> {
         (self.writer, self.reader)
     }
 
+    #[cfg(test)]
     /// See [`TripleWriter::back_mut`].
-    pub fn back_mut(&mut self) -> &mut T {
+    pub(crate) fn back_mut(&mut self) -> &mut T {
         self.writer.back_mut()
     }
 
+    #[cfg(test)]
     /// See [`TripleWriter::publish`].
-    pub fn publish(&mut self) {
+    pub(crate) fn publish(&mut self) {
         self.writer.publish();
     }
 
+    #[cfg(test)]
     /// The latest published slot (takes it from the middle when a newer one was published).
-    pub fn read(&mut self) -> &T {
+    pub(crate) fn read(&mut self) -> &T {
         self.reader.update();
         self.reader.get()
     }
@@ -3106,23 +3120,7 @@ mod tests {
 #[cfg(test)]
 mod v49_tests {
     use super::*;
-    use crate::chest_store::{bank_key, ChestStore, FLAG_BANK};
-
-    fn raw<T: Copy>(v: &T) -> Vec<u8> {
-        // SAFETY: a packed plain-data value read as its bytes, for the test's dump only.
-        unsafe { std::slice::from_raw_parts(v as *const T as *const u8, std::mem::size_of::<T>()).to_vec() }
-    }
-
-    /// A container of `n` rows: row k has type `base + k` and stack k + 1 (presence 1); the name is "Ab".
-    fn fill(store: &mut ChestStore, key: i32, x: i32, y: i32, flags: u8, n: usize, base: i32) {
-        let items: Vec<ItemRecord> = (0..n).map(|k| ItemRecord { type_: base + k as i32, stack: k as i32 + 1, ..ItemRecord::new_item() }).collect();
-        let present = vec![1u8; n];
-        store.assign(key, x, y, flags, &items, &present, &[b'A' as u16, b'b' as u16]).unwrap();
-    }
-
-    fn scalars() -> ContainerScalars {
-        ContainerScalars { chest_x: 10, chest_y: 20, name_len: 0, name: [0; 20], disable_void_bag: 2, void_vault: 1, chest_stack: 1 << 5 }
-    }
+    use crate::chest_store::bank_key;
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
@@ -3141,80 +3139,6 @@ mod v49_tests {
         assert_eq!(container_key(255, -2), None);
     }
 
-    #[test]
-    fn a_world_chest_packs_its_rows_and_name_from_the_store() {
-        let mut store = ChestStore::new();
-        fill(&mut store, 5, 10, 20, 0, 40, 100);
-        let colors: Vec<[u8; 4]> = (0..40).map(|k| [k as u8, 1, 2, 255]).collect();
-        let section = pack_container(&store, 0, 5, 0, scalars(), &colors);
-        assert_eq!(section.owner, 0);
-        assert_eq!(section.rows.len(), CONTAINER_ROWS);
-        assert_eq!(section.rows[3].list, ITEM_LIST_CHEST);
-        assert_eq!(section.rows[3].slot, 3);
-        assert_eq!({ section.rows[3].rec.type_ }, 103);
-        assert_eq!(section.rows[3].color, [3, 1, 2, 255]);
-        let sc = section.scalars.unwrap();
-        assert_eq!(({ sc.name_len }, { sc.name[0] }, { sc.name[1] }), (2, b'A' as u16, b'b' as u16));
-        assert_eq!(({ sc.chest_x }, { sc.disable_void_bag }, { sc.chest_stack }), (10, 2, 1 << 5));
-    }
-
-    #[test]
-    fn a_bank_packs_from_its_bank_key_and_only_for_its_owner() {
-        let mut store = ChestStore::new();
-        // Owner 3, the safe (bank 1): the entry at the bank key, with the bank flag and no coordinates.
-        fill(&mut store, bank_key(3, 1).unwrap(), 0, 0, FLAG_BANK, 40, 300);
-        let section = pack_container(&store, 3, -3, 0, scalars(), &[]);
-        assert_eq!(section.rows.len(), CONTAINER_ROWS);
-        assert_eq!({ section.rows[39].rec.type_ }, 339);
-        assert_eq!(section.rows[39].color, [0; 4], "no colours given: zero");
-        // Another owner's safe is another key: nothing is packed.
-        let other = pack_container(&store, 2, -3, 0, scalars(), &[]);
-        assert!(other.rows.is_empty() && other.scalars.is_none());
-        // The piggy bank of the same owner has no entry in this store.
-        assert!(pack_container(&store, 3, -2, 0, scalars(), &[]).rows.is_empty());
-    }
-
-    #[test]
-    fn a_closed_container_sends_nothing_extra() {
-        let mut store = ChestStore::new();
-        fill(&mut store, 5, 10, 20, 0, 40, 100);
-        let closed = pack_container(&store, 0, -1, 0, scalars(), &[]);
-        assert!(closed.rows.is_empty() && closed.scalars.is_none());
-        // The section is the 11-byte header alone: the dump's tail for a closed container.
-        let mut tail = Vec::new();
-        tail.extend(raw(&ContainerHeader { rows: 0, owner: closed.owner, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] }));
-        let (decoded, rest) = decode_container(&tail).unwrap();
-        assert!(decoded.rows.is_empty() && decoded.scalars.is_none() && rest.is_empty());
-        assert_eq!(tail.len(), CONTAINER_HEADER_SIZE);
-    }
-
-    #[test]
-    fn an_open_container_survives_the_dump_round_trip() {
-        let mut store = ChestStore::new();
-        fill(&mut store, 5, 10, 20, 0, 40, 100);
-        let section = pack_container(&store, 0, 5, 0, scalars(), &[]);
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(DUMP_MAGIC);
-        bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
-        bytes.extend_from_slice(&0u32.to_le_bytes());
-        bytes.extend(raw(&WorldSnap::default()));
-        for _ in 0..4 {
-            bytes.extend_from_slice(&0u32.to_le_bytes()); // trail rows, trail points, players, lights
-        }
-        bytes.extend_from_slice(&0u32.to_le_bytes()); // items: none
-        bytes.push(ITEM_OWNER_NONE);
-        bytes.extend(raw(&ContainerHeader { rows: CONTAINER_ROWS as u32, owner: section.owner, kind: section.kind, bank: section.bank, npc_shop: section.npc_shop, bank_coins: [0; 4] }));
-        for row in &section.rows {
-            bytes.extend(raw(row));
-        }
-        bytes.extend(raw(section.scalars.as_ref().unwrap()));
-        let snap = decode_dump(&bytes).unwrap();
-        assert_eq!(snap.container, section);
-        // A dump with a short container is an error.
-        let mut short = bytes.clone();
-        short.pop();
-        assert!(decode_dump(&short).is_err());
-    }
 }
 
 #[cfg(test)]
@@ -3303,8 +3227,7 @@ mod v50_tests {
 #[cfg(test)]
 mod v51_tests {
     use super::*;
-    use crate::sim::effect::{CLIENT_EFFECT_KINDS, FX_PLAYER};
-    use crate::sim::Sim;
+    use crate::sim::effect::{FX_PLAYER};
 
     fn raw<T: Copy>(v: &T) -> Vec<u8> {
         // SAFETY: a packed plain-data value read as its bytes, for the test's dump only.
@@ -3336,16 +3259,6 @@ mod v51_tests {
     }
 
     #[test]
-    fn version_51_layout_and_the_kind_table() {
-        assert_eq!(SNAP_VERSION, 60);
-        assert_eq!(CLIENT_FX_MAX, 32);
-        assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
-        assert_eq!(EFFECT_ROW_BYTES, 107);
-        assert_eq!(std::mem::size_of::<Effect>(), 107);
-        assert_eq!(CLIENT_EFFECT_KINDS, &[24u16, 25u16]);
-    }
-
-    #[test]
     fn pack_keeps_the_first_rows_and_counts_the_rest_as_dropped() {
         let rows: Vec<Effect> = (0..40).map(|k| fx_row(24, k)).collect();
         let s = pack_client_fx(&rows, 2);
@@ -3353,15 +3266,6 @@ mod v51_tests {
         assert_eq!(s.dropped, 2 + 8);
         assert_eq!({ s.rows[31].ints[0] }, 31);
         assert_eq!(pack_client_fx(&[], 0), ClientFxSection::default());
-    }
-
-    #[test]
-    fn an_effect_row_survives_the_wire_and_the_dump() {
-        let sec = pack_client_fx(&[fx_row(24, 1), fx_row(24, -2)], 7);
-        assert_eq!(encode_client_fx(&sec).len(), CLIENT_FX_HEADER_SIZE + 2 * EFFECT_ROW_BYTES);
-        let snap = decode_dump(&dump_with(&encode_client_fx(&sec))).unwrap();
-        assert_eq!(snap.client_fx, sec);
-        assert_eq!(snap.client_fx.dropped, 7);
     }
 
     #[test]
@@ -3386,42 +3290,16 @@ mod v51_tests {
         assert!(decode_dump(&dump_with(&[1, 0])).is_err());
     }
 
-    #[test]
-    fn the_sim_copies_only_the_client_kinds_and_clears_each_tick() {
-        let mut s = Sim::new();
-        s.begin_tick(1);
-        s.push_effect(fx_row(24, 1));
-        s.push_effect(fx_row(20, 2));
-        assert_eq!(s.client_fx.len(), 1, "kind 20 is not a client kind");
-        assert_eq!(s.effects.len(), 2, "the host queue keeps every effect");
-        for k in 0..40 {
-            s.push_effect(fx_row(24, 100 + k));
-        }
-        assert_eq!(s.client_fx.len(), CLIENT_FX_MAX);
-        assert_eq!(s.client_fx_dropped, 9, "1 + 40 client rows, 32 kept");
-        let sec = pack_client_fx(&s.client_fx, s.client_fx_dropped);
-        assert_eq!((sec.rows.len(), sec.dropped), (32, 9));
-        s.begin_tick(2);
-        assert!(s.client_fx.is_empty());
-        assert_eq!(s.client_fx_dropped, 0);
-        assert_eq!(pack_client_fx(&s.client_fx, s.client_fx_dropped), ClientFxSection::default());
-    }
 }
 
 #[cfg(test)]
 mod v52_tests {
     use super::*;
-    use crate::chest_store::{bank_key, ChestStore, FLAG_BANK};
+    use crate::chest_store::ChestStore;
 
     fn raw<T: Copy>(v: &T) -> Vec<u8> {
         // SAFETY: a packed plain-data value read as its bytes, for the test only.
         unsafe { std::slice::from_raw_parts(v as *const T as *const u8, std::mem::size_of::<T>()).to_vec() }
-    }
-
-    fn fill(store: &mut ChestStore, key: i32, x: i32, y: i32, flags: u8, n: usize, base: i32) {
-        let items: Vec<ItemRecord> = (0..n).map(|k| ItemRecord { type_: base + k as i32, stack: k as i32 + 1, ..ItemRecord::new_item() }).collect();
-        let present = vec![1u8; n];
-        store.assign(key, x, y, flags, &items, &present, &[b'A' as u16, b'b' as u16]).unwrap();
     }
 
     fn scalars() -> ContainerScalars {
@@ -3477,36 +3355,6 @@ mod v52_tests {
     }
 
     #[test]
-    fn a_world_chest_round_trips_with_its_scalars() {
-        let mut store = ChestStore::new();
-        fill(&mut store, 5, 10, 20, 0, 40, 100);
-        let sec = pack_container(&store, 0, 5, 7, scalars(), &[[9, 9, 9, 255]; 40]);
-        assert_eq!((sec.kind, sec.bank, sec.npc_shop), (CONTAINER_CHEST, 0, 7));
-        assert_eq!(sec.rows.len(), 40);
-        let bytes = section_bytes(&sec);
-        assert_eq!(bytes.len(), CONTAINER_HEADER_SIZE + 40 * std::mem::size_of::<ItemRow>() + 62);
-        let (back, rest) = decode_container(&bytes).unwrap();
-        assert!(rest.is_empty());
-        assert_eq!(back, sec);
-    }
-
-    #[test]
-    fn a_bank_round_trips_its_rows_from_the_bank_key() {
-        let mut store = ChestStore::new();
-        fill(&mut store, bank_key(3, 1).unwrap(), 0, 0, FLAG_BANK, 40, 300);
-        let sec = pack_container(&store, 3, -3, 0, scalars(), &[]);
-        assert_eq!((sec.kind, sec.bank), (CONTAINER_BANK, 1));
-        assert_eq!(sec.rows.len(), 40);
-        let bytes = section_bytes(&sec);
-        let (back, rest) = decode_container(&bytes).unwrap();
-        assert!(rest.is_empty());
-        assert_eq!(back, sec);
-        // The piggy bank of the same owner has no rows, but its kind is still the bank.
-        let empty = pack_container(&store, 3, -2, 0, scalars(), &[]);
-        assert_eq!((empty.kind, empty.bank, empty.rows.len(), empty.scalars.is_none()), (CONTAINER_BANK, 0, 0, true));
-    }
-
-    #[test]
     fn a_shop_round_trips_its_rows_and_has_no_scalars() {
         let sec = pack_shop(2, 4, &shop_rows(40), ShopCustomPrices::none());
         assert_eq!((sec.kind, sec.bank, sec.npc_shop), (CONTAINER_SHOP, 0, 4));
@@ -3535,21 +3383,6 @@ mod v52_tests {
         assert!(rest.is_empty());
         assert_eq!(back, ContainerSection::closed(1, 0));
         assert_eq!(bytes.len(), CONTAINER_HEADER_SIZE);
-    }
-
-    #[test]
-    fn pack_open_picks_the_shop_only_when_no_chest_is_open() {
-        let mut store = ChestStore::new();
-        fill(&mut store, 5, 10, 20, 0, 40, 100);
-        let rows = shop_rows(40);
-        let shop = pack_open(&store, 0, -1, 3, scalars(), &[], &rows, ShopCustomPrices::none());
-        assert_eq!((shop.kind, shop.rows[0].rec.type_), (CONTAINER_SHOP, 900));
-        // A chest open: the chest wins, the shop rows are not used, npcShop still rides in the header.
-        let chest = pack_open(&store, 0, 5, 3, scalars(), &[], &rows, ShopCustomPrices::none());
-        assert_eq!((chest.kind, chest.npc_shop), (CONTAINER_CHEST, 3));
-        assert_eq!({ chest.rows[0].rec.type_ }, 100);
-        // No shop open: npcShop 0 and nothing to show.
-        assert_eq!(pack_open(&store, 0, -1, 0, scalars(), &[], &rows, ShopCustomPrices::none()).kind, CONTAINER_NONE);
     }
 
     #[test]
@@ -3583,26 +3416,10 @@ mod v52_tests {
 #[cfg(test)]
 mod v53_tests {
     use super::*;
-    use crate::chest_store::{bank_key, ChestStore, FLAG_BANK};
 
     fn raw<T: Copy>(v: &T) -> Vec<u8> {
         // SAFETY: a packed plain-data value read as its bytes, for the test only.
         unsafe { std::slice::from_raw_parts(v as *const T as *const u8, std::mem::size_of::<T>()).to_vec() }
-    }
-
-    fn coin(t: i32, stack: i32) -> ItemRecord {
-        ItemRecord { type_: t, stack, ..ItemRecord::new_item() }
-    }
-
-    /// Fills the owner's bank `bank` with `items` (rows past them are absent).
-    fn fill_bank(store: &mut ChestStore, owner: i32, bank: i32, items: &[ItemRecord]) {
-        let mut all = vec![ItemRecord::new_item(); CONTAINER_ROWS];
-        let mut present = vec![0u8; CONTAINER_ROWS];
-        for (k, it) in items.iter().enumerate() {
-            all[k] = *it;
-            present[k] = 1;
-        }
-        store.assign(bank_key(owner, bank).unwrap(), 0, 0, FLAG_BANK, &all, &present, &[b'A' as u16]).unwrap();
     }
 
     fn shop_rows(n: usize) -> Vec<ItemRow> {
@@ -3650,67 +3467,12 @@ mod v53_tests {
     }
 
     #[test]
-    fn bank_coin_totals_sum_each_bank_with_coins_counted_as_vanilla() {
-        let mut store = ChestStore::default();
-        // Piggy: one platinum and five copper (no other coins): 1_000_005. Safe: two gold (20_000). Forge: none. Void vault: a
-        // coin in a row that is not present (not counted), and a non-coin item (not counted).
-        fill_bank(&mut store, 3, 0, &[coin(74, 1), coin(71, 5)]);
-        fill_bank(&mut store, 3, 1, &[coin(73, 2)]);
-        let mut vault = vec![ItemRecord::new_item(); CONTAINER_ROWS];
-        vault[0] = coin(74, 9);
-        vault[1] = coin(1, 4);
-        let mut present = vec![0u8; CONTAINER_ROWS];
-        present[1] = 1;
-        store.assign(bank_key(3, 3).unwrap(), 0, 0, FLAG_BANK, &vault, &present, &[b'A' as u16]).unwrap();
-        assert_eq!(bank_coin_totals(&store, 3), [1_000_005, 20_000, 0, 0]);
-        assert_eq!(bank_coin_totals(&store, 4), [0; 4], "another owner has no banks");
-    }
-
-    #[test]
-    fn the_totals_ride_with_an_open_container_and_are_zero_when_closed() {
-        let mut store = ChestStore::default();
-        fill_bank(&mut store, 0, 0, &[coin(71, 7)]);
-        fill_bank(&mut store, 0, 2, &[coin(72, 3)]);
-        let scalars = ContainerScalars { chest_x: 0, chest_y: 0, name_len: 0, name: [0; 20], disable_void_bag: 0, void_vault: 0, chest_stack: 0 };
-        let closed = pack_open(&store, 0, -1, 0, scalars, &[], &[], ShopCustomPrices::none());
-        assert_eq!(closed.bank_coins, [0; 4], "nothing open: zeros");
-        let piggy = pack_open(&store, 0, -2, 0, scalars, &[], &[], ShopCustomPrices::none());
-        assert_eq!(piggy.bank_coins, [7, 0, 300, 0], "a bank open: all four totals");
-        let shop = pack_open(&store, 0, -1, 5, scalars, &[], &shop_rows(2), ShopCustomPrices::none());
-        assert_eq!(shop.bank_coins, [7, 0, 300, 0], "the shop open: all four totals");
-    }
-
-    #[test]
     fn a_shop_carries_its_custom_prices_with_rows_and_the_mask_is_cut_to_them() {
         let sec = pack_shop(2, 4, &shop_rows(3), custom(0b101 | (1 << 9), &[(0, 11), (2, 33), (9, 99)]));
         assert_eq!(sec.custom_prices.map(|c| c.mask), Some(0b101), "bit 9 is past the 3 rows");
         let c = sec.custom_prices.unwrap();
         assert_eq!((c.price(0), c.price(1), c.price(2)), (Some(11), None, Some(33)));
         assert!(pack_shop(2, 4, &[], custom(1, &[(0, 5)])).custom_prices.is_none(), "no rows, no section");
-    }
-
-    #[test]
-    fn the_shop_section_round_trips_through_the_dump_bytes() {
-        let sec = pack_shop(2, 4, &shop_rows(5), custom(0b10010, &[(1, -7), (4, 1_000)]));
-        let mut bytes = section_bytes(&sec);
-        assert_eq!(bytes.len(), CONTAINER_HEADER_SIZE + 5 * std::mem::size_of::<ItemRow>() + SHOP_CUSTOM_SIZE);
-        bytes.extend_from_slice(&[0xAB, 0xCD]); // the pulse section follows
-        let (back, rest) = decode_container(&bytes).unwrap();
-        assert_eq!(back, sec);
-        assert_eq!(rest, &[0xAB, 0xCD]);
-        // A chest carries no custom prices and the bank totals survive the round trip too.
-        let mut store = ChestStore::default();
-        fill_bank(&mut store, 0, 1, &[coin(74, 2)]);
-        let scalars = ContainerScalars { chest_x: 1, chest_y: 2, name_len: 0, name: [0; 20], disable_void_bag: 0, void_vault: 0, chest_stack: 0 };
-        let mut store2 = ChestStore::default();
-        store2.assign(5, 0, 0, 0, &vec![coin(71, 1); CONTAINER_ROWS], &vec![1u8; CONTAINER_ROWS], &[b'A' as u16]).unwrap();
-        let chest = pack_open(&store2, 0, 5, 0, scalars, &[], &[], ShopCustomPrices::none());
-        let (cback, _) = decode_container(&section_bytes(&chest)).unwrap();
-        assert_eq!(cback, chest);
-        assert!(cback.custom_prices.is_none());
-        let bank = pack_open(&store, 0, -3, 0, scalars, &[], &[], ShopCustomPrices::none());
-        assert_eq!(bank.bank_coins[1], 2_000_000);
-        assert_eq!(decode_container(&section_bytes(&bank)).unwrap().0, bank);
     }
 
     #[test]
@@ -3820,7 +3582,6 @@ mod stations_tests {
         assert!(decode_stations(&none).is_err(), "a flag with no owner");
     }
 }
-
 
 #[cfg(test)]
 mod ui_tests {

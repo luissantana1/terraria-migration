@@ -2,7 +2,7 @@
 //! (Elements/UIGenProgressBar.cs, the drawn bar) and `UIHeader` (the message, `text::new_header`): the world generation and
 //! world load progress screen (plan 70, 8g3a). Pattern A: an element tree owned by its [`UserInterface`].
 //!
-//! Caller inputs (decision 128: the managed host runs worldgen and owns `WorldGenerator`): [`WorldLoadFrame`] per frame (the
+//! Caller inputs (decision 128: the host runs worldgen and owns `WorldGenerator`): [`WorldLoadFrame`] per frame (the
 //! generation progress `TotalProgress`, `Value`, `Message`, whether the controller exists and has a queued abort, the
 //! inventory trigger, the screen height, the world-gen flags the message and the bar read) and [`WorldLoadTexts`]
 //! (`UI.Canceling`, `UI.WorldGenEasterEgg_GeneratingBees`). The random draws (`Main.rand`, the drunk text and the drunk bar)

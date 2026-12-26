@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    # What the client and the game share: snapshot, input, commands, tables.
     "crates/terraria_rs",
     # The native client (PLATFORM_ARCHITECTURE.md step 3 on; plans/65-window-and-vulkan.md).
     "crates/trs_platform",
@@ -27,9 +28,8 @@ members = [
     # The write guard of the native side (plan 72, 10a.12 close-out 2a): no write under the real saves or the sandbox originals.
     "crates/trs_saveguard",
 ]
-# A plain `cargo build` / `cargo test` (the tools/*.sh scripts) still builds only the game library; the client needs
-# `-p trs_client` or `--workspace`.
-default-members = ["crates/terraria_rs"]
+# A plain `cargo build` makes the game: the client, the host and the server.
+default-members = ["crates/trs_client", "crates/trs_game"]
 resolver = "2"
 
 [workspace.package]

@@ -17,18 +17,6 @@ pub(crate) unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
     }
 }
 
-/// Mutable form of [`slice`].
-///
-/// # Safety
-/// When `len > 0`, `ptr` must be non-null, aligned, and valid for `len` writes for the returned lifetime.
-pub(crate) unsafe fn slice_mut<'a, T>(ptr: *mut T, len: usize) -> &'a mut [T] {
-    if len == 0 {
-        &mut []
-    } else {
-        std::slice::from_raw_parts_mut(ptr, len)
-    }
-}
-
 /// True when a caller-supplied array cannot be borrowed: a negative count, or a null pointer with a positive count.
 /// Entry points return their error code for this case before they borrow.
 pub(crate) fn is_bad<T>(ptr: *const T, count: i32) -> bool {

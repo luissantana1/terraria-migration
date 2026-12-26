@@ -9,10 +9,10 @@ use std::sync::Mutex;
 const MSEED: i32 = 161_803_398;
 const SAMPLE_SCALE: f64 = 4.656_612_875_245_797e-10;
 
-pub const OK: i32 = 0;
-pub const BAD_HANDLE: i32 = -1;
-pub const BAD_ARGUMENT: i32 = -2;
-pub const PANICKED: i32 = i32::MIN;
+pub(crate) const OK: i32 = 0;
+pub(crate) const BAD_HANDLE: i32 = -1;
+pub(crate) const BAD_ARGUMENT: i32 = -2;
+pub(crate) const PANICKED: i32 = i32::MIN;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct UnifiedRandom {
@@ -63,13 +63,6 @@ impl UnifiedRandom {
         self.inext = 0;
     }
 
-    /// A generator in the given state (`inext`, `SeedArray`), as read from a managed `UnifiedRandom`.
-    pub fn from_state(inext: u32, seed_array: [i32; 56]) -> Result<Self, ()> {
-        let mut out = Self { inext: 0, seed_array: [0; 56] };
-        out.import_state(inext, seed_array)?;
-        Ok(out)
-    }
-
     /// The state to write back into a managed `UnifiedRandom` (`inext`, `SeedArray`).
     pub fn export_state(&self) -> (u32, [i32; 56]) {
         (self.inext, self.seed_array)
@@ -105,7 +98,7 @@ impl UnifiedRandom {
         num3
     }
 
-    pub fn peek(&self) -> i32 {
+    pub(crate) fn peek(&self) -> i32 {
         let mut num = self.inext + 1;
         if num > 55 {
             num = 1;
@@ -157,7 +150,8 @@ impl UnifiedRandom {
         self.sample()
     }
 
-    pub fn next_bytes(&mut self, bytes: &mut [u8]) {
+    #[cfg(test)]
+    pub(crate) fn next_bytes(&mut self, bytes: &mut [u8]) {
         for byte in bytes {
             *byte = (self.internal_sample() % 256) as u8;
         }
@@ -171,6 +165,7 @@ struct Slot {
 
 static REGISTRY: Mutex<Vec<Slot>> = Mutex::new(Vec::new());
 
+#[cfg(test)]
 fn encode(index: usize, generation: u32) -> u64 {
     (u64::from(generation) << 32) | (index as u64 + 1)
 }
@@ -198,8 +193,8 @@ fn guarded(f: impl FnOnce() -> i32 + std::panic::UnwindSafe) -> i32 {
     std::panic::catch_unwind(f).unwrap_or(PANICKED)
 }
 
-#[no_mangle]
-pub extern "C" fn trs_rng_create(seed: i32, out_handle: *mut u64) -> i32 {
+#[cfg(test)]
+pub(crate) fn trs_rng_create(seed: i32, out_handle: *mut u64) -> i32 {
     if out_handle.is_null() {
         return BAD_ARGUMENT;
     }
@@ -223,8 +218,8 @@ pub extern "C" fn trs_rng_create(seed: i32, out_handle: *mut u64) -> i32 {
     })
 }
 
-#[no_mangle]
-pub extern "C" fn trs_rng_destroy(handle: u64) -> i32 {
+#[cfg(test)]
+pub(crate) fn trs_rng_destroy(handle: u64) -> i32 {
     guarded(|| {
         let Some((index, generation)) = decode(handle) else {
             return BAD_HANDLE;
@@ -243,13 +238,8 @@ pub extern "C" fn trs_rng_destroy(handle: u64) -> i32 {
     })
 }
 
-#[no_mangle]
-pub extern "C" fn trs_rng_set_seed(handle: u64, seed: i32) -> i32 {
-    guarded(|| with_rng(handle, |r| r.set_seed(seed)).map_or_else(|e| e, |_| OK))
-}
-
-#[no_mangle]
-pub extern "C" fn trs_rng_import_state(
+#[cfg(test)]
+pub(crate) fn trs_rng_import_state(
     handle: u64,
     inext: u32,
     seed_array: *const i32,
@@ -270,28 +260,8 @@ pub extern "C" fn trs_rng_import_state(
     })
 }
 
-/// Writes a handle's state (`inext`, the 56-entry `SeedArray`) so the host can copy it into a managed instance.
-#[no_mangle]
-pub extern "C" fn trs_rng_export_state(handle: u64, inext: *mut u32, seed_array: *mut i32, len: i32) -> i32 {
-    if inext.is_null() || seed_array.is_null() || len != 56 {
-        return BAD_ARGUMENT;
-    }
-    if crate::ffi_slice::is_bad(seed_array as *const i32, 56) { return BAD_ARGUMENT; }
-    guarded(|| match with_rng(handle, |r| r.export_state()) {
-        Ok((value, array)) => {
-            unsafe {
-                *inext = value;
-                crate::ffi_slice::slice_mut(seed_array, 56).copy_from_slice(&array);
-            }
-            OK
-        }
-        Err(e) => e,
-    })
-}
-
 macro_rules! out_call {
     ($name:ident, $ty:ty, |$rng:ident| $body:expr) => {
-        #[no_mangle]
         pub extern "C" fn $name(handle: u64, out: *mut $ty) -> i32 {
             if out.is_null() {
                 return BAD_ARGUMENT;
@@ -311,73 +281,9 @@ out_call!(trs_rng_peek, i32, |rng| rng.peek());
 out_call!(trs_rng_next, i32, |rng| rng.next());
 out_call!(trs_rng_next_double, f64, |rng| rng.next_double());
 
-#[no_mangle]
-pub extern "C" fn trs_rng_next_max(handle: u64, max: i32, out: *mut i32) -> i32 {
-    if out.is_null() || max < 0 {
-        return BAD_ARGUMENT;
-    }
-    guarded(|| match with_rng(handle, |r| r.next_max(max)) {
-        Ok(Ok(value)) => {
-            unsafe { *out = value };
-            OK
-        }
-        Ok(Err(())) => BAD_ARGUMENT,
-        Err(e) => e,
-    })
-}
-
-#[no_mangle]
-pub extern "C" fn trs_rng_next_range(handle: u64, min: i32, max: i32, out: *mut i32) -> i32 {
-    if out.is_null() || min > max {
-        return BAD_ARGUMENT;
-    }
-    guarded(|| match with_rng(handle, |r| r.next_range(min, max)) {
-        Ok(Ok(value)) => {
-            unsafe { *out = value };
-            OK
-        }
-        Ok(Err(())) => BAD_ARGUMENT,
-        Err(e) => e,
-    })
-}
-
-#[no_mangle]
-pub extern "C" fn trs_rng_next_bytes(handle: u64, bytes: *mut u8, len: i32) -> i32 {
-    if crate::ffi_slice::is_bad(bytes, len as i32) { return BAD_ARGUMENT; }
-    if len < 0 || (len > 0 && bytes.is_null()) {
-        return BAD_ARGUMENT;
-    }
-    guarded(|| {
-        let slice = if len == 0 {
-            &mut []
-        } else {
-            unsafe { crate::ffi_slice::slice_mut(bytes, len as usize) }
-        };
-        with_rng(handle, |r| r.next_bytes(slice)).map_or_else(|e| e, |_| OK)
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn export_import_round_trip_continues_the_stream() {
-        let mut a = UnifiedRandom::new(4242);
-        for _ in 0..77 { a.next(); }
-        let (inext, array) = a.export_state();
-        let mut b = UnifiedRandom::from_state(inext, array).unwrap();
-        for _ in 0..200 { assert_eq!(a.next_max(1000), b.next_max(1000)); }
-        let mut handle = 0u64;
-        assert_eq!(trs_rng_create(9, &mut handle), OK);
-        let mut out_inext = 0u32;
-        let mut out_array = [0i32; 56];
-        assert_eq!(trs_rng_export_state(handle, &mut out_inext, out_array.as_mut_ptr(), 56), OK);
-        assert_eq!((out_inext, out_array), UnifiedRandom::new(9).export_state());
-        assert_eq!(trs_rng_export_state(handle, &mut out_inext, out_array.as_mut_ptr(), 55), BAD_ARGUMENT);
-        assert_eq!(trs_rng_destroy(handle), OK);
-        assert!(UnifiedRandom::from_state(56, [0; 56]).is_err());
-    }
 
     #[test]
     fn known_reference_sequence() {
@@ -474,18 +380,4 @@ mod tests {
         assert_eq!(trs_rng_destroy(handle), OK);
     }
 
-    #[test]
-    fn ffi_rejects_bad_arguments() {
-        assert_eq!(trs_rng_create(1, std::ptr::null_mut()), BAD_ARGUMENT);
-        let mut handle = 0;
-        assert_eq!(trs_rng_create(1, &mut handle), OK);
-        assert_eq!(trs_rng_next(handle, std::ptr::null_mut()), BAD_ARGUMENT);
-        assert_eq!(trs_rng_next_max(handle, -1, &mut 0), BAD_ARGUMENT);
-        assert_eq!(trs_rng_next_range(handle, 2, 1, &mut 0), BAD_ARGUMENT);
-        assert_eq!(
-            trs_rng_next_bytes(handle, std::ptr::null_mut(), 1),
-            BAD_ARGUMENT
-        );
-        assert_eq!(trs_rng_destroy(handle), OK);
-    }
 }

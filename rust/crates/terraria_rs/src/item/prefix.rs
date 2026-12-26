@@ -7,7 +7,7 @@ use crate::item_record::ItemRecord;
 use crate::unified_random::UnifiedRandom;
 
 /// `Item.IsAPrefixableAccessory`: an accessory that is not vanity and whose type may take prefixes.
-pub fn is_a_prefixable_accessory(item_type: i32, accessory: bool, vanity: bool) -> bool {
+pub(crate) fn is_a_prefixable_accessory(item_type: i32, accessory: bool, vanity: bool) -> bool {
     accessory && !vanity && CAN_GET_PREFIXES.get(item_type) != 0
 }
 
@@ -46,17 +46,9 @@ pub fn can_have_prefixes(item_type: i32, accessory: bool, vanity: bool) -> bool 
     rollable_prefixes(item_type, accessory, vanity).is_some()
 }
 
-/// `Item.CanRollPrefix(prefix)`.
-pub fn can_roll_prefix(item_type: i32, accessory: bool, vanity: bool, prefix: i32) -> bool {
-    match rollable_prefixes(item_type, accessory, vanity) {
-        Some(list) => list.contains(&prefix),
-        None => false,
-    }
-}
-
 /// `Item.RollAPrefix(random, ref rolledPrefix)`: one `Next(length)` draw from the type's list. `None` when the type has
 /// no list (the C# returns false and leaves the prefix as it was).
-pub fn roll_a_prefix(rng: &mut UnifiedRandom, item_type: i32, accessory: bool, vanity: bool) -> Option<i32> {
+pub(crate) fn roll_a_prefix(rng: &mut UnifiedRandom, item_type: i32, accessory: bool, vanity: bool) -> Option<i32> {
     let list = rollable_prefixes(item_type, accessory, vanity)?;
     let k = rng.next_max(list.len() as i32).ok()? as usize;
     Some(list[k])
@@ -70,7 +62,7 @@ pub struct PrefixStats {
 }
 
 /// The switch row of a prefix (its defaults when no case names it).
-pub fn prefix_mult(prefix: i32) -> PrefixMult {
+pub(crate) fn prefix_mult(prefix: i32) -> PrefixMult {
     match PREFIX_MULT_ROWS.binary_search_by_key(&prefix, |r| r.0) {
         Ok(k) => PREFIX_MULT_ROWS[k].1,
         Err(_) => PrefixMult { dmg: 1.0, kb: 1.0, spd: 1.0, size: 1.0, shtspd: 1.0, mcst: 1.0, crt: 0, tagdmg: 0, arpen: 0 },
@@ -140,7 +132,7 @@ impl RoundTiesEven for f32 {
 }
 
 /// `Item.BestPrefixValue()`: the largest value among the type's rollable prefixes that do not refuse the item.
-pub fn best_prefix_value(rec: &ItemRecord, accessory: bool, vanity: bool) -> f32 {
+pub(crate) fn best_prefix_value(rec: &ItemRecord, accessory: bool, vanity: bool) -> f32 {
     let Some(list) = rollable_prefixes(rec.type_, accessory, vanity) else {
         return 0.0;
     };
@@ -265,13 +257,6 @@ mod tests {
         assert_eq!(PREFIXES_FOR_SWORDS[39], 81);
         assert_eq!(PREFIXES_FOR_SPEARS.len(), 14);
         assert_eq!(PREFIXES_FOR_ACCESSORIES.len(), 19);
-    }
-
-    #[test]
-    fn can_roll_prefix_checks_membership() {
-        assert!(can_roll_prefix(1, false, false, 81));
-        assert!(!can_roll_prefix(1, false, false, 82));
-        assert!(!can_roll_prefix(0, false, false, 1));
     }
 
     #[test]

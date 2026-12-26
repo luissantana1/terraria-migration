@@ -10,7 +10,7 @@
 //! - any path with the components `.local/share/Terraria` in a row, or a component `ref-sandbox-1`, wherever it is.
 //!
 //! The path is made absolute, `.` and `..` are folded, and symbolic links are resolved through the longest part that exists, so
-//! a link into a forbidden folder is caught too. The C# host has the same rule in `csharp/common/PortDiag/SaveGuard.cs`.
+//! a link into a forbidden folder is caught too. The host has the same rule in `csharp/common/PortDiag/SaveGuard.cs`.
 
 use std::io;
 use std::path::{Component, Path, PathBuf};

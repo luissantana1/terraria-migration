@@ -1,5 +1,5 @@
 //! Plan 72, 10a.12: the profile actions, a typed up-frame (kind 0x92, fixed 1024 bytes, `csharp/common/PortDiag/ProfileActions.cs`).
-//! The managed host keeps the `.plr` and `.wld` writers until step 15 (decision Q5); the client asks it to do what vanilla's menu
+//! The host keeps the `.plr` and `.wld` writers until step 15 (decision Q5); the client asks it to do what vanilla's menu
 //! screens do to the files, naming the file by the path of the host's own 0x8C list. No snapshot field, no command kind, no input bit.
 //!
 //! Layout: kind u8 0x92; action u8; path (u16 length, UTF-8); text (u16 length, UTF-8); zero padding to 1024 bytes.

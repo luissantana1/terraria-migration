@@ -1,4 +1,4 @@
-//! The saved characters and worlds the title menu's select screens draw (plan 72, 10a.8b/c). The managed host reads the files
+//! The saved characters and worlds the title menu's select screens draw (plan 72, 10a.8b/c). The host reads the files
 //! and sends the rows every tick as kind 0x8C (`csharp/common/PortDiag/MenuListFeed.cs`, a down-frame before the snapshot, no
 //! bump). This module decodes the frame and turns the rows into the screens' inputs ([`PlayerIn`], [`WorldIn`]).
 //!

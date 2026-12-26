@@ -1,7 +1,7 @@
 //! The state of the running game. Everything is C#'s: static fields by class (`state/`), objects behind shared references, the tiles in one grid.
 //!
 //! Like the generator's state it is always shared and never `&mut` (trs_worldgen's rt.rs says why), and it belongs to one thread. The native gameplay
-//! modules work on plain records; the host copies an object into its record and back around them, as the C# host does today.
+//! modules work on plain records; the host copies an object into its record and back around them, as the host does today.
 
 use crate::state::conditional_dialogue::KIND_CONDITIONAL_DIALOGUE_FREE_CAKE_DIALOGUE;
 use crate::state::statics::Statics;
@@ -159,7 +159,7 @@ impl Game {
         f("Terraria.Main.instance._achievements", &self.achievements);
     }
 
-    /// The state the C# host wrote.
+    /// The state the recorder wrote.
     pub fn load(s: &State) -> Game {
         let g = Game::new(s.width, s.height);
         for x in 0..s.width {
@@ -193,7 +193,7 @@ impl Game {
         g
     }
 
-    /// Where this state differs from the one the C# host wrote.
+    /// Where this state differs from the one the recorder wrote.
     pub fn differences(&self, s: &State) -> Vec<String> {
         self.compare(s).0
     }

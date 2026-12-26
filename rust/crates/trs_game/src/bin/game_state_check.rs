@@ -1,4 +1,4 @@
-//! Plan 75, 15b-0: loads the states the C# host wrote (tools/state-dump.sh) and compares them with what the native state holds of them.
+//! Plan 75, 15b-0: loads the states the recorder wrote (tools/state-dump.sh) and compares them with what the native state holds of them.
 //!   game_state_check DIR [--changes]
 //! For every file: the state is loaded and compared field by field, object by object, tile by tile. Then one file is held against the next, which must
 //! show differences: time went on. Exit 0: everything held, and every static field of the host is either in the native state or on its list of

@@ -4,7 +4,7 @@
 //! `CraftingRequests`) stays with the caller.
 
 use super::recipe::{Lookup, RecipeBook, RecipeEntry, FAKE_ITEM_ID_OFFSET};
-use super::recipe_table::{RecipeGroupDef, RECIPE_ALCHEMY};
+use super::recipe_table::RecipeGroupDef;
 use super::recipe_table::{
     RECIPE_NEED_GRAVEYARD_BIOME, RECIPE_NEED_HONEY, RECIPE_NEED_LAVA, RECIPE_NEED_MECHDUSA, RECIPE_NEED_SNOW_BIOME,
     RECIPE_NEED_TORCH_GODS_FAVOR, RECIPE_NEED_WATER,
@@ -13,7 +13,7 @@ use std::collections::{BTreeSet, HashMap};
 
 /// `Recipe.CollectItems`: each slot with a stack adds its stack to the owned count of its type.
 /// `slots[..cap]` is read in order (pristine reads `currentInventory[i]` for `i < slotCap`).
-pub fn collect_items(owned: &mut HashMap<i32, i32>, slots: &[(i32, i32)], cap: usize) -> Result<(), usize> {
+pub(crate) fn collect_items(owned: &mut HashMap<i32, i32>, slots: &[(i32, i32)], cap: usize) -> Result<(), usize> {
     if cap > slots.len() {
         return Err(slots.len());
     }
@@ -38,16 +38,9 @@ pub fn add_fake_counts(owned: &mut HashMap<i32, i32>, groups: &[RecipeGroupDef])
     }
 }
 
-/// `Recipe.SubtractOwnedItem`: takes `stack` from an owned key that exists, down to 0.
-pub fn subtract_owned(owned: &mut HashMap<i32, i32>, key: i32, stack: i32) {
-    if let Some(v) = owned.get_mut(&key) {
-        *v = (*v - stack).max(0);
-    }
-}
-
 /// `Recipe.HowManyTimesCanRecipeBeCrafted(requiredItems)`. A missing key is 0; every stack is positive (the table test
 /// checks it), so the division is exact C# int division.
-pub fn how_many_times(required: &[Lookup], owned: &HashMap<i32, i32>) -> i32 {
+pub(crate) fn how_many_times(required: &[Lookup], owned: &HashMap<i32, i32>) -> i32 {
     let mut num = i32::MAX;
     for l in required {
         let Some(&value) = owned.get(&l.key) else {
@@ -102,7 +95,7 @@ pub enum Missing {
 
 /// `Recipe.PlayerMeetsEnvironmentConditions`: every check runs (no early exit), so `missing` lists all unmet ones.
 pub fn player_meets_environment(entry: &RecipeEntry, env: &Environment, mut missing: Option<&mut Vec<Missing>>) -> bool {
-    let mut push = |m: Missing, missing: &mut Option<&mut Vec<Missing>>| {
+    let push = |m: Missing, missing: &mut Option<&mut Vec<Missing>>| {
         if let Some(list) = missing.as_deref_mut() {
             list.push(m);
         }
@@ -224,9 +217,6 @@ pub fn owned_for_player(
     add_fake_counts(&mut owned, groups);
     Ok(owned)
 }
-
-/// `RECIPE_ALCHEMY`: recipes at station 13. Re-exported for the callers that filter by station kind.
-pub const ALCHEMY_FLAG: u16 = RECIPE_ALCHEMY;
 
 #[cfg(test)]
 mod tests {
@@ -359,8 +349,4 @@ mod tests {
         assert_eq!(o.get(&23), Some(&1));
     }
 
-    #[test]
-    fn alchemy_flag_is_the_table_bit() {
-        assert_eq!(ALCHEMY_FLAG, RECIPE_ALCHEMY);
-    }
 }

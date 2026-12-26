@@ -6,26 +6,23 @@
 
 use std::cell::Cell;
 
-use super::defaults::{apply_defaults_with_variant, ColorSource, ColorValue, DefaultsEnv, DefaultsError};
+use super::defaults::{apply_defaults_with_variant, ColorValue, DefaultsEnv, DefaultsError};
 use crate::item_record::ItemRecord;
 
-/// Return codes of the exports (0 is success).
-pub const OK: i32 = 0;
-pub const ERR_NULL: i32 = -1;
-pub const ERR_ENV_NOT_SET: i32 = -2;
-pub const ERR_ENV_RANGE: i32 = -3;
-pub const ERR_RAW: i32 = -4;
-pub const ERR_DEPTH: i32 = -5;
-pub const ERR_DIVIDE_BY_ZERO: i32 = -6;
-pub const ERR_KIND: i32 = -7;
+pub(crate) const ERR_ENV_NOT_SET: i32 = -2;
+pub(crate) const ERR_ENV_RANGE: i32 = -3;
+pub(crate) const ERR_RAW: i32 = -4;
+pub(crate) const ERR_DEPTH: i32 = -5;
+pub(crate) const ERR_DIVIDE_BY_ZERO: i32 = -6;
+pub(crate) const ERR_KIND: i32 = -7;
 /// The run read a dye lookup for another type (the record's `type` changed, e.g. `this.type = 227`): the caller answers
 /// with that type's dye values and runs again (`DefaultsOut::dye_request`).
 pub const ERR_DYE_REQUEST: i32 = -9;
 
 /// The `UseSound` output kinds (`trs_item_set_defaults`): untouched, `null`, or a sound name.
-pub const SOUND_NONE: i32 = 0;
-pub const SOUND_NULL: i32 = 1;
-pub const SOUND_NAME: i32 = 2;
+pub(crate) const SOUND_NONE: i32 = 0;
+pub(crate) const SOUND_NULL: i32 = 1;
+pub(crate) const SOUND_NAME: i32 = 2;
 
 /// The registry values of one call.
 #[derive(Clone, Copy)]
@@ -173,160 +170,9 @@ fn finish(
     })
 }
 
-/// The export's encoding of `ColorValue` (see `DefaultsOut::color_kind`).
-fn color_kind(c: ColorValue) -> i32 {
-    match c {
-        ColorValue::Default => 0,
-        ColorValue::Literal(..) => 1,
-        ColorValue::Player(ColorSource::Hair) => 2,
-        ColorValue::Player(ColorSource::Pants) => 3,
-        ColorValue::Player(ColorSource::Shirt) => 4,
-        ColorValue::Player(ColorSource::Skin) => 5,
-    }
-}
-
-fn color_part(c: ColorValue, k: usize) -> i32 {
-    match c {
-        ColorValue::Literal(r, g, b, a) => [r, g, b, a][k],
-        _ => 0,
-    }
-}
-
-/// Sets the item registry's count (`ItemID.Count` of the running content). The C# bridge calls it once, when the
-/// Rust library comes up. Returns 0, or `ERR_ENV_RANGE` for a count that is not positive or disagrees with an earlier one.
-#[no_mangle]
-pub extern "C" fn trs_item_registry_set_count(count: i32) -> i32 {
-    crate::guard(|| match super::registry::set_item_count(count) {
-        Ok(()) => 0,
-        Err(e) => e,
-    })
-}
-
-/// Pushes the world's variant conditions (bit k-1 is `CONDITION` k of `item::variant_table`) and `Main.infectedSeed`
-/// (bit 16) for the native envs that set item defaults outside `trs_item_set_defaults` (world items, loot, drops, the
-/// player's pickups). Returns 0.
-#[no_mangle]
-pub extern "C" fn trs_item_set_world_conditions(bits: u32) -> i32 {
-    crate::guard(|| {
-        super::registry::set_world_conditions(bits);
-        0
-    })
-}
-
-/// What `trs_item_set_defaults` returns besides the record: the variant id, the sound kind and name (a UTF-8 slice of
-/// static data), and the presentation flags. `presentation` 1 means the caller runs the managed body instead.
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct DefaultsOut {
-    pub variant: i32,
-    pub sound_kind: i32,
-    pub sound_ptr: *const u8,
-    pub sound_len: i32,
-    /// The colour: 0 default, 1 literal (`color_r..color_a`), 2 hair, 3 pants, 4 shirt, 5 skin of the local player.
-    pub color_kind: i32,
-    pub color_r: i32,
-    pub color_g: i32,
-    pub color_b: i32,
-    pub color_a: i32,
-    pub rebuild_tooltip: i32,
-    /// With `ERR_DYE_REQUEST`: the type whose dye values the caller passes on the next try.
-    pub dye_request: i32,
-}
-
-/// `SetDefaults(item_type, variant)` on `record` (in and out: the caller packs the managed item first). `variant_arg` is
-/// -1 for the world-selected variant, else the variant id. `conditions` is a bit mask (bit k-1: condition k is met).
-/// `proj_hook` and `is_a_material` are the managed bool arrays, read for the call only (pinned by the caller). `dye_armor`
-/// and `dye_hair` are the dye lookups of `item_type`. Writes `out`; returns OK or an `ERR_*` code.
-#[no_mangle]
-#[allow(clippy::too_many_arguments)]
-pub extern "C" fn trs_item_set_defaults(
-    item_type: i32,
-    variant_arg: i32,
-    conditions: u32,
-    infected_seed: i32,
-    dye_type: i32,
-    dye_armor: i32,
-    dye_hair: i32,
-    dye_type2: i32,
-    dye_armor2: i32,
-    dye_hair2: i32,
-    item_count: i32,
-    proj_hook: *const u8,
-    proj_len: i32,
-    is_a_material: *const u8,
-    material_len: i32,
-    record: *mut ItemRecord,
-    out: *mut DefaultsOut,
-) -> i32 {
-    crate::guard(std::panic::AssertUnwindSafe(|| {
-        if record.is_null() || out.is_null() || proj_hook.is_null() || is_a_material.is_null() {
-            return ERR_NULL;
-        }
-        // The count is the registry's (set once by `trs_item_registry_set_count`): a call that disagrees is an error.
-        match super::registry::item_count() {
-            Ok(n) if n == item_count => {}
-            _ => return ERR_ENV_RANGE,
-        }
-        if proj_len < 0 || material_len != item_count {
-            return ERR_ENV_RANGE;
-        }
-        let variant = match variant_arg {
-            -1 => None,
-            v if (0..=255).contains(&v) => Some(v as u8),
-            _ => return ERR_KIND,
-        };
-        // SAFETY: the caller passes arrays of the given lengths, valid for this call only, and a valid exclusive record
-        // and out pointer.
-        let (hook, material, rec) = unsafe {
-            (
-                std::slice::from_raw_parts(proj_hook, proj_len as usize),
-                std::slice::from_raw_parts(is_a_material, material_len as usize),
-                &mut *record,
-            )
-        };
-        let inputs = Inputs {
-            item_count,
-            proj_hook: hook,
-            is_a_material: material,
-            conditions,
-            infected_seed: infected_seed != 0,
-            dye_types: [dye_type, dye_type2],
-            dye: [(dye_armor, dye_hair), (dye_armor2, dye_hair2)],
-        };
-        match run_defaults(&inputs, rec, item_type, variant) {
-            (Err(ERR_DYE_REQUEST), Some(id)) => {
-                // SAFETY: `out` is valid (checked above).
-                unsafe { (*out).dye_request = id };
-                ERR_DYE_REQUEST
-            }
-            (Err(code), _) => code,
-            (Ok(r), _) => {
-                // SAFETY: `out` is a valid pointer (checked above).
-                unsafe {
-                    *out = DefaultsOut {
-                        variant: r.variant as i32,
-                        sound_kind: r.sound_kind,
-                        sound_ptr: r.sound_name.as_ptr(),
-                        sound_len: r.sound_name.len() as i32,
-                        color_kind: color_kind(r.color),
-                        color_r: color_part(r.color, 0),
-                        color_g: color_part(r.color, 1),
-                        color_b: color_part(r.color, 2),
-                        color_a: color_part(r.color, 3),
-                        rebuild_tooltip: r.rebuild_tooltip as i32,
-                        dye_request: 0,
-                    };
-                }
-                OK
-            }
-        }
-    }))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::item::variant_table::{CONDITION_REMIX_WORLD, VARIANT_STRONGER};
 
     /// The inputs of a call of type `t` (its dye values are the test's: armor 0, hair -1).
     fn at<'a>(t: i32, hook: &'a [u8], material: &'a [u8]) -> Inputs<'a> {
@@ -335,20 +181,6 @@ mod tests {
 
     fn inputs<'a>(hook: &'a [u8], material: &'a [u8]) -> Inputs<'a> {
         Inputs { item_count: crate::item::defaults_table::VANILLA_ITEM_COUNT, proj_hook: hook, is_a_material: material, conditions: 0, infected_seed: false, dye_types: [0, -1], dye: [(0, -1), (0, -1)] }
-    }
-
-    #[test]
-    fn set_defaults_uses_the_call_inputs_and_conditions() {
-        let (hook, mat) = (vec![0u8; 1136], vec![0u8; 6196]);
-        let mut r = ItemRecord::default();
-        let got = set_defaults(&at(112, &hook, &mat), &mut r, 112, None).unwrap();
-        assert_eq!(got.variant, 0);
-        let mut r = ItemRecord::default();
-        let mut i = inputs(&hook, &mat);
-        i.conditions = 1 << (CONDITION_REMIX_WORLD - 1);
-        let got = set_defaults(&Inputs { dye_types: [112, -1], ..i }, &mut r, 112, None).unwrap();
-        assert_eq!(got.variant, VARIANT_STRONGER);
-        assert_eq!({ r.type_ }, 112);
     }
 
     #[test]
@@ -399,19 +231,4 @@ mod tests {
         assert_eq!({ r.shoot }, 0);
     }
 
-    #[test]
-    fn exports_check_their_arguments() {
-        let mut r = ItemRecord::default();
-        let mut out = DefaultsOut { variant: 0, sound_kind: 0, sound_ptr: std::ptr::null(), sound_len: 0, color_kind: 0, color_r: 0, color_g: 0, color_b: 0, color_a: 0, rebuild_tooltip: 0, dye_request: 0 };
-        let (hook, mat) = (vec![0u8; 1136], vec![0u8; 6196]);
-        assert_eq!(super::super::registry::set_item_count(6196), Ok(()));
-        let call = |t: i32, v: i32, rec: *mut ItemRecord, o: *mut DefaultsOut, m: &[u8]| unsafe {
-            trs_item_set_defaults(t, v, 0, 0, t, 0, -1, -1, 0, -1, 6196, hook.as_ptr(), 1136, m.as_ptr(), m.len() as i32, rec, o)
-        };
-        assert_eq!(call(1, -1, std::ptr::null_mut(), &mut out, &mat), ERR_NULL);
-        assert_eq!(call(1, -7, &mut r, &mut out, &mat), ERR_KIND);
-        assert_eq!(call(1, -1, &mut r, &mut out, &mat[..10]), ERR_ENV_RANGE);
-        assert_eq!(call(1, -1, &mut r, &mut out, &mat), OK);
-        assert_eq!(out.sound_kind, SOUND_NAME);
-    }
 }

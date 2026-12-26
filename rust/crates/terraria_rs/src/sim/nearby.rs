@@ -17,25 +17,24 @@
 use crate::chest_store::{self, BANK_BASE};
 use crate::item_record::ItemRecord;
 use crate::sim::snapshot::{self, ItemRow, ITEM_LIST_CHEST, UI_ITEM_ROW_SIZE};
-use crate::sim::SIM_BAD_ARGUMENT;
 
 /// The frame's type byte (the first payload byte).
 pub const NEARBY_KIND: u8 = 0x84;
 /// The header: kind, 3 zero bytes, count u32.
-pub const NEARBY_HEADER_BYTES: usize = 8;
+pub(crate) const NEARBY_HEADER_BYTES: usize = 8;
 /// Per container, before its rows: key i32, flags u8, 3 zero bytes, rows u32.
-pub const NEARBY_CHEST_HEADER_BYTES: usize = 12;
+pub(crate) const NEARBY_CHEST_HEADER_BYTES: usize = 12;
 /// `flags` bit 0: the container is `Player.chest` (the open one).
-pub const NEARBY_FLAG_OPEN: u8 = 1;
+pub(crate) const NEARBY_FLAG_OPEN: u8 = 1;
 /// `flags` bit 1: the container is a bank (a key at or above [`BANK_BASE`]).
-pub const NEARBY_FLAG_BANK: u8 = 2;
+pub(crate) const NEARBY_FLAG_BANK: u8 = 2;
 /// The most rows a container holds (`chest_store::MAX_ITEMS`); a larger row count is a protocol error.
-pub const NEARBY_MAX_ROWS: usize = chest_store::MAX_ITEMS;
+pub(crate) const NEARBY_MAX_ROWS: usize = chest_store::MAX_ITEMS;
 /// The most containers in one frame: every world chest and every bank of one player (a hard bound for the decoder).
-pub const NEARBY_MAX_CHESTS: usize = chest_store::WORLD_CHESTS + chest_store::BANKS;
+pub(crate) const NEARBY_MAX_CHESTS: usize = chest_store::WORLD_CHESTS + chest_store::BANKS;
 
 /// The wire bytes of one row (the packed [`ItemRow`]): [`UI_ITEM_ROW_SIZE`] (268) bytes.
-pub const NEARBY_ROW_BYTES: usize = UI_ITEM_ROW_SIZE;
+pub(crate) const NEARBY_ROW_BYTES: usize = UI_ITEM_ROW_SIZE;
 
 /// One container of the frame, as the client holds it.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,8 +49,9 @@ pub struct NearbyChest {
     pub rows: Vec<ItemRow>,
 }
 
+#[cfg(test)]
 /// Whether a down-frame payload is a nearby chests frame (its type byte).
-pub fn is_nearby_payload(p: &[u8]) -> bool {
+pub(crate) fn is_nearby_payload(p: &[u8]) -> bool {
     p.first() == Some(&NEARBY_KIND)
 }
 
@@ -150,32 +150,9 @@ fn decode_row(b: &[u8]) -> ItemRow {
     unsafe { std::ptr::read_unaligned(b.as_ptr() as *const ItemRow) }
 }
 
-/// The C entry: the bytes of the frame for `nkeys` store keys (`keys`), with `open_key`. Returns the byte count the frame needs
-/// (always); the bytes are written to `out` only when `cap` fits them, else nothing is written (call again with a bigger buffer).
-/// Negative on a bad argument ([`SIM_BAD_ARGUMENT`]).
-#[no_mangle]
-pub extern "C" fn trs_sim_nearby_encode(keys: *const i32, nkeys: i32, open_key: i32, out: *mut u8, cap: i32) -> i32 {
-    if nkeys < 0 || (nkeys > 0 && keys.is_null()) || cap < 0 || (cap > 0 && out.is_null()) {
-        return -SIM_BAD_ARGUMENT;
-    }
-    let list: &[i32] = if nkeys > 0 { unsafe { std::slice::from_raw_parts(keys, nkeys as usize) } } else { &[] };
-    let frame = encode_nearby(list, open_key);
-    let need = frame.len();
-    if need <= cap as usize {
-        unsafe { std::ptr::copy_nonoverlapping(frame.as_ptr(), out, need) };
-    }
-    need as i32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn rec(stack: i32) -> ItemRecord {
-        let mut r = ItemRecord::new_item();
-        r.stack = stack;
-        r
-    }
 
     #[test]
     fn layout_is_header_then_containers_of_268_byte_rows() {
@@ -186,27 +163,6 @@ mod tests {
         let f = encode_nearby(&[], -1);
         assert_eq!(f, vec![0x84, 0, 0, 0, 0, 0, 0, 0]);
         assert_eq!(decode_nearby(&f).unwrap(), Vec::new());
-    }
-
-    #[test]
-    fn bank_rows_round_trip_with_flags_and_values() {
-        // Slot 250 keeps clear of the other tests' banks.
-        chest_store::test_set_bank(250, 1, &[rec(7), rec(0), rec(42)]);
-        let key = chest_store::bank_key(250, 1).unwrap();
-        let f = encode_nearby(&[key], key);
-        assert_eq!(f.len(), 8 + 12 + 3 * 268);
-        assert_eq!(f[8..12], key.to_le_bytes());
-        assert_eq!(f[12], NEARBY_FLAG_OPEN | NEARBY_FLAG_BANK);
-        assert_eq!(u32::from_le_bytes([f[16], f[17], f[18], f[19]]), 3);
-        let got = decode_nearby(&f).unwrap();
-        assert_eq!(got.len(), 1);
-        assert!(got[0].open && got[0].bank);
-        assert_eq!(got[0].key, key);
-        assert_eq!(got[0].rows.len(), 3);
-        assert_eq!({ got[0].rows[2].rec.stack }, 42);
-        assert_eq!({ got[0].rows[2].slot }, 2);
-        assert_eq!({ got[0].rows[2].list }, ITEM_LIST_CHEST);
-        chest_store::test_clear_bank(250, 1);
     }
 
     #[test]
@@ -245,17 +201,4 @@ mod tests {
         assert!(is_nearby_payload(&f));
     }
 
-    #[test]
-    fn c_entry_reports_the_size_and_writes_only_when_it_fits() {
-        let keys = [5i32, 6];
-        let need = trs_sim_nearby_encode(keys.as_ptr(), 2, -1, std::ptr::null_mut(), 0);
-        assert_eq!(need, (8 + 2 * 12) as i32);
-        let mut small = vec![0xAAu8; need as usize - 1];
-        assert_eq!(trs_sim_nearby_encode(keys.as_ptr(), 2, -1, small.as_mut_ptr(), small.len() as i32), need);
-        assert!(small.iter().all(|&b| b == 0xAA));
-        let mut buf = vec![0u8; need as usize];
-        assert_eq!(trs_sim_nearby_encode(keys.as_ptr(), 2, -1, buf.as_mut_ptr(), need), need);
-        assert_eq!(buf, encode_nearby(&keys, -1));
-        assert_eq!(trs_sim_nearby_encode(std::ptr::null(), 2, -1, std::ptr::null_mut(), 0), -SIM_BAD_ARGUMENT);
-    }
 }

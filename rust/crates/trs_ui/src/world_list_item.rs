@@ -5,7 +5,7 @@
 //! "newly generated" icons, and its draw: the name (grey with the load status when the file did not load), the divider, and
 //! the difficulty, size and created panels.
 //!
-//! Caller inputs (decision 128: the managed host reads the `.wld` files and sends the list): [`WorldIn`] per file (`id` is the
+//! Caller inputs (decision 128: the host reads the `.wld` files and sends the list): [`WorldIn`] per file (`id` is the
 //! file path as an opaque key; every `WorldFileData` value the item reads, with the texts the host formats: the cropped name,
 //! the seed text, the size name, the created date), [`WorldItemTexts`] (the vanilla language keys, resolved), [`WorldColors`]
 //! and the screen's [`WorldItemContext`] (the active player's mode, `menuMultiplayer`, the English culture flag).

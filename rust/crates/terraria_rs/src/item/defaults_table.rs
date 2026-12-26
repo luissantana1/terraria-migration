@@ -7,16 +7,12 @@
 use super::defaults::{BinOp, CallFn, CastTy, ColorSource, DefaultOp, Expr, UnOp, Val};
 use crate::item_record::ItemRecord;
 
-pub const SET_DEFAULTS_METHODS: usize = 5;
 /// The number of local-variable slots the op trees use (declarations of inlined helper bodies).
-pub const LOCAL_SLOTS: usize = 3;
-
-pub static RAW_TEXT: &[&str] = &[
-];
+pub(crate) const LOCAL_SLOTS: usize = 3;
 
 /// The top-level `SetDefaults(int Type, ItemVariant variant)` body: `ResetStats`, the id-range dispatch (SubCall),
 /// the post-steps. Run for `SetDefaults(type)`.
-pub static ITEM_DEFAULTS_TOP: &[DefaultOp] = &[
+pub(crate) static ITEM_DEFAULTS_TOP: &[DefaultOp] = &[
         DefaultOp::If {
             cond: &Expr::Bin(BinOp::Lt, &Expr::Type, &Expr::I(0)),
             then: &[
@@ -3638,7 +3634,7 @@ pub static ITEM_DEFAULTS_TOP: &[DefaultOp] = &[
         },
 ];
 
-pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
+pub(crate) static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
     // SetDefaults1
     &[
         DefaultOp::Switch {
@@ -98830,7 +98826,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
 ];
 
 /// Reads one record field as a value (the `Expr::Field` operand).
-pub fn read_item_field(rec: &ItemRecord, field: u8) -> Val {
+pub(crate) fn read_item_field(rec: &ItemRecord, field: u8) -> Val {
     match field {
         0 => Val::I(rec.width as i32),
         1 => Val::I(rec.height as i32),
@@ -98942,7 +98938,7 @@ pub fn read_item_field(rec: &ItemRecord, field: u8) -> Val {
 }
 
 /// Writes one record field from a value (the `Set` op), converting as the C# assignment does.
-pub fn set_item_field(rec: &mut ItemRecord, field: u8, val: Val) {
+pub(crate) fn set_item_field(rec: &mut ItemRecord, field: u8, val: Val) {
     match field {
         0 => rec.width = val.as_i32() as i32,
         1 => rec.height = val.as_i32() as i32,

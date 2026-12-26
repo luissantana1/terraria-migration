@@ -16,7 +16,7 @@
 //!   and 23 (dust) are not in this step either. Types in this step: 2, 169, 190-194, 317, 318.
 //!
 //! What it needs from the snapshot: `velocity` and `ai_action`. `ai_action` is set by the AI (`AI_001_Slimes` sets it to 1
-//! for the walk group's type 1), so the snapshot must carry it: that is a snapshot layout change (version 3, the C# host
+//! for the walk group's type 1), so the snapshot must carry it: that is a snapshot layout change (version 3, the host
 //! packs it) and is not made yet, see the plan's 7c part 3 status. Until then the caller passes `ai_action` from its own
 //! record and the check marks the gap.
 

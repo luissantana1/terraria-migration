@@ -1,7 +1,7 @@
 //! Entity stand-ins (plan 69, 7a): entities drawn as coloured rectangles at their interpolated position, behind
 //! `TRS_ENTITIES=1`. The stand-in is `trs_present::entity::standin`, dispatched per kind through `trs_present`'s table.
 //!
-//! The source is the fixture unless `TRS_SNAPSHOT_DUMP` names a snapshot dump (written by the C# host with
+//! The source is the fixture unless `TRS_SNAPSHOT_DUMP` names a snapshot dump (written by the host with
 //! `SIM_SNAPSHOT_DUMP=<path>`, plan 69 7a): then the entities are the dump's rows. The native client has no live entity
 //! snapshot until the simulation is native (steps 10-11).
 

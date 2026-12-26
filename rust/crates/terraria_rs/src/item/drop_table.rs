@@ -8,7 +8,7 @@
 use super::drop_rules::{Chain, ChainKind, Cond, Kind, Node, OneByOneParams, RuleId};
 
 /// The rule arena. Index = `RuleId`.
-pub fn builtin_nodes() -> Vec<Node> {
+pub(crate) fn builtin_nodes() -> Vec<Node> {
     vec![
         Node { kind: Kind::WithCondition { item: 4016, denom: 50, numer: 1, min: 1, max: 1, cond: Cond::NotFromStatue }, chains: vec![] },
         Node { kind: Kind::WithCondition { item: 4021, denom: 50, numer: 1, min: 1, max: 1, cond: Cond::NotFromStatue }, chains: vec![] },
@@ -1115,13 +1115,13 @@ pub fn builtin_nodes() -> Vec<Node> {
 }
 
 /// The global rules, in registration order.
-pub fn builtin_global() -> &'static [RuleId] {
+pub(crate) fn builtin_global() -> &'static [RuleId] {
     &[1081, 1082, 1084, 1085, 1086, 1087, 1088, 1089, 1090, 1091, 1092, 1093, 1094, 1095, 1096, 1097, 1098, 1099, 1100]
 }
 
 /// Every type or variant registration: (target net id, sequence number, rule), in call order.
 /// A positive target is an NPC type; a negative one is a variant net id registered directly.
-pub fn builtin_registrations() -> &'static [(i32, u32, RuleId)] {
+pub(crate) fn builtin_registrations() -> &'static [(i32, u32, RuleId)] {
     &[
         (48, 0, 0),
         (224, 1, 1),
@@ -2481,7 +2481,7 @@ pub fn builtin_registrations() -> &'static [(i32, u32, RuleId)] {
 }
 
 /// Type rules a variant net id does not get (its copy was removed): (variant net id, rule), in call order.
-pub fn builtin_excluded() -> &'static [(i32, RuleId)] {
+pub(crate) fn builtin_excluded() -> &'static [(i32, RuleId)] {
     &[
         (-6, 281),
         (-7, 281),
@@ -2494,55 +2494,4 @@ pub fn builtin_excluded() -> &'static [(i32, RuleId)] {
         (-9, 287),
         (-4, 287),
     ]
-}
-
-/// `SlimeBodyItemDropRule.GetDropInfo`: the (minimum, maximum) stack for an item the slime holds.
-pub fn slime_drop_range(item: i32) -> (i32, i32) {
-    match item {
-        2 => (10, 25),
-        3 => (10, 25),
-        8 => (5, 10),
-        9 => (10, 25),
-        11 => (3, 13),
-        12 => (3, 13),
-        13 => (3, 13),
-        14 => (3, 13),
-        71 => (50, 99),
-        72 => (20, 99),
-        73 => (1, 2),
-        147 => (2, 5),
-        150 => (10, 25),
-        166 => (2, 6),
-        174 => (3, 13),
-        314 => (2, 5),
-        364 => (3, 13),
-        365 => (3, 13),
-        366 => (3, 13),
-        593 => (10, 25),
-        699 => (3, 13),
-        700 => (3, 13),
-        701 => (3, 13),
-        702 => (3, 13),
-        751 => (10, 25),
-        965 => (20, 45),
-        1103 => (10, 25),
-        1104 => (3, 13),
-        1105 => (3, 13),
-        1106 => (3, 13),
-        1124 => (2, 5),
-        1125 => (2, 5),
-        1345 => (2, 5),
-        3081 => (10, 25),
-        3086 => (10, 25),
-        3347 => (3, 13),
-        3609 => (10, 25),
-        3610 => (10, 25),
-        3736 => (2, 5),
-        3737 => (2, 5),
-        3738 => (2, 5),
-        4343 => (2, 5),
-        4344 => (2, 5),
-        5395 => (10, 25),
-        _ => (1, 1),
-    }
 }

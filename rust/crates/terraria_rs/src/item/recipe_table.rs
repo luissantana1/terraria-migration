@@ -18,7 +18,7 @@ pub struct RecipeGroupDef {
 /// One `Recipe`: result and ingredients are `(type, stack)`, an ingredient slot holds the item after `SetDefaults`
 /// and the stack the recipe gave it. `groups` are `RegisteredId`s, in `acceptedGroups` order. `station` is
 /// `requiredTile` (-1: none). `shimmer` is `customShimmerResults` (empty: null). `flags` is the `RECIPE_*` bits.
-pub struct RecipeRow {
+pub(crate) struct RecipeRow {
     pub result: (i32, i32),
     pub ingredients: &'static [(i32, i32)],
     pub groups: &'static [i32],
@@ -76,7 +76,7 @@ pub static RECIPE_GROUPS: &[RecipeGroupDef] = &[
     RecipeGroupDef { name: "Misc.Jellyfish", items: &[2436, 2437, 2438] },
 ];
 
-pub static RECIPE_ROWS: &[RecipeRow] = &[
+pub(crate) static RECIPE_ROWS: &[RecipeRow] = &[
     RecipeRow { result: (8, 3), ingredients: &[(23, 1), (9, 1)], groups: &[25], station: -1, flags: 0, shimmer: &[] },
     RecipeRow { result: (974, 3), ingredients: &[(8, 3), (664, 1)], groups: &[], station: -1, flags: 0, shimmer: &[] },
     RecipeRow { result: (974, 3), ingredients: &[(8, 3), (833, 1)], groups: &[], station: -1, flags: 0, shimmer: &[] },
@@ -3371,22 +3371,5 @@ pub static RECIPE_ROWS: &[RecipeRow] = &[
     RecipeRow { result: (74, 1), ingredients: &[(73, 100)], groups: &[], station: -1, flags: 0, shimmer: &[] },
 ];
 
-/// `TileCountsAs` pairs (`AddTileCountsAs(tile, equivalent)`), in pristine order.
-pub static TILE_COUNTS_AS: &[(i32, i32)] = &[
-    (96, 215),
-    (17, 215),
-    (302, 17),
-    (77, 17),
-    (133, 77),
-    (134, 16),
-    (355, 13),
-    (699, 13),
-    (304, 86),
-];
-
-/// `TileUsedInRecipes` after `UpdateInheritedTilesUsedInRecipes`: the tiles some recipe uses, directly or by
-/// inheritance (sorted).
-pub static TILES_USED_IN_RECIPES: &[i32] = &[13, 16, 17, 18, 26, 77, 86, 94, 96, 101, 106, 114, 125, 133, 134, 215, 217, 218, 220, 228, 243, 247, 283, 300, 301, 302, 303, 304, 305, 306, 307, 308, 355, 412, 499, 622, 699];
-
 /// `TileID.Sets.Platforms` (sorted): the tiles `CreateReversePlatformRecipes` checks.
-pub static PLATFORM_TILES: &[i32] = &[19, 427, 435, 436, 437, 438, 439];
+pub(crate) static PLATFORM_TILES: &[i32] = &[19, 427, 435, 436, 437, 438, 439];

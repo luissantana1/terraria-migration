@@ -28,14 +28,6 @@
 //! Output: an accepted record yields ONE op 18 (`SLOT_FX_DRESSER_APPLY`) with `[866, 18, selector, flags, voice]`. The flags are
 //! [`DRESSER_FX_QUIET`] (1) for a quiet Cancel, else 0. Nothing is written natively. Every other verdict declines (nothing runs).
 
-use super::*;
-
-/// Whether the native pump runs this unit's entry.
-pub const ADMITTED: bool = true;
-
-/// The phase after the op 18 yield: DONE.
-pub const P_DRESSER_AFTER: u16 = 1;
-
 /// Selector 1: `SaveClothesWindow` (the appearance sync and the close).
 pub const DRESSER_SAVE: i32 = 1;
 /// Selector 2: `CancelClothesWindow` (the restore of the saved values).
@@ -44,8 +36,6 @@ pub const DRESSER_CANCEL: i32 = 2;
 pub const DRESSER_VOICE_SAMPLE: i32 = 3;
 /// The largest voice variant (`PlayerVoiceID.Sets.Colors` has entries 0..=3).
 pub const DRESSER_VOICE_MAX: i32 = 3;
-/// `SLOT_FX_DRESSER_APPLY` flag 1: a quiet Cancel (no sound 11).
-pub const DRESSER_FX_QUIET: i32 = 1;
 
 /// The facts bits in use (0..=5).
 const DRESSER_FACT_BITS: i32 = 0x3F;
@@ -170,49 +160,6 @@ pub fn dresser_verdict(f: &DresserFacts) -> DresserVerdict {
     }
 }
 
-/// CALL 866 op 18 (`SLOT_FX_DRESSER_APPLY`): i2 the selector, i3 the flags ([`DRESSER_FX_QUIET`]), i4 the voice variant (the sample's).
-pub fn dresser_call(selector: i32, flags: i32, voice: i32) -> Result<PlayerCommand, i32> {
-    OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_DRESSER_APPLY).int(selector).int(flags).int(voice).build()
-}
-
-/// The entry (`PLAYER_ENTRY_DRESSER_APPEARANCE`). Declines (nothing written) for every verdict except Save, Cancel and Sample; those
-/// yield op 18 and nothing else is written natively.
-pub fn start(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
-    let mut a = ArgReader::args(state);
-    let selector = a.int()?;
-    let voice = a.int()?;
-    let word_raw = a.int()?;
-    let facts = DresserFacts { selector, voice, word: DresserWord::decode(word_raw), net_mode: state.input.local_net_mode() };
-    let quiet = matches!(facts.word, Some(w) if w.quiet);
-    match dresser_verdict(&facts) {
-        DresserVerdict::Save | DresserVerdict::Cancel | DresserVerdict::Sample => {
-            let flags = if quiet { DRESSER_FX_QUIET } else { 0 };
-            let c = dresser_call(selector, flags, voice)?;
-            yield_at(state, P_DRESSER_AFTER, c)
-        }
-        DresserVerdict::Malformed | DresserVerdict::Multiplayer | DresserVerdict::WindowClosed | DresserVerdict::NoClick => Err(PLAYER_ERR_DECLINED),
-    }
-}
-
-/// The resume after op 18: DONE.
-pub fn drive(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
-    finish(state, done())
-}
-
-/// The unit 57 dispatch: the start at phase 0 without a host result, the resume after op 18.
-pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
-    match (state.phase, host) {
-        (0, None) => start(state, ctx),
-        (p, _) if p == P_DRESSER_AFTER => drive(state, ctx),
-        _ => Err(PLAYER_ERR_BAD_STATE),
-    }
-}
-
-/// Whether the entry is wired (unit 57 admits entry 912 only).
-pub fn admits(entry: i32) -> bool {
-    ADMITTED && entry == PLAYER_ENTRY_DRESSER_APPEARANCE
-}
-
 #[cfg(test)]
 mod dresser_tests {
     use super::*;
@@ -251,25 +198,6 @@ mod dresser_tests {
         let mut w = f.word.unwrap();
         edit(&mut w);
         DresserFacts { word: Some(w), ..f }
-    }
-
-    #[test]
-    fn kind_18_and_entry_912_are_wired() {
-        assert_eq!(PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, 18);
-        assert_eq!(PLAYER_ENTRY_DRESSER_APPEARANCE, 912);
-        assert_eq!(SLOT_FX_DRESSER_APPLY, 18, "op 18 is the next free op after 17");
-        assert_eq!(DRESSER_FX_QUIET, 1);
-        assert!(admits(PLAYER_ENTRY_DRESSER_APPEARANCE));
-        assert!(player_admitted(PLAYER_ENTRY_DRESSER_APPEARANCE), "912 is wired (kind 18, unit 57)");
-        assert!(!player_admitted(PLAYER_ENTRY_NPC_INTERACT + 1), "921 is not wired");
-        assert!(player_admitted(PLAYER_ENTRY_HAIR_BUY), "911 stays the hair buy, unit 56 (wired)");
-        assert_eq!(PLAYER_UNIT_DRESSER, 57);
-        assert!(PLAYER_UNIT_COUNT >= 58, "unit 57 is the dresser: the unit count grows by one (10b-8 adds units 58 and up)");
-        assert!(PLAYER_ENTRY_SLOTS >= 928);
-        assert_eq!(player_item_rows(PLAYER_ENTRY_DRESSER_APPEARANCE), 0, "the dresser reads no item rows");
-        let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, reserved: 0, ints: [1, 0, 1 | 2 | 16] };
-        let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
-        assert!(input.has_command(PLAYER_LOCAL_CMD_DRESSER_APPEARANCE));
     }
 
     #[test]
@@ -353,43 +281,4 @@ mod dresser_tests {
         assert_eq!(dresser_verdict(&with_word(sample_ok(), |w| w.sample_click = false)), DresserVerdict::NoClick);
     }
 
-    #[test]
-    fn op_18_has_the_layout_of_the_proposal() {
-        let s = dresser_call(DRESSER_SAVE, 0, 0).expect("the call builds");
-        assert_eq!({ s.ints }[..5], [PLAYER_CALL_SLOT_FX, SLOT_FX_DRESSER_APPLY, 1, 0, 0], "save: selector 1, no flags");
-        let q = dresser_call(DRESSER_CANCEL, DRESSER_FX_QUIET, 0).expect("the call builds");
-        assert_eq!({ q.ints }[..5], [PLAYER_CALL_SLOT_FX, SLOT_FX_DRESSER_APPLY, 2, 1, 0], "quiet cancel: flag 1");
-        let v = dresser_call(DRESSER_VOICE_SAMPLE, 0, 3).expect("the call builds");
-        assert_eq!({ v.ints }[..5], [PLAYER_CALL_SLOT_FX, SLOT_FX_DRESSER_APPLY, 3, 0, 3], "sample: selector 3, the voice variant last");
-    }
-
-    fn record(selector: i32, voice: i32, word: i32) -> PlayerCommand {
-        OutWriter::done().int(selector).int(voice).int(word).build().unwrap()
-    }
-
-    #[test]
-    fn a_save_through_the_entry_yields_op_18_with_flags_0() {
-        let mut items = crate::player::tests::item_table();
-        let word = DresserWord { window_open: true, click_save: true, gate_clear: true, ..Default::default() };
-        let (_, state, c) = crate::player::tests::run_item_entry(PLAYER_ENTRY_DRESSER_APPEARANCE, record(DRESSER_SAVE, 0, word.encode()), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
-        assert_eq!({ c.ints }[..5], [PLAYER_CALL_SLOT_FX, SLOT_FX_DRESSER_APPLY, 1, 0, 0]);
-        assert_eq!({ state.phase }, P_DRESSER_AFTER, "the save waits for op 18's resume");
-    }
-
-    #[test]
-    fn a_quiet_cancel_through_the_entry_yields_op_18_with_the_quiet_flag() {
-        let mut items = crate::player::tests::item_table();
-        let word = DresserWord { window_open: true, quiet: true, ..Default::default() };
-        let (_, state, c) = crate::player::tests::run_item_entry(PLAYER_ENTRY_DRESSER_APPEARANCE, record(DRESSER_CANCEL, 0, word.encode()), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
-        assert_eq!({ c.ints }[..5], [PLAYER_CALL_SLOT_FX, SLOT_FX_DRESSER_APPLY, 2, DRESSER_FX_QUIET, 0]);
-        assert_eq!({ state.phase }, P_DRESSER_AFTER);
-    }
-
-    #[test]
-    fn a_sample_through_the_entry_yields_op_18_with_the_voice_variant() {
-        let mut items = crate::player::tests::item_table();
-        let word = DresserWord { window_open: true, gate_clear: true, sample_click: true, ..Default::default() };
-        let (_, _, c) = crate::player::tests::run_item_entry(PLAYER_ENTRY_DRESSER_APPEARANCE, record(DRESSER_VOICE_SAMPLE, 1, word.encode()), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
-        assert_eq!({ c.ints }[..5], [PLAYER_CALL_SLOT_FX, SLOT_FX_DRESSER_APPLY, 3, 0, 1]);
-    }
 }

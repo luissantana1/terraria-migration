@@ -4,7 +4,7 @@
 //! Pattern A: the screen is an element tree (`tree.rs`), owned by its [`UserInterface`], so the mouse goes through vanilla's
 //! dispatch. The list items are [`crate::character_list_item`] (8g2b).
 //!
-//! Caller inputs (decision 128: the managed host reads the `.plr` files and sends the list; none is read from the game):
+//! Caller inputs (decision 128: the host reads the `.plr` files and sends the list; none is read from the game):
 //! [`PlayerIn`] per saved file, the texts ([`CharSelectTexts`] and [`ItemTexts`]), the difficulty colours, and the Russian flag
 //! (the difficulty panel's width). The host answers [`CharSelectOut::LoadPlayers`] with [`CharSelectScreen::set_players`].
 //!

@@ -5,7 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 # The running game in Rust (plans/75-step-15b-no-csharp-left.md): the whole state (src/state/, written by tools/worldgen-translate from vanilla's
-# C#), the tick, and the check against the C# host's state. No Vulkan, no SDL.
+# C#), the tick, and the check against the recorder's. No Vulkan, no SDL.
 [dependencies]
 # The native gameplay modules.
 terraria_rs = { path = "../terraria_rs" }

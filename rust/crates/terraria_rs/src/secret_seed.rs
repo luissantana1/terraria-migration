@@ -109,7 +109,7 @@ impl Blowfish {
 }
 
 /// `BCrypt.Net.BCrypt.CryptRaw(inputBytes, saltBytes, workFactor)`: 24 bytes out.
-pub fn crypt_raw(input: &[u8], salt: &[u8; 16], work_factor: u32) -> [u8; 24] {
+pub(crate) fn crypt_raw(input: &[u8], salt: &[u8; 16], work_factor: u32) -> [u8; 24] {
     let mut state = Blowfish::new();
     let mut words = BF_CIPHERTEXT;
     state.eks_key(salt, input);
@@ -135,7 +135,7 @@ pub fn crypt_raw(input: &[u8], salt: &[u8; 16], work_factor: u32) -> [u8; 24] {
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// `Convert.ToBase64String` (with the `=` padding).
-pub fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     let mut out = String::new();
     for chunk in bytes.chunks(3) {
         let b0 = chunk[0] as u32;
@@ -168,7 +168,7 @@ pub fn normalise(text: &str) -> String {
 }
 
 /// `Regex.Replace(input, "[^a-zA-Z0-9 ]+", "")`: the text the player typed, as it is shown.
-pub fn text_that_was_used_to_unlock(input: &str) -> String {
+pub(crate) fn text_that_was_used_to_unlock(input: &str) -> String {
     input.chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ').collect()
 }
 
@@ -197,7 +197,7 @@ pub fn translate_seed(text: &str) -> i32 {
 }
 
 /// The standard CRC-32 (IEEE, reflected, as ReLogic's `Crc32`).
-pub fn crc32(data: &[u8]) -> u32 {
+pub(crate) fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xffff_ffffu32;
     for &b in data {
         crc ^= u32::from(b);

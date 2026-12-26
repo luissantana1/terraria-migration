@@ -385,8 +385,7 @@ place helpers, projectile presentation ids, sound effects). `terraria_rs` is a n
 
 **Found:** `pristine/` has a debugging switch of ours (`UnifiedRandom.TraceSamples`) that vanilla has not; it had become a field of the native state. The translator leaves it out.
 
-**Still there on purpose:** `terraria_rs` holds two things: tables and code the client uses, and the entry points the C# called, which nothing calls now. Which tables stay (15b-2's
-question) and removing the dead part is a clean-up of its own. The client's link code still speaks of "the managed host" in comments.
+**Still there then:** the entry points the C# called and what only they used in `terraria_rs`; removed later the same day, see "Clean-up status".
 
 **A fault of the native game, found by recording the untouched program:** ILSpy writes the instruction `neg` of a float as `0f - x`; for x = 0 that is +0, the original has -0. The game code
 had it about 1,100 times (world generation was already right). The sign of a zero changes `Atan2` and with it rotations (projectiles 328, 399, 452, 1108, 1109 in the shots scene). The old
@@ -395,3 +394,21 @@ recordings came from a rebuilt program with the same fault. `Translate.cs` now w
 **Checked (2026-12-25), new recordings from the original program:** movement, items, armour and NPCs on two worlds, clicks, armour sets, events, shots on two worlds, fights on two worlds: about
 622,000 ticks, no difference. Wiring equal. The living world: 2,858 calls equal, 2 different (sound pitch only, known). Files: only the client's key settings, sound seeds and
 `_achievements` differ, as before. Start state equal. One smoke run of the client: 19 pictures, no exception; the vanilla capture still works. Unit tests: 5,871 passed, none failed, 18 ignored (they need data that is not in the repository or are run by hand).
+
+## Clean-up status (2026-12-25, done; asked for by the user after step 12)
+
+`terraria_rs` had 377,000 lines, the running game used 122,000 of them (99,000 are the item table). The rest is gone; it is in git before this commit.
+
+- **How:** everything in the crate was made `pub(crate)`, then only what another crate (tests and examples too) uses was made `pub` again, and what the
+  compiler then called unused was removed, with the tests that spoke only of it. **Leave it so:** a new `pub` only for a real user, and the compiler goes on reporting dead code.
+- **Went:** the old simulation (NPC and projectile AI, player, item, tile, drops, liquid, collision entries), the 445 C entry points, and the hooks of step
+  0b for mods (nothing called them; step 14 makes them anew by translator rules in the running code). 2,034 of its 2,228 unit tests, which tested only that.
+- **Also went:** the program `trs_worldgen` (only the C# host ran it), seven `tools/gen-*.py` whose tables no longer exist, two audits and the smart cursor fixtures.
+- **Stayed:** snapshot, input, effects, commands, the tables and rules the client asks. In `sim/snapshot.rs`, `sim/nearby.rs` and `sim/input.rs` the writers that
+  only tests use are `#[cfg(test)]`: they check the reader. `tests/one_table.rs` still holds the tables equal to the game's (261 sets in use).
+- **The other crates were not searched for unused code:** some of it waits for visual parity.
+- The remaining `gen-*.py` write whole tables: after running one, take out again what the compiler calls unused.
+- A plain `cargo build` in `rust/` now builds the client, the host and the server (it was only `terraria_rs`).
+
+**Checks:** the bytes sent over 900 ticks (quiet, and 200 NPCs with 1,000 shots) are those from before; a new recording of the original program with clicks in every window:
+4,017 ticks, no difference; `pair-check`, `server-check`, `join-check`, `game-calls` and all unit tests pass.

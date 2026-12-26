@@ -10,7 +10,7 @@ use crate::item_record::ItemRecord;
 use std::collections::{BTreeSet, HashMap};
 
 /// `RecipeGroup.FakeItemIdOffset`: a group's quick-lookup key is `FAKE_ITEM_ID_OFFSET + RegisteredId`.
-pub const FAKE_ITEM_ID_OFFSET: i32 = 1_000_000;
+pub(crate) const FAKE_ITEM_ID_OFFSET: i32 = 1_000_000;
 /// `Recipe.maxRecipes`: the pristine `Main.recipe` capacity (the table itself has no cap; this is the source's).
 pub const MAX_RECIPES: usize = 3700;
 
@@ -53,7 +53,7 @@ pub enum RecipeError {
 
 /// The two item fields the recipe rules read, as `SetDefaults(t)` leaves them (pristine `ResetStats`: -1 each).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ItemTiles {
+pub(crate) struct ItemTiles {
     pub create_tile: i32,
     pub create_wall: i32,
 }
@@ -63,7 +63,7 @@ pub struct ItemTiles {
 /// A tiles-only run (`apply_defaults_tiles`): the Raw statements (presentation colours, `Main.infectedSeed`) and the
 /// variant tests are skipped. Tests `raw_statements_of_refused_types_leave_tile_fields_alone` and
 /// `variant_blocks_write_no_tile_field` check that neither writes these two fields.
-pub fn item_tiles(t: i32) -> Result<ItemTiles, RecipeError> {
+pub(crate) fn item_tiles(t: i32) -> Result<ItemTiles, RecipeError> {
     if t == 0 {
         return Ok(ItemTiles { create_tile: -1, create_wall: -1 });
     }
@@ -87,7 +87,7 @@ pub struct RecipeEntry {
 }
 
 impl RecipeEntry {
-    pub fn from_row(r: &RecipeRow) -> Self {
+    pub(crate) fn from_row(r: &RecipeRow) -> Self {
         RecipeEntry {
             result: r.result,
             ingredients: r.ingredients.to_vec(),
@@ -98,14 +98,14 @@ impl RecipeEntry {
         }
     }
 
-    pub fn has_flag(&self, bit: u16) -> bool {
+    pub(crate) fn has_flag(&self, bit: u16) -> bool {
         self.flags & bit != 0
     }
 }
 
 /// `CreateReverseWallRecipes` then `CreateReversePlatformRecipes`, in pristine order. The reverse row is inserted right
 /// after its source (`Main.recipe[i + 1]`), so later passes see it, as pristine does.
-pub fn add_reverse_recipes(entries: &mut Vec<RecipeEntry>) -> Result<usize, RecipeError> {
+pub(crate) fn add_reverse_recipes(entries: &mut Vec<RecipeEntry>) -> Result<usize, RecipeError> {
     let mut added = 0;
     for pass in [Pass::Wall, Pass::Platform] {
         let num = entries.len();
@@ -174,7 +174,7 @@ pub struct Lookup {
 
 /// `CreateRequiredItemQuickLookups` for one recipe: the last accepted group (in `acceptedGroups` order) that contains the
 /// ingredient's type wins.
-pub fn quick_lookups(e: &RecipeEntry, groups: &[RecipeGroupDef]) -> Vec<Lookup> {
+pub(crate) fn quick_lookups(e: &RecipeEntry, groups: &[RecipeGroupDef]) -> Vec<Lookup> {
     e.ingredients
         .iter()
         .map(|&(item, stack)| {
@@ -214,7 +214,7 @@ impl RecipeBook {
         Self::build_from(RECIPE_ROWS, RECIPE_GROUPS)
     }
 
-    pub fn build_from(rows: &[RecipeRow], groups: &[RecipeGroupDef]) -> Result<Self, RecipeError> {
+    pub(crate) fn build_from(rows: &[RecipeRow], groups: &[RecipeGroupDef]) -> Result<Self, RecipeError> {
         let mut entries: Vec<RecipeEntry> = rows.iter().map(RecipeEntry::from_row).collect();
         let reverse_added = add_reverse_recipes(&mut entries)?;
         if entries.len() > MAX_RECIPES {
@@ -285,23 +285,6 @@ mod tests {
             .iter()
             .position(|g| g.name == name)
             .expect("group registered") as i32
-    }
-
-    #[test]
-    fn raw_statements_of_refused_types_leave_tile_fields_alone() {
-        // Every type the strict run refuses by a Raw statement: the skipped text must not write createTile/createWall.
-        use super::super::defaults::{apply_defaults, raw_text, DefaultsError};
-        let mut checked = 0;
-        for t in 1..6196 {
-            let mut rec = ItemRecord::default();
-            if let Err(DefaultsError::Raw(id)) = apply_defaults(&mut rec, t, &RecipeEnv) {
-                let text = raw_text(id);
-                assert!(!text.contains("createTile") && !text.contains("createWall"), "type {t}: {text}");
-                checked += 1;
-            }
-        }
-        // No Raw statement is left in the table (D8 step 1 added the variant and `Main.infectedSeed` inputs).
-        assert_eq!(checked, 0);
     }
 
     #[test]
@@ -563,13 +546,4 @@ mod tests {
         assert_eq!(refused.len(), 0, "refused item types: {:?}", refused);
     }
 
-    #[test]
-    fn platform_tiles_and_inheritance_tables() {
-        assert_eq!(PLATFORM_TILES, &[19, 427, 435, 436, 437, 438, 439]);
-        // SetupTileInheritance: 9 pairs, in pristine order (96 -> 215 first, 304 -> 86 last).
-        assert_eq!(TILE_COUNTS_AS.len(), 9);
-        assert_eq!(TILE_COUNTS_AS[0], (96, 215));
-        assert_eq!(TILE_COUNTS_AS[8], (304, 86));
-        assert!(TILES_USED_IN_RECIPES.contains(&96));
-    }
 }

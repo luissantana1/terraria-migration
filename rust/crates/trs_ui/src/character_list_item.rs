@@ -3,7 +3,7 @@
 //! delete label, and its draw: the name (grey with the load status when the file did not load), the divider, the life and
 //! mana panel, the difficulty panel and the play time panel.
 //!
-//! Caller inputs (decision 128: the managed host reads the `.plr` files and sends the list): [`PlayerIn`] (one saved file:
+//! Caller inputs (decision 128: the host reads the `.plr` files and sends the list): [`PlayerIn`] (one saved file:
 //! `id` is the file path as an opaque key, the name, the file name for the tie-break, the favourite flag, last played, the
 //! difficulty, the play time, the stats, the load status and the body size) and the localized texts ([`ItemTexts`], keyed by the
 //! vanilla language keys) and the difficulty colours ([`DifficultyColors`]).

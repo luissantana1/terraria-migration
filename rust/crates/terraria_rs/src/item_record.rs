@@ -223,11 +223,6 @@ pub struct ItemRecord {
     pub ext: u32,
 }
 
-/// `size_of::<ItemRecord>()`; the C# side checks the same number through `trs_item_record_layout`.
-pub const ITEM_RECORD_SIZE: usize = 262;
-/// Number of managed fields the record mirrors.
-pub const ITEM_RECORD_FIELDS: usize = 106;
-
 impl Default for ItemRecord {
     /// All zero (an air item has `type` 0 and `stack` 0). Every field is a plain number, so zero is valid.
     fn default() -> Self {
@@ -269,42 +264,5 @@ impl ItemRecord {
         r.mount_type = -1;
         r.shop_special_currency = -1;
         r
-    }
-}
-
-/// Write `ItemRecord::new_item()` to `out` (the startup check compares it with a packed `new Item()`).
-#[no_mangle]
-pub extern "C" fn trs_item_record_new_item(out: *mut ItemRecord) -> i32 {
-    if out.is_null() {
-        return -1;
-    }
-    unsafe { std::ptr::write_unaligned(out, ItemRecord::new_item()) };
-    0
-}
-
-/// The sizes the host mirrors: record size and field count. Returns 0, or -1 on a null pointer.
-#[no_mangle]
-pub extern "C" fn trs_item_record_layout(record_size: *mut i32, record_fields: *mut i32) -> i32 {
-    if record_size.is_null() || record_fields.is_null() {
-        return -1;
-    }
-    unsafe {
-        *record_size = std::mem::size_of::<ItemRecord>() as i32;
-        *record_fields = ITEM_RECORD_FIELDS as i32;
-    }
-    0
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn layout_matches_the_generated_size() {
-        assert_eq!(std::mem::size_of::<ItemRecord>(), ITEM_RECORD_SIZE);
-        let (mut size, mut fields) = (0, 0);
-        assert_eq!(trs_item_record_layout(&mut size, &mut fields), 0);
-        assert_eq!((size as usize, fields as usize), (ITEM_RECORD_SIZE, ITEM_RECORD_FIELDS));
-        assert_eq!(trs_item_record_layout(std::ptr::null_mut(), &mut fields), -1);
     }
 }

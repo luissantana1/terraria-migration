@@ -7,7 +7,7 @@
 #![allow(clippy::all)]
 
 /// `MountID.Count` of vanilla (the rows below). Lookups use the table's length (mods add rows).
-pub const VANILLA_MOUNT_COUNT: usize = 66;
+pub(crate) const VANILLA_MOUNT_COUNT: usize = 66;
 
 /// `MountDelegatesData.MinecartDust` ids: 0 is null, k is `MINECART_DUST_NAMES[k - 1]`.
 pub static MINECART_DUST_NAMES: &[&str] = &["DelegateMethods.Minecart.Sparks", "DelegateMethods.Minecart.SparksFart", "DelegateMethods.Minecart.SparksMech", "DelegateMethods.Minecart.SparksMeow", "DelegateMethods.Minecart.SparksTerraFart"];
@@ -294,98 +294,3 @@ pub static MOUNT_DATA: [Option<MountDataRow>; VANILLA_MOUNT_COUNT] = [
     // mount type 65
     Some(MountDataRow { x_offset: 7, y_offset: -10, player_y_offsets: &[10, 10, 10, 10, 12, 16, 12, 10, 12, 16, 16, 14, 10], body_frame: 3, player_head_offset: 10, height_boost: 4, buff: 392, flight_time_max: 0, uses_hover: false, run_speed: 3.0, dash_speed: 9.0, swim_speed: 0.0, acceleration: 0.32, jump_speed: 8.1, jump_height: 11, fall_damage: 0.5, extra_fall: 0, fatigue_max: 0, constant_jump: false, block_extra_jumps: false, ability_charge_max: 0, ability_duration: 0, ability_cooldown: 0, walking_grace_time_max: 10, dismounts_on_item_use: false, spawn_dust: 15, spawn_dust_no_gravity: false, total_frames: 13, standing_frame_start: 0, standing_frame_count: 4, standing_frame_delay: 12, running_frame_start: 6, running_frame_count: 6, running_frame_delay: 30, flying_frame_start: 1, flying_frame_count: 6, flying_frame_delay: 6, in_air_frame_start: 4, in_air_frame_count: 1, in_air_frame_delay: 12, idle_frame_start: 0, idle_frame_count: 4, idle_frame_delay: 4, idle_frame_loop: true, swim_frame_start: 4, swim_frame_count: 1, swim_frame_delay: 12, dashing_frame_start: 5, dashing_frame_count: 7, dashing_frame_delay: 130, minecart: false, can_ride_minecart_tracks: false, can_use_wings: false, movement_stats_are_additive: false, light_color: [1.0, 1.0, 1.0], emits_light: false, player_x_offset: 0, minecart_dust: 1, minecart_jumping_sound: 1, minecart_landing_sound: 1, minecart_bumper_sound: 1, mouth_position: 0, hand_position: 0, player_size: 0, dash_dust: 0 }),
 ];
-
-/// `Mount.drillTextureSize`.
-pub const DRILL_TEXTURE_SIZE: [f32; 2] = [80.0, 80.0];
-/// `Mount.santankTextureSize`.
-pub const SANTANK_TEXTURE_SIZE: [f32; 2] = [23.0, 2.0];
-/// `Mount.scutlixEyePositions` after `Initialize`.
-pub static SCUTLIX_EYE_POSITIONS: [[f32; 2]; 10] = [[15.0, -52.0], [25.0, -48.0], [23.0, -48.0], [31.0, -42.0], [35.0, -44.0], [39.0, -36.0], [29.0, -34.0], [31.0, -30.0], [25.0, -20.0], [31.0, -20.0]];
-/// `Mount.scutlixTextureSize`.
-pub const SCUTLIX_TEXTURE_SIZE: [f32; 2] = [45.0, 54.0];
-
-/// A scalar field of `row` by its pristine name (bools as 0/1), for the sweep; `None` for another name.
-pub fn scalar_by_name(row: &MountDataRow, name: &str) -> Option<f64> {
-    Some(match name {
-        "xOffset" => row.x_offset as f64,
-        "yOffset" => row.y_offset as f64,
-        "bodyFrame" => row.body_frame as f64,
-        "playerHeadOffset" => row.player_head_offset as f64,
-        "heightBoost" => row.height_boost as f64,
-        "buff" => row.buff as f64,
-        "flightTimeMax" => row.flight_time_max as f64,
-        "usesHover" => row.uses_hover as u8 as f64,
-        "runSpeed" => row.run_speed as f64,
-        "dashSpeed" => row.dash_speed as f64,
-        "swimSpeed" => row.swim_speed as f64,
-        "acceleration" => row.acceleration as f64,
-        "jumpSpeed" => row.jump_speed as f64,
-        "jumpHeight" => row.jump_height as f64,
-        "fallDamage" => row.fall_damage as f64,
-        "extraFall" => row.extra_fall as f64,
-        "fatigueMax" => row.fatigue_max as f64,
-        "constantJump" => row.constant_jump as u8 as f64,
-        "blockExtraJumps" => row.block_extra_jumps as u8 as f64,
-        "abilityChargeMax" => row.ability_charge_max as f64,
-        "abilityDuration" => row.ability_duration as f64,
-        "abilityCooldown" => row.ability_cooldown as f64,
-        "walkingGraceTimeMax" => row.walking_grace_time_max as f64,
-        "dismountsOnItemUse" => row.dismounts_on_item_use as u8 as f64,
-        "spawnDust" => row.spawn_dust as f64,
-        "spawnDustNoGravity" => row.spawn_dust_no_gravity as u8 as f64,
-        "totalFrames" => row.total_frames as f64,
-        "standingFrameStart" => row.standing_frame_start as f64,
-        "standingFrameCount" => row.standing_frame_count as f64,
-        "standingFrameDelay" => row.standing_frame_delay as f64,
-        "runningFrameStart" => row.running_frame_start as f64,
-        "runningFrameCount" => row.running_frame_count as f64,
-        "runningFrameDelay" => row.running_frame_delay as f64,
-        "flyingFrameStart" => row.flying_frame_start as f64,
-        "flyingFrameCount" => row.flying_frame_count as f64,
-        "flyingFrameDelay" => row.flying_frame_delay as f64,
-        "inAirFrameStart" => row.in_air_frame_start as f64,
-        "inAirFrameCount" => row.in_air_frame_count as f64,
-        "inAirFrameDelay" => row.in_air_frame_delay as f64,
-        "idleFrameStart" => row.idle_frame_start as f64,
-        "idleFrameCount" => row.idle_frame_count as f64,
-        "idleFrameDelay" => row.idle_frame_delay as f64,
-        "idleFrameLoop" => row.idle_frame_loop as u8 as f64,
-        "swimFrameStart" => row.swim_frame_start as f64,
-        "swimFrameCount" => row.swim_frame_count as f64,
-        "swimFrameDelay" => row.swim_frame_delay as f64,
-        "dashingFrameStart" => row.dashing_frame_start as f64,
-        "dashingFrameCount" => row.dashing_frame_count as f64,
-        "dashingFrameDelay" => row.dashing_frame_delay as f64,
-        "Minecart" => row.minecart as u8 as f64,
-        "CanRideMinecartTracks" => row.can_ride_minecart_tracks as u8 as f64,
-        "CanUseWings" => row.can_use_wings as u8 as f64,
-        "MovementStatsAreAdditive" => row.movement_stats_are_additive as u8 as f64,
-        "emitsLight" => row.emits_light as u8 as f64,
-        "playerXOffset" => row.player_x_offset as f64,
-        _ => return None,
-    })
-}
-
-/// The delegate of `row` in slot `slot` (`MountDelegatesData` field name), "" for null; `None` for another name.
-pub fn delegate_by_name(row: &MountDataRow, slot: &str) -> Option<&'static str> {
-    let (id, names) = match slot {
-        "MinecartDust" => (row.minecart_dust, MINECART_DUST_NAMES),
-        "MinecartJumpingSound" => (row.minecart_jumping_sound, MINECART_JUMPING_SOUND_NAMES),
-        "MinecartLandingSound" => (row.minecart_landing_sound, MINECART_LANDING_SOUND_NAMES),
-        "MinecartBumperSound" => (row.minecart_bumper_sound, MINECART_BUMPER_SOUND_NAMES),
-        "MouthPosition" => (row.mouth_position, MOUTH_POSITION_NAMES),
-        "HandPosition" => (row.hand_position, HAND_POSITION_NAMES),
-        "PlayerSize" => (row.player_size, PLAYER_SIZE_NAMES),
-        "DashDust" => (row.dash_dust, DASH_DUST_NAMES),
-        _ => return None,
-    };
-    Some(if id == 0 { "" } else { names[id as usize - 1] })
-}
-
-/// `Mount.mounts[t]`, or `None` for a type out of range or unset.
-pub fn mount_data(t: i32) -> Option<&'static MountDataRow> {
-    if t < 0 {
-        return None;
-    }
-    MOUNT_DATA.get(t as usize).and_then(|r| r.as_ref())
-}

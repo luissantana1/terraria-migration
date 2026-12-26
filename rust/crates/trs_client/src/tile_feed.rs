@@ -319,7 +319,7 @@ mod tests {
         world
     }
 
-    /// The stand-in host: answers `rect` from `world` exactly as the C# host does (column-major records, a null slot as zero).
+    /// The stand-in host: answers `rect` from `world` exactly as the host does (column-major records, a null slot as zero).
     fn answer(world: &World, rect: TileRect) -> TileBlock {
         let mut records = Vec::with_capacity(rect.tiles());
         for i in 0..rect.w {
