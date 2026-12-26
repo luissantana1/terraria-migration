@@ -135,3 +135,7 @@ wings (11, 40, 44, 47, 51), mount 54, the animated held items, stealth and the g
 - **Tips:** the pages that wait show `Main.gameTips` (`new_world::Tips`; the text was ported, not wired).
 - **Black ground on entering:** the original loads a sheet the moment it needs it, the client on a thread. The loading page now stands until the sheets of the first view (tiles, background, NPCs, the map's frame) are there, at most 3 s (`Arriving`, `WorldView::sheets_ready`). It costs one more tick before the world is shown.
 - Left: the percentage beside "Loading world data" and "Saving world data" (the host would have to tell it).
+
+## Townspeople slid without walking (2026-12-26, reported by the user)
+
+- `FindFrame`'s town block: an `ai[0]` without a branch of its own takes the idle and walk tail. The client's list of known values lacked 1, which is the walk itself, so townspeople, pets and town slimes kept their frame while they walked (`npc_frame.rs`, `plain_ai0_handled`).

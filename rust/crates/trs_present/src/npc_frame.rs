@@ -705,17 +705,10 @@ fn town_ai0_handled(input: &FrameInput, with_effects: bool) -> bool {
     plain_ai0_handled(ai0, with_effects)
 }
 
-/// Whether the plain group's `ai[0]` value has a branch ported here. The branches 6, 11 and 24 spawn effects, so they need
-/// the effects (`advance_fx`); `ai[0]` 7/19 and 3/4 and 16/17 need `PickNPCEmote`.
+/// Whether a call can take the block's branch for this `ai[0]`. The branches 6, 11 and 24 spawn effects, so they need the effects
+/// (`advance_fx`). A value without a branch of its own (1, the walk; 8) takes the idle and walk tail, as vanilla's `else` does.
 fn plain_ai0_handled(ai0: f32, with_effects: bool) -> bool {
-    if ai0.fract() != 0.0 {
-        return false;
-    }
-    match ai0 as i32 {
-        0 | 2 | 5 | 9 | 10 | 12 | 13 | 14 | 15 | 18 | 20 | 21 | 22 | 23 | 25 | 1001 | 7 | 19 => true,
-        6 | 11 | 24 => with_effects,
-        _ => false,
-    }
+    with_effects || !(ai0.fract() == 0.0 && matches!(ai0 as i32, 6 | 11 | 24))
 }
 
 /// NPC.cs 69527-69534 (the grounded facing), 70089-70093 (the `ai[0] == 1001` hold: frame `num60 - 1`, the last frame, with
@@ -2656,6 +2649,20 @@ mod tests {
         let mut st = FrameState { frame: 2, frame_counter: 9.0, sprite_direction: 1, rotation: 0.0 };
         assert!(advance(&town(22, 1001.0, 1.0, 0.0, 1), &mut st));
         assert_eq!((st.frame, st.frame_counter), (frame_count(22) - 5 - 1, 0.0), "num60 less one: npcFrameCount less AttackFrameCount 5");
+    }
+
+    /// `ai[0]` 1 is the walk of `AI_007_TownEntities`; it and 8 have no branch of their own.
+    #[test]
+    fn townspeople_walk() {
+        for (npc_type, ai0) in [(22, 1.0), (17, 1.0), (637, 1.0), (22, 8.0)] {
+            let mut st = FrameState::default();
+            let mut seen = std::collections::BTreeSet::new();
+            for _ in 0..60 {
+                assert!(advance(&town(npc_type, ai0, 1.0, 0.0, 1), &mut st));
+                seen.insert(st.frame);
+            }
+            assert!(seen.len() > 5, "type {npc_type} at ai[0] {ai0}: frames {seen:?}");
+        }
     }
 
     #[test]
