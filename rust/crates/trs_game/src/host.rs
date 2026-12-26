@@ -560,13 +560,17 @@ impl Host {
         let first = !self.sent_first;
         self.sent_first = true;
         self.times.lap("");
-        let (mut texts, mut pings, mut sky) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut texts, mut pings, mut sky, mut sounds) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for e in self.g.effects.take() {
             match e.what {
                 "combat text" => {
                     let n = &e.numbers;
                     let place = Rectangle { x: n[0] as i32, y: n[1] as i32, width: n[2] as i32, height: n[3] as i32 };
                     texts.push((place, Color { packed: n[4] as u32 }, e.text.unwrap_or_default(), n[5] != 0.0, n[6] != 0.0));
+                }
+                "sound" | "tracked sound" => {
+                    let numbers = e.numbers[..].try_into().expect("a sound has eight numbers");
+                    sounds.push(crate::heard::Sound { tracked: e.what == "tracked sound", numbers });
                 }
                 "ping" => pings.push([e.numbers[0] as f32, e.numbers[1] as f32]),
                 // `NetAmbienceModule.Deserialize`: a remix world's sky stays empty.
@@ -637,6 +641,7 @@ impl Host {
             frame(&b);
         }
         frame(&crate::looks::frame(g));
+        frame(&crate::heard::frame(g, &sounds));
         frame(&self.snapshot());
         self.nearby = nearby;
         if looked {

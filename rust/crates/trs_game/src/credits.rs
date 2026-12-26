@@ -4,9 +4,10 @@
 
 use std::path::Path;
 
+use crate::figures;
 use crate::game::Game;
 use crate::state::*;
-use trs_worldgen::rt::{List, Ref, Str};
+use trs_worldgen::rt::{Ref, Str};
 use trs_worldgen::vals::Vector2;
 
 pub use crate::credits_scenes::SCENES;
@@ -241,17 +242,9 @@ fn play_npc(g: &Game, s: &Segment, type_: i32) -> Actor {
     a
 }
 
-fn bytes(f: impl FnOnce(List<u8>)) -> Vec<u8> {
-    let l = List::new();
-    f(l.clone());
-    l.to_vec()
-}
-
 /// `PlayerSegment`: `p` plays with what he wears and empty hands.
 fn play_player(g: &Game, s: &Segment, p: &Ref<player::Object>) -> Vec<PlayerPose> {
-    g.main.player.get().at(0).set(p.clone());
-    p.who_am_i.set(0);
-    p.inventory.get().at(player::get_selected_item(g, p) as usize).set(Ref::new(item::Object::default()));
+    figures::on_stage(g, p);
     let (looks, still) = (p.direction.get(), p.velocity.get());
     let mut out = Vec::new();
     for t in 0..=s.lasts {
@@ -275,15 +268,10 @@ fn play_player(g: &Game, s: &Segment, p: &Ref<player::Object>) -> Vec<PlayerPose
                 _ => {}
             }
         }
-        player::reset_effects(g, p);
-        player::reset_visible_accessories(g, p);
-        player::update_misc_counter(g, p);
-        player::update_dyes(g, p);
-        player::player_frame(g, p);
+        figures::dress(g, p);
         p.position.set(moved(p.position.get(), [-((p.width.get() / 2) as f32), -(p.height.get() as f32)]));
-        let (e, side) = (host_write::player_row(g, 0), host_write::player_snap_of(g, 0));
-        (e.prev_x.set(e.x.get()), e.prev_y.set(e.y.get()));
-        out.push(PlayerPose { entity: bytes(|b| host_write_entity_snap::write(g, &e, b)), side: bytes(|b| host_write_player_snap::write(g, &side, b)), beard: i32::from(p.beard.get()), opacity });
+        let (entity, side) = figures::rows(g);
+        out.push(PlayerPose { entity, side, beard: i32::from(p.beard.get()), opacity });
     }
     out
 }
@@ -291,12 +279,7 @@ fn play_player(g: &Game, s: &Segment, p: &Ref<player::Object>) -> Vec<PlayerPose
 /// Plays every scene once. `character`: the file of the character that was last chosen; without one it is who a new game has. Needs a thread with
 /// a big stack, as every start of the game does.
 pub fn cast(save_folder: &str, character: Option<&Path>) -> Cast {
-    let g = Game::start(save_folder);
-    g.initialize(crate::given::clock_random());
-    // A game that has just started is a server, and a server has no looks.
-    g.main.net_mode.set(0);
-    g.main.ded_serv.set(false);
-    g.main.game_menu.set(true);
+    let g = figures::game_with_looks(save_folder);
     let mut out = Cast::default();
     for s in SCENES.iter().flat_map(|s| s.segments) {
         match s.what {

@@ -1093,7 +1093,8 @@ sealed class Translator
 	string Function(IMethodSymbol m)
 	{
 		// How an item lies in the hand, what a blade reaches and what mining counts for: the game itself says whether somebody plays here (trs_game/src/host.rs).
-		if (Facts.Play && m.ContainingType.ToDisplayString() == "Terraria.Player" && m.Name is "ItemCheck_ApplyHoldStyle" or "ItemCheck_ApplyUseStyle" or "ItemCheck_GetMeleeHitbox" or "PickTile" && Facts.Fixed.Remove("Terraria.Main.dedServ", out object server))
+		// So does the sound of a tile that is struck or breaks (`WorldGen.KillTile`).
+		if (Facts.Play && (m.ContainingType.ToDisplayString(), m.Name) is ("Terraria.Player", "ItemCheck_ApplyHoldStyle" or "ItemCheck_ApplyUseStyle" or "ItemCheck_GetMeleeHitbox" or "PickTile") or ("Terraria.WorldGen", "KillTile") && Facts.Fixed.Remove("Terraria.Main.dedServ", out object server))
 			try { return FunctionText(m); } finally { Facts.Fixed["Terraria.Main.dedServ"] = server; }
 		// The program is not a server yet while it starts: constructors, which run then and later, look at the network mode itself.
 		if (!Facts.Play || (m.MethodKind is not (MethodKind.Constructor or MethodKind.StaticConstructor) && !IsStage(m) && !(m.Name is "NewDust" or "NewGore")) || !Facts.Fixed.Remove("Terraria.Main.netMode", out object mode)) return FunctionText(m);

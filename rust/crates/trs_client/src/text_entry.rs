@@ -34,6 +34,13 @@ pub enum EntryTarget {
     BestiarySearch,
 }
 
+impl EntryTarget {
+    /// `allowEmpty`: what is made at once needs a name.
+    pub fn allows_empty(&self) -> bool {
+        !matches!(self, EntryTarget::CharacterName { and_create: true } | EntryTarget::WorldName { creating: true })
+    }
+}
+
 /// One open text box.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextEntry {

@@ -380,6 +380,7 @@ fn make_char_preview(tree: &mut ElementTree, assets: &Assets, container: NodeId)
             character_scale: 1.5,
             id: "preview".to_string(),
             body: new_body(),
+            figure: Vec::new(),
         }),
     );
     {
@@ -610,6 +611,36 @@ impl CharCreationScreen {
             }
         }
         out
+    }
+
+    /// The bodies on the page now, to be handed over with [`Self::set_figure`].
+    pub fn bodies(&self) -> Vec<CreationBody> {
+        let mut out = vec![self.preview_body()];
+        out.extend(self.extra_bodies());
+        out
+    }
+
+    pub fn set_figure(&mut self, id: &str, figure: &[trs_render::Sprite]) {
+        let cloth = self.cloth.buttons.iter().filter_map(|&b| if let Widget::ClothStyleButton(c) = &self.ui.tree.get(b).widget { Some(c.preview) } else { None });
+        for n in cloth.chain([self.preview]).collect::<Vec<_>>() {
+            if let Widget::CharacterPreview(p) = &mut self.ui.tree.get_mut(n).widget {
+                if p.id == id {
+                    p.figure = figure.to_vec();
+                }
+            }
+        }
+    }
+
+    /// The hair styles on the page, while it shows them; each button takes a head from `head_of`.
+    pub fn set_heads(&mut self, head_of: &mut dyn FnMut(i32) -> Vec<trs_render::Sprite>) {
+        if self.ui.tree.get(self.hair.container).parent.is_none() {
+            return;
+        }
+        for &b in &self.hair.buttons {
+            if let Widget::HairStyleButton(h) = &mut self.ui.tree.get_mut(b).widget {
+                h.head = head_of(h.hair_style_id);
+            }
+        }
     }
 
     /// The main preview's body (drawn by the caller with the player as `PreparePreview_Main` leaves it).

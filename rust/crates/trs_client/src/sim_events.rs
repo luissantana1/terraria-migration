@@ -90,6 +90,7 @@ pub struct TickEvents {
     pub pings: Vec<[f32; 2]>,
     /// What the server lets cross the sky.
     pub sky: Vec<crate::online::InSky>,
+    pub sounds: Vec<crate::sound_effects::FxSound>,
 }
 
 impl TickEvents {
@@ -111,6 +112,7 @@ impl TickEvents {
             }),
             pings: f.others.as_mut().map(|o| std::mem::take(&mut o.pings)).unwrap_or_default(),
             sky: f.others.as_mut().map(|o| std::mem::take(&mut o.sky)).unwrap_or_default(),
+            sounds: f.heard.as_mut().map(|h| std::mem::take(&mut h.sounds)).unwrap_or_default(),
             icon_cache: f.interact.as_ref().filter(|i| i.cache_updated).map(|i| i.cache_item_id),
             changed: Changed {
                 nearby: f.nearby.take(),

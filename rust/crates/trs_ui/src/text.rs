@@ -523,6 +523,15 @@ pub(crate) fn draw_border_small(fonts: &TextFonts, text: &str, position: [f32; 2
     Ok(())
 }
 
+/// `UITextPanel.SetText(text, textScale, large)`.
+pub fn text_panel_set_text(tree: &mut ElementTree, id: NodeId, text: &str, text_scale: f32, large: bool) {
+    let size = match &mut tree.get_mut(id).widget {
+        Widget::TextPanel(t) => t.set_text(text, text_scale, large),
+        _ => panic!("SetText on a non-UITextPanel"),
+    };
+    apply_min(tree, id, size);
+}
+
 /// `UITextBox.SetText(text)` at the box's own scale and size: trims to its maximum length and sets the min size.
 pub fn text_box_set_text(tree: &mut ElementTree, id: NodeId, text: &str) {
     let (sc, l) = match &tree.get(id).widget {

@@ -162,6 +162,10 @@ impl FilterLayer {
         }
     }
 
+    pub fn shimmer_alpha(&self) -> f32 {
+        self.keep.shimmer_alpha
+    }
+
     /// Runs the ticks due for `elapsed` (at 60 a second) in the frame's order: the filters, the overlays, `ApplyVisuals`.
     pub fn advance(&mut self, v: &WorldView, px: (u32, u32), elapsed: Duration) {
         self.accumulator += elapsed.as_secs_f64();

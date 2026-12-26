@@ -356,6 +356,20 @@ impl CharSelectScreen {
         Ok(self.body_draws())
     }
 
+    /// Hands every character's box its body: `figure_of` gives the quads and whether he has a pet.
+    pub fn set_figures(&mut self, figure_of: &mut dyn FnMut(&BodyDraw) -> Option<(Vec<trs_render::Sprite>, bool)>) {
+        let mut nodes = Vec::new();
+        self.ui.tree.walk(self.root, &mut nodes);
+        for id in nodes {
+            if let Widget::CharacterPreview(p) = &mut self.ui.tree.get_mut(id).widget {
+                let ask = BodyDraw { id: p.id.clone(), position: [0.0; 2], scale: p.character_scale, animated: p.animated };
+                if let Some((figure, has_pet)) = figure_of(&ask) {
+                    (p.figure, p.body.has_pet) = (figure, has_pet);
+                }
+            }
+        }
+    }
+
     /// The body draws of the previews in the tree (`UICharacter.DrawSelf`'s player draw, as a request).
     pub fn body_draws(&self) -> Vec<BodyDraw> {
         let mut nodes = Vec::new();

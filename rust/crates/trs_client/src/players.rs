@@ -378,6 +378,34 @@ impl PlayerLayer {
         self.draw_rows(world, &[row], view, [0.0; 2], out, None, None, hair, false, 1.0, &mut |_, _| Vec::new());
     }
 
+    /// `DrawPlayerHead`: the head alone, around (0, 0), in full light.
+    pub fn draw_head(&mut self, row: (EntitySnap, PlayerSnap), beard: i32) -> Vec<Sprite> {
+        let (sheets, asked) = (&self.body_sheets, &self.body_asked);
+        let size = |name: &str| match sheets.get(name) {
+            Some(&(_, s)) => s,
+            None => {
+                asked.borrow_mut().insert(name.to_string());
+                (0, 0)
+            }
+        };
+        let mut env = BodyEnv {
+            screen: [0.0; 2],
+            size: &size,
+            rand: &mut self.body_rng,
+            global_time: 0.0,
+            wind: 0.0,
+            liquid_alpha: self.liquid_alpha,
+            time_for_visual_effects: 0.0,
+            mouse_text_color: 255,
+            dust: None,
+            light: None,
+            lit_colours: false,
+            extra: trs_present::player_body::BodyExtra { beard, on_stage: Some(1.0), ..Default::default() },
+        };
+        let head = trs_present::player_body_feed::head_quads(&row.0, &row.1, &mut env, 0.0, 0.0, None);
+        head.map(|h| h.quads.iter().filter_map(|q| sprite_of(&q.draw, sheets)).collect()).unwrap_or_default()
+    }
+
     /// Asks for the body sheets of `names` (loaded by `prepare_body` on the next frame), for a window's own head draws.
     pub fn request_sheets<'a>(&self, names: impl IntoIterator<Item = &'a str>) {
         let mut asked = self.body_asked.borrow_mut();
@@ -582,7 +610,7 @@ pub fn draw_quads(batch: &mut trs_render::ui::UiBatch, quads: &[PreviewQuad], po
         let src = [q.src[0] as i32, q.src[1] as i32, sw as i32, sh as i32];
         let fx = if q.flip_x { FLIP_HORIZONTALLY } else { 0 } | if q.flip_y { FLIP_VERTICALLY } else { 0 };
         let tint = q.color.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
-        batch.draw_at(q.texture, q.tex_size, Some(src), [q.dst[0] + pos[0], q.dst[1] + pos[1]], tint, q.rot, q.origin, [q.dst[2] / sw, q.dst[3] / sh], fx, 0.0)?;
+        batch.draw_at(trs_ui::draw::from_renderer(q.texture), q.tex_size, Some(src), [q.dst[0] + pos[0], q.dst[1] + pos[1]], tint, q.rot, q.origin, [q.dst[2] / sw, q.dst[3] / sh], fx, 0.0)?;
     }
     Ok(())
 }

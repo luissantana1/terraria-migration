@@ -48,7 +48,7 @@ pub struct Stage {
 }
 
 /// The rows are the snapshot's packed ones, written by `host_write`; numbers only, of which every pattern of bits is one.
-fn row<T: Copy>(bytes: &[u8]) -> Option<T> {
+pub(crate) fn row<T: Copy>(bytes: &[u8]) -> Option<T> {
     (bytes.len() == std::mem::size_of::<T>()).then(|| unsafe { std::ptr::read_unaligned(bytes.as_ptr().cast()) })
 }
 

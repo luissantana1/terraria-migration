@@ -234,7 +234,7 @@ pub fn build_item(tree: &mut ElementTree, assets: &Assets, p: &PlayerIn, order: 
     let preview = widgets::new_widget(
         tree,
         "UICharacter",
-        Widget::CharacterPreview(CharacterPreview { back: assets.get(character_preview::BACK_TEXTURE), has_back_panel: true, animated: false, character_scale: 1.0, id: p.id.clone(), body: p.body.clone() }),
+        Widget::CharacterPreview(CharacterPreview { back: assets.get(character_preview::BACK_TEXTURE), has_back_panel: true, animated: false, character_scale: 1.0, id: p.id.clone(), body: p.body.clone(), figure: Vec::new() }),
     );
     widgets::set_size(tree, preview, 59.0, 58.0);
     tree.get_mut(preview).left = SD::new(4.0, 0.0);

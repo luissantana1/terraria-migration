@@ -27550,6 +27550,9 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         if (!no_item && fix_exploit_man_eaters::spot_protected(g, i, j)) {
             return;
         }
+        if (!g.main.ded_serv.get() && !g.world_gen.is_generating_or_loading_world.get()) {
+            world_gen::kill_tile_play_sounds(g, i, j, fail, tile);
+        }
     }
     if (((tile.type_.get() as i32) == 128i32) || ((tile.type_.get() as i32) == 269i32)) {
         let mut num2: i32 = i;

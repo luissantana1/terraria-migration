@@ -510,6 +510,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // The game's start needs more stack than a thread has.
         std::thread::Builder::new().name("achievements".into()).stack_size(1 << 28).spawn(move || trs_game::tell::stored_achievements(&folder)).ok()
     });
+    let mut menu_figures = menu.worlds_folder.as_ref().and_then(|w| w.parent()).filter(|_| menu_on).map(trs_client::menu_figures::Figures::new);
     let mut credits_stage = menu.worlds_folder.as_ref().and_then(|w| w.parent()).filter(|_| menu_on).map(|d| trs_client::credits_stage::Stage::new(d, menu_seed));
     let servers_file = menu.worlds_folder.as_ref().and_then(|w| w.parent()).map(|d| d.join("servers.dat"));
     menu.net.recent = servers_file.as_deref().map(trs_client::online::recent).unwrap_or_default();
@@ -746,6 +747,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             if let Some(m) = map_client.as_mut() {
                                 m.view.fullscreen = false;
                             }
+                            // The press ends here: the game must not take the key, still down, for one that opens the inventory.
+                            map_key_shut = true;
                             // `ToggleInv`: the map closes with sound 11 (Player.cs 4968).
                             if let Some(a) = &mut audio {
                                 a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(11))]);
@@ -772,16 +775,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         }
                         // Plan 72, 10a.9 item 6: the chat closes with no sound and the press ends there (vanilla reads no Inventory trigger
                         // while `WritingText` is set, PlayerInput.cs 1504, so `ToggleInv` does not run on that press).
-                        trs_client::escape_rule::EscapeTarget::Chat => chat.close_player_chat(),
+                        trs_client::escape_rule::EscapeTarget::Chat => {
+                            chat.close_player_chat();
+                            map_key_shut = true;
+                        }
                         // `ToggleInv`'s last step (the inventory). The host's own NPC talk and NPC chat steps (6-7) are not
                         // in the client: while the host has one open, the press is left as it was (owed to 10a.11).
                         trs_client::escape_rule::EscapeTarget::PassToHost => {
                             let host_talk = sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.talk_npc_set || d.npc_chat_text_set);
                             if !host_talk {
-                                let sound = inventory.escape_toggle();
-                                if let Some(a) = &mut audio {
-                                    a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(i32::from(sound)))]);
-                                }
+                                // The press goes to the game too, whose `ToggleInv` has the sound.
+                                inventory.escape_toggle();
                             }
                         }
                     }
@@ -805,7 +809,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(11))]);
                     }
                 }
-                Event::Key { scancode: 16, pressed: false, .. } => map_key_shut = false,
+                Event::Key { scancode: 16 | 41, pressed: false, .. } => map_key_shut = false,
                 Event::Key { scancode: 46, pressed, .. } => zoom_keys[0] = pressed && !chat.drawing_player_chat,
                 Event::Key { scancode: 45, pressed, .. } => zoom_keys[1] = pressed && !chat.drawing_player_chat,
                 Event::MouseWheel { dy, .. } if map_client.as_ref().is_some_and(|m| m.view.fullscreen) => {
@@ -991,6 +995,22 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         [sw_px as i32, sh_px as i32]
                     },
                     zoom: v.zoom,
+                    snap: snap.world,
+                    npcs: {
+                        let town = |slot: i32| sim.as_ref().and_then(|s| s.hover()).is_some_and(|h| h.npcs.iter().any(|n| i32::from(n.slot) == slot && n.town_npc));
+                        snap.entities.iter().filter(|e| e.kind == terraria_rs::sim::snapshot::SNAP_NPC).map(|e| (*e, town(e.index))).collect()
+                    },
+                    rainbow_boulder: {
+                        let ((w, h), at) = (view_size(&platform, &renderer), v.top_left(view_size(&platform, &renderer)));
+                        let inside = |p: f32, k: usize, size: u32| (at[k] - 100.0..at[k] + size as f32 / v.zoom + 100.0).contains(&p);
+                        snap.entities.iter().any(|e| e.kind == terraria_rs::sim::snapshot::SNAP_PROJECTILE && e.type_ == 1047 && inside(e.x, 0, w) && inside(e.y, 1, h))
+                    },
+                    slime_rain: sim.as_ref().and_then(|s| s.looks()).is_some_and(|l| l.slime_rain),
+                    wind_speed_target: sim.as_ref().and_then(|s| s.heard()).map_or(snap.world.wind_speed, |h| h.wind_speed_target),
+                    moon_lord_countdown: sim.as_ref().and_then(|s| s.heard()).map_or(0, |h| h.moon_lord_countdown),
+                    backgrounds: bg.as_ref().map_or([0; 2], |b| [b.state.bg_style, b.state.underground_background]),
+                    atmo: v.sky.atmo,
+                    shimmer_alpha: filters.as_ref().map_or(0.0, |f| f.shimmer_alpha()),
                 }))
             }
             _ => None,
@@ -1001,7 +1021,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             a.set_title(l.map_or(true, |l| l.loaded()), l.is_some_and(|l| l.active()), menu.state.menu_mode, menu_facts.grabbing_sun_or_moon);
             // The world behind the title menu is not heard.
             match scene_out.as_ref().filter(|_| !(menu_on && menu.running())) {
-                Some(out) => a.set_frame(out.clone()),
+                Some(out) => {
+                    a.set_frame(out.clone());
+                    // What the game asked for since the last frame.
+                    for ev in sim.as_ref().map_or(&[][..], |s| s.events()) {
+                        a.queue_fx(ev.sounds.iter().copied());
+                    }
+                }
                 None => a.clear_frame(),
             }
         }
@@ -1819,10 +1845,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 for rec in &feed.records {
                     if let trs_client::host_link::HostPopupRecord::Achievement { name, title, icon_index } = rec {
                         achievement_popups.add_achievement(name, title, *icon_index);
-                        // `PlayTrackedSound(SoundID.AchievementComplete)` (vanilla plays it unless one is already playing).
-                        if let Some(a) = audio.as_mut() {
-                            a.queue_fx([trs_client::sound_effects::FxSound::Tracked { name: "achievement_complete", pos: None }]);
-                        }
+                        // Its sound is among those the game asked for.
                     }
                 }
             }
@@ -1842,9 +1865,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 right_release: hud_screen.mouse_right_release,
             };
             let lists_now = sim.as_ref().and_then(|s| s.menu_lists());
-            if let Some(h) = sim.as_ref().and_then(|s| s.hair()) {
-                menu.set_hair_unlocks(h.unlocks.clone());
-            }
             // Text boxes (decision 127): this frame's committed text and key presses (edges), read before the tick's outs open one.
             let mut typed = String::new();
             let mut keys: Vec<u32> = Vec::new();
@@ -1925,6 +1945,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let view = trs_client::credits_stage::View { size: [dw as f32, dh as f32], day_time: sky.day_time, moon_phase: sky.moon_phase, ticks: menu.frames };
                 let name_of = |npc: i32| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|l| l.lang.npc_name(&l.manager, npc).value(&l.manager.globals).ok()).unwrap_or_default();
                 stage_passed = st.draw(&menu.credits, &view, &name_of, &mut content, &renderer, &|id| renderer.texture_size(id), &mut stage);
+            }
+            if let Some(f) = &mut menu_figures {
+                f.prepare(&mut content, &mut renderer, VulkanRenderer::texture_size);
+                menu.show_figures(f);
             }
             if let Err(e) = menu.draw(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {
                 trs_client::debug_eprintln!("[menu] draw: {e:?}");
@@ -2332,9 +2356,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             if !f.reset_map {
                                 mc.view.fullscreen_pos = f.map_pos;
                             }
-                            if let Some(a) = audio.as_mut() {
-                                a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(10))]);
-                            }
+                            // `TryOpeningFullscreenMap` has the sound, and the game told it.
                         }
                         let npcs = trs_client::map_client::npc_icons(&snap.ui, &|_| String::new());
                         let revenge = trs_client::map_client::revenge_icons(&snap.ui);
@@ -2745,6 +2767,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 Ok(out) => {
                                     frame_mouse_interface |= out.mouse_interface;
                                     inventory_extra_slots = out.extra_slots;
+                                    if let Some(a) = &mut audio {
+                                        a.queue_fx(out.sounds.iter().map(|n| trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(*n))));
+                                    }
                                     // Plan 76, 13-6: the PvP and team icons.
                                     if let Some(pvp) = &out.pvp {
                                         client_actions.extend(pvp.toggle_hostile.then(trs_client::online::hostile_action));

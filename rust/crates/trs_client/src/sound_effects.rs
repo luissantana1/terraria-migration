@@ -188,6 +188,8 @@ pub enum FxSound {
     Style { name: &'static str, x: i32, y: i32, pitch_offset: f32, volume_scale: f32 },
     /// `PlayTrackedSound(style, position)`; `None` is the global overload.
     Tracked { name: &'static str, pos: Option<(f32, f32)> },
+    /// What the game of this program asked for.
+    World(crate::heard::WorldSound),
 }
 
 /// What [`effect_sounds`] could not play and why (counted, never silent).

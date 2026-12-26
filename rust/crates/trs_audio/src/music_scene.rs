@@ -91,6 +91,8 @@ pub struct MusicScene {
     pub slime_rain: bool,
     /// `Main.cloudAlpha`.
     pub cloud_alpha: f32,
+    /// `Main.windSpeedTarget`, for `UpdateWindyDayState`.
+    pub wind_speed_target: f32,
     /// `Main.remixWorld`, `Main.getGoodWorld`.
     pub remix_world: bool,
     pub get_good_world: bool,

@@ -336,6 +336,14 @@ impl UiBatch {
         Ok(())
     }
 
+    /// A quad made elsewhere (a player's body, with its dyes): through the batch's matrix, blend and clip, with its own sampler.
+    pub fn push(&mut self, sprite: Sprite) -> Result<(), UiError> {
+        let st = self.open.ok_or(UiError::NoBatch)?;
+        let clip = self.clip_now().map(|c| c.map(|v| v as f32));
+        self.emit(Sprite { blend: st.blend, clip, ..sprite }, st);
+        Ok(())
+    }
+
     /// A stretched or positioned draw with the rotation, origin and scale vanilla's overload takes; the common case.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_at(&mut self, texture: TextureId, tex_size: [u32; 2], src: Option<[i32; 4]>, pos: [f32; 2], color: [u8; 4], rot: f32, origin: [f32; 2], scale: [f32; 2], fx: u8, depth: f32) -> Result<(), UiError> {

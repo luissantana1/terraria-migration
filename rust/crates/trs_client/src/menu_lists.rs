@@ -10,8 +10,9 @@
 //! seed text (not used by the screens), the full seed text, the cropped full seed text, the size name, the created text,
 //! load status i32.
 //!
-//! Not sent yet (named, owed): the player's preview body (`BodyIn` is zero here, so the character list draws no body until the
-//! preview is fed, 8b-preview); the world's `played_by_active_player` (the map file check, false here); a failed load's name
+//! The bodies of the characters are the client's own work (`menu_figures.rs`).
+//!
+//! Not sent yet (named, owed): the world's `played_by_active_player` (the map file check, false here); a failed load's name
 //! (the status number is kept as text).
 
 use trs_ui::character_list_item::{LoadStatus, PlayerIn};
@@ -104,7 +105,7 @@ pub fn decode_menu_lists(b: &[u8]) -> Result<HostMenuLists, String> {
             life_max,
             mana_max,
             load_status: status(i32::from(load)),
-            body: BodyIn { width: 0, height: 0, has_pet: false },
+            body: BodyIn { width: 20, height: 42, has_pet: false },
         });
     }
     let nw = r.u16()? as usize;

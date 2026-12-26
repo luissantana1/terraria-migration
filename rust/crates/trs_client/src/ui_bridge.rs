@@ -300,6 +300,10 @@ impl UiBridge {
     /// Maps each sprite's id to the renderer's texture. A sprite of an id with no texture is dropped.
     pub fn remap(&self, sprites: &mut Vec<Sprite>) {
         sprites.retain_mut(|s| {
+            if let Some(t) = trs_ui::draw::renderer_texture(s.texture) {
+                s.texture = t;
+                return true;
+            }
             let Some(Some(t)) = self.resolved.get(s.texture.0 as usize) else { return false };
             if s.texture == MISSING_TEXTURE {
                 return false;
@@ -422,9 +426,10 @@ mod tests {
         sprites[0].texture = ready.id;
         sprites[1].texture = TextureId(1);
         sprites[2].texture = MISSING_TEXTURE;
+        sprites.push(Sprite { texture: trs_ui::draw::from_renderer(TextureId(1)), ..sprites[0] });
         b.remap(&mut sprites);
-        assert_eq!(sprites.len(), 1, "the unresolved and the missing sprites are dropped");
-        assert_eq!(sprites[0].texture, TextureId(77));
+        let left: Vec<TextureId> = sprites.iter().map(|s| s.texture).collect();
+        assert_eq!(left, [TextureId(77), TextureId(1)], "the unresolved and the missing sprites are dropped, the renderer's own stay");
     }
 
     #[test]

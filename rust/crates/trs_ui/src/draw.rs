@@ -28,6 +28,18 @@ pub struct Tex {
 /// client, so a draw of a missing texture shows nothing.
 pub const MISSING_TEXTURE: TextureId = TextureId(u32::MAX);
 
+/// Marks a texture of the renderer among those of the UI's own set, which has numbers of its own.
+const OF_THE_RENDERER: u32 = 1 << 30;
+
+pub fn from_renderer(id: TextureId) -> TextureId {
+    TextureId(id.0 | OF_THE_RENDERER)
+}
+
+/// The renderer's texture, when `id` is one of those.
+pub fn renderer_texture(id: TextureId) -> Option<TextureId> {
+    (id != MISSING_TEXTURE && id.0 & OF_THE_RENDERER != 0).then_some(TextureId(id.0 & !OF_THE_RENDERER))
+}
+
 /// The UI's textures by asset path (`Images/UI/PanelBorder`). The probe's texture table fills it (`tests/data`).
 #[derive(Clone, Debug, Default)]
 pub struct Assets {

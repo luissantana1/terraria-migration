@@ -40,6 +40,6 @@ pub fn make(save_folder: &Path, p: &PendingCharacter, kit: &StartingKit) -> Resu
         life_max: r.life_max,
         mana_max: r.mana_max,
         load_status: LoadStatus::Ok,
-        body: BodyIn { width: 0, height: 0, has_pet: false },
+        body: BodyIn { width: 20, height: 42, has_pet: false },
     })
 }

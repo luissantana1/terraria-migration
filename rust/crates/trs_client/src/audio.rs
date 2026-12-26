@@ -405,6 +405,26 @@ pub struct TickReport {
     pub tracked: usize,
 }
 
+/// A tracked sound the game asked for. The game cannot know whether it still plays, so for one that goes on (a fuse, a motor) it asks at
+/// every tick: that is one sound, which follows its place and ends when the game stops asking.
+struct Kept {
+    /// The sound's style, by its number.
+    style: i32,
+    slot: trs_audio::slots::SlotId,
+    at: [f32; 2],
+    asked: u32,
+    last: u64,
+}
+
+impl Kept {
+    /// As far as it can go in a tick, in pixels.
+    const REACH: f32 = 64.0;
+    /// Ticks without being asked for: those of the game come a little apart.
+    const SILENCE: u64 = 10;
+    /// Asked for this often, it is one that goes on.
+    const GOES_ON: u32 = 4;
+}
+
 /// The driver. See the module documentation.
 pub struct ClientAudio {
     sound: Box<dyn SoundDevice>,
@@ -418,6 +438,10 @@ pub struct ClientAudio {
     pending: Vec<FxSound>,
     registry: SoundRegistry,
     styles: std::collections::HashMap<&'static str, Arc<trs_audio::styles::LegacySoundStyle>>,
+    kept: Vec<Kept>,
+    /// The windows' sounds that the client itself asked for: which, and when last.
+    own: std::collections::HashMap<i32, u64>,
+    world_styles: std::collections::HashMap<i32, Arc<trs_audio::styles::LegacySoundStyle>>,
     playing: Vec<bool>,
     tick_no: u64,
     music_loaded: bool,
@@ -427,6 +451,9 @@ pub struct ClientAudio {
 }
 
 impl ClientAudio {
+    /// Ticks from a click to the game's answer.
+    const ANSWER: u64 = 8;
+
     /// `SoundEngine.Initialize` and `LoadMusic_InSteps`: the legacy player's tables and instances, the music cues
     /// `Music_1` to `Music_{max-1}` from `music` (None: no music, `UpdateAudio` returns at its first line).
     pub fn new(mut sound: Box<dyn SoundDevice>, music: Option<SharedMusicBackend>, volumes: Volumes, seed: u64) -> ClientAudio {
@@ -467,6 +494,9 @@ impl ClientAudio {
             pending: Vec::new(),
             registry: SoundRegistry::vanilla(),
             styles: std::collections::HashMap::new(),
+            kept: Vec::new(),
+            own: Default::default(),
+            world_styles: Default::default(),
             playing: vec![false; max_music],
             tick_no: 0,
             music_loaded,
@@ -535,6 +565,12 @@ impl ClientAudio {
         };
         focus.apply_frame(&mut frame);
 
+        if !inp.scene.game_menu {
+            let s = inp.scene;
+            let windy = trs_audio::windy_day::WindyInputs { cloud_alpha: s.cloud_alpha, time: s.time, day_time: s.day_time, wind_speed_target: s.wind_speed_target, remix_world: s.remix_world };
+            self.decide_state.windy.update(&windy);
+        }
+
         // 2. UpdateAudio: `SoundEngine.Update()` first (11187), then the music.
         if music_env.music_loaded && !music_env.ded_serv && !music_env.show_splash {
             let mut io = AudioIo { backend: &mut *self.sound, rng: &mut self.rng, sounds: &self.legacy, env: &frame };
@@ -564,13 +600,36 @@ impl ClientAudio {
         let mut queued = std::mem::take(&mut self.pending);
         for q in queued.drain(..) {
             match q {
-                FxSound::Legacy(r) => self.play(&legacy_env, &r, &mut report),
+                FxSound::Legacy(r) => {
+                    if r.x == -1 && r.y == -1 {
+                        self.own.insert(r.style_id, self.tick_no);
+                    }
+                    self.play(&legacy_env, &r, &mut report);
+                }
+                // A click on a window is heard at once; the game, which then does what was clicked, asks for the same sound a little later.
+                FxSound::World(s) if !s.tracked && s.at == [-1, -1] && self.own.get(&s.id).is_some_and(|t| self.tick_no - t <= Self::ANSWER) => {}
                 // `PlaySound(LegacySoundStyle, x, y, pitchOffset, volumeScale)`: the style draws its variation and pitch here.
                 FxSound::Style { name, x, y, pitch_offset, volume_scale } => {
                     if let Some(style) = self.style_of(name) {
                         let call = trs_audio::styles::resolve_legacy_call(&style, x, y, pitch_offset, volume_scale, &mut self.rng);
                         self.play(&legacy_env, &SoundRequest::from(&call), &mut report);
                     }
+                }
+                FxSound::World(s) if s.tracked => {
+                    if !legacy_env.ded_serv {
+                        self.keep(&s, &frame);
+                        report.tracked += 1;
+                    }
+                }
+                FxSound::World(s) => {
+                    let mut r = SoundRequest { style_id: s.id, x: s.at[0], y: s.at[1], style: s.style, volume_scale: s.volume, pitch_offset: s.pitch };
+                    if s.variations > 1 {
+                        r.style = self.rng.next_range(s.style, s.style + s.variations);
+                    }
+                    if s.pitch_variance != 0.0 {
+                        r.pitch_offset += self.rng.next_float() * s.pitch_variance - s.pitch_variance * 0.5;
+                    }
+                    self.play(&legacy_env, &r, &mut report);
                 }
                 // `PlayTrackedSound(style, position)` through the sound engine's tracked player.
                 FxSound::Tracked { name, pos } => {
@@ -588,12 +647,52 @@ impl ClientAudio {
             }
         }
         self.pending = queued;
+        let (now, engine, device) = (self.tick_no, &mut self.engine, &mut self.sound);
+        self.kept.retain(|k| {
+            let over = now - k.last > Kept::SILENCE;
+            if over && k.asked >= Kept::GOES_ON {
+                if let Some(a) = engine.sound_player.get_active_sound_mut(k.slot) {
+                    a.stop(&mut **device);
+                }
+            }
+            !over
+        });
         let amb = ambience(&mut self.ambience_state, &inp.ambience);
         for r in amb {
             report.ambience.push(r);
             self.play(&legacy_env, &r, &mut report);
         }
         report
+    }
+
+    /// `PlayTrackedSound`, or the same sound as at the last tick ([`Kept`]).
+    fn keep(&mut self, s: &crate::heard::WorldSound, frame: &FrameEnv<'_>) {
+        use trs_audio::env::Vec2;
+        let at = s.at.map(|v| v as f32);
+        let (now, everywhere) = (self.tick_no, s.at == [-1, -1]);
+        let near = |k: &Kept| k.style == s.style && (k.at[0] - at[0]).hypot(k.at[1] - at[1]) <= Kept::REACH;
+        // Two of the same tick are two sounds.
+        let known = self.kept.iter().position(|k| near(k) && k.last != now);
+        if let Some(k) = known {
+            let k = &mut self.kept[k];
+            (k.at, k.last, k.asked) = (at, now, k.asked + 1);
+            if let Some(a) = self.engine.sound_player.get_active_sound_mut(k.slot).filter(|a| a.is_playing(&*self.sound)) {
+                a.position = Vec2::new(at[0], at[1]);
+                return;
+            }
+        }
+        let registry = &self.registry;
+        let style = self.world_styles.entry(s.style).or_insert_with(|| {
+            let named = registry.styles().iter().find(|e| (e.sound_id, e.style) == (s.id, s.style));
+            Arc::new(named.map_or_else(|| trs_audio::styles::LegacySoundStyle::with_variations(s.id, s.style, s.variations.max(1), trs_audio::ids::SoundType::Sound, 0), trs_audio::styles::LegacySoundStyle::from_entry))
+        });
+        let style: trs_audio::styles::StyleRef = style.clone();
+        let mut io = AudioIo { backend: &mut *self.sound, rng: &mut self.rng, sounds: &self.legacy, env: frame };
+        let slot = if everywhere { self.engine.play_tracked_global(&style, &mut io) } else { self.engine.play_tracked_sound(&style, Vec2::new(at[0], at[1]), Default::default(), &mut io) };
+        match known {
+            Some(k) => self.kept[k].slot = slot,
+            None => self.kept.push(Kept { style: s.style, slot, at, asked: 1, last: now }),
+        }
     }
 
     /// `SoundEngine.PlaySound(type, x, y, style, volumeScale, pitchOffset)`: off on a dedicated server, else the legacy
@@ -887,10 +986,16 @@ impl AudioHarness {
                 music_env,
                 scene: &scene,
                 ambience,
-                legacy: LegacyEnv { game_menu, ..LegacyEnv::default() },
+                legacy: self.frame.as_ref().map_or(LegacyEnv { game_menu, ..LegacyEnv::default() }, |f| f.legacy),
                 tracker: &tracker,
             };
-            self.live.audio.tick(&inp);
+            let played = self.live.audio.tick(&inp);
+            for r in &played.requests {
+                crate::debug_eprintln!("[audio] sound {} {} at {} {} volume {}", r.style_id, r.style, r.x, r.y, r.volume_scale);
+            }
+            if played.tracked > 0 {
+                crate::debug_eprintln!("[audio] {} tracked sounds", played.tracked);
+            }
             // In `last-run.log`: which music is on.
             let now = self.live.audio.music_state().cur_music;
             if now != self.logged {
@@ -1213,6 +1318,43 @@ mod tests {
         assert_eq!(ids, [10, 2, 11], "the unknown style plays nothing; the tracked one is not a legacy request");
         assert_eq!((r.requests[1].x, r.requests[1].y), (5, 6));
         assert_eq!(r.tracked, 1);
+    }
+
+    fn world(id: i32, at: [i32; 2], tracked: bool) -> FxSound {
+        FxSound::World(crate::heard::WorldSound { tracked, id, style: 1, variations: 1, at, volume: 1.0, pitch: 0.0, pitch_variance: 0.0 })
+    }
+
+    #[test]
+    fn a_window_sound_the_client_played_is_not_played_again_for_the_game() {
+        let (mut a, _log) = rig();
+        let (tracker, scene) = (TrackerFacts::default(), game_scene());
+        let mut heard = |sounds: Vec<FxSound>| {
+            a.queue_fx(sounds);
+            a.tick(&inputs(&scene, &tracker, false)).requests.len()
+        };
+        assert_eq!(heard(vec![FxSound::Legacy(crate::audio_adapt::ui_sound(12))]), 1);
+        assert_eq!(heard(vec![world(12, [-1, -1], false), world(11, [-1, -1], false), world(12, [5, 5], false)]), 2);
+        (0..ClientAudio::ANSWER).for_each(|_| assert_eq!(heard(vec![]), 0));
+        assert_eq!(heard(vec![world(12, [-1, -1], false)]), 1);
+    }
+
+    #[test]
+    fn a_fuse_asked_for_every_tick_is_one_sound_until_the_asking_stops() {
+        let (mut a, _log) = rig();
+        let (tracker, scene) = (TrackerFacts::default(), game_scene());
+        for x in 0..6 {
+            a.queue_fx([world(42, [100 + 10 * x, 100], true)]);
+            a.tick(&inputs(&scene, &tracker, false));
+        }
+        assert_eq!((a.kept.len(), a.kept[0].asked, a.kept[0].at[0]), (1, 6, 150.0));
+        // Another one far away, at the same time.
+        a.queue_fx([world(42, [160, 100], true), world(42, [900, 100], true)]);
+        a.tick(&inputs(&scene, &tracker, false));
+        assert_eq!(a.kept.len(), 2);
+        (0..=Kept::SILENCE).for_each(|_| {
+            a.tick(&inputs(&scene, &tracker, false));
+        });
+        assert!(a.kept.is_empty());
     }
 
     #[test]

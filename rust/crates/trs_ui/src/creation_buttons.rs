@@ -48,6 +48,8 @@ pub struct HairStyleButton {
     pub sounded_hover: bool,
     /// `_framesToSkip` (`SkipRenderingContent`): the head is not drawn for this many more frames.
     pub frames_to_skip: i32,
+    /// The head's quads around its own place, from the caller.
+    pub head: Vec<trs_render::Sprite>,
     /// `_player.hair == HairStyleId`, set by the owner before the draw.
     pub selected: bool,
     /// Whether the last draw drew the head (`Main.PlayerRenderer.DrawPlayerHead` at the centre plus (-5, -5)); the owner reads
@@ -77,6 +79,7 @@ pub fn new_hair_style_button(tree: &mut ElementTree, assets: &Assets, hair_style
         frames_to_skip: 0,
         selected: false,
         head_drawn: false,
+        head: Vec::new(),
     };
     let id = widgets::new_widget(tree, "UIHairStyleButton", Widget::HairStyleButton(b));
     widgets::set_size(tree, id, 44.0, 44.0);
@@ -122,7 +125,7 @@ impl HairStyleButton {
             return Ok(());
         }
         self.head_drawn = true;
-        Ok(())
+        crate::character_preview::draw_figure(&self.head, [center[0] + HEAD_OFFSET[0], center[1] + HEAD_OFFSET[1]], batch)
     }
 }
 
@@ -160,6 +163,7 @@ pub fn new_cloth_style_button(tree: &mut ElementTree, assets: &Assets, cloth_sty
             character_scale: 1.0,
             id: preview_id.to_string(),
             body,
+            figure: Vec::new(),
         }),
     );
     widgets::set_size(tree, preview, 59.0, 58.0);

@@ -985,6 +985,7 @@ pub fn draw_inventory(
         }
         out.banner_claim = crate::banner_frame::claim_of(&wo.list, b.banners);
         out.drawn.push(STEPS[23].0);
+        out.sounds.extend(&wo.sounds);
         out.banner = Some(wo);
     }
 

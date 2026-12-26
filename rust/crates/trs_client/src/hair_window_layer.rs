@@ -148,7 +148,7 @@ fn draw_cell_head(batch: &mut UiBatch, cell: &trs_ui::hair_window_grid::CellBody
     let tints = [cell.skin, [255, 255, 255, 255], cell.eye];
     for (k, head) in heads.iter().enumerate() {
         let Some((tex, (w, h))) = *head else { continue };
-        batch.draw_at(tex, [w as u32, h as u32], Some([0, 0, cell.hair_width, 56]), cell.pos, tints[k], 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
+        batch.draw_at(trs_ui::draw::from_renderer(tex), [w as u32, h as u32], Some([0, 0, cell.hair_width, 56]), cell.pos, tints[k], 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
     }
     Ok(())
 }

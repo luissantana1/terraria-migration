@@ -1,151 +1,127 @@
-//! Plan 72, 10a.9 item 3 (box panels): the box of the menus' name, world name and seed fields while a text box is open.
-//!
-//! Vanilla opens a `UIVirtualKeyboard` (`UICharacterCreation` 1665/1676, `UIWorldCreation` 690-709) whose text is a large
-//! `UITextBox` under the keyboard's label. The field of the creation screen (`UICharacterNameButton`, `creation_buttons.rs`)
-//! shows the name when the box closes; while the box is open the port draws this panel over the menu: the label above, the
-//! framed box (the `CategoryPanel` sliced art of the name button, at half alpha, with the 10 pixel margins), the typed text in
-//! white with the input ticker (the caret) on, or the hint in gray while the text is empty (`UISearchBar`'s placeholder rule).
-//! The text is cut from its end while it runs past the frame (the name button's `TrimDisplayIfOverElementDimensions`, padding
-//! 0), and the typed contents are never cut. The keyboard's own keys are not drawn (decision 127: the OS keyboard).
+//! The page on which the menus ask for a name or a seed (`UIVirtualKeyboard`, GameContent/UI/States/UIVirtualKeyboard.cs, without a gamepad:
+//! `outerLayer2`). It takes the place of the screen that opened it (`Main.MenuUI.SetState`): the label, the text with its caret, Submit and
+//! Cancel. The keys of the on-screen keyboard are only for a gamepad (decision 127). The typed text is the caller's.
 
-use crate::creation_buttons::CATEGORY_PANEL;
 use crate::draw::{draw_tree, Assets, DrawInput};
+use crate::input::MouseKind;
 use crate::style::StyleDimension as SD;
 use crate::text;
 use crate::tree::{ElementTree, NodeId};
-use crate::user_interface::UserInterface;
-use crate::widgets::Widget;
+use crate::user_interface::{FrameInput, UserInterface};
+use crate::widgets::{self, Widget};
 use trs_render::ui::{UiBatch, UiError};
 
-/// The width of the box (the name button's 400 pixels) and its height (40).
-pub const BOX_WIDTH: f32 = 400.0;
-pub const BOX_HEIGHT: f32 = 40.0;
-/// The gap between the label's bottom and the frame's top.
-pub const LABEL_GAP: f32 = 4.0;
-/// The gray of the hint (`UISearchBar`'s placeholder colour, `128`).
-pub const HINT_COLOR: [u8; 4] = [128, 128, 128, 255];
-/// The text's left inset inside the frame (the name button's 10 pixels).
-pub const TEXT_INSET: f32 = 10.0;
+const SILVER: [u8; 4] = [192, 192, 192, 255];
+const WHITE: [u8; 4] = [255; 4];
+/// The texts are `num4` wide, and the buttons' part begins at `num2`.
+const WIDTH: f32 = 516.0;
+const TOP: f32 = 270.0;
+/// Without the keyboard everything moves down (`DrawSelf`).
+const DOWN: f32 = 50.0;
 
-/// One open box: its UI tree, the label, the frame and the text box.
+const AT_REST: FrameInput = FrameInput { mouse: [0.0; 2], left: false, right: false, scroll: 0, total_ms: 0.0, elapsed_ms: 0.0, game_menu: true, ignore_mouse_interface: false };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NamingOut {
+    Submit,
+    Cancel,
+}
+
 pub struct TextBoxPanel {
     pub ui: UserInterface,
     root: NodeId,
     label: NodeId,
     text: NodeId,
-    /// The label as given (the menu rebuilds the panel when another box opens).
+    submit: NodeId,
+    cancel: NodeId,
     title: String,
-    /// The hint shown while the contents are empty.
-    hint: String,
-    /// The most units the box takes (the caller's maximum length).
     max_length: usize,
+    allow_empty: bool,
+}
+
+/// Its words: `labelText`, `UI.Submit`, `UI.Cancel`.
+pub struct NamingWords<'a> {
+    pub title: &'a str,
+    pub submit: &'a str,
+    pub cancel: &'a str,
 }
 
 impl TextBoxPanel {
-    /// Builds the panel centred on the screen. `title` is the label, `hint` the empty-text placeholder, `max_length` the box's limit.
-    pub fn new(screen: [f32; 2], ui_scale: f32, assets: &Assets, title: &str, hint: &str, max_length: usize) -> Self {
+    pub fn new(screen: [f32; 2], ui_scale: f32, assets: &Assets, words: NamingWords, max_length: usize, allow_empty: bool) -> Self {
         let mut tree = ElementTree::new(screen, ui_scale);
-        let root = tree.new_state("UITextBoxPanel");
+        let root = tree.new_state("UIVirtualKeyboard");
 
-        // The label: a text box that takes no mouse and no caret, centred above the frame.
-        let label = text::new_text_box(&mut tree, assets, title, 0.8, false);
-        {
-            let e = tree.get_mut(label);
-            e.width = SD::from_pixels(BOX_WIDTH);
-            e.height = SD::from_pixels(24.0);
-            e.h_align = 0.5;
-            e.v_align = 0.5;
-            e.top = SD::from_pixels(-(BOX_HEIGHT * 0.5 + LABEL_GAP + 12.0));
-            e.ignores_mouse = true;
+        let text = text::new_text_box(&mut tree, assets, "", 0.78, true);
+        let e = tree.get_mut(text);
+        (e.h_align, e.width, e.height, e.top) = (0.5, SD::from_pixels(WIDTH), SD::from_pixels(37.0), SD::from_pixels(TOP - 60.0 + DOWN));
+        if let Widget::TextBox(b) = &mut tree.get_mut(text).widget {
+            (b.panel.panel.background_color, b.panel.panel.border_color) = ([0; 4], [0; 4]);
+            b.max_length = max_length;
         }
-        if let Widget::TextBox(b) = &mut tree.get_mut(label).widget {
-            b.panel.panel.background_color = [0, 0, 0, 0];
-            b.panel.panel.border_color = [0, 0, 0, 0];
-            b.show_input_ticker = false;
-        }
+        tree.append(root, text);
+
+        let label = text::new_ui_text(&mut tree, assets, words.title, 0.75, true);
+        let e = tree.get_mut(label);
+        (e.h_align, e.width, e.height, e.top) = (0.5, SD::from_pixels(WIDTH), SD::from_pixels(37.0), SD::from_pixels(TOP - 91.0 + DOWN));
         tree.append(root, label);
 
-        // The frame: the name button's sliced panel, half alpha, 10 pixel margins.
-        let frame = crate::widgets::new_sliced_image(&mut tree, assets, CATEGORY_PANEL);
-        {
-            let e = tree.get_mut(frame);
-            e.width = SD::from_pixels(BOX_WIDTH);
-            e.height = SD::from_pixels(BOX_HEIGHT);
-            e.h_align = 0.5;
-            e.v_align = 0.5;
-            e.ignores_mouse = true;
-        }
-        if let Widget::Sliced(s) = &mut tree.get_mut(frame).widget {
-            s.left = 10;
-            s.right = 10;
-            s.top = 10;
-            s.bottom = 10;
-            s.color = [255, 255, 255, 128];
-        }
-        tree.append(root, frame);
-
-        // The text box: transparent, left aligned, the caret on (the ticker), taking the frame's inner width.
-        let text = text::new_text_box(&mut tree, assets, "", 0.8, true);
-        {
-            let e = tree.get_mut(text);
-            e.width = SD::new(0.0, 1.0);
-            e.height = SD::new(0.0, 1.0);
-            e.h_align = 0.0;
-            e.v_align = 0.5;
-            e.left = SD::from_pixels(TEXT_INSET);
-            e.ignores_mouse = true;
-        }
-        if let Widget::TextBox(b) = &mut tree.get_mut(text).widget {
-            b.panel.panel.background_color = [0, 0, 0, 0];
-            b.panel.panel.border_color = [0, 0, 0, 0];
-            b.panel.text_h_align = 0.0;
-            b.show_input_ticker = true;
-            b.max_length = max_length;
-            b.panel.color = HINT_COLOR;
-        }
-        tree.append(frame, text);
+        let outer = widgets::new_widget(&mut tree, "UIElement", Widget::Plain);
+        let e = tree.get_mut(outer);
+        (e.h_align, e.width, e.height, e.top) = (0.5, SD::from_pixels(WIDTH + 24.0), SD::from_pixels(266.0), SD::from_pixels(TOP));
+        tree.append(root, outer);
+        let mut button = |words: &str, top: f32| {
+            let b = text::new_text_panel(&mut tree, assets, words, 0.72, true);
+            let e = tree.get_mut(b);
+            (e.h_align, e.width, e.height, e.top) = (0.5, SD::new(0.0, 0.4), SD::from_pixels(60.0), SD::from_pixels(top));
+            e.listens |= [MouseKind::MouseOver, MouseKind::MouseOut, MouseKind::LeftClick].iter().fold(0, |b, k| b | k.bit());
+            if let Widget::TextPanel(t) = &mut tree.get_mut(b).widget {
+                (t.color, t.draw_panel) = (SILVER, false);
+            }
+            tree.append(outer, b);
+            b
+        };
+        let (submit, cancel) = (button(words.submit, 50.0), button(words.cancel, 114.0));
+        let e = tree.get_mut(submit);
+        (e.padding[0], e.padding[2]) = (0.0, 0.0);
 
         tree.recalculate(root);
         let mut ui = UserInterface::new(tree);
         ui.is_visible = true;
-        TextBoxPanel { ui, root, label, text, title: title.to_string(), hint: hint.to_string(), max_length }
+        ui.set_state(Some(root), &AT_REST);
+        TextBoxPanel { ui, root, label, text, submit, cancel, title: words.title.into(), max_length, allow_empty }
     }
 
-    /// The label this panel was built with.
     pub fn title(&self) -> &str {
         &self.title
     }
 
-    /// The hint this panel was built with.
-    pub fn hint(&self) -> &str {
-        &self.hint
-    }
-
-    /// The box's limit.
     pub fn max_length(&self) -> usize {
         self.max_length
     }
 
-    /// The label's text (the node's, as drawn).
-    pub fn label_text(&self) -> String {
-        match &self.ui.tree.get(self.label).widget {
-            Widget::TextBox(b) => b.panel.text.clone(),
-            _ => String::new(),
-        }
+    /// `TextIsValidForSubmit`.
+    pub fn can_submit(contents: &str, allow_empty: bool) -> bool {
+        allow_empty || !contents.trim().is_empty()
     }
 
-    /// The box's contents: the typed text in white (the caret on), or the hint in gray while empty.
-    pub fn set_contents(&mut self, contents: &str) {
-        let (shown, color, ticker) = if contents.is_empty() { (self.hint.as_str(), HINT_COLOR, true) } else { (contents, [255; 4], true) };
-        text::text_box_set_text(&mut self.ui.tree, self.text, shown);
-        if let Widget::TextBox(b) = &mut self.ui.tree.get_mut(self.text).widget {
-            b.panel.color = color;
-            b.show_input_ticker = ticker;
+    /// The typed text, and the colour of the light outside (`tileColor.R`). A text wider than the page keeps its end in sight.
+    pub fn set_contents(&mut self, contents: &str, tile_red: u8) {
+        let t = &mut self.ui.tree;
+        text::text_box_set_text(t, self.text, contents);
+        t.recalculate(self.root);
+        let wide = t.outer_dimensions(self.text).width > t.inner_dimensions(self.root).width;
+        t.get_mut(self.text).h_align = if wide { 1.0 } else { 0.5 };
+        let light = ((255 + u32::from(tile_red) * 2) / 3) as f32;
+        let c = (255.0 + (light - 255.0) * 0.2) as u8;
+        if let Widget::TextBox(b) = &mut t.get_mut(self.text).widget {
+            b.panel.color = [c, c, c, 255];
         }
-        self.ui.tree.recalculate(self.root);
+        if let Widget::Text(b) = &mut t.get_mut(self.label).widget {
+            b.color = [c, c, c, 255];
+        }
+        t.recalculate(self.root);
     }
 
-    /// The text the box shows now (the hint or the contents).
     pub fn shown_text(&self) -> String {
         match &self.ui.tree.get(self.text).widget {
             Widget::TextBox(b) => b.panel.text.clone(),
@@ -153,23 +129,46 @@ impl TextBoxPanel {
         }
     }
 
-    /// The box's colour now (the hint's gray or the contents' white).
-    pub fn shown_color(&self) -> [u8; 4] {
-        match &self.ui.tree.get(self.text).widget {
-            Widget::TextBox(b) => b.panel.color,
-            _ => [0; 4],
+    /// The mouse on the two buttons.
+    pub fn update(&mut self, input: &FrameInput) -> Option<NamingOut> {
+        self.ui.events.clear();
+        self.ui.update(input);
+        let mut out = None;
+        for ev in std::mem::take(&mut self.ui.events) {
+            let b = ev.listening;
+            if b != self.submit && b != self.cancel {
+                continue;
+            }
+            match ev.kind {
+                MouseKind::MouseOver | MouseKind::MouseOut => {
+                    let over = ev.kind == MouseKind::MouseOver;
+                    let words = match &self.ui.tree.get(b).widget {
+                        Widget::TextPanel(t) => t.text.clone(),
+                        _ => continue,
+                    };
+                    text::text_panel_set_text(&mut self.ui.tree, b, &words, if over { 0.85 } else { 0.72 }, true);
+                    if let Widget::TextPanel(t) = &mut self.ui.tree.get_mut(b).widget {
+                        t.color = if over { WHITE } else { SILVER };
+                    }
+                    self.ui.tree.recalculate(b);
+                    if over {
+                        self.ui.tree.sounds.push(widgets::SOUND_UI_HOVER);
+                    }
+                }
+                MouseKind::LeftClick if b == self.cancel => {
+                    self.ui.tree.sounds.push(11);
+                    out = Some(NamingOut::Cancel);
+                }
+                MouseKind::LeftClick if Self::can_submit(&self.shown_text(), self.allow_empty) => {
+                    self.ui.tree.sounds.push(10);
+                    out = Some(NamingOut::Submit);
+                }
+                _ => {}
+            }
         }
+        out
     }
 
-    /// Whether the caret is on (the ticker).
-    pub fn caret_on(&self) -> bool {
-        match &self.ui.tree.get(self.text).widget {
-            Widget::TextBox(b) => b.show_input_ticker,
-            _ => false,
-        }
-    }
-
-    /// Draws the panel (its label, frame and box).
     pub fn draw(&mut self, input: DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
         draw_tree(&mut self.ui.tree, self.root, input, batch)
     }
@@ -178,46 +177,46 @@ impl TextBoxPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::draw::Assets;
 
-    /// The fixture assets of the tests: the category panel at its size (44 by 44, as the creation buttons use), and the fonts
-    /// of the bestiary screen's tests (empty glyph tables).
-    fn fixture_assets() -> Assets {
+    fn page(allow_empty: bool) -> TextBoxPanel {
         let mut a = Assets::new();
-        a.add(CATEGORY_PANEL, 44, 44);
         a.add("Images/UI/PanelBackground", 28, 28);
         a.add("Images/UI/PanelBorder", 28, 28);
         let fonts = crate::bestiary_screen::tests::empty_fonts(&mut a);
         a.set_fonts(fonts);
-        a
+        TextBoxPanel::new([1280.0, 720.0], 1.0, &a, NamingWords { title: "Name", submit: "Submit", cancel: "Cancel" }, 20, allow_empty)
+    }
+
+    /// Without a gamepad: the label at 229, the text at 260, the buttons at 270 + 50 and 270 + 114, all in the middle.
+    #[test]
+    fn it_lies_where_vanilla_has_it() {
+        let p = page(true);
+        let d = |id| {
+            let d = p.ui.tree.dimensions(id);
+            (d.x, d.y, d.width, d.height)
+        };
+        assert_eq!(d(p.label), (382.0, 229.0, 516.0, 37.0));
+        // `UITextPanel.SetText`: at least a line of 0.78 and its padding.
+        assert_eq!(d(p.text), (382.0, 260.0, 516.0, 48.96));
+        assert_eq!(d(p.submit), (532.0, 320.0, 216.0, 60.0));
+        assert_eq!(d(p.cancel), (532.0, 384.0, 216.0, 60.0));
+    }
+
+    /// Long enough after the page opened: it takes no click for its first 200 ms.
+    fn click(p: &mut TextBoxPanel, y: f32) -> Option<NamingOut> {
+        let at = |left| FrameInput { mouse: [640.0, y], left, total_ms: 1000.0, elapsed_ms: 250.0, ..AT_REST };
+        [false, true, false].into_iter().filter_map(|l| p.update(&at(l))).last()
     }
 
     #[test]
-    fn the_empty_box_shows_the_hint_in_gray_with_the_caret_on() {
-        let mut p = TextBoxPanel::new([1280.0, 720.0], 1.0, &fixture_assets(), "Name", "Player Name", 20);
-        p.set_contents("");
-        assert_eq!(p.shown_text(), "Player Name");
-        assert_eq!(p.shown_color(), HINT_COLOR);
-        assert!(p.caret_on());
-        assert_eq!(p.title(), "Name");
-        assert_eq!(p.max_length(), 20);
-    }
-
-    #[test]
-    fn typed_text_is_white_and_the_hint_is_gone() {
-        let mut p = TextBoxPanel::new([1280.0, 720.0], 1.0, &fixture_assets(), "World Name", "Empty", 27);
-        p.set_contents("Terra");
-        assert_eq!(p.shown_text(), "Terra");
-        assert_eq!(p.shown_color(), [255; 4]);
-        assert!(p.caret_on());
-        p.set_contents("");
-        assert_eq!(p.shown_text(), "Empty");
-    }
-
-    #[test]
-    fn the_label_is_the_title_and_the_frame_takes_no_mouse() {
-        let p = TextBoxPanel::new([1280.0, 720.0], 1.0, &fixture_assets(), "Seed", "", 0);
-        assert_eq!(p.label_text(), "Seed");
-        assert!(p.ui.tree.get(p.text).ignores_mouse);
+    fn the_buttons_answer_and_an_empty_name_is_not_taken_where_one_is_needed() {
+        let mut p = page(false);
+        p.set_contents("", 255);
+        assert_eq!(click(&mut p, 350.0), None);
+        p.set_contents("Ann", 255);
+        assert_eq!((p.shown_text().as_str(), click(&mut p, 350.0)), ("Ann", Some(NamingOut::Submit)));
+        assert_eq!(click(&mut p, 414.0), Some(NamingOut::Cancel));
+        assert_eq!(p.ui.tree.sounds, [12, 10, 12, 11]);
+        assert_eq!(click(&mut page(true), 350.0), Some(NamingOut::Submit));
     }
 }

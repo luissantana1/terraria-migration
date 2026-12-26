@@ -42,7 +42,7 @@ use trs_ui::user_interface::FrameInput;
 use crate::menu_lists::HostMenuLists;
 use crate::new_world::{Made, Making, Moment, SeedOptions};
 use crate::text_entry::{feed, EntryKey, EntryTarget, TextEntry, CHARACTER_NAME_MAX, SEED_BOX_NO_LIMIT, WORLD_NAME_MAX};
-use trs_ui::text_box_panel::TextBoxPanel;
+use trs_ui::text_box_panel::{NamingOut, NamingWords, TextBoxPanel};
 
 /// The localized keys the select screens read (`Language.GetText`/`GetTextValue`, the vanilla keys of UICharacterSelect and
 /// UICharacterListItem). They are resolved once with the menu's own keys.
@@ -51,6 +51,8 @@ const SCREEN_KEYS: &[&str] = &[
     "LegacyMisc.102",
     "LegacyMisc.103",
     "UI.Apply",
+    "UI.Submit",
+    "UI.Cancel",
     "UI.WorldCreationRandomizeSeedDescription",
     "UI.WorldDescriptionDefault_Title",
     "UI.WorldDescriptionSecretSeeds_Title",
@@ -114,7 +116,39 @@ const SCREEN_KEYS: &[&str] = &[
     "UI.WorldDescriptionSizeMedium",
     "UI.WorldDescriptionSizeSmall",
     "SpecialWorldName.TheConstant",
+    "UI.CopyColorToClipboard",
+    "UI.CopyPlayerToClipboard",
+    "UI.CreativeDescriptionPlayer",
+    "UI.PasteColorFromClipboard",
+    "UI.PastePlayerFromClipboard",
+    "UI.PlayerCreateCategoryBodyStyle",
+    "UI.PlayerCreateCategoryEyeColor",
+    "UI.PlayerCreateCategoryHairColor",
+    "UI.PlayerCreateCategoryHairStyle",
+    "UI.PlayerCreateCategoryInfo",
+    "UI.PlayerCreateCategoryPantsColor",
+    "UI.PlayerCreateCategoryShirtColor",
+    "UI.PlayerCreateCategoryShoesColor",
+    "UI.PlayerCreateCategorySkinColor",
+    "UI.PlayerCreateCategoryUndershirtColor",
+    "UI.PlayerCreateVoiceNext",
+    "UI.PlayerCreateVoicePitch",
+    "UI.PlayerCreateVoicePlay",
+    "UI.PlayerCreateVoicePrev",
+    "UI.PreviewArmorFormal",
+    "UI.PreviewArmorHallowed",
+    "UI.PreviewArmorNone",
+    "UI.PreviewArmorSilver",
+    "UI.PreviewArmorSwimming",
+    "UI.RandomizeColor",
+    "UI.RandomizePlayer",
 ];
+
+/// `HairstyleUnlocksHelper.RebuildList` at the character creation: what a stylist asks bosses for is not among them.
+fn creation_hairstyles() -> Vec<i32> {
+    let ends = [134, 135, 146, 152, 153, 156, 159, 165, 160];
+    (0..51).chain(136..=144).chain(147..=151).chain([154, 155, 157, 158, 161]).chain(51..123).chain(ends).chain(166..228).collect()
+}
 
 /// The world screens' records (client-kept): the world the player picked, and what world creation set. The new world itself is made and
 /// written by `new_world`.
@@ -216,6 +250,13 @@ impl MenuScreen for AdvancedOver<'_> {
 impl MenuScreen for WorldCreationScreen {
     fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
         self.draw(input, batch)?;
+        Ok(0)
+    }
+}
+
+impl MenuScreen for TextBoxPanel {
+    fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
+        self.draw(*input, batch)?;
         Ok(0)
     }
 }
@@ -406,6 +447,8 @@ pub struct MenuClient {
     pub achievements_list: Vec<trs_ui::achievement_data::AchievementIn>,
     /// The menu's clock (advanced one tick per [`MenuClient::tick`]; read by every screen's `FrameInput`).
     pub frame_time: FrameTime,
+    /// `Main.mouseTextColor`.
+    pulse: trs_present::npc_draw_boss::MouseTextPulse,
     /// The world creation screen (`UIWorldCreation`, from the world select's New button).
     pub world_creation: Option<WorldCreationScreen>,
     /// The advanced seed screen (`UIWorldCreationAdvanced`) over the creation screen (plan 72, 10a.9 item 5).
@@ -453,8 +496,6 @@ pub struct MenuClient {
     pub creation_rng: CreationRng,
     /// The creation record (see [`CreationRecord`]).
     pub record: CreationRecord,
-    /// `Hairstyles.AvailableHairstyles` from the host's hair feed (0x89), when one has arrived (see [`MenuClient::set_hair_unlocks`]).
-    hair_unlocks: Option<Vec<i32>>,
     /// The open text box (decision 127; see `text_entry`), if any.
     pub entry: Option<TextEntry>,
     /// The clipboard text the frame reads (`Platform.Get<IClipboard>().Value`), set by the window before a tick.
@@ -487,6 +528,10 @@ pub struct MenuClient {
     /// The box panel of the open text box (plan 72, 10a.9 item 3; `trs_ui::text_box_panel`): built when a box opens or its label,
     /// hint or limit changes, dropped when no box is open. Drawn over the menu by [`MenuClient::draw`].
     box_panel: Option<TextBoxPanel>,
+    /// The button that opened or closed that page is still down: it is not for what lies there now.
+    held_over: bool,
+    /// `Main.tileColor.R`.
+    tile_red: u8,
     /// The screen size of the last tick (the box panel is centred on it).
     box_screen: [i32; 2],
 }
@@ -516,6 +561,7 @@ impl MenuClient {
             controls: ControlsClient::new(),
             achievements_list: Vec::new(),
             frame_time: FrameTime::default(),
+            pulse: trs_present::npc_draw_boss::MouseTextPulse { color: 190, change: 1 },
             world_creation: None,
             advanced: None,
             seed_options: SeedOptions::default(),
@@ -545,8 +591,9 @@ impl MenuClient {
             random_names_loaded: false,
             secret_enabled: Vec::new(),
             box_panel: None,
+            held_over: false,
+            tile_red: 255,
             box_screen: [1280, 720],
-            hair_unlocks: None,
             entry: None,
             clipboard: String::new(),
             clipboard_write: None,
@@ -563,6 +610,7 @@ impl MenuClient {
 
     /// The effect sounds the menu asked for this frame, taken (the window queues them on the audio driver).
     pub fn take_fx(&mut self) -> Vec<crate::sound_effects::FxSound> {
+        self.fx.extend(self.sounds.drain(..).map(|id| crate::sound_effects::FxSound::Legacy(crate::audio_adapt::ui_sound(id))));
         std::mem::take(&mut self.fx)
     }
 
@@ -589,7 +637,34 @@ impl MenuClient {
         match feed(&mut e, typed, keys) {
             None => self.entry = Some(e),
             Some(EntryKey::Cancel) => self.cancel_entry(e.target),
+            Some(EntryKey::Submit) if !TextBoxPanel::can_submit(&e.text, e.target.allows_empty()) => self.entry = Some(e),
             Some(EntryKey::Submit) => self.submit_entry(e),
+        }
+    }
+
+    /// The mouse on the page that asks for a name.
+    fn update_naming(&mut self, assets: &Assets, mouse: TailMouse) {
+        self.sync_box(assets);
+        let Some(p) = self.box_panel.as_mut() else { return };
+        let end = p.update(&frame_input(mouse, self.frame_time));
+        self.sounds.append(&mut p.ui.tree.sounds);
+        match (end, self.entry.take()) {
+            (None, e) => self.entry = e,
+            (Some(NamingOut::Cancel), Some(e)) => self.cancel_entry(e.target),
+            (Some(NamingOut::Submit), Some(e)) => self.submit_entry(e),
+            (Some(_), None) => {}
+        }
+        self.held_over |= end.is_some();
+    }
+
+    /// The characters on the open screen, for the draw that follows.
+    pub fn show_figures(&mut self, figures: &mut crate::menu_figures::Figures) {
+        let seconds = (self.frame_time.total_ms / 1000.0 % 3600.0) as f32;
+        if self.entry.is_some() || self.world_select.is_some() || self.world_creation.is_some() {
+        } else if let Some(c) = self.creation.as_mut() {
+            figures.creation(c, seconds);
+        } else if let Some(s) = self.char_select.as_mut() {
+            figures.list(s, &self.lists.players, seconds);
         }
     }
 
@@ -648,36 +723,32 @@ impl MenuClient {
         }
     }
 
-    /// The box panel of the open text box: built (or rebuilt) when the box, its label, its hint or its limit differs from the
-    /// panel's, and its contents are set each frame. The hint is the empty-text placeholder of the field the box belongs to
-    /// (`UI.PlayerEmptyName` for the character name, `UI.WorldCreationNameEmpty` for the world name, `UI.WorldCreationSeedEmpty`
-    /// for the seed). Dropped when no box is open.
+    /// The page of the open text box: made when the box, its label or its limit is another, with this frame's text. Dropped with the box.
     fn sync_box(&mut self, assets: &Assets) {
         let Some(e) = self.entry.clone() else {
             self.box_panel = None;
             return;
         };
-        let hint_key = box_hint_key(&e.target);
-        let hint = if hint_key.is_empty() { String::new() } else { self.key(hint_key) };
-        let stale = self.box_panel.as_ref().is_none_or(|p| p.title() != e.title || p.hint() != hint || p.max_length() != e.max_units);
+        let stale = self.box_panel.as_ref().is_none_or(|p| p.title() != e.title || p.max_length() != e.max_units);
         if stale {
             let screen = [self.box_screen[0] as f32, self.box_screen[1] as f32];
-            self.box_panel = Some(TextBoxPanel::new(screen, 1.0, assets, &e.title, &hint, e.max_units));
+            let words = NamingWords { title: &e.title, submit: &self.key("UI.Submit"), cancel: &self.key("UI.Cancel") };
+            self.box_panel = Some(TextBoxPanel::new(screen, 1.0, assets, words, e.max_units, e.target.allows_empty()));
+            self.held_over = true;
         }
         if let Some(p) = self.box_panel.as_mut() {
-            p.set_contents(&e.text);
+            p.set_contents(&e.text, self.tile_red);
         }
     }
 
-    /// Opens a box (`UIVirtualKeyboard` with an empty start text).
+    /// Opens a box (`UIVirtualKeyboard`); renaming starts from the name there is.
     fn open_entry(&mut self, target: EntryTarget, title: String, max_units: usize) {
-        self.entry = Some(TextEntry::new(target, title, max_units));
-    }
-
-    /// The host's hair unlock list (`Hairstyles.AvailableHairstyles`, the hair feed's ids, in the host's order). The creation
-    /// screen reads it when it opens; a list that changes while it is open is not seen until the next open.
-    pub fn set_hair_unlocks(&mut self, ids: Vec<i32>) {
-        self.hair_unlocks = Some(ids);
+        let text = match &target {
+            EntryTarget::Rename { world: true, id } => self.lists.worlds.iter().find(|w| w.id == *id).map(|w| w.name.clone()),
+            EntryTarget::Rename { world: false, id } => self.lists.players.iter().find(|p| p.id == *id).map(|p| p.name.clone()),
+            _ => None,
+        };
+        self.entry = Some(TextEntry { text: text.unwrap_or_default(), ..TextEntry::new(target, title, max_units) });
     }
 
     /// The `RandomWorldName_*` lists of `UIWorldCreation.AssignRandomWorldName`, in table order (`Language.SelectRandom` draws
@@ -840,9 +911,13 @@ impl MenuClient {
     /// host is linked: the lists stay as they were). Runs the open screen's input, the frame, and the events.
     pub fn tick(&mut self, loc: Option<&Localization>, assets: &Assets, fonts: Option<&TextFonts>, screen: [i32; 2], facts: &MenuFacts, mouse: TailMouse, lists: Option<&HostMenuLists>) -> MenuFrame {
         self.box_screen = screen;
+        self.tile_red = facts.tile_color_r;
+        self.held_over &= mouse.left;
+        let mouse = TailMouse { left: mouse.left && !self.held_over, ..mouse };
         self.frames += 1;
         self.last_mouse = mouse;
         self.frame_time = FrameTime { total_ms: self.frame_time.total_ms + MENU_TICK_MS, elapsed_ms: MENU_TICK_MS };
+        self.pulse.update();
         if let Some(l) = lists {
             self.lists = l.clone();
             for p in &self.made_characters {
@@ -874,23 +949,37 @@ impl MenuClient {
             self.resolve_keys(loc, &missing);
         }
         // The open screen reads this frame's mouse before the chain (vanilla's UIState update runs before the draw).
+        // The page that asks for a name is the state while it is open: the others wait.
+        let naming = self.entry.is_some();
+        if naming {
+            self.update_naming(assets, mouse);
+        }
         let mut outs = Vec::new();
-        if let Some(s) = self.char_select.as_mut() {
+        if let Some(s) = self.char_select.as_mut().filter(|_| !naming) {
             outs = s.update(&frame_input(mouse, self.frame_time));
+            self.sounds.append(&mut s.ui.tree.sounds);
         }
         for o in outs {
             self.apply_select_out(o);
         }
         let caller_clipboard = self.clipboard.clone();
-        let creation_outs = match self.creation.as_mut() {
-            Some(c) => c.update(&frame_input(mouse, self.frame_time), &mut CreationCaller { clipboard: &caller_clipboard, rng: &mut self.creation_rng }),
+        let creation_outs = match self.creation.as_mut().filter(|_| !naming) {
+            Some(c) => {
+                let outs = c.update(&frame_input(mouse, self.frame_time), &mut CreationCaller { clipboard: &caller_clipboard, rng: &mut self.creation_rng });
+                self.sounds.append(&mut c.ui.tree.sounds);
+                outs
+            }
             None => Vec::new(),
         };
         for o in creation_outs {
             self.apply_creation_out(o);
         }
-        let world_outs = match self.world_select.as_mut() {
-            Some(w) => w.update(&frame_input(mouse, self.frame_time), &mut self.rng),
+        let world_outs = match self.world_select.as_mut().filter(|_| !naming) {
+            Some(w) => {
+                let outs = w.update(&frame_input(mouse, self.frame_time), &mut self.rng);
+                self.sounds.append(&mut w.ui.tree.sounds);
+                outs
+            }
             None => Vec::new(),
         };
         for o in world_outs {
@@ -900,7 +989,11 @@ impl MenuClient {
         let mut seeds = TableSeedHost { enabled: &self.secret_enabled };
         // While the advanced seed screen is the menu's state, the creation screen does not update (vanilla `Main.MenuUI`).
         let world_creation_outs = match self.world_creation.as_mut() {
-            Some(c) if self.advanced.is_none() => c.update(&frame_input(mouse, self.frame_time), &mut WorldCreationCaller { rng: &mut self.creation_rng, names: &names, seeds: &mut seeds }),
+            Some(c) if self.advanced.is_none() && !naming => {
+                let outs = c.update(&frame_input(mouse, self.frame_time), &mut WorldCreationCaller { rng: &mut self.creation_rng, names: &names, seeds: &mut seeds });
+                self.sounds.append(&mut c.ui.tree.sounds);
+                outs
+            }
             _ => Vec::new(),
         };
         for o in world_creation_outs {
@@ -909,7 +1002,7 @@ impl MenuClient {
         if std::mem::take(&mut self.want_advanced) && self.world_creation.is_some() && self.advanced.is_none() {
             self.open_advanced(assets, screen);
         }
-        if self.advanced.is_some() {
+        if self.advanced.is_some() && !naming {
             for o in self.update_advanced(mouse, fonts) {
                 match o {
                     AdvancedOut::Creation(w) => self.apply_world_creation_out(w),
@@ -930,7 +1023,12 @@ impl MenuClient {
         // 949-952). While it is open the title's chain gets no click: the screen is over the page.
         let mut mouse = mouse;
         if self.controls.is_open() {
-            if matches!(self.controls.update_at([mouse.x as f32, mouse.y as f32], mouse.left, false), ControlsEffect::Closed) {
+            // Its sounds of the last draw, and of this update unless it closes.
+            let end = self.controls.update_at([mouse.x as f32, mouse.y as f32], mouse.left, false);
+            if let Some(s) = self.controls.screen.as_mut() {
+                self.sounds.append(&mut s.ui.tree.sounds);
+            }
+            if matches!(end, ControlsEffect::Closed) {
                 self.state.menu_mode = mode::SETTINGS_CONTROLS;
             }
             mouse.left = false;
@@ -1051,8 +1149,7 @@ impl MenuClient {
     }
 
     /// The creation screen: vanilla's `UICharacterCreation` for a new player (`Main.PendingPlayer`). The texts are the
-    /// resolved keys (the literal keys, and the legacy `LegacyMenu.n` table); the hair list is the unlocked styles 0 to 49 (owed:
-    /// the host's `Hairstyles.UpdateUnlocks`), and the collectors' edition is off (owed: the host's flag).
+    /// resolved keys (the literal keys, and the legacy `LegacyMenu.n` table); the collectors' edition is off (owed: the host's flag).
     fn creation_texts(&self) -> std::collections::HashMap<String, String> {
         let mut texts = std::collections::HashMap::new();
         for (k, v) in &self.text.keys {
@@ -1071,8 +1168,7 @@ impl MenuClient {
             ui_scale: 1.0,
             texts: CreationTexts(texts),
             colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: CREATIVE_COLOUR },
-            // `Hairstyles.AvailableHairstyles` as the host's hair feed (0x89) sent it; the fixture 0-49 only until a feed arrives.
-            hairstyles: self.hair_unlocks.clone().unwrap_or_else(|| (0..50).collect()),
+            hairstyles: creation_hairstyles(),
             // `Main.runningCollectorsEdition` (UICharacterCreation 1758): the registry key or the Steam DLC (`CheckBunny`). This
             // port has neither (no Steam), so it is false; the host would report it if that ever changed.
             collectors_edition: false,
@@ -1233,7 +1329,9 @@ impl MenuClient {
         let mut host = AdvancedHostView { options_on: &self.seed_options_on, secret_count: self.secret_enabled.len() };
         let measure = |t: &str| fonts.map_or(0.0, |f| measure_mouse_text(f, t)[0]);
         let mut caller = AdvancedCaller { creation, rng: &mut self.creation_rng, host: &mut host, measure: &measure, line_spacing: 0.0 };
-        adv.update(&frame_input(mouse, self.frame_time), &mut caller)
+        let outs = adv.update(&frame_input(mouse, self.frame_time), &mut caller);
+        self.sounds.append(&mut adv.ui.tree.sounds);
+        outs
     }
 
     /// Plan 74, 15-9b: the Create button starts the generation, its screen runs, and its end goes back to the world list (`worldGenCallback`:
@@ -1373,7 +1471,7 @@ impl MenuClient {
                 self.host_actions.push(crate::profile_actions::ProfileAction::FavoriteWorld(id));
             }
             WorldItemOut::Rename { id, .. } => {
-                let title = self.key("UI.Rename");
+                let title = self.key_menu(48);
                 self.open_entry(EntryTarget::Rename { world: true, id }, title, WORLD_NAME_MAX);
             }
             WorldItemOut::CopySeed { text } => self.clipboard_write = Some(text),
@@ -1477,7 +1575,7 @@ impl MenuClient {
                 self.host_actions.push(crate::profile_actions::ProfileAction::FavoriteCharacter(id));
             }
             CharSelectOut::Rename { id } => {
-                let title = self.key("UI.Rename");
+                let title = self.key_menu(45);
                 self.open_entry(EntryTarget::Rename { world: false, id }, title, CHARACTER_NAME_MAX);
             }
             CharSelectOut::LoadPlayers => {}
@@ -1498,7 +1596,6 @@ impl MenuClient {
 
     /// The event routing of [`MenuClient::route`], over the events alone (tests build no frame).
     fn route_events(&mut self, events: &[MenuEvent]) {
-        self.sounds.clear();
         for e in events {
             match e {
                 MenuEvent::PlaySound(id) => self.sounds.push(*id),
@@ -1601,15 +1698,18 @@ impl MenuClient {
             trigger_left: false,
             ignore_mouse_interface: false,
             using_gamepad: false,
-            text: TextInput { pulse: 0, mouse: [m.x as f32, m.y as f32], glyph_time: 0.0 },
+            text: TextInput { pulse: self.pulse.color, mouse: [m.x as f32, m.y as f32], glyph_time: 0.0 },
         };
-        // The topmost open screen draws: the world creation, the world select, the character creation, the character select.
+        self.sync_box(assets);
+        // The page that asks for a name takes the place of the screen that opened it. Else the topmost open screen draws: the world creation, the world select, the character creation, the character select.
         let mut over_storage: Option<AdvancedOver> = None;
         if let (Some(adv), Some(creation)) = (self.advanced.as_mut(), self.world_creation.as_mut()) {
             over_storage = Some(AdvancedOver { adv, creation });
         }
         let mut making = self.making.as_mut().map(|m| MakingScreen { making: m, rng: &mut self.rng, fonts, screen: self.box_screen });
-        let mut ui: Option<(&mut dyn MenuScreen, DrawInput)> = if let Some(m) = making.as_mut() {
+        let mut ui: Option<(&mut dyn MenuScreen, DrawInput)> = if let Some(p) = self.box_panel.as_mut() {
+            Some((p as &mut dyn MenuScreen, din))
+        } else if let Some(m) = making.as_mut() {
             Some((m as &mut dyn MenuScreen, din))
         } else if let Some(o) = over_storage.as_mut() {
             Some((o as &mut dyn MenuScreen, din))
@@ -1631,7 +1731,7 @@ impl MenuClient {
         }
         draw_frame(batch, assets, fonts, frame, report, &mut ui)?;
         batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
-        let drawn = self.draw_over(batch, assets, fonts);
+        let drawn = self.draw_over(batch, fonts);
         batch.end()?;
         drawn
     }
@@ -1642,16 +1742,9 @@ impl MenuClient {
         fonts.map_or(Ok(()), |f| draw_names(batch, f, &self.credits, self.box_screen[0], self.frame_time.total_ms, 0..n))
     }
 
-    /// The screens that lie over the menu, and the open text box.
-    fn draw_over(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: Option<&TextFonts>) -> Result<(), UiError> {
+    /// The screens that lie over the menu.
+    fn draw_over(&mut self, batch: &mut UiBatch, fonts: Option<&TextFonts>) -> Result<(), UiError> {
         let m = self.last_mouse;
-        // The open text box (decision 127) draws over the menu, as vanilla's keyboard state does (`trs_ui::text_box_panel`).
-        self.sync_box(assets);
-        if let Some(p) = self.box_panel.as_mut() {
-            let at = [m.x as f32, m.y as f32];
-            let input = DrawInput { mouse: at, left: m.left, trigger_left: false, ignore_mouse_interface: false, using_gamepad: false, text: TextInput { pulse: 0, mouse: at, glyph_time: 0.0 } };
-            p.draw(input, batch)?;
-        }
         // The achievements page draws over the menu (vanilla's `MenuUI` draw, one screen at a time).
         if let (true, Some(f)) = (self.achievements.is_open(), fonts) {
             self.achievements.draw(batch, f, [m.x as f32, m.y as f32], m.left, 0)?;
@@ -1697,18 +1790,6 @@ impl MenuRandom for MenuRng {
     }
     fn next_range(&mut self, min: i32, max: i32) -> i32 {
         self.0.next_range(min, max).unwrap_or(min)
-    }
-}
-
-/// The empty-text placeholder key of a box's field (`sync_box`): the character name, the world name and the seed each have
-/// one, the empty text of their creation plates (`UICharacterNameButton` 264: `UI.WorldCreationSeedEmpty` for the seed,
-/// plan 72 10a.9 follow-up item 3). The rest have none (`""`).
-pub fn box_hint_key(target: &EntryTarget) -> &'static str {
-    match target {
-        EntryTarget::CharacterName { .. } => "UI.PlayerEmptyName",
-        EntryTarget::WorldName { .. } => "UI.WorldCreationNameEmpty",
-        EntryTarget::WorldSeed => "UI.WorldCreationSeedEmpty",
-        _ => "",
     }
 }
 
@@ -2058,17 +2139,12 @@ mod tests {
     /// The text boxes (decision 127): the seed box opens from the world creation's out, takes committed text and Backspace, and
     /// Enter ends it (the screen is not open here, so the submit does nothing). Escape ends a box too. The copy writes the
     /// clipboard once.
-    /// The name box of the creation and its hint key (`UICharacterNameButton`'s empty text is `UI.PlayerEmptyName`); the world
-    /// name's is `UI.WorldCreationNameEmpty`; the seed's is `UI.WorldCreationSeedEmpty` (the seed plate, UIWorldCreation.cs 264).
     #[test]
-    fn the_name_box_opens_with_its_limit_and_its_hint_key() {
+    fn the_name_box_opens_with_its_limit() {
         let mut c = MenuClient::new(1);
         c.apply_creation_out(CreationOut::EditName { and_create: false });
         let e = c.entry.clone().expect("the name box opens");
         assert_eq!((e.target.clone(), e.max_units), (EntryTarget::CharacterName { and_create: false }, CHARACTER_NAME_MAX));
-        assert_eq!(box_hint_key(&e.target), "UI.PlayerEmptyName");
-        assert_eq!(box_hint_key(&EntryTarget::WorldName { creating: true }), "UI.WorldCreationNameEmpty");
-        assert_eq!(box_hint_key(&EntryTarget::WorldSeed), "UI.WorldCreationSeedEmpty");
         assert!(c.box_panel.is_none(), "the panel is built on the first draw, which needs the assets");
     }
 
