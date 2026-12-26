@@ -908,9 +908,6 @@ fn frame_block(p: &ProjDraw, ctx: &Ctx, _sheets: &Sheets, flag: bool, out: &mut 
             num491 += 0.5f32;
         }
     }
-    if t == 966 {
-        return Err(35153);
-    }
     let mut origin38 = origin;
     if flag && (t == 595 || t == 735) {
         origin38 = [2f32, (num482 - 2) as f32];
@@ -918,8 +915,12 @@ fn frame_block(p: &ProjDraw, ctx: &Ctx, _sheets: &Sheets, flag: bool, out: &mut 
             origin38 = [(num481 - 2) as f32, (num482 - 2) as f32];
         }
     }
-    // `if (!flag44)`: `flag44` is only 966's.
-    put(out, value139.0, [x15 as f32, y25 as f32, num481 as f32, (num482 - 1) as f32], pos, alpha14, p.rotation, origin38, sc, dir);
+    if t != 966 || p.ai[2] != 1f32 {
+        put(out, value139.0, [x15 as f32, y25 as f32, num481 as f32, (num482 - 1) as f32], pos, alpha14, p.rotation, origin38, sc, dir);
+    }
+    if t == 966 {
+        crate::proj_draw_late::watching_eye(p, ctx, (num481, num482), pos, origin, alpha14, dir, out);
+    }
     if t == 335 {
         put(out, own, src1, pos, [100, 100, 100, 0], p.rotation, origin, sc, dir);
     }

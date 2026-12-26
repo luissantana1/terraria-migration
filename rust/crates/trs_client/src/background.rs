@@ -612,6 +612,8 @@ impl BgLightEnv for WorldLight<'_> {
 /// screen centre, the wind, hard mode and the moon flags read as off, as long as nobody
 /// else decides (`told`).
 struct AmbClient {
+    /// What switches the event skies on, and which are on because of it.
+    events: SkyEvents,
     reg: SkyRegistry,
     rand: UnifiedRandom,
     server: Option<AmbienceServer>,
@@ -667,14 +669,58 @@ impl AmbClient {
         let mut sky = AmbientSky::new();
         sky.sizes = Sizes(IN_THE_SKY.into_iter().chain([WYVERN]).zip(texture_sizes(IN_THE_SKY.iter().chain([&WYVERN]))).collect());
         reg.bind("Ambience", Box::new(sky));
-        // Plan 69 (7f7b): the event and boss skies bound under vanilla's ScreenEffectInitializer names. Nothing activates
-        // them yet (the view carries no event state), and their textures are not loaded (no sizes): a stand-in until the
-        // event triggers and the sky sizes come with the view.
+        // Plan 69 (7f7b): the event and boss skies bound under vanilla's ScreenEffectInitializer names; `SkyEvents` switches them on.
         for name in EVENT_SKY_NAMES {
             reg.bind(name, event_sky(name));
         }
         reg.reset();
-        AmbClient { reg, rand: UnifiedRandom::new(AMB_SEED), server: None, told: None, test: std::env::var("TRS_TEST_SKY").is_ok_and(|v| v == "1") }
+        AmbClient { events: SkyEvents::default(), reg, rand: UnifiedRandom::new(AMB_SEED), server: None, told: None, test: std::env::var("TRS_TEST_SKY").is_ok_and(|v| v == "1") }
+    }
+}
+
+/// What decides which event sky is on (`SceneState.ApplyVisuals`, `BirthdayParty`, `LanternNight`, `Main.UpdateInvasion`, `StartSlimeRain`; plan 80, V-2).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SkyEvents {
+    /// The pillars close enough: Stardust, Nebula, Vortex, Solar.
+    pub pillars: [Option<[f32; 2]>; 4],
+    /// The type of the active monolith, or -1.
+    pub monolith: i32,
+    /// How far the Moon Lord is.
+    pub moon_lord: Option<f32>,
+    pub rain: bool,
+    pub snow: bool,
+    pub party: bool,
+    /// Townsfolk or party monoliths near: the balloons show.
+    pub festive: bool,
+    pub martians: bool,
+    pub slime_rain: bool,
+    pub lanterns: bool,
+    pub sandstorm: bool,
+    pub severity: f32,
+    /// The sand near: all of it, and the tiles of the four kinds.
+    pub sand: i32,
+    pub sand_weights: [f64; 4],
+}
+
+impl SkyEvents {
+    /// Each sky, whether it is on, and from where.
+    fn wanted(&self, day: bool, graveyard: f32) -> Vec<(&'static str, bool, [f32; 2])> {
+        let mut all: Vec<_> = ["Stardust", "Nebula", "Vortex", "Solar"].into_iter().zip(self.pillars).map(|(n, p)| (n, p.is_some(), p.unwrap_or_default())).collect();
+        let alone = self.pillars.iter().all(|p| p.is_none());
+        let mut put = |name, on| all.push((name, on, [0.0; 2]));
+        put("MoonLord", self.moon_lord.is_some());
+        for (i, name) in ["MonolithVortex", "MonolithNebula", "MonolithStardust", "MonolithSolar", "MonolithMoonLord"].into_iter().enumerate() {
+            put(name, alone && self.monolith == i as i32);
+        }
+        let storm = self.rain && self.snow;
+        put("Aurora", self.snow && !day && !storm && graveyard < 0.5);
+        put("Blizzard", storm);
+        put("Sandstorm", self.sandstorm);
+        put("Party", self.party);
+        put("Martian", self.martians);
+        put("Slime", self.slime_rain);
+        put("Lantern", self.lanterns);
+        all
     }
 }
 
@@ -686,20 +732,29 @@ const EVENT_SKY_NAMES: [&str; 17] = [
 
 /// The port's sky for an event name (the Monolith names are the same classes).
 fn event_sky(name: &str) -> Box<dyn CustomSky> {
+    use trs_present::{sky_events as ev, sky_events_drift as drift};
+    let sizes = |names: &[&'static str]| Sizes(names.iter().copied().zip(texture_sizes(names.iter())).collect());
+    macro_rules! sized {
+        ($sky:ty, $names:expr) => {{
+            let mut s = <$sky>::new();
+            s.sizes = sizes($names);
+            Box::new(s)
+        }};
+    }
     match name {
         "Aurora" => Box::new(AuroraSky::new()),
         "Blizzard" => Box::new(BlizzardSky::new()),
-        "Lantern" => Box::new(LanternSky::new()),
-        "Martian" => Box::new(MartianSky::new()),
+        "Lantern" => sized!(LanternSky, &[drift::LANTERN_TEX]),
+        "Martian" => sized!(MartianSky, &[drift::UFO_TEX[0], drift::UFO_TEX[1], drift::UFO_GLOW[0], drift::UFO_GLOW[1]]),
         "MoonLord" => Box::new(MoonLordSky::new(false)),
         "MonolithMoonLord" => Box::new(MoonLordSky::new(true)),
-        "Nebula" | "MonolithNebula" => Box::new(NebulaSky::new()),
-        "Party" => Box::new(PartySky::new()),
+        "Nebula" | "MonolithNebula" => sized!(NebulaSky, &[ev::NEBULA_PLANET, ev::NEBULA_BG, ev::NEBULA_BEAM, ev::NEBULA_ROCK[0], ev::NEBULA_ROCK[1], ev::NEBULA_ROCK[2]]),
+        "Party" => sized!(PartySky, &drift::PARTY_TEX),
         "Sandstorm" => Box::new(SandstormSky::new()),
-        "Slime" => Box::new(SlimeSky::new()),
-        "Solar" | "MonolithSolar" => Box::new(SolarSky::new()),
-        "Stardust" | "MonolithStardust" => Box::new(StardustSky::new()),
-        "Vortex" | "MonolithVortex" => Box::new(VortexSky::new()),
+        "Slime" => sized!(SlimeSky, &drift::SLIME_TEX),
+        "Solar" | "MonolithSolar" => sized!(SolarSky, &[ev::SOLAR_PLANET, ev::SOLAR_BG, ev::SOLAR_METEOR]),
+        "Stardust" | "MonolithStardust" => sized!(StardustSky, &[ev::STAR_PLANET, ev::STAR_BG, ev::STAR_TEX[0], ev::STAR_TEX[1]]),
+        "Vortex" | "MonolithVortex" => sized!(VortexSky, &[ev::VORTEX_PLANET, ev::VORTEX_BG, ev::VORTEX_BOLT, ev::VORTEX_FLASH]),
         other => panic!("no event sky {other}"),
     }
 }
@@ -885,6 +940,17 @@ impl Background {
         let come = new.filter_map(|s| Some((who(s.player)?, *KINDS.get(s.what as usize)?, s.seed)));
         a.told.get_or_insert_default().extend(come);
     }
+    pub fn set_events(&mut self, e: SkyEvents) {
+        if let Some(a) = &mut self.amb {
+            a.events = e;
+        }
+    }
+
+    /// `SkyManager.ProcessTileColor` for black and for white: every sky mixes the colour with one of its own, so these two give all.
+    pub fn tile_tint(&self) -> Option<[[u8; 4]; 2]> {
+        self.amb.as_ref().map(|a| [[0, 0, 0, 255], [255; 4]].map(|c| a.reg.process_tile_color(c)))
+    }
+
     /// A world of one's own again.
     pub fn own_sky(&mut self) {
         if let Some(a) = &mut self.amb {
@@ -962,7 +1028,7 @@ impl Background {
             day_rate: i.day_rate,
             wind_speed_current: i.wind_speed_current,
             cloud_bg_active: i.cloud_bg_active,
-            process_cloud_alpha: i.process_cloud_alpha,
+            process_cloud_alpha: self.amb.as_ref().map_or(i.process_cloud_alpha, |a| a.reg.process_cloud_alpha()),
             cloud_alpha: v.sky.cloud_alpha,
             graveyard_visual_intensity: i.graveyard_visual_intensity,
             mouse_text_color: i.mouse_text_color,
@@ -1034,9 +1100,30 @@ impl Background {
             atmo: v.sky.atmo,
             color_of_the_skies: v.sky_color,
             bg_alpha_front_layer: self.state.alpha_front_layer,
+            max_tiles_x: v.world.width as i32,
+            max_tiles_y: w.max_tiles_y,
+            wind_speed_current: i.wind_speed_current,
+            wind_for_visuals: v.env.wind_for_visuals,
+            cloud_alpha: v.sky.cloud_alpha,
+            global_time_wrapped_hourly: ((self.ticks as f64 / TICKS_PER_SECOND) % 3600.0) as f32,
+            elapsed_seconds: 1.0 / TICKS_PER_SECOND,
+            sandstorm_severity: self.amb.as_ref().map_or(0.0, |a| a.events.severity),
+            lanterns_up: self.amb.as_ref().is_some_and(|a| a.events.lanterns),
+            moon_lord_sky_intensity: self.amb.as_ref().and_then(|a| a.events.moon_lord).map(|d| {
+                let k = ((d - 3000.0) / 3000.0).clamp(0.0, 1.0);
+                1.0 - k * k * (3.0 - 2.0 * k)
+            }),
             ..Default::default()
         };
         if let Some(a) = self.amb.as_mut() {
+            for (name, on, from) in a.events.wanted(v.sky.day_time, i.graveyard_visual_intensity) {
+                if on != a.reg.is_active(name) {
+                    let _ = if on { a.reg.activate_with(name, &amb_sky, from) } else { a.reg.deactivate(name) };
+                }
+            }
+            if let Some(p) = a.reg.get_as_mut::<PartySky>("Party") {
+                p.opacity = (p.opacity + if a.events.festive { 0.01 } else { -0.01 }).clamp(0.0, 1.0);
+            }
             if a.test && self.ticks % 90 == 0 {
                 let kind = KINDS[(self.ticks / 90) as usize % KINDS.len()];
                 let _ = spawn_on_registry(&mut a.reg, "Ambience", &amb_sky, 0, kind, self.ticks as i32);
@@ -1167,7 +1254,10 @@ impl Background {
         let Some(engine) = v.env.light.clone() else {
             return;
         };
-        let env = weather_env(&self.inputs, v, tl, px);
+        let mut env = weather_env(&self.inputs, v, tl, px);
+        if let Some(e) = self.amb.as_ref().map(|a| &a.events) {
+            (env.sandstorm_visuals, env.severity, env.desert_sand_tiles, env.sand_weights) = (e.sandstorm, e.severity, e.sand, e.sand_weights);
+        }
         let mut nw = NativeWorld::new(&v.world, engine);
         if env.allow_rain && env.cloud_alpha > 0.0 {
             bg_weather::make_rain(&mut self.wx, &env, &nw);
@@ -1303,6 +1393,17 @@ mod tests {
 #[cfg(test)]
 mod sky_gradient_tests {
     use super::*;
+
+    #[test]
+    fn the_events_choose_their_skies() {
+        let on = |e: SkyEvents, day| e.wanted(day, 0.0).into_iter().filter(|w| w.1).map(|w| w.0).collect::<Vec<_>>();
+        let none = SkyEvents { monolith: -1, ..Default::default() };
+        assert!(on(none.clone(), false).is_empty());
+        assert_eq!(on(SkyEvents { snow: true, ..none.clone() }, false), ["Aurora"]);
+        assert_eq!(on(SkyEvents { snow: true, rain: true, ..none.clone() }, false), ["Blizzard"]);
+        assert_eq!(on(SkyEvents { monolith: 3, moon_lord: Some(1.0), ..none.clone() }, true), ["MoonLord", "MonolithSolar"]);
+        assert_eq!(on(SkyEvents { monolith: 3, pillars: [None, Some([1.0; 2]), None, None], ..none }, true), ["Nebula"]);
+    }
 
     /// Visual follow-up, item 10, `DoDraw` (Main.cs 63412-63446) by hand for `Background_0` (48 x 1400): camera top at y 3262, world surface
     /// 300: `bgTopY = -3262 / (300 * 16 - 600) * 200 = -155.33`, cast to -155; the rectangle is `max(1018, 1400) = 1400` high, and as

@@ -149,7 +149,7 @@ fn celeb2_color(p: &ProjDraw) -> Rgba {
     }
 }
 /// `Main.rgbToHsl` (Main.cs 49049).
-fn rgb_to_hsl(c: Rgba) -> [f32; 3] {
+pub(crate) fn rgb_to_hsl(c: Rgba) -> [f32; 3] {
     let num = c[0] as i32 as f32 / 255f32;
     let num2 = c[1] as i32 as f32 / 255f32;
     let num3 = c[2] as i32 as f32 / 255f32;
@@ -284,10 +284,6 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Option<bool> {
         return case_33276(p, ctx, flag, out);
     }
     if in_list_33808(t) {
-        // Routed away by the dispatch (`DRAW_PORTED_EXCEPT`): never reach here.
-        if matches!(t, 535 | 644 | 908) {
-            return None;
-        }
         return case_33808(p, ctx, flag, out);
     }
     None
@@ -929,7 +925,7 @@ fn in_list_33808(t: i32) -> bool {
 /// `EmoteBubble.DrawTemporaryBubble(spriteBatch, emote, max, current, proj)` with the projectile as the anchor
 /// (`Top.X`, `VisualPosition.Y` = `position.Y`, `direction`, `width`).
 #[allow(clippy::too_many_arguments)]
-fn bubble(p: &ProjDraw, env: &ProjEnv, direction: i32, emote: i32, max: i32, current: i32, out: &mut Vec<Sprite>) -> bool {
+pub(crate) fn bubble(p: &ProjDraw, env: &ProjEnv, direction: i32, emote: i32, max: i32, current: i32, out: &mut Vec<Sprite>) -> bool {
     let Some((tex, size)) = sheet(env, "Images/Extra_48") else { return false };
     let pose = EntityPose { top_x: p.position[0] + p.width as f32 / 2f32, visual_y: p.position[1], direction, width: p.width };
     let eenv = EmoteEnv { screen_position: crate::dust::Vec2::new(p.screen[0], p.screen[1]), screen_width: 0, screen_height: 0, reverse_gravity: false };
@@ -1120,6 +1116,13 @@ fn case_33808(p: &ProjDraw, ctx: &Ctx, flag: bool, out: &mut Vec<Sprite>) -> Opt
             let vector100 = mul(rotated_by([x13, y21], p.rotation as f64), y20);
             put(out, texture2d4.0, rf(rectangle23), add(vector99, vector100), color109, p.rotation, half(rectangle23), [1f32, 1f32], (false, false));
         }
+    } else if t == 908 {
+        // The picture itself: the original draws the sheet through the shader `TitaniumStorm` first (plan 80, V-11).
+        vector99 = add(vector99, mul(rot_vec(p.global_time * 8f32 + p.who_am_i as f32), 4f32));
+        rectangle23 = frame(texture2d4.1, frames, 1, frame_, 0);
+        origin32 = half(rectangle23);
+    } else if t == 644 {
+        crate::proj_draw_late::rainbow_crystal(p, env, texture2d4, rectangle23, vector99, origin32, color106, dir, out);
     } else if t == 764 || t == 856 {
         // 34036-34046: `DrawProjWithStarryTrail` (7d6), then the shared draws.
         if crate::proj_draw_methods::starry_trail(p, env, ctx.projectile_color, out).is_err() {
@@ -1602,6 +1605,9 @@ fn case_33808(p: &ProjDraw, ctx: &Ctx, flag: bool, out: &mut Vec<Sprite>) -> Opt
     } else if t == 1092 {
         let alpha10 = remap(p.ai[1], 100f32, 120f32, 0f32, 1f32);
         put(out, texture2d4.0, rf(rectangle23), vector99, color_f(1f32, 1f32, 1f32, alpha10), p.rotation, origin32, [p.scale, p.scale], dir);
+    }
+    if t == 644 {
+        put(out, texture2d4.0, rf(rectangle23), vector99, color106, 0f32, origin32, [p.scale, p.scale], dir);
     }
     if t == 1094 || t == 1113 {
         let mut value125 = rectangle23;

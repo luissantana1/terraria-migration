@@ -5,8 +5,10 @@ use std::collections::HashMap;
 
 use rayon::prelude::*;
 use trs_render::{Renderer, Sprite, TextureId};
+use trs_world::ambient_scan::{step_liquid_alpha, AmbientScan, WaterfallDraw, WaterfallEnv, WaterfallFrames};
 use trs_world::draw::{self, Area, DrawCmd, DrawEnv, Tex, TreeDraw};
 use trs_world::frame::{Framer, SECTION_H, SECTION_W};
+use trs_world::scene_metrics::Vec2f;
 use trs_world::light::sky::{self, SkyInputs};
 use trs_world::light::{Engine, LightEnv, Rect};
 use trs_world::rng::UnifiedRandom;
@@ -45,6 +47,21 @@ pub struct WorldView {
     /// Sprites drawn after the walls and before the tiles (vanilla's `DrawBackGore`); the caller fills it before
     /// [`Self::draw`], which takes it.
     pub behind: Vec<Sprite>,
+    /// Before the walls (vanilla's `DrawCachedNPCs(DrawCacheNPCsMoonMoon)`), and between the waterfalls and the solid tiles (what goes behind
+    /// tiles); filled and taken as [`Self::behind`] is.
+    pub before_walls: Vec<Sprite>,
+    /// What the event skies make of black and white daylight (`SkyManager.ProcessTileColor`).
+    pub tile_tint: Option<[[u8; 4]; 2]>,
+    pub behind_tiles: Vec<Sprite>,
+    /// Where the three parts of the caller begin in the list of the last [`Self::draw`]: before the walls, after them, behind the tiles.
+    pub parts_at: [usize; 3],
+    /// The falls (`WaterfallManager`): found, drawn, and how strong they sound.
+    pub falls: AmbientScan,
+    fall_frames: WaterfallFrames,
+    liquid_alpha: [f32; 15],
+    fall_cmds: Vec<DrawCmd>,
+    /// Where vanilla would try a sparkle on a fall this frame: tile x, y, direction, light.
+    pub fall_sparkles: Vec<(i32, i32, i32, [u8; 4])>,
     /// The front liquid's sprites (`DrawLiquid(bg: false)`): vanilla draws them after the players, NPCs and projectiles, so the caller appends
     /// them (`take_front_liquid`) after the entities (10a visual round 8c: a player in water was drawn over the water).
     front_liquid: Vec<Sprite>,
@@ -174,6 +191,15 @@ impl WorldView {
             sky_color: [255; 4],
             lit_this_frame: false,
             behind: Vec::new(),
+            before_walls: Vec::new(),
+            tile_tint: None,
+            behind_tiles: Vec::new(),
+            parts_at: [0; 3],
+            falls: AmbientScan::default(),
+            fall_frames: WaterfallFrames::default(),
+            liquid_alpha: [0.0; 15],
+            fall_cmds: Vec::new(),
+            fall_sparkles: Vec::new(),
             front_liquid: Vec::new(),
             cracks: Vec::new(),
             wires: None,
@@ -208,6 +234,27 @@ impl WorldView {
     /// One host tick of vanilla's `TileDrawing.Update`: the tree sway counter advances by the wind of this tick.
     pub fn advance_tree_wind(&mut self) {
         self.env.anim.tree_wind_counter = tree_wind_advance(self.env.anim.tree_wind_counter, self.env.wind_for_visuals);
+        self.env.anim.advance_liquids(self.env.wind_for_visuals);
+        self.fall_frames.update();
+    }
+
+    /// `FindWaterfalls` and `WaterfallManager.Draw`: the falls of this frame, their light and their sparkles.
+    fn draw_falls(&mut self, tl: [f32; 2], screen: [f32; 2]) {
+        step_liquid_alpha(&mut self.liquid_alpha, self.water_style);
+        let mut wenv = WaterfallEnv::new(Vec2f::new(tl[0], tl[1]), screen[0] as i32, screen[1] as i32);
+        wenv.liquid_alpha = self.liquid_alpha;
+        wenv.mouse_text_color = self.env.anim.mouse_text_color;
+        let d = self.env.disco();
+        wenv.disco = (d[0], d[1], d[2]);
+        self.falls.find_waterfalls(&self.world, &wenv, false);
+        let now: std::collections::HashSet<_> = self.falls.waterfalls.iter().map(|w| (w.x, w.y)).collect();
+        self.env.anim.waterfalls = now;
+        let mut draw = WaterfallDraw { env: &self.env, frames: self.fall_frames, world_surface: self.world.world_surface as f64, cmds: Vec::new(), sparkles: Vec::new() };
+        let lights = self.falls.draw_waterfalls_with(&self.world, &wenv, Some(&mut draw));
+        (self.fall_cmds, self.fall_sparkles) = (draw.cmds, draw.sparkles);
+        if let Some(engine) = &mut self.lighting {
+            lights.iter().for_each(|l| engine.add_light(l.x, l.y, [l.r, l.g, l.b]));
+        }
     }
 
     /// One drawn frame of the client-kept smoothed mushroom value (plan 69, L3 part 3; vanilla's `Main.Draw`, Main.cs 63312).
@@ -268,7 +315,10 @@ impl WorldView {
     fn light(&mut self, area: Area, gpu: Option<&mut dyn FnMut(&mut [[f32; 3]], &[[f32; 3]], usize, usize, usize)>) {
         let colors = sky::set_back_color(&self.sky);
         self.sky_color = colors.sky;
-        self.light_env.tile_color = colors.tile;
+        self.light_env.tile_color = match self.tile_tint {
+            Some([black, white]) => std::array::from_fn(|i| if i == 3 { 255 } else { (black[i] as f32 + (white[i] as f32 - black[i] as f32) * colors.tile[i] as f32 / 255.0) as u8 }),
+            None => colors.tile,
+        };
         self.light_env.water_style = self.water_style;
         self.light_env.draw_invisible_walls = self.env.show_invisible;
         let Some(engine) = &mut self.lighting else {
@@ -358,6 +408,7 @@ impl WorldView {
         }
         self.timings.light += t_light.elapsed().as_micros() as u64;
         self.lit_this_frame = false;
+        self.draw_falls(tl, [vw, vh]);
         self.cmds.clear();
         if self.lighting.is_some() && !self.underground_bg {
             // Stand-in for the underground backgrounds when the background layer is off: below the surface line vanilla shows
@@ -385,12 +436,12 @@ impl WorldView {
         // The stand-in for the underground is in the list already.
         let before = self.cmds.len();
         let clock = std::time::Instant::now();
-        let (after_walls, after_solid) = self.lists(area, liquid_area, self.pool.current_num_threads() * 2);
+        let ends = self.lists(area, liquid_area, self.pool.current_num_threads() * 2);
         self.timings.lists += clock.elapsed().as_micros() as u64;
         if self.check {
             let was = (std::mem::take(&mut self.cmds), std::mem::take(&mut self.trees));
             let again = self.lists(area, liquid_area, 1);
-            self.timings.wrong += (was.0[before..] != self.cmds[..] || was.1 != self.trees || again != (after_walls - before, after_solid - before)) as u64;
+            self.timings.wrong += (was.0[before..] != self.cmds[..] || was.1 != self.trees || again != ends.map(|e| e - before)) as u64;
             (self.cmds, self.trees) = was;
         }
         let clock = std::time::Instant::now();
@@ -400,14 +451,18 @@ impl WorldView {
         let cam = [tl[0].floor(), tl[1].floor()];
         let z = self.zoom;
         let trees = std::mem::take(&mut self.trees);
-        let mut behind = Some(std::mem::take(&mut self.behind));
+        let [before_walls, after_walls, after_soft, after_solid] = ends;
+        let mut parts = [&mut self.before_walls, &mut self.behind, &mut self.behind_tiles].map(std::mem::take);
         let mut front: Vec<Sprite> = Vec::new();
         // Most draws have the texture of the one before.
         let mut same: Option<(Tex, TextureId)> = None;
         out.reserve(self.cmds.len());
         for i in 0..=self.cmds.len() {
-            if i == after_walls {
-                out.extend(behind.take().unwrap_or_default());
+            for (k, at) in [before_walls, after_walls, after_soft].into_iter().enumerate() {
+                if i == at {
+                    self.parts_at[k] = out.len();
+                    out.append(&mut parts[k]);
+                }
             }
             if i == after_solid {
                 for t in &trees {
@@ -443,16 +498,15 @@ impl WorldView {
             }
         }
         self.front_liquid = front;
-        out.extend(behind.take().unwrap_or_default());
         self.trees = trees;
         self.timings.sprites += clock.elapsed().as_micros() as u64;
         self.timings.frames += 1;
         self.timings.sprite_count += out.len() as u64;
     }
 
-    /// Fills `cmds` and `trees` with what `area` shows, and says where the walls and the solid tiles end. The rows are drawn in `parts` parts side by
+    /// Fills `cmds` and `trees` with what `area` shows, and says where the walls begin and end, and where what lies before the solid tiles and those end. The rows are drawn in `parts` parts side by
     /// side and put together in their order: the lists do not depend on `parts` or on the number of threads.
-    fn lists(&mut self, area: Area, liquid_area: Area, parts: usize) -> (usize, usize) {
+    fn lists(&mut self, area: Area, liquid_area: Area, parts: usize) -> [usize; 4] {
         let (w, env, style, cracks, wires) = (&self.world, &self.env, self.water_style, &self.cracks, self.wires);
         let split = |rows: std::ops::Range<i32>| -> Vec<std::ops::Range<i32>> {
             let (n, all) = (parts as i32, (rows.end - rows.start).max(0));
@@ -505,10 +559,13 @@ impl WorldView {
         // tree tops, branches, palm tops), liquid, wires.
         behind.into_iter().for_each(|l| out.extend(l));
         out.extend(back);
+        let before_walls = out.len();
         draw::join_walls(walls, out);
         draw::draw_cracks(w, env, &crack(true), true, out);
         let after_walls = out.len();
         draw::join_tiles(soft, out);
+        out.extend(self.fall_cmds.iter().copied());
+        let after_soft = out.len();
         draw::join_tiles(solid, out);
         draw::draw_cracks(w, env, &crack(false), false, out);
         let after_solid = out.len();
@@ -517,7 +574,7 @@ impl WorldView {
             draw::draw_wires(w, env, area, &wi, out);
         }
         self.trees = trees.concat();
-        (after_walls, after_solid)
+        [before_walls, after_walls, after_soft, after_solid]
     }
 
     /// Sets the wire overlay's inputs (`None`: not drawn).

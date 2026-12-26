@@ -209,6 +209,8 @@ root Terraria.WorldGen.MoveTownNPC
 root Terraria.WorldGen.moveRoom
 root Terraria.Main.DoUpdate_AnimateCursorColors
 root Terraria.Main.DoUpdate_AnimateTileGlows
+root Terraria.Main.AnimateTiles
+root Terraria.Main.DoUpdate_AnimateWalls
 root Terraria.Main.DoUpdate_AnimateDiscoRGB
 root Terraria.Main.DoUpdate_AnimateVisualPlayerAura
 # What only shows on the screen: which slot glows, how coins roll, the lines about moved items, sparkles over a chest somebody else has open.
@@ -229,7 +231,7 @@ open Mount.cs DrillBeam DrillMountData ExtraFrameMountData _frameExtra _idleTime
 open ItemSlot.cs playerSlotPulseEffects
 open CoinLossRevengeSystem.cs _markers _location _coinsValue
 open TownRoomManager.cs _roomLocationPairs
-open Main.cs ResetGameCounter UpdateOldNPCShop UpdateWindyDayState DoUpdateInWorld DoUpdate_AnimateCursorColors DoUpdate_AnimateTileGlows DoUpdate_AnimateDiscoRGB DoUpdate_AnimateVisualPlayerAura CycleClothingStyle reforgeCooldown oldHairStyle oldHairColor _itemIconCacheSelectedItemID _itemIconCacheTime
+open Main.cs ResetGameCounter UpdateOldNPCShop UpdateWindyDayState DoUpdateInWorld DoUpdate_AnimateCursorColors DoUpdate_AnimateTileGlows DoUpdate_AnimateDiscoRGB DoUpdate_AnimateVisualPlayerAura CycleClothingStyle reforgeCooldown oldHairStyle oldHairColor _itemIconCacheSelectedItemID _itemIconCacheTime AnimateTiles DoUpdate_AnimateWalls AnimateTiles_WeatherVane
 open Recipe.cs CollectItemsToCraftWithFrom
 root Terraria.Host.HostWrite.CanCraft
 root Terraria.Host.HostWrite.Tick
@@ -266,6 +268,8 @@ root Terraria.Host.HostWrite.Achieved
 # The colours that change by themselves, the clothes window, what lies under the pointer.
 root Terraria.Main.DoUpdate_AnimateCursorColors
 root Terraria.Main.DoUpdate_AnimateTileGlows
+root Terraria.Main.AnimateTiles
+root Terraria.Main.DoUpdate_AnimateWalls
 root Terraria.Main.DoUpdate_AnimateDiscoRGB
 root Terraria.Main.DoUpdate_AnimateVisualPlayerAura
 root Terraria.Main.CycleClothingStyle

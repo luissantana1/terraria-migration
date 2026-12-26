@@ -627,6 +627,7 @@ impl Host {
         if let Some(b) = others(g, &pings, &sky) {
             frame(&b);
         }
+        frame(&crate::looks::frame(g));
         frame(&self.snapshot());
         self.nearby = nearby;
         if looked {

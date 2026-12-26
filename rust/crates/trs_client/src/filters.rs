@@ -28,6 +28,7 @@ pub struct SceneFacts {
     pub zone_snow: bool,
     pub zone_desert: bool,
     pub sandstorm_visible: bool,
+    pub sandstorm_severity: f32,
     pub zone_shimmer: bool,
     pub graveyard_tiles: i32,
 }
@@ -48,6 +49,8 @@ pub struct FilterLayer {
     /// The closest NPCs of the towers 493, 507, 422, 517 and the Moon Lord 398 (`SceneMetrics.ClosestNPCPosition`), set per frame by
     /// [`Self::set_npc_centres`]; `[0, 0]` when none.
     npc_centres: [[f32; 2]; 5],
+    /// The middle of the Moon Lord's light (`MoonLordScreenShaderData.Apply`).
+    pub moon_target: Option<[f32; 2]>,
     /// The scene metrics' facts the filters read (visual follow-up, vanilla-capture compare): the zones and the graveyard tile count.
     pub facts: SceneFacts,
     /// The water distortion pass's two stand-ins (visual follow-up, item 10): the "no distortion" image and an empty water target.
@@ -70,7 +73,7 @@ impl FilterLayer {
             return None;
         }
         eprintln!("[client] screen filters on (TRS_FILTERS=1): the registry's 27 filters and 2 overlays, quiet scene metrics");
-        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], facts: SceneFacts::default(), water_standins: None })
+        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water_standins: None })
     }
 
     /// Loads the images the visible filters use (`Images/Misc/noise` and the others), once each.
@@ -136,7 +139,7 @@ impl FilterLayer {
             wind_speed_current: 0.0,
             cloud_alpha: v.sky.cloud_alpha,
             max_raining: 0.0,
-            sandstorm_severity: 0.0,
+            sandstorm_severity: facts.sandstorm_severity,
             use_storm_effects: true,
             use_heat_distortion: true,
             only_dont_starve_world: false,
@@ -243,7 +246,11 @@ impl FilterLayer {
                 zoom: [zoom, zoom],
                 screen_resolution: [px.0 as f32, px.1 as f32],
                 screen_position: tl,
-                target_position: s.target,
+                target_position: match s.kind {
+                    trs_present::filter_state::ShaderKind::MoonLord { aim_at_player: true } => v.camera,
+                    trs_present::filter_state::ShaderKind::MoonLord { .. } => self.moon_target.unwrap_or_default(),
+                    _ => s.target,
+                },
                 scene_offset: [0.0, 0.0],
                 image_offset: s.image_offset,
                 image_size,
@@ -279,7 +286,7 @@ mod tests {
     fn the_water_pass_gets_the_neutral_distortion_and_an_empty_water_target() {
         assert_eq!(NO_DISTORTION_PIXEL, [127, 127, 0, 255]);
         assert_eq!(NO_WATER_PIXEL[3], 0);
-        let mut layer = FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], facts: SceneFacts::default(), water_standins: Some((MiscImageId(7), MiscImageId(8))) };
+        let mut layer = FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water_standins: Some((MiscImageId(7), MiscImageId(8))) };
         let v = WorldView::new(trs_world::World::new(40, 40), 1);
         layer.advance(&v, (1920, 1018), Duration::from_millis(100));
         let draws = layer.draws(&v, (1920, 1018), 0.0);

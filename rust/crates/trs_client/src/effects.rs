@@ -508,6 +508,45 @@ impl Effects {
         )
     }
 
+    /// Dust a draw makes (plan 80): spawned as asked, standing still.
+    pub fn spawn_still(&mut self, v: &WorldView, px: (u32, u32), all: &[Spawn]) {
+        let Some(light) = v.env.light.clone().filter(|_| !all.is_empty()) else { return };
+        let (cam, sw, sh) = Self::screen(v, px);
+        let mut nw = NativeWorld::new(&v.world, light);
+        for s in all {
+            let i = new_dust(&mut self.dust, &dust_env(cam, sw, sh), &mut nw, &mut self.rng, *s);
+            self.dust.dust[i].velocity = Vec2::new(0.0, 0.0);
+        }
+    }
+
+    /// Dust that flies: what to spawn, its speed, its `fadeIn`; without gravity.
+    pub fn spawn_flying(&mut self, v: &WorldView, px: (u32, u32), all: &[(Spawn, [f32; 2], f32)]) {
+        let Some(light) = v.env.light.clone().filter(|_| !all.is_empty()) else { return };
+        let (cam, sw, sh) = Self::screen(v, px);
+        let mut nw = NativeWorld::new(&v.world, light);
+        for (s, velocity, fade_in) in all {
+            let i = new_dust(&mut self.dust, &dust_env(cam, sw, sh), &mut nw, &mut self.rng, *s);
+            let d = &mut self.dust.dust[i];
+            (d.position, d.velocity, d.fade_in, d.no_gravity) = (s.position, Vec2::new(velocity[0], velocity[1]), *fade_in, true);
+            d.scale = s.scale;
+        }
+    }
+
+    /// The Moon Lord's core opens its eye (`FindFrame`, NPC.cs 72870): the lids fly off.
+    pub fn core_opens(&mut self, v: &WorldView, px: (u32, u32), at: [f32; 2]) {
+        for (kind, d) in [(619, [-10.0, -15.0]), (620, [10.0, -15.0]), (621, [-10.0, 15.0]), (622, [10.0, 15.0])] {
+            self.request_gore(kind);
+            let g = crate::hit_feed::HitGore { position: [at[0] + d[0], at[1] + d[1]], velocity: [0.0; 2], kind, scale: 1.0, edits: Default::default() };
+            self.pending_gore.push((g, 0));
+        }
+        let Some(light) = v.env.light.clone() else { return };
+        let (cam, sw, sh) = Self::screen(v, px);
+        let mut nw = NativeWorld::new(&v.world, light);
+        for _ in 0..50 {
+            new_dust(&mut self.dust, &dust_env(cam, sw, sh), &mut nw, &mut self.rng, Spawn { width: 46, height: 66, ..Spawn::at(Vec2::new(at[0], at[1]), 209) });
+        }
+    }
+
     /// The gore behind the walls (`DrawBackGore`): drawn when the last front gore pass saw a drip out of frame.
     /// Sets `v.behind`, which the view's next draw takes.
     pub fn behind(&mut self, v: &mut WorldView, px: (u32, u32)) {

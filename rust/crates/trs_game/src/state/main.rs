@@ -2005,6 +2005,1669 @@ pub fn angler_quest_swap<'a>(g: &'a Gen) {
     net_message::send_angler_quest(g, (-1i32));
 }
 
+/// `Main.AnimateTiles` (Main.cs:18718).
+pub fn animate_tiles<'a>(g: &'a Gen) {
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((12i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((12i32) as usize).get() > 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((12i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((12i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((12i32) as usize).get() >= 10i32) {
+            unsafe { g.main.tile_frame.r() }.at((12i32) as usize).set(0i32);
+        }
+    }
+    unsafe { g.main.tile_frame_counter.r() }.at((665i32) as usize).set(unsafe { g.main.tile_frame_counter.r() }.at((12i32) as usize).get());
+    unsafe { g.main.tile_frame.r() }.at((665i32) as usize).set(unsafe { g.main.tile_frame.r() }.at((12i32) as usize).get());
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((639i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((639i32) as usize).get() > 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((639i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((639i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((639i32) as usize).get() >= 10i32) {
+            unsafe { g.main.tile_frame.r() }.at((639i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((739i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((739i32) as usize).get() > 10i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((739i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((739i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((739i32) as usize).get() >= 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((739i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((748i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((748i32) as usize).get() > 7i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((748i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((748i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((748i32) as usize).get() >= 8i32) {
+            unsafe { g.main.tile_frame.r() }.at((748i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((17i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((17i32) as usize).get() > 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((17i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((17i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((17i32) as usize).get() >= 12i32) {
+            unsafe { g.main.tile_frame.r() }.at((17i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((133i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 4i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((133i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((133i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 6i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((133i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((31i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((31i32) as usize).get() >= 8i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((31i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((31i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((31i32) as usize).get() >= 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((31i32) as usize).set(0i32);
+        }
+    }
+    unsafe { g.main.tile_frame.r() }.at((696i32) as usize).set(unsafe { g.main.tile_frame.r() }.at((31i32) as usize).get());
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((77i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((77i32) as usize).get() > 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((77i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((77i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((77i32) as usize).get() >= 12i32) {
+            unsafe { g.main.tile_frame.r() }.at((77i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((106i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((106i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((106i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((106i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((106i32) as usize).get() >= 2i32) {
+            unsafe { g.main.tile_frame.r() }.at((106i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((207i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((207i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((207i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((207i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((207i32) as usize).get() >= 6i32) {
+            unsafe { g.main.tile_frame.r() }.at((207i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((215i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((215i32) as usize).get() >= 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((215i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((215i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((215i32) as usize).get() >= 8i32) {
+            unsafe { g.main.tile_frame.r() }.at((215i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((592i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((592i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((592i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((592i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((592i32) as usize).get() >= 8i32) {
+            unsafe { g.main.tile_frame.r() }.at((592i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((217i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((217i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((217i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((217i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((217i32) as usize).get() >= 5i32) {
+            unsafe { g.main.tile_frame.r() }.at((217i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((218i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((218i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((218i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((218i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((218i32) as usize).get() >= 2i32) {
+            unsafe { g.main.tile_frame.r() }.at((218i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((219i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((219i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((219i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((219i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((219i32) as usize).get() >= 10i32) {
+            unsafe { g.main.tile_frame.r() }.at((219i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((642i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((642i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((642i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((642i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((642i32) as usize).get() >= 6i32) {
+            unsafe { g.main.tile_frame.r() }.at((642i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((220i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((220i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((220i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((220i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((220i32) as usize).get() >= 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((220i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((231i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((231i32) as usize).get() > 16i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((231i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((231i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((231i32) as usize).get() >= 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((231i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((235i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((235i32) as usize).get() > 20i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((235i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((235i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((235i32) as usize).get() >= 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((235i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((238i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((238i32) as usize).get() > 20i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((238i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((238i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((238i32) as usize).get() >= 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((238i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((243i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((243i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((243i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((243i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((243i32) as usize).get() >= 6i32) {
+            unsafe { g.main.tile_frame.r() }.at((243i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((244i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((244i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((244i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((244i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((244i32) as usize).get() >= 6i32) {
+            unsafe { g.main.tile_frame.r() }.at((244i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((247i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((247i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((247i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((247i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((247i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((247i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((96i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((96i32) as usize).get() > 4i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((96i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((96i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((96i32) as usize).get() > 3i32) {
+            unsafe { g.main.tile_frame.r() }.at((96i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((171i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((171i32) as usize).get() > 16i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((171i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((171i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((171i32) as usize).get() > 3i32) {
+            unsafe { g.main.tile_frame.r() }.at((171i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((270i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((270i32) as usize).get() > 8i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((270i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((270i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((270i32) as usize).get() > 5i32) {
+            unsafe { g.main.tile_frame.r() }.at((270i32) as usize).set(0i32);
+        }
+    }
+    let mut num: i32 = unsafe { g.main.tile_frame.r() }.at((270i32) as usize).get();
+    unsafe { g.main.tile_frame.r() }.at((271i32) as usize).set(num);
+    unsafe { g.main.tile_frame.r() }.at((581i32) as usize).set(num);
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((660i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((660i32) as usize).get() > 8i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((660i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((660i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((660i32) as usize).get() > 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((660i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((272i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((272i32) as usize).get() >= 10i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((272i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((272i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((272i32) as usize).get() > 1i32) {
+            unsafe { g.main.tile_frame.r() }.at((272i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((300i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((300i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((300i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((300i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((300i32) as usize).get() > 6i32) {
+            unsafe { g.main.tile_frame.r() }.at((300i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((301i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((301i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((301i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((301i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((301i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((301i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((302i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((302i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((302i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((302i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((302i32) as usize).get() > 3i32) {
+            unsafe { g.main.tile_frame.r() }.at((302i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((303i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((303i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((303i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((303i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((303i32) as usize).get() > 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((303i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((305i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((305i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((305i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((305i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((305i32) as usize).get() > 11i32) {
+            unsafe { g.main.tile_frame.r() }.at((305i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((306i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((306i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((306i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((306i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((306i32) as usize).get() > 11i32) {
+            unsafe { g.main.tile_frame.r() }.at((306i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((307i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((307i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((307i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((307i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((307i32) as usize).get() > 1i32) {
+            unsafe { g.main.tile_frame.r() }.at((307i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((308i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((308i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((308i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((308i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((308i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((308i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((314i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((314i32) as usize).get() >= 10i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((314i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((314i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((314i32) as usize).get() > 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((314i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((326i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((326i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((326i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((326i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((326i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((326i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((327i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((327i32) as usize).get() >= 10i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((327i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((327i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((327i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((327i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((345i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((345i32) as usize).get() >= 10i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((345i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((345i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((345i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((345i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((458i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((458i32) as usize).get() >= 10i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((458i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((458i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((458i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((458i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((459i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((459i32) as usize).get() >= 10i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((459i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((459i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((459i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((459i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((708i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((708i32) as usize).get() >= 10i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((708i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((708i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((708i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((708i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((336i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((336i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((336i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((336i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((336i32) as usize).get() > 3i32) {
+            unsafe { g.main.tile_frame.r() }.at((336i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((328i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((328i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((328i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((328i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((328i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((328i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((329i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((329i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((329i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((329i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((329i32) as usize).get() > 7i32) {
+            unsafe { g.main.tile_frame.r() }.at((329i32) as usize).set(0i32);
+        }
+    }
+    let mut num2: i32 = 20i32;
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((507i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= (num2 * 8i32))
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((507i32) as usize).set(0i32);
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((508i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= (num2 * 8i32))
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((508i32) as usize).set(0i32);
+    }
+    {
+        let mut i: i32 = 340i32;
+        while (i <= 344i32) {
+            {
+                let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((i) as usize);
+                let mut t_ = v_.get();
+                t_ += 1;
+                v_.set(t_);
+            }
+            if (unsafe { g.main.tile_frame_counter.r() }.at((i) as usize).get() >= 5i32) {
+                unsafe { g.main.tile_frame_counter.r() }.at((i) as usize).set(0i32);
+                {
+                    let v_ = &unsafe { g.main.tile_frame.r() }.at((i) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.tile_frame.r() }.at((i) as usize).get() > 3i32) {
+                    unsafe { g.main.tile_frame.r() }.at((i) as usize).set(0i32);
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((351i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((351i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((351i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((351i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((351i32) as usize).get() > 2i32) {
+            unsafe { g.main.tile_frame.r() }.at((351i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((354i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((354i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((354i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((354i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((354i32) as usize).get() >= 8i32) {
+            unsafe { g.main.tile_frame.r() }.at((354i32) as usize).set(0i32);
+        }
+    }
+    unsafe { g.main.tile_frame.r() }.at((355i32) as usize).set(unsafe { g.main.tile_frame.r() }.at((354i32) as usize).get());
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((377i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((377i32) as usize).get() >= 5i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((377i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((377i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((377i32) as usize).get() >= 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((377i32) as usize).set(0i32);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((379i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((379i32) as usize).get() >= 10i32) {
+        unsafe { g.main.tile_frame_counter.r() }.at((379i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((379i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((379i32) as usize).get() >= 4i32) {
+            unsafe { g.main.tile_frame.r() }.at((379i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((390i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((390i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((390i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 7i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((390i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((228i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((228i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((228i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 3i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((228i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((405i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((405i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((405i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 8i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((405i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((406i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((406i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((406i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 6i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((406i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((452i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((452i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((452i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 15i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((452i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((455i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((455i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((455i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 6i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((455i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((499i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((499i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((499i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 8i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((499i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((129i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((129i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((129i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 6i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((129i32) as usize).set(0i32);
+        }
+    }
+    {
+        let hv_ = g.main.tile_frame_counter.get();
+        let v_ = &hv_.at((453i32) as usize);
+        let n_ = (v_.get() + (if !g.world_gen.is_generating_or_loading_world.get() { g.rand().next_i32(3i32) } else { 0i32 }));
+        v_.set(n_);
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((453i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 60i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((453i32) as usize).set(0i32);
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame.r() }.at((412i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 240i32)
+    {
+        unsafe { g.main.tile_frame.r() }.at((412i32) as usize).set(0i32);
+    }
+    {
+        let hv_ = g.main.tile_frame_counter.get();
+        let v_ = &hv_.at((456i32) as usize);
+        let n_ = (v_.get() + (if !g.world_gen.is_generating_or_loading_world.get() { g.rand().next_i32(3i32) } else { 0i32 }));
+        v_.set(n_);
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((456i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 80i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((456i32) as usize).set(0i32);
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame.r() }.at((456i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 240i32)
+    {
+        unsafe { g.main.tile_frame.r() }.at((456i32) as usize).set(0i32);
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((410i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((410i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((410i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 8i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((410i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((480i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((480i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((480i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 8i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((480i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((509i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((509i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((509i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 8i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((509i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((657i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((657i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((657i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 8i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((657i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((658i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 4i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((658i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((658i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 10i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((658i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((720i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((720i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((720i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 16i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((720i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((721i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((721i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((721i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 32i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((721i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((725i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 8i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((725i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((725i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 4i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((725i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((421i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 4i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((421i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((421i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 4i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((421i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((422i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 4i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((422i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((422i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ - 1;
+            v_.set(t_);
+            o_ - 1
+        } < 0i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((422i32) as usize).set(3i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((463i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 10i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((463i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((463i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 6i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((463i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((464i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((464i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((464i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 23i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((464i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((485i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 20i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((485i32) as usize).set(0i32);
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((491i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 40i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((491i32) as usize).set(0i32);
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((564i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((564i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((564i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((564i32) as usize).get() >= 36i32) {
+            unsafe { g.main.tile_frame.r() }.at((564i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((593i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((593i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((593i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((593i32) as usize).get() >= 9i32) {
+            unsafe { g.main.tile_frame.r() }.at((593i32) as usize).set(5i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((594i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((594i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((594i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((594i32) as usize).get() >= 9i32) {
+            unsafe { g.main.tile_frame.r() }.at((594i32) as usize).set(5i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((614i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 5i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((614i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((614i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((614i32) as usize).get() >= 6i32) {
+            unsafe { g.main.tile_frame.r() }.at((614i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((565i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 4i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((565i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((565i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.tile_frame.r() }.at((565i32) as usize).get() >= 5i32) {
+            unsafe { g.main.tile_frame.r() }.at((565i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((572i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 6i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((572i32) as usize).set(0i32);
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((572i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 4i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((572i32) as usize).set(0i32);
+        }
+    }
+    if ({
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((597i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } >= 64i32)
+    {
+        unsafe { g.main.tile_frame_counter.r() }.at((597i32) as usize).set(0i32);
+    }
+    let mut num3: i32 = i32_f64(
+        (math_helper::clamp(
+            ((math::floor(((math::abs_f32(main::get_wind_for_visuals(g)) * 10.0f32) as f64)) as f32) * (math::sign_f32(main::get_wind_for_visuals(g)) as f32)),
+            (-5.0f32),
+            5.0f32,
+        ) as f64),
+    );
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((489i32) as usize);
+        let n_ = (v_.get() + num3);
+        v_.set(n_);
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((489i32) as usize);
+        let n_ = (v_.get() % 320i32);
+        v_.set(n_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((489i32) as usize).get() < 0i32) {
+        {
+            let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((489i32) as usize);
+            let n_ = (v_.get() + 320i32);
+            v_.set(n_);
+        }
+    }
+    main::animate_tiles_weather_vane(g);
+    let mut num4: i32 = i32_f64(
+        (math_helper::clamp(
+            ((math::floor(((math::abs_f32(main::get_wind_for_visuals(g)) * 10.0f32) as f64)) as f32) * (math::sign_f32(main::get_wind_for_visuals(g)) as f32)),
+            (-5.0f32),
+            5.0f32,
+        ) as f64),
+    );
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((493i32) as usize);
+        let n_ = (v_.get() + num4);
+        v_.set(n_);
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((493i32) as usize);
+        let n_ = (v_.get() % 120i32);
+        v_.set(n_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((493i32) as usize).get() < 0i32) {
+        {
+            let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((493i32) as usize);
+            let n_ = (v_.get() + 120i32);
+            v_.set(n_);
+        }
+    }
+    main::animate_tiles_critter_cages(g);
+}
+
 /// `Main.AnimateTiles_CritterCages` (Main.cs:13694).
 pub fn animate_tiles_critter_cages<'a>(g: &'a Gen) {
     if !g.main.critter_cage.get() {
@@ -5693,6 +7356,54 @@ pub fn animate_tiles_critter_cages<'a>(g: &'a Gen) {
     }
 }
 
+/// `Main.AnimateTiles_WeatherVane` (Main.cs:19508).
+pub fn animate_tiles_weather_vane<'a>(g: &'a Gen) {
+    let mut num: i32 = math::sign_f32(main::get_wind_for_visuals(g));
+    let mut num2: i32 =
+        i32_f64((math_helper::clamp((math::floor(((math::abs_f32(main::get_wind_for_visuals(g)) * 10.0f32) as f64)) as f32), (-5.0f32), 5.0f32) as f64));
+    let mut num3: i32 = 6i32;
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((490i32) as usize);
+        let n_ = (v_.get() + num2);
+        v_.set(n_);
+    }
+    if (unsafe { g.main.tile_frame_counter.r() }.at((490i32) as usize).get() < num3) {
+        return;
+    }
+    {
+        let v_ = &unsafe { g.main.tile_frame_counter.r() }.at((490i32) as usize);
+        let n_ = (v_.get() - (num3 * unsafe { g.main.tile_frame_counter.r() }.at((490i32) as usize).get()));
+        v_.set(n_);
+    }
+    if (((unsafe { g.main.tile_frame.r() }.at((490i32) as usize).get() != 0i32) || (num != (-1i32)))
+        && ((unsafe { g.main.tile_frame.r() }.at((490i32) as usize).get() != 6i32) || (num != 1i32)))
+    {
+        if ({
+            let v_ = &unsafe { g.main.tile_frame.r() }.at((490i32) as usize);
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } >= 12i32)
+        {
+            unsafe { g.main.tile_frame.r() }.at((490i32) as usize).set(0i32);
+            g.main.weather_vane_bobframe.set(0i32);
+        }
+    } else if ((utils::next_float_unified_random(g, g.rand().clone()) < (math::abs_f32(main::get_wind_for_visuals(g)) * 0.5f32))
+        && ({
+            let v_ = &g.main.weather_vane_bobframe;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_ + 1
+        } == 8i32))
+    {
+        g.main.weather_vane_bobframe.set(0i32);
+    }
+}
+
 /// `Main.AnyPlayerReadyToFightKingSlime` (Main.cs:66670).
 #[inline]
 pub fn any_player_ready_to_fight_king_slime<'a>(g: &'a Gen) -> bool {
@@ -7150,6 +8861,312 @@ pub fn do_update_animate_visual_player_aura<'a>(g: &'a Gen) {
         if ((g.main.g_fade.get() as i32) < 100i32) {
             g.main.g_fade_dir.set(1u8);
         }
+    }
+}
+
+/// `Main.DoUpdate_AnimateWalls` (Main.cs:19533).
+pub fn do_update_animate_walls<'a>(g: &'a Gen) {
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((357i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((357i32) as usize).get() as i32) >= 5i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((357i32) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((357i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((357i32) as usize).get() as i32) >= 8i32) {
+            unsafe { g.main.wall_frame.r() }.at((357i32) as usize).set(0u8);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((365i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((365i32) as usize).get() as i32) >= 8i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((365i32) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((365i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((365i32) as usize).get() as i32) >= 8i32) {
+            unsafe { g.main.wall_frame.r() }.at((365i32) as usize).set(0u8);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((136i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((136i32) as usize).get() as i32) >= 5i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((136i32) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((136i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((136i32) as usize).get() as i32) > 7i32) {
+            unsafe { g.main.wall_frame.r() }.at((136i32) as usize).set(0u8);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((137i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((137i32) as usize).get() as i32) >= 10i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((137i32) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((137i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((137i32) as usize).get() as i32) > 7i32) {
+            unsafe { g.main.wall_frame.r() }.at((137i32) as usize).set(0u8);
+        }
+    }
+    let mut num: i32 = 226i32;
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((num) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((num) as usize).get() as i32) >= 10i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((num) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((num) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((num) as usize).get() as i32) > 7i32) {
+            unsafe { g.main.wall_frame.r() }.at((num) as usize).set(0u8);
+        }
+    }
+    num = 227i32;
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((num) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((num) as usize).get() as i32) >= 5i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((num) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((num) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((num) as usize).get() as i32) > 7i32) {
+            unsafe { g.main.wall_frame.r() }.at((num) as usize).set(0u8);
+        }
+    }
+    num = 225i32;
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((num) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((num) as usize).get() as i32) >= 5i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((num) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((num) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((num) as usize).get() as i32) > 1i32) {
+            unsafe { g.main.wall_frame.r() }.at((num) as usize).set(0u8);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((172i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((172i32) as usize).get() as i32) >= 10i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((172i32) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((172i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((172i32) as usize).get() as i32) > 7i32) {
+            unsafe { g.main.wall_frame.r() }.at((172i32) as usize).set(0u8);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((347i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((347i32) as usize).get() as i32) >= 10i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((347i32) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((347i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((347i32) as usize).get() as i32) > 7i32) {
+            unsafe { g.main.wall_frame.r() }.at((347i32) as usize).set(0u8);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((168i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((168i32) as usize).get() as i32) >= 5i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((168i32) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((168i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((168i32) as usize).get() as i32) > 7i32) {
+            unsafe { g.main.wall_frame.r() }.at((168i32) as usize).set(0u8);
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((169i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((169i32) as usize).get() as i32) >= 5i32) {
+        unsafe { g.main.wall_frame_counter.r() }.at((169i32) as usize).set(0u8);
+        {
+            let v_ = &unsafe { g.main.wall_frame.r() }.at((169i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if ((unsafe { g.main.wall_frame.r() }.at((169i32) as usize).get() as i32) > 7i32) {
+            unsafe { g.main.wall_frame.r() }.at((169i32) as usize).set(0u8);
+        }
+    }
+    let mut num2: i32 = 20i32;
+    if (({
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((242i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } as i32)
+        >= (num2 * 8i32))
+    {
+        unsafe { g.main.wall_frame_counter.r() }.at((242i32) as usize).set(0u8);
+    }
+    if (({
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((243i32) as usize);
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_ + 1
+    } as i32)
+        >= (num2 * 8i32))
+    {
+        unsafe { g.main.wall_frame_counter.r() }.at((243i32) as usize).set(0u8);
+    }
+    {
+        let v_ = &unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    let mut num3: i32 = 5i32;
+    let mut num4: i32 = 10i32;
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < num3) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(0u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < num3) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(1u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * 2i32)) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(2u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * 3i32)) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(3u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * 4i32)) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(4u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * 5i32)) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(5u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * 6i32)) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(6u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * 7i32)) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(7u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * (8i32 + num4))) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(8u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * (9i32 + num4))) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(7u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * (10i32 + num4))) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(6u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * (11i32 + num4))) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(5u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * (12i32 + num4))) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(4u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * (13i32 + num4))) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(3u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * (14i32 + num4))) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(2u8);
+        return;
+    }
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) < (num3 * (15i32 + num4))) {
+        unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(1u8);
+        return;
+    }
+    unsafe { g.main.wall_frame.r() }.at((144i32) as usize).set(0u8);
+    if ((unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).get() as i32) > (num3 * (16i32 + (num4 * 2i32)))) {
+        unsafe { g.main.wall_frame_counter.r() }.at((144i32) as usize).set(0u8);
     }
 }
 

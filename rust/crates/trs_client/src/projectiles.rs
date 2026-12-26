@@ -79,6 +79,7 @@ use trs_world::rng::UnifiedRandom;
 use crate::content::Content;
 use crate::effects::{zoomed, Effects};
 use crate::entities::view_of;
+use crate::looks::Looks;
 use crate::native_world::NativeWorld;
 use crate::proj_ported_draw::{is_ported, PORTED_DRAW};
 use crate::world_view::WorldView;
@@ -89,9 +90,24 @@ pub const DRAW_SEED: i32 = 5;
 const TICKS_PER_SECOND: f64 = 60.0;
 const MAX_TICKS_PER_FRAME: u32 = 8;
 
+/// The draws that hold in the sweep's stead since plan 80 (V-3): the new ones, and those only the sweep could not compare.
+const SINCE_V3: [i32; 9] = [23, 445, 600, 601, 602, 974, 995, 1025, 1101];
+
+/// Where in the picture a projectile is drawn (`Projectile.drawLayer`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    BehindTiles,
+    BehindNpcs,
+    /// Behind the other projectiles.
+    Behind,
+    Usual,
+    OverPlayers,
+    OverWires,
+}
+
 /// Whether the layer draws a row of this type: its draw is ported (the owner and the trail come from the snapshot).
 pub fn drawable(t: i32) -> bool {
-    is_ported(t)
+    is_ported(t) || trs_present::proj_draw_late::covers(t) || t == 1102 || SINCE_V3.contains(&t)
 }
 
 /// The owner state of slot `slot` from the snapshot's player row and player side-table row; a fresh `Player`
@@ -284,6 +300,11 @@ pub fn rainbow_slime_quad(s: &Sprite, image: (MiscImageId, (i32, i32)), time: f3
 }
 
 impl MiscOwned {
+    /// Drawn into a list that is put at `by` in the whole picture.
+    pub fn shift(&mut self, by: usize) {
+        self.after_sprites += by;
+    }
+
     /// The draw: `UseImage0..2` bound as samplers 0-2 (`LinearWrap`, the default), alpha blend and `CullCounterClockwise` (the
     /// batch's `Main.Rasterizer` for the upright view; the gravity-flipped view is a local-player value the client does not have).
     pub fn draw(&self) -> MiscDraw<'_> {
@@ -338,8 +359,26 @@ pub struct Projs {
     misc_images: BTreeMap<u16, (MiscImageId, (i32, i32))>,
     /// The frame's strips ([`Projs::take_misc`]).
     misc: Vec<MiscOwned>,
+    /// The NPCs' middles and `gfxOffY` ([`Projs::feed_npcs`]).
+    npcs: BTreeMap<i32, ([f32; 2], f32)>,
     pub frame: Counts,
     pub total: Counts,
+}
+
+/// `ProjectileKey.TryGetActive`: the row of one of `types` with this key.
+fn keyed(rows: &[EntitySnap], looks: Option<&Looks>, types: &[i32], key: u32) -> Option<usize> {
+    let looks = looks?;
+    rows.iter().position(|r| types.contains(&{ r.type_ }) && looks.projectiles.get(&{ r.index }).is_some_and(|p| p.1 == key))
+}
+
+/// `WorldGen.SolidTile3`.
+fn solid3(w: &trs_world::World, x: i32, y: i32) -> bool {
+    use trs_world::tables::main::{TILE_SOLID, TILE_SOLID_TOP};
+    if x < 1 || y < 1 || x >= w.width as i32 - 1 || y >= w.height as i32 - 1 {
+        return false;
+    }
+    let t = w.tile(x, y);
+    t.active() && !t.in_active() && TILE_SOLID.has(t.tile_type as u32) && !TILE_SOLID_TOP.has(t.tile_type as u32)
 }
 
 impl Projs {
@@ -384,6 +423,7 @@ impl Projs {
             draw_local_ai: BTreeMap::new(),
             misc_images: BTreeMap::new(),
             misc: Vec::new(),
+            npcs: BTreeMap::new(),
             frame: Counts::default(),
             total: Counts::default(),
         }
@@ -461,6 +501,7 @@ impl Projs {
         v.extend(textures_of_c(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_d(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_e(t));
+        v.extend(trs_present::proj_draw_late::textures_of(t).iter().map(|n| n.to_string()));
         v.extend(trs_present::proj_draw_whips::textures_of(t));
         v.extend(trs_present::proj_draw_methods::textures_of(t).iter().map(|n| n.to_string()));
         // 7d5a: the yoyo string and the fishing line; a bobber's catch (`Item_<ai[1]>` at `ai[0]` 1, the bobber block).
@@ -518,18 +559,98 @@ impl Projs {
         std::mem::take(&mut self.misc)
     }
 
-    pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, out: &mut Vec<Sprite>) {
+    /// The rows a part draws, in vanilla's order, and how far some are moved (the Stardust Dragon's parts, `SortStardustDragonProjectiles`).
+    fn order(&self, looks: Option<&Looks>, part: Part) -> (Vec<usize>, BTreeMap<usize, [f32; 2]>) {
+        let layer = |r: &EntitySnap| looks.map_or(0, |l| l.layer(r.index));
+        let wanted = match part {
+            Part::BehindTiles => 1,
+            Part::BehindNpcs => 2,
+            Part::Behind => 3,
+            Part::Usual => 0,
+            Part::OverPlayers => 4,
+            Part::OverWires => 5,
+        };
+        let mut list: Vec<usize> = (0..self.rows.len()).filter(|i| layer(&self.rows[*i]) == wanted && (wanted != 0 || self.rows[*i].hide == 0)).collect();
+        let mut moved = BTreeMap::new();
+        if part == Part::OverPlayers {
+            // The bats' staff's dome comes last.
+            list.sort_by_key(|i| self.rows[*i].type_ == 759);
+        }
+        if part == Part::Behind {
+            let head = |i: usize| self.keyed(looks, &[625, 626, 627, 628], self.rows[i].ai[0].to_bits());
+            let mut sorted = Vec::new();
+            while let Some(k) = list.iter().position(|i| self.rows[*i].type_ == 628) {
+                let mut dragon = vec![list.remove(k)];
+                while let Some(next) = head(dragon[dragon.len() - 1]).filter(|n| !dragon.contains(n)) {
+                    dragon.push(next);
+                    list.retain(|i| *i != next);
+                }
+                let last = dragon.pop();
+                sorted.extend(dragon.into_iter().rev().chain(last));
+            }
+            sorted.extend(list);
+            list = sorted;
+            let middle = |i: usize, moved: &BTreeMap<usize, [f32; 2]>| {
+                let (r, d) = (&self.rows[i], moved.get(&i).copied().unwrap_or_default());
+                [r.x + r.width as f32 * 0.5 + d[0], r.y + r.height as f32 * 0.5 + d[1]]
+            };
+            for &i in &list {
+                let Some(n) = Some(i).filter(|i| (626..=628).contains(&{ self.rows[*i].type_ })).and_then(head) else { continue };
+                let (a, b) = (middle(i, &moved), middle(n, &moved));
+                let d = [b[0] - a[0], b[1] - a[1]];
+                let l = d[0].hypot(d[1]);
+                if l > 0.0 {
+                    let k = (l - self.rows[n].scale * 16.0) / l;
+                    moved.insert(i, [d[0] * k, d[1] * k]);
+                }
+            }
+        }
+        // Drawn from inside another's draw.
+        let mut out = Vec::new();
+        for i in list {
+            out.push(i);
+            let r = &self.rows[i];
+            match r.type_ {
+                460 if r.ai[0] > 180.0 => out.extend(self.keyed(looks, &[461], r.ai[1].to_bits())),
+                535 => out.extend((0..self.rows.len()).filter(|k| self.rows[*k].type_ == 536 && self.rows[*k].owner == r.owner)),
+                _ => {}
+            }
+        }
+        (out, moved)
+    }
+
+    /// `ProjectileKey.TryGetActive`.
+    fn keyed(&self, looks: Option<&Looks>, types: &[i32], key: u32) -> Option<usize> {
+        keyed(&self.rows, looks, types, key)
+    }
+
+    /// What the draws read of the NPCs.
+    pub fn feed_npcs(&mut self, npcs: &[crate::npcs::Row], alpha: f32) {
+        self.npcs = npcs
+            .iter()
+            .map(|r| {
+                let p = interp::position(r.prev, r.cur, alpha);
+                (r.index as i32, ([p[0] + r.width as f32 / 2.0, p[1] + r.height as f32 / 2.0], r.gfx_offset_y))
+            })
+            .collect();
+    }
+
+    pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, looks: Option<&Looks>, part: Part, out: &mut Vec<Sprite>) {
         let (cam, _, _) = Effects::screen(v, px);
         let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
         // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
-        self.tile_frame_seed.on_draw();
+        if part == Part::BehindTiles {
+            self.tile_frame_seed.on_draw();
+        }
         let mut frame = Counts::default();
         self.misc.clear();
-        for r in self.rows.iter().filter(|r| drawable(r.type_)) {
-            if r.hide != 0 {
-                frame.hidden += 1;
-                continue;
-            }
+        let (order, moved) = self.order(looks, part);
+        if part == Part::Usual {
+            frame.hidden = self.rows.iter().filter(|r| r.hide != 0 && looks.map_or(0, |l| l.layer(r.index)) == 0).count() as u32;
+        }
+        let (rows, npcs) = (&self.rows, &self.npcs);
+        let solid = |x: i32, y: i32| solid3(&v.world, x, y);
+        for (at, r) in order.into_iter().map(|i| (i, &self.rows[i])).filter(|(_, r)| drawable(r.type_)) {
             let ty = r.type_;
             let (ai, lai) = (r.ai, r.local_ai);
             let glow_mask = i32::from(r.glow_mask);
@@ -542,7 +663,9 @@ impl Projs {
                 frame.waiting += 1;
                 continue;
             }
+            let d = moved.get(&at).copied().unwrap_or_default();
             let position = interp::position([r.prev_x, r.prev_y], [r.x, r.y], alpha);
+            let position = [position[0] + d[0], position[1] + d[1]];
             let centre = [position[0] + r.width as f32 * 0.5, position[1] + r.height as f32 * 0.5];
             let light_at = |x: f32, y: f32| match &nw {
                 Some(nw) => {
@@ -656,6 +779,17 @@ impl Projs {
                 draw_local_ai: local_copy,
                 // 1101/1102 (35621) and 1025 (35084): the local player's `miscCounter`, the snapshot's `PlayerSnap::misc_counter`
                 // of the local slot (2026-12-11, the user's decision: replaces the client-kept copy).
+                late: trs_present::proj_draw_late::LateEnv {
+                    npc: Some(&|i| npcs.get(&i).copied()),
+                    projectile: Some(&|t, key| {
+                        let r = &rows[keyed(rows, looks, &[t], key)?];
+                        Some([r.x + r.width as f32 * 0.5, r.y + r.height as f32 * 0.5])
+                    }),
+                    solid: Some(&solid),
+                    world_size: [v.world.width as i32, v.world.height as i32],
+                    // The wire menu is not connected yet (plan 80, V-9): the tool stays as it starts, on red.
+                    tool_mode: (i32::from(r.owner) == self.local_slot).then_some(1),
+                },
                 local_misc_counter: owner_of(&self.players, &self.player_table, self.local_slot).misc_counter,
             };
             let mut local = Vec::new();
@@ -695,11 +829,14 @@ impl Projs {
             out.extend(zoomed(kept, v.zoom));
             frame.drawn += 1;
         }
-        self.frame.drawn = frame.drawn;
-        self.frame.waiting = frame.waiting;
-        self.frame.hidden = frame.hidden;
-        self.frame.strips = frame.strips;
-        self.frame.strips_waiting = frame.strips_waiting;
+        if part == Part::BehindTiles {
+            self.frame = Counts { stand_in: self.frame.stand_in, ..Counts::default() };
+        }
+        self.frame.drawn += frame.drawn;
+        self.frame.waiting += frame.waiting;
+        self.frame.hidden += frame.hidden;
+        self.frame.strips += frame.strips;
+        self.frame.strips_waiting += frame.strips_waiting;
         self.total.strips += frame.strips;
         self.total.strips_waiting += frame.strips_waiting;
         self.total.drawn += frame.drawn;

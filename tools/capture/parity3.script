@@ -1,0 +1,19 @@
+# Visual parity, plan 80, V-1: rain and snow clouds (the falls), animals in cages and tiles that move (run as parity1.script).
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+105 place 2183 184 196 0
+105 place 2184 184 196 0
+105 place 2185 184 196 0
+105 place 2188 184 460 0
+105 place 2189 184 460 0
+105 place 2190 184 460 0
+110 placeobj 2183 194 275 0 1
+110 placeobj 2190 194 17 0 1
+110 placeobj 2194 194 215 0 1
+110 placeobj 2174 194 285 0 1
+110 placeobj 2170 194 106 0 1
+260 grab p3_a
+267 grab p3_b
+275 end

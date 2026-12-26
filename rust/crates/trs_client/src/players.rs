@@ -157,13 +157,14 @@ impl PlayerLayer {
     /// the layers subtract), the draw position is each player's world position. Quads whose sheet is not loaded yet are
     /// skipped (they are asked for, and drawn once loaded).
     /// `dust` is the shampoo layer's dust sink (the effects' pool, `None` when the effects are off).
-    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld) {
-        self.body_partial = 0;
-        self.body_none = 0;
-        self.dye_drawn = 0;
-        self.dye_unwired = 0;
+    /// Those of `seated` (they sit or sleep: behind the NPCs, drawn first), or the others.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_body_of(&mut self, seated: &dyn Fn(i32) -> bool, behind: bool, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld) {
+        if behind {
+            (self.body_partial, self.body_none, self.dye_drawn, self.dye_unwired) = (0, 0, 0, 0);
+        }
         let mut rows = Vec::new();
-        for e in snap.entities.iter().copied().filter(|e| e.kind == snapshot::SNAP_PLAYER) {
+        for e in snap.entities.iter().copied().filter(|e| e.kind == snapshot::SNAP_PLAYER && seated(e.index) == behind) {
             match snapshot::player_of(&snap.players, e.index).copied() {
                 Some(p) => rows.push((e, p)),
                 None => self.body_none += 1,

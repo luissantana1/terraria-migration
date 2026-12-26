@@ -163,9 +163,23 @@ fn neighbour_counters_of(r: &Row) -> [i32; 2] {
     [r.snap.emote_pre[2] as i32, r.snap.emote_pre[3] as i32]
 }
 
+/// The places in the picture where vanilla draws NPCs (`CacheNPCDraws`, `DrawNPCs(behindTiles)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// `DrawCacheNPCsMoonMoon`: the Moon Lord with both hands and the head, before the walls.
+    BeforeWalls,
+    /// `DrawCacheNPCsBehindNonSolidTiles`: the Eternia crystal.
+    BehindSoftTiles,
+    BehindTiles,
+    Usual,
+    /// `DrawCacheNPCsOverPlayers`: the brain suckler on a head.
+    OverPlayers,
+}
+
 /// Whether the layer's dispatch covers this row's type and state (see [`Npcs::drawn_by_layer`] for the rest).
 pub fn ported(r: &Row) -> bool {
-    is_ported(r.type_) && !(r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
+    // The Moon Lord came later (plan 80, V-2) than the sweep the list is made from.
+    trs_present::npc_draw_moon::covers(r.type_) || is_ported(r.type_) && !(r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
 }
 
 /// Effects of one tick of one NPC, placed where the frame group puts them: `center` is the NPC's centre at the tick, and
@@ -231,6 +245,8 @@ pub enum CrystalEvent {
 
 pub struct Npcs {
     rows: Vec<Row>,
+    /// The Moon Lord's core opened its eye since the last [`Npcs::take_core_opened`]: where it is.
+    core_opened: Option<[f32; 2]>,
     /// The crystal events of the last draw, taken by [`Npcs::take_crystal_events`] (the filter layer's input).
     crystal_events: std::cell::RefCell<Vec<CrystalEvent>>,
     /// The lunar pillars' filter inputs of the last draw: (filter key, shield strength, `ai[3]`), taken by
@@ -397,6 +413,7 @@ impl Npcs {
             snap_world: None,
             snap_rows: Vec::new(),
             mouse_text: MouseTextPulse::default(),
+            core_opened: None,
             draw_rand: std::cell::RefCell::new(UnifiedRandom::new(DRAW_SEED)),
             tile_frame_seed: TileFrameSeed::default(),
             frame: Counts::default(),
@@ -477,7 +494,7 @@ impl Npcs {
             };
             let boss = trs_present::npc_draw_boss::textures_of(r.type_);
             let town = trs_present::npc_draw_boss::town_variant_textures(r.type_);
-            for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post).chain(trs_present::npc_draw::martian_textures(r.type_)).chain(boss).chain(town) {
+            for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post).chain(trs_present::npc_draw::martian_textures(r.type_)).chain(boss).chain(town).chain(trs_present::npc_draw_moon::textures_of(r.type_)) {
                 if !self.named.contains_key(*name) {
                     if let Some(id) = content.texture(name, renderer) {
                         if let Some((w, h)) = size_of(id) {
@@ -563,6 +580,12 @@ impl Npcs {
                 let slot = &mut self.slots[r.index];
                 if slot.npc_type != r.type_ {
                     *slot = Slot { npc_type: r.type_, state: FrameState { sprite_direction: r.sprite_direction, rotation: r.rotation, ..FrameState::default() } };
+                }
+                if trs_present::npc_draw_moon::covers(r.type_) {
+                    if Self::moon_frame(r, &mut slot.state, &mut self.rng) {
+                        self.core_opened = Some(r.cur);
+                    }
+                    continue;
                 }
                 let input = FrameInput {
                     npc_type: r.type_,
@@ -722,10 +745,14 @@ impl Npcs {
         })
     }
 
-    pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, out: &mut Vec<Sprite>) {
+    pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, looks: Option<&crate::looks::Looks>, part: Part, out: &mut Vec<Sprite>) {
         let (cam, _, _) = Effects::screen(v, px);
-        // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
-        self.tile_frame_seed.on_draw();
+        if part == Part::BeforeWalls {
+            // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
+            self.tile_frame_seed.on_draw();
+        }
+        let order = self.order(looks, part);
+        let filter = self.moon_filter(v.camera);
         let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
         let mut frame = Counts::default();
         // The visual clocks of this tick (see `visual_clocks`): the Faeling's hue and the Deerclops' glow.
@@ -733,11 +760,7 @@ impl Npcs {
         // `NPC.golemBoss`: Golem's body sets it to its slot in every update (`AI_045_Golem`), so it is the last active 245 updated,
         // the highest slot; -1 with none (Main.cs 18364).
         let golem_boss = self.rows.iter().filter(|x| x.type_ == 245).map(|x| x.index as i32).max().unwrap_or(-1);
-        for r in self.rows.iter().filter(|r| self.drawn_by_layer(r)) {
-            if r.hide {
-                frame.hidden += 1;
-                continue;
-            }
+        for r in order.into_iter().map(|i| &self.rows[i]) {
             let Some(&(tex, (tw, th))) = self.tex.get(&r.type_) else {
                 frame.waiting += 1;
                 continue;
@@ -762,6 +785,7 @@ impl Npcs {
             let frame_y = match r.type_ {
                 564 | 565 | 594 | 696 => state.frame,
                 576 | 577 => r.snap.frame,
+                396 => state.frame,
                 _ => state.frame * frame_h,
             };
             let position = interp::position(r.prev, r.cur, alpha);
@@ -836,6 +860,17 @@ impl Npcs {
                     let named = &self.named;
                     let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
                     trs_present::npc_draw_echo::echo_draw(&n, tex, (tw, th), n.light, &trail, &|name: &str| named.get(name).copied(), &mut local);
+                }
+                t if trs_present::npc_draw_moon::covers(t) => {
+                    let named = &self.named;
+                    let middle = |h: &Row| {
+                        let p = interp::position(h.prev, h.cur, alpha);
+                        [p[0] + h.width as f32 / 2.0, p[1] + h.height as f32 / 2.0]
+                    };
+                    let hand = |k: f32| self.rows.iter().find(|x| x.type_ == 397 && x.ai[2] == k && x.ai[3] == r.index as f32).map(middle);
+                    let core = self.rows.iter().find(|x| x.index as f32 == r.ai[3]).map_or([0.0; 2], middle);
+                    let parts = trs_present::npc_draw_moon::Parts { hands: [hand(0.0), hand(1.0)], core, filter };
+                    trs_present::npc_draw_moon::moon_draw(&n, (tex, (tw, th)), &parts, &|name: &str| named.get(name).copied(), &mut local);
                 }
                 // The bosses and singles with own draws (`npc_draw_boss`): `Main.npc[i]` is the row at that slot (a blank NPC for
                 // none), the light the native light at each tile, the trail the snapshot's trail table.
@@ -1087,12 +1122,106 @@ impl Npcs {
             out.extend(sprites);
             frame.drawn += 1;
         }
-        self.frame.drawn = frame.drawn;
-        self.frame.waiting = frame.waiting;
-        self.frame.hidden = frame.hidden;
+        self.frame.drawn += frame.drawn;
+        self.frame.waiting += frame.waiting;
+        self.frame.hidden += frame.hidden;
         self.total.drawn += frame.drawn;
         self.total.waiting += frame.waiting;
         self.total.hidden += frame.hidden;
+    }
+
+    /// The rows a part draws, in vanilla's order: the lists as they were filled, the others from the last slot to the first.
+    fn order(&self, looks: Option<&crate::looks::Looks>, part: Part) -> Vec<usize> {
+        let rows = || self.rows.iter().enumerate().filter(|(_, r)| self.drawn_by_layer(r));
+        let behind = |r: &Row| looks.is_some_and(|l| l.behind_tiles.contains(&(r.index as i32)));
+        match part {
+            Part::BeforeWalls => {
+                let mut out = Vec::new();
+                for (i, core) in rows().filter(|(_, r)| r.type_ == 398 && r.ai[0] >= 0.0) {
+                    let find = |t: i32, k: Option<f32>| self.rows.iter().position(|r| r.type_ == t && r.ai[3] == core.index as f32 && k.is_none_or(|k| r.ai[2] == k));
+                    if let (Some(left), Some(right), Some(head)) = (find(397, Some(0.0)), find(397, Some(1.0)), find(396, None)) {
+                        out.extend([i, left, right, head]);
+                    }
+                }
+                out
+            }
+            Part::BehindSoftTiles => rows().filter(|(_, r)| r.type_ == 548).map(|(i, _)| i).collect(),
+            Part::OverPlayers => rows().filter(|(_, r)| r.type_ == 421 && r.ai[0] == 5.0).map(|(i, _)| i).collect(),
+            Part::BehindTiles | Part::Usual => {
+                let mut out: Vec<usize> = rows().filter(|(_, r)| !r.hide && behind(r) == (part == Part::BehindTiles)).map(|(i, _)| i).rev().collect();
+                if part == Part::Usual {
+                    // `DrawCacheNPCProjectiles`, after the others.
+                    out.extend(rows().filter(|(_, r)| matches!(r.type_, 516 | 519)).map(|(i, _)| i));
+                }
+                out
+            }
+        }
+    }
+
+    /// `MoonLordScreenShaderData.LatestFilterStrength`.
+    fn moon_filter(&self, centre: [f32; 2]) -> f32 {
+        let (core, eyes) = self.moon_looks();
+        trs_present::npc_draw_moon::filter_strength(core, &eyes, centre)
+    }
+
+    /// What the Moon Lord's filter is centred on.
+    pub fn moon_target(&self) -> Option<[f32; 2]> {
+        let (core, eyes) = self.moon_looks();
+        trs_present::npc_draw_moon::filter_target(core, &eyes)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn moon_looks(&self) -> (Option<([f32; 2], f32, f32)>, Vec<([f32; 2], f32)>) {
+        let middle = |r: &Row| [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
+        let core = self.rows.iter().rfind(|r| r.type_ == 398).map(|r| (middle(r), r.ai[0], r.ai[1]));
+        let eyes: Vec<_> = self.rows.iter().filter(|r| r.type_ == 400 && r.ai[0] == 4.0).map(|r| (middle(r), r.ai[1])).collect();
+        (core, eyes)
+    }
+
+    /// `FindFrame` of the Moon Lord's parts (NPC.cs 72863-72928) for one tick. `true`: the core's eye opens now.
+    fn moon_frame(r: &Row, s: &mut FrameState, rng: &mut UnifiedRandom) -> bool {
+        match r.type_ {
+            398 if r.ai[0] <= 0.0 => s.frame = 0,
+            398 => {
+                let opens = s.frame == 0;
+                s.frame_counter += 1.0;
+                if s.frame_counter >= 30.0 {
+                    s.frame_counter = 6.0;
+                }
+                s.frame = s.frame_counter as i32 % 30 / 6;
+                return opens;
+            }
+            396 => {
+                s.frame_counter += if rng.next_max(10) == 0 { 2.0 } else { 1.0 };
+                if s.frame_counter >= 32.0 {
+                    s.frame_counter = 0.0;
+                }
+                s.frame = (s.frame_counter / 4.0) as i32;
+            }
+            // The hand's counter is its AI's.
+            397 => s.frame = r.snap.frame_counter as i32 / 7,
+            _ => {
+                s.frame_counter += if r.ai[0] == 0.0 || r.ai[0] == 3.0 { 2.0 } else { 1.0 };
+                if s.frame_counter >= 16.0 {
+                    s.frame_counter = 0.0;
+                }
+                s.frame = s.frame_counter as i32 % 16 / 4;
+            }
+        }
+        false
+    }
+
+    pub fn take_core_opened(&mut self) -> Option<[f32; 2]> {
+        self.core_opened.take()
+    }
+
+    pub fn rows(&self) -> &[Row] {
+        &self.rows
+    }
+
+    /// `frameCounter` of the NPC in a slot, as its frames count it.
+    pub fn frame_counter(&self, index: usize) -> f64 {
+        self.slots.get(index).map_or(0.0, |s| s.state.frame_counter)
     }
 
     /// The stand-in boxes of the NPC rows the layer does not draw (ported rows are drawn by [`Npcs::draw`]).
@@ -1190,7 +1319,7 @@ mod tests {
         assert!(ported(&Row::of(&row(0, 1))));
         assert!(ported(&Row::of(&row(0, 169))));
         assert!(ported(&Row::of(&row(0, 637))));
-        assert!(!ported(&Row::of(&row(0, 398))));
+        assert!(ported(&Row::of(&row(0, 398))));
         assert!(ported(&Row::of(&row(0, 668))));
         let mut r = row(0, 1);
         r.ai[1] = 364.0;
@@ -1275,9 +1404,9 @@ mod tests {
 
     #[test]
     fn stand_ins_are_the_rows_the_layer_does_not_draw() {
-        let mut n = Npcs::new(vec![Row::of(&row(0, 1)), Row::of(&row(1, 398)), Row::of(&EntitySnap { kind: SNAP_NPC, ..row(2, 0) })]);
+        let mut n = Npcs::new(vec![Row::of(&row(0, 1)), Row::of(&row(1, 698)), Row::of(&EntitySnap { kind: SNAP_NPC, ..row(2, 0) })]);
         let views = n.stand_in_views();
-        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![398, 0]);
+        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![698, 0]);
         assert!(views.iter().all(|v| v.kind == trs_present::entity::Kind::Npc));
         assert_eq!(n.frame.stand_in, 2);
     }

@@ -919,7 +919,12 @@ pub fn sparkle_425(n: &NpcDraw, tex_size: (i32, i32), sheet: TextureId, sheet_si
 /// colour and two smaller ones in the draw colour, faded by the flare counter. `fades` is (fadeInStart, fadeInEnd,
 /// fadeOutStart, fadeOutEnd).
 #[allow(clippy::too_many_arguments)]
-fn star_sparkle(sheet: TextureId, size: (i32, i32), opacity: f32, pos: [f32; 2], draw_color: Rgba, shine: Rgba, flare: f32, fades: [f32; 4], rotation: f32, scale: [f32; 2], fatness: [f32; 2], out: &mut Vec<Sprite>) {
+/// The star on a player at the edge of a Paladin's Shield (Main.cs 58540).
+pub fn shield_star(sheet: (TextureId, (i32, i32)), pos: [f32; 2], faint: f32, shine: Rgba, k: f32, out: &mut Vec<Sprite>) {
+    star_sparkle(sheet.0, sheet.1, 1.0, pos, cmul([255; 4], faint), shine, k, [0.0, 1.0, 1.0, 2.0], 0.0, [1.0, 1.5], [1.0, 1.0], out);
+}
+
+pub(crate) fn star_sparkle(sheet: TextureId, size: (i32, i32), opacity: f32, pos: [f32; 2], draw_color: Rgba, shine: Rgba, flare: f32, fades: [f32; 4], rotation: f32, scale: [f32; 2], fatness: [f32; 2], out: &mut Vec<Sprite>) {
     let mut color = cmul(cmul(shine, opacity), 0.5f32);
     color[3] = 0;
     let origin = [size.0 as f32 / 2f32, size.1 as f32 / 2f32];

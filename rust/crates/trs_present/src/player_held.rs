@@ -21,7 +21,7 @@ use super::player_quad::DrawData;
 use crate::npc_draw::{clerp as clerp_arr, item_animation, item_draw_frame, remap, wrapped_lerp};
 
 /// `ItemID.Sets.BossBag` (ItemID.cs 1215).
-const BOSS_BAG: [i32; 21] = [
+pub(crate) const BOSS_BAG: [i32; 21] = [
     3318, 3319, 3320, 3321, 3322, 3323, 3324, 3325, 3326, 3327, 3328, 3329, 3330, 3331, 3332, 3860, 3861, 3862, 4782, 4957, 5111,
 ];
 /// `ItemID.Sets.ItemIconPulse` (ItemID.cs 1106).

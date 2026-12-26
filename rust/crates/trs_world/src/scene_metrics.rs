@@ -776,6 +776,11 @@ impl SceneMetrics {
         wall_sets::conversion::SANDSTONE.has(wall as u32) || wall_sets::conversion::HARDENED_SAND.has(wall as u32) || wall == 223
     }
 
+    /// `GetTileCount`.
+    pub fn tile_count(&self, t: usize) -> i32 {
+        self.tile_counts[t]
+    }
+
     pub(crate) fn is_desert_biome_sand(t: u16) -> bool {
         tile_sets::IS_DESERT_BIOME_SAND.has(t as u32)
     }

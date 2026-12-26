@@ -30,6 +30,7 @@
 //! Output: [`AmbientStrengths`], converted by [`to_ambience_env`] into `trs_audio::ambience::AmbienceEnv`.
 
 use crate::scene_metrics::{in_world, TileView, Vec2f};
+use crate::draw::{color_mul, DrawCmd, DrawEnv, Tex};
 use crate::tables::{main as tbl_main, tile_sets};
 use crate::Tile;
 use trs_audio::ambience::AmbienceEnv;
@@ -49,6 +50,7 @@ pub const WF_SNOW: i32 = 22;
 pub const WF_LAVA_RAIN: i32 = 26;
 /// `Main.liquidAlpha` indices `Draw` tests (1166-1230) with the `DrawWaterfall` style each one draws.
 pub const WATERFALL_ALPHA_INDICES: [usize; 12] = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13];
+pub const WATERFALL_STYLES: [i32; 12] = [0, 3, 4, 5, 6, 7, 8, 9, 10, 13, 23, 24];
 
 /// One entry of `WaterfallManager.waterfalls` (the struct at 11; `stopAtStep` is draw-pass state and is not kept).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -97,6 +99,142 @@ pub struct WaterfallLight {
     pub r: f32,
     pub g: f32,
     pub b: f32,
+}
+
+/// The counters of `WaterfallManager.UpdateFrame` (257-325), one step per tick.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WaterfallFrames {
+    regular_counter: i32,
+    regular: i32,
+    slow_counter: i32,
+    slow: i32,
+    rain_counter: i32,
+    rain_front: i32,
+    rain_back: i32,
+    lava_rain_counter: i32,
+    lava_rain_front: i32,
+    lava_rain_back: i32,
+    snow_counter: i32,
+    snow_front: i32,
+}
+
+impl WaterfallFrames {
+    pub fn update(&mut self) {
+        self.regular_counter += 1;
+        if self.regular_counter > 2 {
+            self.regular_counter = 0;
+            self.regular = (self.regular + 1) % 16;
+        }
+        self.slow_counter += 1;
+        if self.slow_counter > 6 {
+            self.slow_counter = 0;
+            self.slow = (self.slow + 1) % 16;
+        }
+        self.rain_counter += 1;
+        self.rain_front = (self.rain_front + 1) % 8;
+        if self.rain_counter > 2 {
+            self.rain_counter = 0;
+            self.rain_back = (self.rain_back + 7) % 8;
+        }
+        self.lava_rain_counter += 1;
+        if self.lava_rain_counter == 1 || self.lava_rain_counter == 3 {
+            self.lava_rain_front = (self.lava_rain_front + 1) % 8;
+        } else if self.lava_rain_counter > 3 {
+            self.lava_rain_counter = 0;
+            self.lava_rain_back = (self.lava_rain_back + 7) % 8;
+        }
+        self.snow_counter += 1;
+        if self.snow_counter > 3 {
+            self.snow_counter = 0;
+            self.snow_front = (self.snow_front + 1) % 8;
+        }
+    }
+}
+
+/// What [`AmbientScan::draw_waterfalls_with`] draws with, and what it gives: the quads of one frame, and where vanilla would try a sparkle
+/// (`TrySparkling`: tile x, y, direction, the light there), which the caller throws the dice for.
+pub struct WaterfallDraw<'a> {
+    pub env: &'a DrawEnv,
+    pub frames: WaterfallFrames,
+    pub world_surface: f64,
+    pub cmds: Vec<DrawCmd>,
+    pub sparkles: Vec<(i32, i32, i32, [u8; 4])>,
+}
+
+impl WaterfallDraw<'_> {
+    /// `GetAlpha` (1008-1024).
+    fn alpha(&self, alpha: f32, max_steps: i32, t: i32, y: i32, s: i32, tile: &Tile) -> f32 {
+        let mut num = match t {
+            1 => 1.0,
+            14 => 0.8,
+            25 => 0.75,
+            _ => {
+                let walled = tile.wall != 0 && (self.env.show_invisible || (tile.wall != 318 && !tile.invisible_wall()));
+                if walled || (y as f64) >= self.world_surface {
+                    0.6 * alpha
+                } else {
+                    alpha
+                }
+            }
+        };
+        if s > max_steps - 10 {
+            num *= (max_steps - s) as f32 / 10.0;
+        }
+        num
+    }
+
+    /// `StylizeColor` (966-1006).
+    fn stylize(&self, alpha: f32, t: i32, c: [u8; 4]) -> [u8; 4] {
+        let mut v = c.map(|v| v as f32 * alpha);
+        match t {
+            1 => v[..3].iter_mut().for_each(|v| *v = v.max(190.0 * alpha)),
+            2 => {
+                let d = self.env.disco();
+                (0..3).for_each(|i| v[i] = d[i] as f32 * alpha);
+            }
+            15..=21 => v[..3].fill(255.0 * alpha),
+            _ => {}
+        }
+        v.map(|v| (v as i32).clamp(0, 255) as u8)
+    }
+
+    /// `DrawWaterfall(type, x, y, opacity, position, source, color, effects)` (946-964): one quad, two for shimmer.
+    #[allow(clippy::too_many_arguments)]
+    fn quad(&mut self, t: i32, x: i32, y: i32, opacity: f32, pos: [i32; 2], src: [i32; 4], color: [u8; 4], flip_x: bool) {
+        if src[2] <= 0 || src[3] <= 0 {
+            return;
+        }
+        let pos = pos.map(|v| v as f32);
+        let tex = Tex::Waterfall(t as u16);
+        if t == WF_SHIMMER {
+            let time = self.env.anim.time_for_visual_effects;
+            let base = crate::draw::liquid::shimmer_vertex_colors(opacity, x, y, time);
+            let sparkle = crate::draw::liquid::shimmer_sparkle_colors(opacity, x, y, true, time);
+            self.cmds.push(DrawCmd { tex, src, pos, color: base[0], flip_x, corners: Some(base), size: None, paint: None });
+            self.cmds.push(DrawCmd { tex, src: [src[0], src[1] + 42, src[2], src[3]], pos, color: sparkle[0], flip_x, corners: Some(sparkle), size: None, paint: None });
+        } else {
+            self.cmds.push(DrawCmd { tex, src, pos, color, flip_x, corners: None, size: None, paint: None });
+        }
+    }
+}
+
+/// What one step of the walk hands to the draws (vanilla's local names).
+struct Step {
+    t: i32,
+    before: i32,
+    x: i32,
+    y: i32,
+    n11: i32,
+    n15: i32,
+    n16: i32,
+    n17: i32,
+    n18: i32,
+    n19: i32,
+    n30: i32,
+    n31: i32,
+    n32: i32,
+    n33: i32,
+    slope_below: bool,
 }
 
 /// Caller inputs of the waterfall scan (statics `FindWaterfalls` and `DrawWaterfall` read; C# line in each comment).
@@ -200,6 +338,67 @@ impl Default for AmbientScan {
             drew_lava: false,
         }
     }
+}
+
+/// The draws of one step (DrawWaterfall 640-880): gives back `num11` and the colour the next step knows this one by.
+fn draw_step(d: &mut WaterfallDraw, s: &Step, col: i32, alpha: f32, color: [u8; 4], before_color: [u8; 4], (here, below): (&Tile, &Tile)) -> (i32, [u8; 4]) {
+    let &Step { t, before, x, y, mut n11, n15, n16, mut n17, n18, n19, mut n30, n31, n32, n33, slope_below } = s;
+    let mut color = color;
+    let (px, py) = (x * 16, y * 16);
+    let full = 16 - here.liquid as i32 / 16;
+    if slope_below && n17 != n31 {
+        let (px, flip) = if n31 == 1 { (px - 16, true) } else { (px, false) };
+        d.quad(t, x, y, alpha, [px, py + 14], [col, 24, 32, full - 2], color, flip);
+    }
+    if n15 == 0 && n30 != 0 && n16 == 1 && n17 != n18 {
+        n30 = 0;
+        n17 = n18;
+        color = [255; 4];
+        d.quad(t, x, y, alpha, [px - 16, py + 16], [col, 24, 32, full], color, true);
+    }
+    // The bend's first quads belong to the water of the step before when it was another one.
+    let (bend, bend_color) = if before != t { (before, before_color) } else { (t, color) };
+    if n19 != 0 && n32 == 0 && n33 == 1 {
+        let c = if n17 == 1 { bend_color } else { color };
+        d.quad(t, x, y, alpha, [px, py + n11 + 8], [col, 0, 16, full - 8], c, n17 == 1);
+    }
+    if n11 == 8 && n16 == 1 && n19 == 0 {
+        let (px, flip) = if n18 == -1 { (px, false) } else { (px - 16, true) };
+        d.quad(bend, x, y, alpha, [px, py], [col, 24, 32, 8], bend_color, flip);
+    }
+    if n30 != 0 && n15 == 0 {
+        let (px, flip) = if n31 == 1 { (px - 16, true) } else { (px, false) };
+        d.quad(bend, x, y, alpha, [px, py], [col, 24, 32, full], bend_color, flip);
+    }
+    if n33 == 1 && n30 == 0 && n19 == 0 {
+        let left = n17 == -1;
+        if n16 == 0 {
+            d.quad(t, x, y, alpha, [px, py + n11], [col, 0, 16, full], color, !left);
+        } else {
+            d.quad(bend, x, y, alpha, [if left { px } else { px - 16 }, py], [col, 24, 32, full], bend_color, !left);
+        }
+    } else if here.liquid == 0 || here.half_brick() {
+        match n32 {
+            1 | -1 if n30 == n32 => {
+                n11 = 8;
+                for m in 0..8 {
+                    let (from, mut down) = if n32 == 1 { (14 - m * 2, m * 2) } else { (m * 2, 14 - m * 2) };
+                    if n15 == 0 && (if n32 == 1 { m < 2 } else { m > 5 }) {
+                        down = 4;
+                    }
+                    d.quad(t, x, y, alpha, [px + m * 2, py + n11 + down], [16 + col + from, 0, 2, 16 - n11], color, true);
+                }
+            }
+            1 | -1 => {
+                let blocks = |t: &Tile| tile_sets::BLOCKS_WATER_DRAWING_BEHIND_SELF.has(t.tile_type as u32);
+                let height = if blocks(here) || blocks(below) { 8 } else { 16 };
+                d.quad(t, x, y, alpha, [px, py + n11], [16 + col, 0, 16, height], color, n32 == 1);
+            }
+            0 if n33 == 0 => d.quad(t, x, y, alpha, [px, py + n11], [16 + col, 0, 16, 16], color, false),
+            _ => {}
+        }
+    }
+    (n11, color)
 }
 
 /// The running totals of one `DrawWaterfall` call (locals `num`, `num2` .. `num10`, 332-340).
@@ -418,6 +617,11 @@ impl AmbientScan {
     /// runs ([`WaterfallEnv::any_draw_call`]). Returns the `AddLight` calls (once each; vanilla repeats them per call,
     /// the same values).
     pub fn draw_waterfalls(&mut self, tiles: &dyn TileView, env: &WaterfallEnv) -> Vec<WaterfallLight> {
+        self.draw_waterfalls_with(tiles, env, None)
+    }
+
+    /// [`Self::draw_waterfalls`] with the draws: the rain columns lie under the falls (`Layer_Rain`, `Layer_Waterfall`).
+    pub fn draw_waterfalls_with(&mut self, tiles: &dyn TileView, env: &WaterfallEnv, mut draw: Option<&mut WaterfallDraw>) -> Vec<WaterfallLight> {
         self.drew_lava = false; // 1172
         let mut lights = Vec::new();
         if !env.any_draw_call() {
@@ -425,10 +629,20 @@ impl AmbientScan {
         }
         let mut tally = Tally::new();
         let list = self.waterfalls.clone();
-        for w in &list {
-            match w.r#type {
-                WF_RAIN | WF_SNOW | WF_LAVA_RAIN => self.rain_light(tiles, env, w, &mut lights),
-                _ => self.walk(tiles, env, w, &mut tally, &mut lights),
+        for w in list.iter().filter(|w| matches!(w.r#type, WF_RAIN | WF_SNOW | WF_LAVA_RAIN)) {
+            self.rain_light(tiles, env, w, &mut lights, draw.as_deref_mut());
+        }
+        // One pass per water that shows, the first with the light and the sound's tally (the others would give the same).
+        let shown = WATERFALL_ALPHA_INDICES.iter().zip(WATERFALL_STYLES).filter(|(i, _)| env.liquid_alpha[**i] > 0.0);
+        for (n, (i, style)) in shown.enumerate() {
+            let alpha = env.liquid_alpha[*i];
+            if n > 0 && draw.is_none() {
+                break;
+            }
+            let (mut other_tally, mut other_lights) = (Tally::new(), Vec::new());
+            for w in list.iter().filter(|w| !matches!(w.r#type, WF_RAIN | WF_SNOW | WF_LAVA_RAIN)) {
+                let (t, l) = if n == 0 { (&mut tally, &mut lights) } else { (&mut other_tally, &mut other_lights) };
+                self.walk(tiles, env, w, t, l, draw.as_deref_mut().map(|d| (d, style, alpha)));
             }
         }
         let s = &mut self.strengths;
@@ -442,7 +656,7 @@ impl AmbientScan {
     }
 
     /// Types 11, 22 and 26 in `DrawWaterfall` (360-525), the light of type 26 only (rain columns never reach the tally).
-    fn rain_light(&self, tiles: &dyn TileView, env: &WaterfallEnv, w: &WaterfallData, lights: &mut Vec<WaterfallLight>) {
+    fn rain_light(&self, tiles: &dyn TileView, env: &WaterfallEnv, w: &WaterfallData, lights: &mut Vec<WaterfallLight>, mut draw: Option<&mut WaterfallDraw>) {
         let (x, mut y) = (w.x, w.y);
         let mut steps = self.waterfall_dist / 4;
         if w.r#type == WF_SNOW {
@@ -461,7 +675,46 @@ impl AmbientScan {
             return;
         }
         let mut stopped = false;
-        for _ in 0..steps {
+        let even = x % 2 == 0;
+        // The front and the back sheet with their frames, and how strong each is (383-470).
+        let (front, back) = draw.as_ref().map_or(((0, 0), None), |d| {
+            let f = &d.frames;
+            let front = |v: i32| if even { (v + 3) % 8 } else { v };
+            let back = |v: i32| if even { (v + 2) % 8 } else { v };
+            match w.r#type {
+                WF_SNOW => ((22, front(f.snow_front)), None),
+                WF_LAVA_RAIN => ((26, front(f.lava_rain_front)), Some((27, back(f.lava_rain_back)))),
+                _ => ((11, front(f.rain_front)), Some((12, back(f.rain_back)))),
+            }
+        });
+        let mut pos = [if y % 2 != 0 { x * 16 } else { x * 16 + 1 }, y * 16];
+        let above = get(tiles, x, y - 1);
+        if above.active() && above.bottom_slope() {
+            pos[1] -= 16;
+        }
+        let mut height = 16;
+        for j in 0..steps {
+            if let Some(d) = draw.as_deref_mut() {
+                let mut color = d.env.light(x, y);
+                let (mut strong, mut weak) = (0.6f32, 0.3f32);
+                if w.r#type == WF_LAVA_RAIN {
+                    color = [255, 255, 255, 127];
+                    (strong, weak) = (0.9, 0.4);
+                }
+                if j > steps - 8 {
+                    let fade = (steps - j) as f32 / 8.0;
+                    strong *= fade;
+                    weak *= fade;
+                }
+                let at = pos.map(|v| v as f32);
+                let mut one = |(sheet, frame): (u16, i32), color: [u8; 4]| {
+                    d.cmds.push(DrawCmd { tex: Tex::Waterfall(sheet), src: [frame * 18, 0, 16, height], pos: at, color, flip_x: false, corners: None, size: None, paint: None });
+                };
+                if let Some(back) = back {
+                    one(back, color_mul(color, weak));
+                }
+                one(front, color_mul(color, strong));
+            }
             if w.r#type == WF_LAVA_RAIN {
                 if let Some(l) = add_light(26, x, y, env) {
                     lights.push(l);
@@ -483,14 +736,28 @@ impl AmbientScan {
                 if h >= 15 {
                     break;
                 }
+                height -= h;
+                if height <= 0 {
+                    break;
+                }
             }
+            pos[0] += if y % 2 == 0 { 1 } else { -1 };
+            pos[1] += 16;
         }
     }
 
-    /// The column walk of `DrawWaterfall` (565-884) for one non-rain waterfall, with the draw calls removed. `Style` is
-    /// 0: it only replaces type 0 and none of the styles changes the tally or the light.
-    fn walk(&self, tiles: &dyn TileView, env: &WaterfallEnv, w: &WaterfallData, tally: &mut Tally, lights: &mut Vec<WaterfallLight>) {
+    /// The column walk of `DrawWaterfall` (565-884) for one non-rain waterfall. `draw`: the draws, `Style` and `Alpha`; without it `Style`
+    /// is 0 (it only replaces type 0 and none of the styles changes the tally or the light).
+    fn walk(&self, tiles: &dyn TileView, env: &WaterfallEnv, w: &WaterfallData, tally: &mut Tally, lights: &mut Vec<WaterfallLight>, mut draw: Option<(&mut WaterfallDraw, i32, f32)>) {
         let mut t = w.r#type; // num12
+        // num21: the sheet's column.
+        let column = draw.as_ref().map_or(0, |(d, ..)| 32 * if matches!(t, WF_LAVA | WF_HONEY | WF_SHIMMER) { d.frames.slow } else { d.frames.regular });
+        if let (Some((_, style, _)), WF_WATER) = (&draw, t) {
+            t = *style;
+        }
+        let mut before_type = 0; // num20
+        let mut before_color = [255u8; 4]; // color4
+        let mut n11 = 0;
         let (mut x, mut y) = (w.x, w.y); // num13, num14
         let mut n15 = 0; // previous num32
         let mut n16 = 0; // previous num33
@@ -516,9 +783,16 @@ impl AmbientScan {
             let t5 = get(tiles, x, y + 1);
             let t6 = get(tiles, x + 1, y);
             let solid = |t: &Tile| solid_tile(t, false);
+            if solid(&t5) && !t3.half_brick() {
+                n11 = 8;
+            } else if n16 != 0 {
+                n11 = 0;
+            }
             let mut n30 = 0;
+            let n31 = n18;
             let n32;
             let n33;
+            let slope_below = t5.top_slope() && !t3.half_brick() && t5.tile_type != 19;
             if t5.top_slope() && !t3.half_brick() && t5.tile_type != 19 {
                 if t5.slope() == 1 {
                     n30 = 1;
@@ -577,7 +851,18 @@ impl AmbientScan {
                 _ => {}
             }
             tally.add(t, x, y, env);
-            // 676-686: a slope joint rewinds the direction and drops the slope (the draws around it are not ported).
+            if let Some((d, _, strength)) = &mut draw {
+                let light = d.env.light(x, y);
+                if k > 50 {
+                    d.sparkles.push((x, y, n17, light));
+                }
+                let alpha = d.alpha(*strength, limit, t, y, k, &t3);
+                let color = d.stylize(alpha, t, light);
+                let step = Step { t, before: before_type, x, y, n11, n15, n16, n17, n18, n19, n30, n31, n32, n33, slope_below };
+                (n11, before_color) = draw_step(d, &step, column, alpha, color, before_color, (&t3, &t5));
+                before_type = t;
+            }
+            // 676-686: a slope joint rewinds the direction and drops the slope.
             if n15 == 0 && n30 != 0 && n16 == 1 && n17 != n18 {
                 n30 = 0;
                 n17 = n18;

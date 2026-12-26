@@ -820,11 +820,12 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Option<bool> {
         return Some(true);
     }
     // 32697-32817, but 460 (draws projectile 461 inside): routed away. 600 (the portal colour) since 2026-12-11.
-    if matches!(t, 439 | 600 | 615 | 630 | 633 | 705 | 714) {
+    if matches!(t, 439 | 460 | 600 | 615 | 630 | 633 | 705 | 714) {
         let player = &p.owner;
         let mut dir = dir;
         let glow = match t {
             439 => Some(need!("Images/Glow_35")),
+            460 => Some(need!("Images/Glow_102")),
             600 => Some(need!("Images/Glow_173")),
             615 => Some(need!("Images/Glow_192")),
             630 => Some(need!("Images/Glow_200")),
@@ -843,7 +844,7 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Option<bool> {
                 } else if player.direction == -1 {
                     dir = (true, true);
                 }
-            } else if t == 439 {
+            } else if t == 439 || t == 600 {
                 if player.direction == 1 {
                     dir = (true, false);
                 } else if player.direction == -1 {
@@ -890,6 +891,12 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Option<bool> {
             let mut portal = crate::proj_draw::portal_colour(p.owner.index, p.ai[1] as i32);
             portal[3] = 70;
             put(out, glow.unwrap().0, src, vector62, portal, p.rotation, origin, [p.scale, p.scale], dir);
+        } else if t == 460 {
+            // Then its beam (461), which the caller draws after it.
+            if (p.rotation - PI / 2f32).abs() > PI / 2f32 {
+                dir.1 = true;
+            }
+            put(out, glow.unwrap().0, src, vector62, [255, 255, 255, 0], p.rotation - PI / 2f32, origin, [p.scale, p.scale], dir);
         } else if t == 714 {
             y16 = num279 * p.frame;
             let mut color76 = hsl_to_rgb(p.ai[0] / 90f32 % 1f32, 1f32, 0.5f32);

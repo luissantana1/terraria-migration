@@ -30,10 +30,6 @@ use crate::{Tile, World};
 const WATERFALL_LENGTH: [i32; 4] = [10, 3, 2, 10];
 /// `LiquidRenderer.DEFAULT_OPACITY`.
 const DEFAULT_OPACITY: [f32; 4] = [0.6, 0.95, 0.95, 0.75];
-/// `LiquidRenderer._animationFrame` before the first `Update`.
-const ANIMATION_FRAME: i32 = 0;
-/// `LiquidRenderer._waterfallAnimationFrame` before the first `Update`.
-const WATERFALL_ANIMATION_FRAME: i32 = 0;
 /// `Main.player[Main.myPlayer].lavaOpacity` without a lava-vision accessory.
 const LAVA_OPACITY: f32 = 1.0;
 /// `Main.tileBatch.Draw` corner order: top left, top right, bottom left, bottom right.
@@ -130,11 +126,6 @@ fn solid_tile(world: &World, i: i32, j: i32) -> bool {
         && !t.half_brick()
         && t.slope() == 0
         && !t.in_active()
-}
-
-/// `Main.instance.waterfallManager.CheckForWaterfall`: the waterfall list is not built here, so never a waterfall.
-fn check_for_waterfall(_x: i32, _y: i32) -> bool {
-    false
 }
 
 /// `Main.IsLiquidStyleWater`.
@@ -285,7 +276,7 @@ fn shimmer_frame(top: bool, mut x: f32, mut y: f32, time: f64) -> i32 {
 }
 
 /// `LiquidRenderer.SetShimmerVertexColors`: the light is replaced by white × opacity × the shimmer tint per corner.
-fn shimmer_vertex_colors(opacity: f32, x: i32, y: i32, time: f64) -> Corners {
+pub(crate) fn shimmer_vertex_colors(opacity: f32, x: i32, y: i32, time: f64) -> Corners {
     let base = color_mul([255; 4], opacity);
     let corner = |cx: i32, cy: i32| {
         let tint = shimmer_base_color(cx as f32, cy as f32, time);
@@ -296,7 +287,7 @@ fn shimmer_vertex_colors(opacity: f32, x: i32, y: i32, time: f64) -> Corners {
 }
 
 /// `LiquidRenderer.SetShimmerVertexColors_Sparkle`.
-fn shimmer_sparkle_colors(opacity: f32, x: i32, y: i32, top: bool, time: f64) -> Corners {
+pub(crate) fn shimmer_sparkle_colors(opacity: f32, x: i32, y: i32, top: bool, time: f64) -> Corners {
     let corner = |cx: i32, cy: i32| color_mul(shimmer_glitter_color_at(top, cx as f32, cy as f32, time), opacity);
     [corner(x, y), corner(x + 1, y), corner(x, y + 1), corner(x + 1, y + 1)]
 }
@@ -653,9 +644,9 @@ fn draw_normal_liquids(
             if e.is_surface_liquid {
                 src[1] = 1280;
             } else if src[0] == 16 {
-                src[1] += WATERFALL_ANIMATION_FRAME * 80;
+                src[1] += env.anim.waterfall_frame() * 80;
             } else {
-                src[1] += ANIMATION_FRAME * 80;
+                src[1] += env.anim.liquid_frame() * 80;
             }
             let mut num = e.opacity
                 * if background {
@@ -712,7 +703,7 @@ fn draw_shimmer(
         if e.is_surface_liquid {
             src[1] = 1280;
         } else {
-            src[1] += ANIMATION_FRAME * 80;
+            src[1] += env.anim.liquid_frame() * 80;
         }
         let val = (e.opacity * if background { 1.0 } else { 0.75 }).min(1.0);
         let x = s.x + dx - 2;
@@ -817,7 +808,7 @@ fn liquid_behind_tile(
     if !t.active()
         || t.in_active()
         || main::TILE_SOLID_TOP.has(ty)
-        || (t.half_brick() && (num3 > 160 || num > 160) && check_for_waterfall(x, y))
+        || (t.half_brick() && (num3 > 160 || num > 160) && env.anim.waterfalls.contains(&(x, y)))
         || (tile_sets::BLOCKS_WATER_DRAWING_BEHIND_SELF.has(ty) && t.slope() == 0)
     {
         return;

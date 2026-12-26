@@ -1,4 +1,4 @@
-# 80 - Visual parity (planned 2026-12-26; nothing built yet)
+# 80 - Visual parity (planned 2026-12-26; V-1, V-2 and V-3 built and checked the same day; V-4 waits for the user's go)
 
 **Goal:** the port shows what the original shows, for the same world, moment and actions, except where the user decided otherwise (`VALIDATION_RULES.md`).
 
@@ -29,6 +29,19 @@ Lines are a rough guess of new Rust, taken from the size of the original's code.
 
 Sum: about 14,000 lines. V-1 to V-3 come first because they are what a player notices at once. V-6 and V-7 stand alone; V-5 needs V-1's item draw.
 
+## Status
+
+**V-1, V-2, V-3: built and checked 2026-12-26** (in one go). Pairs: `parity1` (items, Moon Lord), `parity2` (Solar Pillar's sky, Inferno ring, Rainbow Crystal, Last Prism,
+Wall of Flesh), `parity3` (rain and snow falls, cages, furnace, campfire), and the arena scene to tick 2130 because the drawing order changed. Unit tests of `trs_world`, `trs_present`,
+`trs_client`, `trs_game` pass. New files: `trs_client/src/{items,looks,moon_lord,player_effects,tile_anim,wof}.rs`, `trs_present/src/{item_world,npc_draw_moon,proj_draw_late}.rs`, `trs_game/src/looks.rs`.
+
+**The looks message (kind 0x98, `trs_game/src/looks.rs`):** the Wall of Flesh's index and top and bottom; the invasion's type; slime rain, lantern night, sandstorm and its strength;
+per item: shimmered, on a conveyor, shimmer time, age; per projectile with a layer or a key: both; the NPCs behind tiles; per player: tongued, Inferno, the two sides of Paladin's Shield, seated
+or asleep, the two places of the return gate. Nothing in play reads it.
+
+**Built from the code, not seen in a picture pair:** water, lava and honey falls (the world is dry; the falls of the clouds were seen), the Moon Lord's death, the tongue, the other three pillars and the event skies (Martians,
+party, lanterns, slime rain, blizzard, sandstorm, aurora), the Stardust Dragon, Paladin's Shield, the return gate, most of the 29 projectile types. V-11 shows them.
+
 ## Rules for each step
 
 1. **One read, one change, one build, one check** (user, 2026-12-25). Small differences found on the way are collected below and fixed in V-11.
@@ -47,4 +60,9 @@ Sum: about 14,000 lines. V-1 to V-3 come first because they are what a player no
 
 ## Differences found on the way
 
-(none yet)
+- Titanium Storm's shards (908) are drawn without their shader; the First Fractal's copies of the player (layer 6) are not drawn.
+- The skies and filters of the monolith items a player carries stay off; the placed monoliths switch their sky but not their filter.
+- The Solar Pillar's health bar does not show (`parity2`; the original shows it): the bar is ported, what it is fed is to be checked.
+- The wire tools' projectiles always show red until the wire menu is connected (V-9).
+- The skies' colour reaches the tiles one tick late.
+- Frame time before and after (rule 4) was not compared.

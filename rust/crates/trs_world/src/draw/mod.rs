@@ -70,6 +70,8 @@ pub enum Tex {
     Actuator,
     /// `Images/Flame_{n}` (`TextureAssets.Flames[n]`).
     Flame(u16),
+    /// `Images/Waterfall_{n}` (`WaterfallManager.waterfallTexture[n]`).
+    Waterfall(u16),
     /// `Images/{name}`: a single overlay sheet (the bug jars, the timers, ...).
     Image(&'static str),
 }
@@ -92,6 +94,7 @@ impl Tex {
             Tex::WireNew => "Images/WiresNew".to_string(),
             Tex::Actuator => "Images/Actuator".to_string(),
             Tex::Flame(n) => format!("Images/Flame_{n}"),
+            Tex::Waterfall(n) => format!("Images/Waterfall_{n}"),
             Tex::Image(name) => format!("Images/{name}"),
         }
     }

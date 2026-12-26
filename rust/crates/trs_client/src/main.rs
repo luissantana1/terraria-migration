@@ -414,6 +414,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Audio (plan 70, 8h9): off unless `TRS_AUDIO=1` (and a build with `--features audio`).
     let mut audio = trs_client::audio::AudioHarness::from_env();
     // Plan 72, 10a.10: the scene metrics and ambience scan state (client-kept).
+    let mut tile_anim = trs_client::tile_anim::TileAnim::default();
+    // Plan 80, V-1 to V-3: the items that lie around, the wall of flesh, the Moon Lord's end, and what stands around the players.
+    let mut items = trs_client::items::Items::default();
+    let mut fall_rand = trs_world::rng::UnifiedRandom::new(922);
+    let mut wof = trs_client::wof::Wof::default();
+    let mut drama = trs_client::moon_lord::Drama::default();
+    let mut ring_rand = trs_world::rng::UnifiedRandom::new(229);
+    let mut player_fx = trs_client::player_effects::PlayerEffects::default();
     let mut scene_driver = trs_client::audio_scene::SceneDriver::new();
     // `Main.lightning` and its speed, decay and thunder delay (Main.NewLightning, UpdateWeather); the client's own random.
     let mut lightning_state = trs_client::lightning::Lightning::new();
@@ -907,7 +915,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         v.set_wind(snap.world.wind_speed);
                         for _ in s.events() {
                             v.advance_tree_wind();
+                            tile_anim.tick(snap.world.wind_speed);
                         }
+                        tile_anim.show(&mut v.env);
                     }
                 }
             }
@@ -951,7 +961,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     scene_world: sw,
                     local_center,
                     perspective,
-                    camera: v.camera,
+                    camera: v.top_left(view_size(&platform, &renderer)),
+                    falls: v.falls.strengths,
                     screen: {
                         let (sw_px, sh_px) = view_size(&platform, &renderer);
                         [sw_px as i32, sh_px as i32]
@@ -1056,6 +1067,32 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 t.honey_block_count = m.honey_block_count;
                 bg_scene = Some(sc);
             }
+            if let (Some(b), Some(snap), Some(l)) = (bg.as_mut(), sim.as_ref().and_then(|s| s.snapshot()), sim.as_ref().and_then(|s| s.looks())) {
+                // `SceneMetrics.ClosestNPCPosition`, from the player's middle.
+                let near = |t: i32| {
+                    let c = m.center;
+                    let at = snap.entities.iter().filter(|e| e.kind == terraria_rs::sim::snapshot::SNAP_NPC && e.type_ == t).map(|e| [e.x + e.width as f32 / 2.0, e.y + e.height as f32 / 2.0]);
+                    at.map(|p| (p, (p[0] - c.x).hypot(p[1] - c.y))).min_by(|a, b| a.1.total_cmp(&b.1))
+                };
+                let count = |t: [usize; 3]| t.iter().map(|t| m.tile_count(*t) as f64).sum();
+                b.set_events(trs_client::background::SkyEvents {
+                    pillars: [493, 507, 422, 517].map(|t| near(t).filter(|n| n.1 <= 4000.0).map(|n| [n.0[0], n.0[1] - 10.0])),
+                    monolith: m.active_monolith_type,
+                    moon_lord: near(398).map(|n| n.1),
+                    rain: m.zone_rain,
+                    snow: m.zone_snow,
+                    party: snap.world.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_PARTY_IS_UP != 0,
+                    festive: m.town_npc_count > 0 || m.party_monolith_count > 0,
+                    martians: l.invasion_type == 4,
+                    slime_rain: l.slime_rain,
+                    lanterns: l.lanterns,
+                    sandstorm: l.sandstorm,
+                    severity: l.severity,
+                    sand: m.desert_sand_tile_count,
+                    sand_weights: [count([53, 396, 397]), count([112, 400, 398]), count([234, 401, 399]), count([116, 403, 402])],
+                });
+                v.tile_tint = b.tile_tint();
+            }
             if let Some(fx) = effects.as_mut() {
                 fx.drip_zones = [m.zone_corrupt, m.zone_crimson, m.zone_hallow];
             }
@@ -1064,7 +1101,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     zone_rain: m.zone_rain,
                     zone_snow: m.zone_snow,
                     zone_desert: m.zone_desert,
-                    sandstorm_visible: false,
+                    sandstorm_visible: sim.as_ref().and_then(|s| s.looks()).is_some_and(|l| l.sandstorm),
+                    sandstorm_severity: sim.as_ref().and_then(|s| s.looks()).map_or(0.0, |l| l.severity),
                     zone_shimmer: m.zone_shimmer,
                     graveyard_tiles: m.graveyard_tile_count,
                 };
@@ -1215,6 +1253,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // Plan 69, L4 part 3: the closest NPCs of the towers and the Moon Lord, from the held snapshot's rows.
                 let c = n.closest_npc_centres(&[493, 507, 422, 517, 398], v.camera);
                 f.set_npc_centres([c[0], c[1], c[2], c[3], c[4]]);
+                f.moon_target = n.moon_target();
             }
             if let Some(f) = &mut filters {
                 f.advance(v, (dw, dh), elapsed);
@@ -1232,6 +1271,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 match &mut effects {
                     Some(fx) => fx.spawn_npc_effects(v, (dw, dh), &pending),
                     None => n.note_unwired(npcs::unwired_without_effects(&pending)),
+                }
+                if let (Some(at), Some(fx)) = (n.take_core_opened(), &mut effects) {
+                    fx.core_opens(v, (dw, dh), at);
                 }
             }
             if let (Some(el), Some(snap), Some(engine)) = (&mut entity_lights, snap_now, v.lighting.as_mut()) {
@@ -1311,15 +1353,78 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 c
             }));
             stages.lap("background draw");
+            // What vanilla draws among the walls and tiles (`DoDraw_WallsTilesNPCs`): each part goes to its place in the view's list.
+            let looks = sim.as_ref().and_then(|s| s.looks());
+            let steps = if linked { frame_ticks.min(8) } else { 1 };
+            v.before_walls.clear();
+            v.behind_tiles.clear();
+            let mut slot_misc: [Vec<trs_client::projectiles::MiscOwned>; 3] = Default::default();
+            if let Some(n) = &mut npcs {
+                let mut part = Vec::new();
+                n.draw(v, (dw, dh), entity_alpha, looks, npcs::Part::BeforeWalls, &mut part);
+                slot_misc[0] = n.take_misc();
+                v.before_walls = part;
+                let mut part = Vec::new();
+                if let (Some(snap), Some(l)) = (snap_now, looks) {
+                    wof.draw(snap, l, n, v, (dw, dh), entity_alpha, &mut content, &renderer, &|id| renderer.texture_size(id), &mut part);
+                }
+                part.append(&mut v.behind);
+                if let Some(snap) = snap_now {
+                    let centre = follow.map_or(v.camera, |r| [r.x + 10.0, r.y + 21.0]);
+                    for _ in 0..steps {
+                        for ring in drama.tick(snap, v, centre) {
+                            if let Some(fx) = &mut effects {
+                                fx.spawn_flying(v, (dw, dh), &trs_client::moon_lord::ring_dust(&ring, &mut ring_rand));
+                            }
+                        }
+                    }
+                }
+                drama.draw(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut part);
+                n.draw(v, (dw, dh), entity_alpha, looks, npcs::Part::BehindSoftTiles, &mut part);
+                slot_misc[1] = n.take_misc();
+                v.behind = part;
+            }
+            {
+                let mut part = Vec::new();
+                if let Some(p) = &mut projs {
+                    if let Some(n) = &npcs {
+                        p.feed_npcs(n.rows(), entity_alpha);
+                    }
+                    p.draw(v, (dw, dh), entity_alpha, looks, trs_client::projectiles::Part::BehindTiles, &mut part);
+                    slot_misc[2] = p.take_misc();
+                }
+                if let Some(n) = &mut npcs {
+                    n.draw(v, (dw, dh), entity_alpha, looks, npcs::Part::BehindTiles, &mut part);
+                    slot_misc[2].extend(n.take_misc());
+                }
+                v.behind_tiles = part;
+            }
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
+            for (mut all, at) in slot_misc.into_iter().zip(v.parts_at) {
+                all.iter_mut().for_each(|m| m.shift(at));
+                npc_misc.append(&mut all);
+            }
+            if let (Some(pl), Some(snap)) = (&mut players, snap_now) {
+                pl.prepare_dyes(&mut content, &mut renderer);
+                pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
+                let (cam, _, _) = Effects::screen(v, (dw, dh));
+                let mut sink = effects.as_mut().and_then(|fx| fx.body_dust(v, (dw, dh)));
+                let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
+                let seated = |i: i32| looks.and_then(|l| l.players.get(&i)).is_some_and(|p| p.locked_to_tile);
+                pl.draw_body_of(&seated, true, snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
+            }
+            if let Some(p) = &mut projs {
+                p.draw(v, (dw, dh), entity_alpha, looks, trs_client::projectiles::Part::BehindNpcs, &mut sprites);
+                proj_misc.extend(p.take_misc());
+            }
             stages.lap("tiles draw"); stages.world();
             if let Some(n) = &mut npcs {
-                n.draw(v, (dw, dh), entity_alpha, &mut sprites);
+                n.draw(v, (dw, dh), entity_alpha, looks, npcs::Part::Usual, &mut sprites);
                 // Plan 69, L4: the Eternia crystal's win flash and end, into the screen filters (before their draws below).
                 let events = n.take_crystal_events();
                 // Plan 69, L4 part 4: the pillars' force fields (misc quads) and their filter inputs, in the same draw.
                 let pillars = n.take_pillar_events();
-                npc_misc = n.take_misc();
+                npc_misc.extend(n.take_misc());
                 if let Some(f) = &mut filters {
                     f.crystal(&events);
                     f.pillars(&pillars);
@@ -1342,8 +1447,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             stages.lap("map heads");
             if let Some(p) = &mut projs {
-                p.draw(v, (dw, dh), entity_alpha, &mut sprites);
-                proj_misc = p.take_misc();
+                for part in [trs_client::projectiles::Part::Behind, trs_client::projectiles::Part::Usual] {
+                    p.draw(v, (dw, dh), entity_alpha, looks, part, &mut sprites);
+                    proj_misc.extend(p.take_misc());
+                }
                 // 7d5a: the draws' `Lighting.AddLight` (332, 488) reach the engine before the next light frame.
                 let lights = p.take_lights();
                 if let Some(engine) = v.lighting.as_mut() {
@@ -1354,19 +1461,48 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the projectiles (Main.DoDraw: DrawNPCs, DrawProjectiles, DrawPlayers_AfterProjectiles; 10a.visual round 2: the players were drawn before the projectiles, so a held shortsword covered the front arm).
             stages.lap("projectiles draw");
+            if let (Some(snap), Some(l)) = (snap_now, looks) {
+                player_fx.prepare(l, &mut content, &renderer, &|id| renderer.texture_size(id));
+                let (dust, lights) = player_fx.gates(snap, l, v, (dw, dh), steps, &mut sprites);
+                if let Some(fx) = &mut effects {
+                    fx.spawn_flying(v, (dw, dh), &dust);
+                }
+                if let Some(engine) = v.lighting.as_mut() {
+                    for at in lights {
+                        engine.add_light((at[0] / 16.0) as i32, (at[1] / 16.0) as i32, [0.4, 0.2, 0.9]);
+                    }
+                }
+            }
             if let (Some(pl), Some(snap)) = (&mut players, snap_now) {
-                pl.prepare_dyes(&mut content, &mut renderer);
-                pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
                 let (cam, _, _) = Effects::screen(v, (dw, dh));
                 let mut sink = effects.as_mut().and_then(|fx| fx.body_dust(v, (dw, dh)));
                 let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
-                pl.draw_body(snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
+                let seated = |i: i32| looks.and_then(|l| l.players.get(&i)).is_some_and(|p| p.locked_to_tile);
+                pl.draw_body_of(&seated, false, snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
             }
             // The front liquid (and the wires after it) after the players, NPCs, projectiles, gore and dust: Main.DoDraw draws
             // DrawRain, DrawGore, DrawDust, then DrawWaters (63661-63668), so dust under the surface is covered as in vanilla.
             stages.lap("players draw");
             let front_liquid = v.take_front_liquid();
             let mut front_liquid = Some(front_liquid);
+            if let Some(p) = &mut projs {
+                p.draw(v, (dw, dh), entity_alpha, looks, trs_client::projectiles::Part::OverPlayers, &mut sprites);
+                proj_misc.extend(p.take_misc());
+            }
+            if let Some(n) = &mut npcs {
+                n.draw(v, (dw, dh), entity_alpha, looks, npcs::Part::OverPlayers, &mut sprites);
+                npc_misc.extend(n.take_misc());
+            }
+            if let Some(snap) = snap_now {
+                items.tick(steps);
+                items.prepare(snap, &mut content, &renderer, &|id| renderer.texture_size(id));
+                let visual = sim.as_ref().and_then(|s| s.visual()).unwrap_or(&trs_client::host_link::HostVisual::START);
+                let mut glints = items.draw(snap, looks, visual, v, (dw, dh), entity_alpha, steps, &mut sprites);
+                glints.extend(trs_client::items::fall_sparkles(v, &mut fall_rand));
+                if let Some(fx) = &mut effects {
+                    fx.spawn_still(v, (dw, dh), &glints);
+                }
+            }
             // The rain (plan 69, 7f6, TRS_BG=1): vanilla's DrawRain comes after the items and before the gore and dust.
             if let Some(b) = &mut bg {
                 b.draw_weather(v.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
@@ -1394,6 +1530,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 fx.bubbles(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &pose, &mut sprites);
             }
             sprites.extend(front_liquid.take().unwrap_or_default());
+            if let Some(p) = &mut projs {
+                p.draw(v, (dw, dh), entity_alpha, looks, trs_client::projectiles::Part::OverWires, &mut sprites);
+                proj_misc.extend(p.take_misc());
+            }
+            if let (Some(snap), Some(l)) = (snap_now, looks) {
+                player_fx.over(snap, l, v, (dw, dh), entity_alpha, &mut sprites);
+            }
+            drama.draw_white((dw, dh), &mut sprites);
             // `Main.DoDraw` (Main.cs 63787-63799): the black fade over the whole screen after the world (vanilla draws it after the
             // popups and before the interface layers; here it is the last world draw, so the HUD stays on top as in vanilla, while the
             // popups and combat text, drawn later in the UI pass, are not covered). Alpha: the counter clamped to 255; the counter drops
@@ -1418,7 +1562,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     .map(views_of)
                     .unwrap_or_default()
                     .into_iter()
-                    .filter(|e| !(npc_now && e.kind == Kind::Npc) && !(proj_now && e.kind == Kind::Projectile))
+                    .filter(|e| e.kind != Kind::Item && !(npc_now && e.kind == Kind::Npc) && !(proj_now && e.kind == Kind::Projectile))
                     .collect();
                 trs_client::entities::stand_ins(&rows, entity_alpha, &mut sprites);
             } else {

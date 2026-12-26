@@ -306,6 +306,8 @@ pub struct ProjEnv<'a> {
     /// The local player's `miscCounter` (`LocalPlayer.miscCounter`, read by 1101/1102's glow colour, 35621, and 1025's sway):
     /// the snapshot's `PlayerSnap::misc_counter` of the local slot (the user's decision 2026-12-11), or the sweep's `localMisc`.
     pub local_misc_counter: i32,
+    /// What the draws of plan 80, V-3 read of the rest of the world.
+    pub late: crate::proj_draw_late::LateEnv<'a>,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -329,6 +331,7 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     no_lightning_seed: false,
     draw_local_ai: None,
     local_misc_counter: 0,
+    late: crate::proj_draw_late::LateEnv { npc: None, projectile: None, solid: None, world_size: [0; 2], tool_mode: None },
 };
 
 /// `PortalHelper.GetPortalColor(player, portal)` (PortalHelper.cs 380-394) for a client, the branch of `Main.netMode` other
@@ -1216,7 +1219,7 @@ pub fn draw(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &Sheets,
 /// [`draw`] with what the per-type cases read ([`ProjEnv`]).
 pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &Sheets, env: &ProjEnv, out: &mut Vec<Sprite>) -> Route {
     let r = route(p);
-    if r != Route::Generic {
+    if r != Route::Generic && !crate::proj_draw_late::covers(p.proj_type) {
         return r;
     }
     // 28421-29746: the early special branches (7d5a), before the generic preamble.
@@ -1243,6 +1246,9 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
     if t == 14 {
         projectile_color = WHITE;
     }
+    if t == 350 || t == 351 {
+        projectile_color = crate::proj_draw_late::frost_light(p, env, projectile_color);
+    }
     let (num151, num152, num153) = offsets(p, tex_w);
     let flip = flip_of(p);
     if p.ai_style == 1 && ai1_feature(p, 2) {
@@ -1258,6 +1264,11 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
     // 30699-31747: the afterimage and glow group and 672 (7d4); the final branch is their `else`.
     if let Some(r) = crate::proj_draw_afterimage::draw(p, &ctx, out) {
         return r;
+    }
+    match crate::proj_draw_late::draw(p, &ctx, out) {
+        crate::proj_draw_cases_a::CaseResult::Drawn => return Route::Generic,
+        crate::proj_draw_cases_a::CaseResult::Waiting => return Route::Waiting,
+        crate::proj_draw_cases_a::CaseResult::NotHere => {}
     }
     // 31748-33039: the final branch's cases, part 1 (7d3a).
     match crate::proj_draw_cases_a::draw(p, &ctx, out) {

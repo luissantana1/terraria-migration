@@ -93,6 +93,10 @@ pub struct DrawAnim {
     pub cage_frames: HashMap<(Cage, i32, i32), i32>,
     /// `Main.weatherVaneBobframe` (0-7); vanilla starts at 0.
     pub weather_vane_bobframe: i32,
+    /// `LiquidRenderer._frameState` and `_waterfallFrameState` (0-16).
+    pub liquid_state: [f32; 2],
+    /// `WaterfallManager.CheckForWaterfall`: where the falls of the last search begin.
+    pub waterfalls: std::collections::HashSet<(i32, i32)>,
     /// `Main.mouseTextColor` (pulses 190-255 in `DoUpdate_AnimateCursorColors`); default 255, the top of the pulse.
     pub mouse_text_color: u8,
     /// `Main.martianLight` (0-1, `DoUpdate_AnimateTileGlows`); vanilla starts at 1. `_martianGlow` is derived from it
@@ -138,6 +142,8 @@ impl Default for DrawAnim {
         Self {
             cage_frames: HashMap::new(),
             weather_vane_bobframe: 0,
+            liquid_state: [0.0; 2],
+            waterfalls: Default::default(),
             mouse_text_color: 255,
             martian_light: 1.0,
             demon_torch: 1.0,
@@ -161,6 +167,27 @@ impl Default for DrawAnim {
 }
 
 impl DrawAnim {
+    /// `LiquidRenderer.Update` (LiquidRenderer.cs 841) for one tick.
+    pub fn advance_liquids(&mut self, wind: f32) {
+        let mut speed = wind * 25.0;
+        speed += if speed < 0.0 { -6.0 } else { 6.0 };
+        let [flow, fall] = &mut self.liquid_state;
+        *flow += speed / 60.0;
+        if *flow < 0.0 {
+            *flow += 16.0;
+        }
+        *flow %= 16.0;
+        *fall = (*fall + 0.5 / 60.0) % 16.0;
+    }
+
+    pub fn liquid_frame(&self) -> i32 {
+        self.liquid_state[0] as i32
+    }
+
+    pub fn waterfall_frame(&self) -> i32 {
+        self.liquid_state[1] as i32
+    }
+
     pub fn cage_frame(&self, cage: Cage, row: i32, i: i32) -> i32 {
         self.cage_frames.get(&(cage, row, i)).copied().unwrap_or(0)
     }

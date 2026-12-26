@@ -14,7 +14,7 @@
 use trs_audio::ambience::AmbienceEnv;
 use trs_audio::music_scene::MusicScene;
 use trs_audio::update_audio::MusicEnv;
-use trs_world::ambient_scan::{AmbientScan, WaterfallEnv};
+use trs_world::ambient_scan::AmbientStrengths;
 use trs_world::scene_metrics::{MainUpdateInputs, PerspectivePlayer, PlayerMusicBox, Rect, ScanNpc, SceneMetricsHost, SceneWorld, Vec2f};
 use trs_world::World;
 
@@ -61,6 +61,8 @@ pub struct SceneFrame<'a> {
     pub camera: [f32; 2],
     pub screen: [i32; 2],
     pub zoom: f32,
+    /// `WorldView::falls`.
+    pub falls: AmbientStrengths,
 }
 
 /// What the harness plays from for the frame.
@@ -74,7 +76,6 @@ pub struct SceneOut {
 /// The client-kept scan state (none of it is saved or sent): the scan's metrics and the waterfall manager.
 pub struct SceneDriver {
     metrics: SceneMetricsHost,
-    ambient: AmbientScan,
 }
 
 impl Default for SceneDriver {
@@ -85,7 +86,7 @@ impl Default for SceneDriver {
 
 impl SceneDriver {
     pub fn new() -> SceneDriver {
-        SceneDriver { metrics: SceneMetricsHost::default(), ambient: AmbientScan::default() }
+        SceneDriver { metrics: SceneMetricsHost::default() }
     }
 
     /// `Main.SceneMetrics` after the last [`Self::update`] (the zones and tile counts the visual layers read).
@@ -113,11 +114,8 @@ impl SceneDriver {
         let mut env = MusicEnv::default();
         apply_scene_metrics(&mut scene, &mut env, self.metrics.current(), f.world);
 
-        // The waterfall part of `Main.Ambience`: the find pass and the draw pass set the strengths and positions.
-        let wenv = WaterfallEnv::new(Vec2f::new(f.camera[0], f.camera[1]), f.screen[0], f.screen[1]);
-        self.ambient.find_waterfalls(f.world, &wenv, false);
-        let _lights = self.ambient.draw_waterfalls(f.world, &wenv);
-        let s = self.ambient.strengths;
+        // The waterfall part of `Main.Ambience`: how strong the falls of the last drawn frame sound.
+        let s = f.falls;
         let ambience = AmbienceEnv {
             waterfall_x: s.waterfall_x,
             waterfall_y: s.waterfall_y,
@@ -175,7 +173,7 @@ mod tests {
         let world = trs_world::World::new(200, 200);
         let mut d = SceneDriver::new();
         let sw = SceneWorld::new(50.0, 100.0);
-        let out = d.update(&SceneFrame { world: &world, scene_world: sw, local_center: [1600.0, 800.0], perspective: PerspectivePlayer::default(), camera: [1400.0, 700.0], screen: [800, 600], zoom: 1.0 });
+        let out = d.update(&SceneFrame { world: &world, scene_world: sw, local_center: [1600.0, 800.0], perspective: PerspectivePlayer::default(), camera: [1400.0, 700.0], screen: [800, 600], zoom: 1.0, falls: Default::default() });
         assert_eq!(out.ambience.waterfall_strength, 0.0);
         assert_eq!(out.ambience.lava_strength, 0.0);
         assert_eq!(out.ambience.lavafall_strength, 0.0);

@@ -1,0 +1,33 @@
+# Visual parity, plan 80, V-1 to V-3: the Solar Pillar's sky, the ring of the Inferno Potion, the Rainbow Crystal, the Stardust Dragon and the
+# Last Prism, then the Wall of Flesh (run with an absolute SCRIPT_OVERRIDE through tools/capture-port.sh arena and capture-vanilla.sh arena).
+0 arena
+30 key a down
+31 key a up
+90 tele 34878 3078
+92 stats 400 400 400 400
+95 buffs 116:9000
+100 give 0 3571 1
+100 give 1 3531 1
+100 give 2 3541 1
+105 npc 517 700 -100 0
+110 key 1 down
+112 key 1 up
+115 aim 250 -150
+120 mouse left down
+124 mouse left up
+160 key 2 down
+162 key 2 up
+165 mouse left down
+169 mouse left up
+200 key 3 down
+202 key 3 up
+205 aim -300 -60
+210 mouse left down
+240 grab p2_a
+330 grab p2_b
+335 mouse left up
+340 clear
+345 tele 34878 17300
+350 npc 113 -500 0 0
+420 grab p2_c
+440 end
