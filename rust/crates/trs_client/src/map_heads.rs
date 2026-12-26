@@ -119,6 +119,8 @@ pub struct MapHeadRenderer {
     towns: HashMap<i32, Option<Placed>>,
     bosses: HashMap<i32, Option<Placed>>,
     want_players: RefCell<Vec<(usize, [u8; 4])>>,
+    /// `Player.beard` by player.
+    pub beards: HashMap<i32, i32>,
     want_towns: RefCell<BTreeSet<i32>>,
     want_bosses: RefCell<BTreeSet<i32>>,
     /// The UI set's texture of each target's renderer texture (plan 72, 10a.11 follow-up 0: the layers' sprites carry the UI set's ids,
@@ -145,6 +147,7 @@ impl MapHeadRenderer {
             towns: HashMap::new(),
             bosses: HashMap::new(),
             want_players: RefCell::new(Vec::new()),
+            beards: HashMap::new(),
             want_towns: RefCell::new(BTreeSet::new()),
             want_bosses: RefCell::new(BTreeSet::new()),
             ui_tex: HashMap::new(),
@@ -271,6 +274,7 @@ impl MapHeadRenderer {
             dust: None,
             light: None,
             lit_colours: false,
+            extra: trs_present::player_body::BodyExtra { beard: self.beards.get(&{ p.index }).copied().unwrap_or(0), ..Default::default() },
         };
         let half = (HEAD_TARGET / 2) as f32;
         let quads = match head_quads(e, &p, &mut env, half, half, hair_unlit) {

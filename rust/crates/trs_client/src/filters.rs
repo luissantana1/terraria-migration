@@ -55,6 +55,8 @@ pub struct FilterLayer {
     pub facts: SceneFacts,
     /// The water distortion pass's two stand-ins (visual follow-up, item 10): the "no distortion" image and an empty water target.
     water_standins: Option<(MiscImageId, MiscImageId)>,
+    /// The waves and the water of this frame ([`crate::water::Waves::frame`]); `None` without water in view.
+    pub water: Option<crate::water::Images>,
 }
 
 /// `WaterShaderData._noDistortionTexture`: one pixel `new Color(0.5f, 0.5f, 0f, 1f)` (FNA's float constructor truncates: 127).
@@ -73,7 +75,7 @@ impl FilterLayer {
             return None;
         }
         eprintln!("[client] screen filters on (TRS_FILTERS=1): the registry's 27 filters and 2 overlays, quiet scene metrics");
-        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water_standins: None })
+        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water_standins: None, water: None })
     }
 
     /// Loads the images the visible filters use (`Images/Misc/noise` and the others), once each.
@@ -220,10 +222,18 @@ impl FilterLayer {
             let mut images = [None, None, None];
             let mut sampler = MiscSampler::LinearWrap;
             // `WaterShaderData.Apply`: image 1 is the distortion target (`_noDistortionTexture` without ripples), image 2 `Main.waterTarget`.
-            // The port has neither target yet: an unbound sampler read as white (everything water, a full distortion), which lifted the
-            // whole frame toward blue. The neutral pair makes the pass the identity where there is no liquid.
+            // Without water in view a neutral pair makes the pass the identity.
+            let mut at = (match s.kind {
+                trs_present::filter_state::ShaderKind::MoonLord { aim_at_player: true } => v.camera,
+                trs_present::filter_state::ShaderKind::MoonLord { .. } => self.moon_target.unwrap_or_default(),
+                _ => s.target,
+            }, s.image_offset);
             if s.pass == "FilterWaterDistortion" {
-                if let Some((nodist, nowater)) = self.water_standins {
+                if let Some(w) = &self.water {
+                    (images[1], images[2]) = (Some(w.waves.0), Some(w.water.0));
+                    (image_size[2], image_size[3]) = (w.waves.1, w.water.1);
+                    at = ([tl[0] - w.water.2[0], tl[1] - w.water.2[1]], [tl[0] - w.waves.2[0], tl[1] - w.waves.2[1]]);
+                } else if let Some((nodist, nowater)) = self.water_standins {
                     images[1] = Some(nodist);
                     images[2] = Some(nowater);
                 }
@@ -244,15 +254,11 @@ impl FilterLayer {
                 intensity: s.intensity,
                 progress: s.progress,
                 zoom: [zoom, zoom],
-                screen_resolution: [px.0 as f32, px.1 as f32],
+                screen_resolution: [w, h],
                 screen_position: tl,
-                target_position: match s.kind {
-                    trs_present::filter_state::ShaderKind::MoonLord { aim_at_player: true } => v.camera,
-                    trs_present::filter_state::ShaderKind::MoonLord { .. } => self.moon_target.unwrap_or_default(),
-                    _ => s.target,
-                },
+                target_position: at.0,
                 scene_offset: [0.0, 0.0],
-                image_offset: s.image_offset,
+                image_offset: at.1,
                 image_size,
                 direction: s.direction,
                 scene_size: [px.0 as f32, px.1 as f32],
@@ -286,7 +292,7 @@ mod tests {
     fn the_water_pass_gets_the_neutral_distortion_and_an_empty_water_target() {
         assert_eq!(NO_DISTORTION_PIXEL, [127, 127, 0, 255]);
         assert_eq!(NO_WATER_PIXEL[3], 0);
-        let mut layer = FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water_standins: Some((MiscImageId(7), MiscImageId(8))) };
+        let mut layer = FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], moon_target: None, facts: SceneFacts::default(), water_standins: Some((MiscImageId(7), MiscImageId(8))), water: None };
         let v = WorldView::new(trs_world::World::new(40, 40), 1);
         layer.advance(&v, (1920, 1018), Duration::from_millis(100));
         let draws = layer.draws(&v, (1920, 1018), 0.0);

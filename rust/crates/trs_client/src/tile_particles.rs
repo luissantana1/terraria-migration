@@ -128,6 +128,25 @@ impl KillDustEnv for KillDust<'_> {
 
 impl Emitter<'_, '_> {
     /// One effect tick over `area` (the view's tiles): `tick` picks the fourth on which the plain tiles emit.
+    /// The bubbles of `LiquidRenderer.InternalPrepareDraw` (LiquidRenderer.cs 561-583).
+    fn lava_bubbles(&mut self, x: i32, y: i32, t: &Tile) {
+        let ty = t.tile_type as u32;
+        let solid = t.active() && !t.in_active() && main::TILE_SOLID.has(ty) && !main::TILE_SOLID_TOP.has(ty) && !t.half_brick();
+        if solid || self.dust.statics.lava_bubbles >= 200 {
+            return;
+        }
+        if self.one_in(700) {
+            self.dust_with(x * 16, y * 16, (16, 16), 35, 0, WHITE, 1.0);
+        }
+        if self.one_in(350) {
+            let rise = [self.rng.next_range(1, 7) as f32 * 0.1, if self.one_in(10) { self.rng.next_range(2, 5) as f32 } else { 1.0 }];
+            let d = self.dust_with(x * 16, y * 16, (16, 8), 35, 50, WHITE, 1.5);
+            d.velocity.x *= 1.6;
+            d.velocity.y = (d.velocity.y * 0.8 - rise[0]) * rise[1];
+            d.no_gravity = true;
+        }
+    }
+
     pub fn run(&mut self, area: Area, tick: u64) {
         let (w, env) = (self.world, self.env);
         let leaves = leaf_frequency(env.wind_for_visuals);
@@ -136,6 +155,9 @@ impl Emitter<'_, '_> {
         for y in area.y0..(area.y1 + 4).min(w.height as i32 - 1) {
             for x in (area.x0 - 2).max(1)..(area.x1 + 2).min(w.width as i32 - 1) {
                 let t = w.tile(x, y);
+                if plain && t.liquid > 0 && t.liquid_type() == 1 {
+                    self.lava_bubbles(x, y, t);
+                }
                 if !t.active() {
                     continue;
                 }

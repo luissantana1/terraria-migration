@@ -1,4 +1,4 @@
-# 80 - Visual parity (planned 2026-12-26; V-1 to V-4 built and checked the same day; V-5 waits for the user's go)
+# 80 - Visual parity (planned 2026-12-26; V-1 to V-5, V-7 and V-8 built and checked the same day; V-6 waits for the user's go)
 
 **Goal:** the port shows what the original shows, for the same world, moment and actions, except where the user decided otherwise (`VALIDATION_RULES.md`).
 
@@ -49,8 +49,23 @@ Nothing to port for the graveyard flames: in this version the original never dra
 boxes counted only after a teleport. In the original the light engine asks for this scan while drawing (`LightingEngine.ProcessArea`, every fourth frame), and our game never draws. `trs_game/src/host.rs`
 now makes the scan every fourth tick. Checked: the Happy! and banner buffs of the arena come and go as in the original. Not checked: enemies and music by biome, in long play.
 
+**V-5, V-7 and V-8: built and checked 2026-12-26** (in one go, asked by the user). Pair: `parity5` (two rooms with item frames, weapon racks, plates, a display jar, a dressed and dyed mannequin and a
+hat rack; a kite, a bunny, a firefly and a goldfish on anchors; somebody falling into the water and swimming; the lava from the lava shark; beard, wings 38 and 45, the Queen Slime mount; ten buffs).
+World draw: 1.5 ms a frame in `parity4` (1.6 with V-4), 1.8 ms in `parity5`; the waves take about 1.2 ms more a frame while water is in view.
+New files: `trs_client/src/{furniture,water}.rs`, `trs_game/src/furniture.rs`, `trs_present/src/player_buffs.rs`. New capture events: `put X Y SLOT TYPE` (an item on furniture), `anchor X Y TILE ITEM`; `house` now
+works in the original's capture too.
+**New parts of the looks message:** what is on furniture (items with colour, transparency and glow; the mannequins' and leashed things' rows; kite lines; the jar's bubbles), how much of the lava the local player sees through,
+and per player: beard, the buffs that show, the three nebula rings, and where he was, for wings 38 and 45. No snapshot version changed.
+
+**Faults in play fixed with them, none in the list above:**
+- **Dyes were never drawn on players:** they were ported and checked in plan 69, but still waited for the switch `TRS_DYES=1`. Now on by default (`TRS_DYES=0` turns them off).
+- **Nothing of a buff was seen on a player:** flames, frost, poison, honey, dripping, bleeding, hearts, stink, nebula rings, and the tint of the body (`PlayerDrawSet.cs` 980-1486).
+- **Beards were not drawn**, on the body and on the map's head.
+- **Held projectiles were not drawn since V-1** (spears, drills, Last Prism: draw layers 7 and 8); they are drawn inside the holder's body again.
+
 **Built from the code, not seen in a picture pair:** the sway by wind (the arena has none; unit tests only), the lights on the Christmas tree, tile 717's light, the lacewing jar, the lens tiles; water, lava and honey falls (the world is dry; the falls of the clouds were seen), the Moon Lord's death, the tongue, the other three pillars and the event skies (Martians,
-party, lanterns, slime rain, blizzard, sandstorm, aurora), the Stardust Dragon, Paladin's Shield, the return gate, most of the 29 projectile types. V-11 shows them.
+party, lanterns, slime rain, blizzard, sandstorm, aurora), the Stardust Dragon, Paladin's Shield, the return gate, most of the 29 projectile types; of V-5, V-7 and V-8: held projectiles, the fade between water colours, the other
+wings (11, 40, 44, 47, 51), mount 54, the animated held items, stealth and the ghost costume, held backpacks, and the buffs `parity5` does not use. V-11 shows them.
 
 ## Rules for each step
 
@@ -76,6 +91,10 @@ party, lanterns, slime rain, blizzard, sandstorm, aurora), the Stardust Dragon, 
 - The wire tools' projectiles always show red until the wire menu is connected (V-9).
 - The skies' colour reaches the tiles one tick late.
 - Frame time before and after (rule 4) was not compared for V-1 to V-3.
-- The outline of the tile the smart cursor points at is not drawn (V-9); the item and coloured glass of the display jar (698) come with V-5.
+- The outline of the tile the smart cursor points at is not drawn (V-9).
+- Simplified in V-5, V-7 and V-8: lily pads do not count as water for the waves; lava bubbles read the tile's liquid, not the prepared list; behind tiles the liquid is drawn once during a colour fade; the Last Prism's
+  ripple skips one distance test; the rainbow wings and the Queen Slime mount take no dye; the sparks of the lightning buffs come with V-6; hearts and ogre spit are not turned with a lying player.
+- Sounds of falling drops are thrown away by the client.
+- `trs_present`'s example `proj_sweep_check` did not compile since V-3; repaired.
 - `parity4`, night: around the pylon and the relic the original's light is a little whiter (ours stays yellowish from the pylon), in three runs of three. The light values of the pylon and of the
   glitter are the same in the code; the cause is not found.

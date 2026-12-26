@@ -19,7 +19,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "spawndiff" || kind == "itemdiff" || kind == "tileuse" || kind == "chestput" || kind == "chests" || kind == "travel" || kind == "cmd" || kind == "say" || kind == "townnpc" || kind == "towns" || kind == "house" || kind == "smart" || kind == "pylon" || kind == "craft" || kind == "reforge" || kind == "itemfx" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
+		|| kind == "spawndiff" || kind == "itemdiff" || kind == "tileuse" || kind == "chestput" || kind == "chests" || kind == "travel" || kind == "cmd" || kind == "say" || kind == "townnpc" || kind == "towns" || kind == "house" || kind == "smart" || kind == "pylon" || kind == "craft" || kind == "reforge" || kind == "itemfx" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "put" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -74,6 +74,35 @@ internal static class CensusEvents
 				int key = (int)place.Invoke(null, new object[] { x, y, id });
 				((Terraria.GameContent.Tile_Entities.TELeashedEntityAnchorWithItem)Terraria.DataStructures.TileEntity.ByID[key]).InsertItem(item);
 				Console.WriteLine("[CAP] anchor " + x + "," + y + " tile " + tile + " now " + Main.tile[x, y].type + " entity " + key + " item " + item);
+				break;
+			}
+			case "put":
+			{
+				// `put X Y SLOT TYPE` (plan 80, V-5): an item on the furniture whose corner is there. A mannequin's slots: 0 to 8 what it wears, 10 to 18 the
+				// dyes, 20 what it holds, 30 the pose; a hat rack's: 0 and 1, 10 and 11.
+				int x = int.Parse(a[1]), y = int.Parse(a[2]), slot = int.Parse(a[3]), kind = int.Parse(a[4]);
+				var at = new Terraria.DataStructures.Point16(x, y);
+				if (!Terraria.DataStructures.TileEntity.ByPosition.ContainsKey(at))
+				{
+					switch (Main.tile[x, y].type)
+					{
+						case 395: Terraria.DataStructures.TileEntityType<Terraria.GameContent.Tile_Entities.TEItemFrame>.Place(x, y); break;
+						case 471: Terraria.DataStructures.TileEntityType<Terraria.GameContent.Tile_Entities.TEWeaponsRack>.Place(x, y); break;
+						case 520: Terraria.DataStructures.TileEntityType<Terraria.GameContent.Tile_Entities.TEFoodPlatter>.Place(x, y); break;
+						case 698: Terraria.DataStructures.TileEntityType<Terraria.GameContent.Tile_Entities.TEDeadCellsDisplayJar>.Place(x, y); break;
+						case 470: Terraria.DataStructures.TileEntityType<Terraria.GameContent.Tile_Entities.TEDisplayDoll>.Place(x, y); break;
+						case 475: Terraria.DataStructures.TileEntityType<Terraria.GameContent.Tile_Entities.TEHatRack>.Place(x, y); break;
+						default: Console.WriteLine("[CAP] put: no furniture at " + x + "," + y + " (tile " + Main.tile[x, y].type + ")"); return;
+					}
+				}
+				var it = new Item(); if (kind > 0) it.SetDefaults(kind);
+				object te = Terraria.DataStructures.TileEntity.ByPosition[at];
+				Func<string, System.Reflection.FieldInfo> field = n => te.GetType().GetField(n, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+				if (field("item") != null) field("item").SetValue(te, it);
+				else if (slot == 30) field("_pose").SetValue(te, (byte)kind);
+				else if (slot == 20) ((Item[])field("_misc").GetValue(te))[0] = it;
+				else if (slot >= 10) ((Item[])field("_dyes").GetValue(te))[slot - 10] = it;
+				else ((Item[])(field("_equip") ?? field("_items")).GetValue(te))[slot] = it;
 				break;
 			}
 			case "drop":
@@ -141,6 +170,7 @@ internal static class CensusEvents
 			case "say": { // capture-only (10b-13): `say WORD...`, the chat text as the client sends it; prints the newest lines of the monitor
 				ClientActions.Say(string.Join(" ", a, 1, a.Length - 1));
 				Console.WriteLine("[CAP] say " + LinkedLocal.ChatLines(4)); break; }
+#endif
 			case "house": { // capture-only (10b-12c): `house X FLOOR`, a valid room 12 wide with its floor's top row at FLOOR (the last free row), a door on the left
 				int hx = int.Parse(a[1]), fy = int.Parse(a[2]);
 				for (int x = hx; x < hx + 12; x++) for (int y = fy - 7; y <= fy; y++)
@@ -153,6 +183,7 @@ internal static class CensusEvents
 				WorldGen.RangeFrame(hx - 1, fy - 8, hx + 12, fy + 1);
 				Console.WriteLine("[CAP] house " + WorldGen.StartRoomCheck(hx + 5, fy - 2) + " needs " + WorldGen.RoomNeeds()); break; }
 			case "townnpc": { int n = NPC.NewNPC(new EntitySource_WorldGen(), (int)p.position.X + int.Parse(a[2]) * 16, (int)p.position.Y, int.Parse(a[1])); Main.npc[n].homeless = true; Console.WriteLine("[CAP] townnpc " + a[1] + " slot " + n); break; } // capture-only (10b-12c): `townnpc TYPE DX`
+#if !VANILLA_CAPTURE
 			case "towns": { var sb3 = new System.Text.StringBuilder("[CAP] towns accepted " + TownFeed.Accepted + " calls " + TownRoomsBridge.Calls); // capture-only (10b-12c): the town NPCs and rooms
 				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && Main.npc[i].townNPC) { NPC n = Main.npc[i]; bool has = WorldGen.TownManager.HasRoom(n.type, out Point rp); sb3.Append(" | " + n.type + (n.homeless ? " homeless" : " home " + n.homeTileX + "," + n.homeTileY) + (has ? " room " + rp.X + "," + rp.Y : "") + " status " + WorldGen.TownManager.GetHouseholdStatus(n)); }
 				Console.WriteLine(sb3); break; }

@@ -221,14 +221,14 @@ public static class VanillaCaptureProgram
 			lp.lastVisualizedSelectedItem?.type ?? -1, lp.lastVisualizedSelectedItem?.useStyle ?? -1, lp.bodyFrame.Y, lp.position.X, lp.position.Y, _left ? 1 : 0, lp.compositeFrontArm.enabled ? 1 : 0, (int)lp.compositeFrontArm.stretch, lp.compositeFrontArm.rotation, lp.itemLocation.X, lp.itemLocation.Y, lp.itemRotation, lp.velocity.X, lp.controlLeft ? 1 : 0));
 		_csv.Flush();
 		foreach (var g in Grabs) if (g.Key == _tick) _pendingGrab = g.Value;
-		if (_end >= 0 && _tick >= _end && _pendingGrab == null) { _csv.Close(); Console.WriteLine("[VC] done at tick " + _tick); Environment.Exit(0); }
+		if (_end >= 0 && _tick >= _end && _pendingGrab == null) { _csv.Close(); Console.WriteLine("[VC] done at tick " + _tick + ", updates " + _updates + ", draws " + _draws); Environment.Exit(0); }
 	}
 
 	private static void Apply(Act a)
 	{
 		switch (a.Kind)
 		{
-			case "arena": case "npc": case "pocket": case "tilerow": case "tileinfo": case "tele": case "equip": case "buffs": case "kill": case "respawntimer": case "give": case "stats": case "target": case "clear": case "mount": case "hook": case "killhook": case "place": case "wire": case "time": case "anchor": case "leashedcount": case "pstate": case "drop": case "misc": case "mtarget": case "mrest": case "sit": case "sleepat": case "dye": case "killtile": case "randprobe": case "witems": case "placeobj": case "npckill":
+			case "arena": case "npc": case "pocket": case "tilerow": case "tileinfo": case "tele": case "equip": case "buffs": case "kill": case "respawntimer": case "give": case "stats": case "target": case "clear": case "mount": case "hook": case "killhook": case "place": case "wire": case "time": case "anchor": case "put": case "house": case "townnpc": case "chestput": case "leashedcount": case "pstate": case "drop": case "misc": case "mtarget": case "mrest": case "sit": case "sleepat": case "dye": case "killtile": case "randprobe": case "witems": case "placeobj": case "npckill":
 				global::Terraria.PortDiag.CensusEvents.Run(global::Terraria.Main.LocalPlayer, new[] { a.Kind }.Concat(a.A).ToArray());
 				break;
 			case "key": { Keys k = KeyOf(a.A[0]); if (a.A[1] == "down") Held.Add(k); else Held.Remove(k); break; }
@@ -274,9 +274,11 @@ public static class VanillaCaptureProgram
 		Console.WriteLine("[VC] strike: npc " + best.whoAmI + " type " + best.type + " life " + best.life + " crit " + crit);
 	}
 
+	private static long _draws;
+
 	private static void PostDraw(GameTime gt)
 	{
-		_drawn = true;
+		_drawn = true; _draws++;
 		if (_pendingGrab == null) return;
 		string name = _pendingGrab; _pendingGrab = null;
 		GraphicsDevice device = global::Terraria.Main.instance.GraphicsDevice;

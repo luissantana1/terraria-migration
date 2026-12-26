@@ -46,7 +46,12 @@ pub struct PreviewQuad {
     pub flip_y: bool,
 }
 
+/// Draws the projectile of this slot, which a player holds, for this place in the picture's list.
+pub type HeldDraw<'a> = &'a mut dyn FnMut(i32, usize) -> Vec<Sprite>;
+
 pub struct PlayerLayer {
+    /// `Main.liquidAlpha` (the fishron mount's colour).
+    pub liquid_alpha: [f32; 15],
     registry: PlayerLayerRegistry,
     /// The report of the last tick (one per player, the main list).
     pub last: Vec<RenderReport>,
@@ -77,16 +82,29 @@ pub struct PlayerLayer {
     pub dye_unwired: usize,
     /// The dye images the player dyes bind (plan 69, 7g3 e), by asset key; loaded by `prepare_dyes`.
     dye_images: BTreeMap<String, DyeImageId>,
+    /// What the game says of each player beyond his row (V-8).
+    pub looks: BTreeMap<i32, crate::looks::PlayerLooks>,
+    /// `ai[1]` of the scythes (1040) by slot.
+    scythes: BTreeMap<i32, f32>,
+    ticks: u64,
+    /// Ticks since the bodies were last drawn (0 to 3): they make particles once a tick.
+    new_ticks: u64,
+    /// The pictures of [`PASSED`], and the quads of the last draws that go through a pass of their own.
+    passed: [[Option<(trs_render::MiscImageId, (i32, i32))>; 3]; 2],
+    misc: Vec<crate::projectiles::MiscOwned>,
 }
 
+/// Sheets the client draws through a shader pass: the sheet, the pass and its other pictures (`DyeInitializer`).
+const PASSED: [(&str, &str, [Option<&str>; 2]); 2] = [("Images/Extra_171", "HallowBoss", [Some("Images/Extra_156"), None]), ("Images/Extra_204", "QueenSlime", [Some("Images/Extra_180"), Some("Images/Extra_179")])];
+
 impl PlayerLayer {
-    /// The layer when `TRS_PLAYERS=1`, else `None`. `TRS_DYES=1` turns the player dyes on (7g3 f).
+    /// The layer when `TRS_PLAYERS=1`, else `None`. `TRS_DYES=0` turns the player dyes off.
     pub fn from_env() -> Option<Self> {
         if !crate::switches::layer_on("TRS_PLAYERS", &["1"]) {
             return None;
         }
         let registry = PlayerLayerRegistry::vanilla();
-        let dyes = std::env::var("TRS_DYES").ok().as_deref() == Some("1");
+        let dyes = crate::switches::layer_on("TRS_DYES", &["1"]);
         eprintln!(
             "[client] players on (TRS_PLAYERS=1): {} main layers, {} head layers; draw sets from TRS_SNAPSHOT_DUMP (7e2); the body draws (7e3 part 3); other layers draw nothing yet (7e4-7e7); dyes {} (TRS_DYES=1, 7g3 f)",
             registry.list(LayerList::Main).len(),
@@ -100,11 +118,18 @@ impl PlayerLayer {
 
     fn with_registry(registry: PlayerLayerRegistry) -> Self {
         PlayerLayer {
+            liquid_alpha: std::array::from_fn(|i| (i == 0) as i32 as f32),
             dyes: false,
             dye_drawn: 0,
             dye_residue: None,
             dye_unwired: 0,
             dye_images: BTreeMap::new(),
+            looks: BTreeMap::new(),
+            scythes: BTreeMap::new(),
+            ticks: 0,
+            new_ticks: 0,
+            passed: Default::default(),
+            misc: Vec::new(),
             registry,
             last: Vec::new(),
             unported: 0,
@@ -133,6 +158,19 @@ impl PlayerLayer {
         });
     }
 
+    /// The pictures of the passes, once a sheet that needs them was asked for.
+    pub fn prepare_misc(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
+        for (k, (sheet, _, others)) in PASSED.iter().enumerate() {
+            if self.passed[k][0].is_none() && self.body_sheets.contains_key(*sheet) {
+                self.passed[k] = [Some(*sheet), others[0], others[1]].map(|n| n.and_then(|n| content.misc_image(n, renderer)));
+            }
+        }
+    }
+
+    pub fn take_misc(&mut self) -> Vec<crate::projectiles::MiscOwned> {
+        std::mem::take(&mut self.misc)
+    }
+
     /// Whether `TRS_DYES=1` is on, and the loaded dye images by asset key (for the dust dyes).
     pub fn dye_state(&self) -> (bool, &BTreeMap<String, DyeImageId>) {
         (self.dyes, &self.dye_images)
@@ -159,8 +197,11 @@ impl PlayerLayer {
     /// `dust` is the shampoo layer's dust sink (the effects' pool, `None` when the effects are off).
     /// Those of `seated` (they sit or sleep: behind the NPCs, drawn first), or the others.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_body_of(&mut self, seated: &dyn Fn(i32) -> bool, behind: bool, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld) {
+    pub fn draw_body_of(&mut self, seated: &dyn Fn(i32) -> bool, behind: bool, snap: &Snapshot, view: [f32; 2], cam: [f32; 2], out: &mut Vec<Sprite>, dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld, zoom: f32, held: HeldDraw) {
+        self.scythes = snap.entities.iter().filter(|e| e.kind == snapshot::SNAP_PROJECTILE && e.type_ == 1040).map(|e| (e.index, e.ai[1])).collect();
         if behind {
+            self.new_ticks = (snap.world.tick as u64).saturating_sub(self.ticks).min(3);
+            self.ticks = snap.world.tick as u64;
             (self.body_partial, self.body_none, self.dye_drawn, self.dye_unwired) = (0, 0, 0, 0);
         }
         let mut rows = Vec::new();
@@ -170,13 +211,22 @@ impl PlayerLayer {
                 None => self.body_none += 1,
             }
         }
-        self.draw_rows(&snap.world, &rows, cam, out, dust, light, hair, true);
+        self.draw_rows(&snap.world, &rows, view, cam, out, dust, light, hair, true, zoom, held);
+    }
+
+    /// The mannequins and hat racks (plan 80, V-5).
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_dolls(&mut self, snap: &Snapshot, view: [f32; 2], cam: [f32; 2], out: &mut Vec<Sprite>, light: Option<&trs_world::light::LightView>, hair: &HairWorld, zoom: f32, held: HeldDraw) {
+        let row = |e: &EntitySnap| Some((*e, *snapshot::player_of(&snap.players, e.index)?));
+        let rows: Vec<_> = snap.entities.iter().filter(|e| e.kind == snapshot::SNAP_PLAYER).filter_map(row).collect();
+        self.draw_rows(&snap.world, &rows, view, cam, out, None, light, hair, true, zoom, held);
     }
 
     /// The body of each row (a player's entity row and side-table row), in order. `draw_body` gives the snapshot's players;
     /// `draw_preview` gives one dummy row (the hair and dresser windows' figures).
     #[allow(clippy::too_many_arguments)]
-    fn draw_rows(&mut self, world: &WorldSnap, rows: &[(EntitySnap, PlayerSnap)], cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld, lit: bool) {
+    fn draw_rows(&mut self, world: &WorldSnap, rows: &[(EntitySnap, PlayerSnap)], view: [f32; 2], cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld, lit: bool, zoom: f32, held: HeldDraw) {
+        let new_ticks = self.new_ticks;
         let dyes = self.dyes;
         let images = &self.dye_images;
         let sheets = &self.body_sheets;
@@ -195,9 +245,31 @@ impl PlayerLayer {
         let light_ref: Option<&dyn Fn(i32, i32) -> [f32; 3]> = light_fn.as_ref().map(|f| f as &dyn Fn(i32, i32) -> [f32; 3]);
         for &(e, p) in rows {
             // The world clock is the server's (WorldSnap), not kept on the client.
-            // Stand-in (plan 69, 7e6-c3): Main.liquidAlpha settled to the water style 0 (the fishron's liquid colour only).
-            let mut liquid_alpha = [0f32; 15];
-            liquid_alpha[0] = 1f32;
+            let liquid_alpha = self.liquid_alpha;
+            // Mannequins (rows without looks) stand still.
+            let own = self.looks.get(&{ p.index }).filter(|_| p.display_doll == 0);
+            let extra = trs_present::player_body::BodyExtra {
+                item_ticks: self.ticks,
+                balloon_frame: (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_millis()) % 800 / 200) as i32,
+                scythe: self.scythes.get(&{ p.held_proj }).copied().unwrap_or(0.0),
+                shadow_pos: own.map_or([[p.position[0], p.position[1]]; 3], |l| l.shadow_pos),
+                shadow_frames: own.map_or([0; 31], |l| l.shadow_frames),
+                beard: own.map_or(0, |l| l.beard),
+                tint: own.and_then(|l| l.buffs.tint()),
+            };
+            if let (Some(l), Some(sink)) = (own, dust.as_deref_mut()) {
+                let who = trs_present::player_buffs::Emitter {
+                    index: p.index as usize,
+                    position: p.position,
+                    velocity: [e.velocity_x, e.velocity_y],
+                    width: e.width,
+                    height: e.height,
+                    gfx_off_y: p.gfx_off_y,
+                    misc_counter: p.misc_counter,
+                    dead: p.dead != 0,
+                };
+                (0..new_ticks).for_each(|_| trs_present::player_buffs::particles(&l.buffs, &who, sink, &mut self.body_rng));
+            }
             let mut p = p;
             if p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_FLAME != 0 {
                 self.flame_count -= 1;
@@ -210,7 +282,7 @@ impl PlayerLayer {
                 }
                 p.item_flame_pos = self.flame_pos;
             }
-            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: world.global_time_wrapped_hourly, wind: world.wind_speed, liquid_alpha, time_for_visual_effects: world.time_for_visual_effects, mouse_text_color: i32::from(world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref, lit_colours: lit };
+            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: world.global_time_wrapped_hourly, wind: world.wind_speed, liquid_alpha, time_for_visual_effects: world.time_for_visual_effects, mouse_text_color: i32::from(world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref, lit_colours: lit, extra };
             // Plan 69, 7g3 h (`TRS_DYES=1`): the legacy hair dyes the client wires replace the snapshot's `hair_color` (the
             // input of `body_quads`' hair colour). Other hair dyes and the flag off keep the snapshot's value.
             let p = match (dyes, hair_dye_colour(&e, &p, world, hair, light_ref)) {
@@ -218,14 +290,24 @@ impl PlayerLayer {
                 _ => p,
             };
             match body_quads(&e, &p, &mut env) {
-                Ok((quads, unported)) => {
+                Ok((quads, held_at, unported)) => {
                     if !unported.is_empty() {
                         self.body_partial += 1;
                     }
                     // Plan 69, 7g3 f: the dye context of this player (vanilla's head rule reads player.head and cHead).
                     let dye_ctx = DyeCtx { head: p.head, c_head: p.c_head, direction: f32::from(e.direction), time: world.global_time_wrapped_hourly, camera: cam, images };
-                    for d in &quads {
+                    let (first, first_misc) = (out.len(), self.misc.len());
+                    let mut in_hands = None;
+                    for (k, d) in quads.iter().enumerate() {
+                        if k as i32 == held_at {
+                            in_hands = Some(out.len());
+                        }
                         let Some(mut s) = sprite_of(d, sheets) else { continue };
+                        if let Some(k) = PASSED.iter().position(|p| d.texture.as_ref().is_some_and(|t| t.name == p.0)) {
+                            let quad = crate::projectiles::sheet_quad(&s, PASSED[k].1, self.passed[k], world.global_time_wrapped_hourly, [zoom, view[0], view[1]], out.len());
+                            self.misc.extend(quad);
+                            continue;
+                        }
                         if dyes {
                             match apply_dye(&mut s, d, &dye_ctx) {
                                 DyeOutcome::Drawn => {
@@ -238,6 +320,15 @@ impl PlayerLayer {
                             }
                         }
                         out.push(s);
+                    }
+                    if zoom != 1.0 {
+                        out[first..].iter_mut().for_each(|s| s.dst = s.dst.map(|v| v * zoom));
+                    }
+                    if held_at >= 0 {
+                        let at = in_hands.unwrap_or(out.len());
+                        let shot = held(p.held_proj, at);
+                        self.misc[first_misc..].iter_mut().for_each(|m| m.make_room(at, shot.len()));
+                        out.splice(at..at, shot);
                     }
                 }
                 Err(_) => self.body_none += 1,
@@ -252,7 +343,7 @@ impl PlayerLayer {
         let mut out = Vec::new();
         // The dummy's own position is the camera: its quads land at the origin.
         let cam = [row.0.x, row.0.y];
-        self.draw_rows(world, &[row], cam, &mut out, None, light, hair, false);
+        self.draw_rows(world, &[row], [1.0; 2], cam, &mut out, None, light, hair, false, 1.0, &mut |_, _| Vec::new());
         out.iter()
             .filter_map(|s| {
                 let tex_size = size_of(s.texture)?;

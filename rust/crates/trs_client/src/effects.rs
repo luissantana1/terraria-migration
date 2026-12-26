@@ -32,7 +32,7 @@ use trs_world::draw::Area;
 use trs_world::World;
 
 use crate::content::Content;
-use crate::native_world::{load_collision_grid, LightCall, NativeWorld};
+use crate::native_world::{load_collision_grid, LightCall, NativeWorld, Presentation};
 use crate::npcs::PendingEffect;
 use crate::tile_particles::{self, Facts};
 use crate::world_view::WorldView;
@@ -77,6 +77,8 @@ pub struct Effects {
     ambient_center: Option<Vec2>,
     /// The view's corrupt, crimson and hallow zones (the sand drip's colour).
     pub drip_zones: [bool; 3],
+    /// Where drops fell into water since the caller last took them.
+    pub ripples: Vec<[f32; 2]>,
     accumulator: f64,
     ticks: u64,
     dust_emitter: Option<Emitter>,
@@ -133,6 +135,7 @@ impl Effects {
             ambient: crate::ambient_wind::AmbientWind::new(),
             ambient_center: None,
             drip_zones: [false; 3],
+            ripples: Vec::new(),
             accumulator: 0.0,
             ticks: 0,
             dust_emitter,
@@ -240,7 +243,7 @@ impl Effects {
     pub fn body_dust<'a>(&'a mut self, v: &'a WorldView, px: (u32, u32)) -> Option<BodyDustSink<'a>> {
         let light = v.env.light.clone()?;
         let (cam, sw, sh) = Self::screen(v, px);
-        Some(BodyDustSink { pool: &mut self.dust, env: dust_env(cam, sw, sh), world: NativeWorld::new(&v.world, light) })
+        Some(BodyDustSink { gore: &mut self.pending_gore, gore_req: &mut self.gore_req, pool: &mut self.dust, env: dust_env(cam, sw, sh), world: NativeWorld::new(&v.world, light) })
     }
 
     pub fn screen(v: &WorldView, px: (u32, u32)) -> (Vec2, i32, i32) {
@@ -306,6 +309,11 @@ impl Effects {
                 update_dust(&mut self.dust, &denv, &mut nw, &mut self.rng);
                 update_gores(&mut self.gore, &mut self.dust, &denv, &genv, &mut nw, &mut self.rng);
                 self.gore_sizes = std::mem::take(&mut nw.gore_sizes);
+                self.ripples.extend(nw.presentation.iter().filter_map(|p| match p {
+                    Presentation::Ripple { position } => Some([position.x, position.y]),
+                    _ => None,
+                }));
+                self.ripples.truncate(200);
                 self.emotes.update_all();
                 std::mem::take(&mut nw.light_calls)
             };
@@ -658,6 +666,8 @@ fn burst_dust(pool: &mut DustPool, denv: &DustEnv, nw: &mut NativeWorld, rng: &m
 /// (the shampoo dust is `noLight`, and its spawn makes none).
 pub struct BodyDustSink<'a> {
     pool: &'a mut DustPool,
+    gore: &'a mut Vec<(crate::hit_feed::HitGore, u32)>,
+    gore_req: &'a mut BTreeMap<i32, Option<(TextureId, (i32, i32))>>,
     env: DustEnv,
     world: NativeWorld<'a>,
 }
@@ -669,6 +679,12 @@ impl BodyDust for BodyDustSink<'_> {
 
     fn dust(&mut self, i: usize) -> &mut trs_present::dust::Dust {
         &mut self.pool.dust[i]
+    }
+
+    fn new_gore(&mut self, g: trs_present::player_shampoo::BodyGore) {
+        self.gore_req.entry(g.kind).or_insert(None);
+        let edits = crate::hit_feed::GoreEdits { slowed: Some([g.keep, g.up]), sticky: (!g.sticky).then_some(false), ..Default::default() };
+        self.gore.push((crate::hit_feed::HitGore { position: [g.position.x, g.position.y], velocity: [g.velocity.x, g.velocity.y], kind: g.kind, scale: g.scale, edits }, 0));
     }
 }
 

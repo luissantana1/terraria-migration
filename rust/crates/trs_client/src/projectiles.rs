@@ -103,6 +103,8 @@ pub enum Part {
     Usual,
     OverPlayers,
     OverWires,
+    /// This one, which a player holds (layers 7 and 8): drawn from inside the player's draw.
+    Held(i32),
 }
 
 /// Whether the layer draws a row of this type: its draw is ported (the owner and the trail come from the snapshot).
@@ -262,6 +264,18 @@ pub fn misc_quad(s: &Sprite, pass_name: &str, images: &[(MiscImageId, (i32, i32)
     })
 }
 
+/// A sprite through the pass `name`, whose picture vanilla makes on a sheet of its own first (`PlayerRainbowWings`, `QueenSlimeMount`): the whole sheet is
+/// the pass's picture, and the sprite takes its part.
+pub fn sheet_quad(s: &Sprite, name: &str, images: [Option<(MiscImageId, (i32, i32))>; 3], time: f32, view: [f32; 3], after_sprites: usize) -> Option<MiscOwned> {
+    let mut q = rainbow_slime_quad(s, images[0]?, time, view, after_sprites)?;
+    let pass = trs_present::misc_draw::misc_pass_index(name)?;
+    let size = |k: usize| images[k].map_or([0.0; 2], |(_, (w, h))| [w as f32, h as f32]);
+    let params = trs_present::misc_draw::MiscParams { time, image_size0: size(0), image_size1: size(1), ..Default::default() };
+    (q.pass, q.registers) = (ShaderId::misc(pass as u16), trs_present::misc_draw::misc_registers(pass, &params).ok()?);
+    (q.images, q.sampler) = (images.map(|i| i.map(|i| i.0)), MiscSampler::LinearWrap);
+    Some(q)
+}
+
 /// The misc quad of a `SpriteBatch` sprite drawn with the `RainbowTownSlime` pass (Main.cs 25778-25798: the bodies of 676 and 681): the
 /// sprite's own geometry (`dst` is where the origin lands; rotation and mirroring as the sprite pipeline applies them), its texture as
 /// image 0, and the batch's `PointClamp`. `time` is `Main.GlobalTimeWrappedHourly`.
@@ -300,6 +314,13 @@ pub fn rainbow_slime_quad(s: &Sprite, image: (MiscImageId, (i32, i32)), time: f3
 }
 
 impl MiscOwned {
+    /// `n` sprites came into the list at `at`.
+    pub fn make_room(&mut self, at: usize, n: usize) {
+        if self.after_sprites > at {
+            self.after_sprites += n;
+        }
+    }
+
     /// Drawn into a list that is put at `by` in the whole picture.
     pub fn shift(&mut self, by: usize) {
         self.after_sprites += by;
@@ -355,6 +376,8 @@ pub struct Projs {
     /// per slot with the type it belongs to: seeded from the snapshot row when the slot's projectile appears (a new slot
     /// or another type; a spawn that keeps the type cannot be seen in one held tick, as the NPC layer's frame state).
     draw_local_ai: BTreeMap<i32, (i32, Cell<[f32; 2]>)>,
+    /// See [`Projs::tie`].
+    tied: BTreeMap<i32, ([f32; 2], f32)>,
     /// The `Images/Extra_N` of the strips (by N), once loaded, with their sizes (`uImageSize0/1`).
     misc_images: BTreeMap<u16, (MiscImageId, (i32, i32))>,
     /// The frame's strips ([`Projs::take_misc`]).
@@ -421,6 +444,7 @@ impl Projs {
             world_time: 13500.0,
             light_calls: RefCell::new(Vec::new()),
             draw_local_ai: BTreeMap::new(),
+            tied: BTreeMap::new(),
             misc_images: BTreeMap::new(),
             misc: Vec::new(),
             npcs: BTreeMap::new(),
@@ -484,6 +508,11 @@ impl Projs {
         }
         self.day_time = snap.world.day_time != 0;
         self.world_time = snap.world.time;
+    }
+
+    /// The kites on anchors: where each is tied, and its wind.
+    pub fn tie(&mut self, kites: &BTreeMap<i32, ([f32; 2], f32)>) {
+        self.tied = kites.clone();
     }
 
     /// The sheets a row draws with: its `Images/Projectile_<type>`, the instance's glow mask, `Extra_91` for `aiStyle` 1.
@@ -569,6 +598,7 @@ impl Projs {
             Part::Usual => 0,
             Part::OverPlayers => 4,
             Part::OverWires => 5,
+            Part::Held(slot) => return ((0..self.rows.len()).filter(|i| self.rows[*i].index == slot).collect(), BTreeMap::new()),
         };
         let mut list: Vec<usize> = (0..self.rows.len()).filter(|i| layer(&self.rows[*i]) == wanted && (wanted != 0 || self.rows[*i].hide == 0)).collect();
         let mut moved = BTreeMap::new();
@@ -683,7 +713,11 @@ impl Projs {
                 }
                 None => [255, 255, 255, 255],
             };
-            let owner = owner_of(&self.players, &self.player_table, i32::from(r.owner));
+            let mut owner = owner_of(&self.players, &self.player_table, i32::from(r.owner));
+            let tied = self.tied.get(&{ r.index }).copied();
+            if let Some((at, _)) = tied {
+                owner.arm_position = at;
+            }
             let lights = &self.light_calls;
             let add_light = |i: i32, j: i32, rgb: [f32; 3]| lights.borrow_mut().push((i, j, rgb));
             let uses_owner_light = r.status & SNAP_STATUS_PROJ_USES_OWNER_LIGHT != 0;
@@ -770,7 +804,7 @@ impl Projs {
                 // `Lighting.GetColor(x, y, oldColor)`: the light map's tile times the colour (`light_at`).
                 light_old: None,
                 // `Main.WindForVisuals` (the kites): the world view's wind, as the dust and gore layers read it.
-                wind_for_visuals: v.env.wind_for_visuals,
+                wind_for_visuals: tied.map_or(v.env.wind_for_visuals, |t| t.1),
                 // No cursor UI yet: the void lens's hover (`TryInteractingWithVoidLens`) is never on.
                 void_lens: 0,
                 more_lightning_seed: v.world.more_lightning_seed,

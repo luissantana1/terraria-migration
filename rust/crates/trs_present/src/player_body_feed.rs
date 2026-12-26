@@ -3,7 +3,7 @@
 //! that the snapshot carries: the front section (`input_from_snapshot`, `boring_setup_front`), the colours (`colours`), the
 //! raw body fields (`BodyRaw`, version 14), then the body calls in vanilla's order (`body_call_order`).
 //!
-//! Stand-ins (plan 69, "7e3 status"): the light samples are white (unlit, as the 7e2 hair colour is); the shroomite, vortex and held-3106 stealth colours are off (`colours()` refuses
+//! Stand-ins (plan 69, "7e3 status"): the light samples are white (unlit, as the 7e2 hair colour is);
 //! them); the shadow is 0 (a normal draw); the draw position is the player's world position and the camera is the screen.
 
 use terraria_rs::sim::snapshot::{EntitySnap, PlayerSnap, PLAYER_SNAP_DRAW_FULLBRIGHT, PLAYER_SNAP_DRAW_HAT_RACK_DOLL};
@@ -18,14 +18,14 @@ fn rgba(c: [u8; 4]) -> Rgba {
     Rgba { r: c[0], g: c[1], b: c[2], a: c[3] }
 }
 
-/// The body's quads of one player row, in vanilla's order, and the reasons of the paths it does not port (the quads of
+/// The body's quads of one player row, in vanilla's order, where among them the projectile in his hands goes (`projectileDrawPosition`, -1: none), and the reasons of the paths it does not port (the quads of
 /// those paths are missing, so a non-empty list means the draw is partial). `Err` when the front section or the colours
 /// are unported: the player gets no body draw.
-pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(Vec<DrawData>, Vec<&'static str>), &'static str> {
+pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(Vec<DrawData>, i32, Vec<&'static str>), &'static str> {
     let mut b = body_set(e, p, env)?;
     run_body_layers(&mut b, env);
     let unported = b.unported.clone();
-    Ok((b.cache, unported))
+    Ok((b.cache, b.projectile_draw_position, unported))
 }
 
 /// `PlayerDrawHeadSet` for the map heads (`PlayerHeadDrawRenderTargetContent.DrawTheContent`): the head-only layers 00-08 of one
@@ -69,7 +69,7 @@ fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDra
         mouse_text_color: env.mouse_text_color,
         ghost_fade: p.ghost_fade,
         is_hat_rack_doll: df & PLAYER_SNAP_DRAW_HAT_RACK_DOLL != 0,
-        is_display_doll: false,
+        is_display_doll: p.display_doll != 0,
         is_fullbright: df & PLAYER_SNAP_DRAW_FULLBRIGHT != 0,
         light_eye: [1f32; 3],
         light_body: [1f32; 3],
@@ -80,8 +80,12 @@ fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDra
         social_ghost: false,
         social_ignore_light: false,
         opacity_for_animation: 1f32,
-        shroomite_stealth: false,
-        set_vortex: false,
+        shroomite_stealth: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_SHROOMITE != 0,
+        set_vortex: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_VORTEX != 0,
+        stealth: p.stealth,
+        g_fade: p.held_g_fade,
+        buff_tint: env.extra.tint,
+        hair_color_unlit: packed(rgba(p.hair_color)),
         held_type: p.visual_type,
     };
     let args = ColourArgs {
@@ -201,7 +205,9 @@ fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDra
         c_angel_halo: p.c_angel_halo,
         hair_dye_packed: if p.head == 0 && p.hair_dye == 0 { 1 + 1000 } else { p.hair_dye + 1000 },
     };
-    Ok(BodyDraw::from_setup(&input, &front, &colours, &raw))
+    let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
+    b.hide(crate::player_colour::stealth_of(&ci, front.shadow));
+    Ok(b)
 }
 
 /// The body calls of `DrawPlayer_UseNormalLayers` in vanilla's order, for the layers that are ported (`body_fn`).

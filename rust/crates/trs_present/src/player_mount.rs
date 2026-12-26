@@ -171,11 +171,8 @@ fn draw_inner(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut 
     if base_name.is_empty() {
         return;
     }
-    if mt == 50 {
-        // The queen slime's texture is a render target (`QueenSlimeMount`), which the headless host does not create.
-        b.unported.push("mount 50 queen slime render target");
-        return;
-    }
+    // The queen slime's body is `Extra_204` through a shader pass (`QueenSlimeMount`): the client draws that sheet with it.
+    let base_name = if mt == 50 { "Images/Extra_204" } else { base_name };
     if (mt == 0 || mt == 9) && draw_type == 3 && b.shadow != 0f32 {
         return;
     }
@@ -328,7 +325,7 @@ fn draw_inner(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut 
         }
         7 => {
             if draw_type == 3 {
-                draw_color = multiply(multiply(Rgba { r: 250, g: 250, b: 250, a: 255 }, b.stealth), 1f32 - b.shadow);
+                draw_color = multiply(multiply(Rgba { r: 250, g: 250, b: 250, a: 255 }, b.player_stealth), 1f32 - b.shadow);
             }
         }
         61 => {
@@ -340,7 +337,7 @@ fn draw_inner(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut 
                 draw_color = Rgba { r: f[0], g: f[1], b: f[2], a: f[3] };
                 draw_color.a = ((draw_color.a as i32 as f32) * 0.65f32) as u8;
             }
-            draw_color = multiply(draw_color, b.stealth * (1f32 - b.shadow));
+            draw_color = multiply(draw_color, b.player_stealth * (1f32 - b.shadow));
         }
         _ => {}
     }
@@ -411,8 +408,15 @@ fn draw_inner(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut 
     }
 
     let mut flag2 = false;
+    let (st_frame, st_extra) = (st.frame, st.frame_extra);
     // The first switch: 35's extra frame (drawType 2) and 38's cloak (drawType 0, which replaces the base quad).
+    // The queen slime's wings behind her, and in front of her with her crown.
+    let wings = |b: &mut BodyDraw, env: &BodyEnv<'_>, sheet: &str, color: Rgba| {
+        let at = [position[0], position[1] + (8 - player_offset(&row, st_frame) + 20) as f32];
+        b.push(DrawData::new8(named_tex(env, sheet), at, Some([0, num7 * st_extra, row.texture_width, num7 - 2]), color, num9, origin, scale, effect));
+    };
     match mt {
+        50 if draw_type == 0 => wings(b, env, "Images/Extra_207", draw_color),
         35 if draw_type == 2 => {
             let mut vec2_x = -36i32;
             if effect & 1 != 0 {
@@ -474,6 +478,10 @@ fn draw_inner(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut 
 
     // The second switch: 45's dashing glows, 17's golf-cart light, 23's witch broom, 8's drill beams.
     match mt {
+        50 if draw_type == 0 => {
+            b.push(DrawData::new8(named_tex(env, "Images/Extra_205"), position, Some(src), draw_color, num9, origin, scale, effect));
+            wings(b, env, "Images/Extra_206", draw_color);
+        }
         45 if draw_type == 0 && b.shadow == 0f32 => {
             let dash_speed = if st.super_cart { 20f32 } else { row.dash_speed };
             if b.velocity_x.abs() > dash_speed * 0.9f32 {
@@ -568,8 +576,7 @@ fn draw_tied_balloons(b: &mut BodyDraw, env: &mut BodyEnv<'_>, st: &MountState) 
 }
 
 /// `DrawPlayer_23_MountFront` (PlayerDrawLayers.cs 3010): the mount's front sheet (drawType 2), then its front extra sheet
-/// (drawType 3) unless the mount is 54. Mount 54's head and arm (the mount handles the head draw, 7e6-d) are not ported: a
-/// state with that mount is not comparable.
+/// (drawType 3) unless the mount is 54.
 pub fn draw_23_mount_front(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
     if !b.mount_active {
         return;
@@ -580,9 +587,7 @@ pub fn draw_23_mount_front(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
         // mountHandlesHeadDraw (PlayerDrawLayers.cs 3017): the velociraptor's head and face come here, then no drawType 3.
         crate::player_head::draw_21_head_mounted(b, env);
         crate::player_head::draw_22_face_acc_mounted(b, env);
-        if b.composite.draw_front_acc_in_neck_acc_layer {
-            b.unported.push("front acc in the neck layer on mount 54 (7e5-s6)");
-        }
+        crate::player_acc::front_part_at_the_neck(b, env);
     } else {
         draw(b, env, 3, &mut st);
     }
@@ -592,7 +597,7 @@ pub fn draw_23_mount_front(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
 /// `Player.RotatedRelativePoint(pos, reverseRotation, addGfxOffY)` (Player.cs 4209) for a mounted player: the snapshot's
 /// `gfxOffY`, `fullRotation` and `mount.PlayerOffset`. A sleeping or sitting rider has more offsets: not ported (the trail
 /// checks for them).
-fn rotated_relative_point(b: &BodyDraw, mut pos: [f32; 2], reverse: bool, add_gfx_off_y: bool) -> [f32; 2] {
+pub(crate) fn rotated_relative_point(b: &BodyDraw, mut pos: [f32; 2], reverse: bool, add_gfx_off_y: bool) -> [f32; 2] {
     let num = if reverse { -b.full_rotation } else { b.full_rotation };
     let bottom = [b.position[0] + (b.width / 2) as f32, b.position[1] + b.height as f32];
     let vector = [bottom[0], bottom[1] + b.gfx_off_y];

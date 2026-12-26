@@ -32,7 +32,7 @@ fn balloon_size(env: &BodyEnv, k: i32) -> (i32, i32) {
     (env.size)(&format!("Images/Acc_Balloon_{k}"))
 }
 
-/// The shared body of both balloon layers: the torso-framed draw, or the animated draw (not comparable: the clock).
+/// The shared body of both balloon layers: the torso-framed draw, or the animated draw (by the clock on the wall).
 fn balloon_layer(b: &mut BodyDraw, env: &mut BodyEnv, id: i32, shader: i32) {
     if uses_torso_framing(id) {
         // (int)(Position.X - screen.X - bodyFrame.Width / 2 + width / 2), (int)(Position.Y - screen.Y + height - bodyFrame.Height + 4)
@@ -44,9 +44,7 @@ fn balloon_layer(b: &mut BodyDraw, env: &mut BodyEnv, id: i32, shader: i32) {
         b.push(d);
         return;
     }
-    // The animation frame: vanilla reads DateTime.Now; not comparable.
-    b.unported.push("balloon animation frame (DateTime.Now): not comparable (7e5-s4)");
-    let num = b.balloon_frame;
+    let num = env.extra.balloon_frame;
     // vector = Main.OffsetsPlayerOffhand[bodyFrame.Y / 56]; mirrored when facing left; minus the height when gravity is reversed.
     let mut vector = OFFSETS_PLAYER_OFFHAND[(b.body_frame[1] / 56) as usize];
     if b.direction != 1 {

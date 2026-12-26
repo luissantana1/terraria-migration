@@ -1167,7 +1167,7 @@ fn bytes(c: [i32; 4]) -> Rgba {
 
 /// One sprite of the generic draw: the source rectangle at `pos` (where the origin lands), scaled, with the colour as
 /// unpremultiplied bytes converted to 0..1 (the same convention as the gore draw).
-pub(crate) fn sprite(
+pub fn sprite(
     tex: TextureId,
     src: [f32; 4],
     pos: [f32; 2],

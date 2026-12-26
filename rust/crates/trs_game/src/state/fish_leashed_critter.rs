@@ -27,6 +27,12 @@ pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     g.leashed_critter.dummy.get().wet.set(true);
 }
 
+/// `GameContent.LeashedEntities.FishLeashedCritter.GetDrawOffset` (FishLeashedCritter.cs:26).
+#[inline]
+pub fn get_draw_offset<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
+    return flyer_leashed_critter::get_bobbing_offset(g, this);
+}
+
 /// `GameContent.LeashedEntities.FishLeashedCritter..ctor` (FishLeashedCritter.cs:9).
 pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     flyer_leashed_critter::init(g, this);

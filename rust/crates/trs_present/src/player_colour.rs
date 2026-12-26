@@ -13,6 +13,7 @@
 //! Not in this module (listed, not masked): the glow colours and glow masks (the layers read them: 7e2 and 7g), and the
 //! `Lighting.gameMenu` stub (the probe runs with the menu off, so `GetColorClamped` takes the engine's vector).
 
+use crate::player_buffs::BuffTint;
 use crate::player_drawset::Unported;
 
 /// `Microsoft.Xna.Framework.Color`: four bytes, `PackedValue` = R | G << 8 | B << 16 | A << 24.
@@ -110,6 +111,12 @@ pub struct ColourInput {
     pub shroomite_stealth: bool,
     pub set_vortex: bool,
     pub held_type: i32,
+    /// `Player.stealth` and `Main.gFade`.
+    pub stealth: f32,
+    pub g_fade: u8,
+    /// What his buffs do to the colours, and `GetHairColor(false)`.
+    pub buff_tint: Option<crate::player_buffs::BuffTint>,
+    pub hair_color_unlit: u32,
     /// The raw light vector at each sample tile (vanilla's `ILightingEngine.GetColor`), in the order of [`ColourSamples`].
     pub light_eye: [f32; 3],
     pub light_body: [f32; 3],
@@ -225,22 +232,16 @@ fn armor_brightness(num: i32) -> u8 {
     (62.5f32 * (1 + num) as f32) as u8
 }
 
-/// `PlayerDrawSet.BoringSetup`'s colour section, in vanilla's order. Errors on the display-doll path (not ported).
+/// `PlayerDrawHelper.DISPLAY_DOLL_DEFAULT_SKIN_COLOR`.
+const DISPLAY_DOLL_SKIN: Rgba = Rgba { r: 163, g: 121, b: 92, a: 255 };
+
+/// `PlayerDrawSet.BoringSetup`'s colour section, in vanilla's order.
 pub fn colours(i: &ColourInput, a: &ColourArgs) -> Result<PlayerColours, Unported> {
-    if i.is_display_doll {
-        return Err(Unported("display-doll colours (isDisplayDollOrInanimate) not ported"));
-    }
-    if i.social_ghost {
-        return Err(Unported("socialGhost colours (PlayerDrawSet.cs 1489-1516) not ported"));
-    }
     if i.social_ignore_light {
         return Err(Unported("socialIgnoreLight colours (1518-1537) not ported"));
     }
     if i.opacity_for_animation != 1f32 {
         return Err(Unported("opacityForAnimation colours (1539-1561) not ported"));
-    }
-    if i.shroomite_stealth || i.set_vortex || i.held_type == 3106 {
-        return Err(Unported("stealth colours (heldItem 3106, shroomite, vortex: 1563-1680) not ported"));
     }
     let im = i.immune_alpha;
     let sh = i.shimmer_transparency;
@@ -301,8 +302,18 @@ pub fn colours(i: &ColourInput, a: &ColourArgs) -> Result<PlayerColours, Unporte
         c.eye_whites = TRANSPARENT;
     }
 
-    // Not a display doll (915, 934-980): the mouse-text and ghost tints of the armour, then the shadow block.
-    if (a.head == 80 || a.head == 79 || a.head == 78 || a.head == 283) && a.body == 51 && a.legs == 47 {
+    // Display doll (914-932).
+    if i.is_display_doll && i.is_fullbright {
+        for v in [&mut c.head, &mut c.body_skin, &mut c.legs, &mut c.eyes, &mut c.eye_whites, &mut c.armor_head, &mut c.armor_body, &mut c.armor_legs] {
+            *v = WHITE;
+        }
+        c.display_doll_skin = DISPLAY_DOLL_SKIN;
+    } else if i.is_display_doll {
+        c.display_doll_skin = get_immune_alpha_pure(color_clamped(i.light_armor_body, DISPLAY_DOLL_SKIN), im, sh, shadow);
+    }
+    // Not a display doll (934-980): the mouse-text and ghost tints of the armour, then the shadow block.
+    let doll = i.is_display_doll;
+    if !doll && (a.head == 80 || a.head == 79 || a.head == 78 || a.head == 283) && a.body == 51 && a.legs == 47 {
         let mut num11 = i.mouse_text_color as f32 / 200f32 - 0.3f32;
         if shadow != 0f32 {
             num11 = 0f32;
@@ -311,7 +322,7 @@ pub fn colours(i: &ColourInput, a: &ColourArgs) -> Result<PlayerColours, Unporte
         tint_rgb(&mut c.armor_body, num11);
         tint_rgb(&mut c.armor_legs, num11);
     }
-    if a.head == 193 && a.body == 194 && a.legs == 134 {
+    if !doll && a.head == 193 && a.body == 194 && a.legs == 134 {
         let mut num12 = 0.6f32 - i.ghost_fade * 0.3f32;
         if shadow != 0f32 {
             num12 = 0f32;
@@ -319,6 +330,45 @@ pub fn colours(i: &ColourInput, a: &ColourArgs) -> Result<PlayerColours, Unporte
         tint_rgb(&mut c.armor_head, num12);
         tint_rgb(&mut c.armor_body, num12);
         tint_rgb(&mut c.armor_legs, num12);
+    }
+    // The buffs' tint (1413-1486).
+    match i.buff_tint {
+        None => {}
+        Some(BuffTint::Unlit) => {
+            let lit = |v: u32| get_immune_alpha(Rgba::from_packed(v), im, sh, shadow);
+            let white = get_immune_alpha(WHITE, im, sh, shadow);
+            (c.eye_whites, c.armor_head, c.armor_body, c.armor_legs) = (white, white, white, white);
+            (c.eyes, c.hair, c.head, c.body_skin, c.legs) = (lit(i.eye_color), lit(i.hair_color_unlit), lit(i.skin_color), lit(i.skin_color), lit(i.skin_color));
+            (c.shirt, c.under_shirt, c.pants, c.shoes) = (lit(i.shirt_color), lit(i.under_shirt_color), lit(i.pants_color), lit(i.shoe_color));
+        }
+        Some(BuffTint::Factor(k)) => {
+            for v in [&mut c.eye_whites, &mut c.eyes, &mut c.hair, &mut c.head, &mut c.body_skin, &mut c.shirt, &mut c.under_shirt, &mut c.pants, &mut c.legs, &mut c.shoes, &mut c.armor_head, &mut c.armor_body, &mut c.armor_legs] {
+                *v = Rgba { r: (v.r as f32 * k[0]) as u8, g: (v.g as f32 * k[1]) as u8, b: (v.b as f32 * k[2]) as u8, a: v.a };
+            }
+        }
+    }
+    // The ghost costume (`socialGhost`, Player.cs 37392; PlayerDrawSet.cs 1489): only the clothes, half seen through.
+    if i.social_ghost || (matches!(a.head, 101 | 156) && a.body == 66 && a.legs == 55) {
+        for v in [&mut c.eye_whites, &mut c.eyes, &mut c.hair, &mut c.head, &mut c.body_skin, &mut c.shirt, &mut c.under_shirt, &mut c.pants, &mut c.shoes, &mut c.legs, &mut c.display_doll_skin] {
+            *v = TRANSPARENT;
+        }
+        for v in [&mut c.armor_head, &mut c.armor_body, &mut c.armor_legs] {
+            v.a = v.a.min(i.g_fade);
+        }
+    }
+    if let Some((tint, fade)) = stealth_tint(i, shadow) {
+        for v in [&mut c.armor_head, &mut c.armor_body, &mut c.armor_legs] {
+            *v = match tint {
+                Tint::Parts(k, blue) => Rgba { r: (v.r as f32 * k) as u8, g: (v.g as f32 * k) as u8, b: (v.b as f32 * blue) as u8, a: (v.a as f32 * k) as u8 },
+                Tint::Colour(t) => {
+                    let m = |x: u8, y: u8| ((i32::from(x) * i32::from(y)) as f32 / 255f32) as u8;
+                    Rgba { r: m(v.r, t.r), g: m(v.g, t.g), b: m(v.b, t.b), a: m(v.a, t.a) }
+                }
+            };
+        }
+        for v in [&mut c.eye_whites, &mut c.eyes, &mut c.hair, &mut c.head, &mut c.body_skin, &mut c.shirt, &mut c.under_shirt, &mut c.pants, &mut c.shoes, &mut c.legs, &mut c.mount, &mut c.floating_tube, &mut c.display_doll_skin] {
+            *v = multiply(*v, fade);
+        }
     }
     if shadow > 0f32 {
         c.legs = TRANSPARENT;
@@ -360,6 +410,41 @@ pub fn colours(i: &ColourInput, a: &ColourArgs) -> Result<PlayerColours, Unporte
         c.armor_head = TRANSPARENT;
     }
     Ok(c)
+}
+
+/// What stealth does to the armour's colours: a factor for red, green and alpha and one for blue, or a colour.
+enum Tint {
+    Parts(f32, f32),
+    Colour(Rgba),
+}
+
+/// The stealth of the Psycho Knife (3106), Shroomite and Vortex armour (PlayerDrawSet.cs 1563-1680): the armour's tint, and the factor of every other colour.
+fn stealth_tint(i: &ColourInput, shadow: f32) -> Option<(Tint, f32)> {
+    let mixed = i.held_type == 3106 || i.shroomite_stealth;
+    if !mixed && !i.set_vortex {
+        return None;
+    }
+    let mut k = i.stealth.max(0.03f32);
+    let blue = (1f32 + k * 10f32) / 11f32;
+    if !(k < 1f32 - shadow) && shadow > 0f32 {
+        k = shadow * 0.5f32;
+    }
+    let tint = if mixed {
+        Tint::Parts(k, blue)
+    } else {
+        let to = |v: f32| ((1f32 + (v - 1f32) * (1f32 - k)).clamp(0f32, 1f32) * 255f32) as u8;
+        Tint::Colour(Rgba { r: to(0f32), g: to(0.12f32), b: to(0.16f32), a: to(0f32) })
+    };
+    Some((tint, k * k))
+}
+
+/// `drawinfo.stealth`, and the factor of the glow colours.
+pub fn stealth_of(i: &ColourInput, shadow: f32) -> (f32, f32) {
+    match stealth_tint(i, shadow) {
+        None => (1f32, 1f32),
+        Some((Tint::Parts(_, blue), fade)) => (blue, fade),
+        Some((Tint::Colour(_), fade)) => (fade.sqrt(), fade),
+    }
 }
 
 /// `colorX.R = (byte)((float)(int)colorX.R * k)` for R, G and B (alpha is not changed).
@@ -447,14 +532,31 @@ mod tests {
     }
 
     #[test]
-    fn shadow_makes_the_skin_transparent_and_display_doll_is_unported() {
+    fn a_shadow_and_a_ghost_costume_have_no_skin() {
         let mut a = args(-1, -1, -1);
         a.shadow = 0.5;
         let c = colours(&input(), &a).unwrap();
         assert_eq!(c.body_skin, TRANSPARENT);
         assert_eq!(c.hair, TRANSPARENT);
-        let mut i = input();
-        i.is_display_doll = true;
-        assert!(colours(&i, &args(-1, -1, -1)).is_err());
+        let i = ColourInput { g_fade: 100, ..input() };
+        let c = colours(&i, &args(101, 66, 55)).unwrap();
+        assert_eq!((c.body_skin, c.armor_body), (TRANSPARENT, Rgba { r: 255, g: 255, b: 255, a: 100 }));
+    }
+
+    #[test]
+    fn a_mannequin_has_skin_of_its_own() {
+        let i = ColourInput { is_display_doll: true, ..input() };
+        assert_eq!(colours(&i, &args(-1, -1, -1)).unwrap().display_doll_skin, DISPLAY_DOLL_SKIN);
+    }
+
+    #[test]
+    fn stealth_fades_the_skin_more_than_the_armour() {
+        let i = ColourInput { shroomite_stealth: true, stealth: 0.5, ..input() };
+        let c = colours(&i, &args(-1, -1, -1)).unwrap();
+        // Armour: red, green and alpha by 0.5, blue by 6/11; the rest by 0.25.
+        assert_eq!(c.armor_body, Rgba { r: 127, g: 127, b: 139, a: 127 });
+        assert_eq!(c.mount.a, 63);
+        assert_eq!(stealth_of(&i, 0.0), (6.0 / 11.0, 0.25));
+        assert_eq!(stealth_of(&input(), 0.0), (1.0, 1.0));
     }
 }

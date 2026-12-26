@@ -68906,6 +68906,909 @@ pub fn ai_adjust_player_item_rotation_to_face_projectile<'a>(
     }
 }
 
+/// `Projectile.AI_DisplayDoll` (Projectile.cs:22785).
+pub fn ai_display_doll<'a>(
+    g: &'a Gen,
+    this: &Ref<projectile::Object>,
+    mut doll: Ref<player::Object>,
+    mut weapon: Ref<item::Object>,
+    mut pose: te_display_doll_display_doll_pose::Struct,
+    bother_drawing: &mut bool,
+) {
+    projectile::ai_display_doll_reset(g, this, doll.clone());
+    (*bother_drawing) = true;
+    let mut flag: bool = false;
+    let mut pose2: i32 = pose.pose;
+    if (((pose2 - 4i32) as u32) <= 4u32) {
+        flag = true;
+    }
+    let mut num: i32 = this.ai_style.get();
+    's1: {
+        match num {
+            1i32 => {
+                if (this.type_.get() != 507i32) {
+                    (*bother_drawing) = false;
+                    break 's1;
+                }
+                this.draw_layer.set(7i32);
+                projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, 0.0f32);
+                projectile::entity_set_center(
+                    g,
+                    this,
+                    Vector2::op_addition(
+                        projectile::entity_get_center(g, this),
+                        Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 12.0f32),
+                    ),
+                );
+                projectile::entity_set_center(
+                    g,
+                    this,
+                    Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32((-2.0f32), (-2.0f32))),
+                );
+                this.alpha.set(0i32);
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            2i32 => {
+                this.draw_layer.set(7i32);
+                projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, 0.0f32);
+                if (doll.direction.get() == 1i32) {
+                    this.rotation.set((this.rotation.get() + 1.5707964f32));
+                }
+                match this.type_.get() {
+                    497i32 => {
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32(8.0f32, (-4.0f32))),
+                        );
+                    }
+                    69i32 | 70i32 | 621i32 => {
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(
+                                projectile::entity_get_center(g, this),
+                                Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, this.rotation.get()), 6.0f32),
+                            ),
+                        );
+                        this.rotation.set((this.rotation.get() + 3.1415927f32));
+                        match pose.pose {
+                            4i32 | 5i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32((6.0f32 * (doll.direction.get() as f32)), (-6.0f32)),
+                                    ),
+                                );
+                            }
+                            6i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32((6.0f32 * (doll.direction.get() as f32)), 0.0f32),
+                                    ),
+                                );
+                            }
+                            _ => {}
+                        }
+                    }
+                    1085i32 => {
+                        this.rotation.set((this.rotation.get() - (0.7853982f32 * (doll.direction.get() as f32))));
+                    }
+                    3i32 | 166i32 | 318i32 | 330i32 | 510i32 | 868i32 | 869i32 | 996i32 => {
+                        if (doll.direction.get() == 1i32) {
+                            projectile::entity_set_center(
+                                g,
+                                this,
+                                Vector2::op_subtraction(
+                                    projectile::entity_get_center(g, this),
+                                    Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, this.rotation.get()), 6.0f32),
+                                ),
+                            );
+                        } else {
+                            projectile::entity_set_center(
+                                g,
+                                this,
+                                Vector2::op_addition(
+                                    projectile::entity_get_center(g, this),
+                                    Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, this.rotation.get()), 6.0f32),
+                                ),
+                            );
+                        }
+                        match pose.pose {
+                            4i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32((6.0f32 * (doll.direction.get() as f32)), (-6.0f32)),
+                                    ),
+                                );
+                            }
+                            5i32 => {
+                                if (this.type_.get() != 318i32) {
+                                    projectile::entity_set_center(
+                                        g,
+                                        this,
+                                        Vector2::op_addition(
+                                            projectile::entity_get_center(g, this),
+                                            Vector2::new_f32_f32((6.0f32 * (doll.direction.get() as f32)), (-6.0f32)),
+                                        ),
+                                    );
+                                }
+                            }
+                            6i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32(0.0f32, 0.0f32)),
+                                );
+                            }
+                            _ => {}
+                        }
+                    }
+                    48i32 | 54i32 | 93i32 | 304i32 => {
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32(0.0f32, (-2.0f32))),
+                        );
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(
+                                projectile::entity_get_center(g, this),
+                                Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 11.0f32),
+                            ),
+                        );
+                    }
+                    599i32 => {
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32(4.0f32, (-2.0f32))),
+                        );
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(
+                                projectile::entity_get_center(g, this),
+                                Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 4.0f32),
+                            ),
+                        );
+                    }
+                    370i32 | 371i32 | 936i32 => {
+                        if (this.direction.get() == 1i32) {
+                            projectile::entity_set_center(
+                                g,
+                                this,
+                                Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32((-6.0f32), 0.0f32)),
+                            );
+                        }
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(
+                                projectile::entity_get_center(g, this),
+                                Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 12.0f32),
+                            ),
+                        );
+                        this.rotation.set((this.rotation.get() + 3.1415927f32));
+                        match pose.pose {
+                            4i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32((2.0f32 * (doll.direction.get() as f32)), (-2.0f32)),
+                                    ),
+                                );
+                            }
+                            5i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32((2.0f32 * (doll.direction.get() as f32)), (-2.0f32)),
+                                    ),
+                                );
+                            }
+                            6i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32((4.0f32 * (doll.direction.get() as f32)), (-4.0f32)),
+                                    ),
+                                );
+                            }
+                            7i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32((8.0f32 * (doll.direction.get() as f32)), (-6.0f32)),
+                                    ),
+                                );
+                            }
+                            8i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32((8.0f32 * (doll.direction.get() as f32)), (-2.0f32)),
+                                    ),
+                                );
+                            }
+                            _ => {}
+                        }
+                        if (this.type_.get() == 936i32) {
+                            projectile::entity_set_center(
+                                g,
+                                this,
+                                Vector2::op_subtraction(
+                                    projectile::entity_get_center(g, this),
+                                    Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 8.0f32),
+                                ),
+                            );
+                        }
+                    }
+                    _ => {}
+                }
+                this.alpha.set(0i32);
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            3i32 => {
+                if (this.type_.get() == 301i32) {
+                    unsafe { this.ai.r() }.at((0i32) as usize).set((-1000.0f32));
+                }
+                if ((this.type_.get() >= 0i32)
+                    && ((this.type_.get() == 866i32) || unsafe { g.projectile_id_sets.is_a_phaseblade.r() }.at((this.type_.get()) as usize).get()))
+                {
+                    (*bother_drawing) = false;
+                    break 's1;
+                }
+                let mut rotation_addon: f32 = 0.0f32;
+                if (this.type_.get() == 182i32) {
+                    rotation_addon = (-1.5707964f32);
+                }
+                this.draw_layer.set(7i32);
+                projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, rotation_addon);
+                match this.type_.get() {
+                    182i32 => {
+                        if (doll.direction.get() == 1i32) {
+                            this.rotation.set((this.rotation.get() + 1.5707964f32));
+                            projectile::entity_set_center(
+                                g,
+                                this,
+                                Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32((-4.0f32), 0.0f32)),
+                            );
+                        }
+                        match pose.pose {
+                            4i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32(((4i32 * doll.direction.get()) as f32), 0.0f32),
+                                    ),
+                                );
+                            }
+                            5i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32(((2i32 * doll.direction.get()) as f32), 0.0f32),
+                                    ),
+                                );
+                            }
+                            6i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32(((4i32 * doll.direction.get()) as f32), 0.0f32),
+                                    ),
+                                );
+                            }
+                            7i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32(((4i32 * doll.direction.get()) as f32), 0.0f32),
+                                    ),
+                                );
+                            }
+                            8i32 => {
+                                projectile::entity_set_center(
+                                    g,
+                                    this,
+                                    Vector2::op_addition(
+                                        projectile::entity_get_center(g, this),
+                                        Vector2::new_f32_f32(((2i32 * doll.direction.get()) as f32), 0.0f32),
+                                    ),
+                                );
+                            }
+                            _ => {}
+                        }
+                    }
+                    6i32 | 19i32 | 52i32 | 113i32 | 272i32 | 867i32 => {
+                        if (doll.direction.get() == 1i32) {
+                            this.rotation.set((this.rotation.get() + 1.5707964f32));
+                        }
+                    }
+                    33i32 | 333i32 => {
+                        if (doll.direction.get() == 1i32) {
+                            projectile::entity_set_center(
+                                g,
+                                this,
+                                Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32((-2.0f32), 0.0f32)),
+                            );
+                        }
+                    }
+                    320i32 => {
+                        if (doll.direction.get() == 1i32) {
+                            this.rotation.set((this.rotation.get() + 1.5707964f32));
+                        }
+                        this.rotation.set((this.rotation.get() - (1.5707964f32 * (doll.direction.get() as f32))));
+                    }
+                    _ => {}
+                }
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+                if ((*bother_drawing) && (this.type_.get() == 902i32)) {
+                    unsafe { doll.owned_projectile_counts.r() }.at((902i32) as usize).set(1i32);
+                }
+            }
+            9i32 => {
+                if (this.type_.get() != 491i32) {
+                    (*bother_drawing) = false;
+                    break 's1;
+                }
+                this.draw_layer.set(7i32);
+                projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, 0.0f32);
+                this.rotation.set((this.rotation.get() + 0.7853982f32));
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            13i32 => {
+                this.sprite_direction.set(this.direction.get());
+                projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, 0.0f32);
+                this.draw_layer.set(7i32);
+                if (this.type_.get() == 481i32) {
+                    projectile::entity_set_center(
+                        g,
+                        this,
+                        Vector2::op_addition(
+                            projectile::entity_get_center(g, this),
+                            Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 56.0f32),
+                        ),
+                    );
+                    match pose.pose {
+                        4i32 => {
+                            projectile::entity_set_center(
+                                g,
+                                this,
+                                Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32(0.0f32, 2.0f32)),
+                            );
+                        }
+                        8i32 => {
+                            projectile::entity_set_center(
+                                g,
+                                this,
+                                Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::new_f32_f32(0.0f32, (-8.0f32))),
+                            );
+                        }
+                        _ => {}
+                    }
+                } else {
+                    projectile::entity_set_center(
+                        g,
+                        this,
+                        Vector2::op_addition(
+                            projectile::entity_get_center(g, this),
+                            Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 50.0f32),
+                        ),
+                    );
+                }
+                this.alpha.set(0i32);
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            15i32 => {
+                this.sprite_direction.set(this.direction.get());
+                this.position.set(Vector2::new_f32_f32(
+                    (player::entity_get_center(g, &doll).x + ((9i32 * doll.direction.get()) as f32)),
+                    (player::entity_get_bottom(g, &doll).y - 12.0f32),
+                ));
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            16i32 => {
+                if (((((this.type_.get() >= 134i32) && (this.type_.get() <= 144i32)) || ((this.type_.get() >= 338i32) && (this.type_.get() <= 341i32)))
+                    || ((this.type_.get() >= 803i32) && (this.type_.get() <= 810i32)))
+                    || ((this.type_.get() >= 784i32) && (this.type_.get() <= 801i32)))
+                {
+                    (*bother_drawing) = false;
+                    break 's1;
+                }
+                this.sprite_direction.set(this.direction.get());
+                this.draw_layer.set(7i32);
+                projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, (-1.5707964f32));
+                if (doll.direction.get() == 1i32) {
+                    this.rotation.set((this.rotation.get() + 1.5707964f32));
+                }
+                projectile::entity_set_center(
+                    g,
+                    this,
+                    Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::op_multiply_vector2_f32(Vector2::unit_y(), (-2.0f32))),
+                );
+                projectile::entity_set_center(
+                    g,
+                    this,
+                    Vector2::op_addition(
+                        projectile::entity_get_center(g, this),
+                        Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 4.0f32),
+                    ),
+                );
+                if (this.type_.get() == 517i32) {
+                    projectile::entity_set_center(
+                        g,
+                        this,
+                        Vector2::op_addition(
+                            projectile::entity_get_center(g, this),
+                            Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 2.0f32),
+                        ),
+                    );
+                }
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            19i32 => {
+                this.direction.set(doll.direction.get());
+                this.sprite_direction.set((-this.direction.get()));
+                let mut unit_x: Vector2 = Vector2::unit_x();
+                let mut num6: f32 = 0.0f32;
+                if pose.item_aim_radians.is_some() {
+                    num6 = pose.item_aim_radians.expect("InvalidOperationException");
+                }
+                unit_x = utils::rotated_by_vector2_f64_vector2(g, unit_x, (num6 as f64), Default::default());
+                if (this.direction.get() == (-1i32)) {
+                    unit_x.x = (unit_x.x * (-1.0f32));
+                }
+                this.velocity.set(unit_x);
+                let mut item_animation: i32 = 25i32;
+                match this.type_.get() {
+                    367i32 | 368i32 => {
+                        item_animation = 20i32;
+                    }
+                    130i32 => {
+                        this.position.set(Vector2::op_addition(this.position.get(), Vector2::op_multiply_vector2_f32(this.velocity.get(), 44.0f32)));
+                        item_animation = 50i32;
+                    }
+                    877i32 | 878i32 | 879i32 => {
+                        this.position.set(Vector2::op_addition(this.position.get(), Vector2::op_multiply_vector2_f32(this.velocity.get(), 74.0f32)));
+                        item_animation = 50i32;
+                        this.alpha.set(0i32);
+                    }
+                    _ => {}
+                }
+                this.position.set(Vector2::op_addition(
+                    this.position.get(),
+                    Vector2::op_multiply_vector2_f32(
+                        this.velocity.get(),
+                        projectile::ai_019_spears_get_spear_offset_relative_to_player(g, this, doll.clone(), item_animation, 100i32),
+                    ),
+                ));
+                this.rotation.set((((math::atan2((unit_x.y as f64), (unit_x.x as f64)) as f32) + 1.5707964f32) + 0.7853982f32));
+                if (this.sprite_direction.get() == (-1i32)) {
+                    this.rotation.set((this.rotation.get() - 1.5707964f32));
+                }
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            20i32 => {
+                this.sprite_direction.set(this.direction.get());
+                let mut spinningpoint3: Vector2 =
+                    Vector2::op_multiply_vector2_f32(Vector2::op_multiply_vector2_f32(Vector2::unit_x(), weapon.shoot_speed.get()), this.scale.get());
+                let mut num5: f32 = 0.0f32;
+                if pose.item_aim_radians.is_some() {
+                    num5 = pose.item_aim_radians.expect("InvalidOperationException");
+                }
+                spinningpoint3 = utils::rotated_by_vector2_f64_vector2(g, spinningpoint3, (num5 as f64), Default::default());
+                if (this.direction.get() == (-1i32)) {
+                    spinningpoint3.x = (spinningpoint3.x * (-1.0f32));
+                }
+                this.velocity.set(spinningpoint3);
+                this.position.set(Vector2::op_addition(this.position.get(), spinningpoint3));
+                this.rotation.set(((math::atan2((spinningpoint3.y as f64), (spinningpoint3.x as f64)) as f32) + 1.5707964f32));
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            26i32 => {
+                if ((this.type_.get() != 1094i32) && (this.type_.get() != 1113i32)) {
+                    (*bother_drawing) = false;
+                    break 's1;
+                }
+                this.alpha.set(0i32);
+                this.draw_layer.set(7i32);
+                unsafe { this.ai.r() }.at((0i32) as usize).set(1000.0f32);
+                projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, (-1.5707964f32));
+                projectile::entity_set_center(
+                    g,
+                    this,
+                    Vector2::op_subtraction(
+                        player::entity_get_center(g, &doll),
+                        Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 12.0f32),
+                    ),
+                );
+                if (doll.direction.get() == 1i32) {
+                    this.rotation.set((this.rotation.get() + 1.5707964f32));
+                }
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            75i32 | 161i32 => {
+                if (this.type_.get() == 445i32) {
+                    unsafe { this.ai.r() }.at((2i32) as usize).set((-1000.0f32));
+                }
+                this.sprite_direction.set(this.direction.get());
+                let mut spinningpoint2: Vector2 =
+                    Vector2::op_multiply_vector2_f32(Vector2::op_multiply_vector2_f32(Vector2::unit_x(), weapon.shoot_speed.get()), this.scale.get());
+                let mut num3: f32 = 0.0f32;
+                if pose.item_aim_radians.is_some() {
+                    num3 = pose.item_aim_radians.expect("InvalidOperationException");
+                }
+                spinningpoint2 = utils::rotated_by_vector2_f64_vector2(g, spinningpoint2, (num3 as f64), Default::default());
+                if (this.direction.get() == (-1i32)) {
+                    spinningpoint2.x = (spinningpoint2.x * (-1.0f32));
+                }
+                this.velocity.set(spinningpoint2);
+                this.position.set(Vector2::op_addition(this.position.get(), spinningpoint2));
+                match this.type_.get() {
+                    439i32 | 633i32 => {
+                        this.frame.set(player::calculate_frame_from_misc_counter(
+                            g,
+                            &doll,
+                            4i32,
+                            0i32,
+                            unsafe { g.main.proj_frames.r() }.at((this.type_.get()) as usize).get(),
+                        ));
+                    }
+                    615i32 => {
+                        this.frame.set(player::calculate_frame_from_misc_counter(
+                            g,
+                            &doll,
+                            3i32,
+                            0i32,
+                            unsafe { g.main.proj_frames.r() }.at((this.type_.get()) as usize).get(),
+                        ));
+                    }
+                    714i32 => {
+                        this.frame.set(player::calculate_frame_from_misc_counter(
+                            g,
+                            &doll,
+                            5i32,
+                            0i32,
+                            unsafe { g.main.proj_frames.r() }.at((this.type_.get()) as usize).get(),
+                        ));
+                        this.ai.get().at((0i32) as usize).set((player::calculate_frame_from_misc_counter(g, &doll, 90i32, 0i32, 90i32) as f32));
+                    }
+                    _ => {}
+                }
+                let mut num4: f32 = 1.5707964f32;
+                if (this.ai_style.get() == 161i32) {
+                    this.position.set(Vector2::op_addition(this.position.get(), Vector2::op_multiply_vector2_f32(spinningpoint2, 1.5f32)));
+                }
+                match this.type_.get() {
+                    595i32 | 615i32 | 630i32 | 705i32 | 714i32 | 735i32 => {
+                        num4 = 0.0f32;
+                        if (this.sprite_direction.get() == (-1i32)) {
+                            num4 = 3.1415927f32;
+                        }
+                    }
+                    927i32 => {
+                        num4 = 0.0f32;
+                    }
+                    938i32 | 939i32 | 940i32 | 941i32 | 942i32 | 943i32 | 944i32 | 945i32 | 1127i32 => {
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::op_multiply_vector2_f32(spinningpoint2, 10.0f32)),
+                        );
+                    }
+                    802i32 => {
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::op_multiply_vector2_f32(spinningpoint2, 8.0f32)),
+                        );
+                    }
+                    842i32 => {
+                        projectile::entity_set_center(
+                            g,
+                            this,
+                            Vector2::op_addition(projectile::entity_get_center(g, this), Vector2::op_multiply_vector2_f32(spinningpoint2, 4.0f32)),
+                        );
+                    }
+                    _ => {}
+                }
+                this.rotation.set(((math::atan2((spinningpoint2.y as f64), (spinningpoint2.x as f64)) as f32) + num4));
+                if ((this.type_.get() == 595i32) || (this.type_.get() == 735i32)) {
+                    projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, (-1.5707964f32));
+                }
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            99i32 => {
+                this.sprite_direction.set(this.direction.get());
+                this.position.set(Vector2::new_f32_f32(
+                    (player::entity_get_center(g, &doll).x + ((9i32 * doll.direction.get()) as f32)),
+                    (player::entity_get_bottom(g, &doll).y - 8.0f32),
+                ));
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            100i32 => {
+                let mut zero: Vector2 = Vector2::zero();
+                zero.x = ((doll.direction.get() as f32) * 6.0f32);
+                zero.y = (doll.grav_dir.get() * (-14.0f32));
+                this.rotation.set((if (doll.grav_dir.get() == 1.0f32) { 0.0f32 } else { 3.1415927f32 }));
+                this.sprite_direction.set(this.direction.get());
+                let mut vector: Vector2 =
+                    Vector2::op_multiply_vector2_f32(unsafe { g.main.offsets_player_onhand.r() }.at((doll.body_frame.get().y / 56i32) as usize).get(), 2.0f32);
+                if (doll.direction.get() != 1i32) {
+                    vector.x = ((doll.body_frame.get().width as f32) - vector.x);
+                }
+                if (doll.grav_dir.get() != 1.0f32) {
+                    vector.y = ((doll.body_frame.get().height as f32) - vector.y);
+                }
+                vector = Vector2::op_subtraction(
+                    vector,
+                    Vector2::op_division_vector2_f32(
+                        Vector2::new_f32_f32(((doll.body_frame.get().width - doll.width.get()) as f32), ((doll.body_frame.get().height - 42i32) as f32)),
+                        2.0f32,
+                    ),
+                );
+                projectile::entity_set_center(
+                    g,
+                    this,
+                    utils::floor(
+                        g,
+                        Vector2::op_subtraction(
+                            player::rotated_relative_point(
+                                g,
+                                &doll,
+                                Vector2::op_addition(
+                                    Vector2::op_addition(
+                                        Vector2::op_subtraction(
+                                            player::get_mounted_center(g, &doll),
+                                            Vector2::op_division_vector2_f32(Vector2::new_f32_f32(20.0f32, 42.0f32), 2.0f32),
+                                        ),
+                                        vector,
+                                    ),
+                                    zero,
+                                ),
+                                false,
+                                true,
+                                0i32,
+                            ),
+                            this.velocity.get(),
+                        ),
+                    ),
+                );
+                if (this.type_.get() == 535i32) {
+                    this.frame.set(player::calculate_frame_from_misc_counter(g, &doll, 6i32, 0i32, 8i32));
+                }
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            113i32 => {
+                this.draw_layer.set(7i32);
+                projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, 0.0f32);
+                this.alpha.set(0i32);
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            140i32 | 142i32 => {
+                if (this.type_.get() == 697i32) {
+                    this.scale.set(1.0f32);
+                }
+                this.sprite_direction.set(this.direction.get());
+                let mut spinningpoint4: Vector2 = Vector2::op_multiply_vector2_f32(Vector2::unit_x(), 12.0f32);
+                if (num == 140i32) {
+                    spinningpoint4 = Vector2::op_multiply_vector2_f32(Vector2::unit_x(), 4.0f32);
+                }
+                let mut num7: f32 = 0.0f32;
+                if pose.item_aim_radians.is_some() {
+                    num7 = pose.item_aim_radians.expect("InvalidOperationException");
+                }
+                spinningpoint4 = utils::rotated_by_vector2_f64_vector2(g, spinningpoint4, (num7 as f64), Default::default());
+                if (this.direction.get() == (-1i32)) {
+                    spinningpoint4.x = (spinningpoint4.x * (-1.0f32));
+                }
+                this.velocity.set(spinningpoint4);
+                this.position.set(Vector2::op_addition(this.position.get(), spinningpoint4));
+                let mut num8: f32 = 1.5707964f32;
+                let mut num9: i32 = this.type_.get();
+                if (num9 != 699i32) {
+                    num8 = 0.0f32;
+                    if (this.sprite_direction.get() == (-1i32)) {
+                        num8 = 3.1415927f32;
+                    }
+                } else {
+                    num8 = (0.7853982f32 * (this.direction.get() as f32));
+                    if (this.sprite_direction.get() == (-1i32)) {
+                        num8 = ((0.7853982f32 * (this.direction.get() as f32)) + 3.1415927f32);
+                    }
+                    this.position.set(Vector2::op_addition(
+                        this.position.get(),
+                        Vector2::op_multiply_vector2_vector2(
+                            Vector2::op_multiply_vector2_f32(
+                                utils::rotated_by_vector2_f64_vector2(g, Vector2::new_f32_f32(1.0f32, (-1.0f32)), (num7 as f64), Default::default()),
+                                75.0f32,
+                            ),
+                            Vector2::new_f32_f32((doll.direction.get() as f32), 1.0f32),
+                        ),
+                    ));
+                    if (pose.pose == 5i32) {
+                        {
+                            let v_ = &this.position;
+                            let n_ = (v_.get().x - ((doll.direction.get() * 4i32) as f32));
+                            let mut t_ = v_.get();
+                            t_.x = n_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (pose.pose == 8i32) {
+                        {
+                            let v_ = &this.position;
+                            let n_ = (v_.get().y - 8.0f32);
+                            let mut t_ = v_.get();
+                            t_.y = n_;
+                            v_.set(t_);
+                        }
+                    }
+                }
+                this.alpha.set(0i32);
+                this.rotation.set(((math::atan2((spinningpoint4.y as f64), (spinningpoint4.x as f64)) as f32) + num8));
+                if (this.type_.get() == 699i32) {
+                    this.position.set(Vector2::op_addition(
+                        this.position.get(),
+                        utils::rotated_by_vector2_f64_vector2(
+                            g,
+                            Vector2::new_f32_f32(((110i32 * this.direction.get()) as f32), (-6.0f32)),
+                            (this.rotation.get() as f64),
+                            Default::default(),
+                        ),
+                    ));
+                    this.position.set(Vector2::op_addition(
+                        this.position.get(),
+                        Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, spinningpoint4, Vector2::zero()), (-40.0f32)),
+                    ));
+                }
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            165i32 => {
+                unsafe { this.ai.r() }.at((0i32) as usize).set(12.0f32);
+                unsafe { this.ai.r() }.at((1i32) as usize).set(0.4f32);
+                let mut spinningpoint: Vector2 = Vector2::op_multiply_vector2_f32(Vector2::unit_x(), 1.0f32);
+                let mut num2: f32 = 0.0f32;
+                if pose.item_aim_radians.is_some() {
+                    num2 = pose.item_aim_radians.expect("InvalidOperationException");
+                }
+                spinningpoint = utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (num2 as f64), Default::default());
+                if (this.direction.get() == (-1i32)) {
+                    spinningpoint.x = (spinningpoint.x * (-1.0f32));
+                }
+                this.velocity.set(spinningpoint);
+                projectile::entity_set_center(
+                    g,
+                    this,
+                    Vector2::op_addition(
+                        player::get_arm_position(g, &doll),
+                        Vector2::op_multiply_vector2_f32(this.velocity.get(), (unsafe { this.ai.r() }.at((0i32) as usize).get() - 1.0f32)),
+                    ),
+                );
+                this.sprite_direction.set((if !(Vector2::dot_vector2_vector2(this.velocity.get(), Vector2::unit_x()) < 0.0f32) { 1i32 } else { (-1i32) }));
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            182i32 => {
+                this.draw_layer.set(7i32);
+                projectile::ai_display_doll_item_display(g, this, doll.clone(), weapon.clone(), pose, 0.7853982f32);
+                this.alpha.set(0i32);
+                if !flag {
+                    (*bother_drawing) = false;
+                }
+            }
+            _ => {
+                (*bother_drawing) = false;
+            }
+        }
+    }
+}
+
+/// `Projectile.AI_DisplayDoll_ItemDisplay` (Projectile.cs:22750).
+#[inline]
+pub fn ai_display_doll_item_display<'a>(
+    g: &'a Gen,
+    this: &Ref<projectile::Object>,
+    mut doll: Ref<player::Object>,
+    mut weapon: Ref<item::Object>,
+    mut pose: te_display_doll_display_doll_pose::Struct,
+    mut rotation_addon: f32,
+) -> bool {
+    this.sprite_direction.set(this.direction.get());
+    let mut spinningpoint: Vector2 =
+        Vector2::op_multiply_vector2_f32(Vector2::op_multiply_vector2_f32(Vector2::unit_x(), weapon.shoot_speed.get()), weapon.scale.get());
+    let mut num: f32 = 0.0f32;
+    if pose.item_aim_radians.is_some() {
+        num = pose.item_aim_radians.expect("InvalidOperationException");
+    }
+    spinningpoint = utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (num as f64), Default::default());
+    if (this.direction.get() == (-1i32)) {
+        spinningpoint.x = (spinningpoint.x * (-1.0f32));
+    }
+    this.velocity.set(spinningpoint);
+    this.position.set(Vector2::op_addition(this.position.get(), spinningpoint));
+    let mut hand_position: Option<Vector2> = player::get_hand_position(g, &doll);
+    if hand_position.is_some() {
+        projectile::entity_set_center(g, this, hand_position.expect("InvalidOperationException"));
+    }
+    this.rotation.set((utils::to_rotation_vector2_(g, this.velocity.get()) + (rotation_addon * (doll.direction.get() as f32))));
+    if (doll.direction.get() == (-1i32)) {
+        this.rotation.set((this.rotation.get() + 1.5707964f32));
+    }
+    return true;
+}
+
+/// `Projectile.AI_DisplayDoll_Reset` (Projectile.cs:22779).
+#[inline]
+pub fn ai_display_doll_reset<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut doll: Ref<player::Object>) {
+    this.sprite_direction.set({
+        let x_ = doll.direction.get();
+        this.direction.set(x_);
+        x_
+    });
+    projectile::entity_set_center(g, this, player::get_mounted_center(g, &doll));
+}
+
 /// `Projectile.AI_GetMyGroupIndexAndFillBlackList` (Projectile.cs:52819).
 #[inline]
 pub fn ai_get_my_group_index_and_fill_black_list<'a>(

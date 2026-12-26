@@ -78,6 +78,21 @@ pub enum Tex {
     Waterfall(u16),
     /// `Images/{name}`: a single overlay sheet (the bug jars, the timers, ...).
     Image(&'static str),
+    /// No sheet of its own: the item at the tile `src[0]`, `src[1]` ([`DrawEnv::contents`]), not larger than `src[2]`, or standing on a plate if that is 0.
+    Contents,
+}
+
+/// An item somebody put on furniture (`TEItemFrame`, `TEFoodPlatter`, `TEWeaponsRack`, `TEDeadCellsDisplayJar`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Contents {
+    pub item: i32,
+    pub scale: f32,
+    /// -12: an expert mode's item.
+    pub rare: i32,
+    pub color: [u8; 4],
+    pub alpha: i32,
+    /// -1: none.
+    pub glow_mask: i32,
 }
 
 impl Tex {
@@ -100,6 +115,7 @@ impl Tex {
             Tex::Flame(n) => format!("Images/Flame_{n}"),
             Tex::Waterfall(n) => format!("Images/Waterfall_{n}"),
             Tex::Image(name) => format!("Images/{name}"),
+            Tex::Contents => String::new(),
         }
     }
 }
@@ -223,6 +239,12 @@ pub struct DrawEnv {
     pub shimmer_alpha: f32,
     /// The presented light map (step 6); `None` draws everything fully lit (tests, the unlit preview).
     pub light: Option<crate::light::LightView>,
+    /// `Main.liquidAlpha` while the water changes its colour, `None` when it has.
+    pub liquid_alpha: Option<[f32; 15]>,
+    /// The local player's `lavaOpacity`.
+    pub lava_opacity: f32,
+    /// What lies on the furniture, by the furniture's top left tile.
+    pub contents: std::collections::HashMap<(i32, i32), Contents>,
 }
 
 impl Default for DrawEnv {
@@ -236,6 +258,9 @@ impl Default for DrawEnv {
             anim: tile_data::DrawAnim::default(),
             shimmer_alpha: 0.0,
             light: None,
+            liquid_alpha: None,
+            lava_opacity: 1.0,
+            contents: Default::default(),
         }
     }
 }

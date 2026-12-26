@@ -53,6 +53,8 @@ pub struct GoreEdits {
     pub time_left: Option<i32>,
     pub scale: Option<f32>,
     pub sticky: Option<bool>,
+    /// The velocity it was made with, times the first, less the second upwards.
+    pub slowed: Option<[f32; 2]>,
 }
 
 impl GoreEdits {
@@ -60,6 +62,9 @@ impl GoreEdits {
     pub fn apply(&self, g: &mut trs_present::gore::Gore) {
         if let Some(v) = self.velocity {
             g.velocity = Vec2::new(v[0], v[1]);
+        }
+        if let Some([keep, up]) = self.slowed {
+            g.velocity = Vec2::new(g.velocity.x * keep, g.velocity.y * keep - up);
         }
         if let Some(s) = self.shift {
             g.position = Vec2::new(g.position.x + s[0], g.position.y + s[1]);
@@ -154,7 +159,7 @@ pub fn decode_hit_feed(b: &[u8]) -> Result<HostHitFeed, String> {
         let flags = r.u8()?;
         let (v, shift, alpha, time_left, s) = ([r.f32()?, r.f32()?], [r.f32()?, r.f32()?], r.i32()?, r.i32()?, r.f32()?);
         let on = |bit: u8| flags & bit != 0;
-        let edits = GoreEdits { velocity: on(1).then_some(v), shift: on(2).then_some(shift), alpha: on(4).then_some(alpha), time_left: on(8).then_some(time_left), scale: on(16).then_some(s), sticky: on(32).then_some(on(64)) };
+        let edits = GoreEdits { slowed: None, velocity: on(1).then_some(v), shift: on(2).then_some(shift), alpha: on(4).then_some(alpha), time_left: on(8).then_some(time_left), scale: on(16).then_some(s), sticky: on(32).then_some(on(64)) };
         feed.gore.push(HitGore { position, velocity, kind, scale, edits });
     }
     for _ in 0..nt {

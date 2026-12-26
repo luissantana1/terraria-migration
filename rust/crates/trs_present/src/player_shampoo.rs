@@ -21,6 +21,20 @@ pub const SHAMPOO_DUST_TYPE: i32 = 204;
 pub trait BodyDust {
     fn new_dust(&mut self, s: Spawn, rng: &mut UnifiedRandom) -> usize;
     fn dust(&mut self, i: usize) -> &mut Dust;
+    /// A `Gore.NewGore` of the body (hearts, ogre spit); a caller without gore drops it.
+    fn new_gore(&mut self, _g: BodyGore) {}
+}
+
+/// The arguments of `Gore.NewGore`, and what is done to the gore afterwards: its velocity times `keep`, less `up`; `sticky` false takes that away.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BodyGore {
+    pub position: Vec2,
+    pub velocity: Vec2,
+    pub kind: i32,
+    pub scale: f32,
+    pub keep: f32,
+    pub up: f32,
+    pub sticky: bool,
 }
 
 /// `Main.rgbToHsl(c).Z` (Main.cs 49049): the lightness, `(max + min) / 2` in single precision.

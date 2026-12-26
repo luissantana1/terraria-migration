@@ -8,6 +8,7 @@ pub mod effects;
 pub mod entity;
 pub mod files;
 pub mod game;
+mod furniture;
 pub mod given;
 pub mod host;
 pub mod input;

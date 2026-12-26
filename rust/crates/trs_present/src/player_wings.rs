@@ -1,15 +1,14 @@
 //! `DrawPlayer_09_Wings` (PlayerDrawLayers.cs 655-1106), plan 69 7e5-s2: the wing layer, one branch per wing id, literal.
 //!
 //! Vanilla's `drawinfo.stealth` is mutated in place by several branches (`stealth *= stealth; stealth *= 1 - shadow`), and
-//! the later layers read it, so `b.stealth` is mutated here in the same order. Branches that need inputs the snapshot does
-//! not carry are recorded in `b.unported` and drawn as far as they go: the render-target wing (44), the starboard rainbow
-//! trail (45), the Luna glow (51), the chicken-bones glow of the wing variant (47), the `shadowPos` trail (38) and the
-//! `gFade` clamp (11, the colour is kept).
+//! the later layers read it, so `b.stealth` is mutated here in the same order. Wings 44's
+//! rainbow is `Extra_171` through a shader pass: the client draws that sheet with it (`trs_client/src/players.rs`).
 
 use super::player_body::{extra_tex, glow_tex, named_tex, BodyDraw, BodyEnv};
 use super::player_colour::{get_immune_alpha_pure, multiply, Rgba, WHITE};
 use super::player_head::lerp_colour;
 use super::player_quad::{DrawData, Tex};
+use crate::npc_draw::{remap, wrapped_lerp};
 
 const PI: f32 = std::f32::consts::PI;
 
@@ -71,7 +70,9 @@ fn scale2(a: [f32; 2], s: f32) -> [f32; 2] {
 
 /// `Vector2.RotatedBy(radians)`.
 fn rotated_by(v: [f32; 2], a: f32) -> [f32; 2] {
-    let (s, c) = a.sin_cos();
+    // `Math.Cos` of a double: a wing's bit can stand right on a pixel's edge.
+    let (s, c) = (a as f64).sin_cos();
+    let (s, c) = (s as f32, c as f32);
     [v[0] * c - v[1] * s, v[0] * s + v[1] * c]
 }
 
@@ -89,6 +90,44 @@ fn square_stealth(b: &mut BodyDraw) {
 fn push_wing(b: &mut BodyDraw, mut d: DrawData) {
     d.shader = b.copied.wings;
     b.push(d);
+}
+
+/// `DrawStarboardRainbowTrail` (PlayerDrawLayers.cs 2903): the way he came, in stretched pieces of the rainbow (projectile 250's sheet).
+fn rainbow_trail(b: &mut BodyDraw, env: &mut BodyEnv, dirs: [f32; 2]) {
+    if b.shadow != 0f32 {
+        return;
+    }
+    let num = (b.adv_shadow_count - 1).min(30);
+    let far = |a: [f32; 2], c: [f32; 2]| ((a[0] - c[0]) * (a[0] - c[0]) + (a[1] - c[1]) * (a[1] - c[1])).sqrt();
+    let way: f32 = (1..=num.max(0) as usize).map(|k| far(b.adv_shadow_pos[k], b.adv_shadow_pos[k - 1])).sum();
+    let strength = (way / 160f32).clamp(0f32, 1f32);
+    let Some(t) = named_tex(env, "Images/Projectile_250") else { return };
+    // `DefaultSize` is 20 by 42.
+    let from = if dirs[1] < 0f32 { [10f32, 4f32] } else { [10f32, 38f32] };
+    let at = |b: &BodyDraw, env: &BodyEnv, k: usize| {
+        let oy = super::player_body::OFFSETS_PLAYER_HEADGEAR_Y.get(env.extra.shadow_frames[k] as usize).copied().unwrap_or(0f32);
+        let p = b.adv_shadow_pos[k];
+        super::player_mount::rotated_relative_point(b, [p[0] + from[0], p[1] + from[1] + oy], true, false)
+    };
+    for k in (1..=num.max(0) as usize).rev() {
+        let (p, q) = (at(b, env, k), at(b, env, k - 1));
+        let wide = (q[0] - p[0]).abs();
+        let mut n = 1f32 - k as f32 / num as f32;
+        n *= n;
+        n *= (wide / 4f32).clamp(0f32, 1f32);
+        n *= 0.5f32;
+        n *= n;
+        let c = multiply(multiply(Rgba { r: 255, g: 255, b: 255, a: 64 }, n), strength);
+        if c == (Rgba { r: 0, g: 0, b: 0, a: 0 }) {
+            continue;
+        }
+        for s in [0f32, 0.25f32, 0.5f32, 0.75f32] {
+            let pos = [p[0] + (q[0] - p[0]) * s - env.screen[0], p[1] + (q[1] - p[1]) * s - env.screen[1]];
+            let mut d = DrawData::new8(Some(t.clone()), pos, None, c, PI / 2f32 * b.direction as f32, [(t.w / 2) as f32, (t.h / 2) as f32], 1f32, b.player_effect);
+            d.scale = [1.7f32, wide / t.h as f32];
+            push_wing(b, d);
+        }
+    }
 }
 
 /// `DrawPlayer_09_Wings`.
@@ -167,8 +206,7 @@ pub fn draw_09_wings(b: &mut BodyDraw, env: &mut BodyEnv) {
         if !b.wings_always_animated {
             return;
         }
-        // DrawStarboardRainbowTrail is not ported: its quads are missing from this state.
-        b.unported.push("wing 45 starboard rainbow trail (7e5)");
+        rainbow_trail(b, env, dirs);
         let color2 = Rgba { r: 255, g: 255, b: 255, a: 255 };
         let vec2 = at(vector, [0f32, 22f32], dirs);
         let color3 = multiply(color2, 1f32 - shadow);
@@ -201,14 +239,33 @@ pub fn draw_09_wings(b: &mut BodyDraw, env: &mut BodyEnv) {
     }
 
     if wings == 51 {
-        // GetLunaGlowColor is not ported.
-        b.unported.push("wing 51 Luna glow (7e5)");
+        square_stealth(b);
+        // GetLunaGlowColor(scaleByShadow: true).
+        let n = remap(wrapped_lerp(0f32, 1f32, (b.misc_counter % 100) as f32 / 100f32), 0f32, 1f32, 0.85f32, 1f32);
+        let glow = get_immune_alpha_pure(multiply(Rgba { r: 255, g: 255, b: 255, a: 100 }, n), b.immune_alpha, b.shimmer_transparency, shadow);
+        let vec4 = [vector[0] - 4f32 * b.direction as f32, vector[1] - 7f32 + if dirs[1] < 0f32 { 8f32 } else { 6f32 }];
+        let rect = shrink(frame(w, h, 8, wf));
+        let d = DrawData::new8(tex, floor2(vec4), Some(rect), multiply(glow, b.stealth), rot, half_size(rect), 1f32, effect);
+        push_wing(b, d);
         return;
     }
 
     if wings == 47 {
-        // The chicken-bones glow of the wing variant (GetChickenBonesGlowColor with wings: true) is not ported.
-        b.unported.push("wing 47 chicken bones glow (7e5)");
+        // GetChickenBonesGlowColor(scaleByShadow: true, wings: true).
+        let mut glow = get_immune_alpha_pure(Rgba { r: 255, g: 255, b: 255, a: 0 }, b.immune_alpha, b.shimmer_transparency, shadow);
+        square_stealth(b);
+        if b.stealth == 1f32 {
+            glow.a = 180;
+        }
+        glow = multiply(glow, b.stealth);
+        let oy = super::player_body::OFFSETS_PLAYER_HEADGEAR_Y[(b.body_frame[1] / b.body_frame[3]) as usize] - 2f32;
+        let v = at(vector, [1f32, 1f32 + oy], dirs);
+        let vec5 = floor2([v[0] - 4f32 * b.direction as f32, v[1]]);
+        let rect = shrink(frame(w, h, 11, wf));
+        for (t, c) in [(tex, col_body), (glow_tex(env, 366), glow)] {
+            let d = DrawData::new8(t, vec5, Some(rect), c, rot, half_size(rect), 1f32, effect);
+            push_wing(b, d);
+        }
         return;
     }
 
@@ -223,9 +280,6 @@ pub fn draw_09_wings(b: &mut BodyDraw, env: &mut BodyEnv) {
     }
 
     if wings == 40 {
-        // Open (7e5-s2): the particle quads sit 1 px off in y against the record (a sub-pixel base offset that only shows
-        // with the half-pixel particle offset); the state is not comparable until it is found.
-        b.unported.push("wing 40 particle y offset, open 1 px mismatch (7e5-s2)");
         square_stealth(b);
         let color7 = stealth_rgba(250f32, b.stealth, 100f32);
         let vector14 = at(vector, [-4f32, 0f32], dirs);
@@ -335,8 +389,7 @@ pub fn draw_09_wings(b: &mut BodyDraw, env: &mut BodyEnv) {
         color9 = multiply(color9, 0.9f32);
     }
     if wings == 11 {
-        // `color.A > Main.gFade` clamps to gFade, which the snapshot does not carry: the colour is kept.
-        b.unported.push("wing 11 gFade clamp (7e5)");
+        color9.a = color9.a.min(b.glove.g_fade);
     }
     let vector18 = at(vector, [(num13 - 9) as f32, (num12 + 2) as f32], dirs);
     let main_src = [0, (h / num14) * wf, w, h / num14];
@@ -370,8 +423,9 @@ pub fn draw_09_wings(b: &mut BodyDraw, env: &mut BodyEnv) {
             push_wing(b, d);
         }
         44 => {
-            // The rainbow wing is drawn from a render target (PlayerRainbowWings), which is not ported.
-            b.unported.push("wing 44 rainbow render target (7e5)");
+            let col = multiply(multiply(WHITE, b.stealth), 1f32 - shadow);
+            let d = DrawData::new8(extra_tex(env, 171), floor2(vector18), Some([0, (h / 7) * wf, w, h / 7]), col, rot, origin_wh(w, h, 14), 1f32, effect);
+            push_wing(b, d);
         }
         30 => {
             let src = [0, (h / 4) * wf, w, h / 4];
@@ -384,8 +438,19 @@ pub fn draw_09_wings(b: &mut BodyDraw, env: &mut BodyEnv) {
             let src = [0, (h / 4) * wf, w, h / 4];
             let d = DrawData::new8(glow_tex(env, 251), floor2(vector18), Some(src), color10, rot, origin_wh(w, h, 8), 1f32, effect);
             push_wing(b, d);
-            // The shadowPos trail (vanilla loop over Player.shadowPos) is not ported.
-            b.unported.push("wing 38 shadowPos trail (7e5)");
+            for k in (0..2usize).rev() {
+                let old = env.extra.shadow_pos[k];
+                let away = [old[0] - b.player_position[0], old[1] - b.player_position[1]];
+                let c = multiply(multiply(Rgba { a: 0, ..color10 }, 1f32 - k as f32 / 3f32), 0.1f32);
+                let mut n = 0f32;
+                while n < 1f32 {
+                    let round = rotated_by([2f32, 0f32], n / 0.04f32 * (PI * 2f32));
+                    let pos = add(add(round, scale2(away, n)), vector18);
+                    let d = DrawData::new8(glow_tex(env, 251), pos, Some(src), multiply(c, 1f32 - n), rot, origin_wh(w, h, 8), 1f32, effect);
+                    push_wing(b, d);
+                    n += 0.01f32;
+                }
+            }
         }
         29 => {
             let src = [0, (h / 4) * wf, w, h / 4];

@@ -311,3 +311,14 @@ root Terraria.GameContent.BannerSystem+NetBannersModule.Deserialize
 root Terraria.GameContent.CraftingRequests+NetCraftingRequestsModule.Deserialize
 root Terraria.GameContent.LeashedEntity+NetModule.Deserialize
 root Terraria.GameContent.UnbreakableWallScan+NetModule.Deserialize
+
+# Plan 80, V-5: what stands on furniture and hangs on anchors, as trs_game's furniture.rs hands it to the client.
+root Terraria.Player.DisplayDollUpdate
+root Terraria.Projectile.AI_DisplayDoll
+root Terraria.GameContent.LeashedEntities.LeashedCritter.GetDrawOffset
+root Terraria.GameContent.LeashedEntities.FishLeashedCritter.GetDrawOffset
+root Terraria.GameContent.LeashedEntities.FlyerLeashedCritter.GetDrawOffset
+root Terraria.GameContent.LeashedEntities.JumperLeashedCritter.GetDrawOffset
+root Terraria.GameContent.LeashedEntities.WalkerLeashedCritter.GetDrawOffset
+root Terraria.GameContent.LeashedEntities.WaterStriderLeashedCritter.GetDrawOffset
+root Terraria.GameContent.LeashedEntities.LeashedCritter.ShouldDrawBubble

@@ -58,6 +58,12 @@ pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     g.leashed_critter.dummy.get().local_ai.get().clear_range(0i32, unsafe { g.leashed_critter.dummy.get().local_ai.r() }.len());
 }
 
+/// `GameContent.LeashedEntities.LeashedCritter.GetDrawOffset` (LeashedCritter.cs:290).
+#[inline]
+pub fn get_draw_offset<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
+    return Vector2::zero();
+}
+
 /// Whether the object is a `GameContent.LeashedEntities.LeashedCritter`.
 pub fn is(o: &Ref<leashed_entity::Object>) -> bool {
     !o.is_null()
@@ -194,12 +200,104 @@ pub fn set_defaults_item<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut
     leashed_entity::set_size(g, this, npc::entity_get_size(g, &g.leashed_critter.dummy.get()));
 }
 
+/// `GameContent.LeashedEntities.LeashedCritter.ShouldDrawBubble` (LeashedCritter.cs:213).
+pub fn should_draw_bubble<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> bool {
+    if !this.leashed_critter_draw_bubble.get() {
+        return false;
+    }
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, leashed_entity::get_center(g, this));
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, point.x, point.y);
+    if ((!tile::nactive(g, tile_safely) || !unsafe { g.main.tile_solid.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+        || unsafe { g.tile_id_sets.platforms.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+    {
+        return leashed_critter::tile_requires_bubble(g, this, tile_safely);
+    }
+    let mut flag: bool = tile::half_brick(g, tile_safely);
+    let mut b: u8 = tile::slope(g, tile_safely);
+    if (((b as i32) == 0i32) && !flag) {
+        return false;
+    }
+    let mut flag2: bool = false;
+    let mut flag3: bool = false;
+    let mut flag4: bool = false;
+    let mut flag5: bool = false;
+    if flag {
+        flag2 = {
+            let x_ = {
+                let x_ = true;
+                flag5 = x_;
+                x_
+            };
+            flag4 = x_;
+            x_
+        };
+    } else {
+        match b {
+            1u8 => {
+                flag2 = {
+                    let x_ = true;
+                    flag5 = x_;
+                    x_
+                };
+            }
+            2u8 => {
+                flag2 = {
+                    let x_ = true;
+                    flag4 = x_;
+                    x_
+                };
+            }
+            3u8 => {
+                flag3 = {
+                    let x_ = true;
+                    flag5 = x_;
+                    x_
+                };
+            }
+            4u8 => {
+                flag3 = {
+                    let x_ = true;
+                    flag4 = x_;
+                    x_
+                };
+            }
+            _ => {}
+        }
+    }
+    if (flag2 && leashed_critter::tile_requires_bubble(g, this, framing::get_tile_safely_i32_i32(g, point.x, (point.y - 1i32)))) {
+        return true;
+    }
+    if (flag3 && leashed_critter::tile_requires_bubble(g, this, framing::get_tile_safely_i32_i32(g, point.x, (point.y + 1i32)))) {
+        return true;
+    }
+    if (flag4 && leashed_critter::tile_requires_bubble(g, this, framing::get_tile_safely_i32_i32(g, (point.x - 1i32), point.y))) {
+        return true;
+    }
+    if (flag5 && leashed_critter::tile_requires_bubble(g, this, framing::get_tile_safely_i32_i32(g, (point.x + 1i32), point.y))) {
+        return true;
+    }
+    return false;
+}
+
 /// `GameContent.LeashedEntities.LeashedCritter.Spawn` (LeashedCritter.cs:107).
 #[inline]
 pub fn spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut newly_added: bool) {
     leashed_entity::set_center(g, this, utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32));
     this.leashed_critter_target_position.set(this.anchor_position.get());
     this.leashed_critter_rand.set(lcg32_random::new(g, (g.rand().next() as u32)));
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.TileRequiresBubble` (LeashedCritter.cs:276).
+#[inline]
+pub fn tile_requires_bubble<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut tile: TileRef<'a>) -> bool {
+    let mut liquid: u8 = tile.liquid.get();
+    if (!this.leashed_critter_is_aquatic.get() || ((liquid as i32) >= 255i32)) {
+        if !this.leashed_critter_is_aquatic.get() {
+            return ((liquid as i32) > 0i32);
+        }
+        return false;
+    }
+    return true;
 }
 
 /// `GameContent.LeashedEntities.LeashedCritter.Update` (LeashedCritter.cs:114).
@@ -232,6 +330,33 @@ pub fn v_copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
         leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => normal_butterfly_leashed_critter::copy_to_dummy(g, this),
         leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => empress_butterfly_leashed_critter::copy_to_dummy(g, this),
         _ => cut("LeashedCritter.CopyToDummy of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.LeashedEntities.LeashedCritter.GetDrawOffset`.
+pub fn v_get_draw_offset<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
+    match this.kind.get() {
+        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => fish_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => jumper_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => water_strider_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => walker_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => walker_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => walker_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => walker_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => walker_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => walker_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => flyer_leashed_critter::get_draw_offset(g, this),
+        _ => cut("LeashedCritter.GetDrawOffset of a class the generator does not make"),
     }
 }
 

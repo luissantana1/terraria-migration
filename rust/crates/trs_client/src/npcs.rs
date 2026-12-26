@@ -245,6 +245,8 @@ pub enum CrystalEvent {
 
 pub struct Npcs {
     rows: Vec<Row>,
+    /// The rows are critters on anchors: what they show is in the row, nothing is animated here.
+    as_given: bool,
     /// The Moon Lord's core opened its eye since the last [`Npcs::take_core_opened`]: where it is.
     core_opened: Option<[f32; 2]>,
     /// The crystal events of the last draw, taken by [`Npcs::take_crystal_events`] (the filter layer's input).
@@ -330,6 +332,12 @@ impl Npcs {
         Some(n)
     }
 
+    /// One cell of a type's sheet, once loaded.
+    pub fn frame_size(&self, net_id: i32) -> Option<[f32; 2]> {
+        let t = type_of_net_id(net_id);
+        self.tex.get(&t).map(|&(_, (w, h))| [w as f32, (h / frame_count(t).max(1)) as f32])
+    }
+
     /// The visual clocks of the dump's tick (see [`Npcs::visual_clocks`]); `None` keeps the layer's own tick count.
     pub fn with_clock(mut self, clock: Option<(f64, f32)>) -> Self {
         self.clock = clock;
@@ -389,9 +397,15 @@ impl Npcs {
         self.ticks = 0;
     }
 
+    /// For the critters on anchors (plan 80, V-5).
+    pub fn for_critters() -> Self {
+        Self { as_given: true, ..Self::new(Vec::new()) }
+    }
+
     pub fn new(rows: Vec<Row>) -> Self {
         Self {
             rows,
+            as_given: false,
             crystal_events: std::cell::RefCell::new(Vec::new()),
             pillar_events: std::cell::RefCell::new(Vec::new()),
             misc: std::cell::RefCell::new(Vec::new()),
@@ -779,7 +793,8 @@ impl Npcs {
             }
             let frames = frame_count(r.type_).max(1);
             let frame_h = th / frames;
-            let state = self.slots.get(r.index).map_or(FrameState::default(), |s| s.state);
+            let given = self.as_given.then(|| FrameState { frame: r.snap.frame, sprite_direction: r.sprite_direction, rotation: r.rotation, ..FrameState::default() });
+            let state = given.unwrap_or_else(|| self.slots.get(r.index).map_or(FrameState::default(), |s| s.state));
             // `frame.Y` as vanilla's draw reads it: the index times the cell height, or the raw cell index of the DD2 sheet
             // types (564/565 from the frame layer, 576/577 from the simulation's `frame_sim`, as the Deerclops).
             let frame_y = match r.type_ {
@@ -810,7 +825,7 @@ impl Npcs {
                 height: r.height,
                 scale: r.scale,
                 // 574/575 turn their rotation in the frame layer (`AngleTowards`); the rest is `frame_rotation`'s.
-                rotation: if turns_rotation(r.type_) { state.rotation } else { frame_rotation(r.type_, r.ai, r.velocity, r.rotation, r.wet()) },
+                rotation: if turns_rotation(r.type_) || self.as_given { state.rotation } else { frame_rotation(r.type_, r.ai, r.velocity, r.rotation, r.wet()) },
                 // The flyers' facing is the frame layer's (their velocity rule, plan 69 7c part 5); the rest is the snapshot's.
                 // 594's `FindFrame` faces it right (`spriteDirection = 1`) at draw time.
                 sprite_direction: if trs_present::npc_frame::flyer_turns(r.type_) || r.type_ == 594 { state.sprite_direction } else { r.sprite_direction },

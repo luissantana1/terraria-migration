@@ -6306,6 +6306,30 @@ pub fn calculate_coin_luck<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
     return 0.025f32;
 }
 
+/// `Player.CalculateFrameFromMiscCounter` (Player.cs:4243).
+#[inline]
+pub fn calculate_frame_from_misc_counter<'a>(g: &'a Gen, this: &Ref<player::Object>, mut framerate: i32, mut min_frame: i32, mut max_frame: i32) -> i32 {
+    let mut num: f32 = 300.0f32;
+    let mut num2: i32 = 0i32;
+    let mut num3: i32 = 0i32;
+    'l1: while ((num3 as f32) < num) {
+        num2 += 1;
+        num3 = (num3 + (framerate * (max_frame + min_frame)));
+        if ((num3 as f32) >= num) {
+            num2 += 1;
+            break 'l1;
+        }
+    }
+    if (num2 <= 0i32) {
+        num2 = 1i32;
+    }
+    let mut num4: f32 = (1.0f32 / (num2 as f32));
+    return i32_f64(
+        (utils::remap_f32_f32_f32_f32_f32_bool(g, (((this.misc_counter.get() as f32) / num) % num4), 0.0f32, num4, (min_frame as f32), (max_frame as f32), true)
+            as f64),
+    );
+}
+
 /// `Player.CanAcceptItemIntoInventory` (Player.cs:35244).
 #[inline]
 pub fn can_accept_item_into_inventory_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
@@ -10229,6 +10253,14 @@ pub fn destroy_oldest_proximity_mines_over_mines_cap<'a>(g: &'a Gen, this: &Ref<
         g.player.oldest_proj_check_list.get().remove(&projectile2.clone());
     }
     g.player.oldest_proj_check_list.get().clear();
+}
+
+/// `Player.DisplayDollUpdate` (Player.cs:36077).
+#[inline]
+pub fn display_doll_update<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    if !g.main.game_paused.get() {
+        player::update_misc_counter(g, this);
+    }
 }
 
 /// `Player.DoBootsEffect` (Player.cs:14183).

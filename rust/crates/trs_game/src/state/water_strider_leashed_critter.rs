@@ -22,6 +22,29 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.LeashedEntities.WaterStriderLeashedCritter.GetDrawOffset` (WaterStriderLeashedCritter.cs:24).
+#[inline]
+pub fn get_draw_offset<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
+    let mut draw_offset: Vector2 = jumper_leashed_critter::get_draw_offset(g, this);
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, leashed_entity::get_center(g, this));
+    if world_gen::any_liquid_at_point_i32(g, point, 0i32) {
+        return draw_offset;
+    }
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 2i32) {
+            point.y += 1;
+            let mut liquid: u8 = framing::get_tile_safely_point(g, point).liquid.get();
+            if ((liquid as i32) != 0i32) {
+                draw_offset.y = (((255i32 - (liquid as i32)) / 16i32) as f32);
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    return draw_offset;
+}
+
 /// `GameContent.LeashedEntities.WaterStriderLeashedCritter..ctor` (WaterStriderLeashedCritter.cs:9).
 pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     jumper_leashed_critter::init(g, this);

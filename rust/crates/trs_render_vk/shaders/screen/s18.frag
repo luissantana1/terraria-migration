@@ -16,7 +16,7 @@ layout(location = 0) out vec4 out_color;
 vec4 sample0(vec2 c) { return textureLod(sampler2D(scene, samp_scene), c, 0.0); }
 vec4 sample1(vec2 c) { return textureLod(sampler2D(image1, samp_image), c, 0.0); }
 vec4 sample2(vec2 c) { return textureLod(sampler2D(image2, samp_image), c, 0.0); }
-vec4 sample3(vec2 c) { return textureLod(sampler2D(image3, samp_image), c, 0.0); }
+vec4 sample3(vec2 c) { vec2 n = vec2(textureSize(sampler2D(image3, samp_image), 0)); return textureLod(sampler2D(image3, samp_image), (floor(c * n) + 0.5) / n, 0.0); }
 
 void main() {
     vec4 t0 = vec4(v_uv, 0.0, 0.0);

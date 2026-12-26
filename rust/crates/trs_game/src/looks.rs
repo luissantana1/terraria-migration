@@ -1,4 +1,4 @@
-//! Kind 0x98 (plan 80, V-1 to V-4): what only the drawing needs and the snapshot does not carry. The client reads it in `trs_client/src/looks.rs`.
+//! Kind 0x98 (plan 80, V-1 to V-5): what only the drawing needs and the snapshot does not carry. The client reads it in `trs_client/src/looks.rs`.
 //! Nothing the player does depends on it.
 
 use crate::game::Game;
@@ -71,10 +71,28 @@ pub fn frame(g: &Game) -> Vec<u8> {
         let covered = other && local.has_paladin_shield.get() && !p.dead.get() && player::can_defend_with_paladins_shield(g, &local, p.team.get());
         let covers = other && local.defended_by_paladin.get() && player::can_defend_with_paladins_shield(g, &p, local.team.get());
         let (home, used) = (p.potion_of_return_home_position.get(), p.potion_of_return_original_use_position.get());
-        let flags = [p.tongued.get(), p.inferno.get() && !p.out_of_range.get(), covered, covers, player::get_is_locked_to_a_tile(g, &p), home.is_some() && used.is_some()];
-        let mut r = vec![i as u8, bits(&flags)];
+        let flags = [p.tongued.get(), p.inferno.get() && !p.out_of_range.get(), covered, covers, player::get_is_locked_to_a_tile(g, &p), home.is_some() && used.is_some(), p.wings.get() == 38, p.wings.get() == 45];
+        let mut r = vec![i as u8, bits(&flags), p.beard.get() as u8];
+        // V-8: the buffs one sees on him, in the order of `trs_present::player_buffs`.
+        let weapon = p.withered_weapon.get() && p.item_animation.get() > 0 && player::get_held_item(g, &p).damage.get() > 0;
+        let buffs = [
+            p.honey.get(), p.dryad_ward.get(), p.poisoned.get(), p.venom.get(), p.chlorophyte_spore.get(), p.on_fire.get(), p.on_fire2.get(), p.on_fire3.get(),
+            p.dripping.get(), p.dripping_slime.get(), p.dripping_sparkle_slime.get(), p.ichor.get(), p.electrified.get(), p.burned.get(), p.on_frost_burn.get(), p.on_frost_burn2.get(),
+            p.no_items.get(), p.blind.get(), p.bleed.get(), p.palladium_regen.get() && p.stat_life.get() < p.stat_life_max2.get(), p.love_struck.get(), p.stinky.get(), p.slow_ogre_spit.get(), p.withered_armor.get(),
+            weapon, m.vampire_seed.get(),
+        ];
+        buffs.chunks(8).for_each(|c| r.push(bits(c)));
+        r.push([p.nebula_level_life.get(), p.nebula_level_mana.get(), p.nebula_level_damage.get()].iter().rev().fold(0, |b, l| b << 2 | (*l).clamp(0, 3) as u8));
         if let (Some(Vector2 { x, y }), Some(u)) = (home, used) {
             [x, y, u.x, u.y].iter().for_each(|v| r.extend(v.to_le_bytes()));
+        }
+        // V-8: where he was, for the wings that leave a trail.
+        if p.wings.get() == 38 {
+            (0..3).map(|k| p.shadow_pos.get().at(k).get()).for_each(|v| [v.x, v.y].iter().for_each(|v| r.extend(v.to_le_bytes())));
+        }
+        if p.wings.get() == 45 {
+            let last = p.available_advanced_shadows_count.get();
+            r.extend((0..31).map(|k| if k < last { player::get_advanced_shadow(g, &p, k).body_frame_index as u8 } else { 0 }));
         }
         Some(r)
     });
@@ -82,5 +100,8 @@ pub fn frame(g: &Game) -> Vec<u8> {
     // V-4: what the local player's potions show in the tiles, and whether the dials can be used.
     b.push(bits(&[local.danger_sense.get(), local.find_treasure.get(), local.biome_sight.get(), local.ice_skate.get(), local.fire_walk.get(), m.get_good_world.get(), m.dont_starve_world.get()]));
     b.push(bits(&[m.sundial_cooldown.get() == 0, m.moondial_cooldown.get() == 0]));
+    // V-7: how much of the lava he sees through.
+    b.extend(local.lava_opacity.get().to_le_bytes());
+    crate::furniture::write(g, &mut b);
     b
 }

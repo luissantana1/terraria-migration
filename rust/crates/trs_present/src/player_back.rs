@@ -58,7 +58,7 @@ pub fn draw_08_backpacks(b: &mut BodyDraw, env: &mut BodyEnv) {
     let body_vect = b.body_vect;
     let frame_bf = b.body_frame;
     let bp = base(b, env);
-    let stealth = b.stealth;
+    let stealth = b.player_stealth;
     let shadow = b.shadow;
     let counter = (b.misc_counter % 25) / 5;
 
@@ -89,8 +89,6 @@ pub fn draw_08_backpacks(b: &mut BodyDraw, env: &mut BodyEnv) {
 
     // The held backpack 4818 (no owned 902 projectile): BackPack 8, no shader.
     if b.held_type == 4818 && b.owned_902 == 0 {
-        // Open (7e5-s3): the probe's held 4818 state records no quad from vanilla; not comparable.
-        b.unported.push("held backpack 4818 draw: vanilla emits none in the probe (open, 7e5-s3)");
         let v = [bp[0] + 0f32, bp[1] - 4f32 + 8f32];
         let v = [v[0].floor(), v[1].floor()];
         let (w, h) = backpack_size(env, 8);
@@ -114,8 +112,6 @@ pub fn draw_08_backpacks(b: &mut BodyDraw, env: &mut BodyEnv) {
     if !(held == 1178 || held == 779 || held == 5134 || held == 1295 || held == 1910) && !b.turtle_armor && b.body != 106 && b.body != 170 {
         return;
     }
-    // Open (7e5-s3): in the probe's held-backpack states vanilla draws no quads, the cause is not found; not comparable.
-    b.unported.push("held backpack draw: vanilla emits none in the probe (open, 7e5-s3)");
     let mut num2 = 1i32;
     let num3 = -4f32;
     let num4 = -8f32;

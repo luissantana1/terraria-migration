@@ -417,6 +417,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut tile_anim = trs_client::tile_anim::TileAnim::default();
     // Plan 80, V-1 to V-3: the items that lie around, the wall of flesh, the Moon Lord's end, and what stands around the players.
     let mut items = trs_client::items::Items::default();
+    let mut furniture = trs_client::furniture::Furniture::default();
+    let mut waves = trs_client::water::Waves::new(content.asset_root());
     let mut fall_rand = trs_world::rng::UnifiedRandom::new(922);
     let mut wof = trs_client::wof::Wof::default();
     let mut drama = trs_client::moon_lord::Drama::default();
@@ -919,6 +921,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let walkers = snap.entities.iter().copied().filter(|e| e.kind == terraria_rs::sim::snapshot::SNAP_PLAYER && alive(e.index));
                             v.advance_wind(walkers.map(|e| ([e.x, e.y], [e.width, e.height], [e.velocity_x, e.velocity_y])));
                             tile_anim.tick(snap.world.wind_speed);
+                            waves.tick(snap);
                         }
                         tile_anim.show(&mut v.env);
                     }
@@ -1096,6 +1099,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 });
                 v.tile_tint = b.tile_tint();
             }
+            if let Some(b) = bg.as_ref() {
+                v.water_style = trs_client::water::water_style(m, b.state.bg_style, b.inputs.remix_world, v.sky.blood_moon && !v.sky.day_time, v.world.rock_layer as f64);
+            }
             if let Some(fx) = effects.as_mut() {
                 fx.drip_zones = [m.zone_corrupt, m.zone_crimson, m.zone_hallow];
             }
@@ -1158,6 +1164,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(p) = &mut projs {
                 p.feed_snapshot(snap);
             }
+            furniture.feed(sim.as_ref().and_then(|s| s.looks()), &snap.world);
         }
 
         content.pump(&mut renderer);
@@ -1402,6 +1409,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 v.behind_tiles = part;
             }
+            if let Some(snap) = snap_now {
+                v.item_look = items.look(snap, sim.as_ref().and_then(|s| s.visual()).unwrap_or(&trs_client::host_link::HostVisual::START), v);
+            }
+            v.prepare_items(&mut content, &renderer, &|id| renderer.texture_size(id));
+            furniture.prepare(&mut content, &mut renderer);
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
             for (mut all, at) in slot_misc.into_iter().zip(v.parts_at) {
                 all.iter_mut().for_each(|m| m.shift(at));
@@ -1410,17 +1422,23 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let (Some(pl), Some(snap)) = (&mut players, snap_now) {
                 pl.prepare_dyes(&mut content, &mut renderer);
                 pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
+                pl.prepare_misc(&mut content, &mut renderer);
+                pl.looks = looks.map(|l| l.players.clone()).unwrap_or_default();
                 let (cam, _, _) = Effects::screen(v, (dw, dh));
                 let mut sink = effects.as_mut().and_then(|fx| fx.body_dust(v, (dw, dh)));
                 let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
                 let seated = |i: i32| looks.and_then(|l| l.players.get(&i)).is_some_and(|p| p.locked_to_tile);
-                pl.draw_body_of(&seated, true, snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
+                pl.liquid_alpha = v.liquid_alpha();
+                furniture.draw_dolls(v, (dw, dh), pl, &hair, &mut sprites, &mut proj_misc);
+                pl.draw_body_of(&seated, true, snap, [dw as f32, dh as f32], [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair, v.zoom, &mut |slot, at| projs.as_mut().map_or(Vec::new(), |p| trs_client::furniture::held_by(p, v, (dw, dh), entity_alpha, looks, slot, at, &mut proj_misc)));
+                proj_misc.extend(pl.take_misc());
             }
             if let Some(p) = &mut projs {
                 p.draw(v, (dw, dh), entity_alpha, looks, trs_client::projectiles::Part::BehindNpcs, &mut sprites);
                 proj_misc.extend(p.take_misc());
             }
             stages.lap("tiles draw"); stages.world();
+            furniture.draw_leashed(v, (dw, dh), entity_alpha, &mut sprites);
             if let Some(n) = &mut npcs {
                 n.draw(v, (dw, dh), entity_alpha, looks, npcs::Part::Usual, &mut sprites);
                 // Plan 69, L4: the Eternia crystal's win flash and end, into the screen filters (before their draws below).
@@ -1442,6 +1460,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     mc.heads_attached = true;
                 }
                 let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
+                mc.heads.beards = looks.map(|l| l.players.iter().map(|(k, p)| (*k, p.beard)).collect()).unwrap_or_default();
                 mc.heads.prepare(&mut renderer, snap, &hair);
                 for (name, size, id) in mc.heads.unregistered() {
                     let tex = ui_bridge.register_external(&name, size, id);
@@ -1481,7 +1500,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let mut sink = effects.as_mut().and_then(|fx| fx.body_dust(v, (dw, dh)));
                 let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
                 let seated = |i: i32| looks.and_then(|l| l.players.get(&i)).is_some_and(|p| p.locked_to_tile);
-                pl.draw_body_of(&seated, false, snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
+                pl.draw_body_of(&seated, false, snap, [dw as f32, dh as f32], [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair, v.zoom, &mut |slot, at| projs.as_mut().map_or(Vec::new(), |p| trs_client::furniture::held_by(p, v, (dw, dh), entity_alpha, looks, slot, at, &mut proj_misc)));
+                proj_misc.extend(pl.take_misc());
             }
             // The front liquid (and the wires after it) after the players, NPCs, projectiles, gore and dust: Main.DoDraw draws
             // DrawRain, DrawGore, DrawDust, then DrawWaters (63661-63668), so dust under the surface is covered as in vanilla.
@@ -1762,6 +1782,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             (v.env.anim.moon_phase, v.env.anim.blood_moon, v.env.anim.cloud_alpha) = (v.sky.moon_phase, v.sky.blood_moon, v.sky.cloud_alpha);
             if let Some(l) = sim.as_ref().and_then(|s| s.looks()) {
                 (v.env.anim.sight, v.env.anim.dials_ready) = (l.sight, l.dials_ready);
+                v.env.contents.clone_from(&l.furniture.items);
+                v.env.lava_opacity = l.lava_opacity;
             }
             // `Main.mouseTextColor` (the client's own pulse, stepped per sim tick by `HudState::tick`).
             v.env.anim.mouse_text_color = hud.mouse_text.color;
@@ -3499,6 +3521,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let screen_draws: Vec<trs_render::ScreenDraw> = match (&mut filters, &world) {
             (Some(f), Some(v)) => {
                 f.prepare(&mut content, &mut renderer);
+                if let Some(fx) = effects.as_mut() {
+                    fx.ripples.drain(..).for_each(|at| waves.drop_at(at));
+                }
+                f.water = waves.frame(v, (dw, dh), sim.as_ref().and_then(|s| s.snapshot()), &mut |k, size, bytes, data| {
+                    renderer.set_stream_image(k, size, bytes == 1, data).map_err(|e| eprintln!("[client] waves: {e}")).ok()
+                });
                 f.draws(v, (dw, dh), 0.0)
             }
             _ => Vec::new(),

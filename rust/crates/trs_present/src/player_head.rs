@@ -167,12 +167,8 @@ pub(crate) fn tag_shaders(b: &mut BodyDraw, start: usize, prefix: &str, shader: 
 
 /// `DrawPlayer_ChippysHeadband` (PlayerDrawLayers.cs 2690), drawn from 01_3 for face 23 (7e4-e2). The rope's angle and
 /// the swing come from the advanced shadows (`GetAdvancedShadow(k).Position`, k up to 30) and `Main.WindForVisuals`
-/// (the snapshot's world wind). A mount's head offset is not ported (mounts 52, 54, 55, 56, 61: unported).
+/// (the snapshot's world wind).
 fn draw_chippys_headband(b: &mut BodyDraw, env: &mut BodyEnv) {
-    if b.mount_type == 54 {
-        b.unported.push("DrawPlayer_ChippysHeadband on mount 54 (velociraptor face offset: 7e6-d2)");
-        return;
-    }
     let d: Dirs = [b.direction as f32, b.grav_dir];
     let tex = named_tex(env, "Images/Extra_279");
     let (tw, th) = tex.as_ref().map_or((0, 0), |t| (t.w, t.h));
@@ -232,7 +228,14 @@ fn draw_chippys_headband(b: &mut BodyDraw, env: &mut BodyEnv) {
     let iy = (b.position[1] - env.screen[1] + b.height as f32 - src[3] as f32 + 4.0) as i32;
     let v3 = [((ix as f32) + b.head_position[0]) + origin[0], ((iy as f32) + b.head_position[1]) + origin[1]];
     // faceDrawOffset (GetFaceDrawOffset(23) is zero) + the mount vector, then + (1, -2) * Directions, then + vector3 + vector4.
-    let fo = add(mount_face_vector(b.mount_type, b.mount_frame, d), mul([1.0, -2.0], d));
+    // On the velociraptor the head's offset, less the helmet's own unless the head is 241.
+    let mount = if b.mount_type == 54 {
+        let (h, a) = (head_offset_from_mount(54, b.mount_frame, d), addon_mount(b.head, 54, d));
+        if b.head == 241 { h } else { [h[0] - a[0], h[1] - a[1]] }
+    } else {
+        mount_face_vector(b.mount_type, b.mount_frame, d)
+    };
+    let fo = add(mount, mul([1.0, -2.0], d));
     // vector4 = Main.OffsetsPlayerHeadgear[bodyFrame.Y / bodyFrame.Height] with Y - 2, times Directions.Y.
     let row = if b.body_frame[3] > 0 { (b.body_frame[1] / b.body_frame[3]) as usize } else { 0 };
     let oy = crate::player_body::OFFSETS_PLAYER_HEADGEAR_Y.get(row).copied().unwrap_or(0.0) - 2.0;
@@ -338,8 +341,40 @@ fn head21_body(b: &mut BodyDraw, env: &mut BodyEnv, mounted: bool) {
     let armour_shader = if matches!(b.head, 274 | 277) { b.skin_dye } else { b.c_head };
     tag_shaders(b, start, "Images/Armor_Head_", armour_shader);
     tag_shaders(b, start, "Images/Player_Hair", b.hair_dye_packed);
+    draw_beard(b, env, add(pos, add(add(origin, hp), hv)), hv);
     // The babyBird after the armour (PlayerDrawLayers.cs 2487, outside the head-137 block) (7e8-s4).
     draw_baby_bird(b, env, origin, hp, hv);
+}
+
+/// `ArmorIDs.Head.Sets.PreventBeardDraw` (ArmorIDs.cs 26).
+pub(crate) const BEARD_PREVENT: &[i32] = &[118, 119, 107, 129, 127, 125, 136, 162, 168, 210, 213, 28, 135, 31, 17, 261, 169, 186, 47, 22, 105, 102, 120, 137, 199, 207, 260, 132, 155, 179, 108, 153, 164, 172, 208, 241, 271, 48, 154, 188, 187, 209, 46, 123, 269, 185, 276];
+
+/// `Player.GetBeardOffsetAddonFromHelmet`.
+pub(crate) fn beard_helmet_offset(head: i32, d: Dirs) -> [f32; 2] {
+    match head {
+        165 => mul([8.0, 0.0], d),
+        146 | 148 | 150 | 152 => mul([2.0, 0.0], d),
+        _ => [0.0, 0.0],
+    }
+}
+
+/// The beard of `DrawPlayer_21_Head` (PlayerDrawLayers.cs 2428): 2, 3 and 4 have the hair's colour.
+fn draw_beard(b: &mut BodyDraw, env: &mut BodyEnv, at: [f32; 2], hv: [f32; 2]) {
+    let beard = env.extra.beard;
+    let rider = b.mount_type == 54;
+    if beard <= 0 || (BEARD_PREVENT.contains(&b.head) && !rider) {
+        return;
+    }
+    let d: Dirs = [b.direction as f32, b.grav_dir];
+    let mut off = beard_helmet_offset(b.head, d);
+    if rider && beard <= 4 {
+        off = add(off, mul([8.0, 4.0], d));
+        off = add(off, mul(match b.mount_frame { 6 => [0.0, 2.0], 7 => [-2.0, 4.0], _ => [0.0, 0.0] }, d));
+    }
+    let c = if (2..=4).contains(&beard) { b.color_hair } else { b.color_armor_head };
+    let mut q = DrawData::new8(named_tex(env, &format!("Images/Acc_Beard_{beard}")), add(off, at), Some(b.body_frame), c, b.head_rotation, hv, 1.0, b.player_effect);
+    q.shader = b.copied.beard;
+    b.push(q);
 }
 
 /// The raw light vector at the mounted centre's tile (`(int)MountedCenter.X / 16`), the sample of GetColorClamped (7e8-s4).
@@ -642,6 +677,12 @@ fn chicken_bones_colour(b: &BodyDraw) -> Rgba {
 }
 
 fn head_glow(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
+    // Stealth fades it with the other glows.
+    let g = head_glow_bright(b)?;
+    Ok(if b.glow_fade == 1f32 { g } else { g.map(|(mask, c)| (mask, multiply(c, b.glow_fade))) })
+}
+
+fn head_glow_bright(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
     let t = |a: u8| Rgba { r: 250, g: 250, b: 250, a };
     let w = |a: u8| Rgba { r: 255, g: 255, b: 255, a };
     let g = |c: u8, a: u8| Rgba { r: c, g: c, b: c, a };
@@ -1174,6 +1215,7 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
         return;
     }
     face_acc_body(b, env);
+    crate::player_acc::front_part_at_the_neck(b, env);
 }
 
 /// `DrawPlayer_22_FaceAcc` with mountHandlesHeadDraw, from 23_MountFront (PlayerDrawLayers.cs 3020), for the velociraptor.
@@ -1296,12 +1338,8 @@ pub fn draw_20_neck_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
 /// The front shoulder of head 269 (`DrawPlayer_28_ArmOverItemComposite`, PlayerDrawLayers.cs 3800; 7e4-f), drawn inside the
 /// front shoulders when they are not hidden: Extra_214 and GlowMask 308 at the head's position (the helmet offset, the
 /// `(int)` origin, headPosition and headVect, then the mount's head offset), the glow in head 269's glow colour; both take
-/// the head dye (cHead). Mount 54 (the velociraptor's head) is not ported (7e6).
+/// the head dye (cHead).
 pub(crate) fn front_shoulder_head_269(b: &mut BodyDraw, env: &mut BodyEnv) {
-    if b.mount_type == 54 {
-        b.unported.push("head 269 front shoulder on mount 54 (7e6)");
-        return;
-    }
     let d: Dirs = [b.direction as f32, b.grav_dir];
     let origin = head_origin(b, env);
     let hv = head_vect(b);

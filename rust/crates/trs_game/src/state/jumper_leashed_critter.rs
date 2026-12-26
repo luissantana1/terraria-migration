@@ -46,6 +46,16 @@ pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     }
 }
 
+/// `GameContent.LeashedEntities.JumperLeashedCritter.GetDrawOffset` (JumperLeashedCritter.cs:295).
+#[inline]
+pub fn get_draw_offset<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
+    let mut point: point16::Struct = utils::to_tile_coordinates16_vector2(g, leashed_entity::get_center(g, this));
+    if tile::half_brick(g, framing::get_tile_safely_i32_i32(g, (point.x as i32), ((point.y as i32) + 1i32))) {
+        return Vector2::new_f32_f32(0.0f32, (leashed_entity::get_center(g, this).y % 16.0f32));
+    }
+    return leashed_critter::get_draw_offset(g, this);
+}
+
 /// `GameContent.LeashedEntities.JumperLeashedCritter.Move` (JumperLeashedCritter.cs:130).
 pub fn move_<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, hit_something: &mut bool) {
     (*hit_something) = false;

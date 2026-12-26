@@ -1,6 +1,6 @@
 //! `Main.DrawItem` (Main.cs 39444-39640) with `DrawItem_GetBasics` (39360-39431): an item that lies in the world (plan 80, V-1).
 
-use crate::npc_draw::{item_animation, item_draw_frame, remap, sprite, wrapped_lerp, Rgba};
+use crate::npc_draw::{is_food, item_animation, item_draw_frame, remap, sprite, wrapped_lerp, Rgba};
 use crate::player_colour::Rgba as Colour;
 use crate::player_held::{item_get_alpha, item_get_color, item_get_light, BOSS_BAG};
 use crate::proj_draw_cases_a::rotated_by;
@@ -114,6 +114,26 @@ fn trusty_pal(global_time: f32) -> Rgba {
     [c[0], c[1], c[2], 127].map(|v| ((v as f32 * 0.5) as u8 as f32 * num2) as u8)
 }
 
+/// The colours the glow sheet is drawn in, one after the other.
+fn glows(d: &ItemDraw, mut put: impl FnMut(Rgba)) {
+    let (t, misc) = (d.item_type, d.misc_counter as f32 / 300.0);
+    match t {
+        5670 | 5671 => {
+            put(phase_colour(false, misc));
+            put(phase_colour(true, misc));
+        }
+        5146 => put([d.disco[0] as u8, d.disco[1] as u8, d.disco[2] as u8, 255]),
+        5669 => {
+            let amount = wrapped_lerp(0.5, 1.0, (d.misc_counter % 100) as f32 / 100.0);
+            let c = crate::npc_draw::clerp([255; 4], [180, 85, 30, 255], amount);
+            put([c[0], c[1], c[2], d.alpha as u8]);
+        }
+        3858 => put([191, 191, 191, 47]),
+        6148..=6151 | 6174 => put(trusty_pal(d.global_time)),
+        _ => put([255; 4]),
+    }
+}
+
 /// Draws the item. `false`: its sheet is not loaded.
 pub fn item_draw(d: &ItemDraw, sheet: &dyn Fn(&str) -> Option<(TextureId, (i32, i32))>, out: &mut Vec<Sprite>) -> bool {
     let t = d.item_type;
@@ -161,23 +181,7 @@ pub fn item_draw(d: &ItemDraw, sheet: &dyn Fn(&str) -> Option<(TextureId, (i32, 
     }
     if let (Some((glow, _)), false) = (glow, matches!(t, 46 | 3779 | 5462)) {
         let origin = [glow_frame[2] / 2.0, glow_frame[3] / 2.0];
-        let misc = d.misc_counter as f32 / 300.0;
-        let mut put = |c: Rgba| out.push(sprite(glow, glow_frame, at, c, rot, origin, scale, false));
-        match t {
-            5670 | 5671 => {
-                put(phase_colour(false, misc));
-                put(phase_colour(true, misc));
-            }
-            5146 => put([d.disco[0] as u8, d.disco[1] as u8, d.disco[2] as u8, 255]),
-            5669 => {
-                let amount = wrapped_lerp(0.5, 1.0, (d.misc_counter % 100) as f32 / 100.0);
-                let c = crate::npc_draw::clerp([255; 4], [180, 85, 30, 255], amount);
-                put([c[0], c[1], c[2], d.alpha as u8]);
-            }
-            3858 => put([191, 191, 191, 47]),
-            6148..=6151 | 6174 => put(trusty_pal(d.global_time)),
-            _ => put([255; 4]),
-        }
+        glows(d, |c| out.push(sprite(glow, glow_frame, at, c, rot, origin, scale, false)));
     }
     let quarter = f64::from(rot - std::f32::consts::PI / 2.0);
     if TRAP_SIGNED.get(t) != 0 {
@@ -192,6 +196,62 @@ pub fn item_draw(d: &ItemDraw, sheet: &dyn Fn(&str) -> Option<(TextureId, (i32, 
             let (w, h) = (w as f32, h as f32);
             out.push(sprite(mark, [0.0, 0.0, w, h], [at[0] + o[0] * d.scale, at[1] + o[1] * d.scale], rgba(current), rot, [w / 2.0, h / 2.0], 1.0, false));
         }
+    }
+    true
+}
+
+/// `ItemSlot.DrawItemIcon(item, 40, ...)` (ItemSlot.cs 2854) at `centre` on the screen; `d`'s place, size and speed are not read. `false`: its sheet is not loaded.
+pub fn item_icon(d: &ItemDraw, centre: [f32; 2], limit: f32, flip: bool, sheet: &dyn Fn(&str) -> Option<(TextureId, (i32, i32))>, out: &mut Vec<Sprite>) -> bool {
+    let t = d.item_type;
+    let names = textures_of(t, d.glow_mask);
+    let Some((tex, size)) = sheet(&names[0]) else { return false };
+    let glow = if d.glow_mask >= 0 { sheet(&names[1]) } else { None };
+    let frame = item_draw_frame(t, size, d.ticks);
+    let [_, _, w, h] = frame;
+    let light = colour(d.light);
+    let mut scale = 1f32;
+    let lit = item_get_light(light, &mut scale, t, 1.0, d.ess, d.disco);
+    let mut fit = if w > limit || h > limit { limit / if w <= h { h } else { w } } else { 1.0 };
+    if t == 5669 && limit == 20.0 {
+        fit = 0.5;
+    }
+    let scale = d.scale * fit * scale;
+    let middle = [w / 2.0, h / 2.0];
+    out.push(sprite(tex, frame, centre, rgba(item_get_alpha(t, lit, d.alpha, d.g_fade, d.disco)), 0.0, middle, scale, flip));
+    if d.color != [0; 4] {
+        out.push(sprite(tex, frame, centre, rgba(item_get_color(colour(d.color), light)), 0.0, middle, scale, flip));
+    }
+    if let (Some((glow, size)), false) = (glow, matches!(t, 46 | 3779 | 5462)) {
+        let f = if t == 3858 { cell(size, 5, 3, false, d.misc_counter % 15) } else { frame };
+        glows(d, |c| out.push(sprite(glow, f, centre, c, 0.0, [f[2] / 2.0, f[3] / 2.0], scale, flip)));
+    }
+    if TRAP_SIGNED.get(t) != 0 {
+        if let Some((wire, _)) = sheet("Images/Wires") {
+            out.push(sprite(wire, [4.0, 58.0, 8.0, 8.0], [centre[0] + w * 0.45 * scale, centre[1] - h * 0.45 * scale], d.light, 0.0, [4.0; 2], scale, false));
+        }
+    }
+    if DRAW_UNSAFE_INDICATOR.get(t) != 0 {
+        if let Some((mark, (mw, mh))) = sheet("Images/Extra_258") {
+            let (mw, mh) = (mw as f32, mh as f32);
+            out.push(sprite(mark, [0.0, 0.0, mw, mh], [centre[0] + (w * 0.45 - 4.0) * scale, centre[1] - (h * 0.45 - 4.0) * scale], d.light, 0.0, [mw / 2.0, mh / 2.0], scale, false));
+        }
+    }
+    true
+}
+
+/// The food on a plate (TileDrawing.cs 8118-8144): it stands on `foot`; a dish shows the last of its three pictures.
+pub fn item_on_plate(d: &ItemDraw, foot: [f32; 2], flip: bool, sheet: &dyn Fn(&str) -> Option<(TextureId, (i32, i32))>, out: &mut Vec<Sprite>) -> bool {
+    let t = d.item_type;
+    let Some((tex, (w, h))) = sheet(&textures_of(t, -1)[0]) else { return false };
+    let frame = if is_food(t) { [0, h / 3 * 2, w, h / 3] } else { [0, 0, w, h] };
+    let light = colour(d.light);
+    let mut scale = 1f32;
+    let lit = item_get_light(light, &mut scale, t, 1.0, d.ess, d.disco);
+    let origin = [(frame[2] / 2) as f32, frame[3] as f32];
+    let frame = frame.map(|v| v as f32);
+    out.push(sprite(tex, frame, foot, rgba(lit), 0.0, origin, scale, flip));
+    if d.color != [0; 4] {
+        out.push(sprite(tex, frame, foot, rgba(item_get_color(colour(d.color), light)), 0.0, origin, scale, flip));
     }
     true
 }

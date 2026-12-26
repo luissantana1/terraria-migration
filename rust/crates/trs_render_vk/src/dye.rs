@@ -121,13 +121,13 @@ impl DyeSets {
     }
 }
 
-/// Uploads an RGBA8 image (`w` x `h`, rows from the top, premultiplied as the atlas holds them) in shader-read layout, waiting
-/// for the copy (the dye images and the misc images, plan 69, 7g3 e and 7g4 s2).
-pub(crate) fn upload_image(ctx: &mut Context, w: u32, h: u32, rgba: &[u8]) -> Result<GpuImage> {
+/// An image without contents, to copy into and sample. `alpha_only`: one byte a pixel, read as its alpha.
+pub(crate) fn make_image(ctx: &mut Context, w: u32, h: u32, alpha_only: bool) -> Result<GpuImage> {
+    let format = if alpha_only { vk::Format::R8_UNORM } else { vk::Format::R8G8B8A8_UNORM };
     {
         let info = vk::ImageCreateInfo::default()
             .image_type(vk::ImageType::TYPE_2D)
-            .format(vk::Format::R8G8B8A8_UNORM)
+            .format(format)
             .extent(vk::Extent3D { width: w, height: h, depth: 1 })
             .mip_levels(1)
             .array_layers(1)
@@ -159,7 +159,8 @@ pub(crate) fn upload_image(ctx: &mut Context, w: u32, h: u32, rgba: &[u8]) -> Re
         let view_info = vk::ImageViewCreateInfo::default()
             .image(image)
             .view_type(vk::ImageViewType::TYPE_2D)
-            .format(vk::Format::R8G8B8A8_UNORM)
+            .format(format)
+            .components(vk::ComponentMapping { a: if alpha_only { vk::ComponentSwizzle::R } else { vk::ComponentSwizzle::A }, ..Default::default() })
             .subresource_range(crate::color_range());
         let view = match unsafe { ctx.device.create_image_view(&view_info, None) } {
             Ok(v) => v,
@@ -169,6 +170,16 @@ pub(crate) fn upload_image(ctx: &mut Context, w: u32, h: u32, rgba: &[u8]) -> Re
                 return Err(fail(format!("dye view: {e}")));
             }
         };
+        Ok(GpuImage { image, view, alloc: Some(alloc) })
+    }
+}
+
+/// Uploads an RGBA8 image (`w` x `h`, rows from the top, premultiplied as the atlas holds them) in shader-read layout, waiting
+/// for the copy (the dye images and the misc images, plan 69, 7g3 e and 7g4 s2).
+pub(crate) fn upload_image(ctx: &mut Context, w: u32, h: u32, rgba: &[u8]) -> Result<GpuImage> {
+    {
+        let GpuImage { image, view, alloc } = make_image(ctx, w, h, false)?;
+        let alloc = alloc.expect("a new image has memory");
         let mut staging = Buffer::new(ctx, rgba.len() as u64, vk::BufferUsageFlags::TRANSFER_SRC, MemoryLocation::CpuToGpu, "dye image staging")?;
         staging.mapped()[..rgba.len()].copy_from_slice(rgba);
         let raw = staging.raw;

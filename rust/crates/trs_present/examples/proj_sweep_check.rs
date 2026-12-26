@@ -169,6 +169,7 @@ fn main() {
         // is the centre's. The screen size is not printed; the 440/449/606 screen test is true at the probe's position for
         // any size. `Main.timeForVisualEffects` is the probe's `tfve`; the probe's world is not a tenth-anniversary world.
         let env = ProjEnv {
+            late: Default::default(),
             sheet: &lookup,
             light_at: None,
             screen_size: [1920, 1080],

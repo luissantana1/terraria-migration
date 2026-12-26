@@ -1129,6 +1129,9 @@ impl VulkanRenderer {
             }
             let staging = self.frames[self.frame].staging.raw;
             self.atlas.record_uploads(&self.ctx, cmd, staging, copies);
+            if let Some(m) = &mut self.misc {
+                m.record_streams(&self.ctx, cmd, self.frame);
+            }
         }
         let dev = &self.ctx.device;
         unsafe {
@@ -1348,7 +1351,7 @@ impl VulkanRenderer {
             let extent = target.extent;
             self.screen.as_mut().unwrap().ensure_capture(&mut self.ctx, extent)?;
             let misc = &self.misc;
-            let view_of = |i: trs_render::MiscImageId| misc.as_ref().and_then(|m| m.view_of(i));
+            let view_of = |i: trs_render::MiscImageId| misc.as_ref().and_then(|m| m.view_of(i, fi));
             let (draws, skipped) = self.screen.as_mut().unwrap().prepare(&self.ctx, fi, scene.screen, &view_of);
             self.screen_draws = draws;
             self.stats.sprites_no_pass += skipped;
@@ -1531,6 +1534,14 @@ impl Renderer for VulkanRenderer {
 }
 
 impl VulkanRenderer {
+    /// Sets the contents of the client's own image `k` of the screen draws, for this frame on: four bytes a pixel, or one (its alpha).
+    pub fn set_stream_image(&mut self, k: usize, size: (u32, u32), alpha_only: bool, data: &[u8]) -> Result<trs_render::MiscImageId> {
+        if self.misc.is_none() {
+            self.misc = Some(MiscGpu::new(&mut self.ctx, self.pipeline.format, self.atlas.set_layout, FRAMES_IN_FLIGHT)?);
+        }
+        self.misc.as_mut().unwrap().set_stream(&mut self.ctx, k, size, alpha_only, data)
+    }
+
     /// Whether the misc images and pipelines exist (made on first use).
     pub fn misc_ready(&self) -> bool {
         self.misc.is_some()

@@ -7,9 +7,7 @@
 //! `Main.rand` (the draw-time jitter of `DrawCompositeArmorPiece`) is the environment's `UnifiedRandom`.
 //!
 //! Not ported here, and recorded as not comparable where a state reaches them (`BodyDraw::unported`):
-//! `DrawPlayer_12_1_BalloonFronts` with a balloon front (7e5: it reads `DateTime.Now` when the animation is not paused),
-//! head 269's FrontShoulder art (7e4, `ApplyHeadOffsetFromMount`), chicken bones and the stealth glows (251, 259), and
-//! `DrawSittingLegs` (a sitting player; the sweep's sitting states are counted in the report).
+//! chicken bones and the stealth glows (251, 259), and `DrawSittingLegs` (a sitting player; the sweep's sitting states are counted in the report).
 
 use crate::armor_framing::HANDON_COUNT;
 use crate::npc_draw_boss::random_int;
@@ -67,6 +65,26 @@ pub struct BodyEnv<'a> {
     /// The colours of `BoringSetup` take the light at the player's tiles (`Lighting.GetColorClamped`, PlayerDrawSet.cs 442-455): the
     /// live world draw. Off (the probe checks, the windows' figures): the samples are white, as the record has them.
     pub lit_colours: bool,
+    pub extra: BodyExtra,
+}
+
+/// What the layers read beyond the player's row (plan 80, V-8).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BodyExtra {
+    /// Updates of the shared item animations (`Main.itemAnimations`).
+    pub item_ticks: u64,
+    /// `DateTime.Now.Millisecond % 800 / 200`.
+    pub balloon_frame: i32,
+    /// `ai[1]` of the scythe (projectile 1040) in his hands.
+    pub scythe: f32,
+    /// `Player.shadowPos` (wings 38).
+    pub shadow_pos: [[f32; 2]; 3],
+    /// `BodyFrameIndex` of the advanced shadows (wings 45).
+    pub shadow_frames: [u8; 31],
+    /// `Player.beard`.
+    pub beard: i32,
+    /// What his buffs do to his colours.
+    pub tint: Option<crate::player_buffs::BuffTint>,
 }
 
 /// `drawinfo.drawPlayer.GetImmuneAlpha(LiquidRenderer.GetShimmerGlitterColor(top: true, i / 16, 0), shadow)`, then times
@@ -240,8 +258,10 @@ pub struct BodyDraw {
     pub rabbit_order_frame: i32,
     pub mount_frame: i32,
     pub display_doll: bool,
-    /// `drawinfo.stealth` (the snapshot's `stealth`, 7e4-d4).
+    /// `drawinfo.stealth`; and `Player.stealth`, what the glows are multiplied with (plan 80, V-8).
     pub stealth: f32,
+    pub player_stealth: f32,
+    pub glow_fade: f32,
     /// The mount draw's inputs (plan 69, 7e6-c3): `colorMount` (the body armour's colour), `fullRotation`, `itemAnimationMax`
     /// and the mount state the draw reads and advances (`player_mount.rs`).
     pub color_mount: Rgba,
@@ -595,7 +615,9 @@ impl BodyDraw {
             rabbit_order_frame: raw.rabbit_order_frame,
             mount_frame: raw.mount_frame,
             display_doll: raw.display_doll,
-            stealth: raw.stealth,
+            stealth: 1f32,
+            player_stealth: raw.stealth,
+            glow_fade: 1f32,
             color_mount: colours.mount,
             full_rotation: input.rotation,
             item_animation_max: input.item_animation_max,
@@ -748,6 +770,16 @@ impl BodyDraw {
         self.legs_glow_color = self.immune_pure(self.legs_glow_color, alpha_reduction);
     }
 
+    /// The stealth of `BoringSetup` for the layers, and the glow colours it fades (PlayerDrawSet.cs 1563-1680).
+    pub(crate) fn hide(&mut self, (stealth, glow): (f32, f32)) {
+        (self.stealth, self.glow_fade) = (stealth, glow);
+        if glow != 1f32 {
+            for c in [&mut self.body_glow_color, &mut self.arm_glow_color, &mut self.legs_glow_color] {
+                *c = multiply(*c, glow);
+            }
+        }
+    }
+
     pub(crate) fn push(&mut self, d: DrawData) {
         self.cache.push(d);
     }
@@ -810,7 +842,7 @@ pub struct BodyRaw {
     pub rabbit_order_frame: i32,
     pub mount_frame: i32,
     pub display_doll: bool,
-    /// `drawinfo.stealth` (the snapshot's `stealth`, 7e4-d4).
+    /// `drawinfo.stealth`; and `Player.stealth`, what the glows are multiplied with (plan 80, V-8).
     pub stealth: f32,
     /// The TV screen's inputs (`DrawPlayer_Head_GetTVScreen`) and `itemFlamePos` (snapshot version 17).
     pub tv: TvInputs,
@@ -902,7 +934,7 @@ fn draw_composite_armor_piece(b: &mut BodyDraw, env: &mut BodyEnv, ctx: Composit
         CompositeContext::BackArmAccessory | CompositeContext::FrontArmAccessory => {}
     }
     if ctx == CompositeContext::FrontShoulder && b.head == 269 {
-        b.unported.push("head 269 (7e4)");
+        crate::player_head::front_shoulder_head_269(b, env);
     }
     if ctx == CompositeContext::FrontArm && body_index == 205 {
         // Utils.RandomInt over a seed of miscCounter / 4 (not Main.rand): four copies with jitter.
@@ -1106,7 +1138,12 @@ fn draw_12_skin_composite_back_arm_shirt(b: &mut BodyDraw, env: &mut BodyEnv) {
         draw_composite_armor_piece(b, env, CompositeContext::BackArmAccessory, d, -1);
     }
     if b.drawing_football {
-        b.unported.push("football (projectile 861, 7e6)");
+        if let Some(t) = named_tex(env, "Images/Projectile_861") {
+            let src = [0, 0, t.w, t.h / 4];
+            let at = [vector3[0] + (b.direction * -2) as f32, vector3[1] + b.grav_dir * 4f32];
+            let turn = body_rotation + std::f32::consts::FRAC_PI_4 * b.direction as f32;
+            b.push(DrawData::new8(Some(t), at, Some(src), b.color_armor_body, turn, [src[2] as f32 / 2f32, src[3] as f32 / 2f32], 0.8f32, b.player_effect));
+        }
     }
 }
 
@@ -2119,10 +2156,6 @@ pub fn hair_draw_offset(hair: i32, hat: bool, direction: f32, grav_dir: f32) -> 
 /// `DrawPlayer_01_BackHair` (PlayerDrawLayers.cs 199): the hair behind the head, for hair that draws behind (the back hair
 /// sheet when the head is none or the hair is full, the alternate sheet under a hat). Its origin is the head vector.
 pub fn draw_01_back_hair(b: &mut BodyDraw, env: &mut BodyEnv) {
-    if b.dead {
-        b.unported.push("back hair of a dead player (headPosition/headRotation not in the snapshot)");
-        return;
-    }
     let st = hair_settings(b.head, b.hair, b.face, b.face_head);
     if st.hide_hair || !st.back_hair_draw {
         return;

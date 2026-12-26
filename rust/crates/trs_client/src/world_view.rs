@@ -32,7 +32,9 @@ pub struct WorldView {
     textures: HashMap<Tex, Option<TextureId>>,
     /// Draw commands whose texture was not loaded yet (last frame).
     pub waiting: usize,
-    /// The biome's water style (`Main.waterStyle`); 0 (pure water) until biomes are tracked.
+    /// The front liquid of the last [`Self::draw`], for the waves' picture of where water is.
+    pub water_cells: Vec<DrawCmd>,
+    /// The biome's water style (`Main.waterStyle`), set by the caller.
     pub water_style: i32,
     /// The colour lighting engine (step 6); `None` draws everything fully lit.
     pub lighting: Option<Engine>,
@@ -53,12 +55,16 @@ pub struct WorldView {
     /// What the event skies make of black and white daylight (`SkyManager.ProcessTileColor`).
     pub tile_tint: Option<[[u8; 4]; 2]>,
     pub behind_tiles: Vec<Sprite>,
+    /// The clocks and colours the pictures of items read ([`crate::items::Items::look`]).
+    pub item_look: trs_present::item_world::ItemDraw,
+    item_sheets: std::collections::BTreeMap<String, (TextureId, (i32, i32))>,
     /// Where the three parts of the caller begin in the list of the last [`Self::draw`]: before the walls, after them, behind the tiles.
     pub parts_at: [usize; 3],
     /// The falls (`WaterfallManager`): found, drawn, and how strong they sound.
     pub falls: AmbientScan,
     fall_frames: WaterfallFrames,
     liquid_alpha: [f32; 15],
+    ticks: u64,
     fall_cmds: Vec<DrawCmd>,
     /// Where vanilla would try a sparkle on a fall this frame: tile x, y, direction, light.
     pub fall_sparkles: Vec<(i32, i32, i32, [u8; 4])>,
@@ -176,6 +182,7 @@ impl WorldView {
             cmds: Vec::new(),
             textures: HashMap::new(),
             waiting: 0,
+            water_cells: Vec::new(),
             water_style: 0,
             lighting: Some(Engine::new(1, 2, 3)),
             light_env: LightEnv::default(),
@@ -187,10 +194,13 @@ impl WorldView {
             before_walls: Vec::new(),
             tile_tint: None,
             behind_tiles: Vec::new(),
+            item_look: Default::default(),
+            item_sheets: Default::default(),
             parts_at: [0; 3],
             falls: AmbientScan::default(),
             fall_frames: WaterfallFrames::default(),
-            liquid_alpha: [0.0; 15],
+            liquid_alpha: std::array::from_fn(|i| (i == 0) as i32 as f32),
+            ticks: 0,
             fall_cmds: Vec::new(),
             fall_sparkles: Vec::new(),
             front_liquid: Vec::new(),
@@ -230,11 +240,17 @@ impl WorldView {
         self.env.anim.advance_wind(self.env.wind_for_visuals, walkers);
         self.env.anim.advance_liquids(self.env.wind_for_visuals);
         self.fall_frames.update();
+        // `DrawWaters`, which vanilla runs on every fourth frame.
+        if self.ticks % 4 == 0 {
+            step_liquid_alpha(&mut self.liquid_alpha, self.water_style);
+            let settled = self.liquid_alpha.iter().enumerate().all(|(i, a)| *a == (i as i32 == self.water_style) as i32 as f32);
+            self.env.liquid_alpha = (!settled).then_some(self.liquid_alpha);
+        }
+        self.ticks += 1;
     }
 
     /// `FindWaterfalls` and `WaterfallManager.Draw`: the falls of this frame, their light and their sparkles.
     fn draw_falls(&mut self, tl: [f32; 2], screen: [f32; 2]) {
-        step_liquid_alpha(&mut self.liquid_alpha, self.water_style);
         let mut wenv = WaterfallEnv::new(Vec2f::new(tl[0], tl[1]), screen[0] as i32, screen[1] as i32);
         wenv.liquid_alpha = self.liquid_alpha;
         wenv.mouse_text_color = self.env.anim.mouse_text_color;
@@ -456,6 +472,10 @@ impl WorldView {
                 // Vanilla's `PostDrawTiles(false)`: after the non-solid tiles, before the falls and what is behind the solid tiles.
                 if k == 2 && i == specials_at {
                     for t in &trees {
+                        if t.tex == Tex::Contents {
+                            self.item_on_furniture(t, cam, out);
+                            continue;
+                        }
                         if let Some(tex) = self.texture_for(t.tex, content, renderer) {
                             out.push(tree_sprite(t, tex, cam, z, self.paint_passes));
                         }
@@ -493,6 +513,8 @@ impl WorldView {
             }
         }
         self.front_liquid = front;
+        self.water_cells.clear();
+        self.water_cells.extend(self.cmds[after_solid.min(self.cmds.len())..].iter().filter(|c| matches!(c.tex, Tex::Water(_))));
         self.trees = trees;
         self.timings.sprites += clock.elapsed().as_micros() as u64;
         self.timings.frames += 1;
@@ -579,6 +601,41 @@ impl WorldView {
     /// The front liquid's sprites of the last [`WorldView::draw`], for the caller to draw after the entities.
     pub fn take_front_liquid(&mut self) -> Vec<Sprite> {
         std::mem::take(&mut self.front_liquid)
+    }
+
+    /// `Main.liquidAlpha`.
+    pub fn liquid_alpha(&self) -> [f32; 15] {
+        self.liquid_alpha
+    }
+
+    /// Loads the sheets of the items on furniture.
+    pub fn prepare_items(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
+        for c in self.env.contents.values() {
+            for name in trs_present::item_world::textures_of(c.item, c.glow_mask) {
+                if self.item_sheets.contains_key(&name) {
+                    continue;
+                }
+                if let Some((id, (w, h))) = content.texture(&name, renderer).and_then(|id| Some((id, size_of(id)?))) {
+                    self.item_sheets.insert(name, (id, (w as i32, h as i32)));
+                }
+            }
+        }
+    }
+
+    /// An item in a frame, on a rack or a plate, or in a jar (plan 80, V-5).
+    fn item_on_furniture(&self, t: &draw::TreeDraw, cam: [f32; 2], out: &mut Vec<Sprite>) {
+        use trs_present::item_world::{item_icon, item_on_plate, ItemDraw};
+        let Some(c) = self.env.contents.get(&(t.src[0], t.src[1])).copied() else { return };
+        let d = ItemDraw { item_type: c.item, scale: c.scale, alpha: c.alpha, color: c.color, glow_mask: c.glow_mask, light: t.color, ..self.item_look };
+        let sheet = |name: &str| self.item_sheets.get(name).copied();
+        let at = [t.pos[0] - cam[0], t.pos[1] - cam[1]];
+        let mut all = Vec::new();
+        if t.src[2] == 0 {
+            item_on_plate(&d, at, t.flip, &sheet, &mut all);
+        } else {
+            item_icon(&d, at, t.src[2] as f32, t.flip, &sheet, &mut all);
+        }
+        out.extend(crate::effects::zoomed(all, self.zoom));
     }
 
     /// The texture of a draw, once loaded; a draw whose texture is not ready counts in `waiting` and is skipped.

@@ -7,10 +7,7 @@
 //! The helpers `Item.GetAlpha` (generated arms in `player_held_alpha.rs`), `Item.GetColor`, `ItemSlot.GetItemLight` and the
 //! stealth colour are ported here; `Main.DrawPlayerItemPos` and `Item.staff` are generated in `player_held_table.rs`.
 //!
-//! Recorded as not comparable (`BodyDraw::unported`), not drawn: the special glows 3476, 4049 and 3779 (their own draws),
-//! the phase colours 5670/5671 (`Item.GetPhaseColor`), the solar scythe glow 5462 (it needs the selected drawn projectile),
-//! the held projectile of any state (`SelectedDrawnProjectile`), and an animated held item (its frame counter is not in the
-//! snapshot). The item 5629 uses `Extra_285` as its sheet.
+//! A projectile in his hands (`SelectedDrawnProjectile`) is the caller's, at `projectile_draw_position`. The item 5629 uses `Extra_285` as its sheet.
 
 use super::player_body::{named_tex, BodyDraw, BodyEnv};
 use super::player_colour::{multiply, Rgba, WHITE};
@@ -18,7 +15,7 @@ use super::player_drawset::WeaponDrawOrder;
 use super::player_held_alpha::item_alpha_arm;
 use super::player_held_table::{draw_player_item_pos, is_staff};
 use super::player_quad::DrawData;
-use crate::npc_draw::{clerp as clerp_arr, item_animation, item_draw_frame, remap, wrapped_lerp};
+use crate::npc_draw::{clerp as clerp_arr, item_draw_frame, remap, wrapped_lerp};
 
 /// `ItemID.Sets.BossBag` (ItemID.cs 1215).
 pub(crate) const BOSS_BAG: [i32; 21] = [
@@ -119,7 +116,7 @@ fn apply_stealth(b: &BodyDraw, ranged: bool, flag: bool, flag2: bool, shroomite:
     let f1 = flag && ranged;
     let f2 = !flag && flag2;
     if shroomite && (f1 || f2) {
-        let mut num = b.stealth;
+        let mut num = b.player_stealth;
         if num < 0.03f32 {
             num = 0.03f32;
         }
@@ -132,7 +129,7 @@ fn apply_stealth(b: &BodyDraw, ranged: bool, flag: bool, flag2: bool, shroomite:
         };
     }
     if vortex && (f1 || f2) {
-        let mut num3 = b.stealth;
+        let mut num3 = b.player_stealth;
         if num3 < 0.03f32 {
             num3 = 0.03f32;
         }
@@ -190,6 +187,9 @@ pub fn draw_27_held_item(b: &mut BodyDraw, env: &mut BodyEnv, order: WeaponDrawO
     if g.blocked {
         return;
     }
+    if b.held_proj != -1 && b.shadow == 0f32 && b.held_proj_draw_layer == 7 {
+        b.projectile_draw_position = (b.layers_before + b.cache.len()) as i32;
+    }
     let num = g.draw_type;
     let dir = b.direction as f32;
     let grav = b.grav_dir;
@@ -204,14 +204,10 @@ pub fn draw_27_held_item(b: &mut BodyDraw, env: &mut BodyEnv, order: WeaponDrawO
         let s = (env.size)(&n);
         (n, s)
     };
-    if item_animation(num).is_some() {
-        b.unported.push("DrawPlayer_27_HeldItem: animated held item (the frame counter is not in the snapshot)");
-        return;
-    }
     let rect: [i32; 4] = if num == 5629 {
         [0, 0, sheet_size.0, sheet_size.1]
     } else {
-        let f = item_draw_frame(num, sheet_size, 0);
+        let f = item_draw_frame(num, sheet_size, env.extra.item_ticks);
         [f[0] as i32, f[1] as i32, f[2] as i32, f[3] as i32]
     };
     let (rw, rh) = (rect[2], rect[3]);
@@ -248,8 +244,9 @@ pub fn draw_27_held_item(b: &mut BodyDraw, env: &mut BodyEnv, order: WeaponDrawO
             color.a = g.held_alpha as u8;
         }
         5670 | 5671 => {
-            b.unported.push("DrawPlayer_27_HeldItem: Item.GetPhaseColor (5670, 5671) not ported");
-            return;
+            // `Item.GetPhaseColor` of the two rainbow sabers' projectiles.
+            let c = crate::proj_draw_cases_c::phase_colour(false, b.misc_counter as f32 / 300f32);
+            color = Rgba { r: c[0], g: c[1], b: c[2], a: c[3] };
         }
         104 | 5094 | 5095 => vector2 = [4f32 * dirs[0], -4f32 * dirs[1]],
         426 | 797 | 1506 | 5096 | 5097 => vector2 = [6f32 * dirs[0], -6f32 * dirs[1]],
@@ -270,8 +267,9 @@ pub fn draw_27_held_item(b: &mut BodyDraw, env: &mut BodyEnv, order: WeaponDrawO
             color.a = 66;
         }
         5462 => {
-            b.unported.push("DrawPlayer_27_HeldItem: solar scythe 5462 needs the selected drawn projectile (not ported)");
-            return;
+            // It glows as the swing's projectile (1040) charges.
+            vector2 = [12f32 * dirs[0], -14f32 * dirs[1]];
+            color = clerp(Rgba { r: 0, g: 0, b: 0, a: 0 }, Rgba { r: 255, g: 140, b: 0, a: 5 }, remap(env.extra.scythe, 0f32, 30f32, 0f32, 1f32));
         }
         5466 => vector3 = Some([if b.direction == -1 { (rw - 6) as f32 } else { 6f32 }, (rh - 6) as f32]),
         _ => {}
@@ -319,14 +317,45 @@ pub fn draw_27_held_item(b: &mut BodyDraw, env: &mut BodyEnv, order: WeaponDrawO
     }
     // ItemSlot.GetItemLight(ref itemColor, heldItem, outInTheWorld: false, lightScalar: stealth): its `scale` output is a local.
     let mut light_scale = 1f32;
-    item_color = item_get_light(item_color, &mut light_scale, num, b.stealth, g.ess_scale, g.disco);
+    item_color = item_get_light(item_color, &mut light_scale, num, b.player_stealth, g.ess_scale, g.disco);
 
-    match num {
-        3476 | 4049 | 3779 => {
-            b.unported.push("DrawPlayer_27_HeldItem: special glow 3476, 4049 or 3779 not ported");
-            return;
+    if matches!(num, 3476 | 4049 | 3779) {
+        let alpha = item_get_alpha(num, item_color, g.held_alpha, g.g_fade, g.disco);
+        let dim = multiply_rgba(alpha, Rgba { r: 127, g: 127, b: 127, a: 204 });
+        let (name, frames, k) = match num {
+            3476 => ("Images/Extra_64".to_string(), 9, b.misc_counter % 54 / 6),
+            4049 => ("Images/Extra_92".to_string(), 4, b.misc_counter % 20 / 5),
+            _ => (sheet.clone(), 1, 0),
+        };
+        let (w, h) = (env.size)(&name);
+        let src = [0, h / frames * k, w, h / frames];
+        let mut v = [(w / 2 * b.direction) as f32, 0f32];
+        if num == 4049 {
+            v = [v[0] + (-10 * b.direction) as f32, 8f32 * grav];
         }
-        _ => {}
+        let at = [(b.item_location[0] - env.screen[0] + v[0]).floor(), (b.item_location[1] - env.screen[1] + v[1]).floor()];
+        let counter = b.misc_counter;
+        let mut put = |env: &BodyEnv, name: &str, at: [f32; 2], c: Rgba| {
+            let d = DrawData::new8(named_tex(env, name), at, Some(src), c, g.item_rotation, [src[2] as f32 / 2f32, src[3] as f32 / 2f32], scale, effect);
+            b.push(d);
+        };
+        match num {
+            3476 => {
+                put(env, &name, at, dim);
+                put(env, "Images/Glow_195", at, multiply(Rgba { r: 250, g: 250, b: 250, a: g.held_alpha as u8 }, 0.5f32));
+            }
+            4049 => put(env, &name, at, alpha),
+            _ => {
+                let pulse = rot_vec(counter as f32 / 75f32 * (std::f32::consts::PI * 2f32))[0];
+                let c = multiply(multiply(Rgba { r: 120, g: 40, b: 222, a: 0 }, pulse / 2f32 * 0.3f32 + 0.85f32), 0.5f32);
+                for n in 0..4 {
+                    let r = rot_vec(n as f32 * std::f32::consts::FRAC_PI_2);
+                    put(env, "Images/Glow_218", [at[0] + r[0] * 2f32, at[1] + r[1] * 2f32], c);
+                }
+                put(env, &name, at, dim);
+            }
+        }
+        return;
     }
 
     let tex = named_tex(env, &sheet);

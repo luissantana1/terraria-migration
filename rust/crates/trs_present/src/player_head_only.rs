@@ -4,7 +4,7 @@
 //!
 //! The draw position is the caller's (X, Y): BoringSetup sets `Position = screen + (X, Y) - (6, 4) - HeightMapOffset`. The quads read `Position - screen`, so the screen position cancels as in vanilla.
 //!
-//! Not ported or not checked: the beard sub-draw of layer 08 (no state sets a beard, and the snapshot has none); the display
+//! Not ported or not checked: the display
 //! doll colour (`isDisplayDollOrInanimate`, the probe's states are not dolls); the hair colour `GetHairColor(false)` when the
 //! caller gives none (the snapshot has only the lit colour); `isHatRackDoll` (false for a player).
 
@@ -572,11 +572,15 @@ impl<'b, 'e> Set<'b, 'e> {
         }
     }
 
-    /// `DrawPlayer_08_FaceAcc`. The beard sub-draw is not ported (beard 0 in every state; not in the snapshot).
+    /// `DrawPlayer_08_FaceAcc`.
     fn l08(&mut self) {
         let b = self.b;
-        if b.copied.beard > 0 {
-            self.note("head-only beard sub-draw (layer 08) not ported");
+        let beard = self.env.extra.beard;
+        if beard > 0 && !crate::player_head::BEARD_PREVENT.contains(&b.head) {
+            let c = if (2..=4).contains(&beard) { self.hair_colour() } else { self.armour };
+            let pos = add(crate::player_head::beard_helmet_offset(b.head, self.dirs), self.tail(self.base()));
+            let tex = self.tex(&format!("Images/Acc_Beard_{beard}"));
+            self.quad(b.copied.beard, tex, pos, self.bfm, c, self.hv);
         }
         let flag2 = b.head == 287;
         if b.face > 0 && b.face < FACE_COUNT && !FACE_UNDER_HAIR.contains(&b.face) && (b.face != 23 || !flag2) {

@@ -1,7 +1,7 @@
 //! What the capture scripts (tools/capture-port.sh) ask of the host with `TRS_LINKED_*`: a place, a target to hit, noon, and the events of the script.
 //! Without them nothing of this runs. The events themselves are tools/worldgen-translate/HostWrite.cs, `HostScene.Run`.
 
-use crate::state::{host_scene, item, player};
+use crate::state::{host_scene, item, player, point16, te_leashed_entity_anchor_with_item, tile_entity, world_gen};
 use crate::{chat, commands, game::Game, given};
 use trs_worldgen::rt::{Arr, Ref};
 use trs_worldgen::vals::Vector2;
@@ -42,6 +42,50 @@ fn run(g: &Game, p: &Ref<player::Object>, kind: i32, mut a: Vec<i32>) {
     host_scene::run(g, p.clone(), kind, Arr::from_vec(a));
 }
 
+/// `put X Y SLOT TYPE`: an item on the furniture whose corner is there. A mannequin's slots: 0 to 8 what it wears, 10 to 18 the dyes, 20 what it holds, 30 the
+/// pose; a hat rack's: 0 and 1, 10 and 11.
+fn put(g: &Game, x: i32, y: i32, slot: usize, kind: i32) {
+    use crate::given::entity_id as id;
+    let entity = match g.grid.at(x, y).type_.get() {
+        395 => id::TE_ITEM_FRAME,
+        471 => id::TE_WEAPONS_RACK,
+        520 => id::TE_FOOD_PLATTER,
+        698 => id::TE_DEAD_CELLS_DISPLAY_JAR,
+        470 => id::TE_DISPLAY_DOLL,
+        475 => id::TE_HAT_RACK,
+        other => return println!("[HOST] put: no furniture at {x},{y} (tile {other})"),
+    };
+    let at = point16::new_i32_i32(g, x, y);
+    if !g.tile_entity.by_position.get().contains_key(&at) {
+        tile_entity::place(g, x, y, entity);
+    }
+    let t = g.tile_entity.by_position.get().get(&at);
+    let it = item::new(g);
+    if kind > 0 {
+        given::item_set_defaults(g, &it, kind, Default::default());
+    }
+    match entity {
+        id::TE_ITEM_FRAME => t.te_item_frame_item.set(it),
+        id::TE_WEAPONS_RACK => t.te_weapons_rack_item.set(it),
+        id::TE_FOOD_PLATTER => t.te_food_platter_item.set(it),
+        id::TE_DEAD_CELLS_DISPLAY_JAR => t.te_dead_cells_display_jar_item.set(it),
+        id::TE_HAT_RACK if slot < 10 => t.te_hat_rack_items.get().at(slot).set(it),
+        id::TE_HAT_RACK => t.te_hat_rack_dyes.get().at(slot - 10).set(it),
+        _ if slot == 30 => t.te_display_doll_pose.set(kind as u8),
+        _ if slot == 20 => t.te_display_doll_misc.get().at(0).set(it),
+        _ if slot < 10 => t.te_display_doll_equip.get().at(slot).set(it),
+        _ => t.te_display_doll_dyes.get().at(slot - 10).set(it),
+    }
+}
+
+/// `anchor X Y TILE ITEM`: a kite's anchor (723) or a critter's (724) with it.
+fn anchor(g: &Game, x: i32, y: i32, tile: i32, kind: i32) {
+    world_gen::place_tile(g, x, y, tile, true, true, -1, 0);
+    let entity = if tile == 723 { g.te_kite_anchor.my_entity_id.get() } else { g.te_critter_anchor.my_entity_id.get() };
+    tile_entity::place(g, x, y, entity as i32);
+    te_leashed_entity_anchor_with_item::insert_item(g, &g.tile_entity.by_position.get().get(&point16::new_i32_i32(g, x, y)), kind);
+}
+
 impl Scene {
     /// Reads the switches; the kit without prefixes, and the place where he stands.
     pub fn start(g: &Game, p: &Ref<player::Object>) -> Scene {
@@ -60,7 +104,7 @@ impl Scene {
             let mut w = l.split('#').next()?.split_whitespace();
             let tick = w.next()?.parse().ok()?;
             let w: Vec<String> = w.map(String::from).collect();
-            let known = |w: &String| EVENTS.contains(&w.as_str()) || matches!(w.as_str(), "cmd" | "say" | "craft" | "reforge");
+            let known = |w: &String| EVENTS.contains(&w.as_str()) || matches!(w.as_str(), "cmd" | "say" | "craft" | "reforge" | "put" | "anchor");
             w.first().is_some_and(known).then_some((tick, w))
         }).collect();
         events.sort_by_key(|e| e.0);
@@ -109,6 +153,8 @@ impl Scene {
             let a: Vec<i32> = w[1..].iter().flat_map(|w| w.split([',', ':'])).map(|w| w.parse::<f32>().unwrap_or(0.0) as i32).collect();
             match w[0].as_str() {
                 "arena" => {}
+                "put" if a.len() > 3 => put(g, a[0], a[1], a[2] as usize, a[3]),
+                "anchor" if a.len() > 3 => anchor(g, a[0], a[1], a[2], a[3]),
                 "say" => chat::say(g, &w[1..].join(" ")),
                 "cmd" if a.len() > 3 => {
                     commands::click(g, p, a[0], [a[1], a[2], a[3]]);

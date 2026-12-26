@@ -102,7 +102,11 @@ pub fn draw_25_shield(b: &mut BodyDraw, env: &mut BodyEnv) {
         b.push(d);
     }
     if b.mount_cart {
-        b.unported.push("shield cart reverse (mount.Cart, 7e5-s5)");
+        // Over what was drawn last, in a cart.
+        let n = b.cache.len();
+        if n > 1 {
+            b.cache.swap(n - 2, n - 1);
+        }
     }
 }
 

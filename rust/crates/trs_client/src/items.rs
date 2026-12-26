@@ -48,6 +48,20 @@ impl Items {
         self.ticks += n as u64;
     }
 
+    /// What every picture of an item reads, whichever item.
+    pub fn look(&self, snap: &Snapshot, visual: &HostVisual, v: &WorldView) -> ItemDraw {
+        ItemDraw {
+            global_time: snap.world.global_time_wrapped_hourly,
+            ticks: self.ticks,
+            ess: self.ess.0,
+            disco: v.env.anim.disco,
+            g_fade: visual.g_fade,
+            mouse_text: v.env.anim.mouse_text_color,
+            misc_counter: snap.players.iter().find(|p| p.index == 0).map_or(0, |p| p.misc_counter),
+            ..ItemDraw::default()
+        }
+    }
+
     pub fn prepare(&mut self, snap: &Snapshot, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
         for r in rows(snap) {
             let t = r.type_;

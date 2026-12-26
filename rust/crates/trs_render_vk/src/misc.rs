@@ -51,6 +51,19 @@ pub(crate) struct Prepared {
     pub(crate) after_sprites: usize,
 }
 
+/// Images the client makes anew every frame are `MiscImageId(FIRST_STREAM + k)`; only the screen draws read them.
+const FIRST_STREAM: u16 = 0xFF00;
+
+/// Such an image: one copy for each frame in flight, so that none is written while it is read.
+struct Stream {
+    size: (u32, u32),
+    alpha_only: bool,
+    data: Vec<u8>,
+    /// Counts the contents set; what each copy holds.
+    version: u64,
+    copies: Vec<(GpuImage, Buffer, u64)>,
+}
+
 struct MiscFrame {
     vertices: Buffer,
     indices: Buffer,
@@ -68,7 +81,18 @@ pub(crate) struct MiscGpu {
     /// `[pass][blend][cull]`.
     pipelines: Vec<[[vk::Pipeline; 3]; BLEND_MODES]>,
     frames: Vec<MiscFrame>,
+    streams: Vec<Stream>,
     format: vk::Format,
+}
+
+impl Stream {
+    /// The device is idle.
+    fn destroy(self, ctx: &mut Context) {
+        for (mut image, mut staging, _) in self.copies {
+            image.destroy(ctx);
+            staging.destroy(ctx);
+        }
+    }
 }
 
 /// The cull's index in a pass's pipelines: `None`, `CounterClockwise`, `Clockwise`.
@@ -119,6 +143,7 @@ impl MiscGpu {
             images: Vec::new(),
             pipelines: Vec::new(),
             frames: Vec::new(),
+            streams: Vec::new(),
             format,
         };
         let made: Result<()> = (|| {
@@ -331,8 +356,76 @@ impl MiscGpu {
         self.pipelines[p.pass][blend_index(p.blend)][cull_index(p.cull)]
     }
 
-    /// The view of a held image (`None` for an unknown id).
-    pub(crate) fn view_of(&self, id: MiscImageId) -> Option<vk::ImageView> {
+    /// Sets the contents of stream `k`, of four bytes a pixel or of one (its alpha). A new size makes it anew.
+    pub(crate) fn set_stream(&mut self, ctx: &mut Context, k: usize, (w, h): (u32, u32), alpha_only: bool, data: &[u8]) -> Result<MiscImageId> {
+        if data.len() != (w * h) as usize * if alpha_only { 1 } else { 4 } || w == 0 || h == 0 || k > self.streams.len() {
+            return Err(fail(format!("stream image {k} of {w}x{h} with {} bytes", data.len())));
+        }
+        if self.streams.get(k).is_some_and(|s| s.size != (w, h) || s.alpha_only != alpha_only) {
+            unsafe { ctx.device.device_wait_idle() }.map_err(|e| fail(format!("wait idle: {e}")))?;
+            self.streams.drain(k..).for_each(|s| s.destroy(ctx));
+        }
+        if k == self.streams.len() {
+            let mut s = Stream { size: (w, h), alpha_only, data: Vec::new(), version: 0, copies: Vec::new() };
+            for _ in 0..self.frames.len() {
+                let mut image = crate::dye::make_image(ctx, w, h, alpha_only)?;
+                match Buffer::new(ctx, data.len() as u64, vk::BufferUsageFlags::TRANSFER_SRC, MemoryLocation::CpuToGpu, "stream image staging") {
+                    Ok(b) => s.copies.push((image, b, 0)),
+                    Err(e) => {
+                        image.destroy(ctx);
+                        s.destroy(ctx);
+                        return Err(e);
+                    }
+                }
+            }
+            self.streams.push(s);
+        }
+        let s = &mut self.streams[k];
+        s.data.clear();
+        s.data.extend_from_slice(data);
+        s.version += 1;
+        Ok(MiscImageId(FIRST_STREAM + k as u16))
+    }
+
+    /// Copies the streams' new contents into the copies of `frame`, whose earlier use has ended.
+    pub(crate) fn record_streams(&mut self, ctx: &Context, cmd: vk::CommandBuffer, frame: usize) {
+        for s in &mut self.streams {
+            let (image, staging, holds) = &mut s.copies[frame];
+            if *holds == s.version {
+                continue;
+            }
+            *holds = s.version;
+            staging.mapped()[..s.data.len()].copy_from_slice(&s.data);
+            let barrier = |from, to, src, dst| {
+                vk::ImageMemoryBarrier::default()
+                    .src_access_mask(src)
+                    .dst_access_mask(dst)
+                    .old_layout(from)
+                    .new_layout(to)
+                    .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                    .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                    .image(image.image)
+                    .subresource_range(crate::color_range())
+            };
+            use vk::{AccessFlags as A, ImageLayout as L, PipelineStageFlags as P};
+            let region = vk::BufferImageCopy::default()
+                .image_subresource(vk::ImageSubresourceLayers { aspect_mask: vk::ImageAspectFlags::COLOR, mip_level: 0, base_array_layer: 0, layer_count: 1 })
+                .image_extent(vk::Extent3D { width: s.size.0, height: s.size.1, depth: 1 });
+            unsafe {
+                let before = barrier(L::UNDEFINED, L::TRANSFER_DST_OPTIMAL, A::empty(), A::TRANSFER_WRITE);
+                ctx.device.cmd_pipeline_barrier(cmd, P::TOP_OF_PIPE, P::TRANSFER, vk::DependencyFlags::empty(), &[], &[], &[before]);
+                ctx.device.cmd_copy_buffer_to_image(cmd, staging.raw, image.image, L::TRANSFER_DST_OPTIMAL, &[region]);
+                let after = barrier(L::TRANSFER_DST_OPTIMAL, L::SHADER_READ_ONLY_OPTIMAL, A::TRANSFER_WRITE, A::SHADER_READ);
+                ctx.device.cmd_pipeline_barrier(cmd, P::TRANSFER, P::FRAGMENT_SHADER, vk::DependencyFlags::empty(), &[], &[], &[after]);
+            }
+        }
+    }
+
+    /// The view of a held image (`None` for an unknown id), of a stream the copy of `frame`.
+    pub(crate) fn view_of(&self, id: MiscImageId, frame: usize) -> Option<vk::ImageView> {
+        if id.0 >= FIRST_STREAM {
+            return self.streams.get((id.0 - FIRST_STREAM) as usize).map(|s| s.copies[frame].0.view);
+        }
         self.images.get(id.0 as usize).map(|g| g.view)
     }
 
@@ -505,6 +598,7 @@ impl MiscGpu {
         self.samplers = [vk::Sampler::null(); 4];
         self.layout = vk::PipelineLayout::null();
         self.set_layout = vk::DescriptorSetLayout::null();
+        self.streams.drain(..).for_each(|s| s.destroy(ctx));
         self.stand_in.destroy(ctx);
         for g in &mut self.images {
             g.destroy(ctx);

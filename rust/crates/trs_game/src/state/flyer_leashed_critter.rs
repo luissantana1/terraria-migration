@@ -29,6 +29,30 @@ pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     }
 }
 
+/// `GameContent.LeashedEntities.FlyerLeashedCritter.GetBobbingOffset` (FlyerLeashedCritter.cs:217).
+#[inline]
+pub fn get_bobbing_offset<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
+    let mut num: f64 = (g.main.time_for_visual_effects.get() + ((this.who_am_i.get() * this.leashed_critter_npc_type.get()) as f64));
+    num = (num * ((this.flyer_leashed_critter_hover_period.get() * 6.2831855f32) as f64));
+    return Vector2::new_f32_f32(0.0f32, ((math::sin(num) as f32) * this.flyer_leashed_critter_hover_amplitude.get()));
+}
+
+/// `GameContent.LeashedEntities.FlyerLeashedCritter.GetDrawOffset` (FlyerLeashedCritter.cs:199).
+#[inline]
+pub fn get_draw_offset<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
+    if (this.velocity.get().y == 0.0f32) {
+        let mut point: point16::Struct = utils::to_tile_coordinates16_vector2(g, leashed_entity::get_center(g, this));
+        if tile::half_brick(g, framing::get_tile_safely_i32_i32(g, (point.x as i32), ((point.y as i32) + 1i32))) {
+            return Vector2::new_f32_f32(0.0f32, 8.0f32);
+        }
+        return Vector2::zero();
+    }
+    if ((this.flyer_leashed_critter_hover_period.get() == 0.0f32) || (this.flyer_leashed_critter_hover_amplitude.get() == 0.0f32)) {
+        return Vector2::zero();
+    }
+    return flyer_leashed_critter::get_bobbing_offset(g, this);
+}
+
 /// `GameContent.LeashedEntities.FlyerLeashedCritter.IsBlockedByMedium` (FlyerLeashedCritter.cs:139).
 #[inline]
 pub fn is_blocked_by_medium<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut origin: Point, mut destination: Point) -> bool {

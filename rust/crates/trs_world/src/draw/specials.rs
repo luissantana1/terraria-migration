@@ -6,7 +6,7 @@
 //! `NextNatureRenderer` keeps grass, plants, trees and vines back until the others are drawn; [`QUEUES`] is that order. The sun's light on
 //! leaves (`LitNature`) is not here.
 //!
-//! Not drawn: the item and the coloured glass of the display jar (698; plan 80, V-5), the highlight of what the smart cursor points at.
+//! Not drawn: the highlight of what the smart cursor points at.
 
 use std::collections::HashMap;
 
@@ -153,6 +153,9 @@ pub fn queue(env: &DrawEnv, t: &Tile) -> Way {
         ty if env.anim.tiles_sway_in_wind && tile_sets::SWAYS_IN_WIND_BASIC.has(ty as u32) => Way::Queued(Grass),
         237 if fx == 18 && fy == 0 => Way::Both(Legacy),
         620 if fx == 0 && fy == 0 => Way::Both(Legacy),
+        395 if fx % 36 == 0 && fy % 36 == 0 => Way::Both(Legacy),
+        471 if fx % 54 == 0 && fy % 54 == 0 => Way::Both(Legacy),
+        520 => Way::Both(Legacy),
         5 | 583..=589 | 596 | 616 | 634 | 323 => Way::Both(Tree),
         _ => Way::Plain,
     }
@@ -481,6 +484,9 @@ fn hanging(w: &World, env: &DrawEnv, x: i32, y: i32, out: &mut Vec<TreeDraw>) {
                 let [r, g, b, _] = super::liquid::hsl_to_rgb(hue, 1.0, 0.8);
                 out.push(TreeDraw { color: [r, g, b, 127], ..glass });
             }
+            if ty == 698 {
+                jar(env, i, j, draw, out);
+            }
             if ty == 592 {
                 out.push(TreeDraw { tex: Tex::Glow(294), color: [255, 255, 255, 0], paint: None, ..draw });
             }
@@ -695,7 +701,63 @@ fn floating(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<Tr
 }
 
 /// The two of `DrawSpecialTilesLegacy` that hold no item: the orb over the lihzahrd altar and the prismatic lacewing.
+/// The item on the furniture whose top left is (`x`, `y`), if there is one: its middle, or its foot on a plate, stands at `at`.
+fn contents(env: &DrawEnv, [x, y]: [i32; 2], at: [f32; 2], limit: i32, color: [u8; 4], flip: bool) -> Option<TreeDraw> {
+    let c = env.contents.get(&(x, y))?;
+    Some(TreeDraw { tex: Tex::Contents, src: [x, y, limit, 0], pos: at, rotation: 0.0, origin: [0.0; 2], color, paint: None, flip, scale: c.scale })
+}
+
+/// The jar's glass takes the colour of what is in it (TileDrawing.cs 9724-9782).
+fn jar(env: &DrawEnv, x: i32, y: i32, glass: TreeDraw, out: &mut Vec<TreeDraw>) {
+    let has = env.contents.get(&(x, y));
+    let rare = has.map_or(1, |c| c.rare);
+    let [r, g, b] = match rare {
+        -12 => env.disco(),
+        1 => [150, 150, 255],
+        2 => [150, 255, 150],
+        3 => [255, 200, 150],
+        4 => [255, 150, 150],
+        5 => [255, 150, 255],
+        -11 => [255, 175, 0],
+        -1 => [130, 130, 130],
+        6 => [210, 160, 255],
+        7 => [150, 255, 10],
+        8 => [255, 255, 10],
+        9 => [5, 200, 255],
+        10 => [255, 40, 100],
+        11.. => [180, 40, 255],
+        _ => [255; 3],
+    };
+    let tint = [r, g, b, 255];
+    let bright = if rare == -1 {
+        tint
+    } else {
+        let [h, s, l] = super::liquid::rgb_to_hsl([r, g, b]);
+        let [r, g, b, _] = super::liquid::hsl_to_rgb(h, (s + 0.5).clamp(0.0, 1.0), l.clamp(0.0, 1.0));
+        [r, g, b, 127]
+    };
+    let part = |down: i32| [glass.src[0], glass.src[1] + down, glass.src[2], glass.src[3]];
+    out.push(TreeDraw { src: part(92), color: color_mul(tint, 0.25), paint: glass.paint, ..glass });
+    // Upright, then turned with the jar.
+    let (limit, down) = [(22, 23.0), (18, 28.0), (20, 30.0)][(glass.src[0] / 38).clamp(0, 2) as usize];
+    let (sin, cos) = glass.rotation.sin_cos();
+    let at = [glass.pos[0] + 2.0 - 2.0 * cos - down * sin, glass.pos[1] - 2.0 * sin + down * cos];
+    let light = glass.color.map(|v| (v as f32 + (255.0 - v as f32) * 0.5) as u8);
+    out.extend(contents(env, [x, y], at, limit, light, false));
+    out.push(TreeDraw { src: part(46), color: bright, ..glass });
+}
+
 fn legacy(env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDraw>) {
+    if matches!(t.tile_type, 395 | 471 | 520) {
+        let light = env.light(x, y);
+        let at = |by: [i32; 2]| [(x * 16 + by[0]) as f32, (y * 16 + by[1]) as f32];
+        out.extend(match t.tile_type {
+            395 => contents(env, [x, y], at([16, 16]), 20, light, false),
+            471 => contents(env, [x, y], at([24, 24]), 40, light, t.frame_x >= 54),
+            _ => contents(env, [x, y], at([8, 18]), 0, light, t.frame_x == 0),
+        });
+        return;
+    }
     let draw = TreeDraw { tex: Tex::Image("SunOrb"), src: [0, 0, 26, 26], pos: [(x * 16 + 8) as f32, (y * 16 - 36) as f32], rotation: 0.0, origin: [13.0; 2], color: [255; 4], paint: None, flip: false, scale: 1.0 };
     if t.tile_type == 237 {
         let p = env.anim.mouse_text_color;

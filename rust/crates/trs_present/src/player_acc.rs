@@ -147,12 +147,18 @@ pub fn draw_32_front_acc_back_part(b: &mut BodyDraw, env: &mut BodyEnv) {
     front_part(b, env, true);
 }
 
-/// `DrawPlayer_32_FrontAcc_FrontPart` at renderer line 244 (not `drawFrontAccInNeckAccLayer`). With the flag set, vanilla draws
-/// it at line 223 (inside the neck-layer block, before 23_MountFront): that position is not ported, so those states are unported.
+/// `DrawPlayer_32_FrontAcc_FrontPart` at renderer line 244 (not `drawFrontAccInNeckAccLayer`).
 pub fn draw_32_front_acc_front_part(b: &mut BodyDraw, env: &mut BodyEnv) {
-    if b.composite.draw_front_acc_in_neck_acc_layer {
-        b.unported.push("front accessory front part in the neck layer (drawFrontAccInNeckAccLayer, renderer 223): not ported (7e5-s6)");
-        return;
+    if !b.composite.draw_front_acc_in_neck_acc_layer {
+        front_part(b, env, false);
     }
-    front_part(b, env, false);
+}
+
+/// The same at line 223, with the flag: after the face, or with the head a mount draws.
+pub(crate) fn front_part_at_the_neck(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if b.composite.draw_front_acc_in_neck_acc_layer {
+        crate::player_body::torso_minus(b, env);
+        front_part(b, env, false);
+        crate::player_body::torso_plus(b, env);
+    }
 }

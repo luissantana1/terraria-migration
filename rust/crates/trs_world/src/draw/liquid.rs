@@ -2,25 +2,14 @@
 //! `Main.DrawLiquid` runs behind and in front of the tiles) and `TileDrawing.DrawTile_LiquidBehindTile` /
 //! `DrawPartialLiquid` (liquid drawn behind sloped, half and partial blocks).
 //!
-//! A still frame with the steady state of every animated input:
-//! - `LiquidRenderer.Update` never ran: `_animationFrame` and `_waterfallAnimationFrame` are 0 (their start values).
-//!   The visible liquid level is not eased in this version of vanilla; `InternalPrepareDraw` derives it from the
-//!   tiles every frame, so there is no time state to drop.
-//! - `Main.liquidAlpha` is settled: 1 for the drawn water style, 0 for every other style (`DrawWaters` fades all 15
-//!   entries, lava, honey and shimmer included, toward that). So `DrawWaters` makes no extra `waterOnly` passes and
-//!   the global alpha is 1.
-//! - `Main.timeForVisualEffects` is 0 for the shimmer colours and frames.
-//! - The local player's `lavaOpacity` is 1 (no lava-vision accessory).
-//! - The wave mask (`_waveMask`, `SetWaveMaskData`, `WaveFilters`) is a shader input only and is not built.
-//! - The lava bubble dust (random `Dust.NewDust` in `InternalPrepareDraw`) is particles and is not spawned.
+//! Per frame, from [`DrawEnv`]: the fade between two waters (`liquid_alpha`), the lava's opacity and the animation clocks.
+//! The wave mask is the client's (`trs_client::water`), the lava bubbles are its particles' (`tile_particles`).
 //!
 //! Vanilla keeps its caches between frames and does not clear every field each frame (`Opacity`, `VisibleType` and
 //! the edges of cells it skips keep last frame's values). Here every call starts from zeroed caches, which is what a
 //! camera that has not moved since the caches were allocated reads too.
 //!
-//! Vanilla tints with per-corner `VertexColors`; [`DrawCmd`] has one colour, so the four corners are averaged
-//! ([`flat`]). Under white light the corners are equal except in the shimmer colours and one half-brick case in
-//! `DrawTile_LiquidBehindTile`.
+//! Each corner has its colour; [`flat`] is their mean, for draws that take one.
 
 use super::{color_mul, Area, DrawCmd, DrawEnv, Tex};
 use crate::tables::{main, tile_sets};
@@ -30,8 +19,6 @@ use crate::{Tile, World};
 const WATERFALL_LENGTH: [i32; 4] = [10, 3, 2, 10];
 /// `LiquidRenderer.DEFAULT_OPACITY`.
 const DEFAULT_OPACITY: [f32; 4] = [0.6, 0.95, 0.95, 0.75];
-/// `Main.player[Main.myPlayer].lavaOpacity` without a lava-vision accessory.
-const LAVA_OPACITY: f32 = 1.0;
 /// `Main.tileBatch.Draw` corner order: top left, top right, bottom left, bottom right.
 type Corners = [[u8; 4]; 4];
 
@@ -133,9 +120,11 @@ fn is_liquid_style_water(style: i32) -> bool {
     style != 1 && style != 11 && style != 14
 }
 
-/// Settled `Main.liquidAlpha[style]`.
-fn liquid_alpha(style: i32, water_style: i32) -> f32 {
-    if style == water_style {
+/// `Main.liquidAlpha[style]`.
+fn liquid_alpha(env: &DrawEnv, style: i32, water_style: i32) -> f32 {
+    if let Some(a) = env.liquid_alpha {
+        a[style as usize]
+    } else if style == water_style {
         1.0
     } else {
         0.0
@@ -220,6 +209,25 @@ pub(super) fn hsl_to_rgb(hue: f32, saturation: f32, luminosity: f32) -> [u8; 4] 
         (b * 255.0).round_ties_even() as u8,
         255,
     ]
+}
+
+/// `Main.rgbToHsl` (Main.cs 49049).
+pub(super) fn rgb_to_hsl(c: [u8; 3]) -> [f32; 3] {
+    let [r, g, b] = c.map(|v| v as f32 / 255.0);
+    let (most, least) = (r.max(g).max(b), r.min(g).min(b));
+    let (l, d) = ((most + least) / 2.0, most - least);
+    if d == 0.0 {
+        return [0.0, 0.0, l];
+    }
+    let s = if l > 0.5 { d / (2.0 - most - least) } else { d / (most + least) };
+    let h = if most == b {
+        (r - g) / d + 4.0
+    } else if most == g {
+        (b - r) / d + 2.0
+    } else {
+        (g - b) / d + if g < b { 6.0 } else { 0.0 }
+    };
+    [h / 6.0, s, l]
 }
 
 /// `LiquidRenderer.GetShimmerWave`.
@@ -620,24 +628,26 @@ fn draw_tile_in_water(world: &World, env: &DrawEnv, x: i32, y: i32, late: &mut V
     });
 }
 
-/// `LiquidRenderer.DrawNormalLiquids` with `globalAlpha` 1 and `waterOnly` false (the settled `DrawWaters`).
+/// `LiquidRenderer.DrawNormalLiquids`.
+#[allow(clippy::too_many_arguments)]
 fn draw_normal_liquids(
     world: &World,
     env: &DrawEnv,
     prep: &Prepared,
     water_style: i32,
     background: bool,
+    global_alpha: f32,
+    water_only: bool,
     out: &mut Vec<DrawCmd>,
     late: &mut Vec<DrawCmd>,
 ) {
-    let global_alpha = 1.0f32;
     let (dx, dy, dw, dh) = prep.area;
     let mut d = 0;
     for i in dx..dx + dw {
         for j in dy..dy + dh {
             let e = prep.draw_cache[d];
             d += 1;
-            if !e.is_visible {
+            if !e.is_visible || (water_only && e.ty != 0) {
                 continue;
             }
             let mut src = e.source;
@@ -660,7 +670,7 @@ fn draw_normal_liquids(
                     num2 = water_style;
                     num *= global_alpha;
                 }
-                1 => num *= LAVA_OPACITY,
+                1 => num *= env.lava_opacity,
                 2 => num2 = 11,
                 _ => {}
             }
@@ -917,11 +927,11 @@ fn liquid_behind_tile(
     let position = vector;
     let mut num15 = 0.5f32;
     match num10 {
-        1 => num15 = LAVA_OPACITY,
+        1 => num15 = env.lava_opacity,
         11 => num15 = (num15 * 1.7).max(1.0),
         _ => {}
     }
-    if (num10 != 1 || !(LAVA_OPACITY < 1.0)) && ((y as f64) <= world.world_surface || num15 > 1.0) {
+    if (num10 != 1 || !(env.lava_opacity < 1.0)) && ((y as f64) <= world.world_surface || num15 > 1.0) {
         num15 = 1.0;
         if t.wall == 21 {
             num15 = 0.9;
@@ -943,18 +953,12 @@ fn liquid_behind_tile(
         vertices[0] = color_mul(vertices[0], 0.0);
         vertices[1] = color_mul(vertices[1], 0.0);
     }
-    // Vanilla first draws the first other water style with a nonzero `liquidAlpha`; settled, that is the current
-    // style itself whenever the cell's own liquid is lava, honey or shimmer.
-    let mut flag7 = false;
-    if flag6
-        && is_liquid_style_water(water_style)
-        && liquid_alpha(water_style, water_style) > 0.0
-        && water_style != num10
-    {
-        draw_partial_liquid(!solid_layer, t, position, &mut liquid_size, water_style, vertices, out);
-        flag7 = true;
+    // The first other water that shows (while the colour changes, or beside lava, honey and shimmer) lies under the cell's own.
+    let under = (0..15).find(|s| flag6 && is_liquid_style_water(*s) && *s != num10 && liquid_alpha(env, *s, water_style) > 0.0);
+    if let Some(style) = under {
+        draw_partial_liquid(!solid_layer, t, position, &mut liquid_size, style, vertices, out);
     }
-    let num16 = if flag7 { liquid_alpha(num10, water_style) } else { 1.0 };
+    let num16 = if under.is_some() { liquid_alpha(env, num10, water_style) } else { 1.0 };
     let mut colors = vertices.map(|v| color_mul(v, num16));
     if num10 == 14 {
         colors = shimmer_vertex_colors(if solid_layer { 0.75 } else { 1.0 }, x, y, env.anim.time_for_visual_effects);
@@ -1020,7 +1024,17 @@ pub fn draw_behind_rows(world: &World, env: &DrawEnv, area: Area, rows: std::ops
 pub fn draw_liquid_itself(world: &World, env: &DrawEnv, p: &LiquidPrep, water_style: i32, background: bool, out: &mut Vec<DrawCmd>) {
     let prep = &p.prep;
     let mut late = Vec::new();
-    draw_normal_liquids(world, env, prep, water_style, background, out, &mut late);
+    // `DrawWaters`: the waters that fade out, then the one that is.
+    let mut fading = false;
+    for style in (0..15).filter(|s| is_liquid_style_water(*s) && *s != water_style) {
+        let alpha = liquid_alpha(env, style, water_style);
+        if alpha > 0.0 {
+            draw_normal_liquids(world, env, prep, style, background, if background { 1.0 } else { alpha }, true, out, &mut late);
+            fading = true;
+        }
+    }
+    let alpha = if fading { liquid_alpha(env, water_style, water_style) } else { 1.0 };
+    draw_normal_liquids(world, env, prep, water_style, background, alpha, false, out, &mut late);
     draw_shimmer(world, env, prep, background, out, &mut late);
     out.append(&mut late);
 }
