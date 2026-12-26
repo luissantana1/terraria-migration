@@ -1,101 +1,92 @@
-# Terraria strangler migration (C# → Rust)
+# Terraria port
 
-**Since 2026-12-25 no C# runs in the game (plan 75, 15b-12).** The current state is in [HANDOFF.md](HANDOFF.md); most of this file describes how the migration began.
+Terraria 1.4 as a native program in Rust, drawn with Vulkan. No C# is left in the game. The rule of the port: the same input gives the same
+gameplay and the same look as the original, unless a difference was decided on purpose ([VALIDATION_RULES.md](VALIDATION_RULES.md)).
 
-Execution of `../RUST_MIGRATION_GUIDE.md`: replace Terraria's C# gameplay code with Rust one piece
-at a time, while the rest keeps running as C#, verifying every replacement against the unmodified
-game before the next one starts.
+**This repository is private.** The original's decompiled code, its game files, pictures and recordings are never committed. You need your own copy of
+Terraria to play: the port takes images, sounds and texts from it.
 
-Moving to another machine or handing the work to another agent? Follow
-[MACHINE_REPLICATION_GUIDE.md](MACHINE_REPLICATION_GUIDE.md). A Git clone alone is not enough:
-the private decompiled trees, reference runtime, sandbox, and oracle baseline must be transferred
-separately and must never be committed.
-The authoritative current Projectile slice and the reserved ABI 23-27 sequence are in
-[plans/41-projectile-sliced-roadmap.md](plans/41-projectile-sliced-roadmap.md). The current state in one
-line: ABI 23 and 24 are closed, **The projectile module is complete (ABI 23-27 closed, 2026-11-28):** all 210 AI styles, `Projectile.Damage`, fishing,
-reflection, shimmer, golf, interruption and the one-call update run in Rust; the exported native ABI is 27. What stays
-managed is listed in `plans/53-abi27-remaining-managed.md` and `plans/54-projectile-one-call-update.md`. Styles after `CP25-160` were ported first and only
-smoke-tested; parity work waits until the user asks for it (`plans/p25-validation-notes.md`). **Before writing a
-fixture or a control, read the method rules** in [STEPS.md](STEPS.md) under "Active Projectile ABI-25
-status" — they are the difference between a green result and evidence.
-Future fixed-world chunk activation, render caching, optional compression, and their performance
-acceptance tests are documented in
-[FUTURE_CHUNK_OPTIMIZATION_GUIDE.md](FUTURE_CHUNK_OPTIMIZATION_GUIDE.md). This is deferred work and
-does not include infinite worlds or disk streaming.
+## Play it on another computer
 
-**This tree is private.** The decompiled code, the game files and anything derived from them are
-never committed, shared or distributed. Nothing here goes into the engine repo.
+A clone of this repository is **not** enough to play (see "Build"). Take one of the two packages, which are made on the development computer in `dist/`
+and are not in git:
 
-## Layout
+| System | File | Start |
+|---|---|---|
+| Linux, x86_64 | `Terraria-port-beta-x86_64.AppImage` | `chmod +x` the file, then run it |
+| Windows, x86_64 | `Terraria-port-beta-windows-x86_64.zip` | unpack it, then start `terraria-rs.exe` |
 
-The guide assumes `~/terraria-reference/migration/`. That path does not exist; this is the same
-layout at the real one.
+1. Have Terraria installed there, or its folder copied there. Tried: the Linux Steam copy, 1.4.5.8 and 1.4.6.2.
+2. The first start asks where it is: "My Steam copy" or "Another folder". The files are copied once; this takes a moment.
+3. The menu opens. Make a character and a world, or join a game.
 
+**Needs:** a graphics card with Vulkan; on Linux also glibc 2.43 or newer (`ldd --version` shows it), so older distributions cannot run this AppImage.
+
+**Where things are:** `~/.local/share/terraria-rs` on Linux, `%APPDATA%\terraria-rs` on Windows. `Saves` holds characters, worlds and settings,
+`last-run.log` what happened in the last run: send that file along with a report of a fault. The original's saves are never read or written; to use one
+of them, copy it into `Saves/Players` or `Saves/Worlds`.
+
+**After an update of Terraria,** or to choose another copy: start with `--setup`. `--from FOLDER` prepares from a folder without the window.
+
+**Play together:** "Host & Play" in one computer's menu, join by address in the other's. Both need the same version of the port; it does not connect to
+the original game or its servers. `trs_server` is the server without a window.
+
+## State (2026-12-26)
+
+| Part | State |
+|---|---|
+| Gameplay, world generation, saving | done |
+| Own client: Vulkan, menus, sound | done |
+| Multiplayer (own protocol), server program | built and checked by scripts, not yet played by a person |
+| Threads | built and checked by scripts, not yet played by a person |
+| Look like the original | under way: V-1 to V-5, V-7 and V-8 of [plan 80](plans/80-visual-parity.md) done; next V-6, the particles |
+| Mod loader | not started |
+
+**Known limits**
+- Most particle effects are still missing (V-6). Other known differences are listed in plan 80.
+- English only. No Steam features: no achievements or friends through Steam.
+- The Windows version was only tried with Proton, never on a real Windows. It is not signed, so Windows may warn at the first start.
+
+## Build
+
+`rust/` is one cargo workspace. It needs the stable Rust toolchain, SDL3 and a C compiler:
+
+```bash
+cd rust && cargo build --release -p trs_setup -p trs_client -p trs_game --bins --features trs_client/audio
 ```
-terraria-migration/
-├── rust/        cargo workspace: the whole game (client `trs_client`, host `trs_host`)
-├── reference/   our tools that run the unmodified game: recorder, captures, test lists
-├── pristine/    the decompiled original, read only (never committed)
-├── oracle/      recorded reference data from the unmodified game
-├── shadow/      per-tick comparison output
-├── LOG.md       one entry per step
-└── STEPS.md     status table
+
+A fresh clone lacks the tables of names that come from the original (`idfields.tsv`, `netids.tsv`, the map's legend, the bestiary, the sort order of
+texts). They are made on the development computer by `tools/gen-*.sh`, which need the private folders `pristine/` and `runtime/`. For that, follow
+[MACHINE_REPLICATION_GUIDE.md](MACHINE_REPLICATION_GUIDE.md).
+
+The packages, with what each script needs in its first lines:
+
+```bash
+tools/build-appimage.sh
 ```
 
-Siblings it depends on, both read-only from here:
+```bash
+tools/build-windows.sh
+```
 
-- `../terraria-reference/` — the decompile (`decompiled-hookonly/`), the build script
-  (`tools/build-hookonly.sh`), the runnable copy (`runtime/`) and the Mono BCL (`work/`).
-- `../terraria-port/engine/` — the standalone Rust engine. **A donor, not a dependency.** See below.
+Tests: `cargo test --release` in `rust/`, one crate at a time with `-p`.
 
-## What the engine donates, and what it does not
+## What is where
 
-The engine was built as a clean reimplementation, not a drop-in replacement, and Phase 12 records
-its divergences from the original as *accepted by design*: serial slot-order updates against its
-own parallel 60 Hz stages, RNG forked per system so the random sequences never line up,
-struct-of-arrays storage, data-driven AI, a spatial hash, chunked liquids. This migration's Step 3
-demands **zero mismatches** in shadow mode. Those two bars are not compatible, so most of
-`crates/sim` cannot be lifted across. The sharpest case is liquids: the reference destroys about
-12.8% of the liquid in a sealed basin through group rounding, where the engine conserves it as a
-tested invariant.
+| Folder | Content |
+|---|---|
+| `rust/crates/trs_game`, `terraria_rs` | the game's rules; programs `trs_host` (behind the client) and `trs_server` |
+| `rust/crates/trs_client` | the window, input, drawing of a frame, sound |
+| `rust/crates/trs_present`, `trs_world`, `trs_ui` | what is drawn: players, creatures, items; tiles and water; menus |
+| `rust/crates/trs_render_vk` | Vulkan |
+| `rust/crates/trs_worldgen` | world generation |
+| `rust/crates/trs_setup` | the first start (`terraria-rs`) |
+| `reference/` | our tools that run the original for comparison: recorder, captures |
+| `tools/` | scripts: packages, translator, captures side by side, checks |
+| `plans/` | one file per step, with its status |
 
-**Donates well:**
+## For whoever works on it next
 
-- *The hook path.* `tools/build-hookonly.sh` builds the decompiled client with Roslyn `csc` against
-  the Mono BCL in `work/`, and the result runs under the game's bundled Mono. Injected `REF_*`
-  probes have been running in it for months. This is the guide's own Step 1 fallback — editing the
-  decompile rather than hooking at runtime — already proven.
-- *The oracle.* `Sim::state_hash` hashes per-tick player position and velocity, entity state and
-  tile chunks; `tools/trace_compare.py`, `behavior_stats.py` and `trace_stats.py` compare runs with
-  per-field tolerances. Step 0 asks for close to exactly this.
-- *Reference data.* `parity/content/*.tsv` (items, NPCs, mounts, recipes, map lookups, strings) and
-  the `REF_DUMP_*` probe family that produced them, all dumped from the running game rather than
-  parsed out of the source.
-- *Citations.* `docs/parity/{behavior,visual,interface,STATUS}.md` carry several hundred verified
-  method and line references into the decompile, each with a measured effect. This is the expensive
-  part of understanding the original and it is already paid for.
-- *Pure deterministic math.* Phase 12's movement, collision, damage, tile hardness and crafting
-  rules were verified to float tolerance against recorded traces. These are the Step 3 candidates.
-
-**Does not donate:** the renderer (the guide puts rendering last and wants a separate plan), the
-netcode, the parallel scheduler, the liquid model, the AI state machines, the ECS storage.
-
-## Environment, as measured
-
-- Build: Roslyn `csc` from `~/.dotnet/sdk/*/Roslyn/bincore/csc.dll`, offline, `-nostdlib+` against
-  `../terraria-reference/work/`.
-- Run: the game's bundled Mono through `Terraria.bin.x86_64`. There is no `mono` on `PATH`; use the
-  launcher in `../terraria-reference/runtime/`.
-- Rust: `cargo 1.99.1`, toolchain `stable-x86_64-unknown-linux-gnu`, pinned in
-  `rust/rust-toolchain.toml`.
-
-## Rules that bite in practice
-
-- Never write into `~/.steam/steam/steamapps/common/Terraria`. Build and run the copy.
-- Reference runs pass `-savedirectory /home/luis/.cache/ref-sandbox-1`. The real saves must not
-  change: world `36be1e8e59558b175afd4db6303424b8`, player `f46dbbab3237b4372ebc3bdc4cfbe7dc`.
-- A reference run never exits on its own. Stop it with
-  `ps -eo pid,args | awk '/Terraria\.bin\.x86_64/ && !/awk/ {print $1}' | xargs -r kill`.
-  **Never `pkill -f`** — it has killed an agent's own shell here.
-- `Main.cs` in the decompile is UTF-8, LF, tab-indented, with the hook block at three tabs. Edit it
-  with a byte-exact replacement, not by eye.
+Read [HANDOFF.md](HANDOFF.md), then [CLAUDE.md](CLAUDE.md) and [VALIDATION_RULES.md](VALIDATION_RULES.md).
+[PLATFORM_ARCHITECTURE.md](PLATFORM_ARCHITECTURE.md) and [PORT_PLAN.md](PORT_PLAN.md) hold the design; [LOG.md](LOG.md) and [STEPS.md](STEPS.md) the
+early history, when Rust replaced the C# one piece at a time.
