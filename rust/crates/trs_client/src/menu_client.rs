@@ -393,6 +393,8 @@ pub struct MenuClient {
     pub want_screen: Option<&'static str>,
     /// The character creation screen while `Main.MenuUI` shows it (from the select screen's New button).
     pub creation: Option<CharCreationScreen>,
+    /// `UICharacterCreation.BackupConfirmationState`: the creation, while the menu asks whether to throw it away.
+    creation_kept: Option<CharCreationScreen>,
     /// The world select screen (`UIWorldSelect`, mode 6).
     pub world_select: Option<WorldSelectScreen>,
     /// The achievements page (`Main.MenuUI` state, `OpenMenuUiScreen("achievements")`; plan 72, 10a.9d).
@@ -428,6 +430,11 @@ pub struct MenuClient {
     /// Plan 76, 13-5.
     pub net: NetMenu,
     escape: bool,
+    /// The Escape of this frame goes to the chain's page (`Shortcuts.BackButtonInUse`), as its Back row.
+    back: bool,
+    /// The names that roll up on the credits page.
+    credits: trs_ui::credits_roll::CreditsRoll,
+    want_credits: bool,
     /// The creation screen asked for the advanced menu; the tick opens it (it needs the assets and the screen size).
     want_advanced: bool,
     /// The world screens' records (see [`WorldRecord`]).
@@ -499,6 +506,7 @@ impl MenuClient {
             last_mouse: TailMouse::default(),
             want_screen: None,
             creation: None,
+            creation_kept: None,
             world_select: None,
             achievements: AchievementsClient::default(),
             controls: ControlsClient::new(),
@@ -517,6 +525,9 @@ impl MenuClient {
             opening: None,
             net: NetMenu::default(),
             escape: false,
+            back: false,
+            credits: Default::default(),
+            want_credits: false,
             want_advanced: false,
             world_record: WorldRecord::default(),
             pending_world_name: String::new(),
@@ -772,7 +783,7 @@ impl MenuClient {
             local_server_running: false,
             local_server_exited: false,
             loaded_everything: true,
-            back_button_in_use: false,
+            back_button_in_use: self.back,
             back_button_lock: false,
             block_fancy_ui_while_loading: false,
             status_text_from_host: self.opening.clone().or_else(|| self.net.status.clone()),
@@ -852,6 +863,7 @@ impl MenuClient {
             self.load_random_names(loc);
             let mut missing = std::mem::take(&mut self.pending_keys);
             missing.extend(SCREEN_KEYS.iter().map(|k| k.to_string()));
+            missing.extend(controls_client::TEXT_KEYS.iter().map(|k| k.to_string()));
             missing.extend(seed_options::SEED_OPTIONS.iter().flat_map(|o| [format!("UI.{}", o.key), format!("UI.{}_Title", o.key)]));
             self.resolve_keys(loc, &missing);
         }
@@ -917,6 +929,9 @@ impl MenuClient {
             }
             mouse.left = false;
         }
+        // After the screens: an Escape that ends a page must not end the one that comes after it too.
+        self.back = std::mem::take(&mut self.escape) && !self.screen_back();
+        self.credits.tick(self.state.menu_mode == mode::CREDITS);
         let input = self.input(screen, facts, mouse, assets, fonts);
         (self.net.typed, self.net.enter) = (None, false);
         let frame = match fonts {
@@ -931,6 +946,12 @@ impl MenuClient {
         };
         self.pending_keys = frame.missing_text.iter().filter(|k| !k.starts_with("Lang.menu[")).cloned().collect();
         self.route(&frame);
+        if let (true, Some(loc)) = (std::mem::take(&mut self.want_credits), loc) {
+            self.credits.start(&|name| {
+                let start = format!("CreditsRollCategory_{name}.");
+                loc.manager.find_all(&|k, _| k.starts_with(&start)).iter().filter_map(|k| loc.manager.get_text_value(k).ok()).collect()
+            });
+        }
         self.fx.extend(self.achievements.take_fx());
         if let (Some(name), Some(_)) = (self.want_screen, fonts) {
             self.want_screen = None;
@@ -945,6 +966,48 @@ impl MenuClient {
             }
         }
         frame
+    }
+
+    /// Escape on an open screen: `UILinksInitializer.FancyExit` with the screen's `BackButtonCommand`. False when none is open.
+    fn screen_back(&mut self) -> bool {
+        let mut sound = true;
+        if self.making.is_some() {
+            return true;
+        } else if self.controls.is_open() {
+            self.controls.close();
+            self.state.menu_mode = mode::SETTINGS;
+        } else if self.achievements.is_open() {
+            // Its close has the sound.
+            self.achievements.escape_close();
+            (self.state.menu_mode, sound) = (mode::MAIN, false);
+        } else if let (Some(a), Some(c)) = (self.advanced.as_mut(), self.world_creation.as_mut()) {
+            sound = false;
+            for o in a.handle_back_button(c) {
+                match o {
+                    AdvancedOut::Creation(w) => self.apply_world_creation_out(w),
+                    AdvancedOut::GoBack => self.advanced = None,
+                    AdvancedOut::OpenSecretSeedsList => {}
+                }
+            }
+        } else if self.world_creation.is_some() {
+            self.apply_world_creation_out(WorldCreationOut::OpenWorldSelect);
+        } else if self.world_select.is_some() {
+            let to = if self.state.menu_multiplayer { mode::MULTIPLAYER_HUB } else { mode::CHARACTER_SELECT };
+            self.apply_world_select_out(WorldSelectOut::Back { menu_mode: to });
+        } else if let Some(c) = self.creation.as_mut() {
+            sound = false;
+            for o in c.handle_back_button_usage() {
+                self.apply_creation_out(o);
+            }
+        } else if self.char_select.is_some() {
+            self.apply_select_out(CharSelectOut::Back);
+        } else {
+            return false;
+        }
+        if sound {
+            self.fx.push(crate::sound_effects::FxSound::Legacy(crate::audio_adapt::ui_sound(11)));
+        }
+        true
     }
 
     /// The character select screen: vanilla's `UICharacterSelect` built with the host's list (`LoadPlayers` is answered by the
@@ -1023,9 +1086,10 @@ impl MenuClient {
                 self.creation = None;
                 self.want_screen = Some("character_select");
             }
-            // The discard warning (mode 40): the screen closes; the chain runs the warning.
+            // The discard warning (mode 40): the screen waits; the chain runs the warning.
             CreationOut::BackConfirm => {
-                self.creation = None;
+                self.creation_kept = self.creation.take();
+                self.state.pending.name = self.creation_kept.as_ref().map(|c| c.player.name.clone()).unwrap_or_default();
                 self.state.menu_mode = mode::CHARACTER_DISCARD;
             }
             // The name box (decision 127): `Lang.menu[45]` is its label, the limit is `MAX_NAME_LENGTH` (20).
@@ -1119,17 +1183,15 @@ impl MenuClient {
 
     /// The world creation screen (`UIWorldCreation`, from the world select's New button). The name starts as
     /// `Lang.gen[57] + " " + (WorldList.Count + 1)`; the random name lists are owed (the screen keeps the default name).
-    /// The achievements page (`UIAchievementsMenu` on `Main.MenuUI`, `OnActivate` with the title's top 220). The list is empty: the
-    /// achievement list and the completion states are not fed to the client (plan 72, 10a.9d); the page shows no cards.
     /// The Controls screen on the title: the client's profile (memory only, `controls_client`) and the menu's texts.
     fn open_controls(&mut self, assets: &Assets, screen: [i32; 2]) {
         let texts = controls_client::texts(&|i: usize| self.key_menu(i), &|k: &str| self.key(k));
         self.controls.open(assets, [screen[0] as f32, screen[1] as f32], 1.0, texts);
     }
 
+    /// The achievements page (`UIAchievementsMenu` on `Main.MenuUI`, `OnActivate` with the title's top 220), with the host's list.
     fn open_achievements(&mut self, assets: &Assets, screen: [i32; 2]) {
         let texts = achievements_client::texts(&|k: &str| self.key(k));
-        self.note("achievement list: not fed (10a.9d; the snapshot and the frames carry no achievement data)");
         self.achievements.open_title(screen, 1.0, assets, texts, self.achievements_list.clone());
     }
 
@@ -1479,9 +1541,11 @@ impl MenuClient {
                     self.net.order = Some(NetOrder::Cancel);
                 }
                 MenuEvent::EnableTextEntry | MenuEvent::GameTipsUpdate | MenuEvent::SetNetMode(_) | MenuEvent::LoadPlayers => {}
+                MenuEvent::ActivateCreditsRoll => self.want_credits = true,
                 MenuEvent::QuitGame => self.outcome = Some(MenuOutcome::Quit),
                 MenuEvent::OpenMenuUiScreen(name) => match *name {
                     "character_select" => self.want_screen = Some("character_select"),
+                    "character_backup_confirmation" => self.creation = self.creation_kept.take(),
                     "world_select" => self.want_screen = Some("world_select"),
                     "achievements" => self.want_screen = Some("achievements"),
                     "manage_controls" => self.want_screen = Some("manage_controls"),
@@ -1511,7 +1575,8 @@ impl MenuClient {
                 | MenuEvent::ResetWorldScene
                 | MenuEvent::UpdateStarsAndClouds
                 | MenuEvent::SetBackground(_)
-                | MenuEvent::ClearBackupConfirmation => {}
+                => {}
+                MenuEvent::ClearBackupConfirmation => self.creation_kept = None,
                 other => {
                     let text = format!("{other:?}");
                     self.note(&text);
@@ -1552,7 +1617,23 @@ impl MenuClient {
         } else {
             None
         };
+        // Behind the menu, in front of the hills (`SkyManager`, depth 1).
+        if let Some(f) = fonts {
+            batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
+            let drawn = self.credits.draw(batch, f, self.box_screen[0] as f32, (self.frame_time.total_ms / 1000.0 % 3600.0) as f32);
+            batch.end()?;
+            drawn?;
+        }
         draw_frame(batch, assets, fonts, frame, report, &mut ui)?;
+        batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
+        let drawn = self.draw_over(batch, assets, fonts);
+        batch.end()?;
+        drawn
+    }
+
+    /// The screens that lie over the menu, and the open text box.
+    fn draw_over(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: Option<&TextFonts>) -> Result<(), UiError> {
+        let m = self.last_mouse;
         // The open text box (decision 127) draws over the menu, as vanilla's keyboard state does (`trs_ui::text_box_panel`).
         self.sync_box(assets);
         if let Some(p) = self.box_panel.as_mut() {
@@ -1879,6 +1960,17 @@ mod tests {
     }
 
     #[test]
+    fn escape_leaves_every_screen_of_the_menu() {
+        let mut c = MenuClient::new(1);
+        assert!(!c.screen_back(), "a plain page: the chain's Back row takes it");
+        c.state.menu_mode = mode::CHARACTER_DISCARD;
+        c.route_events(&[MenuEvent::OpenMenuUiScreen("character_backup_confirmation"), MenuEvent::ClearBackupConfirmation]);
+        assert!(c.creation_kept.is_none());
+        c.route_events(&[MenuEvent::ActivateCreditsRoll]);
+        assert!(c.want_credits);
+    }
+
+    #[test]
     fn the_creation_outs_route_back_discard_and_create_as_vanilla_does() {
         let mut c = MenuClient::new(1);
         c.state.menu_mode = mode::MENU_UI_STATE;
@@ -2008,14 +2100,13 @@ mod tests {
         assert_eq!(n.nouns[0], "Ability");
     }
 
-    /// 10a.9d: the title's achievements screen opens its page (the list is empty, not fed) and the page is not the fancy UI.
+    /// 10a.9d: the title's achievements screen opens its page and the page is not the fancy UI.
     #[test]
     fn the_achievements_screen_opens_the_page_with_the_title_texts() {
         let mut c = MenuClient::new(1);
         c.state.menu_mode = mode::MENU_UI_STATE;
         c.open_achievements(&crate::achievements_client::tests::assets(), [1280, 720]);
         assert!(c.achievements.is_open());
-        assert!(c.unapplied.iter().any(|t| t.starts_with("achievement list: not fed")), "the empty list is named");
     }
 
     #[test]

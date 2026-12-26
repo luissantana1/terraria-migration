@@ -26,6 +26,7 @@ pub mod creation_cloth;
 pub mod creation_draw;
 pub mod creation_finish;
 pub mod creation_info;
+pub mod credits_roll;
 pub mod creation_voice;
 pub mod crafting;
 pub mod crafting_glow;

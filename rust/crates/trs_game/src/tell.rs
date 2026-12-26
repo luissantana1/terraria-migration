@@ -310,8 +310,8 @@ pub fn achievement_rows(g: &Game, out: List<u8>, names: bool) {
 }
 
 /// The bars: which achievement, 0 for whole numbers, how far, of how many.
-pub fn achievement_trackers(g: &Game, out: List<u8>) {
-    let (mut b, mut n) = (Vec::new(), 0u16);
+fn bars(g: &Game) -> Vec<(usize, u16, u32, u32)> {
+    let mut all = Vec::new();
     for (i, a) in achievements(g).iter().enumerate() {
         let Some(from) = tracked(a) else { continue };
         let conditions = a.conditions.get();
@@ -322,13 +322,50 @@ pub fn achievement_trackers(g: &Game, out: List<u8>) {
             // "Finish" of an achievement that has no number: nothing to show.
             Some(_) => continue,
         };
-        n += 1;
+        all.push((i, kind, value, max));
+    }
+    all
+}
+pub fn achievement_trackers(g: &Game, out: List<u8>) {
+    let all = bars(g);
+    let mut b = (all.len() as u16).to_le_bytes().to_vec();
+    for (i, kind, value, max) in all {
         b.extend((i as u16).to_le_bytes());
         b.extend(kind.to_le_bytes());
         b.extend(value.to_le_bytes());
         b.extend(max.to_le_bytes());
     }
-    out.add_range(List::from_vec([&n.to_le_bytes()[..], &b].concat()));
+    out.add_range(List::from_vec(b));
+}
+
+/// An achievement as the title's page shows it, before a world runs.
+pub struct StoredAchievement {
+    pub name: String,
+    pub category: i8,
+    pub icon: u16,
+    pub done: bool,
+    /// How far, of how many; `true`: as floats' bits.
+    pub bar: Option<(bool, u32, u32)>,
+}
+
+/// The achievements with what `achievements.dat` of the save folder says (`AchievementInitializer.Load`).
+pub fn stored_achievements(save_folder: &str) -> Vec<StoredAchievement> {
+    let g = Game::start(save_folder);
+    g.initialize(crate::given::clock_random());
+    // A game that has just started is a server.
+    g.main.net_mode.set(0);
+    g.main.ded_serv.set(false);
+    crate::achievements::load(&g);
+    crate::achievements::load_file(&g);
+    let bars = bars(&g);
+    let row = |(i, a): (usize, Ref<achievement::Object>)| StoredAchievement {
+        name: a.name.get().0.as_deref().unwrap_or("").to_string(),
+        category: a.category.get() as i8,
+        icon: achievement_manager::get_icon_index(&g, &g.achievements.get(), a.name.get()).clamp(0, 0xFFFF) as u16,
+        done: a.completed_count.get() == a.conditions.get().count(),
+        bar: bars.iter().find(|b| b.0 == i).map(|b| (b.1 != 0, b.2, b.3)),
+    };
+    achievements(&g).into_iter().enumerate().map(row).collect()
 }
 
 /// The shots `Projectile.Colliding` asks more of than whether the two rectangles meet: every `type ==` in it.

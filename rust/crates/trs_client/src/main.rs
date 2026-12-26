@@ -504,6 +504,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         s.draw(&mut content, &renderer, &|id| renderer.texture_size(id), &mut Vec::new());
     }
     menu.worlds_folder = trs_client::host_link::cmd_value(&host_cmd, "-savedirectory").map(|d| std::path::Path::new(d).join("Worlds"));
+    // The achievements of the save folder, for the page of the title; a running world tells its own.
+    let mut stored_achievements = menu.worlds_folder.as_ref().and_then(|w| w.parent()).filter(|_| menu_on).and_then(|d| {
+        let folder = d.to_string_lossy().into_owned();
+        // The game's start needs more stack than a thread has.
+        std::thread::Builder::new().name("achievements".into()).stack_size(1 << 28).spawn(move || trs_game::tell::stored_achievements(&folder)).ok()
+    });
     let servers_file = menu.worlds_folder.as_ref().and_then(|w| w.parent()).map(|d| d.join("servers.dat"));
     menu.net.recent = servers_file.as_deref().map(trs_client::online::recent).unwrap_or_default();
     // Plan 72, 10a.12 close-out 2d: the controls profiles come from `input profiles.json` next to the config (TRS_INPUT_PROFILES, else
@@ -527,6 +533,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut menu_draws_seen = 0u64;
     // Plan 72, 10a.8 follow-up item 3: the OS text input runs while a menu text box is open.
     let mut menu_text_input_on = false;
+    // `Main.fadeCounter`: the splash's black lifts from the first page.
+    let (mut menu_fade, mut menu_fade_of) = (0, 1);
+    // The key of a rebind that was waiting is not a key of the menu.
+    let mut key_was_captured = false;
     // Plan 72, 10a.7 item 2 (popups): the static PopupText slots, replayed once per host tick and drawn every frame.
     let mut item_popups = trs_ui::item_popup::ItemPopupManager::default();
     // Plan 72, visual follow-up item 13: the combat text slots (`Main.combatText`), and their random stream. The dust and gore of the feed go to the effects' pools.
@@ -643,8 +653,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let slow_frame = Duration::from_millis(env("TRS_SLOW_FRAME_MS").and_then(|s| s.trim().parse().ok()).unwrap_or(0));
     let (mut csv_last, mut csv_tick_wait, mut csv_prev_tick): (Option<Instant>, f64, Option<u32>) = (None, 0.0, None);
     let mut stages = trs_client::stages::Stages::from_env();
+    let mut frame_began = Instant::now();
     'main: loop {
         stages.frame();
+        if frame_began.elapsed() > Duration::from_millis(30) {
+            trs_client::debug_eprintln!("[slow frame] {loop_frame}: {:.0} ms", frame_began.elapsed().as_secs_f64() * 1000.0);
+        }
+        frame_began = Instant::now();
         loop_frame += 1;
         events.clear();
         platform.poll_events(&mut events);
@@ -712,7 +727,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // Plan 72, 10a.9 follow-up item 2: one Controls screen for the title and the in-game options, as vanilla's one
                 // `Main.ManageControlsMenu` object (`menu.controls`, the menu's field).
                 Event::Key { keycode, pressed: true, repeat: false, .. } if menu.controls.listening.is_some() => {
-                    menu.controls.capture_key(keycode);
+                    key_was_captured |= menu.controls.capture_key(keycode);
                 }
                 // Escape (USB HID 41) is vanilla's Inventory key on the keyboard. Plan 72, 10a.9 decision 4: its press runs
                 // `Player.ToggleInv`'s order (`escape_rule`): the map, the options window, then the fancy UI; a press that no
@@ -1181,7 +1196,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // Plan 72, 10a.3: while the loading state runs, the frame is the splash only (vanilla's DrawSplash, one step per frame).
         if let Some(l) = loader.as_mut().filter(|l| l.active()) {
             let mut splash: Vec<trs_render::Sprite> = Vec::new();
-            l.frame(&mut content, &mut renderer, (dw, dh), &mut splash);
+            let ui_ready = ui_bridge.warm(&mut content, &mut renderer);
+            l.frame(&mut content, &mut renderer, (dw, dh), ui_ready, &mut splash);
+            menu_fade = if l.finished() { l.fade_frames() } else { 0 };
             for line in l.report.lines.drain(..) {
                 eprintln!("[client] {line}");
             }
@@ -1837,6 +1854,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     _ => {}
                 }
             }
+            if std::mem::take(&mut key_was_captured) {
+                keys.clear();
+            }
+            if let (true, Some(loc)) = (stored_achievements.as_ref().is_some_and(|t| t.is_finished()), loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                match stored_achievements.take().map(|t| t.join()) {
+                    Some(Ok(all)) => {
+                        trs_client::debug_eprintln!("[menu] {} achievements from the save folder", all.len());
+                        ach_feed.take_stored(all);
+                        menu.achievements_list = ach_feed.list(&|k| loc.manager.get_text_value(k).ok().unwrap_or_default());
+                    }
+                    _ => eprintln!("[client] the achievements of the save folder could not be read"),
+                }
+            }
             menu.feed_text(&typed, &keys);
             if let Some(s) = &mut menu_scene {
                 let at = trs_present::bg_sky::MenuMouse { x: mouse.x, y: mouse.y, left: mouse.left };
@@ -1888,6 +1918,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if ui_bridge.ready() {
                 if let Err(e) = trs_client::hud::draw_menu_cursor(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, menu_facts.grabbing_sun_or_moon) {
                     trs_client::debug_eprintln!("[menu] cursor: {e:?}");
+                }
+            }
+            if menu_fade > 0 {
+                menu_fade_of = menu_fade_of.max(menu_fade);
+                menu_fade -= 1;
+                if let Some(t) = ui_bridge.assets().find("Images/fade-out") {
+                    let a = (menu_fade as f32 / menu_fade_of as f32 * 255.0) as u8;
+                    let drawn = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, None).and_then(|_| {
+                        let r = ui_batch.draw_rect(t.id, t.size, None, [-5, -5, dw as i32 + 10, dh as i32 + 10], [a; 4]);
+                        ui_batch.end().and(r)
+                    });
+                    if let Err(e) = drawn {
+                        trs_client::debug_eprintln!("[menu] fade: {e:?}");
+                    }
                 }
             }
             let mut clouds = Vec::new();

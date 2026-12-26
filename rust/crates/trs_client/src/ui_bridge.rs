@@ -43,6 +43,8 @@ pub fn font_page_name(key: &str, page: usize) -> String {
     format!("Font:{key}:{page}")
 }
 
+const FONT_PAGES_A_FRAME: u32 = 4;
+
 /// The font key and page of a font page name, `None` for any other name.
 pub fn parse_font_page(name: &str) -> Option<(&str, usize)> {
     let rest = name.strip_prefix("Font:")?;
@@ -92,6 +94,8 @@ pub struct UiBridge {
     dynamic_ready: usize,
     /// Names already announced once on stderr.
     warned: BTreeSet<String>,
+    /// The font pages that this frame may still prepare: under the splash a few, all of them at once hold a frame up.
+    pages_left: u32,
 }
 
 impl Default for UiBridge {
@@ -114,7 +118,16 @@ impl UiBridge {
             dynamic_failed: BTreeSet::new(),
             dynamic_ready: 0,
             warned: BTreeSet::new(),
+            pages_left: 0,
         }
+    }
+
+    /// Under the splash: the same work as a drawn frame, so that the first page comes up at once. True when nothing is left.
+    pub fn warm(&mut self, content: &mut Content, renderer: &mut dyn Renderer) -> bool {
+        self.begin_frame(content, renderer);
+        self.pages_left = FONT_PAGES_A_FRAME;
+        self.resolve(content, renderer);
+        self.fonts_failed || self.ready() && self.resolved.iter().all(|t| t.is_some_and(|t| renderer.texture_ready(t)))
     }
 
     /// The layers can draw: the static sheets are settled and the fonts are built.
@@ -251,6 +264,7 @@ impl UiBridge {
     /// The end of a frame: maps the set's ids to the renderer's textures (once ready), takes the batch's sprites and remaps them.
     /// A sprite whose texture is missing or not ready is dropped (its draw shows nothing).
     pub fn finish(&mut self, batch: &mut UiBatch, content: &mut Content, renderer: &mut dyn Renderer) -> Vec<Sprite> {
+        self.pages_left = u32::MAX;
         self.resolve(content, renderer);
         let (mut sprites, _calls) = batch.take();
         self.remap(&mut sprites);
@@ -271,6 +285,10 @@ impl UiBridge {
             let tex = match parse_font_page(&name) {
                 Some((key, page)) => {
                     let Some(index) = self.font_index.and_then(|idx| FONT_BY_ID.iter().position(|(k, _)| *k == key).map(|k| idx[k])) else { continue };
+                    if self.pages_left == 0 {
+                        continue;
+                    }
+                    self.pages_left -= 1;
                     content.font_page(index, page as u32, renderer)
                 }
                 None => content.texture(&name, &*renderer),

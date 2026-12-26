@@ -36,6 +36,17 @@ pub struct MenuScene {
     locked: bool,
     last: Option<Instant>,
     owed: f64,
+    /// The pictures of the hills that were chosen are asked for: they are chosen half a day before they are seen.
+    asked: bool,
+}
+
+/// The ticks to run now that `passed` more are due. A screen of about 60 frames a second gets one with every frame: its frames
+/// come a little early or late, and none in one and two in the next makes the hills tremble.
+fn due(owed: &mut f64, passed: f64) -> u32 {
+    *owed += passed;
+    let n = if (0.75..1.25).contains(&passed) && (0.0..2.0).contains(owed) { 1 } else { owed.max(0.0) as u32 };
+    *owed = if n > 8 { 0.0 } else { *owed - f64::from(n) };
+    n.min(8)
 }
 
 fn small_world(height: usize, world_surface: f64, rock_layer: f64) -> World {
@@ -47,7 +58,12 @@ impl MenuScene {
     pub fn new(like: &Background, seed: i32) -> Self {
         let mut rng = UnifiedRandom::new(seed);
         let mut bg = like.for_menu(&mut rng);
-        let ids = other_backgrounds(&mut rng);
+        let mut ids = other_backgrounds(&mut rng);
+        // A test switch: the hills of the first day and night (`setBG` styles of the forest and the corruption).
+        if let Some((day, night)) = std::env::var("TRS_MENU_HILLS").ok().as_deref().and_then(|v| v.split_once(',')) {
+            ids.set_bg(0, day.parse().unwrap_or(0));
+            ids.set_bg(1, night.parse().unwrap_or(0));
+        }
         bg.set_ids(&ids);
         bg.inputs.moon_type = rng.next_max(9);
         bg.inputs.wind_speed_current = rng.next_range(-800, 801) as f32 * 0.001;
@@ -74,7 +90,7 @@ impl MenuScene {
         view.sky.info = Default::default();
         view.sky.info.is_in_game_menu_or_is_server = true;
         bg.lock_step = true;
-        MenuScene { view, bg, ids, rng, x: 0.0, raining, changed_day: false, changed_night: false, locked: false, last: None, owed: 0.0 }
+        MenuScene { view, bg, ids, rng, x: 0.0, raining, changed_day: false, changed_night: false, locked: false, last: None, owed: 0.0, asked: false }
     }
 
     /// The ticks that are due at 60 a second, or exactly one (`fixed`, for captures).
@@ -85,15 +101,11 @@ impl MenuScene {
             self.locked = false;
         }
         let now = Instant::now();
-        self.owed += self.last.map_or(1.0, |l| (now - l).as_secs_f64() * 60.0);
+        let passed = self.last.map_or(1.0, |l| (now - l).as_secs_f64() * 60.0);
         self.last = Some(now);
-        if fixed {
-            self.owed = 1.0;
-        }
-        for _ in 0..(self.owed as u32).min(8) {
+        for _ in 0..if fixed { 1 } else { due(&mut self.owed, passed) } {
             self.tick(px, mouse);
         }
-        self.owed = self.owed.fract();
     }
 
     fn tick(&mut self, px: (u32, u32), mouse: MenuMouse) {
@@ -141,6 +153,7 @@ impl MenuScene {
                 self.ids = one_choice(&mut self.rng);
                 self.ids.set_bg(0, seen);
                 self.bg.set_ids(&self.ids);
+                self.asked = false;
             }
         } else {
             self.changed_night = false;
@@ -150,6 +163,7 @@ impl MenuScene {
                 self.ids = other_backgrounds(&mut self.rng);
                 self.ids.set_bg(1, seen);
                 self.bg.set_ids(&self.ids);
+                self.asked = false;
             }
         }
         if self.bg.sky().sky.grabbing {
@@ -178,6 +192,12 @@ impl MenuScene {
     }
 
     pub fn draw(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) -> Vec<BgMisc> {
+        if !std::mem::replace(&mut self.asked, true) {
+            let i = &self.ids;
+            for sheet in i.tree_mnt_bg_set[0].iter().chain(&i.tree_bg_set[0]).chain(&i.corrupt_bg).chain(&[22, 23, 251, 252, 253, 254]).filter(|s| **s >= 0) {
+                content.texture(&format!("Images/Background_{sheet}"), renderer);
+            }
+        }
         self.bg.draw(1.0, content, renderer, size_of, out);
         self.bg.take_misc()
     }
@@ -267,6 +287,18 @@ mod tests {
     fn scene() -> MenuScene {
         let sizes = SheetSizes { width: vec![1024; 400], height: vec![600; 400] };
         MenuScene::new(&Background::new(sizes, BgInputs::default()), 1)
+    }
+
+    #[test]
+    fn uneven_frames_of_a_60_hz_screen_get_a_tick_each() {
+        let mut owed = 0.0;
+        assert!((0..600).all(|i| due(&mut owed, if i % 2 == 0 { 0.97 } else { 1.03 }) == 1));
+        // Another screen gets as many as are due in all.
+        for hz in [30.0, 50.0, 75.0, 144.0] {
+            let mut owed = 0.0;
+            let n: u32 = (0..(hz * 10.0) as i32).map(|_| due(&mut owed, 60.0 / hz)).sum();
+            assert!((598..=602).contains(&n), "{hz}: {n}");
+        }
     }
 
     #[test]

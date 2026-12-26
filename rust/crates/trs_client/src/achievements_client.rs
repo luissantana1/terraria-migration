@@ -205,6 +205,17 @@ impl AchievementFeed {
         self.done = p.achievement_done.clone();
     }
 
+    /// Before a world runs: what the save folder has.
+    pub fn take_stored(&mut self, all: Vec<trs_game::tell::StoredAchievement>) {
+        let bar = |(float, value, max)| match float {
+            true => Tracker::Float { value: f32::from_bits(value), max: f32::from_bits(max) },
+            false => Tracker::Int { value: value as i32, max: max as i32 },
+        };
+        self.done = all.iter().map(|a| a.done).collect();
+        self.trackers = all.iter().enumerate().filter_map(|(i, a)| Some((i as u16, bar(a.bar?)))).collect();
+        self.recs = all.into_iter().map(|a| crate::progress_feed::AchievementRec { name: a.name, category: a.category, icon: a.icon, has_tracker: a.bar.is_some() }).collect();
+    }
+
     /// Takes the tracker values of the tick (the creative feed's trackers, in list order).
     pub fn update_trackers(&mut self, trackers: &[(u16, Tracker)]) {
         self.trackers.clear();

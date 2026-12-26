@@ -180,6 +180,11 @@ impl Loader {
         self.loaded || self.finished
     }
 
+    /// `num7`: the frames in which the splash's black lifts from the menu.
+    pub fn fade_frames(&self) -> i32 {
+        if self.no_content { 0 } else if self.timings.n5 == 200 { 75 } else { 120 }
+    }
+
     /// The splash is drawn this frame (the state has not finished).
     pub fn active(&self) -> bool {
         !self.finished
@@ -201,7 +206,8 @@ impl Loader {
 
     /// One loading frame: runs the current step (at most one per frame), draws the splash into `out` and finishes the state
     /// when the steps are done, the splash has faded out (vanilla: counter past `n5`) and the content has arrived.
-    pub fn frame(&mut self, content: &mut Content, renderer: &mut dyn Renderer, size: (u32, u32), out: &mut Vec<Sprite>) {
+    /// `ui_ready`: what the first page draws is there too.
+    pub fn frame(&mut self, content: &mut Content, renderer: &mut dyn Renderer, size: (u32, u32), ui_ready: bool, out: &mut Vec<Sprite>) {
         if self.finished {
             return;
         }
@@ -222,7 +228,7 @@ impl Loader {
         let ids: [Option<TextureId>; 4] = std::array::from_fn(|i| content.texture(&keys[i], &*renderer));
         let dims: [Option<(u32, u32)>; 4] = std::array::from_fn(|i| content.texture_dims(&keys[i]));
         let splash_ready = (0..4).all(|i| ids[i].is_some() || content.failed_key(&keys[i]));
-        let loaded = self.next >= self.steps.len() && content.loading_done(&*renderer) && content.fonts_done();
+        let loaded = self.next >= self.steps.len() && content.loading_done(&*renderer) && content.fonts_done() && ui_ready;
         self.loaded |= loaded && splash_ready;
         self.draw(&ids, &dims, size, out, loaded && splash_ready);
         if loaded && splash_ready && self.counter > self.timings.n5 {

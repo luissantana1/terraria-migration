@@ -51,6 +51,33 @@ const ORIGINAL_PRESETS: [(&str, PresetProfiles); 4] = [
 /// The D-pad binds of the snap and radial layouts, in `DPadUp`, `DPadRight`, `DPadDown`, `DPadLeft` order.
 const DPAD_KEYS: [&str; 4] = ["DPadUp", "DPadRight", "DPadDown", "DPadLeft"];
 
+/// The text keys of the page and of its rows (`UIManageControls`, `UIKeybindingListItem.GetFriendlyName`).
+pub const TEXT_KEYS: [&str; 23] = [
+    "UI.Keybindings",
+    "UI.Back",
+    "UI.ControllerGlyphAuto",
+    "UI.ControllerGlyphPlayStation",
+    "UI.ControllerGlyphSwitch",
+    "UI.ControllerGlyphXbox",
+    "UI.ArmorSetAbility",
+    "UI.Dash",
+    "UI.DoubleTapDash",
+    "UI.Loadout1",
+    "UI.Loadout2",
+    "UI.Loadout3",
+    "UI.NextLoadout",
+    "UI.PreviousLoadout",
+    "UI.PanControlMode",
+    "UI.PanControlMode_Click",
+    "UI.PanControlMode_Hold",
+    "UI.PanControlMode_OffAlways",
+    "UI.PanControlMode_OnAlways",
+    "UI.ToggleCameraMode",
+    "UI.ToggleCreativeMenu",
+    "UI.ZoomIn",
+    "UI.ZoomOut",
+];
+
 /// The screen's texts from the caller's lookups: `Lang.menu` by its vanilla index and the text keys (`UI.Keybindings`, `UI.Back`).
 pub fn texts(menu: &dyn Fn(usize) -> String, lookup: &dyn Fn(&str) -> String) -> ControlsTexts {
     ControlsTexts {
@@ -62,7 +89,13 @@ pub fn texts(menu: &dyn Fn(usize) -> String, lookup: &dyn Fn(&str) -> String) ->
         menu_166: menu(166),
         menu_167: menu(167),
         menu_198: menu(198),
-        ..Default::default()
+        glyph_auto: lookup("UI.ControllerGlyphAuto"),
+        glyph_playstation: lookup("UI.ControllerGlyphPlayStation"),
+        glyph_switch: lookup("UI.ControllerGlyphSwitch"),
+        glyph_xbox: lookup("UI.ControllerGlyphXbox"),
+        // `Lang.menu` rows of the binds, the switches and the sliders.
+        lang_menu: std::iter::once(86).chain(148..=252).map(|n| (n as i32, menu(n))).collect(),
+        lang_ui: TEXT_KEYS.iter().map(|k| (k.to_string(), lookup(k))).collect(),
     }
 }
 

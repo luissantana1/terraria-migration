@@ -179,3 +179,15 @@ pub fn load_file(g: &Game) {
         let _ = std::fs::remove_file(&from);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_title_has_the_achievements_before_a_world_runs() {
+        let run = || crate::tell::stored_achievements("/nonexistent/saves");
+        let all = std::thread::Builder::new().stack_size(1 << 28).spawn(run).unwrap().join().unwrap();
+        assert!(all.len() > 100, "{}", all.len());
+        assert_eq!((all[0].name.as_str(), all[0].done), ("TIMBER", false));
+        assert!(all.iter().any(|a| a.name == "BULLDOZER" && a.bar == Some((false, 0, 10000))));
+    }
+}

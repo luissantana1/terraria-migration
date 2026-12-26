@@ -1100,6 +1100,22 @@ mod tests {
         assert!(a.music_loaded);
     }
 
+    #[test]
+    fn the_song_of_the_credits_ends_with_their_page() {
+        let (mut a, log) = rig();
+        let tracker = TrackerFacts { game_menu: true, ..TrackerFacts::default() };
+        let mut scene = title_scene();
+        for (mode, song) in [(0, 51), (3000, 89), (0, 51)] {
+            scene.menu_mode = mode;
+            log.lock().unwrap().clear();
+            for _ in 0..400 {
+                a.tick(&inputs(&scene, &tracker, true));
+            }
+            assert_eq!(a.music_state().cur_music, song);
+        }
+        assert!(pos(&lines(&log), "music stop Music_89").is_some(), "the credits' song is stopped");
+    }
+
     /// The scripted client run: title screen, a sound request, game start, a biome change; per tick the order is
     /// begin tick, engine update, music, then the queued sounds, then the ambience.
     #[test]

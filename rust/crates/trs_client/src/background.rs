@@ -453,8 +453,14 @@ pub fn enabled(value: Option<&str>) -> bool {
 
 /// The sheet sizes of `Images/Background_<n>.xnb` in the install, indexed by n. A missing sheet counts as 1 by 1 (so the
 /// state code never divides by zero); the count of missing sheets is returned.
+/// Of a sheet with four frames it is the size of one, as in `LoadBackground`.
 pub fn load_sheet_sizes() -> (SheetSizes, usize) {
-    load_sizes("Images/Background_", SHEET_SCAN)
+    let (mut sizes, missing) = load_sizes("Images/Background_", SHEET_SCAN);
+    for i in (0..SHEET_SCAN).filter(|i| trs_present::bg_surface::frame_ticks(*i as i32).is_some()) {
+        sizes.width[i] = (sizes.width[i] / 2).max(1);
+        sizes.height[i] = (sizes.height[i] / 2).max(1);
+    }
+    (sizes, missing)
 }
 
 /// The sheet sizes of `<prefix><n>.xnb` for n in 0..count (the same rule as [`load_sheet_sizes`]).

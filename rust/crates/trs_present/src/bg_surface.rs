@@ -81,6 +81,17 @@ impl SheetSizes {
     }
 }
 
+/// The sheets of four frames, two by two: `LoadBackground` (Main.cs 60350) keeps the size of one frame for them, and
+/// `GetBackgroundRect` gives the frame. The ticks of a frame, or `None` for a still sheet.
+pub fn frame_ticks(tex: i32) -> Option<u32> {
+    match tex {
+        235 => Some(20),
+        219 | 220 | 221 | 271 | 272 | 273 | 302 | 303 | 305 | 307 | 309 | 311 | 313 | 315 | 317 | 326 | 337 | 338 | 341 => Some(15),
+        281 => Some(5),
+        _ => None,
+    }
+}
+
 /// One `BackgroundVariant` of `Main.desertBackgroundSet`: its three ids and `HasAny`.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct DesertVariant {
@@ -168,15 +179,9 @@ pub struct SurfaceEnv {
 /// `GetBackgroundRect` (Main.cs 62565): the frame of an animated sheet, or `None` (the whole sheet). The frame is
 /// `Frame(2, 2, num % 2, num / 2)` with `Inflate(0, -2)`.
 pub fn background_rect(tex: i32, env: &SurfaceEnv) -> Option<[i32; 4]> {
-    let div: u32 = match tex {
-        235 => 20,
-        219 | 220 | 221 | 271 | 272 | 273 | 302 | 303 | 305 | 307 | 309 | 311 | 313 | 315 | 317 | 326 | 337 | 338 | 341 => 15,
-        281 => 5,
-        _ => return None,
-    };
+    let div = frame_ticks(tex)?;
     let num = ((env.background_counter / div) % 4) as i32;
-    let w = env.sizes.w(tex) / 2;
-    let h = env.sizes.h(tex) / 2;
+    let (w, h) = (env.sizes.w(tex), env.sizes.h(tex));
     // Texture2D.Frame: (w * x, h * y, w, h). Rectangle.Inflate(0, -2): Y += 2, Height -= 4.
     Some([w * (num % 2), h * (num / 2) + 2, w, h - 4])
 }
