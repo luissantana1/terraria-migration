@@ -6,11 +6,13 @@
 //!   case-insensitive scan; `..` rejected).
 //! - [`xnb`]: the container (versions 4 and 5, LZX).
 //! - [`Texture`], [`Font`] (ReLogic's `DynamicSpriteFont`), [`Sound`]: the object readers.
+//! - [`dotnet`]: the files inside the game's program (its texts).
 //! - [`stream`]: the asset thread that reads and decodes off the render thread.
 //! - [`xact`]: the XACT wave bank reader (music; plan 70, step 8h1).
 //! - [`atlas`]: edge extrusion for the texture atlas (the packer is `trs_render::atlas`).
 
 pub mod atlas;
+pub mod dotnet;
 pub mod extract;
 pub mod font;
 pub mod root;

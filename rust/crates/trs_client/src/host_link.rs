@@ -1698,14 +1698,28 @@ pub fn guard_scratch(cmd: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The words of a host command; one in double quotes may have spaces.
+pub fn cmd_words(cmd: &str) -> Vec<&str> {
+    let (mut words, mut rest) = (vec![], cmd.trim_start());
+    while !rest.is_empty() {
+        let (word, after) = match rest.strip_prefix('"') {
+            Some(r) => r.split_once('"').unwrap_or((r, "")),
+            None => rest.split_once(char::is_whitespace).unwrap_or((rest, "")),
+        };
+        words.push(word);
+        rest = after.trim_start();
+    }
+    words
+}
+
 /// The value after `flag` in a host command.
 pub fn cmd_value<'a>(cmd: &'a str, flag: &str) -> Option<&'a str> {
-    cmd.split_whitespace().skip_while(|w| *w != flag).nth(1)
+    cmd_words(cmd).into_iter().skip_while(|w| *w != flag).nth(1)
 }
 
 /// The host command's words with `world` as its `-world`.
 fn with_world(cmd: &str, world: &str) -> Result<Vec<String>, String> {
-    let mut words: Vec<String> = cmd.split_whitespace().map(String::from).collect();
+    let mut words: Vec<String> = cmd_words(cmd).into_iter().map(String::from).collect();
     let at = words.iter().position(|w| w == "-world").filter(|i| i + 1 < words.len()).ok_or(format!("{ENV_HOST_CMD} names no -world"))?;
     words[at + 1] = world.to_string();
     Ok(words)
@@ -1793,10 +1807,10 @@ impl HostLink {
         }
     }
 
-    /// Starts `cmd` (program and arguments, split on whitespace) on `port`, then connects.
+    /// Starts `cmd` (program and arguments, see [`cmd_words`]) on `port`, then connects.
     pub fn spawn_with(cmd: &str, port: u16) -> Result<Self, String> {
         guard_scratch(cmd)?;
-        Self::spawn_args(cmd.split_whitespace().map(String::from), port, "")
+        Self::spawn_args(cmd_words(cmd).into_iter().map(String::from), port, "")
     }
 
     fn spawn_args(mut parts: impl Iterator<Item = String>, port: u16, password: &str) -> Result<Self, String> {
@@ -2007,6 +2021,9 @@ mod tests {
         assert_eq!((cmd_value(cmd, "-savedirectory"), cmd_value(cmd, "-nothing")), (Some("/s"), None));
         assert_eq!(with_world(cmd, "/s/Worlds/b c.wld").unwrap().join("|"), "/usr/bin/env|A=1|host|-world|/s/Worlds/b c.wld|-savedirectory|/s|-port|7");
         assert_eq!(with_join(cmd, "h:1", "/s/P l/a.plr").unwrap().join("|"), "/usr/bin/env|A=1|host|-join|h:1|-character|/s/P l/a.plr|-savedirectory|/s|-port|7");
+        let quoted = "\"/a b/host\" -world \"/s/x y.wld\" -savedirectory /s";
+        assert_eq!(cmd_words(quoted).join("|"), "/a b/host|-world|/s/x y.wld|-savedirectory|/s");
+        assert_eq!(cmd_value(quoted, "-world"), Some("/s/x y.wld"));
         assert!(with_world("host -port 7", "b").is_err() && with_world("host -world", "b").is_err());
     }
 

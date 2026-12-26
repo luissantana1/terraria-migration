@@ -650,6 +650,15 @@ name = "trs_saveguard"
 version = "0.1.0"
 
 [[package]]
+name = "trs_setup"
+version = "0.1.0"
+dependencies = [
+ "trs_assets",
+ "trs_platform",
+ "trs_worldgen",
+]
+
+[[package]]
 name = "trs_ui"
 version = "0.1.0"
 dependencies = [

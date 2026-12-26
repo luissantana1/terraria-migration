@@ -138,6 +138,25 @@ pub fn data_dir() -> Option<PathBuf> {
     Some(base.join("terraria-rs"))
 }
 
+/// The Terraria folders of this computer's Steam: the usual places, then the libraries on other drives that Steam's own list names.
+pub fn steam_installs() -> Vec<PathBuf> {
+    let mut v = install_candidates();
+    for usual in v.clone() {
+        // <Steam>/steamapps/common/Terraria
+        let Some(apps) = usual.ancestors().find(|a| a.file_name().is_some_and(|n| n == "steamapps")) else { continue };
+        let list = std::fs::read_to_string(apps.join("libraryfolders.vdf")).unwrap_or_default();
+        v.extend(library_folders(&list).into_iter().map(|l| l.join("steamapps/common/Terraria")));
+    }
+    let mut seen = std::collections::HashSet::new();
+    v.retain(|p| p.join("Content/Images").is_dir() && p.canonicalize().is_ok_and(|p| seen.insert(p)));
+    v
+}
+
+/// The `"path"` lines of Steam's `libraryfolders.vdf`.
+fn library_folders(list: &str) -> Vec<PathBuf> {
+    list.lines().filter_map(|l| l.trim().strip_prefix("\"path\"")?.trim().strip_prefix('"')?.strip_suffix('"').map(|p| PathBuf::from(p.replace("\\\\", "\\")))).collect()
+}
+
 fn env_candidate() -> Vec<PathBuf> {
     match std::env::var("TRS_CONTENT") {
         Ok(p) if !p.is_empty() => vec![PathBuf::from(p)],
@@ -194,6 +213,12 @@ mod tests {
             assert!(matches!(root.resolve(k), Err(AssetError::BadKey(_))), "{k}");
         }
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn steams_list_names_its_libraries() {
+        let list = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"/home/a b/Steam\"\n\t\t\"label\"\t\t\"\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"D:\\\\Games\"\n\t}\n}";
+        assert_eq!(library_folders(list), [PathBuf::from("/home/a b/Steam"), PathBuf::from("D:\\Games")]);
     }
 
     #[test]

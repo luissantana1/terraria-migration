@@ -151,8 +151,7 @@ impl Host {
     /// The game without a world.
     fn begin(saves: &str) -> Result<Host, String> {
         let mut g = Game::start(saves);
-        let home = std::env::var("HOME").unwrap_or_default();
-        *g.language.borrow_mut() = Some(trs_lang::data::load_english(&Path::new(&home).join(".local/share/terraria-rs/lang/en-US"))?);
+        *g.language.borrow_mut() = Some(trs_lang::data::load_english(&trs_lang::data::english_folder())?);
         g.initialize(given::clock_random());
         g.main.my_player.set(0);
         g.main.net_mode.set(0);

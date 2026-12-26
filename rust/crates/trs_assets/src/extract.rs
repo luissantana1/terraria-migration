@@ -20,6 +20,11 @@ pub const MANIFEST: &str = "EXTRACTED.txt";
 /// leaves a half folder that [`crate::AssetRoot::find`] would pick up. An existing `dest` is an error unless `force`;
 /// with `force` it is replaced after the new copy is complete.
 pub fn extract(src: &Path, dest: &Path, force: bool) -> Result<ExtractReport, String> {
+    extract_watched(src, dest, force, &mut |_| {})
+}
+
+/// [`extract`], telling `copied` how many bytes are there after each file.
+pub fn extract_watched(src: &Path, dest: &Path, force: bool, copied: &mut dyn FnMut(u64)) -> Result<ExtractReport, String> {
     if !src.join("Images").is_dir() {
         return Err(format!("{} is not a Content folder (no Images/)", src.display()));
     }
@@ -41,7 +46,7 @@ pub fn extract(src: &Path, dest: &Path, force: bool) -> Result<ExtractReport, St
         std::fs::remove_dir_all(&partial).map_err(|e| format!("{}: {e}", partial.display()))?;
     }
     let (mut files, mut bytes) = (0u64, 0u64);
-    copy_tree(&src, &partial, &mut files, &mut bytes)?;
+    copy_tree(&src, &partial, &mut files, &mut bytes, copied)?;
     let note = format!("source: {}\nfiles: {files}\nbytes: {bytes}\n", src.display());
     std::fs::write(partial.join(MANIFEST), note).map_err(|e| format!("{}: {e}", partial.display()))?;
 
@@ -65,7 +70,13 @@ fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
-fn copy_tree(src: &Path, dst: &Path, files: &mut u64, bytes: &mut u64) -> Result<(), String> {
+/// The bytes of all files under `dir`.
+pub fn tree_size(dir: &Path) -> u64 {
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    entries.filter_map(|e| std::fs::metadata(e.path()).ok().map(|m| if m.is_dir() { tree_size(&e.path()) } else { m.len() })).sum()
+}
+
+fn copy_tree(src: &Path, dst: &Path, files: &mut u64, bytes: &mut u64, copied: &mut dyn FnMut(u64)) -> Result<(), String> {
     std::fs::create_dir_all(dst).map_err(|e| format!("{}: {e}", dst.display()))?;
     let mut entries: Vec<_> = std::fs::read_dir(src)
         .map_err(|e| format!("{}: {e}", src.display()))?
@@ -77,7 +88,7 @@ fn copy_tree(src: &Path, dst: &Path, files: &mut u64, bytes: &mut u64) -> Result
         let to = dst.join(e.file_name());
         let meta = std::fs::metadata(&from).map_err(|e| format!("{}: {e}", from.display()))?;
         if meta.is_dir() {
-            copy_tree(&from, &to, files, bytes)?;
+            copy_tree(&from, &to, files, bytes, copied)?;
         } else if meta.is_file() {
             let n = std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
             if n != meta.len() {
@@ -85,6 +96,7 @@ fn copy_tree(src: &Path, dst: &Path, files: &mut u64, bytes: &mut u64) -> Result
             }
             *files += 1;
             *bytes += n;
+            copied(*bytes);
         }
     }
     Ok(())

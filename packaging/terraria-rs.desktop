@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Terraria port (beta)
+Comment=Plays with the files of your own copy of Terraria
+Exec=terraria-rs
+Icon=terraria-rs
+Categories=Game;
+Terminal=false

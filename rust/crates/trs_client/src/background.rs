@@ -62,7 +62,8 @@ const MAX_WORLD_VIEW: [i32; 2] = [1920, 1200];
 const WX_SEED: i32 = 20262209;
 /// `Images/Background_<n>` runs to n = 343 in the install; the scan stops one past it.
 const SHEET_SCAN: usize = 400;
-/// The underworld sheets the layers read: `Images/Underworld_<n>.xnb`, n up to 13.
+/// The underworld sheets the layers read (`TextureAssets.Underworld`), n up to 13.
+const UNDERWORLD_FILES: &str = "Images/Backgrounds/Underworld ";
 const UNDERWORLD_SHEETS: usize = 14;
 /// `underworldBG[0..5]` of the sweep (the probe's `[bg-uw]` line): the world's underworld background ids (a stand-in).
 const UNDERWORLD_BG: [i32; 5] = [10, 11, 12, 13, 9];
@@ -265,8 +266,8 @@ fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content
     for d in draws {
         let key = match d.sheet {
             Sheet::Background(i) => format!("Images/Background_{i}"),
-            Sheet::Underworld(i) => format!("Images/Underworld_{i}"),
-            Sheet::BlackTile => "Images/BlackTile".to_string(),
+            Sheet::Underworld(i) => format!("{UNDERWORLD_FILES}{i}"),
+            Sheet::BlackTile => "Images/Black_Tile".to_string(),
             Sheet::MagicPixel => "Images/MagicPixel".to_string(),
             Sheet::Sky(k) => k.name(),
             Sheet::Rain => "Images/Rain".to_string(),
@@ -757,7 +758,7 @@ pub struct Background {
     /// The last tick's `draw_surface_bg` mask of biome layers not ported yet. Since 7f4b every surface style draws, so
     /// this is 0 (the sky calls and the cloud sprites, 7f5 and 7f7, are not in the surface draw).
     pub surface_unported: u32,
-    /// `Images/Underworld_<n>` sizes, by n (`SheetSizes` of the underworld sheets).
+    /// The underworld sheets' sizes, by n (`SheetSizes` of the underworld sheets).
     uw_sizes: Vec<(i32, i32)>,
     /// `magmaBGFrame` and its counter: advanced once per drawn frame (vanilla's `Draw`, 8 frames a step, 3 steps).
     magma_frame: i32,
@@ -775,7 +776,7 @@ impl Background {
             return None;
         }
         let (sizes, missing) = load_sheet_sizes();
-        let (uw, _) = load_sizes("Images/Underworld_", UNDERWORLD_SHEETS);
+        let (uw, _) = load_sizes(UNDERWORLD_FILES, UNDERWORLD_SHEETS);
         eprintln!("[client] background on (TRS_BG=1): {} sheet sizes, {missing} missing; the sprite draws are on (7f3, 7f4a)", sizes.width.len());
         let mut bg = Self::new(sizes, BgInputs::default()).with_missing(missing).with_underworld(uw);
         bg.sky_sizes = load_sky_sizes();

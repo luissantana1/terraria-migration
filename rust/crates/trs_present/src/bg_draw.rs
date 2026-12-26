@@ -35,8 +35,8 @@ impl Sheet {
     pub fn name(self) -> String {
         match self {
             Sheet::Background(i) => format!("Images/Background_{i}"),
-            Sheet::Underworld(i) => format!("Images/Underworld_{i}"),
-            Sheet::BlackTile => "Images/BlackTile".to_string(),
+            Sheet::Underworld(i) => format!("Images/Backgrounds/Underworld {i}"),
+            Sheet::BlackTile => "Images/Black_Tile".to_string(),
             Sheet::MagicPixel => "Images/MagicPixel".to_string(),
             Sheet::Sky(k) => k.name(),
             Sheet::Rain => "Images/Rain".to_string(),
@@ -481,6 +481,10 @@ pub fn underworld_layer(u: &UnderworldEnv, screen_offset: [f32; 2], push_up: f32
     sky_to_depth(sky, 1f32 / vector[0], out);
     zero[1] -= push_up;
     let num10 = num3 * value2[2] as f32;
+    // A sheet that did not load has no width: steps of nothing would never cross the screen (vanilla always has its sheets).
+    if num10 < 1f32 {
+        return;
+    }
     let t = screen_offset[0] * vector[0] - vec[0] + zero[0] - (u.screen_width >> 1) as f32;
     let mut num11 = ((t as i32 as f32) / num10) as i32;
     vec = [vec[0] as i32 as f32, vec[1] as i32 as f32];
@@ -516,5 +520,34 @@ impl UnderworldEnv {
     /// `Main.UnderworldLayer` (`maxTilesY - 200`).
     pub fn max_tiles_y_underworld_layer(&self) -> i32 {
         self.max_tiles_y - 200
+    }
+}
+
+#[cfg(test)]
+mod underworld_tests {
+    use super::*;
+
+    /// A sheet without a width once made the loop over the screen endless.
+    #[test]
+    fn a_sheet_that_did_not_load_is_left_out() {
+        let mut u = UnderworldEnv {
+            map_fullscreen: true,
+            underworld_bg: [10, 11, 12, 13, 9],
+            sheets: vec![(1, 1); 14],
+            max_tiles_y: 1200,
+            screen_x: 30000.0,
+            screen_y: 18000.0,
+            screen_width: 1280,
+            screen_height: 720,
+            global_time_hourly: 0.0,
+            zoom: 1.0,
+        };
+        let mut out = vec![];
+        draw_underworld_background(&u, &mut None, &mut out);
+        assert!(!out.iter().any(|d| d.sheet == Sheet::Underworld(13)), "half of one pixel is nothing");
+        u.sheets = vec![(1024, 838); 14];
+        out.clear();
+        draw_underworld_background(&u, &mut None, &mut out);
+        assert!(out.iter().any(|d| d.sheet == Sheet::Underworld(13)) && out.len() < 200);
     }
 }

@@ -27,9 +27,11 @@ members = [
     "crates/trs_input",
     # The write guard of the native side (plan 72, 10a.12 close-out 2a): no write under the real saves or the sandbox originals.
     "crates/trs_saveguard",
+    # What a player starts: the first-start window, the copy of the game's content, then the client (plan 78).
+    "crates/trs_setup",
 ]
 # A plain `cargo build` makes the game: the client, the host and the server.
-default-members = ["crates/trs_client", "crates/trs_game"]
+default-members = ["crates/trs_client", "crates/trs_game", "crates/trs_setup"]
 resolver = "2"
 
 [workspace.package]

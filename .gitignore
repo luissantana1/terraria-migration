@@ -57,3 +57,4 @@ __pycache__/
 
 # Diagnostic scratch trees, instrumented builds and run outputs (10a.6 reproducibility work): big, regenerable, never committed.
 /scratch-repro/
+/dist/

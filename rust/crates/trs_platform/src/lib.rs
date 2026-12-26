@@ -15,6 +15,7 @@ use ash::vk::Handle;
 #[cfg(feature = "audio")]
 pub mod audio;
 pub mod limiter;
+pub mod simple;
 
 pub use limiter::FrameLimiter;
 

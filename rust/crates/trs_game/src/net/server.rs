@@ -37,8 +37,7 @@ pub(super) fn guarded(what: &str, log: &mut Vec<String>, f: impl FnOnce()) {
 
 /// The English texts of this computer.
 pub(super) fn texts(g: &Game) -> Result<(), String> {
-    let home = std::env::var("HOME").unwrap_or_default();
-    *g.language.borrow_mut() = Some(trs_lang::data::load_english(&std::path::Path::new(&home).join(".local/share/terraria-rs/lang/en-US"))?);
+    *g.language.borrow_mut() = Some(trs_lang::data::load_english(&trs_lang::data::english_folder())?);
     Ok(())
 }
 

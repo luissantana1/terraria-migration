@@ -137,7 +137,7 @@ fn open_join(port: u16, order: NetOrder, character: String, old: Option<SimLink<
             NetOrder::Host { world, password } => {
                 let cmd = env(trs_client::host_link::ENV_HOST_CMD).unwrap_or_default();
                 let saves = trs_client::host_link::cmd_value(&cmd, "-savedirectory").unwrap_or(".").to_string();
-                let (server, address) = LocalServer::start(cmd.split_whitespace().next().unwrap_or(""), &world, &password, &saves)?;
+                let (server, address) = LocalServer::start(trs_client::host_link::cmd_words(&cmd).first().unwrap_or(&""), &world, &password, &saves)?;
                 online.host(server);
                 (address, password)
             }
