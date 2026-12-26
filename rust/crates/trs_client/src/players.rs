@@ -84,6 +84,8 @@ pub struct PlayerLayer {
     dye_images: BTreeMap<String, DyeImageId>,
     /// What the game says of each player beyond his row (V-8).
     pub looks: BTreeMap<i32, crate::looks::PlayerLooks>,
+    /// The players of this layer play in the credits, and are seen so much.
+    pub on_stage: Option<f32>,
     /// `ai[1]` of the scythes (1040) by slot.
     scythes: BTreeMap<i32, f32>,
     ticks: u64,
@@ -116,6 +118,11 @@ impl PlayerLayer {
         Some(layer)
     }
 
+    /// The layer of the credits' player: always on.
+    pub fn for_stage() -> Self {
+        PlayerLayer { dyes: true, ..Self::with_registry(PlayerLayerRegistry::vanilla()) }
+    }
+
     fn with_registry(registry: PlayerLayerRegistry) -> Self {
         PlayerLayer {
             liquid_alpha: std::array::from_fn(|i| (i == 0) as i32 as f32),
@@ -125,6 +132,7 @@ impl PlayerLayer {
             dye_unwired: 0,
             dye_images: BTreeMap::new(),
             looks: BTreeMap::new(),
+            on_stage: None,
             scythes: BTreeMap::new(),
             ticks: 0,
             new_ticks: 0,
@@ -256,6 +264,7 @@ impl PlayerLayer {
                 shadow_frames: own.map_or([0; 31], |l| l.shadow_frames),
                 beard: own.map_or(0, |l| l.beard),
                 tint: own.and_then(|l| l.buffs.tint()),
+                on_stage: self.on_stage,
             };
             if let (Some(l), Some(sink)) = (own, dust.as_deref_mut()) {
                 let who = trs_present::player_buffs::Emitter {
@@ -360,6 +369,13 @@ impl PlayerLayer {
                 })
             })
             .collect()
+    }
+
+    /// `PlayerSegment.Draw`: one player in the credits, seen so much; the anchor of the stage is in his row already.
+    pub fn draw_on_stage(&mut self, world: &WorldSnap, row: (EntitySnap, PlayerSnap), seen: f32, beard: i32, view: [f32; 2], hair: &HairWorld, out: &mut Vec<Sprite>) {
+        self.on_stage = Some(seen);
+        self.looks.insert(row.1.index, crate::looks::PlayerLooks { beard, shadow_pos: [row.1.position; 3], ..Default::default() });
+        self.draw_rows(world, &[row], view, [0.0; 2], out, None, None, hair, false, 1.0, &mut |_, _| Vec::new());
     }
 
     /// Asks for the body sheets of `names` (loaded by `prepare_body` on the next frame), for a window's own head draws.

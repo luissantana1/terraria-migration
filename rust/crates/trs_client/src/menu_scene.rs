@@ -54,6 +54,10 @@ fn small_world(height: usize, world_surface: f64, rock_layer: f64) -> World {
 }
 
 impl MenuScene {
+    pub fn sky(&self) -> trs_world::light::sky::SkyInputs {
+        self.view.sky
+    }
+
     /// The scene of a program that has just started; `like` has the sizes of the pictures.
     pub fn new(like: &Background, seed: i32) -> Self {
         let mut rng = UnifiedRandom::new(seed);

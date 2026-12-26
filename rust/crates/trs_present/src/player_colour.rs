@@ -103,8 +103,7 @@ pub struct ColourInput {
     pub is_hat_rack_doll: bool,
     pub is_display_doll: bool,
     pub is_fullbright: bool,
-    /// The states whose colour branches are not ported (checked by the probe, which prints them): the social flags, the
-    /// animation opacity (1 when off), the shroomite and vortex stealth, and held item 3106 (its stealth branch).
+    /// The ghost costume; the credits' player, who has his own colours and an opacity (1 when off); the shroomite and vortex stealth, and held item 3106 (its stealth branch).
     pub social_ghost: bool,
     pub social_ignore_light: bool,
     pub opacity_for_animation: f32,
@@ -237,15 +236,9 @@ const DISPLAY_DOLL_SKIN: Rgba = Rgba { r: 163, g: 121, b: 92, a: 255 };
 
 /// `PlayerDrawSet.BoringSetup`'s colour section, in vanilla's order.
 pub fn colours(i: &ColourInput, a: &ColourArgs) -> Result<PlayerColours, Unported> {
-    if i.social_ignore_light {
-        return Err(Unported("socialIgnoreLight colours (1518-1537) not ported"));
-    }
-    if i.opacity_for_animation != 1f32 {
-        return Err(Unported("opacityForAnimation colours (1539-1561) not ported"));
-    }
     let im = i.immune_alpha;
     let sh = i.shimmer_transparency;
-    let shadow = a.shadow;
+    let mut shadow = a.shadow;
     let skin = Rgba::from_packed(i.skin_color);
 
     // Defaults (PlayerDrawSet.cs 421-457).
@@ -354,6 +347,23 @@ pub fn colours(i: &ColourInput, a: &ColourArgs) -> Result<PlayerColours, Unporte
         }
         for v in [&mut c.armor_head, &mut c.armor_body, &mut c.armor_legs] {
             v.a = v.a.min(i.g_fade);
+        }
+    }
+    // The player on a stage (1518-1561): his own colours whatever the light; then what an animation leaves of him.
+    if i.social_ignore_light || i.opacity_for_animation != 1f32 {
+        let k = if i.opacity_for_animation != 1f32 { i.opacity_for_animation * i.opacity_for_animation } else { 1f32 };
+        let own = |v: u32| multiply(Rgba::from_packed(v), k);
+        (c.eye_whites, c.eyes, c.hair) = (multiply(WHITE, k), own(i.eye_color), own(i.hair_color_unlit));
+        (c.head, c.body_skin, c.legs) = (own(i.skin_color), own(i.skin_color), own(i.skin_color));
+        (c.shirt, c.under_shirt, c.pants, c.shoes) = (own(i.shirt_color), own(i.under_shirt_color), own(i.pants_color), own(i.shoe_color));
+        let mut armor = WHITE;
+        if i.opacity_for_animation != 1f32 {
+            shadow = 1f32 - i.opacity_for_animation;
+            armor = get_immune_alpha(WHITE, im, sh, shadow);
+        }
+        (c.armor_head, c.armor_body, c.armor_legs) = (armor, armor, armor);
+        if doll {
+            c.display_doll_skin = multiply(DISPLAY_DOLL_SKIN, k);
         }
     }
     if let Some((tint, fade)) = stealth_tint(i, shadow) {

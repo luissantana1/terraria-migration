@@ -54,7 +54,7 @@ fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDra
         p.item_color = [c.r, c.g, c.b, c.a];
     }
     let input = input_from_snapshot(&e, &p, DrawArgs { draw_position: p.position, shadow: 0f32 });
-    let front = boring_setup_front(&input).map_err(|_| "front section unported")?;
+    let mut front = boring_setup_front(&input).map_err(|_| "front section unported")?;
     let df = p.draw_flags;
     let ci = ColourInput {
         hair_color_in: packed(rgba(p.hair_color)),
@@ -78,8 +78,8 @@ fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDra
         light_armor_body: [1f32; 3],
         light_armor_legs: [1f32; 3],
         social_ghost: false,
-        social_ignore_light: false,
-        opacity_for_animation: 1f32,
+        social_ignore_light: env.extra.on_stage.is_some(),
+        opacity_for_animation: env.extra.on_stage.unwrap_or(1f32),
         shroomite_stealth: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_SHROOMITE != 0,
         set_vortex: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_VORTEX != 0,
         stealth: p.stealth,
@@ -122,6 +122,9 @@ fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDra
         }
     }
     let colours = colours(&ci, &args).map_err(|_| "colours unported")?;
+    if let Some(seen) = env.extra.on_stage.filter(|s| *s != 1f32) {
+        front.shadow = 1f32 - seen;
+    }
     let mut under = rgba(p.under_shirt_color);
     under.a = 180;
     let raw = BodyRaw {

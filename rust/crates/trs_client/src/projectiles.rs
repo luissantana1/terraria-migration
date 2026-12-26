@@ -276,6 +276,18 @@ pub fn sheet_quad(s: &Sprite, name: &str, images: [Option<(MiscImageId, (i32, i3
     Some(q)
 }
 
+/// A still picture through `MaskedFade` (`SpriteSegment.MaskedFadeEffect` without frames or panning): `images` are the picture and the mask that
+/// takes its edges away.
+pub fn masked_quad(s: &Sprite, images: [(MiscImageId, (i32, i32)); 2], view: [f32; 3], after_sprites: usize) -> Option<MiscOwned> {
+    let mut q = rainbow_slime_quad(s, images[0], 0.0, view, after_sprites)?;
+    let pass = trs_present::misc_draw::misc_pass_index("MaskedFade")?;
+    let size = |k: usize| [images[k].1 .0 as f32, images[k].1 .1 as f32];
+    let params = trs_present::misc_draw::MiscParams { shader_specific_data: [1.0, 0.0, 0.0, 0.0], source_rect: s.src, draw_position: [s.dst[0], s.dst[1]], image_size0: size(0), image_size1: size(1), ..Default::default() };
+    (q.pass, q.registers) = (ShaderId::misc(pass as u16), trs_present::misc_draw::misc_registers(pass, &params).ok()?);
+    (q.images, q.sampler) = ([Some(images[0].0), Some(images[1].0), None], MiscSampler::LinearClamp);
+    Some(q)
+}
+
 /// The misc quad of a `SpriteBatch` sprite drawn with the `RainbowTownSlime` pass (Main.cs 25778-25798: the bodies of 676 and 681): the
 /// sprite's own geometry (`dst` is where the origin lands; rotation and mirroring as the sprite pipeline applies them), its texture as
 /// image 0, and the batch's `PointClamp`. `time` is `Main.GlobalTimeWrappedHourly`.

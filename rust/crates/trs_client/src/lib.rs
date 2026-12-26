@@ -53,6 +53,7 @@ pub mod map_client;
 pub mod map_save;
 pub mod map_heads;
 pub mod achievements_client;
+pub mod credits_stage;
 pub mod creative_client;
 pub mod bestiary_client;
 pub mod emote_client;

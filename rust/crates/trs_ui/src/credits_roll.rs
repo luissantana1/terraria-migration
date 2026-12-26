@@ -1,8 +1,7 @@
 //! The credits of the title menu (`GameContent/Skies/CreditsRollSky.cs`, `CreditsRoll/CreditsRollComposer.cs`,
 //! `Animations/Segments.cs` `LocalizedTextSegment`): the names that roll up, at vanilla's times.
 //!
-//! Not here yet: the scenes that are played between the blocks of names (the townspeople, the drawings, the emotes; plan 80). Their
-//! time passes empty, so the names stay in step with the music.
+//! The scenes between the blocks of names are the client's (`trs_client/src/credits_stage.rs`).
 
 use trs_present::npc_draw::hsl_to_rgb;
 use trs_render::ui::{UiBatch, UiError};
@@ -42,8 +41,10 @@ fn lerp_value(from: f32, to: f32, t: f32) -> f32 {
 
 #[derive(Default)]
 pub struct CreditsRoll {
-    /// The tick at which each line is in the middle, and the line.
-    lines: Vec<(i32, Vec<u16>)>,
+    /// The tick at which each line is in the middle, the line, and the number of its block.
+    lines: Vec<(i32, Vec<u16>, usize)>,
+    /// The ticks that the names of the blocks up to and with each one take.
+    names: Vec<i32>,
     end: i32,
     time: i32,
     opacity: f32,
@@ -57,12 +58,15 @@ impl CreditsRoll {
         if self.opacity > 0.0 {
             return;
         }
-        (self.time, self.lines) = (0, Vec::new());
+        (self.time, self.lines, self.names) = (0, Vec::new(), Vec::new());
+        // A test switch: the roll starts at this tick.
+        self.time = std::env::var("TRS_CREDITS_AT").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
         let mut before = 0;
-        for (name, at) in BLOCKS {
+        for (k, (name, at)) in BLOCKS.into_iter().enumerate() {
             let texts = block(name);
-            self.lines.extend(texts.iter().enumerate().map(|(i, t)| (at + before + i as i32 * LINE, t.encode_utf16().collect())));
+            self.lines.extend(texts.iter().enumerate().map(|(i, t)| (at + before + i as i32 * LINE, t.encode_utf16().collect(), k)));
             before += texts.len() as i32 * LINE - LINE;
+            self.names.push(before);
         }
         self.end = END + before;
     }
@@ -77,13 +81,32 @@ impl CreditsRoll {
         self.wanted &= on_page && self.time < self.end;
     }
 
-    /// `Draw`, under the menu; `seconds` is `Main.GlobalTimeWrappedHourly`.
-    pub fn draw(&self, batch: &mut UiBatch, fonts: &TextFonts, screen_width: f32, seconds: f32) -> Result<(), UiError> {
+    pub fn is_seen(&self) -> bool {
+        self.opacity > 0.0
+    }
+
+    /// `_opacity`, the `DisplayOpacity` of everything on the page.
+    pub fn opacity(&self) -> f32 {
+        self.opacity
+    }
+
+    /// The number of a block of names.
+    pub fn block(&self, name: &str) -> Option<usize> {
+        BLOCKS.iter().position(|b| b.0 == name)
+    }
+
+    /// The time on the clock of the scene that follows a block: without the ticks that names take.
+    pub fn time_after(&self, name: &str) -> Option<i32> {
+        self.names.get(self.block(name)?).map(|before| self.time - before)
+    }
+
+    /// `Draw`, under the menu, of these blocks of names; `seconds` is `Main.GlobalTimeWrappedHourly`.
+    pub fn draw(&self, batch: &mut UiBatch, fonts: &TextFonts, screen_width: f32, seconds: f32, blocks: std::ops::Range<usize>) -> Result<(), UiError> {
         if self.opacity == 0.0 {
             return Ok(());
         }
         let hue = hsl_to_rgb((seconds * 0.02) % 1.0, 1.0, 0.5);
-        for (peak, text) in &self.lines {
+        for (peak, text, _) in self.lines.iter().filter(|l| blocks.contains(&l.2)) {
             let (peak, t) = (*peak as f32, self.time as f32);
             let near = lerp_value(peak - 250.0, peak, t) * lerp_value(peak + 250.0, peak, t);
             if near <= 0.0 {
@@ -113,6 +136,7 @@ mod tests {
         // The three lines of the first block move everything after it by two lines.
         assert_eq!(c.lines.iter().take(4).map(|l| l.0).collect::<Vec<_>>(), [180, 235, 290, 1197 + 110]);
         assert_eq!(c.end, END + 110);
+        assert_eq!((c.time_after("Creator"), c.time_after("Dedication"), c.time_after("Nobody")), (Some(-110), Some(-110), None));
         for _ in 0..20 {
             c.tick(true);
         }

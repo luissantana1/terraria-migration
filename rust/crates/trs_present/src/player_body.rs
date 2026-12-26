@@ -85,6 +85,8 @@ pub struct BodyExtra {
     pub beard: i32,
     /// What his buffs do to his colours.
     pub tint: Option<crate::player_buffs::BuffTint>,
+    /// He plays in the credits (`socialIgnoreLight`): `opacityForAnimation`.
+    pub on_stage: Option<f32>,
 }
 
 /// `drawinfo.drawPlayer.GetImmuneAlpha(LiquidRenderer.GetShimmerGlitterColor(top: true, i / 16, 0), shadow)`, then times

@@ -433,7 +433,11 @@ pub struct MenuClient {
     /// The Escape of this frame goes to the chain's page (`Shortcuts.BackButtonInUse`), as its Back row.
     back: bool,
     /// The names that roll up on the credits page.
-    credits: trs_ui::credits_roll::CreditsRoll,
+    pub credits: trs_ui::credits_roll::CreditsRoll,
+    /// The blocks of names that were drawn already, behind what is on the credits' stage.
+    names_behind: usize,
+    /// The file of the character that was last chosen (`Main.LocalPlayer`).
+    pub last_character: Option<String>,
     want_credits: bool,
     /// The creation screen asked for the advanced menu; the tick opens it (it needs the assets and the screen size).
     want_advanced: bool,
@@ -527,6 +531,8 @@ impl MenuClient {
             escape: false,
             back: false,
             credits: Default::default(),
+            names_behind: 0,
+            last_character: None,
             want_credits: false,
             want_advanced: false,
             world_record: WorldRecord::default(),
@@ -1450,6 +1456,7 @@ impl MenuClient {
                 if let Some(i) = self.lists.players.iter().position(|p| p.id == id) {
                     self.state.selected_player = i;
                 }
+                self.last_character = Some(id.clone());
                 self.host_actions.push(crate::profile_actions::ProfileAction::SelectCharacter(id));
                 // To join: the address. To host, or alone: the worlds.
                 self.state.menu_mode = if self.state.menu_multiplayer && !self.state.menu_server { mode::JOIN_IP } else { mode::MULTIPLAYER };
@@ -1619,16 +1626,20 @@ impl MenuClient {
         };
         // Behind the menu, in front of the hills (`SkyManager`, depth 1).
         if let Some(f) = fonts {
-            batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
-            let drawn = self.credits.draw(batch, f, self.box_screen[0] as f32, (self.frame_time.total_ms / 1000.0 % 3600.0) as f32);
-            batch.end()?;
-            drawn?;
+            let from = std::mem::take(&mut self.names_behind);
+            draw_names(batch, f, &self.credits, self.box_screen[0], self.frame_time.total_ms, from..usize::MAX)?;
         }
         draw_frame(batch, assets, fonts, frame, report, &mut ui)?;
         batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
         let drawn = self.draw_over(batch, assets, fonts);
         batch.end()?;
         drawn
+    }
+
+    /// The names of the credits' first `n` blocks, which lie behind the scene on stage: before that scene, and so before [`Self::draw`].
+    pub fn draw_names_behind(&mut self, batch: &mut UiBatch, fonts: Option<&TextFonts>, n: usize) -> Result<(), UiError> {
+        self.names_behind = n;
+        fonts.map_or(Ok(()), |f| draw_names(batch, f, &self.credits, self.box_screen[0], self.frame_time.total_ms, 0..n))
     }
 
     /// The screens that lie over the menu, and the open text box.
@@ -1782,6 +1793,13 @@ pub fn mode_label(state: &MenuState) -> String {
 
 /// The title menu's first mode (`Main.menuMode` after the first frame).
 pub const TITLE_MODE: i32 = mode::MAIN;
+
+fn draw_names(batch: &mut UiBatch, fonts: &TextFonts, credits: &trs_ui::credits_roll::CreditsRoll, screen_width: i32, total_ms: f64, blocks: std::ops::Range<usize>) -> Result<(), UiError> {
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
+    let drawn = credits.draw(batch, fonts, screen_width as f32, (total_ms / 1000.0 % 3600.0) as f32, blocks);
+    batch.end()?;
+    drawn
+}
 
 #[cfg(test)]
 mod tests {
@@ -1956,6 +1974,7 @@ mod tests {
         use crate::profile_actions::ProfileAction as A;
         // 10a.12: the host performs the file actions (select, favourite, the delete's yes).
         c.route_events(&[MenuEvent::ErasePlayer(0)]);
+        assert_eq!(c.last_character.as_deref(), Some("/saves/Players/a2.plr"));
         assert_eq!(c.host_actions, vec![A::SelectCharacter("/saves/Players/a2.plr".into()), A::FavoriteCharacter("x".into()), A::DeleteCharacter("/saves/Players/a2.plr".into())]);
     }
 

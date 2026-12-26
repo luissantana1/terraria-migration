@@ -510,6 +510,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // The game's start needs more stack than a thread has.
         std::thread::Builder::new().name("achievements".into()).stack_size(1 << 28).spawn(move || trs_game::tell::stored_achievements(&folder)).ok()
     });
+    let mut credits_stage = menu.worlds_folder.as_ref().and_then(|w| w.parent()).filter(|_| menu_on).map(|d| trs_client::credits_stage::Stage::new(d, menu_seed));
     let servers_file = menu.worlds_folder.as_ref().and_then(|w| w.parent()).map(|d| d.join("servers.dat"));
     menu.net.recent = servers_file.as_deref().map(trs_client::online::recent).unwrap_or_default();
     // Plan 72, 10a.12 close-out 2d: the controls profiles come from `input profiles.json` next to the config (TRS_INPUT_PROFILES, else
@@ -1911,6 +1912,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
             block_mouse.menu_frame();
+            // The scenes of the credits, and the names behind them.
+            let (mut stage, mut stage_passed) = (Vec::new(), Vec::new());
+            if let Some(st) = credits_stage.as_mut().filter(|_| menu.credits.is_seen()) {
+                let wait = std::env::var_os("TRS_CREDITS_AT").is_some();
+                st.prepare(&menu.credits, menu.last_character.as_deref(), wait, &mut content, &mut renderer);
+                if let Err(e) = menu.draw_names_behind(&mut ui_batch, fonts.as_deref(), st.names_behind(&menu.credits)) {
+                    trs_client::debug_eprintln!("[menu] credits: {e:?}");
+                }
+                stage = ui_bridge.finish(&mut ui_batch, &mut content, &mut renderer);
+                let sky = menu_scene.as_ref().map(|s| s.sky()).unwrap_or_default();
+                let view = trs_client::credits_stage::View { size: [dw as f32, dh as f32], day_time: sky.day_time, moon_phase: sky.moon_phase, ticks: menu.frames };
+                let name_of = |npc: i32| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|l| l.lang.npc_name(&l.manager, npc).value(&l.manager.globals).ok()).unwrap_or_default();
+                stage_passed = st.draw(&menu.credits, &view, &name_of, &mut content, &renderer, &|id| renderer.texture_size(id), &mut stage);
+            }
             if let Err(e) = menu.draw(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {
                 trs_client::debug_eprintln!("[menu] draw: {e:?}");
             }
@@ -1939,8 +1954,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(s) = &mut menu_scene {
                 clouds = s.draw(&mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
             }
+            stage_passed.iter_mut().for_each(|q| q.shift(sprites.len()));
+            sprites.extend(stage);
             sprites.extend(ui_bridge.finish(&mut ui_batch, &mut content, &mut renderer));
-            let clouds: Vec<_> = clouds.iter().map(|c| c.draw()).collect();
+            let clouds: Vec<_> = clouds.iter().map(|c| c.draw()).chain(stage_passed.iter().map(|q| q.draw())).collect();
             renderer.set_view_flip(false);
             renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &clouds, screen: &[] })?;
             if let Some(s) = menu_scene.as_ref().filter(|_| grabs.first().is_some_and(|g| g.0 <= loop_frame)) {

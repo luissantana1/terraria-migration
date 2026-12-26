@@ -4,6 +4,8 @@
 pub mod achievements;
 pub mod chat;
 pub mod commands;
+pub mod credits;
+mod credits_scenes;
 pub mod effects;
 pub mod entity;
 pub mod files;

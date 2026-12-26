@@ -81,11 +81,12 @@ wings (11, 40, 44, 47, 51), mount 54, the animated held items, stealth and the g
 - **A new message from the game to the client, for looks only** (no new snapshot version): what a dropped item's picture needs beyond its row, what is on furniture, leashed critters, particle effects,
   screen shake, which event is on. V-1 uses the first part if the item row is not enough; every later step adds its part and names it in its report.
 
-**Left out unless the user wants them** (seldom used, about 6,800 lines of the original): photo mode (2,440), the played scenes of the credits (about 2,700 with what they need; the names roll since 2026-12-26), "background off" (1,050), the light modes Retro, White and Trippy (1,520).
+**Left out unless the user wants them** (seldom used, about 5,000 lines of the original): photo mode (2,440), "background off" (1,050), the light modes Retro, White and Trippy (1,520).
 
 ## Differences found on the way
 
 - Titanium Storm's shards (908) are drawn without their shader; the First Fractal's copies of the player (layer 6) are not drawn.
+- Townspeople in play: no party hat, no party clothes or pet breeds (all are drawn with `NPC_<type>`), and nothing in their hands when they attack or show an item. The credits have the hat, the sheets and the shown item (`trs_present/src/town_extras.rs`); the world's layer (`npcs.rs`) does not call them yet, and the weapons (Main.cs 27687-27895) are not ported.
 - The skies and filters of the monolith items a player carries stay off; the placed monoliths switch their sky but not their filter.
 - The Solar Pillar's health bar does not show (`parity2`; the original shows it): the bar is ported, what it is fed is to be checked.
 - The wire tools' projectiles always show red until the wire menu is connected (V-9).
@@ -103,8 +104,15 @@ wings (11, 40, 44, 47, 51), mount 54, the animated held items, stealth and the g
 
 - **Empty pages** (achievements, keybindings, the text box): they were drawn outside a batch. The keybindings page also had no labels, in the game neither; the achievements of the title are read from the save folder.
 - **Way back:** Escape leaves every page and screen (`screen_back`, as `FancyExit`); "No, keep editing" goes back to the new character.
-- **Credits:** the names at the original's times (`trs_ui/src/credits_roll.rs`); the scenes between them are not there, their time passes empty.
+- **Credits:** the names at the original's times (`trs_ui/src/credits_roll.rs`); the scenes between them since the same day: below.
 - **Hills:** the sheets of four frames counted at their whole width (`LoadBackground` halves it), so half of it stayed empty, in the world too. All sheets of a choice are asked for when it is made; one tick with every frame at 60 a second.
 - **Start:** the menu's pictures and letters are prepared under the splash, then the original's fade from black.
 - **Music:** as the original: the credits play 89, afterwards 51.
 - `TRS_MENU_HILLS=day,night` picks the hills (forest and corruption styles) for a test. Open: the character's picture in the list of characters is empty.
+
+## The scenes of the credits (2026-12-26)
+
+- **What happens when** (`trs_game/src/credits_scenes.rs`): written by a recorder that ran the original's `CreditsRollComposer.FillSegments` with every action noted down: 15 scenes, 182 parts. Its block times are those of `credits_roll.rs`.
+- **Who plays** (`trs_game/src/credits.rs`): the townspeople and the player are the game's own (`set_defaults`, `find_frame`, `player_frame`), played once on a thread when the page opens.
+- **Drawing** (`trs_client/src/credits_stage.rs`): the names before a scene lie behind it, those after it in front; the drawings go through `MaskedFade`. The player is the character chosen last, else who a new game has.
+- Test switch: `TRS_CREDITS_AT=tick` starts the roll there.
