@@ -295,9 +295,6 @@ impl Effects {
                     env: &v.env,
                     facts: Facts {
                         water_style: v.water_style,
-                        moon_phase: v.sky.moon_phase,
-                        blood_moon: v.sky.blood_moon,
-                        cloud_alpha: v.sky.cloud_alpha,
                         zones: self.drip_zones,
                     },
                     wanted: Vec::new(),

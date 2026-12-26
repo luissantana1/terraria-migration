@@ -523,6 +523,15 @@ impl Host {
             h.scene.before(&h.g, &p);
         });
         self.guarded("the tick", |h| host_write::tick(&h.g));
+        // What is around him: biomes, campfires, candles, banners, music boxes. Vanilla's lighting engine asks for it on every fourth drawn frame
+        // (`LightingEngine.ProcessArea`), and nothing is drawn here.
+        if ticks % 4 == 1 {
+            self.guarded("what is around the player", |h| {
+                if h.me().active.get() {
+                    main::update_scene_metrics(&h.g);
+                }
+            });
+        }
         self.guarded("the tile under the pointer", |h| {
             h.g.main.sign_hover.set(-1);
             h.g.main.sign_bubble.set(false);

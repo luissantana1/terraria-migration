@@ -99,13 +99,6 @@ pub struct DrawTimings {
     pub wrong: u64,
 }
 
-/// vanilla's `TileDrawing.Update` step of `_treeWindCounter` for one tick (TileDrawing.cs 377):
-/// `+= 1/240 + 1/240 * lerp(|wind|, 0.08, 1.2, clamped) * 2`.
-pub fn tree_wind_advance(counter: f64, wind: f32) -> f64 {
-    let num = ((wind.abs() as f64 - 0.08) / (1.2 - 0.08)).clamp(0.0, 1.0);
-    counter + 1.0 / 240.0 + 1.0 / 240.0 * num * 2.0
-}
-
 /// The camera centre that follows the player (plan 72, 10a visual follow-up item 7; `Main.DoDraw_UpdateCameraPosition`): the view's top
 /// left is the player's centre less half the view, truncated, and clamped to the play area (`WorldUtils.GetWorldPlayArea`: 640 px in from
 /// each world edge, `ClampScreenPositionToWorld`); a world narrower than the view keeps the centre of the world.
@@ -134,13 +127,13 @@ pub fn tree_sprite(t: &TreeDraw, texture: trs_render::TextureId, cam: [f32; 2], 
     Sprite {
         rot: t.rotation,
         origin: t.origin,
-        flip_x: false,
+        flip_x: t.flip,
         flip_y: false,
         blend: trs_render::Blend::Alpha,
         corners: None,
         texture,
         src: [sx, sy, sw, sh],
-        dst: [dst_x, dst_y, sw * zoom, sh * zoom],
+        dst: [dst_x, dst_y, sw * t.scale * zoom, sh * t.scale * zoom],
         color: t.color.map(|v| v as f32 / 255.0),
         shader,
         params,
@@ -231,9 +224,10 @@ impl WorldView {
         self.sky.info.blood_moon_active = blood_moon && !day_time;
     }
 
-    /// One host tick of vanilla's `TileDrawing.Update`: the tree sway counter advances by the wind of this tick.
-    pub fn advance_tree_wind(&mut self) {
-        self.env.anim.tree_wind_counter = tree_wind_advance(self.env.anim.tree_wind_counter, self.env.wind_for_visuals);
+    /// One host tick of vanilla's `TileDrawing.Update`: the sway counters advance by the wind of this tick, and the `walkers` (top left,
+    /// size, speed) push the plants they pass.
+    pub fn advance_wind(&mut self, walkers: impl Iterator<Item = ([f32; 2], [i32; 2], [f32; 2])>) {
+        self.env.anim.advance_wind(self.env.wind_for_visuals, walkers);
         self.env.anim.advance_liquids(self.env.wind_for_visuals);
         self.fall_frames.update();
     }
@@ -451,7 +445,7 @@ impl WorldView {
         let cam = [tl[0].floor(), tl[1].floor()];
         let z = self.zoom;
         let trees = std::mem::take(&mut self.trees);
-        let [before_walls, after_walls, after_soft, after_solid] = ends;
+        let [before_walls, after_walls, specials_at, after_soft, after_solid] = ends;
         let mut parts = [&mut self.before_walls, &mut self.behind, &mut self.behind_tiles].map(std::mem::take);
         let mut front: Vec<Sprite> = Vec::new();
         // Most draws have the texture of the one before.
@@ -459,16 +453,17 @@ impl WorldView {
         out.reserve(self.cmds.len());
         for i in 0..=self.cmds.len() {
             for (k, at) in [before_walls, after_walls, after_soft].into_iter().enumerate() {
+                // Vanilla's `PostDrawTiles(false)`: after the non-solid tiles, before the falls and what is behind the solid tiles.
+                if k == 2 && i == specials_at {
+                    for t in &trees {
+                        if let Some(tex) = self.texture_for(t.tex, content, renderer) {
+                            out.push(tree_sprite(t, tex, cam, z, self.paint_passes));
+                        }
+                    }
+                }
                 if i == at {
                     self.parts_at[k] = out.len();
                     out.append(&mut parts[k]);
-                }
-            }
-            if i == after_solid {
-                for t in &trees {
-                    if let Some(tex) = self.texture_for(t.tex, content, renderer) {
-                        out.push(tree_sprite(t, tex, cam, z, self.paint_passes));
-                    }
                 }
             }
             let Some(c) = self.cmds.get(i).copied() else { break };
@@ -504,9 +499,9 @@ impl WorldView {
         self.timings.sprite_count += out.len() as u64;
     }
 
-    /// Fills `cmds` and `trees` with what `area` shows, and says where the walls begin and end, and where what lies before the solid tiles and those end. The rows are drawn in `parts` parts side by
+    /// Fills `cmds` and `trees` with what `area` shows, and says where the walls begin and end, where the queued specials belong, and where what lies before the solid tiles and those end. The rows are drawn in `parts` parts side by
     /// side and put together in their order: the lists do not depend on `parts` or on the number of threads.
-    fn lists(&mut self, area: Area, liquid_area: Area, parts: usize) -> [usize; 4] {
+    fn lists(&mut self, area: Area, liquid_area: Area, parts: usize) -> [usize; 5] {
         let (w, env, style, cracks, wires) = (&self.world, &self.env, self.water_style, &self.cracks, self.wires);
         let split = |rows: std::ops::Range<i32>| -> Vec<std::ops::Range<i32>> {
             let (n, all) = (parts as i32, (rows.end - rows.start).max(0));
@@ -526,14 +521,8 @@ impl WorldView {
             };
             split(liquid_area.y0..liquid_area.y1 + 4).into_par_iter().map(one).collect()
         };
-        let trees = || -> Vec<Vec<TreeDraw>> {
-            let one = |r| {
-                let mut l = Vec::new();
-                draw::draw_tree_rows(w, env, area, r, &mut l);
-                l
-            };
-            split(draw::tile_rows(w, area)).into_par_iter().map(one).collect()
-        };
+        // Vanilla's range for the queues, as for the liquid: a banner whose nail is above the view still hangs into it.
+        let trees = || -> Vec<draw::SpecialRows> { split(draw::tile_rows(w, liquid_area)).into_par_iter().map(|r| draw::draw_special_rows(w, env, liquid_area, r)).collect() };
         let ((walls, (soft, solid)), ((back, front), (behind, trees))) = self.pool.install(|| {
             rayon::join(
                 || {
@@ -555,8 +544,7 @@ impl WorldView {
         });
         let out = &mut self.cmds;
         let crack = |on_wall: bool| -> Vec<draw::CrackIn> { cracks.iter().filter(|c| c.0 == on_wall).map(|c| c.1).collect() };
-        // Main's order: background liquid, walls, non-solid tiles, solid tiles (with liquid behind them), the special-tile queue (vanilla's `DrawTrees`:
-        // tree tops, branches, palm tops), liquid, wires.
+        // Main's order: background liquid, walls, non-solid tiles, the queued specials (`trees`), falls, solid tiles (with liquid behind them), liquid, wires.
         behind.into_iter().for_each(|l| out.extend(l));
         out.extend(back);
         let before_walls = out.len();
@@ -564,6 +552,7 @@ impl WorldView {
         draw::draw_cracks(w, env, &crack(true), true, out);
         let after_walls = out.len();
         draw::join_tiles(soft, out);
+        let specials_at = out.len();
         out.extend(self.fall_cmds.iter().copied());
         let after_soft = out.len();
         draw::join_tiles(solid, out);
@@ -573,8 +562,8 @@ impl WorldView {
         if let Some(wi) = wires {
             draw::draw_wires(w, env, area, &wi, out);
         }
-        self.trees = trees.concat();
-        [before_walls, after_walls, after_soft, after_solid]
+        self.trees = draw::join_specials(trees);
+        [before_walls, after_walls, specials_at, after_soft, after_solid]
     }
 
     /// Sets the wire overlay's inputs (`None`: not drawn).
@@ -692,13 +681,11 @@ mod tree_tests {
     /// vanilla's `_treeWindCounter` step (TileDrawing.cs 377): 1/240 at rest, 3/240 at wind 1.2 or more, the lerp between.
     #[test]
     fn the_tree_counter_advances_by_vanillas_wind_formula() {
-        assert!((tree_wind_advance(0.0, 0.0) - 1.0 / 240.0).abs() < 1e-12);
-        assert!((tree_wind_advance(0.0, 0.08) - 1.0 / 240.0).abs() < 1e-12);
-        assert!((tree_wind_advance(0.0, 1.2) - 3.0 / 240.0).abs() < 1e-12);
-        assert!((tree_wind_advance(0.0, 5.0) - 3.0 / 240.0).abs() < 1e-12, "clamped above 1.2");
-        // Half way (0.64): the lerp is 0.5, so the step is 2/240 whatever the sign of the wind.
-        assert!((tree_wind_advance(0.0, 0.64) - 2.0 / 240.0).abs() < 1e-6);
-        assert!((tree_wind_advance(0.0, -0.64) - 2.0 / 240.0).abs() < 1e-6);
+        for (wind, steps) in [(0.0, 1.0), (0.08, 1.0), (1.2, 3.0), (5.0, 3.0), (0.64, 2.0), (-0.64, 2.0)] {
+            let mut a = trs_world::draw::tile_data::DrawAnim::default();
+            a.advance_wind(wind, std::iter::empty());
+            assert!((a.tree_wind_counter - steps / 240.0).abs() < 1e-6, "{wind}");
+        }
     }
 
     /// The view keeps the wind for the draws and advances the counter once per tick.
@@ -706,8 +693,8 @@ mod tree_tests {
     fn the_view_advances_the_counter_per_tick_at_its_wind() {
         let mut v = WorldView::new(trs_world::World::new(40, 40), 1);
         v.set_wind(1.2);
-        v.advance_tree_wind();
-        v.advance_tree_wind();
+        v.advance_wind(std::iter::empty());
+        v.advance_wind(std::iter::empty());
         assert!((v.env.anim.tree_wind_counter - 6.0 / 240.0).abs() < 1e-12);
         assert_eq!(v.env.wind_for_visuals, 1.2);
     }
@@ -724,6 +711,8 @@ mod tree_tests {
             origin: [40.0, 80.0],
             color: [200, 100, 50, 255],
             paint: None,
+            flip: false,
+            scale: 1.0,
         };
         let s = tree_sprite(&t, trs_render::TextureId::WHITE, [100.0, 300.0], 2.0, false);
         assert_eq!(s.src, [82.0, 0.0, 80.0, 80.0]);

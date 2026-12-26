@@ -13,21 +13,20 @@ use terraria_rs::tile_dust::{self, part3::TORCH_DUST, Ctx, DustEnv as KillDustEn
 use trs_present::dust::{new_dust, Color, Dust, DustEnv, DustPool, Rect, Spawn, Vec2};
 use trs_present::gore::{is_drip, new_gore, new_gore_perfect, to_tile_coordinates, Gore, GoreEnv, GorePool, GORE_ID_COUNT};
 use trs_world::draw::tiles_visible as is_visible;
+use trs_world::draw::sight;
+use trs_world::draw::specials::{lens_middle, queue, Queue, Way};
 use trs_world::draw::trees::leaf_ground;
 use trs_world::draw::{tile_data::tile_draw_data, Area, DrawEnv};
 use trs_world::rng::UnifiedRandom;
 use trs_world::tables::{main, tile_sets, wall_sets};
 use trs_world::{Tile, World};
 
-use crate::native_world::NativeWorld;
+use crate::native_world::{LightCall, NativeWorld};
 
 /// What the rules read besides the world and the draw environment.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Facts {
     pub water_style: i32,
-    pub moon_phase: i32,
-    pub blood_moon: bool,
-    pub cloud_alpha: f32,
     /// `Main.SceneMetrics.ZoneCorrupt`, `ZoneCrimson`, `ZoneHallow` (the sand drip's colour).
     pub zones: [bool; 3],
 }
@@ -143,8 +142,18 @@ impl Emitter<'_, '_> {
                 if matches!(t.tile_type, 5 | 583..=589 | 596 | 616) && t.frame_y >= 198 && t.frame_x >= 22 {
                     self.tree_leaves(x, y, t, leaves);
                 }
-                let due = match pass(env, t) {
-                    Pass::None => false,
+                let way = pass(env, t);
+                match queue(env, t) {
+                    Way::Both(Queue::Lens) => self.lens(x, y),
+                    // What `DrawTeleportationPylons` asks of the tile in the middle of the pylon.
+                    Way::Both(Queue::Pylon) if w.tile(x + 1, y + 1).active() && is_visible(w.tile(x + 1, y + 1), env) && self.one_in(4) && self.one_in(10) => self.pylon(x, y, t),
+                    _ => {}
+                }
+                let due = match way {
+                    Pass::None => {
+                        self.biome_sight(x, y, t);
+                        false
+                    }
                     Pass::Plain => plain && !(t.liquid > 0 && t.tile_type == 518),
                     Pass::Special => is_visible(t, env) && self.one_in(4),
                     Pass::Drip => {
@@ -155,6 +164,7 @@ impl Emitter<'_, '_> {
                     }
                 };
                 if due {
+                    self.sight(x, y, t);
                     self.tile(x, y, t, leaves / 4);
                 }
             }
@@ -465,7 +475,8 @@ impl Emitter<'_, '_> {
                 self.dust_with(px, py, full, 44, 250, Color::default(), 0.4).fade_in = 0.7;
             }
         } else if main::TILE_SHINE.get(ty as u32) > 0 {
-            let light = env.light(i, j);
+            // As the potions show it: an ore that Spelunker lights up glitters more, and its glitter gives light.
+            let light = sight::seen_light(env, t, [fx, fy], env.light(i, j));
             let most = light[0].max(light[1]).max(light[2]);
             if most <= 20 || self.next(main::TILE_SHINE.get(ty as u32)) >= most as i32 / 30 {
                 return;
@@ -500,7 +511,7 @@ impl Emitter<'_, '_> {
             };
             self.dust_with(px, py, full, 43, 254, Color::new(color[0], color[1], color[2], 255), 0.5).velocity = Vec2::ZERO;
         } else if main::TILE_SOLID.has(ty as u32) && env.shimmer_alpha > 0.0 {
-            let light = env.light(i, j);
+            let light = sight::seen_light(env, t, [fx, fy], env.light(i, j));
             let most = light[0].max(light[1]).max(light[2]);
             if most > 20 && (self.next(500) as f32) < 2.0 * env.shimmer_alpha {
                 self.dust_with(px, py, full, 43, 254, WHITE, (most as f32 / 255.0 + 1.0) / 2.0).velocity = Vec2::ZERO;
@@ -681,20 +692,82 @@ impl Emitter<'_, '_> {
         Some(d.dust_index as usize)
     }
 
-    /// `WorldGen.IsAlchemyPlantHarvestable(style, y)`.
-    fn harvestable(&self, style: i32, y: i32) -> bool {
-        let (a, f, w) = (&self.env.anim, &self.facts, self.world);
-        match style {
-            0 => a.day_time,
-            1 => !a.day_time,
-            3 => !a.day_time && (f.blood_moon || f.moon_phase == 0),
-            4 => a.raining || f.cloud_alpha > 0.0,
-            5 => {
-                let deep = if a.remix_world { y < w.height as i32 - 350 } else { y as f64 > w.world_surface };
-                (!a.raining || deep) && a.time > 40500.0
-            }
-            _ => false,
+    /// The glints of Dangersense, Spelunker and Biome Sight (`DrawSingleTile`, `DrawAnimatedTile_AdjustForVisionChangers`).
+    fn sight(&mut self, i: i32, j: i32, t: &Tile) {
+        let env = self.env;
+        let s = env.anim.sight;
+        let (px, py, full) = (i * 16, j * 16, (16, 16));
+        if s.danger && sight::is_dangerous(&s, t) && self.one_in(30) {
+            let d = self.dust_with(px, py, full, 60, 100, Color::default(), 0.3);
+            (d.fade_in, d.no_light, d.no_gravity) = (1.0, true, true);
+            mul(&mut d.velocity, 0.1);
         }
+        if s.treasure && sight::is_treasure(t.tile_type, t.frame_x as i32, t.frame_y as i32) && self.one_in(60) {
+            let d = self.dust_with(px, py, full, 204, 150, Color::default(), 0.3);
+            (d.fade_in, d.no_light) = (1.0, true);
+            mul(&mut d.velocity, 0.1);
+        }
+        self.biome_sight(i, j, t);
+    }
+
+    fn biome_sight(&mut self, i: i32, j: i32, t: &Tile) {
+        if !self.env.anim.sight.biome {
+            return;
+        }
+        let Some([r, g, b]) = sight::biome_color(self.env, t.tile_type) else { return };
+        if self.one_in(480) {
+            let d = self.dust_with(i * 16, j * 16, (16, 16), 267, 150, Color::new(r, g, b, 255), 0.3);
+            (d.fade_in, d.no_gravity, d.no_light_emittance) = (1.0, true, true);
+            mul(&mut d.velocity, 0.1);
+        }
+    }
+
+    /// `TeleportPylonsSystem.SpawnInWorldDust` about the crystal at (`x`, `y`)'s pylon.
+    fn pylon(&mut self, x: i32, y: i32, t: &Tile) {
+        let (r, g, b) = match t.frame_x / 54 {
+            0 | 9 | 10 => (0.05, 0.8, 0.3),
+            1 => (0.7, 0.8, 0.05),
+            2 => (0.5, 0.3, 0.7),
+            3 => (0.4, 0.4, 0.6),
+            4 => (0.2, 0.2, 0.95),
+            5 => (0.85, 0.45, 0.1),
+            6 => (1.0, 1.0, 1.2),
+            7 => (0.4, 0.7, 1.2),
+            8 => (0.7, 0.7, 0.7),
+            _ => (1.0, 1.0, 1.0),
+        };
+        let ch = |v: f32| (v * 255.0).min(255.0) as u8;
+        let bob = ((self.env.anim.global_time_wrapped_hourly * std::f32::consts::TAU / 5.0) as f64).sin() as f32 * 4.0;
+        let d = self.dust_with(x * 16 + 24 - 15, (y * 16 + 24 - 23) + bob as i32, (30, 46), 43, 254, Color::new(ch(r), ch(g), ch(b), 255), 0.5);
+        mul(&mut d.velocity, 0.1);
+        d.velocity.y -= 0.2;
+    }
+
+    /// `VoidLensHelper.Update`: the portal's light, and the sparks that turn into it.
+    fn lens(&mut self, x: i32, y: i32) {
+        let [cx, cy] = lens_middle(x, y);
+        self.nw.light_calls.push(LightCall::Rgb(cx as i32 / 16, cy as i32 / 16, [0.4, 0.2, 0.9]));
+        if !self.one_in(3) {
+            return;
+        }
+        let near = self.one_in(2);
+        let tau = std::f64::consts::TAU;
+        let angle = self.rng.next_double() * tau - self.rng.next_double() * tau;
+        let v = Vec2::new(-angle.sin() as f32 * 0.5, angle.cos() as f32);
+        let kind = [86, 88][self.next(2) as usize];
+        let spawn = Spawn { width: 0, height: 0, ..Spawn::at(Vec2::new(cx - v.x * 30.0, cy - v.y * 30.0), kind) };
+        let i = new_dust(self.dust, self.denv, self.nw, self.rng, spawn);
+        let far = if near { self.rng.next_range(10, 21) } else { self.rng.next_range(5, 10) } as f32 / (v.x * v.x + v.y * v.y).sqrt();
+        let speed = if near { Vec2::new(-v.y * 2.0, v.x * 2.0) } else { Vec2::new(v.y * 3.0, -v.x * 3.0) };
+        let scale = 0.5 + self.rng.next_float();
+        let d = &mut self.dust.dust[i];
+        (d.no_gravity, d.no_light_emittance, d.scale, d.fade_in) = (true, true, scale, 0.5);
+        d.position = Vec2::new(cx - v.x * far + speed.x * 10.0, cy - v.y * far + speed.y * 10.0);
+        d.velocity = Vec2::new(-speed.x, -speed.y);
+    }
+
+    fn harvestable(&self, style: i32, y: i32) -> bool {
+        sight::is_harvestable(self.world, self.env, style, y)
     }
 
     /// `EmitAlchemyHerbParticles`.

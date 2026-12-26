@@ -42,6 +42,10 @@ pub struct Looks {
     pub projectiles: BTreeMap<i32, (u8, u32)>,
     pub behind_tiles: BTreeSet<i32>,
     pub players: BTreeMap<i32, PlayerLooks>,
+    /// What the local player's potions show in the tiles.
+    pub sight: trs_world::draw::Sight,
+    /// The sundial and the moondial can be used.
+    pub dials_ready: [bool; 2],
 }
 
 impl Looks {
@@ -96,6 +100,10 @@ pub fn decode(b: &[u8]) -> Result<Looks, String> {
         let gate = if on(5) { Some([[r.f32()?, r.f32()?], [r.f32()?, r.f32()?]]) } else { None };
         l.players.insert(slot, PlayerLooks { tongued: on(0), inferno: on(1), covered: on(2), covers: on(3), locked_to_tile: on(4), gate });
     }
+    let (f, dials) = (r.u8()?, r.u8()?);
+    let on = |i: u8| f & (1 << i) != 0;
+    l.sight = trs_world::draw::Sight { danger: on(0), treasure: on(1), biome: on(2), ice_skate: on(3), fire_walk: on(4), good_world: on(5), dont_starve: on(6) };
+    l.dials_ready = [dials & 1 != 0, dials & 2 != 0];
     if !r.0.is_empty() {
         return Err("a frame of kind 0x98 with more than it says".into());
     }
@@ -120,6 +128,7 @@ mod tests {
         b.extend([1, 0, 12, 0]);
         b.extend([1, 0, 0, 0b100010]);
         [1f32, 2.0, 3.0, 4.0].iter().for_each(|v| b.extend(v.to_le_bytes()));
+        b.extend([0b10010, 0b10]);
         let l = decode(&b).unwrap();
         assert_eq!((l.wof, l.wof_area, l.invasion_type, l.slime_rain, l.lanterns, l.sandstorm), (7, [100, 900], 4, true, false, true));
         assert_eq!(l.severity, 0.75);
@@ -127,6 +136,7 @@ mod tests {
         assert_eq!((l.projectiles[&261], l.layer(261), l.layer(3)), ((3, 0x04030201), 3, 0));
         assert!(l.behind_tiles.contains(&12));
         assert!(l.players[&0].inferno && l.players[&0].gate == Some([[1.0, 2.0], [3.0, 4.0]]));
+        assert!(l.sight.treasure && l.sight.fire_walk && !l.sight.danger && l.dials_ready == [false, true]);
         assert!(decode(&b[..b.len() - 1]).is_err());
     }
 }

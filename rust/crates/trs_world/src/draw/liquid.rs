@@ -199,7 +199,7 @@ fn hue2rgb(mut c: f64, t1: f64, t2: f64) -> f64 {
 }
 
 /// `Main.hslToRgb(hue, saturation, luminosity)` with alpha 255.
-fn hsl_to_rgb(hue: f32, saturation: f32, luminosity: f32) -> [u8; 4] {
+pub(super) fn hsl_to_rgb(hue: f32, saturation: f32, luminosity: f32) -> [u8; 4] {
     if saturation == 0.0 {
         let v = (luminosity as f64 * 255.0).round_ties_even() as u8;
         return [v, v, v, 255];

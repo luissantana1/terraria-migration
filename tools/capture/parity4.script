@@ -1,0 +1,152 @@
+# Visual parity, plan 80, V-4: tiles with their own draw: plants, vines, banners and chandeliers still and as the player walks through; pylon, relic, void vault,
+# Christmas tree, dials, altar; then night with Spelunker, Dangersense and Biome Sight (run as parity1.script, with CAP_CLOCK=free).
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 time 27000 1
+102 killtile 2168 195
+102 killtile 2169 195
+102 killtile 2170 195
+102 killtile 2171 195
+102 killtile 2172 195
+102 killtile 2173 195
+102 killtile 2174 195
+102 killtile 2175 195
+102 killtile 2176 195
+102 killtile 2177 195
+102 killtile 2178 195
+104 place 2168 195 0 0
+104 place 2169 195 0 0
+104 place 2170 195 0 0
+104 place 2171 195 0 0
+104 place 2172 195 0 0
+104 place 2173 195 0 0
+104 place 2174 195 0 0
+104 place 2175 195 0 0
+104 place 2176 195 0 0
+104 place 2177 195 0 0
+104 place 2178 195 0 0
+106 place 2168 195 2 0
+106 place 2169 195 2 0
+106 place 2170 195 2 0
+106 place 2171 195 2 0
+106 place 2172 195 2 0
+106 place 2173 195 2 0
+106 place 2174 195 2 0
+106 place 2175 195 2 0
+106 place 2176 195 2 0
+106 place 2177 195 2 0
+106 place 2178 195 2 0
+106 place 2166 188 0 0
+106 place 2167 188 0 0
+106 place 2168 188 0 0
+106 place 2169 188 0 0
+106 place 2170 188 0 0
+106 place 2171 188 0 0
+106 place 2172 188 0 0
+106 place 2173 188 0 0
+106 place 2174 188 0 0
+106 place 2175 188 0 0
+106 place 2176 188 0 0
+106 place 2177 188 0 0
+106 place 2178 188 0 0
+106 place 2179 188 1 0
+106 place 2180 188 1 0
+106 place 2181 188 1 0
+106 place 2182 188 1 0
+106 place 2183 188 1 0
+106 place 2184 188 1 0
+106 place 2185 188 1 0
+106 place 2186 188 1 0
+106 place 2187 188 1 0
+106 place 2188 188 1 0
+106 place 2189 188 1 0
+106 place 2190 188 1 0
+106 place 2191 188 1 0
+106 place 2192 188 1 0
+106 place 2193 188 1 0
+106 place 2194 188 1 0
+106 place 2195 188 1 0
+106 place 2196 188 1 0
+106 place 2197 188 1 0
+106 place 2198 188 1 0
+106 place 2199 188 1 0
+106 place 2200 188 1 0
+106 place 2201 188 1 0
+106 place 2172 190 1 0
+106 place 2173 190 1 0
+106 place 2174 190 1 0
+106 place 2175 190 1 0
+108 place 2166 188 2 0
+108 place 2167 188 2 0
+108 place 2168 188 2 0
+108 place 2169 188 2 0
+108 place 2170 188 2 0
+108 place 2171 188 2 0
+108 place 2172 188 2 0
+108 place 2173 188 2 0
+108 place 2174 188 2 0
+108 place 2175 188 2 0
+108 place 2176 188 2 0
+108 place 2177 188 2 0
+108 place 2178 188 2 0
+110 place 2169 194 3 0
+110 place 2174 194 3 0
+110 place 2175 194 3 0
+110 place 2177 194 3 0
+110 placeobj 2171 194 27 0 1
+112 place 2167 189 52 0
+113 place 2167 190 52 0
+114 place 2167 191 52 0
+115 place 2167 192 52 0
+116 place 2167 193 52 0
+112 place 2169 189 52 0
+113 place 2169 190 52 0
+114 place 2169 191 52 0
+115 place 2169 192 52 0
+112 place 2177 189 52 0
+113 place 2177 190 52 0
+114 place 2177 191 52 0
+115 place 2177 192 52 0
+116 place 2177 193 52 0
+117 place 2177 194 52 0
+120 placeobj 2172 191 91 0 1
+120 placeobj 2174 191 42 2 1
+120 placeobj 2175 191 91 22 1
+120 placeobj 2183 189 34 0 1
+120 placeobj 2187 189 34 25 1
+120 placeobj 2190 189 270 0 1
+120 placeobj 2192 189 91 5 1
+120 placeobj 2194 189 465 0 1
+120 placeobj 2197 189 95 0 1
+120 placeobj 2199 189 126 0 1
+120 placeobj 2181 187 597 1 1
+120 placeobj 2185 187 617 0 1
+120 placeobj 2192 194 491 0 1
+120 placeobj 2197 187 171 0 1
+120 placeobj 2189 187 356 0 1
+120 placeobj 2192 187 663 0 1
+120 placeobj 2176 187 237 0 1
+200 grab p4_still
+210 key a down
+225 grab p4_walk_a
+240 grab p4_walk_b
+255 grab p4_walk_c
+262 key a up
+300 grab p4_after
+302 time 16200 0
+302 killtile 2199 189
+302 buffs 9:6000,111:6000,343:6000
+304 place 2182 183 7 0
+304 place 2183 183 9 0
+304 place 2184 183 25 0
+304 place 2185 183 23 0
+304 place 2186 183 58 0
+304 place 2187 183 137 0
+304 place 2188 183 203 0
+304 place 2189 183 117 0
+304 place 2190 183 162 0
+304 place 2191 183 48 0
+340 grab p4_night
+346 end

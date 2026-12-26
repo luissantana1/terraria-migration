@@ -25,7 +25,7 @@ use super::{Area, DrawEnv, Tex};
 use crate::tables::{main, tile_sets};
 use crate::{Tile, World};
 
-/// One tree top, branch or glow mask as vanilla's `DrawNature` / `DrawNatureGlowmask` draws it.
+/// One tree top, plant, hanging tile or glow mask as vanilla's `DrawNature` / `DrawNatureGlowmask` (or a turned `SpriteBatch.Draw`) draws it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TreeDraw {
     /// `TreeTop[n]`, `TreeBranch[n]` or `GlowMask[n]` (`Tex::Glow`).
@@ -42,6 +42,9 @@ pub struct TreeDraw {
     pub color: [u8; 4],
     /// The TileShader pass of the painted texture (`GetTreeFoliageSettings`), `None` for no paint.
     pub paint: Option<PaintPass>,
+    /// `SpriteEffects.FlipHorizontally`: the texture is mirrored, the origin stays.
+    pub flip: bool,
+    pub scale: f32,
 }
 
 /// What a `WorldGen.Get*TreeFoliageData` lookup returns: the tree frame (the common lookup adds to it), the texture
@@ -215,14 +218,14 @@ fn ash(w: &World, i: i32, j: i32, xoffset: i32, frame: i32) -> Option<Foliage> {
     None
 }
 
-/// `TileDrawing.GetWindCycle(x, y, windCounter)` (TileDrawing.cs 7827-7853): the sway of a tree at (x, y), in tile
+/// `TileDrawing.GetWindCycle(x, y, windCounter)` (TileDrawing.cs 7827-7853): the sway of what stands at (x, y), in tile
 /// units. Zero behind the surface (above it for the remix world) and when the sway option is off.
-fn wind_cycle(w: &World, env: &DrawEnv, x: i32, y: i32) -> f32 {
+pub(super) fn wind_cycle(w: &World, env: &DrawEnv, x: i32, y: i32, counter: f64) -> f32 {
     if !env.anim.tiles_sway_in_wind {
         return 0.0;
     }
     let num = x as f32 * 0.5 + (y / 100) as f32 * 0.5;
-    let mut num2 = ((env.anim.tree_wind_counter * 6.2831854820251465 + num as f64).cos() as f32) * 0.5;
+    let mut num2 = ((counter * 6.2831854820251465 + num as f64).cos() as f32) * 0.5;
     if env.anim.remix_world {
         if !((y as f64) > w.world_surface) {
             return 0.0;
@@ -275,37 +278,25 @@ fn tree_color(env: &DrawEnv, x: i32, y: i32, t: &Tile) -> [u8; 4] {
 
 /// Appends the tree tops, branches and palm tops of the visible tiles of `area`, as `TileDrawing.DrawTrees` draws them.
 pub fn draw_trees(w: &World, env: &DrawEnv, area: Area, out: &mut Vec<TreeDraw>) {
-    draw_tree_rows(w, env, area, super::tile_rows(w, area), out);
+    let mut rows = super::specials::draw_special_rows(w, env, area, super::tile_rows(w, area));
+    out.append(&mut rows[super::specials::Queue::Tree as usize]);
 }
 
-/// [`draw_trees`] for `rows`, a part of [`super::tile_rows`].
-pub fn draw_tree_rows(w: &World, env: &DrawEnv, area: Area, rows: std::ops::Range<i32>, out: &mut Vec<TreeDraw>) {
-    // The same tile range as `draw_tiles` (the special queue is filled by the same loop).
-    for y in rows {
-        for x in (area.x0 - 2).max(1)..(area.x1 + 2).min(w.width as i32 - 1) {
-            let t = *w.tile(x, y);
-            if !t.active() {
-                continue;
-            }
-            let queued = match t.tile_type {
-                323 => (88..=132).contains(&(t.frame_x as i32)),
-                5 | 583..=589 | 596 | 616 | 634 => t.frame_y >= 198 && t.frame_x >= 22,
-                _ => false,
-            };
-            if !queued {
-                continue;
-            }
-            let ty = t.tile_type as i32;
-            let glows = tile_data::tile_draw_data(w, env, x, y).glow.is_some() || main::TILE_GLOW_MASK.get(ty as u32) != -1 || main::TILE_FLAME.has(ty as u32);
-            if !is_drawn(env, &t, x, y, glows) {
-                continue;
-            }
-            if t.tile_type == 323 {
-                palm(w, env, x, y, &t, out);
-            } else {
-                tree(w, env, x, y, &t, out);
-            }
-        }
+/// The special of a tree's or palm's tile, if it has one and the tile itself is drawn (`CacheSpecialDraws_Part1`).
+pub(super) fn draw_tree(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDraw>) {
+    let palm_top = t.tile_type == 323;
+    if !(if palm_top { (88..=132).contains(&(t.frame_x as i32)) } else { t.frame_y >= 198 && t.frame_x >= 22 }) {
+        return;
+    }
+    let ty = t.tile_type as u32;
+    let glows = tile_data::tile_draw_data(w, env, x, y).glow.is_some() || main::TILE_GLOW_MASK.get(ty) != -1 || main::TILE_FLAME.has(ty);
+    if !is_drawn(env, t, env.light(x, y), glows) {
+        return;
+    }
+    if palm_top {
+        palm(w, env, x, y, t, out);
+    } else {
+        tree(w, env, x, y, t, out);
     }
 }
 
@@ -329,7 +320,7 @@ fn tree(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDr
     let Some(fol) = fol else { return };
     let color = tree_color(env, x, y, t);
     // No sway behind a wall (`if (!flag)`): `flag` is `tile.wall > 0`.
-    let wind = if t.wall > 0 { 0.0 } else { wind_cycle(w, env, x, y) };
+    let wind = if t.wall > 0 { 0.0 } else { wind_cycle(w, env, x, y, env.anim.tree_wind_counter) };
     let style = fol.style;
     let paint_top = paint::foliage_paint(t.color(), style, 0);
     if is_top {
@@ -337,9 +328,9 @@ fn tree(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDr
         let pos = [(x * 16 + 8) as f32 + wind * 2.0, (y * 16 + 16) as f32 + wind.abs() * 2.0];
         let src = [fol.frame * (tw + 2), 0, tw, th];
         let (rotation, origin) = (wind * 0.08, [(tw / 2) as f32, th as f32]);
-        out.push(TreeDraw { tex: Tex::TreeTop(style as u16), src, pos, rotation, origin, color, paint: paint_top });
+        out.push(TreeDraw { tex: Tex::TreeTop(style as u16), src, pos, rotation, origin, color, paint: paint_top, flip: false, scale: 1.0 });
         if ty == 634 {
-            out.push(TreeDraw { tex: Tex::Glow(316), src, pos, rotation, origin, color: [255; 4], paint: None });
+            out.push(TreeDraw { tex: Tex::Glow(316), src, pos, rotation, origin, color: [255; 4], paint: None, flip: false, scale: 1.0 });
         }
         return;
     }
@@ -362,9 +353,9 @@ fn tree(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDr
         ([px, (y * 16 + 18) as f32], [42, src_y, 40, 40], [0.0, 30.0])
     };
     let rotation = wind * 0.06;
-    out.push(TreeDraw { tex: Tex::TreeBranch(style as u16), src, pos, rotation, origin, color, paint: paint_top });
+    out.push(TreeDraw { tex: Tex::TreeBranch(style as u16), src, pos, rotation, origin, color, paint: paint_top, flip: false, scale: 1.0 });
     if ty == 634 {
-        out.push(TreeDraw { tex: Tex::Glow(317), src, pos, rotation, origin, color: [255; 4], paint: None });
+        out.push(TreeDraw { tex: Tex::Glow(317), src, pos, rotation, origin, color: [255; 4], paint: None, flip: false, scale: 1.0 });
     }
 }
 
@@ -389,7 +380,7 @@ fn palm(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDr
         num20 = 2;
     }
     let frame_y2 = t.frame_y as i32;
-    let wind = if t.wall > 0 { 0.0 } else { wind_cycle(w, env, x, y) };
+    let wind = if t.wall > 0 { 0.0 } else { wind_cycle(w, env, x, y, env.anim.tree_wind_counter) };
     let pos = [(x * 16 - num19 + frame_y2 + tw / 2) as f32 + wind * 2.0, (y * 16 + 16 + num20) as f32 + wind.abs() * 2.0];
     out.push(TreeDraw {
         tex: Tex::TreeTop(index as u16),
@@ -398,7 +389,7 @@ fn palm(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDr
         rotation: wind * 0.08,
         origin: [(tw / 2) as f32, th as f32],
         color: tree_color(env, x, y, t),
-        paint: paint::foliage_paint(t.color(), index, biome),
+        paint: paint::foliage_paint(t.color(), index, biome), flip: false, scale: 1.0
     });
 }
 

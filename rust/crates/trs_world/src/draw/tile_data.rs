@@ -124,8 +124,24 @@ pub struct DrawAnim {
     /// `Main.remixWorld` (a world flag: wind blows below the surface instead); false.
     pub remix_world: bool,
     /// `TileDrawing._treeWindCounter`: the tree sway's phase, advanced once per frame by the update (`Update`, 1/240 s
-    /// plus a term for `|WindForVisuals|`); the port's update does not drive it yet, so 0 (vanilla's start value).
+    /// plus a term for `|WindForVisuals|`); 0 is vanilla's start value.
     pub tree_wind_counter: f64,
+    /// `_grassWindCounter`, `_sunflowerWindCounter` and `_vineWindCounter`, likewise ([`DrawAnim::advance_wind`]).
+    pub grass_wind_counter: f64,
+    pub sunflower_wind_counter: f64,
+    pub vine_wind_counter: f64,
+    /// `TileDrawing._windGrid`.
+    pub wind_grid: super::specials::WindGrid,
+    /// `Main.sunCircle`: the turn of the orb over the lihzahrd altar.
+    pub sun_circle: f32,
+    /// `Main.moonPhase`, `Main.bloodMoon` and `Main.cloudAlpha` (the herbs in bloom, the moondial's glow).
+    pub moon_phase: i32,
+    pub blood_moon: bool,
+    pub cloud_alpha: f32,
+    /// `Main.sundialCooldown == 0` and `Main.moondialCooldown == 0`: they glow when they can be used.
+    pub dials_ready: [bool; 2],
+    /// What the local player's potions show.
+    pub sight: super::sight::Sight,
     /// `Main.SettingsEnabled_TilesSwayInWind` (the option, on by default; off makes `GetWindCycle` return 0).
     pub tiles_sway_in_wind: bool,
     /// `WorldGen.hallowBG` (the hallow background style, 0-4; `GetHollowTreeFoliageStyle` reads it). The caller sets it
@@ -158,6 +174,16 @@ impl Default for DrawAnim {
             party_is_up: false,
             remix_world: false,
             tree_wind_counter: 0.0,
+            grass_wind_counter: 0.0,
+            sunflower_wind_counter: 0.0,
+            vine_wind_counter: 0.0,
+            wind_grid: Default::default(),
+            sun_circle: 0.0,
+            moon_phase: 0,
+            blood_moon: false,
+            cloud_alpha: 0.0,
+            dials_ready: [false; 2],
+            sight: Default::default(),
             tiles_sway_in_wind: true,
             hallow_bg: 0,
             temporary_frames: HashMap::new(),
@@ -167,6 +193,27 @@ impl Default for DrawAnim {
 }
 
 impl DrawAnim {
+    /// `TileDrawing.Update` for one tick (TileDrawing.cs 371): the counters of the sway, and the grid of who walked where.
+    pub fn advance_wind(&mut self, wind: f32, walkers: impl Iterator<Item = ([f32; 2], [i32; 2], [f32; 2])>) {
+        let num = f64::from(((wind.abs() - 0.08) / (1.2 - 0.08)).clamp(0.0, 1.0));
+        for (counter, slow, more) in [
+            (&mut self.tree_wind_counter, 240.0, 2.0),
+            (&mut self.grass_wind_counter, 180.0, 4.0),
+            (&mut self.sunflower_wind_counter, 420.0, 5.0),
+            (&mut self.vine_wind_counter, 120.0, 0.4000000059604645),
+        ] {
+            *counter += 1.0 / slow + 1.0 / slow * num * more;
+        }
+        if self.tiles_sway_in_wind {
+            self.wind_grid.update(walkers);
+        }
+        // `Main.DoDraw`, once per frame there.
+        self.sun_circle += 0.01;
+        if f64::from(self.sun_circle) > 6.285 {
+            self.sun_circle -= 6.285;
+        }
+    }
+
     /// `LiquidRenderer.Update` (LiquidRenderer.cs 841) for one tick.
     pub fn advance_liquids(&mut self, wind: f32) {
         let mut speed = wind * 25.0;
@@ -262,7 +309,7 @@ fn solid_tile(world: &World, i: i32, j: i32) -> bool {
 }
 
 /// `WorldGen.InAPlaceWithWind(x, y, width, height)` with `DoesWindBlowAtThisHeight`.
-fn in_a_place_with_wind(world: &World, anim: &DrawAnim, x: i32, y: i32, width: i32, height: i32) -> bool {
+pub(super) fn in_a_place_with_wind(world: &World, anim: &DrawAnim, x: i32, y: i32, width: i32, height: i32) -> bool {
     let mut blows = (y as f64) < world.world_surface;
     if anim.remix_world {
         blows = !blows;
@@ -443,7 +490,7 @@ fn get_biome_influence(world: &World, start_x: i32, end_x: i32, start_y: i32, en
 }
 
 /// `TileDrawing.GetWaterAnimalCageFrame`.
-fn water_animal_cage_frame(x: i32, y: i32, frame_x: i32, frame_y: i32) -> i32 {
+pub(super) fn water_animal_cage_frame(x: i32, y: i32, frame_x: i32, frame_y: i32) -> i32 {
     let num = x - frame_x / 18;
     let num2 = y - frame_y / 18;
     num / 2 * (num2 / 3) % CAGE_FRAMES

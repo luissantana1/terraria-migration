@@ -1,10 +1,9 @@
 //! `TileDrawing.DrawSingleTile_Flames`: the unlit overlays a tile draws right after its own sprite, on the same layer: the flames of
 //! `Main.tileFlame` (torches, candles, chandeliers, lamps, lanterns), the campfire, and the glows of some stations and cages.
-//! The hanging tiles (chandeliers 34, lanterns 42, the bug jars) take the flame part of vanilla's hanging pass
-//! (`DrawMultiTileVinesInWind`), without wind, as the rest of their draw here.
+//! The hanging tiles (chandeliers 34, lanterns 42, the bug jars) are asked for by [`super::specials`], which turns the flames with them.
 //!
-//! Not drawn: the graveyard flame of tombstones (85) and the glow of the sundial and moondial when ready (356, 663), whose values
-//! (`GraveyardVisualIntensity`, the two cooldowns) this pass does not have.
+//! Vanilla has a flame for the tombstones of a graveyard (85), but `GetTileFlameData` has no flames for that type (`Main.tileFlame` is not
+//! set), so nothing is ever drawn; here neither.
 
 use super::flame_tables;
 use super::{color_mul, DrawEnv, Tex};
@@ -193,6 +192,19 @@ pub(super) fn draw(env: &DrawEnv, t: &FlameTile, mut draw: impl FnMut(Tex, [i32;
         303 => draw(Tex::Flame(11), add_y, none, soft),
         306 => draw(Tex::Flame(12), add_y, none, soft),
         144 => draw(Tex::Image("Timer"), plain, none, soft),
+        // `TextureAssets.GlowMask[325]`, `[335]`: the dials when they can be used.
+        356 if env.anim.dials_ready[0] => {
+            let mut seed = seed_at(env, t.x - fx / 18, t.y - fy / 18);
+            for _ in 0..7 {
+                let dx = random_int(&mut seed, -10, 11) as f32 * 0.15;
+                let dy = random_int(&mut seed, -10, 1) as f32 * 0.35;
+                draw(Tex::Glow(325), add_y, [dx, dy], [100, 100, 100, 0]);
+            }
+        }
+        663 if env.anim.dials_ready[1] => {
+            let moon = [fx, fy + ay + 54 * env.anim.moon_phase, w, h];
+            draw(Tex::Glow(335), moon, none, color_mul([255; 4], pulse as f32 / 255.0));
+        }
         237 => draw(Tex::Image("SunAltar"), plain, none, [pulse / 2, pulse / 2, pulse / 2, 0]),
         ty if main::TILE_FLAME.has(ty as u32) => {
             let [raw_x, raw_y] = t.raw_frame;

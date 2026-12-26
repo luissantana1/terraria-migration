@@ -1,4 +1,4 @@
-//! Kind 0x98 (plan 80, V-1 to V-3): what only the drawing needs and the snapshot does not carry. The client reads it in `trs_client/src/looks.rs`.
+//! Kind 0x98 (plan 80, V-1 to V-4): what only the drawing needs and the snapshot does not carry. The client reads it in `trs_client/src/looks.rs`.
 //! Nothing the player does depends on it.
 
 use crate::game::Game;
@@ -79,5 +79,8 @@ pub fn frame(g: &Game) -> Vec<u8> {
         Some(r)
     });
     list(&mut b, players.collect());
+    // V-4: what the local player's potions show in the tiles, and whether the dials can be used.
+    b.push(bits(&[local.danger_sense.get(), local.find_treasure.get(), local.biome_sight.get(), local.ice_skate.get(), local.fire_walk.get(), m.get_good_world.get(), m.dont_starve_world.get()]));
+    b.push(bits(&[m.sundial_cooldown.get() == 0, m.moondial_cooldown.get() == 0]));
     b
 }

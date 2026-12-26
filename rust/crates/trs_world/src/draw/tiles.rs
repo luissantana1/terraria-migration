@@ -1,14 +1,12 @@
 //! `TileDrawing.Draw` / `DrawSingleTile` / `DrawBasicTile`: the per-tile draw for one layer (solid or non-solid),
 //! sorted into vanilla's tile-batch layers (behind, tiles, over).
 //!
-//! Left for later (plan 67): the special passes vanilla draws separately (wind-swayed grass and vines, multi-tile
-//! plants, tree tops and branches, pylons, trophies): their tiles are drawn here through the normal path,
-//! which is where vanilla's special pass draws them with no wind; tree tops and branches are not drawn. Minecart
-//! tracks (314) and the Christmas tree (171) have their own draw and are not drawn yet. Liquid behind tiles
-//! (`DrawTile_LiquidBehindTile`) is drawn in the solid pass first, as vanilla's layer order puts it. Particles, danger
-//! sense, spelunker and biome sight are left out.
+//! What vanilla queues instead ([`super::specials`]: grass, vines, tall plants, hanging things) is skipped here. Liquid behind tiles
+//! (`DrawTile_LiquidBehindTile`) is drawn in the solid pass first, as vanilla's layer order puts it. The particles are the client's.
 
 use super::flames::FlameTile;
+use super::sight::{is_harvestable, tile_light};
+use super::specials::{queue, Way};
 use super::tile_data::tile_draw_data;
 use super::{color_mul, Area, BlackStrips, DrawCmd, DrawEnv, Tex};
 use crate::tables::{main, tile_sets};
@@ -20,16 +18,11 @@ const LAYER_TILES: usize = 1;
 const LAYER_OVER: usize = 2;
 
 /// `TileDrawing.IsTileDrawLayerSolid`.
-fn draws_in_solid_layer(ty: u16) -> bool {
+pub(super) fn draws_in_solid_layer(ty: u16) -> bool {
     match tile_sets::DRAW_TILE_IN_SOLID_LAYER.get(ty as u32) {
         -1 => main::TILE_SOLID.has(ty as u32),
         v => v != 0,
     }
-}
-
-/// Types vanilla's main loop skips entirely (they emit liquid drops and draw nothing).
-fn draws_nothing(ty: u16) -> bool {
-    matches!(ty, 373 | 374 | 375 | 461 | 709)
 }
 
 /// `TileDrawing.IsVisible`.
@@ -358,7 +351,7 @@ pub fn draw_tile_rows(w: &World, env: &DrawEnv, area: Area, rows: std::ops::Rang
     for y in rows {
         for x in (area.x0 - 2).max(1)..(area.x1 + 2).min(w.width as i32 - 1) {
             let t = w.tile(x, y);
-            if !t.active() || draws_in_solid_layer(t.tile_type) != solid_layer || draws_nothing(t.tile_type) {
+            if !t.active() || draws_in_solid_layer(t.tile_type) != solid_layer || matches!(queue(env, t), Way::Queued(_) | Way::Skip) {
                 continue;
             }
             if solid_layer {
@@ -375,14 +368,13 @@ pub fn draw_tile_rows(w: &World, env: &DrawEnv, area: Area, rows: std::ops::Rang
 /// `TileDrawing.DrawSingleTile`'s test for drawing a tile at all: visible, and lit, glowing or bright (a fullbright or
 /// 318 wall). `glows` is whether the tile has a glow mask, a flame or a glow texture. Tree specials queue on the same test
 /// (`CacheSpecialDraws_Part1`'s `skipDraw`).
-pub(super) fn is_drawn(env: &DrawEnv, tile: &Tile, x: i32, y: i32, glows: bool) -> bool {
-    let lit = env.light(x, y);
+pub(super) fn is_drawn(env: &DrawEnv, tile: &Tile, lit: [u8; 4], glows: bool) -> bool {
     let lit = lit[0] >= 1 || lit[1] >= 1 || lit[2] >= 1 || tile_sets::IGNORE_DRAW_LIGHT_CONDITIONS.has(tile.tile_type as u32);
     let wall_bright = tile.wall > 0 && (tile.wall == 318 || tile.fullbright_wall());
     is_visible(tile, env) && (lit || glows || wall_bright)
 }
 
-/// `TileDrawing.DrawSingleTile`, without particles and the vision effects.
+/// `TileDrawing.DrawSingleTile`, without particles.
 fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<DrawCmd>; 3], blacks: &mut BlackStrips) {
     let tile = *w.tile(x, y);
     if tile.liquid > 0 && tile.tile_type == 518 {
@@ -397,10 +389,10 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
         LAYER_BEHIND
     };
     let ty = tile.tile_type;
-    let light = env.light(x, y);
+    let light = tile_light(w, env, x, y, &tile, [d.frame_x as i32, d.frame_y as i32]);
     let visible = is_visible(&tile, env);
     let glows = d.glow.is_some() || main::TILE_GLOW_MASK.get(ty as u32) != -1 || main::TILE_FLAME.has(ty as u32);
-    if !is_drawn(env, &tile, x, y, glows) {
+    if !is_drawn(env, &tile, light, glows) {
         // DrawOwnBlacks: a visible tile that is not drawn becomes part of a black strip (on the tiles layer).
         if visible {
             blacks.add(x, y, &mut layers[LAYER_TILES]);
@@ -413,10 +405,12 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
         323 => super::tile_data::get_palm_tree_biome(w, x, y),
         _ => 0,
     };
+    // A herb in bloom has the sheet of the next type (only reached with the sway option off).
+    let sheet = if ty == 83 && is_harvestable(w, env, tile.frame_x as i32 / 18, y) { 84 } else { ty };
     let mut info = Info {
-        paint: super::paint::tile_paint(tile.color(), ty as i32, style),
+        paint: super::paint::tile_paint(tile.color(), sheet as i32, style),
         tile,
-        ty,
+        ty: sheet,
         frame_x: d.frame_x as i32,
         frame_y: d.frame_y as i32,
         width: d.width,
@@ -530,7 +524,7 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
     if ty == 314 {
         draw_minecart_track(w, env, x, y, &info, pos, &mut o);
     } else if ty == 171 {
-        // The Christmas tree draw: not ported yet.
+        draw_xmas_tree(w, env, x, y, &info, d.top, &mut o);
     } else {
         draw_basic_tile(w, env, x, y, &info, rect, pos, &mut o);
         let base = [(x * 16) as f32 - (info.width as f32 - 16.0) / 2.0, (y * 16 + d.top) as f32];
@@ -545,13 +539,21 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
         };
         super::flames::draw(env, &tile, |tex, src, at, color| o.draw_tex(tex, &info, [base[0] + at[0], base[1] + at[1]], src, color));
     }
-    draw_glow_mask(env, x, y, &info, rect, pos, &mut o);
+    draw_glow_mask(w, env, x, y, &info, rect, pos, &mut o);
     if let Some((tex, src, color)) = d.glow {
         let glow_pos = if tile_sets::PLATFORMS.has(ty as u32) {
             pos
         } else {
             [(x * 16) as f32 - (info.width as f32 - 16.0) / 2.0, (y * 16 + d.top) as f32]
         };
+        if ty == 412 {
+            // The Ancient Manipulator's glow fades from one of four pictures to the next.
+            let (n, part) = (env.tile_frame(ty) / 60, (env.tile_frame(ty) % 60) as f32 / 60.0);
+            let of = |n: i32| [src[0], src[1] + n * 54, src[2], src[3]];
+            o.draw_tex(tex, &info, glow_pos, of(n), color_mul(color, 1.0 - part));
+            o.draw_tex(tex, &info, glow_pos, of((n + 1) % 4), color_mul(color, part));
+            return;
+        }
         o.layer = LAYER_TILES;
         o.draw_tex(tex, &info, glow_pos, src, color);
     }
@@ -678,7 +680,7 @@ fn track_colors(w: &World, i: i32, j: i32, t: &Tile) -> (u8, u8) {
 /// `TileDrawing.DrawTile_BackRope`: the rope behind a minecart track (314), a planter box (380) or a platform that a
 /// rope passes through (`WorldGen.IsRope` with `GetRopeEnds`, range 5). Drawn with the rope tile's texture and paint,
 /// source (90, (y + x) % 3 * 18), in `light` (the track passes its final light, the basic tile its `tileLight`).
-fn draw_back_rope(w: &World, x: i32, y: i32, info: &Info, light: [u8; 4], pos: [f32; 2], o: &mut Out<'_>) {
+fn draw_back_rope(w: &World, x: i32, y: i32, info: &Info, light: [u8; 4], o: &mut Out<'_>) {
     // WorldGen.InWorld(x, y, 1)
     if x < 1 || y < 1 || x >= w.width as i32 - 1 || y >= w.height as i32 - 1 {
         return;
@@ -693,7 +695,7 @@ fn draw_back_rope(w: &World, x: i32, y: i32, info: &Info, light: [u8; 4], pos: [
         size: None,
         tex: Tex::Tile(rope.tile_type),
         src: [90, sy, 16, 16],
-        pos,
+        pos: [(x * 16) as f32, (y * 16) as f32],
         color: light,
         flip_x: info.flip_x,
     });
@@ -769,7 +771,7 @@ fn draw_minecart_track(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, po
     let right_deco = |f: i32| (0..36).contains(&f) && mt::RIGHT_SIDE_CONNECTION[f as usize] == 2;
     let bumper = |f: i32| (0..36).contains(&f) && (mt::TILE_HEIGHT[f as usize][0] == -1 || mt::TILE_HEIGHT[f as usize][7] == -1);
     let bouncy = |f: i32| (0..36).contains(&f) && (mt::TILE_HEIGHT[f as usize][0] == -2 || mt::TILE_HEIGHT[f as usize][7] == -2);
-    draw_back_rope(w, x, y, info, info.color, pos, o);
+    draw_back_rope(w, x, y, info, info.color, o);
     let mut put = |paint: Option<super::paint::PaintPass>, at: [f32; 2], s: [i32; 4]| {
         if s[2] > 0 && s[3] > 0 {
             o.layers[o.layer].push(DrawCmd { paint, corners: None, size: None, tex: Tex::Tile(314), src: s, pos: at, color: info.color, flip_x: info.flip_x });
@@ -806,7 +808,7 @@ fn draw_basic_tile(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: 
     let at = |dx: f32, dy: f32| [pos[0] + dx, pos[1] + dy];
     let (fx, fy) = (info.frame_x + info.add_fr_x, info.frame_y + info.add_fr_y);
     if info.ty == 380 || tile_sets::PLATFORMS.has(info.ty as u32) {
-        draw_back_rope(w, x, y, info, info.light, pos, o);
+        draw_back_rope(w, x, y, info, info.light, o);
     }
     if slopes && t.slope() > 0 {
         if tile_sets::PLATFORMS.has(t.tile_type as u32) {
@@ -920,11 +922,92 @@ fn draw_basic_tile(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: 
         return;
     }
     if ty == 711 {
-        // The rainbow outline cycles with time; the still draw is the plain rectangle.
+        // The outline of all colours turns around the boulder; its top left tile draws the four quarters.
+        if rect[0] == 0 && rect[1] == 0 {
+            for n in 0..3 {
+                let turn = env.anim.global_time_wrapped_hourly % 2.0 / 2.0 + n as f32 * (1.0 / 3.0);
+                let [r, g, b, _] = super::liquid::hsl_to_rgb(turn % 1.0, 1.0, 0.5);
+                let angle = (turn * std::f32::consts::TAU) as f64;
+                for (j, k) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+                    let by = [pos[0] + (j * 16) as f32 + angle.cos() as f32 * 4.0, pos[1] + (k * 16) as f32 + angle.sin() as f32 * 4.0];
+                    let src = [info.frame_x + 38 + j * 18, info.frame_y + k * 18, info.width + 2 * j, info.height + 2 * k];
+                    o.draw_tex(Tex::Tile(711), info, by.map(f32::floor), src, color_mul([r, g, b, 0], 0.3));
+                }
+            }
+        }
         o.draw(info, pos, [info.frame_x, info.frame_y, info.width, info.height]);
         return;
     }
     o.draw(info, pos, rect);
+}
+
+/// `DrawXmasTree`: the tree, its star, garland, bulbs and lights from the bits of the first tile's frame. The bottom tiles (`frameY` 7) of the
+/// first column draw it once more, as in vanilla.
+fn draw_xmas_tree(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, mut top: i32, o: &mut Out<'_>) {
+    let (mut fx, mut fy) = (info.frame_x, info.frame_y);
+    if fy == 7 && y > 7 {
+        top -= 16 * 7;
+        let first = w.tile(x, y - 7);
+        (fx, fy) = (first.frame_x as i32, first.frame_y as i32);
+    }
+    if fx < 10 {
+        return;
+    }
+    let pos = [(x * 16) as f32 - (info.width as f32 - 16.0) / 2.0, (y * 16 + top + 2) as f32];
+    let light = env.light(x + 1, y - 3);
+    o.draw_tex(Tex::Image("Xmas_0"), info, pos, [0, 0, 64, 128], light);
+    let (star, garland, bulbs, lights) = (fy & 7, (fy >> 3) & 7, (fy >> 6) & 15, (fy >> 10) & 15);
+    for (name, n, row, color) in [
+        ("Xmas_3", star, 0, if star == 4 { light } else { [255; 4] }),
+        ("Xmas_1", garland, 0, light),
+        ("Xmas_2", bulbs, 0, light),
+        ("Xmas_4", lights, env.tile_frame(171), [255; 4]),
+    ] {
+        if n > 0 {
+            o.draw_tex(Tex::Image(name), info, pos, [66 * (n - 1), 130 * row, 64, 128], color);
+        }
+    }
+}
+
+/// `TileDrawing.LavaLightA`: four lights per seven tiles, each wandering about its place over a table of noise.
+fn lava_light(w: &World, env: &DrawEnv, x: i32, y: i32) -> f32 {
+    static NOISE: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
+    let noise = NOISE.get_or_init(|| {
+        let mut r = crate::rng::UnifiedRandom::new(0);
+        std::array::from_fn(|_| (r.next_double() * 2.0 - 1.0) as f32)
+    });
+    let linear = |v: f32| {
+        let n = v.floor() as i32;
+        let part = v - n as f32;
+        noise[(n & 255) as usize] * (1.0 - part) + noise[((n + 1) & 255) as usize] * part
+    };
+    let mix = |mut x: u32, [a, b, c]: [u32; 3], [m, n]: [u32; 2]| {
+        x ^= x >> a;
+        x = x.wrapping_mul(m);
+        x ^= x >> b;
+        x = x.wrapping_mul(n);
+        x ^ x >> c
+    };
+    let hash = |x: i32| mix(x as u32, [16, 15, 16], [2146121005, 2221713035]);
+    let hash2 = |x: i32| mix(x as u32, [15, 15, 15], [3513297581, 2943497623]);
+    let time = env.anim.time_for_visual_effects as f32;
+    let far = |x: i32, y: i32, seed: u32| {
+        let (gx, gy) = (x / 7, y / 7);
+        let drift = |n: u32| linear((((n ^ seed) & 0xFF_FFFF) as f32 + time) * 0.025) * 2.0;
+        let cx = (gx as f32 + 0.5) * 7.0 + drift(hash(gx) ^ hash2(gy));
+        let cy = (gy as f32 + 0.5) * 7.0 + drift(hash2(gx) ^ hash(gy));
+        ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)).sqrt()
+    };
+    let near = far(x, y, 2221713035).min(far(x + 3, y, 657044585)).min(far(x, y + 3, 741521833)).min(far(x + 3, y + 3, 56936621));
+    let t = 1.0 - (near / 3.5).clamp(0.0, 1.0);
+    let t = t * t * (3.0 - 2.0 * t);
+    // `WorldGen.SolidTile`: under open air it never goes dark.
+    let above = w.tile(x, y - 1);
+    let id = above.tile_type as u32;
+    let covered = above.active() && !above.in_active() && main::TILE_SOLID.has(id) && !main::TILE_SOLID_TOP.has(id) && !above.half_brick() && above.slope() == 0;
+    let least = if covered { 0.0 } else { 0.8 };
+    // `Utils.Remap(t, 0.7, 1, least, 1)`.
+    least + (1.0 - least) * ((t - 0.7) / (1.0 - 0.7)).clamp(0.0, 1.0)
 }
 
 /// The martian conduit plating's glow (350, TileDrawing.cs 1226): one cosine pulse in every third turn of
@@ -938,12 +1021,12 @@ fn plating_pulse(time: f64) -> u8 {
 
 /// The glow-mask pass of `DrawSingleTile` (`Main.tileGlowMask`), with vanilla's resting colours for the animated ones.
 #[allow(clippy::too_many_arguments)]
-fn draw_glow_mask(env: &DrawEnv, x: i32, y: i32, info: &Info, rect: [i32; 4], pos: [f32; 2], o: &mut Out<'_>) {
+fn draw_glow_mask(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: [i32; 4], pos: [f32; 2], o: &mut Out<'_>) {
     let mask = main::TILE_GLOW_MASK.get(info.ty as u32);
     if mask == -1 {
         return;
     }
-    let tex = Tex::Glow(mask as u16);
+    let mut tex = Tex::Glow(mask as u16);
     let mut color = [255u8; 4];
     let mut add_fr_y = info.add_fr_y;
     match info.ty {
@@ -954,10 +1037,21 @@ fn draw_glow_mask(env: &DrawEnv, x: i32, y: i32, info: &Info, rect: [i32; 4], po
         }
         627 | 628 | 692 => color = { let d = env.disco(); [d[0], d[1], d[2], 255] },
         391 => color = [250, 250, 250, 200],
-        429 | 445 => add_fr_y = 18,
+        429 | 445 => {
+            tex = Tex::Tile(info.ty);
+            add_fr_y = 18;
+        }
         129 => {
             if info.frame_x < 324 {
                 return;
+            }
+            tex = Tex::Tile(129);
+            let a = &env.anim;
+            let hue = 0.7 + ((std::f32::consts::TAU * a.global_time_wrapped_hourly * 0.16 + x as f32 * 0.3 + y as f32 * 0.7) as f64).sin() as f32 * 0.16;
+            let [r, g, b, _] = super::liquid::hsl_to_rgb(hue, 1.0, 0.5);
+            let glow = color_mul([r, g, b, 127], 0.3);
+            for by in [[2.0, 0.0], [0.0, 2.0], [-2.0, 0.0], [0.0, -2.0]] {
+                o.draw_tex(tex, info, [pos[0] + by[0], pos[1] + by[1]], [info.frame_x + info.add_fr_x, info.frame_y + info.add_fr_y + 72, info.width, info.height], glow);
             }
             color = [255, 255, 255, 100];
         }
@@ -971,7 +1065,11 @@ fn draw_glow_mask(env: &DrawEnv, x: i32, y: i32, info: &Info, rect: [i32; 4], po
         625 | 626 | 691 => color = super::tile_data::VIOLET_MOSS_GLOW,
         370 | 390 => color = super::tile_data::METEOR_GLOW,
         209 => color = crate::light::portal_color(&crate::light::SCENE_DEFAULTS, 0, i32::from(info.frame_x >= 288)),
-        // 717 (`LavaLightA`, a wandering light over a noise table) is not ported: white.
+        717 => {
+            let a = lava_light(w, env, x, y);
+            let ch = |v: f32| (v * 255.0) as i32 as u8;
+            color = [ch(a), ch(a), ch(a), ch(a / 2.0)];
+        }
         _ => {}
     }
     let (fx, fy) = (info.frame_x + info.add_fr_x, info.frame_y + add_fr_y);
@@ -1033,13 +1131,20 @@ mod tests {
     fn a_hanging_lantern_moves_its_flame_as_one() {
         let env = DrawEnv::default();
         // Style 1: seven flames for each of its two tiles, with the top tile's jitter.
-        let c = flames(42, 0, 36, &env, &[(0, 0), (0, 1)]);
+        let hung = |fy: i16| {
+            let mut w = world();
+            (0..2).for_each(|y| block(&mut w, 10, 12 + y, 42, 0, fy + 18 * y as i16));
+            let mut out = crate::draw::join_specials(vec![crate::draw::draw_special_rows(&w, &env, area(), area().y0..area().y1)]);
+            out.retain(|c| matches!(c.tex, Tex::Flame(_)));
+            out
+        };
+        let c = hung(36);
         assert_eq!(c.len(), 14);
         let (top, bottom): (Vec<_>, Vec<_>) = c.iter().partition(|c| c.src[1] < 54);
-        let steps = |v: &[&DrawCmd]| v.iter().map(|c| [c.pos[0] - v[0].pos[0], c.pos[1] - v[0].pos[1]]).collect::<Vec<_>>();
+        let steps = |v: &[&crate::draw::TreeDraw]| v.iter().map(|c| [c.pos[0] - v[0].pos[0], c.pos[1] - v[0].pos[1]]).collect::<Vec<_>>();
         assert_eq!(steps(&top), steps(&bottom));
         // Style 0 has no flame.
-        assert!(flames(42, 0, 0, &env, &[(0, 0), (0, 1)]).is_empty());
+        assert!(hung(0).is_empty());
     }
 
     fn world() -> World {

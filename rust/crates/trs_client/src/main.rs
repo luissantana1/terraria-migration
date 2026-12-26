@@ -914,7 +914,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (Some(v), Some(snap)) = (world.as_mut(), s.snapshot()) {
                         v.set_wind(snap.world.wind_speed);
                         for _ in s.events() {
-                            v.advance_tree_wind();
+                            // `WindGrid.ScanPlayers`.
+                            let alive = |i: i32| snap.players.iter().any(|p| p.index == i && p.dead == 0);
+                            let walkers = snap.entities.iter().copied().filter(|e| e.kind == terraria_rs::sim::snapshot::SNAP_PLAYER && alive(e.index));
+                            v.advance_wind(walkers.map(|e| ([e.x, e.y], [e.width, e.height], [e.velocity_x, e.velocity_y])));
                             tile_anim.tick(snap.world.wind_speed);
                         }
                         tile_anim.show(&mut v.env);
@@ -1755,6 +1758,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 v.env.anim.day_time = w.day_time != 0;
                 v.env.anim.time = w.time;
                 v.env.anim.raining = w.raining != 0;
+            }
+            (v.env.anim.moon_phase, v.env.anim.blood_moon, v.env.anim.cloud_alpha) = (v.sky.moon_phase, v.sky.blood_moon, v.sky.cloud_alpha);
+            if let Some(l) = sim.as_ref().and_then(|s| s.looks()) {
+                (v.env.anim.sight, v.env.anim.dials_ready) = (l.sight, l.dials_ready);
             }
             // `Main.mouseTextColor` (the client's own pulse, stepped per sim tick by `HudState::tick`).
             v.env.anim.mouse_text_color = hud.mouse_text.color;

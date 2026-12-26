@@ -26,6 +26,8 @@ mod paint_settings;
 pub mod tile_data;
 mod tiles;
 pub use tiles::is_visible as tiles_visible;
+pub mod sight;
+pub mod specials;
 pub mod trees;
 mod walls;
 
@@ -34,7 +36,9 @@ pub use wires::{draw_wires, WireIn};
 pub use liquid::{draw_liquid, draw_liquid_behind_tile, draw_behind_rows, draw_liquid_itself, draw_liquid_prepared, prepare_liquid, LiquidPrep};
 pub use paint::PaintPass;
 pub use tiles::{draw_tile_rows, draw_tiles, join_tiles, tile_rows, TileRows};
-pub use trees::{draw_tree_rows, draw_trees, TreeDraw};
+pub use sight::Sight;
+pub use specials::{draw_special_rows, join_specials, SpecialRows, WindGrid};
+pub use trees::{draw_trees, TreeDraw};
 pub use walls::{draw_wall_rows, draw_walls, join_walls};
 
 /// A texture the draw commands use, by content key.

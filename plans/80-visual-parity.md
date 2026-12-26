@@ -1,4 +1,4 @@
-# 80 - Visual parity (planned 2026-12-26; V-1, V-2 and V-3 built and checked the same day; V-4 waits for the user's go)
+# 80 - Visual parity (planned 2026-12-26; V-1 to V-4 built and checked the same day; V-5 waits for the user's go)
 
 **Goal:** the port shows what the original shows, for the same world, moment and actions, except where the user decided otherwise (`VALIDATION_RULES.md`).
 
@@ -37,9 +37,19 @@ Wall of Flesh), `parity3` (rain and snow falls, cages, furnace, campfire), and t
 
 **The looks message (kind 0x98, `trs_game/src/looks.rs`):** the Wall of Flesh's index and top and bottom; the invasion's type; slime rain, lantern night, sandstorm and its strength;
 per item: shimmered, on a conveyor, shimmer time, age; per projectile with a layer or a key: both; the NPCs behind tiles; per player: tongued, Inferno, the two sides of Paladin's Shield, seated
-or asleep, the two places of the return gate. Nothing in play reads it.
+or asleep, the two places of the return gate. **New with V-4, two bytes at its end:** (1) the local player's Dangersense, Spelunker and Biome Sight, ice skates and
+lava walking (what counts as a danger), and the two world seeds that change it; (2) sundial and moondial ready. Nothing in play reads it.
 
-**Built from the code, not seen in a picture pair:** water, lava and honey falls (the world is dry; the falls of the clouds were seen), the Moon Lord's death, the tongue, the other three pillars and the event skies (Martians,
+**V-4: built and checked 2026-12-26.** Pair: `parity4` (plants, vines, banners, chandeliers and lanterns still and with the player walking through; altar, pylon, relic, dials, void vault,
+Christmas tree, a rope behind a platform; night with the three potions). New files: `trs_world/src/draw/{sight,specials}.rs`. The tiles that move and the trees are now drawn right after the
+tiles one can walk through, before the solid ones, as in the original (trees came after the solid ones before). World draw in the arena: mean 1.6 to 2.0 ms a frame (2.0 before).
+Nothing to port for the graveyard flames: in this version the original never draws them (`Main.tileFlame[85]` is not set).
+
+**Fixed on the way, a fault in play (not only looks):** the game did not notice what is around the player while he walks: biomes, campfires, sunflowers, banners, candles, water and music
+boxes counted only after a teleport. In the original the light engine asks for this scan while drawing (`LightingEngine.ProcessArea`, every fourth frame), and our game never draws. `trs_game/src/host.rs`
+now makes the scan every fourth tick. Checked: the Happy! and banner buffs of the arena come and go as in the original. Not checked: enemies and music by biome, in long play.
+
+**Built from the code, not seen in a picture pair:** the sway by wind (the arena has none; unit tests only), the lights on the Christmas tree, tile 717's light, the lacewing jar, the lens tiles; water, lava and honey falls (the world is dry; the falls of the clouds were seen), the Moon Lord's death, the tongue, the other three pillars and the event skies (Martians,
 party, lanterns, slime rain, blizzard, sandstorm, aurora), the Stardust Dragon, Paladin's Shield, the return gate, most of the 29 projectile types. V-11 shows them.
 
 ## Rules for each step
@@ -65,4 +75,7 @@ party, lanterns, slime rain, blizzard, sandstorm, aurora), the Stardust Dragon, 
 - The Solar Pillar's health bar does not show (`parity2`; the original shows it): the bar is ported, what it is fed is to be checked.
 - The wire tools' projectiles always show red until the wire menu is connected (V-9).
 - The skies' colour reaches the tiles one tick late.
-- Frame time before and after (rule 4) was not compared.
+- Frame time before and after (rule 4) was not compared for V-1 to V-3.
+- The outline of the tile the smart cursor points at is not drawn (V-9); the item and coloured glass of the display jar (698) come with V-5.
+- `parity4`, night: around the pylon and the relic the original's light is a little whiter (ours stays yellowish from the pylon), in three runs of three. The light values of the pylon and of the
+  glitter are the same in the code; the cause is not found.
