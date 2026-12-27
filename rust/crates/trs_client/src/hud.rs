@@ -4,7 +4,7 @@
 //! pulse, the button edges), which the user approved as UI-only client values (decision 22 of plan 70).
 
 use trs_lang::manager::LanguageManager;
-use trs_ui::inworld::{entity_health_bars, BarWorld, HealthBarReads, NpcBar, Screen};
+use trs_ui::inworld::{entity_health_bars, BarWorld, HealthBarReads, NpcBar};
 use trs_world::light::Engine;
 use trs_world::light::engine::GLOBAL_BRIGHTNESS;
 use terraria_rs::content_sets::npc::IS_TOWN_SLIME;
@@ -100,6 +100,9 @@ pub struct HudState {
     pub bars_drawn: u64,
     /// The buff slot under the mouse this frame (`DrawBuffIcon`'s `num`), set by the resource bars layer (plan 72 round 4 item 4).
     pub buff_hover: Option<usize>,
+    /// `SmartCursorIsUsed` and `Player.hasRainbowCursor`, for the pointer's picture.
+    pub smart_cursor: bool,
+    pub rainbow_cursor: bool,
 }
 
 impl Default for HudState {
@@ -110,7 +113,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0, buff_hover: None }
+        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0, buff_hover: None, smart_cursor: false, rainbow_cursor: false }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -187,7 +190,7 @@ pub fn draw_resource_bars(
 /// `DrawCursor`'s inputs for the frame (Main.cs 49096-49240). The hover code's `cursorOverride` is -1 (no hover code is ported yet,
 /// plan 70 8e1); the smart cursor bit is the client's setting (off, owed to 10a.12 and the input layer); the rainbow cursor is
 /// not in the snapshot (a known gap, 8e1a); the menu, the sun and moon grab and the camera tracking are client states off here.
-pub fn cursor_env(screen: &HudScreen, p: Option<&terraria_rs::sim::snapshot::PlayerSnap>, snap: &Snapshot) -> CursorEnv {
+pub fn cursor_env(state: &HudState, screen: &HudScreen, p: Option<&terraria_rs::sim::snapshot::PlayerSnap>, snap: &Snapshot) -> CursorEnv {
     let (dead, ghost, spectating) = match p {
         Some(p) => (p.dead != 0, p.ghost != 0, p.spectating),
         None => (false, false, -1),
@@ -195,11 +198,11 @@ pub fn cursor_env(screen: &HudScreen, p: Option<&terraria_rs::sim::snapshot::Pla
     CursorEnv {
         mouse: screen.mouse,
         cursor_override: -1,
-        smart: false,
+        smart: state.smart_cursor,
         housing: None,
         border: DEFAULT_MOUSE_BORDER,
         time_hourly: snap.world.global_time_wrapped_hourly,
-        rainbow: false,
+        rainbow: state.rainbow_cursor,
         game_menu: false,
         grabbing_sun_moon: false,
         camera_tracking: false,
@@ -215,7 +218,7 @@ pub fn cursor_env(screen: &HudScreen, p: Option<&terraria_rs::sim::snapshot::Pla
 /// vanilla's layer does). Returns whether the layer had a local player to draw for.
 pub fn draw_cursor_layer(state: &HudState, batch: &mut UiBatch, assets: &Assets, screen: &HudScreen, snap: &Snapshot) -> Result<Option<CursorOut>, UiError> {
     let Some((p, _row)) = local_player(&snap.players, &snap.entities) else { return Ok(None) };
-    let env = cursor_env(screen, Some(&p), snap);
+    let env = cursor_env(state, screen, Some(&p), snap);
     batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(screen.ui_scale)))?;
     let out = cursor_layer(batch, assets, &env, &state.cursor)?;
     batch.end()?;
@@ -224,7 +227,7 @@ pub fn draw_cursor_layer(state: &HudState, batch: &mut UiBatch, assets: &Assets,
 
 /// The title menu's pointer (`DrawMenu`: `DrawCursor(DrawThickCursor())`), at the menu's UI scale 1.
 pub fn draw_menu_cursor(state: &HudState, batch: &mut UiBatch, assets: &Assets, screen: &HudScreen, grabbing_sun_moon: bool) -> Result<CursorOut, UiError> {
-    let env = CursorEnv { game_menu: true, grabbing_sun_moon, ..cursor_env(screen, None, &Snapshot::default()) };
+    let env = CursorEnv { game_menu: true, grabbing_sun_moon, ..cursor_env(&HudState::new(), screen, None, &Snapshot::default()) };
     batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
     let out = cursor_layer(batch, assets, &env, &state.cursor)?;
     batch.end()?;
@@ -243,31 +246,43 @@ pub fn draw_hotbar_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Ass
     Ok(out)
 }
 
+/// Where the info lines go: beside the map, or below the open inventory.
+pub struct InfoPlace {
+    pub inventory: bool,
+    pub map_style: i32,
+    /// `Main.mH`.
+    pub mh: i32,
+    pub equip_page: i32,
+    /// `GetAmountOfExtraAccessorySlotsToShow`.
+    pub extra_slots: i32,
+}
+
 /// Layer 28 "Info Accessories Bar" (`DrawInterface_28_InfoAccs` = `Main.DrawInfoAccs`): the info lines of the player's accessories.
 /// `tiles` is the world's size (`Main.maxTilesX`, `maxTilesY`). The hover, the toggle click and the link points are returned in the
-/// `InfoOut` and not applied (tooltips 8e1, the toggle click 10a.6, the link points 9, the input feedback 10a.11). The map state is
-/// off (`mH` 0, the minimap layer is not wired); the inventory is closed (`playerInventory` false).
-pub fn draw_info_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, texts: &InfoTexts, snap: &Snapshot, screen: &HudScreen, tiles: [i32; 2], npc_name: &dyn Fn(i32) -> String, banners: Option<&crate::host_link::HostBanners>) -> Result<Option<InfoOut>, UiError> {
+/// `InfoOut` and not applied (tooltips 8e1, the toggle click 10a.6, the link points 9, the input feedback 10a.11). `place` says where the
+/// lines go.
+pub fn draw_info_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, texts: &InfoTexts, snap: &Snapshot, screen: &HudScreen, tiles: [i32; 2], npc_name: &dyn Fn(i32) -> String, banners: Option<&crate::host_link::HostBanners>, place: &InfoPlace) -> Result<Option<InfoOut>, UiError> {
     let Some((p, row)) = local_player(&snap.players, &snap.entities) else { return Ok(None) };
     let ip = info_player(&p, &row);
     let w = info_world(&snap.world, tiles[0], tiles[1]);
     let ui = InfoUi {
         screen_width: screen.width,
         screen_height: screen.height,
-        player_inventory: false,
+        player_inventory: place.inventory,
         npc_chat_open: !snap.ui.chat().npc_chat_text().bytes.is_empty(),
         mouse_text_color: state.mouse_text.color,
-        map_style: 0,
-        map_enabled: false,
+        map_style: place.map_style,
+        map_enabled: true,
         mouse: [screen.mouse[0] as i32, screen.mouse[1] as i32],
         ignore_mouse_interface: false,
         mouse_left: screen.mouse_left,
         mouse_left_release: screen.mouse_left_release,
         russian: false,
-        horizontal_icons: false,
-        mh: 0,
-        equip_page: 0,
-        npcs_icons_per_column: 0,
+        // `ShouldDrawInfoIconsHorizontally`; `_cannotDrawAccessoriesHorizontally` is set with the equipment (Main.cs 42035).
+        horizontal_icons: !(screen.height < 950 && place.extra_slots >= 2) && !(place.map_style == 1 && screen.height < 820) && !(place.map_style != 1 && screen.width < 855),
+        mh: place.mh,
+        equip_page: place.equip_page,
+        npcs_icons_per_column: 100,
         npcs_icons_total: 0,
         mouse_text_taken: false,
     };
@@ -545,7 +560,7 @@ pub fn draw_health_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets:
     let Some((p, row)) = local_player(&snap.players, &snap.entities) else { return Ok(()) };
     let (expert, _master) = crate::info_inputs::difficulty_flags(&snap.world);
     let mut npcs: Vec<NpcBar> = snap.entities.iter().filter(|e| e.kind == SNAP_NPC).map(npc_bar_of).collect();
-    let s = Screen { width: screen.width, height: screen.height, position: screen.camera, mouse: [screen.mouse[0] as i32, screen.mouse[1] as i32], grav_dir };
+    let (s, matrix) = crate::world_marks::world_screen(screen, grav_dir);
     let pv = trs_ui::inworld::PlayerView {
         position: [row.x, row.y],
         width: row.width,
@@ -561,7 +576,7 @@ pub fn draw_health_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets:
     };
     let world = BarWorld { settings: 1, expert_mode: expert, time_hourly: snap.world.global_time_wrapped_hourly as f32 };
     let reads = ClientBarReads { light };
-    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
+    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(matrix))?;
     let dhb = entity_health_bars(batch, assets, &s, &pv, &mut npcs, &reads, world, state.destroyer_hb);
     batch.end()?;
     state.destroyer_hb = dhb?;
@@ -619,13 +634,13 @@ mod tests {
         let mut p = terraria_rs::sim::snapshot::PlayerSnap::default();
         p.dead = 1;
         p.spectating = 2;
-        let e = cursor_env(&screen, Some(&p), &snap);
+        let e = cursor_env(&HudState::new(), &screen, Some(&p), &snap);
         assert_eq!(e.mouse, [40, 50]);
         assert_eq!(e.cursor_override, -1);
         assert_eq!(e.border, DEFAULT_MOUSE_BORDER);
         assert!(e.dead && !e.ghost && e.spectating == 2);
         assert_eq!(e.time_hourly, 12.5);
-        let none = cursor_env(&screen, None, &snap);
+        let none = cursor_env(&HudState::new(), &screen, None, &snap);
         assert!(!none.dead && none.spectating == -1);
     }
 

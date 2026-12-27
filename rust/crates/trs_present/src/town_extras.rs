@@ -1,5 +1,5 @@
 //! What a townsperson wears and holds beyond the body: `Main.DrawNPCExtras` (Main.cs 27405-27967), the party hat and the item that is shown
-//! (`ai[0] == 23`). Not here: the weapons and tools of an attack (Main.cs 27687-27895).
+//! (`ai[0] == 23`), the weapons and tools of an attack ([`held`], Main.cs 27687-27895).
 
 use trs_render::{Sprite, TextureId};
 
@@ -172,6 +172,147 @@ pub fn shown_item(n: &NpcDraw, frame_counter: f64, item: (TextureId, (i32, i32))
     ];
     let origin = [if n.sprite_direction != 1 { frame[2] } else { 0f32 }, frame[3]];
     out.push(sprite(item.0, frame, at, get_alpha(n, n.light), 0f32, origin, n.scale, n.sprite_direction != 1));
+}
+
+/// `NPC.UsesPartyHat` of a townsperson while a party is up.
+pub fn wears_hat(npc_type: i32, variant: i32) -> bool {
+    !matches!(npc_type, 441 | 37 | 633) && !(npc_type == 20 && variant == 1)
+}
+
+/// `NPC.GetSwingStats` of an item of `size` pixels both ways: where its handle is, and its angle. `at`: how far the swing is, of `of`.
+fn swing(n: &NpcDraw, of: i32, at: i32, size: i32) -> ([f32; 2], f32) {
+    let (dir, middle) = (n.sprite_direction as f32, n.position[0] + n.width as f32 / 2f32);
+    let far = |k: f32| (size as f32 * 0.5f32 - k) * dir;
+    // The three sizes used are at most 32 pixels.
+    let p = if f64::from(at) < f64::from(of) * 0.333 {
+        [middle + far(10f32), n.position[1] + 24f32]
+    } else if f64::from(at) < f64::from(of) * 0.666 {
+        [middle + far(10f32), n.position[1] + 10f32]
+    } else {
+        [middle - far(6f32), n.position[1] + 10f32]
+    };
+    (p, (at as f32 / of as f32 - 0.5f32) * -dir * 3.5f32 - dir * 0.3f32)
+}
+
+/// Who swings a weapon at `ai[0] == 15`: the item, its size, how far out it is held, the time of an attack, and whether it is behind the body.
+fn swinger(t: i32) -> Option<(i32, i32, f32, i32, bool)> {
+    Some(match t {
+        207 => (3349, 32, 0.15f32, 15, false),
+        353 => (3352, 32, 0.15f32, 12, true),
+        441 => (3351, 28, 0.1f32, 15, true),
+        _ => return None,
+    })
+}
+
+/// Who shoots at `ai[0] == 12`: the item, how far back it is held, its scale, and what it is moved by.
+fn shooter(t: i32, hard_mode: bool, aim: f32, direction: i32) -> Option<(i32, i32, f32, [f32; 2])> {
+    Some(match (t, hard_mode) {
+        (19, true) => (98, 4, 1f32, [(-10 * direction) as f32, 4f32]),
+        (19, false) => (95, 4, 1f32, [0f32; 2]),
+        (22, _) => (39, 18, 1f32, [0f32, if aim > -0.1f32 { 4f32 } else { 0f32 }]),
+        (178, _) => (434, 4, 1f32, [0f32; 2]),
+        (227, _) => (3350, 16, 0.85f32, [0f32; 2]),
+        (368, true) => (2223, 18, 1f32, [0f32, if aim > -0.1f32 { 4f32 } else { 0f32 }]),
+        (368, false) => (2269, if aim < -0.1f32 { 28 } else { 4 }, 0.75f32, [0f32, if aim < -0.1f32 { -8f32 } else { 0f32 }]),
+        _ => return None,
+    })
+}
+
+/// `NPC.GetMagicAuraColor` of who casts at `ai[0] == 14`.
+fn aura(t: i32, variant: i32) -> Option<Rgba> {
+    Some(match (t, variant == 1) {
+        (54, _) => [100, 4, 227, 127],
+        (108, _) => [255, 80, 60, 127],
+        (160, false) => [40, 80, 255, 127],
+        (160, true) => [255, 80, 40, 127],
+        (20, false) => [40, 255, 80, 127],
+        (20, true) => [90, 20, 210, 127],
+        (663, false) => {
+            let c = crate::npc_draw::hsl_to_rgb(0.92f32, 1f32, 0.78f32);
+            [c[0], c[1], c[2], 127]
+        }
+        (663, true) => [255, 0, 77, 127],
+        _ => return None,
+    })
+}
+
+/// The sheets [`held`] needs now.
+pub fn held_sheets(t: i32, ai: [f32; 4], variant: i32, hard_mode: bool) -> Vec<String> {
+    let mut all = Vec::new();
+    if ai[0] == 12f32 {
+        all.extend(shooter(t, hard_mode, ai[2], 1).map(|s| format!("Images/Item_{}", s.0)));
+        all.extend(match t {
+            22 => Some(if variant == 1 { "Images/Extra_264" } else { "Images/Extra_52" }.to_string()),
+            368 => Some(if variant == 1 { "Images/Extra_265" } else { "Images/Extra_53" }.to_string()),
+            _ => None,
+        });
+    }
+    if matches!(ai[0], 14f32 | 24f32) && aura(t, variant).is_some() {
+        all.push("Images/Extra_51".into());
+    }
+    if ai[0] == 15f32 {
+        all.extend(swinger(t).map(|s| format!("Images/Item_{}", s.0)));
+    }
+    if t == 550 && ai[0] == 18f32 {
+        all.push("Images/Item_353".into());
+    }
+    all
+}
+
+/// The weapon, the magic circle or the mug of somebody who attacks or serves; `before` the body or after it. `tex_size`: the body's sheet.
+#[allow(clippy::too_many_arguments)]
+pub fn held(n: &NpcDraw, tex_size: (i32, i32), direction: i32, variant: i32, hard_mode: bool, frame_counter: f64, before: bool, sheet: &dyn Fn(&str) -> Option<(TextureId, (i32, i32))>, out: &mut Vec<Sprite>) {
+    let (left, t) = (n.sprite_direction != 1, n.npc_type);
+    let on_screen = |p: [f32; 2]| [((p[0] - n.screen[0]) as i32) as f32, ((p[1] - n.screen[1]) as i32) as f32];
+    let bottom = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32];
+    if let (12f32, false, Some((item, back, scale, by))) = (n.ai0, before, shooter(t, hard_mode, n.ai2, direction)) {
+        let hand = [bottom[0] + if left { -14f32 } else { 14f32 } + by[0], bottom[1] - 26f32 + by[1]];
+        if let Some((tex, size)) = sheet(&format!("Images/Item_{item}")) {
+            let (w, h) = (size.0 as f32, size.1 as f32);
+            let x = crate::player_held_table::draw_player_item_pos(1f32, item, [w / 2f32, h / 2f32])[0] as i32 - back;
+            let origin = [if n.sprite_direction == -1 { w + x as f32 } else { -x as f32 }, (size.1 / 2) as f32];
+            let angle = n.ai2 * (std::f32::consts::PI / 2f32) * n.sprite_direction as f32;
+            out.push(sprite(tex, [0f32, 0f32, w, h], on_screen(hand), n.light, angle, origin, n.scale * scale, left));
+        }
+        // The arm over the weapon.
+        let row = n.frame[1] / n.frame[3].max(1);
+        let arm = match (t, variant == 1) {
+            (22, false) => "Images/Extra_52",
+            (22, true) => "Images/Extra_264",
+            (368, false) => "Images/Extra_53",
+            (368, true) => "Images/Extra_265",
+            _ => "",
+        };
+        if let Some((tex, size)) = sheet(arm).filter(|_| row >= 21) {
+            let h = size.1 / 5;
+            let half = crate::npc_draw::half_size(t, tex_size, n.frame, n.wet);
+            let at = crate::npc_draw::bottom_place(n, tex_size, half);
+            out.push(sprite(tex, [0f32, (h * (row - 21)) as f32, size.0 as f32, h as f32], at, get_alpha(n, n.light), n.rotation, half, n.scale, !left));
+        }
+    }
+    if let (true, false, Some(color)) = (n.ai0 == 14f32 || n.ai0 == 24f32 && frame_counter < 240.0, before, aura(t, variant)) {
+        if let Some((tex, size)) = sheet("Images/Extra_51") {
+            let h = size.1 / 4;
+            let src = [0f32, (h * (frame_counter as i32 % 48 / 12)) as f32, size.0 as f32, h as f32];
+            out.push(sprite(tex, src, on_screen([bottom[0], bottom[1] + n.gfx_offset_y + 4f32]), color, 0f32, [size.0 as f32 * 0.5f32, h as f32], n.scale, left));
+        }
+    }
+    let swung = match swinger(t) {
+        Some((item, size, out, time, behind)) if n.ai0 == 15f32 && behind == before => {
+            let down = if n.ai1 > time as f32 * 0.66f32 { 12f32 } else { 0f32 };
+            Some((item, swing(n, time * 2, n.ai1 as i32, size), out, down))
+        }
+        // The tavernkeep's mug.
+        _ if t == 550 && n.ai0 == 18f32 && !before => Some((353, swing(n, 40, 12, 32), 0.15f32, 0f32)),
+        _ => None,
+    };
+    let Some((item, (p, angle), far, down)) = swung else { return };
+    let Some((tex, size)) = sheet(&format!("Images/Item_{item}")) else { return };
+    let h = if item == 353 { size.1 / 3 } else { size.1 };
+    let src = [0f32, if item == 353 { h as f32 } else { 0f32 }, size.0 as f32, h as f32];
+    let middle = [bottom[0], n.position[1] + n.height as f32 / 2f32];
+    let at = [p[0] + (p[0] - middle[0]) * far, p[1] + (p[1] - middle[1]) * far + down];
+    out.push(sprite(tex, src, on_screen(at), get_alpha(n, n.light), angle, [if left { src[2] } else { 0f32 }, src[3]], n.scale, left));
 }
 
 /// `TownNPCProfiles`: the sheet of a townsperson with these looks; `None` for who has none of his own there.

@@ -6,25 +6,19 @@
 //! (`EmoteMenuOut::PickEmote`, which the caller turns into command kind 20 through `senders::emote_pick_from_out`), and both
 //! the pick and the back button close the menu with sound 11 (`IngameFancyUI.Close()`, not quiet).
 //!
-//! What it does NOT do (named; see plan 72 "10a.9c status"): the group titles and the hover text are drawn with the title
-//! font and size of this module's choice (vanilla's exact text layout is owed); the panel and the back button's borders are
-//! approximated with one-pixel rectangles (the art of `UIPanel` is owed); the hover text is returned as `mouse_text` and not
-//! drawn (the mouse text layer is not in the fancy path); the gamepad link points are not set (step 9); the close does not run
-//! `LocalPlayer.releaseInventory = false`; the `Main.menuMode = 0` of the back button is not applied (the client has no menu mode
-//! in game); the two downed flags `downedSlimeKing` and `downedFishron` are not in the snapshot, so they read false.
-//!
 //! The menu's fancy state is shared with the bestiary (layer 12 draws one state at a time); the caller checks both.
 
 use trs_render::ui::{UiBatch, UiError};
 use trs_ui::draw::{draw_tree, Assets, DrawInput};
-use trs_ui::emote_menu::{self, EmoteMenuNodes, EmoteMenuOut, EmoteMenuState, EmoteUnlocks, BACK_TEXT_SCALE};
+use trs_ui::emote_menu::{self, EmoteMenuNodes, EmoteMenuOut, EmoteMenuState, EmoteUnlocks};
 use trs_ui::ingame::{IngameFancyUI, IngameHost};
 use trs_ui::list;
-use trs_ui::style::Rect;
-use trs_ui::textdraw::{self, FontId, TextFonts, TextInput};
+use trs_ui::style::{Rect, StyleDimension as SD};
+use trs_ui::text;
+use trs_ui::textdraw::TextInput;
 use trs_ui::tree::{ElementTree, NodeId};
 use trs_ui::user_interface::FrameInput;
-use trs_ui::widgets;
+use trs_ui::widgets::{self, Widget};
 
 use terraria_rs::sim::snapshot::{SNAP_EVENT_DD2_DOWNED_ANY, SNAP_EVENT_HARD_MODE};
 
@@ -41,8 +35,8 @@ pub const EMOTE_SHEET: &str = "Images/Extra_48";
 
 /// The world flags of the emote lists, from the snapshot's event flags (`WorldSnap::event_flags`). The bit numbers are the
 /// snapshot's (`terraria_rs::sim::snapshot`, the `NPC.downedX` list from bit 11, and `SNAP_EVENT_HARD_MODE` 3,
-/// `SNAP_EVENT_DD2_DOWNED_ANY` 10). `downedSlimeKing` and `downedFishron` have no bit (named gap): false.
-pub fn unlocks_from_flags(flags: u64) -> EmoteUnlocks {
+/// `SNAP_EVENT_DD2_DOWNED_ANY` 10). `downedSlimeKing` and `downedFishron` come with the player's own block.
+pub fn unlocks_from_flags(flags: u64, own: &crate::looks::Own) -> EmoteUnlocks {
     let bit = |n: u32| flags & (1u64 << n) != 0;
     EmoteUnlocks {
         downed_boss1: bit(11),
@@ -70,8 +64,8 @@ pub fn unlocks_from_flags(flags: u64) -> EmoteUnlocks {
         downed_deerclops: bit(34),
         hard_mode: bit(SNAP_EVENT_HARD_MODE.trailing_zeros()),
         dd2_invasion_any_difficulty: flags & SNAP_EVENT_DD2_DOWNED_ANY != 0,
-        downed_slime_king: false,
-        downed_fishron: false,
+        downed_slime_king: own.downed_slime_king,
+        downed_fishron: own.downed_fishron,
     }
 }
 
@@ -82,6 +76,8 @@ struct OpenMenu {
     nodes: EmoteMenuNodes,
     state: EmoteMenuState,
     sheet: [i32; 2],
+    /// The pictures of each emote: the bubble, the emote, the border.
+    pictures: Vec<[NodeId; 3]>,
 }
 
 /// The client's emote menu: the menu (while open), the shared fancy state and the host values it reads, the queued sounds.
@@ -99,14 +95,6 @@ fn contains(r: Rect, p: [f32; 2]) -> bool {
     p[0] >= r.x as f32 && p[0] < (r.x + r.width) as f32 && p[1] >= r.y as f32 && p[1] < (r.y + r.height) as f32
 }
 
-fn white() -> [u8; 4] {
-    [255, 255, 255, 255]
-}
-
-fn utf16(s: &str) -> Vec<u16> {
-    s.encode_utf16().collect()
-}
-
 impl EmoteClient {
     /// Whether the emote menu is the open fancy UI state.
     pub fn is_open(&self) -> bool {
@@ -120,7 +108,7 @@ impl EmoteClient {
 
     /// The emote button's click (`DrawEmoteBubblesButton`): `SetTalkNPC(-1)`, the chat text cleared, sound 12, then the open
     /// with the menu built from `unlocks`. `sheet` is the emote sheet's size (`Images/Extra_48`).
-    pub fn open_from_button(&mut self, screen: [f32; 2], ui_scale: f32, assets: &Assets, unlocks: &EmoteUnlocks, sheet: [i32; 2]) {
+    pub fn open_from_button(&mut self, screen: [f32; 2], ui_scale: f32, assets: &Assets, unlocks: &EmoteUnlocks, sheet: [i32; 2], lookup: &dyn Fn(&str) -> String) {
         self.host.end_npc_talk();
         self.host.sounds.push(SOUND_BUTTON);
         self.drain_sounds();
@@ -130,11 +118,12 @@ impl EmoteClient {
         // `build` runs `OnActivate` (the top offset for the in-game menu, 120); `Recalculate` then appends the scrollbar when
         // the list overflows (`sync_scrollbar`), and the second recalculate lays it out.
         let (mut nodes, state) = emote_menu::build(&mut tree, assets, root, &groups, sheet, false);
+        let pictures = furnish(&mut tree, assets, &nodes, &state, sheet, lookup);
         tree.recalculate(root);
         emote_menu::sync_scrollbar(&mut tree, &mut nodes);
         tree.recalculate(root);
         self.fancy.open_ui_state(&mut self.host, true);
-        self.menu = Some(OpenMenu { tree, root, nodes, state, sheet });
+        self.menu = Some(OpenMenu { tree, root, nodes, state, sheet, pictures });
         self.drain_sounds();
     }
 
@@ -242,13 +231,21 @@ impl EmoteClient {
         outs.into_iter().filter(|o| !matches!(o, EmoteMenuOut::Sound(_))).collect()
     }
 
-    /// The emote menu's draw (`UIEmotesMenu.Draw` and the buttons' `DrawSelf`), into the fancy layer's batch. The tree draws
-    /// the scrollbar; the panel, the group titles, the emote sprites, the hover borders and the back button are drawn here.
-    pub fn draw(&mut self, mouse: [f32; 2], left: bool, pulse: u8, fonts: &TextFonts, assets: &Assets, lookup: &dyn Fn(&str) -> String, batch: &mut UiBatch) -> Result<(), UiError> {
+    /// The emote menu's draw (`UIEmotesMenu.Draw`): the elements with this frame's pictures and colours.
+    pub fn draw(&mut self, mouse: [f32; 2], left: bool, pulse: u8, batch: &mut UiBatch) -> Result<(), UiError> {
         let Some(m) = self.menu.as_mut() else { return Ok(()) };
         let d = emote_menu::draw(&m.tree, &m.nodes, &m.state, m.sheet);
-        let px = assets.get("Images/UI/OnePixel");
-        fill(batch, px, d.panel, d.panel_bg)?;
+        for ([_, emote, border], e) in m.pictures.iter().zip(&d.emotes) {
+            if let Widget::ImageFramed(i) = &mut m.tree.get_mut(*emote).widget {
+                i.frame = rect4(e.frame);
+            }
+            if let Widget::Image(i) = &mut m.tree.get_mut(*border).widget {
+                i.color = e.border_color;
+            }
+        }
+        if let Widget::TextPanel(t) = &mut m.tree.get_mut(m.nodes.back).widget {
+            (t.panel.background_color, t.panel.border_color) = (d.back.bg, d.back.border);
+        }
         let input = DrawInput {
             mouse,
             left,
@@ -257,64 +254,63 @@ impl EmoteClient {
             using_gamepad: false,
             text: TextInput { pulse, mouse, glyph_time: 0.0 },
         };
-        draw_tree(&mut m.tree, m.root, input, batch)?;
-        let list_rect = m.tree.dimensions(m.nodes.list).to_rectangle();
-
-        for g in &d.groups {
-            if !contains(list_rect, [g.container.x as f32, g.container.y as f32]) {
-                continue;
-            }
-            let text = utf16(&lookup(g.title_key));
-            let size = textdraw::measure(fonts, FontId::MouseText, &text);
-            let c = g.container;
-            let pos = [c.x as f32 + c.width as f32 / 2.0, c.y as f32 + c.height as f32 / 2.0];
-            textdraw::draw_string(batch, fonts, FontId::MouseText, &text, pos, white(), [size[0] / 2.0, size[1] / 2.0], [1.0, 1.0])?;
-        }
-
-        let sheet = assets.get(EMOTE_SHEET);
-        for e in &d.emotes {
-            if !contains(list_rect, e.pos) {
-                continue;
-            }
-            if sheet.size != [0, 0] {
-                batch.draw_at(sheet.id, sheet.size, Some(rect4(e.background)), e.pos, white(), 0.0, e.origin, [1.0, 1.0], 0, 0.0)?;
-                batch.draw_at(sheet.id, sheet.size, Some(rect4(e.frame)), e.pos, white(), 0.0, e.origin, [1.0, 1.0], 0, 0.0)?;
-            }
-            // `EmoteButton.DrawSelf`'s border, approximated as a 2-pixel outline of the frame at `pos - 2` (art owed).
-            let x = (e.pos[0] - e.origin[0] - 2.0) as i32;
-            let y = (e.pos[1] - e.origin[1] - 2.0) as i32;
-            let (w, h) = (e.frame.width, e.frame.height);
-            outline(batch, px, [x, y, w, h], e.border_color)?;
-        }
-
-        fill(batch, px, d.back.rect, d.back.bg)?;
-        outline(batch, px, [d.back.rect.x, d.back.rect.y, d.back.rect.width, d.back.rect.height], d.back.border)?;
-        let label = utf16(&lookup(d.back.text_key));
-        let size = textdraw::measure(fonts, FontId::MouseText, &label);
-        let r = d.back.rect;
-        let pos = [r.x as f32 + r.width as f32 / 2.0, r.y as f32 + r.height as f32 / 2.0];
-        let s = BACK_TEXT_SCALE;
-        textdraw::draw_string(batch, fonts, FontId::MouseText, &label, pos, white(), [size[0] / 2.0, size[1] / 2.0], [s, s])?;
-        Ok(())
+        draw_tree(&mut m.tree, m.root, input, batch)
     }
+}
+
+/// Gives the menu's elements vanilla's widgets: the panel, the back button, the groups' titles with their lines, and the three pictures
+/// of every emote (`EmoteButton.DrawSelf`).
+fn furnish(tree: &mut ElementTree, assets: &Assets, nodes: &EmoteMenuNodes, state: &EmoteMenuState, sheet: [i32; 2], lookup: &dyn Fn(&str) -> String) -> Vec<[NodeId; 3]> {
+    let d = emote_menu::draw(tree, nodes, state, sheet);
+    let skin = widgets::new_panel(tree, assets, None);
+    let skin = tree.get(skin).widget.clone();
+    tree.get_mut(nodes.panel).widget = skin;
+    trs_ui::bestiary_screen::set_panel_colors(tree, nodes.panel, d.panel_bg, d.panel_border);
+    tree.set_padding(nodes.panel, 12.0);
+    tree.get_mut(nodes.panel).padding[1] = 0.0;
+    let back = text::new_text_panel(tree, assets, &lookup("UI.Back"), 0.7, true);
+    let back = tree.get(back).widget.clone();
+    tree.get_mut(nodes.back).widget = back;
+    tree.set_padding(nodes.back, 12.0);
+    for (item, g) in nodes.groups.iter().zip(&d.groups) {
+        let title = tree.get(*item).children()[0];
+        let line = widgets::new_horizontal_separator(tree, assets, true);
+        {
+            let e = tree.get_mut(line);
+            e.width = SD::from_percent(1.0);
+            (e.v_align, e.h_align) = (1.0, 0.5);
+            if let Widget::HSeparator(s) = &mut e.widget {
+                s.color = g.separator;
+            }
+        }
+        tree.append(title, line);
+        let words = text::new_ui_text(tree, assets, &lookup(g.title_key), 1.0, false);
+        {
+            let e = tree.get_mut(words);
+            (e.v_align, e.h_align) = (1.0, 0.5);
+            e.top = SD::from_pixels(-6.0);
+        }
+        tree.append(title, words);
+    }
+    nodes
+        .emotes
+        .iter()
+        .zip(&d.emotes)
+        .map(|(&(node, ..), e)| {
+            let bubble = widgets::new_image_framed(tree, assets, EMOTE_SHEET, rect4(e.background));
+            let emote = widgets::new_image_framed(tree, assets, EMOTE_SHEET, rect4(e.frame));
+            let border = widgets::new_image(tree, assets, "Images/UI/EmoteBubbleBorder");
+            (tree.get_mut(border).left, tree.get_mut(border).top) = (SD::from_pixels(-2.0), SD::from_pixels(-2.0));
+            for n in [bubble, emote, border] {
+                tree.append(node, n);
+            }
+            [bubble, emote, border]
+        })
+        .collect()
 }
 
 fn rect4(r: Rect) -> [i32; 4] {
     [r.x, r.y, r.width, r.height]
-}
-
-/// A solid rectangle from the one-pixel texture.
-fn fill(batch: &mut UiBatch, px: trs_ui::draw::Tex, r: Rect, color: [u8; 4]) -> Result<(), UiError> {
-    batch.draw_rect(px.id, px.size, None, rect4(r), color)
-}
-
-/// A 2-pixel outline of `dst` (`[x, y, w, h]`).
-fn outline(batch: &mut UiBatch, px: trs_ui::draw::Tex, dst: [i32; 4], color: [u8; 4]) -> Result<(), UiError> {
-    let [x, y, w, h] = dst;
-    batch.draw_rect(px.id, px.size, None, [x, y, w, 2], color)?;
-    batch.draw_rect(px.id, px.size, None, [x, y + h - 2, w, 2], color)?;
-    batch.draw_rect(px.id, px.size, None, [x, y, 2, h], color)?;
-    batch.draw_rect(px.id, px.size, None, [x + w - 2, y, 2, h], color)
 }
 
 #[cfg(test)]
@@ -331,10 +327,15 @@ mod tests {
     const SHEET: [i32; 2] = [288, 1404];
 
     fn assets() -> Assets {
-        let mut a = Assets::new();
+        let mut a = crate::bestiary_client::tests::fixture_assets();
         a.add("Images/UI/Scrollbar", 20, 16);
         a.add("Images/UI/ScrollbarInner", 20, 16);
         a.add("Images/UI/OnePixel", 1, 1);
+        a.add("Images/UI/PanelBackground", 28, 28);
+        a.add("Images/UI/PanelBorder", 28, 28);
+        a.add("Images/UI/EmoteBubbleBorder", 34, 34);
+        a.add("Images/UI/CharCreation/Separator1", 6, 6);
+        a.add(EMOTE_SHEET, 288, 1404);
         a
     }
 
@@ -349,7 +350,7 @@ mod tests {
     /// Opens the menu with the default unlocks (the general, RPS, items, biomes, town NPC and critter lists are not all empty).
     fn open() -> EmoteClient {
         let mut c = EmoteClient::default();
-        c.open_from_button([1280.0, 720.0], 1.0, &assets(), &EmoteUnlocks::default(), SHEET);
+        c.open_from_button([1280.0, 720.0], 1.0, &assets(), &EmoteUnlocks::default(), SHEET, &lookup);
         c
     }
 
@@ -419,12 +420,12 @@ mod tests {
 
     #[test]
     fn the_unlock_flags_map_to_the_emote_lists_by_snapshot_bit() {
-        let u = unlocks_from_flags(1 << 23);
+        let u = unlocks_from_flags(1 << 23, &Default::default());
         assert!(u.downed_goblins && !u.downed_frost);
-        assert!(unlocks_from_flags(SNAP_EVENT_HARD_MODE).hard_mode);
-        assert!(unlocks_from_flags(SNAP_EVENT_DD2_DOWNED_ANY).dd2_invasion_any_difficulty);
-        let none = unlocks_from_flags(0);
+        assert!(unlocks_from_flags(SNAP_EVENT_HARD_MODE, &Default::default()).hard_mode);
+        assert!(unlocks_from_flags(SNAP_EVENT_DD2_DOWNED_ANY, &Default::default()).dd2_invasion_any_difficulty);
+        let none = unlocks_from_flags(0, &Default::default());
         assert_eq!(none, EmoteUnlocks::default());
-        assert!(!unlocks_from_flags(u64::MAX).downed_slime_king, "no bit for downedSlimeKing (named gap)");
+        assert!(unlocks_from_flags(0, &crate::looks::Own { downed_slime_king: true, ..Default::default() }).downed_slime_king);
     }
 }

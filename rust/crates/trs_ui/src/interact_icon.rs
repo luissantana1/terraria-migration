@@ -34,6 +34,8 @@ pub struct ItemLightEnv {
     pub ess_scale: f32,
     pub g_fade: u8,
     pub disco: [i32; 3],
+    /// The game ticks so far, for the items whose picture moves (`draw_hitbox` gives one frame of them).
+    pub item_ticks: u32,
 }
 
 /// The per-frame inputs of the layer (`DrawInterface_40_InteractItemIcon`).
@@ -111,11 +113,12 @@ pub struct InteractOut {
 }
 
 /// The item icon of `DrawInterface_40` (`ItemSlot.DrawItemIcon` with sizeLimit 9999: no fit to 32). The texture is the full
-/// frame; the light is `GetItemLight` on the environment colour, and the alpha is the content item's (0). Animated frames and the
-/// glow mask are NOT drawn here (see the 8e1j status gaps).
-fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, env: &ItemLightEnv, t: i32, center: [f32; 2], scale: f32, environment: [u8; 4]) -> Result<(), UiError> {
+/// frame; the light is `GetItemLight` on the environment colour, and the alpha is the content item's (0).
+/// `moves`: the picture is a strip of frames.
+fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, env: &ItemLightEnv, t: i32, center: [f32; 2], scale: f32, environment: [u8; 4], moves: bool) -> Result<(), UiError> {
     let tex = assets.get(&format!("Images/Item_{t}"));
-    let frame = [0, 0, tex.size[0] as i32, tex.size[1] as i32];
+    let size = [tex.size[0] as i32, tex.size[1] as i32];
+    let frame = if moves { crate::slot::animation_frame(t, env.item_ticks, size) } else { [0, 0, size[0], size[1]] };
     let mut scale2: f32 = 1.0;
     let light = item_get_light(rgba(environment), &mut scale2, t, 1.0, env.ess_scale, env.disco);
     let color = item_get_alpha(t, light, 0, env.g_fade, env.disco);
@@ -164,7 +167,8 @@ pub fn draw_interact_icon(batch: &mut UiBatch, assets: &Assets, env: &ItemLightE
         let hb = (i.draw_hitbox)(num);
         let vector = [hb[0] as f32 * num2 * 0.5, hb[1] as f32 * num2 * 0.5];
         let center = [(mx + num3) as f32 + vector[0], (my + num3) as f32 + vector[1]];
-        draw_item_icon(batch, assets, env, num, center, num2, current)?;
+        let moves = hb[1] < assets.get(&format!("Images/Item_{num}")).size[1] as i32;
+        draw_item_icon(batch, assets, env, num, center, num2, current, moves)?;
         // `num == heldItem.type && TryGetAmmo(...)`: the ammo icon, drawn at the mouse plus 10 plus its offset.
         if num == sel.type_ {
             if let Some(am) = try_get_ammo(&sel, i.inventory, i.wand_ammo.as_ref()) {
@@ -215,7 +219,7 @@ mod tests {
     }
 
     fn env() -> ItemLightEnv {
-        ItemLightEnv { ess_scale: 1.0, g_fade: 0, disco: [0, 0, 0] }
+        ItemLightEnv { ess_scale: 1.0, g_fade: 0, disco: [0, 0, 0], item_ticks: 0 }
     }
 
     /// One draw of the batch: the texture's asset name, the destination, the colour, the source, the origin and the scale.

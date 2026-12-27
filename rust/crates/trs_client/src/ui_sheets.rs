@@ -8,8 +8,14 @@
 /// (so the generated `UI_SHEETS` list and its source check stay as they are). `Images/Extra_48` is the emote wheel's sheet (the
 /// emote menu's button frames are sized by it; `trs_ui::emote_menu`, `effects.rs` EMOTE_SHEET).
 /// Plan 74, 15-9b: the world creation preview, the seed icons and the world icons too; those screens take the size of a sheet when they are built.
-pub const BRIDGE_EXTRA_SHEETS: [&str; 42] = [
+pub const BRIDGE_EXTRA_SHEETS: [&str; 48] = [
     "Images/Extra_48",
+    "Images/UI/Creative/Journey_Toggle",
+    "Images/UI/Creative/Journey_Toggle_MouseOver",
+    "Images/UI/EmoteBubbleBorder",
+    "Images/UI/Bestiary/Slot_Front",
+    "Images/UI/Bestiary/Slot_Overlay",
+    "Images/UI/Bestiary/Slot_Selection",
     "Images/UI/IconCorruptionAnniversary",
     "Images/UI/IconCorruptionDontStarve",
     "Images/UI/IconCorruptionNotTheBees",
@@ -78,8 +84,8 @@ pub const NOT_VANILLA_LITERALS: [&str; 14] = [
     "Images/x",
 ];
 
-/// The static UI sheets (376 names).
-pub const UI_SHEETS: [&str; 377] = [
+/// The static UI sheets (378 names).
+pub const UI_SHEETS: [&str; 379] = [
     "Images/Black_Tile",
     "Images/Bubble",
     "Images/Chat",
@@ -281,6 +287,8 @@ pub const UI_SHEETS: [&str; 377] = [
     "Images/UI/Bestiary/Icon_Locked",
     "Images/UI/Bestiary/Icon_Rank_Light",
     "Images/UI/Bestiary/Icon_Tags_Shadow",
+    "Images/UI/Bestiary/Portrait_Front",
+    "Images/UI/Bestiary/Slot_Back",
     "Images/UI/Bestiary/Stat_Attack",
     "Images/UI/Bestiary/Stat_Copper",
     "Images/UI/Bestiary/Stat_Defense",

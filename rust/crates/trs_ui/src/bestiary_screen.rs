@@ -115,6 +115,16 @@ pub struct BestiaryState {
     pub writing: bool,
 }
 
+/// A box that shows an NPC: whom, how large it is, and whether the pointer is on it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PictureSlot {
+    pub node: NodeId,
+    pub npc: i32,
+    pub size: [f32; 2],
+    pub portrait: bool,
+    pub hovered: bool,
+}
+
 /// The nodes of the screen that the later parts read (named as the vanilla fields).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Nodes {
@@ -158,6 +168,10 @@ pub struct BestiaryScreen {
     pub(crate) filter_buttons: Vec<FilterButton>,
     /// The grid's buttons: the node and the original entry index it shows.
     pub(crate) shown: Vec<(NodeId, usize)>,
+    /// What each of those buttons is made of.
+    pub(crate) boxes: Vec<bestiary_grid::BoxNodes>,
+    /// The large picture beside the list.
+    pub(crate) portrait: Option<NodeId>,
     /// `_workingSetEntries`: the original indexes that fit the filters, sorted.
     pub(crate) working: Vec<usize>,
     pub state: BestiaryState,
@@ -177,7 +191,7 @@ pub(crate) fn listen(tree: &mut ElementTree, id: NodeId, kind: MouseKind) {
 }
 
 /// The colours of a panel (`UIPanel.BackgroundColor` and `BorderColor`), for a plain panel or a text panel.
-pub(crate) fn set_panel_colors(tree: &mut ElementTree, id: NodeId, background: Rgba, border: Rgba) {
+pub fn set_panel_colors(tree: &mut ElementTree, id: NodeId, background: Rgba, border: Rgba) {
     let panel = match &mut tree.get_mut(id).widget {
         Widget::Panel(p) => p,
         Widget::TextPanel(t) => &mut t.panel,
@@ -251,6 +265,8 @@ impl BestiaryScreen {
             sort_grid,
             filter_buttons: Vec::new(),
             shown: Vec::new(),
+            boxes: Vec::new(),
+            portrait: None,
             working: Vec::new(),
             state,
             assets,
@@ -277,6 +293,23 @@ impl BestiaryScreen {
     /// `UIBestiaryTest.Draw` (C# 519-524): the page's tree drawn from its root.
     pub fn draw(&mut self, input: DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
         draw_tree(&mut self.ui.tree, self.root, input, batch)
+    }
+
+    /// The boxes on the page that show an NPC.
+    pub fn picture_slots(&self) -> Vec<PictureSlot> {
+        let slot = |node: NodeId, entry: usize, portrait: bool, hovered: bool| {
+            let (e, d) = (self.entries.get(entry)?, self.ui.tree.dimensions(node));
+            Some(PictureSlot { node, npc: e.npc.filter(|_| e.unlocked_icon)?, size: [d.width, d.height], portrait, hovered })
+        };
+        let grid = self.boxes.iter().zip(&self.shown).enumerate().filter_map(|(k, (b, s))| slot(b.icon, s.1, false, self.state.grid.hover == Some(k)));
+        grid.chain(self.portrait.zip(self.info.shown).and_then(|(n, e)| slot(n, e, true, false))).collect()
+    }
+
+    /// The sprites of a slot, from the top left of its box.
+    pub fn set_picture(&mut self, node: NodeId, sprites: Vec<trs_render::Sprite>) {
+        if let Widget::Pictures(p) = &mut self.ui.tree.get_mut(node).widget {
+            *p = sprites;
+        }
     }
 
     /// The sounds the widgets asked for since the last call, in order (`ElementTree::sounds`, drained by the host).

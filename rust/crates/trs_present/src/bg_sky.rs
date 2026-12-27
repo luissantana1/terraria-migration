@@ -538,7 +538,9 @@ pub struct StarDraw {
     pub remix_world: bool,
     pub graveyard_visual_intensity: f32,
     pub world_surface: f64,
-    /// `shimmerAlpha`: the shimmer branches are not ported; the caller passes 0 (asserted).
+    /// `artificial`: the stars before the black that shimmer puts over the background, which come as the others go.
+    pub artificial: bool,
+    /// `shimmerAlpha`: the stars change their colours in the shimmer.
     pub shimmer_alpha: f32,
     pub scene: SceneArea,
     /// `TextureAssets.Star[i]` width and height.
@@ -547,7 +549,6 @@ pub struct StarDraw {
 
 /// `Main.DrawStarsInBackground` (Main.cs 64408): every star, unless the sky is too bright for them.
 pub fn draw_stars_in_background(st: &mut StarState, env: &StarDraw, out: &mut Vec<BgDraw>) {
-    assert!(env.shimmer_alpha == 0f32, "the shimmer branches of the stars are not ported (7f5)");
     let mut num = 1f32;
     if env.graveyard_visual_intensity > 0f32 {
         let num2 = 1f32 - env.graveyard_visual_intensity * 1.4f32;
@@ -556,17 +557,20 @@ pub fn draw_stars_in_background(st: &mut StarState, env: &StarDraw, out: &mut Ve
         }
         num *= num2;
     }
-    let sky = env.sky;
+    let mut sky = env.sky;
+    if env.shimmer_alpha > 0f32 {
+        sky = color_mul(sky, 1f32 - env.shimmer_alpha);
+    }
     let bright = 255f32 * (1f32 - env.cloud_alpha * env.atmo) - (sky[0] as f32) - 25f32 <= 0f32;
     if env.remix_world || !bright {
         for i in 0..st.num_stars as usize {
-            draw_star(&mut st.stars[i], env, sky, num, out);
+            draw_star(&mut st.stars[i], i, env, sky, num, out);
         }
     }
 }
 
 /// `Main.DrawStar` (Main.cs 64438). A falling star's trail draws, and its fade-in is cleared.
-fn draw_star(s: &mut Star, env: &StarDraw, bg: [u8; 4], star_opacity: f32, out: &mut Vec<BgDraw>) {
+fn draw_star(s: &mut Star, i: usize, env: &StarDraw, bg: [u8; 4], star_opacity: f32, out: &mut Vec<BgDraw>) {
     if s.hidden {
         return;
     }
@@ -583,7 +587,15 @@ fn draw_star(s: &mut Star, env: &StarDraw, bg: [u8; 4], star_opacity: f32, out: 
         num3 = 255;
     }
     let v = num3 as u8;
-    let color = color_mul([v, v, v, 0], star_opacity);
+    let mut color = color_mul([v, v, v, 0], star_opacity);
+    let k = env.shimmer_alpha;
+    if k > 0f32 {
+        // One colour of each star twinkles more than the others.
+        let c = [1, 2, 0][i % 3];
+        let to = ((color[c] as f32) * s.twinkle * s.twinkle) as u8;
+        color[c] = (color[c] as f32 + (to as f32 - color[c] as f32) * k) as u8;
+        color = color_mul(color, if env.artificial { k } else { 1f32 - k });
+    }
     let vx = s.position[0] / 1920f32;
     let vy = s.position[1] / 1200f32;
     let mut num6 = env.scene.bg_top_y;
@@ -667,6 +679,7 @@ pub struct SkyIn {
     pub sun_color: [u8; 4],
     pub moon_color: [u8; 4],
     pub remix_world: bool,
+    pub shimmer_alpha: f32,
     /// `Main.dayRate`.
     pub day_rate: i32,
     pub scene: SceneArea,
@@ -696,6 +709,8 @@ pub struct SkyDraws {
     pub sun: Vec<BgDraw>,
     pub stars_called: bool,
     pub sun_called: bool,
+    /// The stars before the shimmer's black.
+    pub shimmer: Vec<BgDraw>,
 }
 
 impl SkyRun {
@@ -791,9 +806,6 @@ impl SkyRun {
     /// The sun's and the moon's modY and starsHit are carried in `self.sky`.
     pub fn draw(&mut self, inp: &SkyIn, sizes: &SkySizes) -> SkyDraws {
         let mut out = SkyDraws::default();
-        if !inp.gate_sky {
-            return out;
-        }
         let sdraw = StarDraw {
             sky: inp.sky_color,
             cloud_alpha: inp.cloud_alpha,
@@ -801,11 +813,18 @@ impl SkyRun {
             remix_world: inp.remix_world,
             graveyard_visual_intensity: inp.graveyard,
             world_surface: inp.world_surface,
-            shimmer_alpha: 0.0,
+            artificial: true,
+            shimmer_alpha: inp.shimmer_alpha,
             scene: inp.scene,
             star_sizes: sizes.star,
         };
-        draw_stars_in_background(&mut self.stars, &sdraw, &mut out.stars);
+        if inp.shimmer_alpha > 0f32 {
+            draw_stars_in_background(&mut self.stars, &sdraw, &mut out.shimmer);
+        }
+        if !inp.gate_sky || inp.shimmer_alpha == 1f32 {
+            return out;
+        }
+        draw_stars_in_background(&mut self.stars, &StarDraw { artificial: false, ..sdraw }, &mut out.stars);
         out.stars_called = true;
         if inp.gate_sun {
             let env = SkyEnv {
@@ -849,6 +868,7 @@ mod tests {
         sizes.sun = (114, 114);
         sizes.star = [(12, 12); 4];
         let inp = SkyIn {
+            shimmer_alpha: 0.0,
             gate_sky: true,
             gate_sun: true,
             day_time: true,

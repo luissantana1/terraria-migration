@@ -79,6 +79,10 @@ pub struct Effects {
     pub drip_zones: [bool; 3],
     /// Where drops fell into water since the caller last took them.
     pub ripples: Vec<[f32; 2]>,
+    /// The effects of `ParticleOrchestrator` (plan 80, V-6).
+    pub particles: crate::particles::WorldParticles,
+    /// The players, NPCs and projectiles dust follows (`native_world::snapshot_views`).
+    pub views: (Vec<trs_present::dust::PlayerView>, Vec<trs_present::dust::NpcView>, Vec<trs_present::dust::ProjectileView>),
     accumulator: f64,
     ticks: u64,
     dust_emitter: Option<Emitter>,
@@ -136,6 +140,8 @@ impl Effects {
             ambient_center: None,
             drip_zones: [false; 3],
             ripples: Vec::new(),
+            particles: crate::particles::WorldParticles::from_env(),
+            views: Default::default(),
             accumulator: 0.0,
             ticks: 0,
             dust_emitter,
@@ -154,6 +160,7 @@ impl Effects {
 
     /// Fills the collision grid from the loaded world (once per world load).
     pub fn load_world(&mut self, world: &World) {
+        self.particles.clear();
         if let Err(code) = load_collision_grid(world) {
             eprintln!("[client] collision grid: error {code}");
         }
@@ -275,6 +282,7 @@ impl Effects {
                 let mut nw = NativeWorld::new(&v.world, light.clone());
                 nw.gore_sizes = std::mem::take(&mut self.gore_sizes);
                 nw.wind_for_visuals = v.env.wind_for_visuals;
+                (nw.players, nw.npcs, nw.projectiles) = std::mem::take(&mut self.views);
                 if let Some(e) = self.dust_emitter.filter(|_| self.ticks % 4 == 0) {
                     let pos = Vec2::new(e.tile.0 as f32 * 16.0 + 8.0, e.tile.1 as f32 * 16.0 + 8.0);
                     new_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, Spawn::at(pos, e.kind));
@@ -301,19 +309,30 @@ impl Effects {
                         zones: self.drip_zones,
                     },
                     wanted: Vec::new(),
+                    particles: Vec::new(),
                 };
                 tiles.run(Area::for_view(cam.x, cam.y, sw as f32, sh as f32, v.world.width as i32, v.world.height as i32), self.ticks);
+                self.particles.water_style = v.water_style;
+                self.particles.add(std::mem::take(&mut tiles.particles));
                 for kind in tiles.wanted {
                     self.gore_req.entry(kind).or_insert(None);
+                }
+                self.particles.tick(&mut self.dust, &mut self.gore, &denv, &genv, &mut nw, &mut self.rng);
+                for g in &self.gore.gore {
+                    if g.active && g.kind > 0 {
+                        self.gore_req.entry(g.kind).or_insert(None);
+                    }
                 }
                 update_dust(&mut self.dust, &denv, &mut nw, &mut self.rng);
                 update_gores(&mut self.gore, &mut self.dust, &denv, &genv, &mut nw, &mut self.rng);
                 self.gore_sizes = std::mem::take(&mut nw.gore_sizes);
+                self.views = (std::mem::take(&mut nw.players), std::mem::take(&mut nw.npcs), std::mem::take(&mut nw.projectiles));
                 self.ripples.extend(nw.presentation.iter().filter_map(|p| match p {
                     Presentation::Ripple { position } => Some([position.x, position.y]),
                     _ => None,
                 }));
                 self.ripples.truncate(200);
+                self.particles.sounds.extend(nw.presentation.iter().filter_map(crate::audio_adapt::presentation).map(crate::sound_effects::FxSound::Legacy));
                 self.emotes.update_all();
                 std::mem::take(&mut nw.light_calls)
             };
@@ -569,6 +588,23 @@ impl Effects {
         v.behind = zoomed(out, v.zoom);
     }
 
+    /// The particles behind the players or over them; the strips of lightning go to `strips`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_particles(&mut self, over: bool, v: &WorldView, px: (u32, u32), look: trs_present::item_world::ItemDraw, dyes: Option<&DustDyeCtx<'_>>, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>, strips: &mut Vec<crate::projectiles::MiscOwned>) {
+        let Some(light) = v.env.light.clone().filter(|_| !self.particles.is_empty()) else { return };
+        let nw = NativeWorld::new(&v.world, light);
+        let mut particles = std::mem::take(&mut self.particles);
+        let mut dye = |s: &mut Sprite, index: i32, direction: i32| {
+            if let Some(ctx) = dyes {
+                let sheet = size_of(s.texture).map_or([0.0; 2], |(w, h)| [w as f32, h as f32]);
+                let worn = trs_present::dust_dye::Residue { direction: direction as f32, ..trs_present::dust_dye::Residue::stand_in(sheet) };
+                self.dust_dye(s, index as u32, &DustDyeCtx { time: ctx.time, residue: Some(worn), images: ctx.images }, size_of);
+            }
+        };
+        particles.draw(over, &nw, Self::screen(v, px).0, px, v.zoom, look, look.global_time, &mut dye, out, strips);
+        self.particles = particles;
+    }
+
     /// The light and the gore textures the draws read this frame.
     fn frame_inputs(&self, v: &WorldView) -> (trs_world::light::LightView, BTreeMap<i32, (TextureId, (i32, i32))>) {
         let light = v.env.light.clone().unwrap_or_default();
@@ -689,7 +725,7 @@ impl BodyDust for BodyDustSink<'_> {
 }
 
 /// The dust environment of a view whose screen rectangle is `cam` (floored top left), `sw` x `sh` world pixels.
-fn dust_env(cam: Vec2, sw: i32, sh: i32) -> DustEnv {
+pub fn dust_env(cam: Vec2, sw: i32, sh: i32) -> DustEnv {
     DustEnv {
         game_menu: false,
         game_paused: false,

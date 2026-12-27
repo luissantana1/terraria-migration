@@ -29,6 +29,12 @@ impl Lightning {
         self.speed = self.rng.next_float() * 0.05 + 0.05;
     }
 
+    /// `NewLightning(instant: true)`: a bolt that struck near.
+    pub fn strike(&mut self) {
+        self.new_lightning();
+        (self.speed, self.thunder_delay) = (0.2, 1);
+    }
+
     /// One tick; returns `Main.lightning`.
     pub fn tick(&mut self, graveyard: f32, near_surface: bool) -> f32 {
         if self.thunder_delay > 0 {

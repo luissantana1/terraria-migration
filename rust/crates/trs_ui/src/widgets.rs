@@ -24,6 +24,8 @@ pub const SOUND_UI_HOVER: i32 = 12;
 #[derive(Clone, Debug)]
 pub enum Widget {
     Plain,
+    /// Sprites made elsewhere, from the element's top left.
+    Pictures(Vec<trs_render::Sprite>),
     Panel(Panel),
     Image(Image),
     ImageFramed(ImageFramed),
@@ -92,6 +94,7 @@ impl Widget {
             Widget::IconButton(b) => b.draw_self(dims, &mut tree.sounds, batch),
             Widget::Image(i) => i.draw_self(dims, batch),
             Widget::ImageFramed(i) => i.draw_self(dims, batch),
+            Widget::Pictures(p) => crate::character_preview::draw_figure(p, [dims.x, dims.y], batch),
             Widget::Sliced(s) => s.draw_self(dims, batch),
             Widget::ImageButton(b) => b.draw_self(dims, tree.get(id).is_mouse_hovering, batch),
             Widget::ColoredImageButton(b) => b.draw_self(dims, tree.get(id).is_mouse_hovering, batch),

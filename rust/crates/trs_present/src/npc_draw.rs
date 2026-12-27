@@ -28,6 +28,8 @@ pub type Rgba = [u8; 4];
 /// What the generic draw reads from the NPC and the frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NpcDraw {
+    /// `IsABestiaryIconDummy`: on a page of the interface, without the world's light.
+    pub dummy: bool,
     pub npc_type: i32,
     /// `position` (top left of the hitbox) in world pixels.
     pub position: [f32; 2],
@@ -988,7 +990,8 @@ fn glow_sprite(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), color: [u
 /// `NPC.GetAlpha(newColor)` (pristine NPC.cs 94730-95007): the light scaled by the alpha with the type exceptions, then
 /// the shimmer.
 pub fn get_alpha(n: &NpcDraw, new_color: Rgba) -> Rgba {
-    // NPC.cs 94730-95007, in vanilla's order. `IsABestiaryIconDummy` is false for the layer's NPCs. Not here: type 1's
+    let new_color = if n.dummy { [255; 4] } else { new_color };
+    // NPC.cs 94730-95007, in vanilla's order. Not here: type 1's
     // `ai[1] == 8 && Main.getGoodWorld` and 440's `Main.expertMode` (world flags the draw input does not carry; 440 is not
     // drawn by the layer, and type 1's `ai[1]` cases are left out by the client's `ported`).
     let opacity = 1f32 - n.alpha as f32 / 255f32;
@@ -1801,6 +1804,7 @@ mod tests {
 
     fn slime(alpha: i32, color: Rgba) -> NpcDraw {
         NpcDraw {
+            dummy: false,
             npc_type: 1,
             position: [100.0, 200.0],
             width: 20,
@@ -1885,6 +1889,7 @@ mod deerclops_tests {
 
     fn deer(dir: i32) -> NpcDraw {
         NpcDraw {
+            dummy: false,
             npc_type: 668,
             position: [6592.0, 4800.0],
             width: 60,
@@ -1971,6 +1976,7 @@ mod get_alpha_tests {
 
     fn of(npc_type: i32, alpha: i32, ai3: f32, frame_y: i32) -> NpcDraw {
         NpcDraw {
+            dummy: false,
             npc_type,
             position: [0.0, 0.0],
             width: 10,

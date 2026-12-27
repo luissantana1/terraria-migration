@@ -1,6 +1,6 @@
 //! What buffs do to a player's look (`PlayerDrawSet.BoringSetup`, PlayerDrawSet.cs 980-1486; plan 80, V-8): the flames, drops and hearts around him, and the
 //! tint of his colours. Vanilla makes them while it draws, on a tick's first draw; so the caller calls [`particles`] once a tick. The lightning buffs' sparks
-//! are particles of the orchestrator (V-6).
+//! are effects of the orchestrator: `Effects` in the client begins them.
 use crate::dust::{Color, CustomData, Spawn, Vec2};
 use crate::player_shampoo::{BodyDust, BodyGore};
 use terraria_rs::unified_random::UnifiedRandom;
@@ -35,6 +35,8 @@ pub const WITHERED_ARMOR: u32 = 1 << 23;
 pub const WITHERED_WEAPON: u32 = 1 << 24;
 /// `Main.vampireSeed`.
 pub const VAMPIRE_SEED: u32 = 1 << 25;
+pub const BLUE_LIGHTNING: u32 = 1 << 26;
+pub const RED_LIGHTNING: u32 = 1 << 27;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Buffs {

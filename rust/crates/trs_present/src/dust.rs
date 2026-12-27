@@ -60,6 +60,28 @@ impl std::ops::Mul<f32> for Vec2 {
     }
 }
 
+impl std::ops::Neg for Vec2 {
+    type Output = Vec2;
+    fn neg(self) -> Vec2 {
+        Vec2::new(-self.x, -self.y)
+    }
+}
+
+impl std::ops::Mul for Vec2 {
+    type Output = Vec2;
+    fn mul(self, o: Vec2) -> Vec2 {
+        Vec2::new(self.x * o.x, self.y * o.y)
+    }
+}
+
+/// XNA divides by multiplying with the inverse.
+impl std::ops::Div<f32> for Vec2 {
+    type Output = Vec2;
+    fn div(self, s: f32) -> Vec2 {
+        self * (1.0 / s)
+    }
+}
+
 impl std::ops::AddAssign for Vec2 {
     fn add_assign(&mut self, o: Vec2) {
         self.x += o.x;
@@ -103,6 +125,13 @@ impl Color {
 
     pub const fn new(r: u8, g: u8, b: u8, a: u8) -> Self {
         Self { r, g, b, a }
+    }
+}
+
+impl std::ops::Mul<f32> for Color {
+    type Output = Color;
+    fn mul(self, s: f32) -> Color {
+        crate::dust_draw::mul(self, s)
     }
 }
 

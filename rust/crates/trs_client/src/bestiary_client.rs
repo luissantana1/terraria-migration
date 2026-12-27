@@ -152,7 +152,7 @@ pub struct BestiaryClient {
     /// world's cavern types follow from it (the salamander's rule). `world_seen` is the value the entries were made from.
     pub world_id: Option<i32>,
     world_seen: Option<i32>,
-    screen: Option<BestiaryScreen>,
+    pub screen: Option<BestiaryScreen>,
     fancy: IngameFancyUI,
     host: IngameState,
     /// The OS keyboard's box while the search takes text (`EntryTarget::BestiarySearch`).
@@ -203,7 +203,9 @@ fn table_parts(tracker: &[BestiaryRow], world: Option<i32>, lookup: &dyn Fn(&str
         );
     };
     // Tracker row n is the kill count of NPC type n (the progress feed's row order); a negative net id has no row.
-    let row = |id: i32| tracker.get(id as usize).map_or(TrackerRow::default(), |r| TrackerRow { kills: r.kills, nearby: r.nearby, chat: r.chat });
+    // `TRS_BESTIARY_ALL=1` (a test's): every entry as fully known.
+    let all = std::env::var_os("TRS_BESTIARY_ALL").is_some();
+    let row = |id: i32| if all { TrackerRow { kills: 9999, nearby: true, chat: true } } else { tracker.get(id as usize).map_or(TrackerRow::default(), |r| TrackerRow { kills: r.kills, nearby: r.nearby, chat: r.chat }) };
     let cavern = world.map(trs_ui::bestiary_table::cavern_monster_types);
     let entries = table.entries_in_world(&row, cavern.as_ref().map(|c| c.as_slice()));
     let states: Vec<UnlockState> = entries.iter().map(|e| e.unlock).collect();
@@ -408,13 +410,13 @@ impl BestiaryClient {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::audio_adapt::ui_sound;
     use trs_ui::draw::Assets;
 
     /// The client's table with empty fonts (the text widgets need them; the glyphs are the ones the screen's tests use).
-    fn fixture_assets() -> Assets {
+    pub(crate) fn fixture_assets() -> Assets {
         use trs_ui::textdraw::{FontEntry, TextFonts};
         let mut a = Assets::production();
         let glyph = a.add("Images/UI/Glyphs_0", 700, 84);

@@ -412,14 +412,23 @@ impl BestiaryScreen {
         self.info.item_lines.clear();
         self.info.tips.clear();
         self.info.shown = entry;
+        self.portrait = None;
         if let Some(e) = entry {
             let elements = self.entry_info.get(e).cloned().unwrap_or_default();
             let unlock = self.entries[e].unlock;
+            let mut flavor = None;
             for step in plan(&elements) {
                 let node = match step {
                     Step::Row(i) => {
                         let row = elements[i].row.as_ref().expect("plan keeps rows only");
-                        build_row(tree, &self.assets, row, unlock, &mut self.info.item_lines, &mut self.info.tips)
+                        let node = build_row(tree, &self.assets, row, unlock, &mut self.info.item_lines, &mut self.info.tips);
+                        if matches!(row, InfoRowIn::Caller { .. }) {
+                            self.portrait = Some(crate::bestiary_grid::portrait(tree, &self.assets, node, self.entries[e].unlocked_icon));
+                        }
+                        if matches!(row, InfoRowIn::Flavor { .. }) {
+                            flavor = Some(node);
+                        }
+                        node
                     }
                     Step::Separator => new_separator(tree, &self.assets),
                 };
@@ -427,6 +436,12 @@ impl BestiaryScreen {
             }
             let info = self.nodes.info;
             tree.recalculate(info);
+            // `AddDynamicResize`: the description wraps at the page's width, and its panel takes the text's height.
+            if let Some(panel) = flavor {
+                let text = tree.get(panel).children()[0];
+                tree.get_mut(panel).height = SD::from_pixels(tree.get(text).min_height.pixels);
+                tree.recalculate(info);
+            }
         }
     }
 

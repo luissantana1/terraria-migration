@@ -8,6 +8,7 @@ pub mod credits;
 mod credits_scenes;
 pub mod effects;
 pub mod entity;
+pub mod dummies;
 pub mod figures;
 pub mod heard;
 pub mod files;

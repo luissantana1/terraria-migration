@@ -294,6 +294,7 @@ mod tests {
     #[test]
     fn the_core_draws_six_sheets_with_both_hands() {
         let n = NpcDraw {
+            dummy: false,
             npc_type: 398, position: [0.0; 2], width: 46, height: 66, scale: 1.0, rotation: 0.0, sprite_direction: 1, gfx_offset_y: 0.0, alpha: 0, color: [0; 4], frame: [0, 0, 46, 66],
             light: [255; 4], shimmer: 0.0, num45: 0.0, num46: 0.0, num47: 0.0, screen: [0.0; 2], ai0: 0.0, ai1: 0.0, ai3: 0.0, visual_time: 0.0, wet: false, ai2: 0.0, local_ai: [0.0; 4],
             velocity: [0.0; 2], global_time: 0.0,

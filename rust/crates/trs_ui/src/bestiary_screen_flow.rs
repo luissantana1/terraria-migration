@@ -169,12 +169,17 @@ impl BestiaryScreen {
         let placed = fill_grid(&mut self.ui.tree, self.nodes.grid, &entries_in, &mut self.state.grid);
         self.shown = placed.iter().map(|&(node, wi)| (node, self.working[wi])).collect();
         self.state.grid.hover = None;
+        self.boxes.clear();
         for i in 0..self.shown.len() {
             let node = self.shown[i].0;
             listen(&mut self.ui.tree, node, MouseKind::LeftClick);
             listen(&mut self.ui.tree, node, MouseKind::MouseOver);
             listen(&mut self.ui.tree, node, MouseKind::MouseOut);
+            let entry = self.entries[self.shown[i].1].clone();
+            let parts = crate::bestiary_grid::furnish(&mut self.ui.tree, &self.assets, node, &entry);
+            self.boxes.push(parts);
         }
+        self.ui.tree.recalculate(self.nodes.grid);
         self.update_range();
     }
 
@@ -207,6 +212,17 @@ impl BestiaryScreen {
             self.handle(ev, &mut out);
         }
         self.hovered_items(&mut out);
+        for (k, b) in self.boxes.iter().enumerate() {
+            let over = self.state.grid.hover == Some(k);
+            for (id, color) in [(b.overlay, if over { [0; 4] } else { [153; 4] }), (b.glow, if over { [255; 4] } else { [0; 4] })] {
+                if let Widget::Image(i) = &mut self.ui.tree.get_mut(id).widget {
+                    i.color = color;
+                }
+            }
+            if over {
+                out.push(BestiaryOut::MouseText(self.entries[self.shown[k].1].hover_text.clone()));
+            }
+        }
         if self.ui.tree.get(self.nodes.slider).is_mouse_hovering {
             out.push(BestiaryOut::MouseText(self.state.progress_text.clone()));
         }
@@ -461,6 +477,10 @@ mod tests {
         a.add("Images/UI/ScrollbarInner", 20, 16);
         a.add("Images/UI/CharCreation/Separator1", 6, 4);
         a.add("Images/UI/Bestiary/Icon_Locked", 24, 34);
+        for n in ["Back", "Overlay", "Front", "Selection"] {
+            a.add(&format!("Images/UI/Bestiary/Slot_{n}"), 72, 72);
+        }
+        a.add("Images/UI/Bestiary/Portrait_Front", 193, 112);
         a.add("Images/Item_5", 16, 16);
         a.add(&format!("Images/Item_{}", crate::bestiary_rows::KILL_COUNTER_ITEM), 32, 32);
         for n in ["Stat_HP", "Stat_Attack", "Stat_Defense", "Stat_Knockback", "Stat_Platinum", "Stat_Gold", "Stat_Silver", "Stat_Copper"] {
@@ -474,7 +494,7 @@ mod tests {
     }
 
     fn entry(unlock: UnlockState) -> EntryIn {
-        EntryIn { unlock, unlocked_icon: unlock > UnlockState::NotKnownAtAll, display_index: None, hover_text: String::new(), has_background: false }
+        EntryIn { npc: None, unlock, unlocked_icon: unlock > UnlockState::NotKnownAtAll, display_index: None, hover_text: String::new(), has_background: false }
     }
 
     /// Four entries (two known), one filter that fits entries 0, 1 and 3, two sort steps (the second hidden) where step 0 sorts

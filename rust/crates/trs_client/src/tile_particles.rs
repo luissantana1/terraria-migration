@@ -6,8 +6,7 @@
 //! the wind, plants, hanging tiles) roll one in four every tick. Here the walk runs once per effect tick, over vanilla's off-screen range.
 //! Vanilla's `_rand` and `Main.rand` are both the effects' presentation stream.
 //!
-//! Not ported: the four `ParticleOrchestrator` spawns (the flies over poo blocks and flowers, the rainbow boulder's glints), as the
-//! client has no particle orchestra; the local player's luck in the rolls of tile 718 (the snapshot does not carry it; it reads as 0).
+//! Not ported: the local player's luck in the rolls of tile 718 (the snapshot does not carry it; it reads as 0).
 
 use terraria_rs::tile_dust::{self, part3::TORCH_DUST, Ctx, DustEnv as KillDustEnv, DustTile};
 use trs_present::dust::{new_dust, Color, Dust, DustEnv, DustPool, Rect, Spawn, Vec2};
@@ -44,6 +43,8 @@ pub struct Emitter<'a, 'w> {
     pub facts: Facts,
     /// Gore types wanted whose sheet is not loaded yet: the caller requests them, and the gore is skipped this time.
     pub wanted: Vec<i32>,
+    /// The effects of `ParticleOrchestrator` they begin (V-6).
+    pub particles: Vec<(i32, trs_present::particles::Settings)>,
 }
 
 /// How vanilla's draw reaches a tile.
@@ -193,6 +194,36 @@ impl Emitter<'_, '_> {
         }
     }
 
+    /// Flies over what stinks and over flowers, and the rainbow boulder's glints (TileDrawing.cs 6989-7034).
+    fn orchestra(&mut self, i: i32, j: i32, t: &Tile) {
+        let at = |x: i32, y: i32| Vec2::new((i * 16 + x) as f32, (j * 16 + y) as f32);
+        let begin = |position: Vec2| trs_present::particles::Settings { position, ..Default::default() };
+        if matches!(t.tile_type, 666 | 712) && t.liquid == 0 && j > 1 && self.one_in(100) {
+            let above = self.world.tile(i, j - 1);
+            let k = above.tile_type as u32;
+            let walkable = above.active() && !above.in_active() && (main::TILE_SOLID.has(k) || main::TILE_SOLID_TOP.has(k));
+            if !walkable && above.liquid == 0 {
+                self.particles.push((31, begin(at(8, -8))));
+            }
+        }
+        if t.tile_type == 711 && t.frame_x == 0 && t.frame_y == 0 {
+            if self.one_in(45) {
+                self.particles.push((49, begin(at(16, 16))));
+            }
+            if !self.one_in(3) {
+                let position = at(16, 16) + trs_present::particles::circular(self.rng, 16.0, 16.0);
+                let movement = trs_present::particles::circular(self.rng, 1.0, 0.5) * 0.5;
+                self.particles.push((48, trs_present::particles::Settings { position, movement, ..Default::default() }));
+            }
+        }
+        if tile_sets::SPAWNS_NATURE_FLIES.has(t.tile_type as u32) && t.liquid == 0 {
+            let calm = trs_present::particles::lerp_value(0.08, 0.18, self.env.wind_for_visuals.abs()) + 0.3;
+            if self.rng.next_float() < calm && (self.one_in(600) || (self.env.anim.wind_grid.passed(i, j, 8).0 > 0 && self.one_in(48))) {
+                self.particles.push((53, begin(at(8, 0))));
+            }
+        }
+    }
+
     fn next(&mut self, max: i32) -> i32 {
         self.rng.next_max(max)
     }
@@ -299,6 +330,7 @@ impl Emitter<'_, '_> {
         if ty == 384 && self.one_in(leaf_frequency) {
             self.living_tree_leaf(i, j, 914);
         }
+        self.orchestra(i, j, t);
         if self.one_in(1200) {
             self.rubble(i, j, t);
         }
@@ -1070,6 +1102,7 @@ mod tests {
                 env,
                 facts: Facts::default(),
                 wanted: Vec::new(),
+                particles: Vec::new(),
             };
             e.run(area, tick);
             dusts.extend(dust.dust.into_iter().filter(|d| d.active));

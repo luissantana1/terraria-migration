@@ -9,19 +9,7 @@
 //! icons. A power click becomes the kind 21 `SET_POWER` record through `senders::set_power_from_out` (the host runs the power's
 //! own checks, `CALL 630`-style, and declines in multiplayer until step 13).
 //!
-//! What it does NOT do (named; see plan 72 "10a.9e status"):
-//! * The power state (which toggles are on, the slider values, the unlocks and the permissions) is host state: the managed
-//!   `CreativePowerManager` keeps it, and no snapshot block or typed frame carries it. The page is built from [`unfed_powers`], the
-//!   start values of a new world, and the toggle buttons keep the client-kept selection (`toggles`) after a click. A host with a
-//!   different state shows the wrong selection until the feed exists.
-//! * The sliders are not drawn and not dragged (the slider port is not in trs_ui; the kind 21 slider commit has no producer).
-//! * The infinite items window (`creative_infinite`) and the sacrifice page are not built: the research progress and the item
-//!   records are not on the client, and the sacrifice slot's stack is not in `SacrificeRequest` (see plan 70 8g decision (a)).
-//! * The category tooltips are returned as keys (`MouseText`), not drawn; the power buttons' own tooltips are not in
-//!   `CreativePowers.cs` ported here.
-//! * The gamepad link points (step 9) and `GamepadMoveToSearchButtonHack`.
-//! * The strips' and buttons' 9-slice panels are drawn as flat fills with the record's colour (the panel textures are owed).
-//! * The `Enabled` flag is the client's own; the host's `CreativeMenu.Enabled` (sent as the `window_open` bit of kind 21) is not read.
+//! Not built: the grid of the infinite items (its tab shows an empty window) and the gamepad's link points.
 //!
 //! The page's clock: the `UserInterface` click guard (200 ms after a state change) counts down with `elapsed_ms`, so this module
 //! advances one game tick (1000 / 60 ms) per update, as `achievements_client` does.
@@ -34,13 +22,17 @@ use trs_ui::creative_powers_helper::{PowerButtonKind, PowerValue, UnlockState, I
 use trs_ui::creative_powers_menu::{
     self as cpm, Click, CreativeMenuNodes, CreativeMenuOut, MenuInput, MenuState, PowerButtonInput, PowersInput, SubcategoryInput, Tree,
 };
-use trs_ui::draw::Assets;
+use trs_ui::draw::{draw_tree, Assets, DrawInput};
 use trs_ui::input::MouseKind;
-use trs_ui::style::Rect;
+use trs_ui::sliders::OUR_FAVORITE_COLOR;
+use trs_ui::textdraw::TextFonts;
+use trs_ui::widgets::Widget;
 use trs_ui::tree::{ElementTree, NodeId};
 use trs_ui::user_interface::{FrameInput, UserInterface};
 
 use crate::audio_adapt::ui_sound;
+use crate::creative_sliders::{self, SliderPanel};
+use crate::ui_panels::{group_button, panel};
 use crate::creative_feed::{HostCreativeFeed, HostPower, HostResearch, POWER_COUNT};
 use crate::senders::{sacrifice_from_out, set_power_from_out};
 use terraria_rs::player::sacrifice_cmd::SacrificeWord;
@@ -156,10 +148,35 @@ pub fn sacrifice_view(research: &[HostResearch], slot_item: i32, slot_stack: i32
     }
 }
 
-/// The infinite window's texts: the confirm label's key (the caller localizes the draw; the labels are not drawn yet, named).
-fn infinite_texts() -> InfiniteTexts {
-    InfiniteTexts { search_placeholder: String::new(), confirm_label: "CreativePowers.ConfirmInfiniteItemSacrifice".to_string() }
+/// The five powers with a bar.
+fn slider_inputs(p: &mut PowersInput) -> [&mut SubcategoryInput; 5] {
+    [&mut p.difficulty, &mut p.modify_time_rate, &mut p.modify_wind, &mut p.modify_rain, &mut p.spawn_rate_per_player]
 }
+
+/// The name key of a power (`_powerNameKey`, `GetButtonTextKey`) and what its button adds to it: a switch, a bar or nothing.
+const POWER_KEYS: [(&str, [&str; 2]); 15] = {
+    const SWITCH: [&str; 2] = ["_Disabled", "_Enabled"];
+    const BAR: [&str; 2] = ["_Closed", "_Opened"];
+    const PLAIN: [&str; 2] = ["", ""];
+    [
+        ("FreezeTime", SWITCH),
+        ("StartDayImmediately", PLAIN),
+        ("StartNoonImmediately", PLAIN),
+        ("StartNightImmediately", PLAIN),
+        ("StartMidnightImmediately", PLAIN),
+        ("Godmode", SWITCH),
+        ("ModifyWindDirectionAndStrength", BAR),
+        ("ModifyRainPower", BAR),
+        ("ModifyTimeRate", BAR),
+        ("FreezeRainPower", SWITCH),
+        ("FreezeWindDirectionAndStrength", SWITCH),
+        ("InfinitePlacementRange", SWITCH),
+        ("DifficultySlider", BAR),
+        ("StopBiomeSpread", SWITCH),
+        ("NPCSpawnRateSlider", BAR),
+    ]
+};
+
 
 /// The sparks' offsets: two uniform values in -1 to 1 from a small generator (vanilla's `NextVector2Circular(4, 3)` is not reproduced;
 /// the burst is cosmetic and the sparks differ from vanilla's random draw).
@@ -214,6 +231,8 @@ struct Page {
     /// The infinite items window (plan 72, 10a.9 part 3 item 2): its state and nodes, built on the window element at open. Only the
     /// research page (the sacrifice panel) is fed and drawn; the items grid is not (named in the module doc).
     infinite: Option<(InfiniteState, InfiniteNodes)>,
+    sliders: Vec<SliderPanel>,
+    left_was: bool,
 }
 
 /// A sacrifice request sent (kind 22) and not yet seen in the feed: the slot's stack before it, and the ticks waited.
@@ -236,6 +255,8 @@ pub struct CreativeOuts {
 /// The client's creative powers page and its open state.
 #[derive(Default)]
 pub struct CreativeClient {
+    /// The pointer was on the menu's button (`Main.CreativeMenuMouseOver`).
+    button_over: bool,
     /// `Main.CreativeMenu.Enabled`, kept by the client (the host does not send it; see the module doc).
     enabled: bool,
     page: Option<Page>,
@@ -263,6 +284,12 @@ pub struct CreativeClient {
     research_edit: i32,
     /// The sacrifice request sent and not yet answered by the feed.
     pending: Option<PendingSacrifice>,
+    /// The texts of the page by language key, taken when it opens.
+    texts: HashMap<String, String>,
+    /// Slider values sent and not yet seen in the feed, with the frames waited.
+    sent: HashMap<u16, (f32, u32)>,
+    /// The world's wind and strongest rain, for the texts over their bars.
+    pub weather: [f32; 2],
     /// The sparks' random state (the burst's offsets, `Main.rand.NextVector2Circular`, as a small generator).
     rng: u64,
 }
@@ -275,6 +302,29 @@ impl CreativeClient {
     /// Whether the page is open (`Enabled`).
     pub fn is_open(&self) -> bool {
         self.enabled
+    }
+
+    /// Takes the page's texts in the language of the moment (before `toggle`).
+    pub fn learn(&mut self, lookup: &dyn Fn(&str) -> String) {
+        let mut keys: Vec<String> = creative_sliders::KEYS.iter().map(|k| k.to_string()).collect();
+        keys.extend(["CreativePowers.ConfirmInfiniteItemSacrifice", "CreativePowers.ResearchButtonTooltip"].map(String::from));
+        for c in ["InfiniteItemsCategory", "ResearchItemsCategory", "TimeCategory", "WeatherCategory", "PersonalCategory"] {
+            keys.extend(["Opened", "Closed"].map(|s| format!("CreativePowers.{c}{s}")));
+        }
+        for (name, ends) in POWER_KEYS {
+            keys.extend(ends.map(|e| format!("CreativePowers.{name}{e}")));
+            keys.push(format!("CreativePowers.{name}_Unlock"));
+        }
+        self.texts = keys.into_iter().map(|k| (lookup(&k), k)).map(|(v, k)| (k, v)).collect();
+    }
+
+    fn text(&self, key: &str) -> String {
+        self.texts.get(key).cloned().unwrap_or_default()
+    }
+
+    /// The infinite window's texts.
+    fn infinite_texts(&self) -> InfiniteTexts {
+        InfiniteTexts { search_placeholder: String::new(), confirm_label: self.text("CreativePowers.ConfirmInfiniteItemSacrifice") }
     }
 
     /// The effect sounds queued since the last call, taken.
@@ -300,6 +350,24 @@ impl CreativeClient {
             self.page = None;
         }
         true
+    }
+
+    /// `CreativeUI.DrawToggleButton`: the button below the inventory. True while the pointer is on it; the click is the caller's.
+    pub fn button(&mut self, batch: &mut UiBatch, assets: &Assets, mouse: [f32; 2], screen_height: i32) -> Result<bool, UiError> {
+        let sheet = assets.get("Images/UI/Creative/Journey_Toggle");
+        // `inventoryScale` is 0.85 here.
+        let at = [if screen_height < 650 && self.enabled { 28.0 + 52.0 * 0.85 } else { 28.0 }, 267.0];
+        let over = (0..2).all(|i| mouse[i] >= at[i] && mouse[i] < at[i] + sheet.size[i] as f32);
+        for name in std::iter::once("Images/UI/Creative/Journey_Toggle").chain(over.then_some("Images/UI/Creative/Journey_Toggle_MouseOver")) {
+            let t = assets.get(name);
+            if t.size != [0, 0] {
+                batch.draw_at(t.id, t.size, None, at, [255; 4], 0.0, [0.0; 2], [1.0, 1.0], 0, 0.0)?;
+            }
+        }
+        if over != std::mem::replace(&mut self.button_over, over) && over {
+            self.fx.push(FxSound::Legacy(ui_sound(12)));
+        }
+        Ok(over)
     }
 
     /// `CreativeUI.Update`: `Enabled` is cleared for a player who is not creative (the page closes; no sound, as vanilla).
@@ -340,7 +408,23 @@ impl CreativeClient {
             }
             self.resolve_pending();
         }
-        let want = self.current_input();
+        let powers = &self.powers;
+        self.sent.retain(|id, (v, n)| {
+            *n += 1;
+            *n < 30 && powers.get(*id as usize).is_some_and(|h| h.value != *v)
+        });
+        let mut want = self.current_input();
+        if let Some(p) = self.page.as_mut() {
+            // A bar's own movement does not build the page anew.
+            for (old, new) in slider_inputs(&mut p.input.powers).into_iter().zip(slider_inputs(&mut want.powers)) {
+                old.slider_value = new.slider_value;
+            }
+            for s in &p.sliders {
+                if let (Widget::VerticalSlider(bar), Some(h)) = (&mut p.ui.tree.get_mut(s.bar).widget, self.powers.get(s.power_id as usize)) {
+                    bar.value = self.sent.get(&s.power_id).map_or(h.value, |v| v.0);
+                }
+            }
+        }
         let differs = self.page.as_ref().map_or(false, |p| p.input.powers != want.powers);
         if differs {
             let (screen, scale) = (self.screen, self.ui_scale);
@@ -386,7 +470,7 @@ impl CreativeClient {
                 }
             }
             InfiniteOut::Sacrifice(SacrificeOut::Sound(id)) => self.fx.push(FxSound::Legacy(ui_sound(id as i32))),
-            InfiniteOut::Sacrifice(SacrificeOut::MouseText { key }) => out.mouse_text.push(key),
+            InfiniteOut::Sacrifice(SacrificeOut::MouseText { key }) => out.mouse_text = vec![self.text(&key)],
             _ => {}
         }
     }
@@ -426,10 +510,11 @@ impl CreativeClient {
             e.height = trs_ui::style::StyleDimension::from_pixels(screen[1]);
         }
         let (nodes, _outs) = cpm::open(&mut tree, assets, root, &input, &self.menu_state);
+        let sliders = nodes.sliders.iter().map(|s| creative_sliders::dress(&mut tree, assets, s.node, s.power_id, s.value, &self.texts)).collect();
         // The infinite window's content (the sacrifice panel is its research page; the items grid waits for the item records).
         let view = sacrifice_view(&self.research, self.slot_item, self.slot_stack);
         let window_input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &[], sacrifice: view };
-        let infinite = creative_infinite::build(&mut tree, assets, nodes.window, &window_input, &infinite_texts());
+        let infinite = creative_infinite::build(&mut tree, assets, nodes.window, &window_input, &self.infinite_texts());
         // The confirm button takes the click (the window's own listens are not set by the build).
         tree.get_mut(infinite.1.sacrifice_nodes.confirm).listens |= MouseKind::LeftClick.bit();
         tree.recalculate(root);
@@ -444,7 +529,7 @@ impl CreativeClient {
         }
         let mut ui = UserInterface::new(tree);
         ui.set_state(Some(root), &frame([0.0, 0.0], false, self.clock_ms, 0.0));
-        self.page = Some(Page { ui, root, nodes, state: self.menu_state, input, infinite: Some(infinite) });
+        self.page = Some(Page { ui, root, nodes, state: self.menu_state, input, infinite: Some(infinite), sliders, left_was: true });
     }
 
     /// The page's update for this frame: the clock, the hovers and clicks of the tree, and the out events. Each power click becomes
@@ -462,7 +547,19 @@ impl CreativeClient {
         // The infinite window's outs (routed after the page's borrow ends) and the pages the strips chose (`InfinitePage`).
         let mut infinite_outs: Vec<InfiniteOut> = Vec::new();
         let mut pages: Vec<cpm::InfinitePage> = Vec::new();
+        let mut sets: Vec<(u16, f32)> = p.ui.tree.sliders.sets.drain(..).filter_map(|(id, v)| p.sliders.iter().find(|s| s.bar == id).map(|s| (s.power_id, v))).collect();
+        self.fx.extend(p.ui.tree.sounds.drain(..).map(|n| FxSound::Legacy(ui_sound(n))));
         for ev in &events {
+            // The marks beside the bars: a click sets their value; the pointer lights the texts (sound 12 each time).
+            if let Some((id, m)) = p.sliders.iter().find_map(|s| s.marks.iter().find(|m| m.node == ev.listening).map(|m| (s.power_id, *m))) {
+                if ev.kind == MouseKind::LeftClick {
+                    sets.push((id, m.value));
+                } else if let Widget::Text(t) = &mut p.ui.tree.get_mut(m.node).widget {
+                    t.shadow_color = if ev.kind == MouseKind::MouseOver { OUR_FAVORITE_COLOR } else { [0, 0, 0, 255] };
+                }
+                self.fx.push(FxSound::Legacy(ui_sound(12)));
+                continue;
+            }
             // The mouse lands on the deepest element (a button's icon child is the hit), so the events are mapped to the
             // button or strip above it.
             let node = ev.listening;
@@ -532,11 +629,61 @@ impl CreativeClient {
             infinite_outs.extend(creative_infinite::update(&mut p.ui.tree, nd, st, &input, &mut rng));
             self.rng = seed;
         }
+        let lookup = |k: &str| self.texts.get(k).cloned().unwrap_or_default();
+        let permitted = |id: u16| self.powers.get(id as usize).map_or(true, |h| h.permission >= 1);
+        for (id, v) in sets {
+            let known = self.sent.get(&id).map(|s| s.0).or(self.powers.get(id as usize).map(|h| h.value));
+            if known == Some(v) || !permitted(id) {
+                continue;
+            }
+            self.sent.insert(id, (v, 0));
+            out.records.extend(set_power_from_out(&CreativeMenuOut::SetPower { power_id: id, value: PowerValue::Float(v) }, word));
+        }
+        // The texts under the pointer: a power's button, a bar, a difficulty picture.
+        let over = |n: NodeId| cpm::is_attached(&p.ui.tree, n, p.nodes.container) && p.ui.tree.get(n).is_mouse_hovering;
+        let mut say = |id: Option<u16>, text: String| {
+            let denied = id.is_some_and(|id| !permitted(id));
+            out.mouse_text = vec![if denied { format!("{text}\n{}", lookup("CreativePowers.CantUsePowerBecauseOfNoPermissionFromServer")) } else { text }];
+        };
+        for b in p.nodes.buttons.iter().filter(|b| over(b.node)) {
+            let id = match b.click {
+                Click::Power { power_id, .. } => power_id,
+                _ => match p.nodes.sliders.iter().find(|s| s.owner == b.owner && s.option == b.option) {
+                    Some(s) => s.power_id,
+                    None => continue,
+                },
+            };
+            let Some((name, ends)) = POWER_KEYS.get(id as usize) else { continue };
+            let mut text = lookup(&format!("CreativePowers.{name}{}", ends[b.button.is_selected() as usize]));
+            if b.unlock.is_some_and(|u| !u.unlocked) {
+                text = format!("{text}\n{}", lookup(&format!("CreativePowers.{name}_Unlock")));
+            }
+            say(Some(id), text);
+        }
+        for s in p.sliders.iter().filter(|s| cpm::is_attached(&p.ui.tree, s.panel, p.nodes.container)) {
+            out.mouse_interface |= p.ui.tree.get(s.panel).is_mouse_hovering;
+            let value = self.sent.get(&s.power_id).map(|v| v.0).or(self.powers.get(s.power_id as usize).map(|h| h.value)).unwrap_or(0.0);
+            if over(s.bar) {
+                say(Some(s.power_id), creative_sliders::bar_text(s.power_id, value, self.weather[0], self.weather[1], &self.texts));
+            }
+            for m in &s.marks {
+                if let (true, Some(k)) = (over(m.node), m.hover) {
+                    say(None, lookup(k));
+                }
+            }
+        }
+        // The sacrifice slot: a press moves the item between it and the pointer (`ItemSlot.Handle`, context 23).
+        if let Some((_, nd)) = p.infinite.as_ref() {
+            if left && !p.left_was && over(nd.sacrifice_nodes.slot) {
+                out.records.push(crate::item_inputs::slot_left_record(23, 0, 3));
+            }
+        }
+        p.left_was = left;
         // The per-frame update: unlock colours, the tooltips of the hovered categories, the strips' mouse interface.
         for o in cpm::update(&p.ui.tree, &mut p.nodes, &p.state, p.input.elaborated) {
             match o {
                 CreativeMenuOut::MouseInterface => out.mouse_interface = true,
-                CreativeMenuOut::MouseText { keys } => out.mouse_text.extend(keys),
+                CreativeMenuOut::MouseText { keys } => out.mouse_text = keys.iter().map(|k| self.texts.get(k).cloned().unwrap_or_default()).collect(),
                 CreativeMenuOut::Sound(id) => self.fx.push(FxSound::Legacy(ui_sound(id as i32))),
                 // The items and research windows are not built (named in the module doc): the outs are dropped here.
                 _ => {}
@@ -549,55 +696,72 @@ impl CreativeClient {
         out
     }
 
-    /// The page's draw: the strips, the buttons' panels (flat fills) and icons, from the draw records of `creative_powers_menu::draw`.
-    pub fn draw(&mut self, batch: &mut UiBatch, assets: &Assets) -> Result<(), UiError> {
+    /// The page's draw: the strips, the buttons and their icons, the open bar's panel, and the research window.
+    pub fn draw(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: DrawInput, item_ticks: u32) -> Result<(), UiError> {
         let Some(p) = self.page.as_mut() else { return Ok(()) };
         let (d, _outs) = cpm::draw(&p.ui.tree, &mut p.nodes, &p.input);
-        let px = assets.get("Images/UI/OnePixel");
         for s in &d.strips {
-            fill(batch, px, s.rect, s.background)?;
-            outline(batch, px, [s.rect.x, s.rect.y, s.rect.width, s.rect.height], s.border)?;
-        }
-        // The infinite window's research page: the sacrifice panel (background, cogs, pistons, confirm button, sparks). The count text
-        // and the slot's item are not drawn yet (the text and slot ports are named gaps in the module doc).
-        if let Some((st, nd)) = p.infinite.as_ref() {
-            let (idraw, _) = creative_infinite::draw(&p.ui.tree, assets, nd, st, &[], &infinite_texts(), [0, 0], false);
-            if let Some(s) = idraw.sacrifice {
-                fill(batch, px, s.panel, s.background)?;
-                outline(batch, px, rect4(s.panel), s.border)?;
-                for c in &s.cogs {
-                    let tex = assets.get(c.texture);
-                    if tex.size != [0, 0] {
-                        let origin = [c.rect.width as f32 * 0.5, c.rect.height as f32 * 0.5];
-                        batch.draw_at(tex.id, tex.size, None, c.centre, [255, 255, 255, 255], c.rotation, origin, [1.0, 1.0], 0, 0.0)?;
-                    }
-                }
-                let pistons = assets.get(trs_ui::creative_sacrifice::PISTONS);
-                if pistons.size != [0, 0] {
-                    batch.draw_at(pistons.id, pistons.size, Some(s.piston_source), [s.pistons.x as f32, s.pistons.y as f32], [255, 255, 255, 255], 0.0, [0.0; 2], [1.0, 1.0], 0, 0.0)?;
-                }
-                fill(batch, px, s.confirm, s.confirm_background)?;
-                outline(batch, px, rect4(s.confirm), s.confirm_border)?;
-                for sp in &s.sparks {
-                    let size = (4.0 * sp.scale).round().max(1.0) as i32;
-                    let r = Rect { x: sp.centre[0].round() as i32 - size / 2, y: sp.centre[1].round() as i32 - size / 2, width: size, height: size };
-                    fill(batch, px, r, sp.colour)?;
-                }
-            }
+            panel(batch, assets, s.rect, s.background, s.border)?;
         }
         let sheet = assets.get(ICON_SHEET);
         for b in &d.buttons {
-            let r = p.ui.tree.dimensions(b.node).to_rectangle();
-            fill(batch, px, r, b.draw.panel.color)?;
-            if let Some(h) = &b.draw.highlight {
-                outline(batch, px, [h.rect.x, h.rect.y, h.rect.width, h.rect.height], h.color)?;
+            group_button(batch, assets, &b.draw)?;
+        }
+        for (r, cell) in d.icons.iter().filter(|_| sheet.size != [0, 0]) {
+            let f = trs_ui::creative_powers_helper::icon_frame(sheet.size, *cell);
+            batch.draw_at(sheet.id, sheet.size, Some([f.x, f.y, f.width, f.height]), [r.x as f32, r.y as f32], [255; 4], 0.0, [0.0; 2], [1.0, 1.0], 0, 0.0)?;
+        }
+        for s in &p.sliders {
+            if cpm::is_attached(&p.ui.tree, s.panel, p.nodes.container) {
+                if s.power_id == POWER_DIFFICULTY {
+                    // `UpdateSliderColorAndShowMultiplierMouseOver`: the bar shows the difficulty's own colour.
+                    if let Widget::VerticalSlider(bar) = &mut p.ui.tree.get_mut(s.bar).widget {
+                        let level = creative_sliders::difficulty(bar.value);
+                        bar.empty_color = [0, 0, 0, 255];
+                        bar.filled_color = match level {
+                            l if l >= 3.0 => [255, 38, 25, 255],
+                            l if l >= 2.0 => [255, 153, 0, 255],
+                            l if l < 1.0 => [255, 120, 187, 255],
+                            _ => [255; 4],
+                        };
+                    }
+                }
+                draw_tree(&mut p.ui.tree, s.panel, input, batch)?;
             }
-            if let Some(h) = &b.draw.hover_border {
-                outline(batch, px, [h.rect.x, h.rect.y, h.rect.width, h.rect.height], h.color)?;
+        }
+        let texts = InfiniteTexts { search_placeholder: String::new(), confirm_label: String::new() };
+        let Some((st, nd)) = p.infinite.as_ref().filter(|(st, nd)| st.show_sacrifices && cpm::is_attached(&p.ui.tree, nd.window, p.nodes.container)) else { return Ok(()) };
+        let (idraw, _) = creative_infinite::draw(&p.ui.tree, assets, nd, st, &[], &texts, [0, 0], false);
+        let Some(s) = idraw.sacrifice else { return Ok(()) };
+        // The window's elements are the game's own; the moving parts take this frame's values.
+        for (node, cog) in nd.sacrifice_nodes.cogs.iter().zip(&s.cogs) {
+            if let Widget::Image(i) = &mut p.ui.tree.get_mut(*node).widget {
+                i.rotation = cog.rotation;
+                i.normalized_origin = [0.5; 2];
             }
-            if let (Some(icon), true) = (&b.draw.icon, sheet.size != [0, 0]) {
-                let frame = icon.frame.map(|f| [f.x, f.y, f.width, f.height]);
-                batch.draw_at(sheet.id, sheet.size, frame, icon.pos, icon.color, 0.0, [0.0; 2], [icon.scale, icon.scale], 0, 0.0)?;
+        }
+        if let Widget::ImageFramed(i) = &mut p.ui.tree.get_mut(nd.sacrifice_nodes.pistons).widget {
+            i.frame = s.piston_source;
+        }
+        trs_ui::text::ui_text_set_text(&mut p.ui.tree, nd.sacrifice_nodes.count, &s.count);
+        trs_ui::bestiary_screen::set_panel_colors(&mut p.ui.tree, nd.sacrifice_nodes.confirm, s.confirm_background, s.confirm_border);
+        p.ui.tree.recalculate(nd.sacrifice_nodes.panel);
+        draw_tree(&mut p.ui.tree, nd.sacrifice_nodes.panel, input, batch)?;
+        let spark = assets.get("Images/UI/Creative/Research_Spark");
+        for sp in &s.sparks {
+            let origin = [spark.size[0] as f32 / 2.0, spark.size[1] as f32 / 2.0];
+            batch.draw_at(spark.id, spark.size, None, sp.centre, sp.colour, 0.0, origin, [sp.scale; 2], 0, 0.0)?;
+        }
+        if self.slot_item > 0 {
+            let t = assets.get(&format!("Images/Item_{}", self.slot_item));
+            let size = t.size.map(|v| v as i32);
+            let f = if crate::hud_inputs::item_animated(self.slot_item) { trs_ui::slot::animation_frame(self.slot_item, item_ticks, size) } else { [0, 0, size[0], size[1]] };
+            let scale = (32.0 / f[2].max(f[3]).max(1) as f32).min(1.0);
+            let c = [s.slot.x as f32 + s.slot.width as f32 / 2.0, s.slot.y as f32 + s.slot.height as f32 / 2.0];
+            batch.draw_at(t.id, t.size, Some(f), c, [255; 4], 0.0, [f[2] as f32 / 2.0, f[3] as f32 / 2.0], [scale; 2], 0, 0.0)?;
+            if self.slot_stack > 1 {
+                let at = [s.slot.x as f32 + 10.0, s.slot.y as f32 + 26.0];
+                let _ = trs_ui::textdraw::draw_border_string(batch, fonts, &self.slot_stack.to_string(), at, [255; 4], 0.8, 0.0, 0.0, -1, &input.text)?;
             }
         }
         Ok(())
@@ -642,24 +806,6 @@ fn within(tree: &ElementTree, node: NodeId, target: NodeId) -> bool {
         cur = tree.get(c).parent;
     }
     false
-}
-
-fn rect4(r: Rect) -> [i32; 4] {
-    [r.x, r.y, r.width, r.height]
-}
-
-/// A solid rectangle from the one-pixel texture.
-fn fill(batch: &mut UiBatch, px: trs_ui::draw::Tex, r: Rect, color: [u8; 4]) -> Result<(), UiError> {
-    batch.draw_rect(px.id, px.size, None, rect4(r), color)
-}
-
-/// A 2-pixel outline of `dst` (`[x, y, w, h]`).
-fn outline(batch: &mut UiBatch, px: trs_ui::draw::Tex, dst: [i32; 4], color: [u8; 4]) -> Result<(), UiError> {
-    let [x, y, w, h] = dst;
-    batch.draw_rect(px.id, px.size, None, [x, y, w, 2], color)?;
-    batch.draw_rect(px.id, px.size, None, [x, y + h - 2, w, 2], color)?;
-    batch.draw_rect(px.id, px.size, None, [x, y, 2, h], color)?;
-    batch.draw_rect(px.id, px.size, None, [x + w - 2, y, 2, h], color)
 }
 
 #[cfg(test)]

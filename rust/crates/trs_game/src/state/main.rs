@@ -8819,6 +8819,7 @@ pub fn do_update_animate_disco_rgb<'a>(g: &'a Gen, this: &Cut) {
         g.main.disco_b.set((g.main.disco_b.get() - num));
         if (g.main.disco_b.get() <= 0i32) {
             g.main.disco_b.set(0i32);
+            g.disco_style.set(0i32);
         }
     }
 }

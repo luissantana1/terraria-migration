@@ -226,6 +226,7 @@ fn draw_npc(a: &Actor, p: &Pose, anchor: [f32; 2], shown: f32, v: &View, name_of
         a.scale,
     );
     let n = NpcDraw {
+        dummy: false,
         npc_type: a.npc,
         position: [anchor[0] + p.position[0], anchor[1] + p.position[1]],
         width: a.size[0],

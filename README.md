@@ -47,11 +47,11 @@ the original game or its servers. `trs_server` is the server without a window.
 | Own client: Vulkan, menus, sound | done |
 | Multiplayer (own protocol), server program | built and checked by scripts, not yet played by a person |
 | Threads | built and checked by scripts, not yet played by a person |
-| Look like the original | under way: V-1 to V-5, V-7 and V-8 of [plan 80](plans/80-visual-parity.md) done; next V-6, the particles |
+| Look like the original | built: V-1 to V-11 of [plan 80](plans/80-visual-parity.md); waits for a play test |
 | Mod loader | not started |
 
 **Known limits**
-- Most particle effects are still missing (V-6). Other known differences are listed in plan 80.
+- Shift, Ctrl and Alt clicks on inventory slots do nothing yet. Other known differences are listed in plan 80.
 - English only. No Steam features: no achievements or friends through Steam.
 - The Windows version was only tried with Proton, never on a real Windows. It is not signed, so Windows may warn at the first start.
 

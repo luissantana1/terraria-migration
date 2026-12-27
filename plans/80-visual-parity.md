@@ -1,4 +1,4 @@
-# 80 - Visual parity (planned 2026-12-26; V-1 to V-5, V-7 and V-8 built and checked the same day; V-6 waits for the user's go)
+# 80 - Visual parity (planned and built 2026-12-26, V-1 to V-11; waits for the user to play it)
 
 **Goal:** the port shows what the original shows, for the same world, moment and actions, except where the user decided otherwise (`VALIDATION_RULES.md`).
 
@@ -67,6 +67,32 @@ and per player: beard, the buffs that show, the three nebula rings, and where he
 party, lanterns, slime rain, blizzard, sandstorm, aurora), the Stardust Dragon, Paladin's Shield, the return gate, most of the 29 projectile types; of V-5, V-7 and V-8: held projectiles, the fade between water colours, the other
 wings (11, 40, 44, 47, 51), mount 54, the animated held items, stealth and the ghost costume, held backpacks, and the buffs `parity5` does not use. V-11 shows them.
 
+**V-6, V-9, V-10 and V-11: built 2026-12-26** (in one go, asked by the user). Pairs: `parity6` (sword slashes, ruler, wire tool, Deerclops, Duke Fishron), `parity7` (low sun, seven townspeople against
+zombies), and `parity1` to `parity5` again with the new programs. What differs in them is chance (clouds, stars, sparks, who shoots when) or the
+sandbox's saved map, which the original loads.
+- **Particles (V-6):** `trs_present/src/particles/`, `trs_client/src/particles.rs`. The game's announcements are now drawn. `TRS_PARTICLES=first,ticks` shows them one after the other for a test.
+- **Interface (V-9):** rulers, building grid, smart cursor outline, wire menu (its choice goes back to the game), NPC markers, interact icons, the Journey page (pictures, sliders, tooltips, sacrifice slot), the emote window:
+  `trs_client/src/{world_marks,creative_sliders,ui_panels}.rs`. The command `slots` accepts context 23 (the sacrifice slot) in Journey worlds.
+- **Sky and screen (V-10):** sun flare hidden by hills and clouds, light on leaves, screen shake, darkening and white-out, shimmer stars: `trs_client/src/{sun,shake}.rs`.
+- **Townspeople:** hats, party clothes, weapons, casting and shown items in play (`town_extras.rs`, `npcs.rs`).
+- **Monoliths**, placed and carried, switch sky and filter. **Moon:** the world's own style, and those of the event moons. **Titanium Storm:** its shards go through their shader.
+- **New parts of the looks message (0x98):** two downed bosses, head covered, curse, sun scorch, the particles, and `carried` (carried monoliths, and two facts of the world: Don't Starve and only Don't Starve). No snapshot version changed.
+
+**Faults in play fixed with them:**
+- **The game's global brightness was 0**, so every light check in the rules read darkness (among them the damage of the dark in Don't Starve worlds). `host.rs` sets it every tick now.
+- **The rainbow colour stopped after its first round** (Last Prism, rainbow items, rainbow torches): the translator dropped `DiscoStyle = 0` as a field of the window. Corrected in `Translate.cs`; one line of `state/main.rs`.
+- **The Journey menu could only be opened with its key** and lay under the inventory as a page of its own: it is now part of the open inventory, with its button, as in the original.
+- **The emote window and the bestiary drew nothing** (outside a batch).
+- **The Journey strips had no pictures on their buttons,** and the emote, bestiary and achievement pages lay under the inventory, the map and the bars: a page now covers all but the life bars, the pointer and its text.
+- **The bestiary's grid was empty:** slots, numbers, locks and the NPCs themselves are drawn (`trs_game/src/dummies.rs` poses them in a game that runs aside, `trs_client/src/bestiary_pictures.rs` draws them). `TRS_BESTIARY_ALL=1` shows every entry for a test. The description's panel grows with its text.
+- The info lines (clock, depth and others) lay over the map instead of below it; the label beside a thick pointer was 6 pixels off; Deerclops had no name under the pointer; drops made no sound.
+
+**Known and left (V-6, V-9, V-10):**
+- **Not only looks, needs the user's word:** Shift, Ctrl and Alt with a click on a slot (quick trash, sell, move to a chest, unequip, favourite) are not connected, and the Journey grid of unlimited items gives nothing.
+- Particles over the inventory while crafting and those of the room check; the First Fractal's copies (the item cannot be had in the original).
+- Bestiary: the background and the stars of the large picture, the vine or chain of hanging NPCs. Mouse wheel in the emote list, colour and glow per letter in chat and tooltips, the pet beside a menu character, Radial Hotbars (gamepad only).
+- The first seconds of a world are darker in the original; sun flare on the title; the storm branch of the lightning; info lines when the window is under 820 high and the housing page is open.
+
 ## Rules for each step
 
 1. **One read, one change, one build, one check** (user, 2026-12-25). Small differences found on the way are collected below and fixed in V-11.
@@ -85,17 +111,10 @@ wings (11, 40, 44, 47, 51), mount 54, the animated held items, stealth and the g
 
 ## Differences found on the way
 
-- Titanium Storm's shards (908) are drawn without their shader; the First Fractal's copies of the player (layer 6) are not drawn.
-- Townspeople in play: no party hat, no party clothes or pet breeds (all are drawn with `NPC_<type>`), and nothing in their hands when they attack or show an item. The credits have the hat, the sheets and the shown item (`trs_present/src/town_extras.rs`); the world's layer (`npcs.rs`) does not call them yet, and the weapons (Main.cs 27687-27895) are not ported.
-- The skies and filters of the monolith items a player carries stay off; the placed monoliths switch their sky but not their filter.
-- The Solar Pillar's health bar does not show (`parity2`; the original shows it): the bar is ported, what it is fed is to be checked.
-- The wire tools' projectiles always show red until the wire menu is connected (V-9).
 - The skies' colour reaches the tiles one tick late.
 - Frame time before and after (rule 4) was not compared for V-1 to V-3.
-- The outline of the tile the smart cursor points at is not drawn (V-9).
 - Simplified in V-5, V-7 and V-8: lily pads do not count as water for the waves; lava bubbles read the tile's liquid, not the prepared list; behind tiles the liquid is drawn once during a colour fade; the Last Prism's
   ripple skips one distance test; the rainbow wings and the Queen Slime mount take no dye; the sparks of the lightning buffs come with V-6; hearts and ogre spit are not turned with a lying player.
-- Sounds of falling drops are thrown away by the client.
 - `trs_present`'s example `proj_sweep_check` did not compile since V-3; repaired.
 - `parity4`, night: around the pylon and the relic the original's light is a little whiter (ours stays yellowish from the pylon), in three runs of three. The light values of the pylon and of the
   glitter are the same in the code; the cause is not found.

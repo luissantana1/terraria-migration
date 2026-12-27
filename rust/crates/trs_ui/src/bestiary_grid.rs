@@ -18,6 +18,8 @@
 //! Gaps: the `UIText` number is recorded as text and position (its font layout is the text port's); the hover text is the
 //! caller's string (`Main.instance.MouseText` is drawn by the host).
 
+use crate::draw::Assets;
+use crate::widgets;
 use crate::style::{CalculatedStyle, Rect, StyleDimension as SD};
 use crate::tree::{ElementTree, NodeId, KIND_ELEMENT};
 use std::ops::Range;
@@ -47,6 +49,8 @@ pub enum UnlockState {
 /// One entry as the caller gives it for the grid (the vanilla `BestiaryEntry`'s icon and collection info).
 #[derive(Clone, Debug, PartialEq)]
 pub struct EntryIn {
+    /// The net id of the NPC on its picture.
+    pub npc: Option<i32>,
     /// `UIInfoProvider.GetEntryUICollectionInfo().UnlockState`.
     pub unlock: UnlockState,
     /// `Icon.GetUnlockState(collectionInfo)`: whether the icon is drawn (else the locked icon).
@@ -256,6 +260,80 @@ pub struct ButtonDraw {
     pub hover_text: Option<String>,
 }
 
+/// What a button of the grid is made of: the box of its picture, and what changes under the pointer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BoxNodes {
+    pub icon: NodeId,
+    pub overlay: NodeId,
+    pub glow: NodeId,
+}
+
+fn centred(tree: &mut ElementTree, assets: &Assets, name: &str) -> NodeId {
+    let id = widgets::new_image(tree, assets, name);
+    let e = tree.get_mut(id);
+    (e.h_align, e.v_align, e.ignores_mouse) = (0.5, 0.5, true);
+    id
+}
+
+/// The box of a picture, or the lock (`UIBestiaryEntryIcon`), in a frame that cuts it off.
+fn icon(tree: &mut ElementTree, assets: &Assets, parent: NodeId, unlocked: bool) -> NodeId {
+    let id = tree.new_element("BestiaryEntryIcon", KIND_ELEMENT);
+    let e = tree.get_mut(id);
+    (e.width, e.height, e.ignores_mouse) = (SD::from_percent(1.0), SD::from_percent(1.0), true);
+    e.widget = widgets::Widget::Pictures(Vec::new());
+    tree.set_padding(id, 0.0);
+    tree.append(parent, id);
+    if !unlocked {
+        let lock = centred(tree, assets, "Images/UI/Bestiary/Icon_Locked");
+        if let widgets::Widget::Image(i) = &mut tree.get_mut(lock).widget {
+            i.color = [(255.0 * LOCKED_ALPHA) as u8; 4];
+        }
+        tree.append(id, lock);
+    }
+    id
+}
+
+fn frame(tree: &mut ElementTree, parent: NodeId) -> NodeId {
+    let id = tree.new_element("BestiaryEntryFrame", KIND_ELEMENT);
+    let e = tree.get_mut(id);
+    (e.width, e.height) = (SD::new(-4.0, 1.0), SD::new(-4.0, 1.0));
+    (e.h_align, e.v_align, e.ignores_mouse, e.overflow_hidden) = (0.5, 0.5, true, true);
+    tree.set_padding(id, 0.0);
+    tree.append(parent, id);
+    id
+}
+
+/// `new UIBestiaryEntryButton(entry, isAPrettyPortrait: false)`: its parts, in the order they are drawn.
+pub fn furnish(tree: &mut ElementTree, assets: &Assets, button: NodeId, entry: &EntryIn) -> BoxNodes {
+    let holder = frame(tree, button);
+    let back = centred(tree, assets, "Images/UI/Bestiary/Slot_Back");
+    tree.append(holder, back);
+    let icon = icon(tree, assets, holder, entry.unlocked_icon);
+    if let Some(n) = entry.display_index {
+        let number = crate::text::new_ui_text(tree, assets, &n.to_string(), NUMBER_SCALE, false);
+        let e = tree.get_mut(number);
+        (e.left, e.top, e.ignores_mouse) = (SD::from_pixels(NUMBER_OFFSET), SD::from_pixels(NUMBER_OFFSET), true);
+        tree.append(button, number);
+    }
+    let [overlay, front, glow] = ["Overlay", "Front", "Selection"].map(|n| centred(tree, assets, &format!("Images/UI/Bestiary/Slot_{n}")));
+    [overlay, front, glow].iter().for_each(|&id| tree.append(button, id));
+    BoxNodes { icon, overlay, glow }
+}
+
+/// `UIBestiaryNPCEntryPortrait`: 193 by 112, with its frame in front. Left: the background of the NPC's home and the stars.
+pub fn portrait(tree: &mut ElementTree, assets: &Assets, parent: NodeId, unlocked: bool) -> NodeId {
+    let id = tree.new_element("BestiaryNPCEntryPortrait", KIND_ELEMENT);
+    let e = tree.get_mut(id);
+    (e.width, e.height, e.left) = (SD::from_pixels(193.0), SD::from_pixels(112.0), SD::from_pixels(4.0));
+    tree.set_padding(id, 0.0);
+    tree.append(parent, id);
+    let holder = frame(tree, id);
+    let icon = icon(tree, assets, holder, unlocked);
+    let front = centred(tree, assets, "Images/UI/Bestiary/Portrait_Front");
+    tree.append(id, front);
+    icon
+}
+
 /// The record of a button (the entry's `EntryIn`, the button's laid-out rectangle, the grid's hover state).
 pub fn button_draw(tree: &ElementTree, button: NodeId, entry: &EntryIn, hovered: bool) -> ButtonDraw {
     let d: CalculatedStyle = tree.dimensions(button);
@@ -285,6 +363,7 @@ mod tests {
 
     fn entry(i: i32) -> EntryIn {
         EntryIn {
+            npc: None,
             unlock: UnlockState::CanShowStats,
             unlocked_icon: i % 3 != 0,
             display_index: if i % 2 == 0 { Some(i) } else { None },

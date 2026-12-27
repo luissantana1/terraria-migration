@@ -38,7 +38,7 @@ pub fn game_with_looks(save_folder: &str) -> Game {
     g
 }
 
-fn bytes(f: impl FnOnce(List<u8>)) -> Vec<u8> {
+pub(crate) fn bytes(f: impl FnOnce(List<u8>)) -> Vec<u8> {
     let l = List::new();
     f(l.clone());
     l.to_vec()

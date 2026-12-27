@@ -22,7 +22,7 @@ const TICKS_PER_SECOND: f64 = 60.0;
 const MAX_TICKS_PER_FRAME: u32 = 5;
 
 /// The local player's scene facts the filter inputs take from the metrics scan (all false and 0 until the first scan).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneFacts {
     pub zone_rain: bool,
     pub zone_snow: bool,
@@ -31,6 +31,31 @@ pub struct SceneFacts {
     pub sandstorm_severity: f32,
     pub zone_shimmer: bool,
     pub graveyard_tiles: i32,
+    /// The placed monoliths near: the event ones (or -1), then blood moon, noir, CRT, retro, radio thing.
+    pub active_monolith: i32,
+    pub monoliths: [bool; 5],
+    /// What the player carries of them ([`crate::looks::Own::carried`]).
+    pub carried: u16,
+    pub behind_backwall: bool,
+    pub sun_scorch: u16,
+    pub wind: f32,
+    pub raining: f32,
+    pub remix: bool,
+    pub deerclops: bool,
+    pub clock: f32,
+    pub storm_effects: bool,
+    pub heat_distortion: bool,
+    pub wave_quality: i32,
+}
+
+impl Default for SceneFacts {
+    fn default() -> Self {
+        Self {
+            zone_rain: false, zone_snow: false, zone_desert: false, sandstorm_visible: false, sandstorm_severity: 0.0, zone_shimmer: false, graveyard_tiles: 0,
+            active_monolith: -1, monoliths: [false; 5], carried: 0, behind_backwall: false, sun_scorch: 0, wind: 0.0, raining: 0.0, remix: false, deerclops: false,
+            clock: 0.0, storm_effects: true, heat_distortion: true, wave_quality: 2,
+        }
+    }
 }
 
 pub fn enabled() -> bool {
@@ -103,6 +128,7 @@ impl FilterLayer {
         let (w, h) = (px.0 as f32 / zoom, px.1 as f32 / zoom);
         let tl = [v.camera[0] - w / 2.0, v.camera[1] - h / 2.0];
         let center = v.camera;
+        let carried = |i: u16| facts.carried & (1 << i) != 0;
         FilterInputs {
             tile_center: [(center[0] / 16.0) as i32, (center[1] / 16.0) as i32],
             center,
@@ -115,38 +141,38 @@ impl FilterLayer {
             tower_vortex: npc[2],
             tower_solar: npc[3],
             moon_lord: npc[4],
-            active_monolith: -1,
-            blood_moon_monolith: false,
-            noir_monolith: false,
-            crt_monolith: false,
-            retro_monolith: false,
-            radio_monolith: false,
-            behind_backwall: false,
+            active_monolith: facts.active_monolith,
+            blood_moon_monolith: facts.monoliths[0],
+            noir_monolith: facts.monoliths[1],
+            crt_monolith: facts.monoliths[2],
+            retro_monolith: facts.monoliths[3],
+            radio_monolith: facts.monoliths[4],
+            behind_backwall: facts.behind_backwall,
             graveyard_tiles: facts.graveyard_tiles,
-            zone_shimmer: facts.zone_shimmer,
-            p_vortex: false,
-            p_nebula: false,
-            p_stardust: false,
-            p_solar: false,
-            p_moon_lord: false,
-            p_blood_moon: false,
-            p_dont_starve: false,
-            p_noir: false,
-            p_crt: false,
-            p_retro: false,
-            sun_scorch: 0,
+            zone_shimmer: facts.zone_shimmer || carried(10),
+            p_vortex: carried(0),
+            p_nebula: carried(1),
+            p_stardust: carried(2),
+            p_solar: carried(3),
+            p_moon_lord: carried(4),
+            p_blood_moon: carried(5),
+            p_dont_starve: carried(6),
+            p_noir: carried(7),
+            p_crt: carried(8),
+            p_retro: carried(9),
+            sun_scorch: facts.sun_scorch as i32,
             blood_moon: v.sky.blood_moon,
             day_time: v.sky.day_time,
             time: v.sky.time,
-            wind_speed_current: 0.0,
+            wind_speed_current: facts.wind,
             cloud_alpha: v.sky.cloud_alpha,
-            max_raining: 0.0,
+            max_raining: facts.raining,
             sandstorm_severity: facts.sandstorm_severity,
-            use_storm_effects: true,
-            use_heat_distortion: true,
-            only_dont_starve_world: false,
-            remix_world: false,
-            wave_quality: 2,
+            use_storm_effects: facts.storm_effects,
+            use_heat_distortion: facts.heat_distortion,
+            only_dont_starve_world: carried(12),
+            remix_world: facts.remix,
+            wave_quality: facts.wave_quality,
             moon_phase: v.sky.moon_phase,
             screen_position: tl,
             screen_height: (h as i32).max(1),
@@ -155,11 +181,16 @@ impl FilterLayer {
             max_tiles_y: v.world.height as i32,
             world_surface: v.world.world_surface as f64,
             rock_layer: v.world.rock_layer as f64,
-            global_time: 0.0,
+            global_time: facts.clock,
             update_visual_effects: true,
-            deerclops_near: false,
+            deerclops_near: facts.deerclops,
             shimmer_alpha_for_filters: 0.0,
         }
+    }
+
+    /// `SceneState.outsideWeatherEffectIntensity`.
+    pub fn outside(&self) -> f32 {
+        self.keep.outside
     }
 
     pub fn shimmer_alpha(&self) -> f32 {

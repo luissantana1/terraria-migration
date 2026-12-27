@@ -1,0 +1,50 @@
+# Visual parity, plan 80, V-6, V-9, V-10: the sun low over the trees (flare, light behind the leaves), the swings and hits that spark, a ruler and the
+# wire tool in the hand, Deerclops shaking the ground, Duke Fishron's darkness (arena scene, CAP_CLOCK=free, an absolute SCRIPT_OVERRIDE).
+0 arena
+30 key a down
+31 key a up
+90 tele 22400 3780
+92 stats 400 400 400 400
+95 time 49000 1
+150 grab p6_dusk
+160 time 5200 1
+215 grab p6_dawn
+220 time 27000 1
+225 tele 34878 3078
+230 give 0 368 1
+230 give 1 757 1
+230 give 2 273 1
+230 give 3 486 1
+230 give 4 3611 1
+235 npc 488 60 0 0
+240 key 1 down
+242 key 1 up
+245 aim 200 0
+250 mouse left down
+262 grab p6_excalibur
+268 grab p6_excalibur2
+275 mouse left up
+290 key 2 down
+292 key 2 up
+295 mouse left down
+312 grab p6_terra
+320 grab p6_terra2
+325 mouse left up
+340 key 3 down
+342 key 3 up
+345 mouse left down
+358 grab p6_night
+365 mouse left up
+400 key 4 down
+402 key 4 up
+420 grab p6_ruler
+430 key 5 down
+432 key 5 up
+450 grab p6_wire
+460 clear
+470 npc 668 500 0 0
+600 grab p6_deer
+700 clear
+710 npc 370 300 -200 0
+790 grab p6_fishron
+800 end

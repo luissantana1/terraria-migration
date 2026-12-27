@@ -964,7 +964,7 @@ fn rand_int(seed: &mut u64, max: i32) -> i32 {
 }
 
 /// `Utils.RandomInt(ref seed, min, max)` (Utils.cs 2448): `RandomInt(max - min) + min`.
-fn rand_int_range(seed: &mut u64, min: i32, max: i32) -> i32 {
+pub(crate) fn rand_int_range(seed: &mut u64, min: i32, max: i32) -> i32 {
     rand_int(seed, max - min) + min
 }
 

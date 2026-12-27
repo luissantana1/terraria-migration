@@ -596,6 +596,7 @@ impl BestiaryTable {
                 let unlock = leaf_unlock(&e.rule, e.net_ids.first().copied(), row, cavern).unwrap_or(e.unlock_static);
                 let icon = &e.icons[unlock as usize];
                 EntryIn {
+                    npc: e.net_ids.first().copied(),
                     unlock,
                     unlocked_icon: icon.unlocked,
                     display_index: e.display_index,

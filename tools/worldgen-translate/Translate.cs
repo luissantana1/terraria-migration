@@ -1476,7 +1476,7 @@ sealed class Emit
 	static bool Shown(IOperation op) => op switch
 	{
 		IArrayElementReferenceOperation a => a.Indices.All(Pure) && (Shown(a.ArrayReference) || a.ArrayReference is IFieldReferenceOperation { Instance: null } && Client.Contains(a.Type.ToDisplayString())),
-		IFieldReferenceOperation f => Client.Contains(f.Field.ContainingType.ToDisplayString()) && (f.Instance == null || Pure(f.Instance)) || !f.Field.IsStatic && f.Field.ContainingType.ToDisplayString() == "Terraria.Main" && Pure(f.Instance),
+		IFieldReferenceOperation f => Client.Contains(f.Field.ContainingType.ToDisplayString()) && (f.Instance == null || Pure(f.Instance)) || !f.Field.IsStatic && f.Field.Name != "DiscoStyle" && f.Field.ContainingType.ToDisplayString() == "Terraria.Main" && Pure(f.Instance),
 		_ => false,
 	};
 	static readonly HashSet<string> Client = new HashSet<string> { "Terraria.Rain", "Terraria.CombatText", "Terraria.PopupText" };

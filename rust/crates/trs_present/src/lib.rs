@@ -75,6 +75,7 @@ pub mod proj_draw_methods;
 pub mod proj_draw_stardew;
 pub mod proj_trail_readers;
 pub mod armor_framing;
+pub mod particles;
 pub mod player_body;
 pub mod player_head;
 pub mod player_head_only;

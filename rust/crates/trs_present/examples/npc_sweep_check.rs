@@ -90,6 +90,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
         scale,
     );
     let n = NpcDraw {
+        dummy: false,
         npc_type,
         position: [px, py],
         width: w,

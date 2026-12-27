@@ -15,7 +15,7 @@ use super::paint::{tile_paint, PaintPass};
 use super::sight::{biome_light, is_harvestable, tile_light};
 use super::tile_data::{self, tile_draw_data, TileDrawData};
 use super::tiles::{draws_in_solid_layer, is_visible};
-use super::trees::{wind_cycle, TreeDraw};
+use super::trees::{seams, wind_cycle, TreeDraw};
 use super::{color_mul, Area, DrawEnv, Tex};
 use crate::tables::{main, tile_sets, wall_sets};
 use crate::{Tile, World};
@@ -51,7 +51,7 @@ impl WindGrid {
     }
 
     /// `GetWindTime`: the ticks since somebody passed (0 after `total`), and which way.
-    fn passed(&self, x: i32, y: i32, total: i32) -> (i32, [i32; 2]) {
+    pub fn passed(&self, x: i32, y: i32, total: i32) -> (i32, [i32; 2]) {
         match self.cells.get(&(x, y)) {
             Some(&(at, dx, dy)) => (if at + total < self.time { 0 } else { self.time - at }, [dx, dy]),
             None => (0, [0; 2]),
@@ -259,10 +259,11 @@ fn grass(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeD
         paint,
         flip: d.flip_x,
         scale: 1.0,
+        lit: seams(source(&d), [(d.width / 2) as f32, (16 - d.half_brick_height - d.top) as f32], 0),
     };
     out.push(draw);
     if let Some((tex, src, color)) = d.glow {
-        out.push(TreeDraw { tex, src, color, paint: None, ..draw });
+        out.push(TreeDraw { tex, src, color, paint: None, lit: Some(-1), ..draw });
     }
 }
 
@@ -298,10 +299,10 @@ fn any_direction(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut V
     }
     let bend = wind + (push[0] * dir[0] + push[1] * dir[1]);
     let (tex, paint) = sheet(w, env, y, t);
-    let draw = TreeDraw { tex, src: source(&d), pos, rotation: bend * 0.1, origin, color, paint, flip: d.flip_x, scale: 1.0 };
+    let draw = TreeDraw { tex, src: source(&d), pos, rotation: bend * 0.1, origin, color, paint, flip: d.flip_x, scale: 1.0, lit: seams(source(&d), origin, 0) };
     out.push(draw);
     if let Some((tex, _, color)) = d.glow {
-        out.push(TreeDraw { tex, color, paint: None, ..draw });
+        out.push(TreeDraw { tex, color, paint: None, lit: Some(-1), ..draw });
     }
 }
 
@@ -364,6 +365,7 @@ fn tall(w: &World, env: &DrawEnv, x: i32, mut y: i32, out: &mut Vec<TreeDraw>) {
                 corner[0] += if d.flip_x { 6.0 } else { -6.0 };
             }
             let (tex, paint) = sheet(w, env, j, &t);
+            let sides = (i > x) as i8 | ((i < x + sx - 1) as i8) << 1 | ((j > y) as i8) << 2 | ((j < y + sy - 1) as i8) << 3;
             let draw = TreeDraw {
                 tex,
                 src: source(&d),
@@ -374,11 +376,12 @@ fn tall(w: &World, env: &DrawEnv, x: i32, mut y: i32, out: &mut Vec<TreeDraw>) {
                 paint,
                 flip: d.flip_x,
                 scale: 1.0,
+                lit: seams(source(&d), [foot[0] - corner[0], foot[1] - corner[1]], sides),
             };
             out.push(draw);
             if ty == 27 {
                 let [sx, sy, sw, sh] = draw.src;
-                out.push(TreeDraw { src: [sx, sy + 74, sw, sh], color: [255; 4], ..draw });
+                out.push(TreeDraw { src: [sx, sy + 74, sw, sh], color: [255; 4], lit: Some(-1), ..draw });
             }
         }
     }
@@ -475,6 +478,7 @@ fn hanging(w: &World, env: &DrawEnv, x: i32, y: i32, out: &mut Vec<TreeDraw>) {
                 paint,
                 flip: d.flip_x,
                 scale: 1.0,
+                lit: None,
             };
             let glass = (ty == 660 && j == y + sy - 1).then_some(TreeDraw { tex: Tex::Image("Extra_260"), color: [255; 4], paint: None, ..draw });
             out.extend(glass);
@@ -595,10 +599,12 @@ fn vine(w: &World, env: &DrawEnv, x: i32, root: i32, out: &mut Vec<TreeDraw>) {
             biome_light(env, t.tile_type, &mut color);
             let (tex, paint) = sheet(w, env, y, &t);
             let origin = [(d.width / 2) as f32, (d.half_brick_height - d.top) as f32];
-            let draw = TreeDraw { tex, src: source(&d), pos: s.pos, rotation: angle, origin, color, paint, flip: d.flip_x, scale: 1.0 };
+            let below = w.tile(x, y + 1);
+            let more = below.active() && tile_sets::VINE_THREADS.has(below.tile_type as u32);
+            let draw = TreeDraw { tex, src: source(&d), pos: s.pos, rotation: angle, origin, color, paint, flip: d.flip_x, scale: 1.0, lit: seams(source(&d), origin, more as i8 * 8) };
             out.push(draw);
             if let Some((tex, src, color)) = d.glow {
-                out.push(TreeDraw { tex, src, color, paint: None, ..draw });
+                out.push(TreeDraw { tex, src, color, paint: None, lit: Some(-1), ..draw });
             }
         }
         step(&mut s.pos, angle + std::f32::consts::FRAC_PI_2);
@@ -620,7 +626,9 @@ fn rising_vine(w: &World, env: &DrawEnv, x: i32, root: i32, out: &mut Vec<TreeDr
             let color = if t.fullbright_block() { [255; 4] } else { env.light(x, y) };
             let (tex, paint) = sheet(w, env, y, &t);
             let origin = [(d.width / 2) as f32, (d.half_brick_height - d.top + d.height) as f32];
-            out.push(TreeDraw { tex, src: source(&d), pos: s.pos, rotation: angle, origin, color, paint, flip: d.flip_x, scale: 1.0 });
+            let above = w.tile(x, y - 1);
+            let more = above.active() && tile_sets::REVERSE_VINE_THREADS.has(above.tile_type as u32);
+            out.push(TreeDraw { tex, src: source(&d), pos: s.pos, rotation: angle, origin, color, paint, flip: d.flip_x, scale: 1.0, lit: seams(source(&d), origin, more as i8 * 4) });
         }
         step(&mut s.pos, angle - std::f32::consts::FRAC_PI_2);
     }
@@ -660,6 +668,7 @@ fn lens(env: &DrawEnv, x: i32, y: i32, out: &mut Vec<TreeDraw>) {
         paint: None,
         flip: false,
         scale: 1.0,
+        lit: None,
     };
     out.push(draw);
     let turn = env.anim.global_time_wrapped_hourly / 5.0;
@@ -681,7 +690,7 @@ fn floating(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<Tr
     let light = if middle.fullbright_block() { [255; 4] } else { env.light(x, y) };
     let bob = wave(env, 5.0);
     let kind = t.frame_x as i32 / 54;
-    let draw = TreeDraw { tex: Tex::BlackTile, src: [0; 4], pos: [(x * 16 + 24) as f32, (y * 16 + 24) as f32 + bob * 4.0], rotation: 0.0, origin: [25.0; 2], color: light, paint: None, flip: false, scale: 1.0 };
+    let draw = TreeDraw { tex: Tex::BlackTile, src: [0; 4], pos: [(x * 16 + 24) as f32, (y * 16 + 24) as f32 + bob * 4.0], rotation: 0.0, origin: [25.0; 2], color: light, paint: None, flip: false, scale: 1.0, lit: None };
     let (draw, halo) = if t.tile_type == 597 {
         let row = (env.tile_frame_counter(597) + x + y) % 64 / 8;
         let color = color_mul(lerp_to_white(light, 0.8), 0.7);
@@ -704,7 +713,7 @@ fn floating(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<Tr
 /// The item on the furniture whose top left is (`x`, `y`), if there is one: its middle, or its foot on a plate, stands at `at`.
 fn contents(env: &DrawEnv, [x, y]: [i32; 2], at: [f32; 2], limit: i32, color: [u8; 4], flip: bool) -> Option<TreeDraw> {
     let c = env.contents.get(&(x, y))?;
-    Some(TreeDraw { tex: Tex::Contents, src: [x, y, limit, 0], pos: at, rotation: 0.0, origin: [0.0; 2], color, paint: None, flip, scale: c.scale })
+    Some(TreeDraw { tex: Tex::Contents, src: [x, y, limit, 0], pos: at, rotation: 0.0, origin: [0.0; 2], color, paint: None, flip, scale: c.scale, lit: None })
 }
 
 /// The jar's glass takes the colour of what is in it (TileDrawing.cs 9724-9782).
@@ -758,7 +767,7 @@ fn legacy(env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDraw>) {
         });
         return;
     }
-    let draw = TreeDraw { tex: Tex::Image("SunOrb"), src: [0, 0, 26, 26], pos: [(x * 16 + 8) as f32, (y * 16 - 36) as f32], rotation: 0.0, origin: [13.0; 2], color: [255; 4], paint: None, flip: false, scale: 1.0 };
+    let draw = TreeDraw { tex: Tex::Image("SunOrb"), src: [0, 0, 26, 26], pos: [(x * 16 + 8) as f32, (y * 16 - 36) as f32], rotation: 0.0, origin: [13.0; 2], color: [255; 4], paint: None, flip: false, scale: 1.0, lit: None };
     if t.tile_type == 237 {
         let p = env.anim.mouse_text_color;
         out.push(TreeDraw { color: [p, p, p, 0], rotation: env.anim.sun_circle, ..draw });

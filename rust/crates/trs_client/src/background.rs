@@ -148,6 +148,8 @@ impl BgInputs {
             jungle_back_style: h.jungle_back_style,
             hell_back_style: h.hell_back_style,
             world_id: h.world_id,
+            moon_type: i32::from(h.moon_type),
+            tenth_anniversary_world: w.tenth_anniversary_world,
             jungle_bg: ids.jungle_style,
             hallow_bg: ids.hallow_style,
             tree_bg: ids.tree_bg,
@@ -172,6 +174,15 @@ impl BgInputs {
         // `Main.numClouds` is the world's (the file's value, version 43); the 60 stand-in kept about a third of vanilla's clouds.
         self.num_clouds = w.num_clouds;
         self.raining = w.raining != 0;
+        // What the rare clouds and the moon of an event go by; the sun wears glasses with its player (`head == 12`).
+        use terraria_rs::sim::snapshot as sn;
+        let flag = |bit: u64| w.event_flags & bit != 0;
+        (self.pumpkin_moon, self.snow_moon) = (flag(sn::SNAP_EVENT_PUMPKIN_MOON), flag(sn::SNAP_EVENT_SNOW_MOON));
+        (self.hard_mode, self.crimson) = (flag(sn::SNAP_EVENT_HARD_MODE), flag(sn::SNAP_EVENT_CRIMSON));
+        self.downed = [11, 12, 13].map(|bit| flag(1 << bit));
+        if let Some(p) = snap.players.iter().find(|p| p.index as i32 == i32::from(local)) {
+            self.head12 = p.head == 12;
+        }
         if let Some(row) = snap.entities.iter().find(|e| e.kind == SNAP_PLAYER && e.index == local as i32) {
             let s = row.status;
             let scene = &mut self.scene;
@@ -337,13 +348,13 @@ fn cloud_uniform(i: &BgInputs, v: &WorldView, sky: &trs_present::bg_sky::SkyStat
 /// One cloud as a misc draw of the real `HorizonClouds` pass (plan 69, L3 part 5; the 7g1 e stand-in was the LensFlare pass).
 /// The vertices are the SpriteBatch quad in unzoomed pixels, the matrix maps them through the zoom to the drawable.
 pub struct BgMisc {
-    pass: trs_render::ShaderId,
-    vertices: Vec<trs_render::MiscVertex>,
-    indices: [u16; 6],
-    registers: [[f32; 4]; 16],
-    matrix: [[f32; 4]; 4],
-    s0: trs_render::MiscS0,
-    after_sprites: usize,
+    pub(crate) pass: trs_render::ShaderId,
+    pub(crate) vertices: Vec<trs_render::MiscVertex>,
+    pub(crate) indices: [u16; 6],
+    pub(crate) registers: [[f32; 4]; 16],
+    pub(crate) matrix: [[f32; 4]; 4],
+    pub(crate) s0: trs_render::MiscS0,
+    pub(crate) after_sprites: usize,
 }
 
 impl BgMisc {
@@ -533,6 +544,7 @@ fn sky_in(i: &BgInputs, v: &WorldView, tl: [f32; 2], px: (u32, u32)) -> SkyIn {
     // The probe's scene top: `(0 - screenPosition.Y) / (worldSurface * 16 - 600) * 200`, in float.
     let bg_top_y = if i.game_menu { 0 } else { ((0f32 - tl[1] as f32) / ((ws as f32) * 16f32 - 600f32) * 200f32) as i32 };
     SkyIn {
+        shimmer_alpha: i.shimmer_alpha,
         gate_sky: (tl[1] as f64) < ws * 16.0 + 16.0,
         gate_sun: (((tl[1] as f32) / 16f32) as f64) < ws + 2.0,
         day_time: v.sky.day_time,
@@ -691,6 +703,8 @@ pub struct SkyEvents {
     pub pillars: [Option<[f32; 2]>; 4],
     /// The type of the active monolith, or -1.
     pub monolith: i32,
+    /// Those the player carries, by bit in the order of the skies.
+    pub carried: u16,
     /// How far the Moon Lord is.
     pub moon_lord: Option<f32>,
     pub rain: bool,
@@ -716,7 +730,7 @@ impl SkyEvents {
         let mut put = |name, on| all.push((name, on, [0.0; 2]));
         put("MoonLord", self.moon_lord.is_some());
         for (i, name) in ["MonolithVortex", "MonolithNebula", "MonolithStardust", "MonolithSolar", "MonolithMoonLord"].into_iter().enumerate() {
-            put(name, alone && self.monolith == i as i32);
+            put(name, alone && self.monolith == i as i32 || self.carried & (1 << i) != 0);
         }
         let storm = self.rain && self.snow;
         put("Aurora", self.snow && !day && !storm && graveyard < 0.5);
@@ -841,6 +855,8 @@ pub struct Background {
     wx: WxState,
     /// The rain's draws of the last tick (`DrawRain`): drawn after the projectiles (`draw_weather`).
     wx_draws: Vec<BgDraw>,
+    /// How free of hills and clouds the points about the sun were in the last draw ([`crate::sun::points`]).
+    pub sun_free: [f32; 64],
 }
 
 impl Background {
@@ -891,6 +907,7 @@ impl Background {
             magma_counter: 0,
             wx: WxState::new(WX_SEED),
             wx_draws: Vec::new(),
+            sun_free: [1.0; 64],
         }
     }
 
@@ -1208,6 +1225,17 @@ impl Background {
         self.preferred_style
     }
 
+    /// Where the sun or moon stood in the last sky, in pixels of the unscaled view, and the view's size.
+    pub fn celestial(&self) -> ([f32; 2], [f32; 2]) {
+        let view = [self.view.0.max(1.0), self.view.1.max(1.0)];
+        (self.sky.sky.celestial_px, view)
+    }
+
+    /// `ShouldDrawSurfaceBackground`.
+    pub fn surface_shown(&self) -> bool {
+        !self.inputs.remix_world && !self.inputs.map_fullscreen
+    }
+
     /// The style the background is on now (`BgStyle`, vanilla's `Main.bgStyle`).
     /// The frame's sprites (7f3): the last tick's draws, zoomed like the world's, appended to `out` before the world tiles.
     /// A sheet still loading is skipped. Advances the magma frame (vanilla's `magmaBGFrameCounter`).
@@ -1216,6 +1244,7 @@ impl Background {
         // clouds (plan 69, 7g1 e) go in where the surface had drawn `after` draws: each pass is flushed between the layers.
         let base = out.len();
         let mut sprites = to_sprites(self.sky_gradient.iter().chain(self.sky_draws.stars.iter()).chain(self.sky_draws.sun.iter()), content, renderer, size_of);
+        let behind = sprites.len();
         // The clouds are misc draws of the HorizonClouds pass (L3 part 5), placed after the sprites drawn before them.
         let uni = self.cloud_uniform;
         let view = self.view;
@@ -1236,6 +1265,18 @@ impl Background {
             }
         }
         self.misc = misc;
+        // What hides the sun: the original counts the pixels drawn over the sky.
+        self.sun_free = crate::sun::points(self.celestial().0).map(|p| {
+            let hills = sprites[behind..].iter().map(|s| crate::sun::hides(s, p, content));
+            let clouds = self.misc.iter().map(|m| crate::sun::cloud_hides(m, p, content));
+            hills.chain(clouds).fold(1.0, |free, a| free * (1.0 - a)) * (1.0 - self.inputs.shimmer_alpha.clamp(0.0, 1.0))
+        });
+        // The shimmer's black over the background, with stars of its own (Main.cs 63552-63573; the original draws the water behind the walls
+        // between the two).
+        if self.inputs.shimmer_alpha > 0.0 {
+            sprites.push(Sprite::solid(0.0, 0.0, self.view.0, self.view.1, [0.0, 0.0, 0.0, self.inputs.shimmer_alpha]));
+            sprites.extend(to_sprites(self.sky_draws.shimmer.iter(), content, renderer, size_of));
+        }
         out.extend(zoomed(sprites, zoom));
         self.magma_counter += 1;
         if self.magma_counter >= 8 {

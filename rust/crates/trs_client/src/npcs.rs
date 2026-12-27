@@ -32,6 +32,7 @@ use trs_world::World;
 use trs_present::cantalk;
 use trs_present::npc_frame::{advance_fx, frame_rotation, turns_rotation, FrameEffects, FrameExtra, FrameInput, FrameState, Host, Neighbour, PickBubble, Talk};
 use trs_present::npc_frame_count::frame_count;
+use trs_present::town_extras;
 use trs_present::npc_draw_boss::{MouseTextPulse, SlaveSlime, TileFrameSeed};
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -247,6 +248,8 @@ pub struct Npcs {
     rows: Vec<Row>,
     /// The rows are critters on anchors: what they show is in the row, nothing is animated here.
     as_given: bool,
+    /// Drawn in full light, for a page of the interface.
+    lit: bool,
     /// The Moon Lord's core opened its eye since the last [`Npcs::take_core_opened`]: where it is.
     core_opened: Option<[f32; 2]>,
     /// The crystal events of the last draw, taken by [`Npcs::take_crystal_events`] (the filter layer's input).
@@ -398,6 +401,15 @@ impl Npcs {
     }
 
     /// For the critters on anchors (plan 80, V-5).
+    pub fn for_pictures() -> Self {
+        Self { lit: true, ..Self::for_critters() }
+    }
+
+    /// These rows are drawn next.
+    pub fn show(&mut self, rows: Vec<Row>) {
+        self.rows = rows;
+    }
+
     pub fn for_critters() -> Self {
         Self { as_given: true, ..Self::new(Vec::new()) }
     }
@@ -406,6 +418,7 @@ impl Npcs {
         Self {
             rows,
             as_given: false,
+            lit: false,
             crystal_events: std::cell::RefCell::new(Vec::new()),
             pillar_events: std::cell::RefCell::new(Vec::new()),
             misc: std::cell::RefCell::new(Vec::new()),
@@ -534,6 +547,27 @@ impl Npcs {
                 }
             }
         }
+        // What townspeople wear, hold and show (V-11).
+        let hard = self.flag(terraria_rs::sim::snapshot::SNAP_EVENT_HARD_MODE);
+        let party = self.flag(terraria_rs::sim::snapshot::SNAP_EVENT_PARTY_IS_UP);
+        let mut wanted: BTreeSet<String> = BTreeSet::new();
+        for r in self.rows.iter().filter(|r| town_extras::town_sheet(r.type_, 0, 0).is_some()) {
+            wanted.extend(town_extras::town_sheet(r.type_, r.snap.alt_texture, r.snap.town_variant));
+            if party {
+                wanted.insert(town_extras::HATS.to_string());
+            }
+            wanted.extend(town_extras::held_sheets(r.type_, r.ai, r.snap.town_variant, hard));
+            if r.ai[0] == 23.0 && r.ai[2] > 0.0 {
+                wanted.insert(format!("Images/Item_{}", r.ai[2] as i32));
+            }
+        }
+        for name in wanted {
+            if !self.named.contains_key(&name) {
+                if let Some((id, (w, h))) = content.texture(&name, renderer).and_then(|id| Some((id, size_of(id)?))) {
+                    self.named.insert(name, (id, (w as i32, h as i32)));
+                }
+            }
+        }
         for (i, slot) in self.ghoul_glow.iter_mut().enumerate() {
             if slot.is_none() && self.rows.iter().any(|r| r.type_ == 525 + i as i32) {
                 *slot = content.texture(&format!("Images/Glow_{}", 169 + i), renderer);
@@ -546,6 +580,10 @@ impl Npcs {
                 }
             }
         }
+    }
+
+    fn flag(&self, bit: u64) -> bool {
+        self.snap_world.is_some_and(|w| w.event_flags & bit != 0)
     }
 
     /// Whether the layer draws this row: its type is ported, and a 677 has its trail in the dump.
@@ -767,7 +805,7 @@ impl Npcs {
         }
         let order = self.order(looks, part);
         let filter = self.moon_filter(v.camera);
-        let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
+        let nw = v.env.light.clone().filter(|_| !self.lit).map(|light| NativeWorld::new(&v.world, light));
         let mut frame = Counts::default();
         // The visual clocks of this tick (see `visual_clocks`): the Faeling's hue and the Deerclops' glow.
         let (time_for_visual_effects, global_time) = self.visual_clocks();
@@ -819,6 +857,7 @@ impl Npcs {
                 r.scale,
             );
             let n = NpcDraw {
+                dummy: self.lit,
                 npc_type: r.type_,
                 position,
                 width: r.width,
@@ -936,6 +975,7 @@ impl Npcs {
                                 .and_then(|item| named.get(&format!("Images/Item_{item}")).map(|&(id, size)| (id, trs_present::npc_draw::item_draw_frame(item, size, self.ticks))));
                             SlaveSlime {
                                 draw: NpcDraw {
+                                    dummy: false,
                                     npc_type: 1,
                                     position: interp::position(h.prev, h.cur, alpha),
                                     width: h.width,
@@ -1069,7 +1109,17 @@ impl Npcs {
                         trs_present::npc_draw::pre_trail_draw(&n, (tw, th), &trail, &rots, &|name: &str| named.get(name).copied(), &mut local);
                     }
                     trs_present::npc_draw::solar_flare_trail(&n, tex, (tw, th), &trail, &mut local);
-                    generic_draw(&n, tex, (tw, th), &mut local);
+                    // The sheet of a townsperson with his looks; the hat, the weapon and the shown item (`DrawNPCExtras`).
+                    let own = town_extras::town_sheet(r.type_, r.snap.alt_texture, r.snap.town_variant);
+                    let sheet = |name: &str| self.named.get(name).copied();
+                    let hard = self.flag(terraria_rs::sim::snapshot::SNAP_EVENT_HARD_MODE);
+                    let mut hands = |before: bool, out: &mut Vec<Sprite>| {
+                        if own.is_some() {
+                            town_extras::held(&n, (tw, th), r.direction, r.snap.town_variant, hard, state.frame_counter, before, &sheet, out);
+                        }
+                    };
+                    hands(true, &mut local);
+                    generic_draw(&n, own.as_deref().and_then(&sheet).map_or(tex, |s| s.0), (tw, th), &mut local);
                     // 516's own sheet after the body, then four copies along the velocity (Main.cs 26615-26624).
                     if r.type_ == 516 {
                         mask_glow_draw(&n, tex, (tw, th), trs_present::npc_draw::GlowColor::Full, &mut local);
@@ -1078,6 +1128,20 @@ impl Npcs {
                     {
                         let named = &self.named;
                         trs_present::npc_draw_boss::town_glow_draw(&n, (tw, th), r.snap.town_variant, r.snap.alt_texture, &|name: &str| named.get(name).copied(), &mut local);
+                    }
+                    if own.is_some() {
+                        if let Some(hats) = sheet(town_extras::HATS).filter(|_| self.flag(terraria_rs::sim::snapshot::SNAP_EVENT_PARTY_IS_UP) && town_extras::wears_hat(r.type_, r.snap.town_variant)) {
+                            let given = r.snap.given_name;
+                            let name = String::from_utf16_lossy(&given[..(r.snap.given_name_len as usize).min(32)]);
+                            let (moon, day) = self.snap_world.map_or((0, true), |w| (w.moon_phase, w.day_time != 0));
+                            let color = town_extras::party_hat_color(&name, r.index as i32, moon, day);
+                            town_extras::party_hat(&n, color, r.snap.town_variant == 1, hats, &mut local);
+                        }
+                        hands(false, &mut local);
+                        let item = r.ai[2] as i32;
+                        if let Some(s) = (r.ai[0] == 23.0 && item > 0).then(|| sheet(&format!("Images/Item_{item}"))).flatten() {
+                            town_extras::shown_item(&n, state.frame_counter, s, trs_present::npc_draw::item_draw_frame(item, s.1, self.ticks), &mut local);
+                        }
                     }
                     // 120's trail is the `Chaos` sheet; 137 and 138 draw their own.
                     let trail_sheet = if r.type_ == 120 { self.named.get("Images/Chaos").map(|g| g.0) } else { Some(tex) };

@@ -28,6 +28,7 @@ fn slots(g: &Game, p: &Ref<player::Object>, context: i32) -> Option<Items> {
         .get(),
         8..=11 => p.armor.get(),
         12 => p.dye.get(),
+        23 if main::get_is_journey_mode(g) => m.creative_menu.get().item_slots_for_ui.get(),
         15 if m.npc_shop.get() > 0 => return at(g.shop.get(), m.npc_shop.get()),
         16..=20 => p.misc_equips.get(),
         33 => p.misc_dyes.get(),

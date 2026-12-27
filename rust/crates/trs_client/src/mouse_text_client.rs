@@ -100,7 +100,7 @@ impl MouseTextClient {
         let env = BoxEnv {
             mouse: f.mouse,
             screen: f.screen,
-            thick_mouse: false,
+            thick_mouse: cursor_env.border != [0; 4],
             mouse_item_air: f.display_item_air,
             mouse_npc_type: -1,
             hover_item_type: f.hover_item_type,

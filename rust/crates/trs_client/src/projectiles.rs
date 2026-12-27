@@ -216,6 +216,27 @@ pub struct MiscOwned {
     sampler: MiscSampler,
 }
 
+impl MiscOwned {
+    /// A strip with its pictures; `view` is (zoom, width, height).
+    pub fn strip(d: &trs_present::strip_drawers::StripDraw, time: f32, images: &[Option<(MiscImageId, (i32, i32))>; 3], view: [f32; 3], after_sprites: usize) -> Option<Self> {
+        let size = |k: usize| images[k].map_or((0, 0), |i| i.1);
+        let m = strip_misc(d, time, [size(0), size(1)]).ok()?;
+        Some(MiscOwned {
+            pass: ShaderId::misc(m.pass as u16),
+            vertices: m.vertices,
+            indices: m.indices,
+            registers: m.registers,
+            matrix: trs_present::misc_draw::matrix_columns(normalized_view_matrix(view[1], view[2], view[0])),
+            images: images.map(|i| i.map(|i| i.0)),
+            after_sprites,
+            sampler: MiscSampler::LinearWrap,
+        })
+    }
+}
+
+/// The key of the Titanium Storm's sheet among the images `Images/Extra_N`.
+const SHARDS: u16 = u16::MAX;
+
 /// The misc quad of a sprite drawn with the misc pass `pass_name` (plan 69, L4: 995's `MaskedFade`, part 4: the lunar pillars'
 /// `ForceField`): the sprite's destination rectangle, its source rectangle as uv, `uShaderSpecificData` from `params[0..4]`,
 /// `uColor` from `params[4..7]` (a zero colour keeps the pass default, (1, 1, 1): the `MaskedFade` sprite carries none), the
@@ -584,11 +605,15 @@ impl Projs {
         if self.rows.iter().any(|r| drawable(r.type_) && r.type_ == 995) {
             wanted.extend([247, 248]);
         }
+        // The Titanium Storm's shards and their gradient (`PlayerTitaniumStormBuffTextureContent`).
+        if self.rows.iter().any(|r| r.type_ == 908) {
+            wanted.extend([SHARDS, 156]);
+        }
         for n in wanted {
             if self.misc_images.contains_key(&n) {
                 continue;
             }
-            if let Some(img) = content.misc_image(&format!("Images/Extra_{n}"), renderer) {
+            if let Some(img) = content.misc_image(&if n == SHARDS { "Images/Projectile_908".to_string() } else { format!("Images/Extra_{n}") }, renderer) {
                 self.misc_images.insert(n, img);
             }
         }
@@ -863,7 +888,12 @@ impl Projs {
             // plan 69, L4: a sprite with a misc pass (995's segment 1) is a misc quad, drawn in order with the sprites around it.
             let mut kept = Vec::with_capacity(local.len());
             for s in local {
-                if s.shader.is_misc() {
+                if ty == 908 {
+                    match self.shard_quad(&s, [v.zoom, px.0 as f32, px.1 as f32], out.len() + kept.len()) {
+                        Some(m) => self.misc.push(m),
+                        None => frame.waiting += 1,
+                    }
+                } else if s.shader.is_misc() {
                     match self.stardew_quad(&s, [v.zoom, px.0 as f32, px.1 as f32], out.len() + kept.len()) {
                         Some(m) => self.misc.push(m),
                         None => frame.waiting += 1,
@@ -888,6 +918,17 @@ impl Projs {
         self.total.drawn += frame.drawn;
         self.total.waiting += frame.waiting;
         self.total.hidden += frame.hidden;
+    }
+
+    /// A shard of the Titanium Storm through its pass: the colours of `Extra_156` run over the sheet.
+    fn shard_quad(&self, s: &Sprite, view: [f32; 3], after_sprites: usize) -> Option<MiscOwned> {
+        let images = [self.misc_images.get(&SHARDS).copied(), self.misc_images.get(&156).copied(), None];
+        let mut q = sheet_quad(s, "TitaniumStorm", images, self.global_time, view, after_sprites)?;
+        let pass = trs_present::misc_draw::misc_pass_index("TitaniumStorm")?;
+        // `UpdateSettingsForRendering(0.6, 0, GlobalTimeWrappedHourly, 0.3)`.
+        let params = trs_present::misc_draw::MiscParams { color: [0.0, 0.6, 0.3], opacity: self.global_time, time: self.global_time, ..Default::default() };
+        q.registers = trs_present::misc_draw::misc_registers(pass, &params).ok()?;
+        Some(q)
     }
 
     /// The misc quad of a sprite drawn with the `MaskedFade` misc pass (plan 69, L4: 995's segment 1, `StardewValleyFade`): the

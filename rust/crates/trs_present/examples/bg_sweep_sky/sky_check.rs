@@ -192,6 +192,7 @@ pub fn read_tick_in(m: &BTreeMap<String, String>, day_rate: i32) -> (SkyIn, (i32
     let db = m.get("db").expect("db").as_bytes().to_vec();
     let maxw: Vec<i32> = m.get("maxw").expect("maxw").split(',').map(|x| x.parse().unwrap()).collect();
     let inp = SkyIn {
+        shimmer_alpha: 0.0,
         game_menu: false,
         horizon: Default::default(),
         mouse: None,

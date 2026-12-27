@@ -82,6 +82,9 @@ pub struct WorldView {
     paint_passes: bool,
     /// The tree tops, branches and palm tops of this frame (plan 72, 10a.4), drawn after the solid tiles.
     trees: Vec<TreeDraw>,
+    /// The sun behind the leaves this frame ([`crate::sun::Leaves`]), and the pieces it lights in the list of the last [`Self::draw`].
+    pub leaves: Option<crate::sun::Leaves>,
+    pub lit: Vec<crate::background::BgMisc>,
     /// Plan 72, 10a.11 follow-up 7c: the time spent in each part of [`Self::draw`], summed over the frames drawn (the benchmark reads it).
     pub timings: DrawTimings,
     /// The threads that make the draw lists.
@@ -192,6 +195,8 @@ impl WorldView {
             lit_this_frame: false,
             behind: Vec::new(),
             before_walls: Vec::new(),
+            leaves: None,
+            lit: Vec::new(),
             tile_tint: None,
             behind_tiles: Vec::new(),
             item_look: Default::default(),
@@ -456,6 +461,7 @@ impl WorldView {
         }
         let clock = std::time::Instant::now();
         self.waiting = 0;
+        self.lit.clear();
         // Vanilla draws the world at 1× at integer screen positions (`(int)screenPosition`), then scales the result by
         // the zoom about the screen centre; scaling each quad's destination gives the same pixels with nearest sampling.
         let cam = [tl[0].floor(), tl[1].floor()];
@@ -477,7 +483,16 @@ impl WorldView {
                             continue;
                         }
                         if let Some(tex) = self.texture_for(t.tex, content, renderer) {
-                            out.push(tree_sprite(t, tex, cam, z, self.paint_passes));
+                            let sprite = tree_sprite(t, tex, cam, z, self.paint_passes);
+                            // A painted piece keeps its paint pass: the two are not put together.
+                            let lit = match (&self.leaves, t.lit) {
+                                (Some(l), Some(seams)) if sprite.shader == trs_render::ShaderId::NONE => l.lit(t, tex, seams, cam, z, out.len(), content.texture_dims(&t.tex.key()), self.lit.len()),
+                                _ => None,
+                            };
+                            match lit {
+                                Some(m) => self.lit.push(m),
+                                None => out.push(sprite),
+                            }
                         }
                     }
                 }
@@ -771,6 +786,7 @@ mod tree_tests {
     #[test]
     fn a_tree_record_maps_to_a_sprite_about_its_origin() {
         let t = TreeDraw {
+            lit: None,
             tex: Tex::TreeTop(1),
             src: [82, 0, 80, 80],
             pos: [168.0, 336.0],

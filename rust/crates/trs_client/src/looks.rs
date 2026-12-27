@@ -34,6 +34,31 @@ pub struct PlayerLooks {
     pub shadow_frames: [u8; 31],
 }
 
+/// The marks around the local player's pointer (V-9).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Own {
+    pub ruler_line: bool,
+    pub ruler_grid: bool,
+    pub rainbow_cursor: bool,
+    /// A tile could go where the smart cursor's held direction points.
+    pub way_free: bool,
+    pub downed_slime_king: bool,
+    pub downed_fishron: bool,
+    /// `Player.headcovered` (a mount or block over the eyes), how many bosses short the dungeon's curse finds him, `sunScorchCounter` (V-10).
+    pub headcovered: bool,
+    pub curse: u8,
+    pub sun_scorch: u16,
+    /// The monoliths he carries, by bit: Vortex, Nebula, Stardust, Solar, Moon Lord, blood moon, radio thing, noir, CRT, retro, shimmer; then two facts of the
+    /// world: `Main.dontStarveWorld` and `onlyDontStarveWorld`.
+    pub carried: u16,
+    /// `Player.shadowPos[2]`, `musicDist`.
+    pub shadow_pos2: [f32; 2],
+    pub music_dist: f32,
+    /// The item shown at the pointer for the one in hand (a biome's torch), and what a wand would use up (0: nothing).
+    pub held_shown: i32,
+    pub wand_uses: i32,
+}
+
 /// What stands on furniture and hangs on anchors near the player (V-5).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Furniture {
@@ -71,7 +96,10 @@ pub struct Looks {
     pub dials_ready: [bool; 2],
     /// The local player's `lavaOpacity` (V-7).
     pub lava_opacity: f32,
+    pub own: Own,
     pub furniture: Furniture,
+    /// The effects that began in this tick (V-6): what they are, and with what. From 210 on, calls about the fish at a bobber.
+    pub particles: Vec<(i32, trs_present::particles::Settings)>,
 }
 
 impl Looks {
@@ -147,6 +175,24 @@ pub fn decode(b: &[u8]) -> Result<Looks, String> {
     l.sight = trs_world::draw::Sight { danger: on(0), treasure: on(1), biome: on(2), ice_skate: on(3), fire_walk: on(4), good_world: on(5), dont_starve: on(6) };
     l.dials_ready = [dials & 1 != 0, dials & 2 != 0];
     l.lava_opacity = r.f32()?;
+    let f = r.u8()?;
+    let on = |i: u8| f & (1 << i) != 0;
+    l.own = Own {
+        ruler_line: on(0),
+        ruler_grid: on(1),
+        rainbow_cursor: on(2),
+        way_free: on(3),
+        downed_slime_king: on(4),
+        downed_fishron: on(5),
+        shadow_pos2: [r.f32()?, r.f32()?],
+        music_dist: r.f32()?,
+        held_shown: r.i32()?,
+        wand_uses: r.i32()?,
+        headcovered: on(6),
+        curse: r.u8()?,
+        sun_scorch: r.u16()?,
+        carried: r.u16()?,
+    };
     let f = &mut l.furniture;
     for _ in 0..r.u16()? {
         let at = (r.u16()? as i16 as i32, r.u16()? as i16 as i32);
@@ -158,6 +204,12 @@ pub fn decode(b: &[u8]) -> Result<Looks, String> {
     }
     for _ in 0..r.u16()? {
         f.bubbles.insert(r.i32()?);
+    }
+    for _ in 0..r.u16()? {
+        let (kind, player) = (r.u8()? as i32, r.u8()?);
+        let mut v = || Ok::<_, String>(trs_present::dust::Vec2::new(r.f32()?, r.f32()?));
+        let (position, movement) = (v()?, v()?);
+        l.particles.push((kind, trs_present::particles::Settings { position, movement, info: r.i32()?, player }));
     }
     if !r.0.is_empty() {
         return Err("a frame of kind 0x98 with more than it says".into());
@@ -186,6 +238,10 @@ mod tests {
         b.extend(0..31u8);
         b.extend([0b10010, 0b10]);
         b.extend(0.4f32.to_le_bytes());
+        b.push(0b1001);
+        [50f32, 60.0, 0.5].iter().for_each(|v| b.extend(v.to_le_bytes()));
+        [4388i32, 9].iter().for_each(|v| b.extend(v.to_le_bytes()));
+        b.extend([2, 44, 1, 8, 4]);
         b.extend([1, 0, 20, 0, 30, 0, 75, 0]);
         b.extend(1.5f32.to_le_bytes());
         b.push(-12i8 as u8);
@@ -196,8 +252,12 @@ mod tests {
         b.extend([1, 0, 8, 0, 0, 0]);
         [10f32, 20.0, 0.25].iter().for_each(|v| b.extend(v.to_le_bytes()));
         b.extend([1, 0, 9, 0, 0, 0]);
+        b.extend([1, 0, 61, 2]);
+        [1f32, 2.0, 3.0, 4.0].iter().for_each(|v| b.extend(v.to_le_bytes()));
+        b.extend(77i32.to_le_bytes());
         let l = decode(&b).unwrap();
         assert_eq!((l.wof, l.wof_area, l.invasion_type, l.slime_rain, l.lanterns, l.sandstorm), (7, [100, 900], 4, true, false, true));
+        assert_eq!((l.particles[0].0, l.particles[0].1.movement.y, l.particles[0].1.info, l.particles[0].1.player), (61, 4.0, 77, 2));
         assert_eq!(l.severity, 0.75);
         assert_eq!(l.items[&9], ItemLooks { shimmered: true, on_conveyor: false, shimmer_time: 0.5, since_spawned: 33 });
         assert_eq!((l.projectiles[&261], l.layer(261), l.layer(3)), ((3, 0x04030201), 3, 0));
@@ -207,6 +267,7 @@ mod tests {
         assert_eq!((l.players[&0].beard, l.players[&0].shadow_pos[2], l.players[&0].shadow_frames[30]), (3, [9.0, 10.0], 30));
         assert!(l.sight.treasure && l.sight.fire_walk && !l.sight.danger && l.dials_ready == [false, true]);
         assert_eq!(l.lava_opacity, 0.4);
+        assert_eq!(l.own, Own { ruler_line: true, way_free: true, shadow_pos2: [50.0, 60.0], music_dist: 0.5, held_shown: 4388, wand_uses: 9, curse: 2, sun_scorch: 300, carried: 1032, ..Own::default() });
         let f = &l.furniture;
         assert_eq!(f.items[&(20, 30)], trs_world::draw::Contents { item: 75, scale: 1.5, rare: -12, color: [1, 2, 3, 4], alpha: 5, glow_mask: -1 });
         assert_eq!((f.points[0], f.kites[&8]), (TrailPoint { x: 6.0, y: 7.0, rot: 0.5, dir: -1 }, ([10.0, 20.0], 0.25)));

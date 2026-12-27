@@ -5,7 +5,7 @@
 
 use crate::game::Game;
 use crate::given::{note, note_text};
-use crate::state::{host_write, item, particle_orchestra_settings, sound_style};
+use crate::state::{chest, framing, host_write, item, lightning_generator, particle_orchestra_settings, player, sound_style, tile, world_gen};
 use crate::tell;
 use trs_worldgen::rt::{Ref, Str};
 use trs_worldgen::vals::{Color, Rectangle, Vector2};
@@ -163,7 +163,156 @@ pub fn particles_here(g: &Game, kind: u8, s: particle_orchestra_settings::Struct
 }
 fn show_particles(g: &Game, own: bool, kind: u8, s: &particle_orchestra_settings::Struct) {
     let who = s.index_of_player_who_invoked_this;
-    note(g, "particles", &[own as i32 as f64, kind as f64, s.position_in_world.x as f64, s.position_in_world.y as f64, s.movement_vector.x as f64, s.movement_vector.y as f64, s.unique_info_piece as f64, who as f64]);
+    tell_particles(g, own, kind, s.position_in_world, s.movement_vector, s.unique_info_piece, who);
+    match kind {
+        35 | 41 | 61 | 68 => ground(g, kind, s),
+        66 => {
+            let n = g.content_samples.npcs_by_net_id.get().get(&s.unique_info_piece);
+            if !n.is_null() {
+                sound_near(g, &n.hit_sound.get(), s.position_in_world.x as i32, s.position_in_world.y as i32, 0.0, 1.0);
+            }
+        }
+        // `Chest.AskForChestToEatItem`: its lid moves. How long the client's item is on its way is the client's own throw of the dice.
+        24 if s.unique_info_piece & 0xFF_FFFF != 0 => {
+            let to = |at: f32, by: f32| ((at + by - 8.0) as i32) >> 4;
+            let slot = chest::find_chest(g, to(s.position_in_world.x, s.movement_vector.x), to(s.position_in_world.y, s.movement_vector.y));
+            if slot != -1 {
+                let eats = &g.main.chest.get().at(slot as usize).get().eating_animation_time;
+                eats.set(eats.get().max(80));
+            }
+        }
+        // `Spawn_PlayerVoiceOverrideSound`.
+        46 if who < 255 => {
+            let p = g.main.player.get().at(who as usize).get();
+            if p.active.get() && !p.dead.get() {
+                let was = p.voice_override.get();
+                p.voice_override.set(s.unique_info_piece as i8);
+                player::play_hurt_sound(g, &p);
+                p.voice_override.set(was);
+            }
+        }
+        _ => {}
+    }
+}
+fn tell_particles(g: &Game, own: bool, kind: u8, at: Vector2, movement: Vector2, info: i32, who: u8) {
+    note(g, "particles", &[own as i32 as f64, kind as f64, at.x as f64, at.y as f64, movement.x as f64, movement.y as f64, info as f64, who as f64]);
+}
+
+/// What an effect does with the tiles near it (`Spawn_DeadCellsFlint`, `Spawn_DeadCellsDownDashExplosion`, `Spawn_PaladinsHammerShockwave`,
+/// `Spawn_StormLightning`): their dust is made here, where the code of the tiles is; what else rises from a tile the client makes, told by the
+/// numbers from 200 on. The dice are the effects' own.
+fn ground(g: &Game, kind: u8, s: &particle_orchestra_settings::Struct) {
+    let Some(stream) = g.effects.stream() else { return };
+    let (rand, mode) = (g.main.rand.get(), g.main.net_mode.get());
+    g.main.rand.set(stream);
+    g.main.net_mode.set(0);
+    let (at, reach) = (s.position_in_world, s.movement_vector.x);
+    let tile = |x: i32, y: i32| framing::get_tile_safely_i32_i32(g, x, y);
+    let place = |v: f32| (v as i32) >> 4;
+    // The dust `KillTile` gives, thrown up; how much there was.
+    let dust = |x: i32, y: i32, power: f32| {
+        let t = tile(x, y);
+        let n = world_gen::kill_tile_get_tile_dust_amount(g, true, t);
+        for k in 0..(2 * n - 1).max(0) {
+            let d = g.main.dust.get().at(world_gen::kill_tile_make_tile_dust(g, x, y, t) as usize).get();
+            let (first, mut v) = (k < n, d.velocity.get());
+            v.y -= if first { 3.0 + power * 1.5 } else { 1.0 + power };
+            v.y *= g.rand().next_double() as f32 * 0.75;
+            d.velocity.set(v);
+            if first {
+                d.scale.set(d.scale.get() + power * 0.03);
+            }
+        }
+        n
+    };
+    let floor = |x: i32, y: i32, dash: bool| {
+        let (t, up) = (tile(x, y), tile(x, y - 1));
+        let (m, k, u) = (&g.main, t.type_.get() as usize, up.type_.get() as usize);
+        let (solid, top) = (m.tile_solid.get().at(k).get(), m.tile_solid_top.get().at(k).get());
+        let framed = m.tile_frame_important.get().at(k).get();
+        let own = if dash { !(top && t.frame_y.get() != 0) && !(framed && !top) } else { !top && !framed };
+        tile::active(g, t) && solid && own && !(tile::active(g, up) && m.tile_solid.get().at(u).get() && !m.tile_solid_top.get().at(u).get())
+    };
+    match kind {
+        35 | 41 => {
+            let flint = kind == 41;
+            let out = if flint { 3 } else { 0 };
+            let (x0, x1) = (place(at.x - reach) - out, place(at.x + reach) + out);
+            let (y0, y1) = (place(at.y - 160.0) - out, place(at.y + 160.0) + out);
+            let (middle, far) = (x0 / 2 + x1 / 2, (reach as i32 / 2 + 8 * out) as f32);
+            let up = if s.movement_vector.y == 0.0 { 1.0 } else { s.movement_vector.y };
+            let mut any = false;
+            for x in x0..=x1 {
+                for y in y0..=y1 {
+                    let (dx, dy) = (at.x - (x * 16) as f32, at.y - (y * 16) as f32);
+                    if (dx * dx + dy * dy).sqrt() > far || !floor(x, y, !flint) {
+                        continue;
+                    }
+                    any = true;
+                    if flint && x <= x0 + 3 && x >= x0 - 3 && y <= y0 + 3 && y >= y1 - 3 {
+                        continue;
+                    }
+                    let n = dust(x, y, 3.0);
+                    if n > 0 && g.rand().next_i32(if flint { 2 } else { 3 }) != 0 {
+                        let aside = (middle - x).abs() as f32 / 20.0;
+                        let (right, more, code) = if flint { (20.0 * up, up, 200) } else { (20.0, (s.unique_info_piece == 1) as i32 as f32, 201) };
+                        tell_particles(g, true, code, Vector2 { x: (x * 16) as f32 + right, y: (y * 16) as f32 }, Vector2 { x: aside, y: more }, 0, 0);
+                    }
+                }
+            }
+            if flint && any {
+                tell_particles(g, true, 203, at, Vector2::default(), 0, 0);
+            }
+        }
+        68 => {
+            let (cx, cy) = (place(at.x), place(at.y));
+            for x in cx - 3..=cx + 3 {
+                for y in cy - 3..=cy + 3 {
+                    if tile::active(g, tile(x, y)) && dust(x, y, 4.0) > 0 && g.rand().next_i32(2) != 0 {
+                        let aside = ((cx - x).abs() / 3) as f32;
+                        tell_particles(g, true, 202, Vector2 { x: (x * 16 + 20) as f32, y: (y * 16) as f32 }, Vector2 { x: aside, y: 0.0 }, 0, 0);
+                    }
+                }
+            }
+        }
+        61 => {
+            let all = &g.lightning_generator;
+            let from = if s.index_of_player_who_invoked_this != 255 { all.lightning_strike_weapon.get() } else { all.storm_lightning.get() };
+            let bolt = lightning_generator::generate_main_bolt_path(g, &from, reach as i32 as u32, at, None);
+            let path = bolt.positions.get();
+            let end = path.at(path.len() as usize - 1).get();
+            let (cx, cy) = (place(end.x), place(end.y));
+            for x in cx - 1..=cx + 1 {
+                for y in cy - 1..=cy + 1 {
+                    if !tile::active(g, tile(x, y)) {
+                        continue;
+                    }
+                    dust(x, y, 3.0);
+                    if tile(x, y).type_.get() == 5 {
+                        burning_tree(g, x, y);
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    g.main.rand.set(rand);
+    g.main.net_mode.set(mode);
+}
+fn burning_tree(g: &Game, x: i32, y: i32) {
+    for k in 0..9 {
+        let fire = k < 6;
+        let at = Vector2 { x: (x * 16) as f32, y: (y * 16) as f32 };
+        let d = crate::state::dust::new_dust_direct(g, at, 16, 16, if fire { 6 } else { 31 }, 0.0, 0.0, 0, Color::default(), 1.0);
+        let (v, by) = (d.velocity.get(), if fire { 2.0 } else { 3.0 });
+        d.velocity.set(Vector2 { x: v.x * by, y: v.y * by });
+        d.fade_in.set(d.fade_in.get() + g.rand().next_double() as f32 + if fire { 0.0 } else { 1.0 });
+        if fire {
+            d.no_light_emittance.set(true);
+        } else {
+            d.no_gravity.set(true);
+        }
+    }
 }
 
 /// `FinalFractalHelper._fractalProfiles`: the sword, the length of its blade, its colour.

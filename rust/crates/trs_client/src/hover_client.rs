@@ -94,10 +94,12 @@ pub fn npc_rows(snap: &Snapshot, facts: &crate::hover_facts::HoverState, texture
             let mut r = npc_row_facts(i, *e, true, facts.npcs.get(i).copied().flatten());
             // The host is a dedicated server: `NPC.FindFrame` returns at once there, so the snapshot's frame is empty. Vanilla's frame is the
             // texture's width and one frame's height (`npcFrameCount`): the hover box reads it (round 9: no NPC name under the cursor).
-            if r.active && r.frame == [0, 0] {
+            // The Deerclops' and a few others' width is known (`frame.Width = 180`), the height is not.
+            if r.active && r.frame.contains(&0) {
                 let [tw, th] = texture_size(r.type_);
                 if tw > 0 && th > 0 {
-                    r.frame = [tw, th / trs_present::npc_frame_count::frame_count(r.type_).max(1)];
+                    let own = [tw, th / trs_present::npc_frame_count::frame_count(r.type_).max(1)];
+                    r.frame = [0, 1].map(|i| if r.frame[i] == 0 { own[i] } else { r.frame[i] });
                 }
             }
             r

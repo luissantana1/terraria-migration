@@ -83,7 +83,7 @@ fn main() {
                 Some(fx) => fx.spawn_npc_effects(&view, (w, h), &pending),
                 None => n.note_unwired(npcs::unwired_without_effects(&pending)),
             }
-            n.draw(&view, (w, h), entity_alpha, &mut sprites);
+            n.draw(&view, (w, h), entity_alpha, None, trs_client::npcs::Part::Usual, &mut sprites);
             let boxes = n.stand_in_views();
             trs_client::entities::stand_ins(&boxes, entity_alpha, &mut sprites);
         }

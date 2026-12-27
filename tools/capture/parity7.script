@@ -1,0 +1,33 @@
+# Visual parity, plan 80, V-10 and V-11: the low sun in the open sky (flare), then townspeople with their weapons against zombies: the Arms Dealer, the Dye
+# Trader, the Stylist, the Wizard, the Dryad and the Guide (arena scene, CAP_CLOCK=free, an absolute SCRIPT_OVERRIDE).
+0 arena
+30 key a down
+31 key a up
+90 tele 34878 2700
+92 stats 400 400 400 400
+95 time 48500 1
+130 grab p7_dusk
+135 time 50500 1
+170 grab p7_dusk2
+175 time 3600 1
+210 grab p7_dawn
+215 time 27000 1
+220 tele 34878 3078
+225 clear
+230 townnpc 19 4
+230 townnpc 207 8
+230 townnpc 353 12
+230 townnpc 108 -6
+230 townnpc 20 -10
+230 townnpc 22 -14
+260 npc 3 250 -10 0
+260 npc 3 -290 -10 0
+290 grab p7_t1
+300 grab p7_t2
+310 grab p7_t3
+320 grab p7_t4
+330 grab p7_t5
+340 grab p7_t6
+360 grab p7_t7
+380 grab p7_t8
+390 end

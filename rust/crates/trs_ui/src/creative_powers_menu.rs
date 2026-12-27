@@ -191,8 +191,8 @@ pub struct MenuButton {
     pub unlock: Option<UnlockState>,
     /// The category tooltip key (`CategoryButton_OnUpdate_DisplayTooltips`), `None` when the button has no tooltip.
     pub tooltip: Option<&'static str>,
-    /// The icon child, if any.
-    pub icon: Option<NodeId>,
+    /// The icon child, if any, and its cell of the sheet.
+    pub icon: Option<(NodeId, [i32; 2])>,
 }
 
 /// A sub-category slider of a tree, keyed by its option (`MenuTree.Sliders`).
@@ -280,12 +280,12 @@ fn category_key(option: i32) -> Option<&'static str> {
 }
 
 /// Builds the element of one button: its size, its icon child, and its unlock colours (applied now, then per frame).
-fn new_button(tree: &mut ElementTree, assets: &Assets, name: &str, b: GroupOptionButton<i32>, icon: Option<[i32; 2]>, unlock: Option<UnlockState>) -> (NodeId, Option<NodeId>, GroupOptionButton<i32>) {
+fn new_button(tree: &mut ElementTree, assets: &Assets, name: &str, b: GroupOptionButton<i32>, icon: Option<[i32; 2]>, unlock: Option<UnlockState>) -> (NodeId, Option<(NodeId, [i32; 2])>, GroupOptionButton<i32>) {
     let node = button_node(tree, name);
     let icon_node_id = icon.map(|p| {
         let (id, _frame) = icon_node(tree, assets, p);
         tree.append(node, id);
-        id
+        (id, p)
     });
     let mut b = b;
     if let Some(u) = unlock {
@@ -665,7 +665,8 @@ pub struct SliderDraw {
 pub struct CreativeMenuDraw {
     pub strips: Vec<StripDraw>,
     pub buttons: Vec<ButtonDraw>,
-    pub icons: Vec<Rect>,
+    /// Where each icon goes, and its cell of the sheet.
+    pub icons: Vec<(Rect, [i32; 2])>,
     pub sliders: Vec<SliderDraw>,
     pub window: Option<Rect>,
     /// `Utils.DrawNotificationIcon` over the infinite items button, while a teammate's unlock is new.
@@ -695,8 +696,8 @@ pub fn draw(tree: &ElementTree, nodes: &mut CreativeMenuNodes, input: &MenuInput
         if d.hover_sound {
             outs.push(CreativeMenuOut::Sound(SOUND_UI_HOVER));
         }
-        if let Some(icon) = b.icon {
-            icons.push(tree.dimensions(icon).to_rectangle());
+        if let Some((icon, cell)) = b.icon {
+            icons.push((tree.dimensions(icon).to_rectangle(), cell));
         }
         buttons.push(ButtonDraw { node: b.node, draw: d });
     }

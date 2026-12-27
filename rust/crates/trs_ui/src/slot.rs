@@ -203,7 +203,7 @@ fn background(f: &SlotFrame, d: &SlotDraw, flag: bool) -> (&'static str, [u8; 4]
 
 /// `Main.itemAnimations[type].GetFrame(texture)` (`InitializeItemAnimations`, Main.cs 3738-3778): the sheet's frame at `ticks`, two pixels
 /// short. Food and 4068-4070 stay on the first frame, and so does the scrying orb (5644) in a slot (`frameCounterOverride` 0).
-fn animation_frame(item: i32, ticks: u32, size: [i32; 2]) -> [i32; 4] {
+pub fn animation_frame(item: i32, ticks: u32, size: [i32; 2]) -> [i32; 4] {
     let (step, count, ping_pong) = match item {
         3581 => (4, 4, false),
         75 => (5, 8, true),

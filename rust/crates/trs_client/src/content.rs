@@ -39,6 +39,8 @@ pub struct Content {
     /// The dye images by asset key (plan 69, 7g3 e), loaded once: `None` when the content has no such image.
     dye_images: HashMap<String, Option<DyeImageId>>,
     misc_images: HashMap<String, Option<(MiscImageId, (i32, i32))>>,
+    /// How solid the backgrounds and clouds are, a texel in four each way: what hides the sun ([`Content::solidity`]).
+    solid: HashMap<TextureId, (usize, Vec<u8>)>,
 }
 
 impl Content {
@@ -68,7 +70,7 @@ impl Content {
             load_finished: None,
             glyphs: Vec::new(),
             dye_images: HashMap::new(),
-            misc_images: HashMap::new(),
+            misc_images: HashMap::new(), solid: HashMap::new(),
         };
         content.request_font("Fonts/Mouse_Text");
         content
@@ -167,11 +169,20 @@ impl Content {
         batch.sort_by_key(|(_, t)| std::cmp::Reverse(t.height));
         for (id, t) in batch {
             self.arrived += 1;
-            let data = TextureData { width: t.width, height: t.height, pad: atlas::PAD, rgba: t.rgba };
             let key = self.sheets[id as usize].0.clone();
+            let (w, pad) = (t.width as usize, atlas::PAD as usize);
+            let inner = [w - 2 * pad, t.height as usize - 2 * pad];
+            let solid = (key.starts_with("Images/Background_") || key.starts_with("Images/Cloud_")).then(|| {
+                let texels = (0..inner[1]).step_by(4).flat_map(|y| (0..inner[0]).step_by(4).map(move |x| (x, y)));
+                (inner[0].div_ceil(4), texels.map(|(x, y)| t.rgba[((y + pad) * w + x + pad) * 4 + 3]).collect::<Vec<u8>>())
+            });
+            let data = TextureData { width: t.width, height: t.height, pad: atlas::PAD, rgba: t.rgba };
             self.dims.insert(key, (t.width - 2 * atlas::PAD, t.height - 2 * atlas::PAD));
             match renderer.add_texture(data) {
-                Ok(tex) => self.sheets[id as usize].1 = Some(tex),
+                Ok(tex) => {
+                    self.sheets[id as usize].1 = Some(tex);
+                    self.solid.extend(solid.map(|s| (tex, s)));
+                }
                 Err(e) => self.failed.push(format!("{}: {e}", self.sheets[id as usize].0)),
             }
         }
@@ -223,6 +234,18 @@ impl Content {
         self.by_key.insert(key.to_string(), id);
         self.sheets.push((key.to_string(), None));
         None
+    }
+
+    /// How solid a background's or cloud's sheet is at a texel, 0 to 1; any other sheet is solid throughout.
+    pub fn solidity(&self, texture: TextureId, x: f32, y: f32) -> f32 {
+        let Some((row, all)) = self.solid.get(&texture) else { return 1.0 };
+        let (x, y) = ((x.max(0.0) as usize / 4).min(row.saturating_sub(1)), y.max(0.0) as usize / 4);
+        all.get(y * row + x).map_or(0.0, |a| f32::from(*a) / 255.0)
+    }
+
+    /// The size of a sheet [`Content::solidity`] knows, to four pixels.
+    pub fn size_of_solid(&self, texture: TextureId) -> Option<(f32, f32)> {
+        self.solid.get(&texture).map(|(row, all)| ((row * 4) as f32, (all.len() / row.max(&1) * 4) as f32))
     }
 
     /// The content root, for reads that must not wait for the asset thread (the CPU render targets of the map heads).

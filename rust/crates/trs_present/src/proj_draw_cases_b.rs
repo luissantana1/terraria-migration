@@ -1117,7 +1117,7 @@ fn case_33808(p: &ProjDraw, ctx: &Ctx, flag: bool, out: &mut Vec<Sprite>) -> Opt
             put(out, texture2d4.0, rf(rectangle23), add(vector99, vector100), color109, p.rotation, half(rectangle23), [1f32, 1f32], (false, false));
         }
     } else if t == 908 {
-        // The picture itself: the original draws the sheet through the shader `TitaniumStorm` first (plan 80, V-11).
+        // The picture itself goes through the shader `TitaniumStorm` (`trs_client`, `shard_quad`).
         vector99 = add(vector99, mul(rot_vec(p.global_time * 8f32 + p.who_am_i as f32), 4f32));
         rectangle23 = frame(texture2d4.1, frames, 1, frame_, 0);
         origin32 = half(rectangle23);

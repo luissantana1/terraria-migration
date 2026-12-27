@@ -53,6 +53,10 @@ pub struct InputHarness {
     last_words: (u32, u32),
     /// `TRS_INPUT_SCRIPT`: the window is taken as focused (a headless grab window never gets input focus).
     pub force_focus: bool,
+    /// The wires and the cutter chosen in the wire menu (`WiresUI.Settings.ToolMode`), and the settings `SmartAxeAfterPickaxe` and `SmartBlocksEnabled`.
+    pub tool_mode: i32,
+    pub smart_axe: bool,
+    pub smart_blocks: bool,
     /// Plan 72, 10a.11: the hotbar key pressed this tick (`Triggers.Current.Hotbar1..10`, the last one wins: Player.cs 25287-25298) and
     /// the wheel's whole notches (`ScrollWheelDelta / -120`, Player.cs 32094-32097; the caller applies the inventory and menu gates).
     last_hotbar: HotbarInput,
@@ -123,6 +127,9 @@ impl InputHarness {
             record: None,
             last_words: (0, 0),
             force_focus: false,
+            tool_mode: 1,
+            smart_axe: false,
+            smart_blocks: false,
             last_hotbar: HotbarInput::default(),
         }
     }
@@ -224,7 +231,7 @@ impl InputHarness {
         let (profile, rb, pack, locked) = self.profiles.tick_parts();
         self.state.run_input_tick(profile, rb, &mut *pack, locked, &raw, &mut self.env);
         self.env.effects.clear();
-        let ctx = ControlsCtx { hotbar_radial_hold_time_required: hold, navigator, ..ControlsCtx::default() };
+        let ctx = ControlsCtx { hotbar_radial_hold_time_required: hold, navigator, tool_mode: self.tool_mode, smart_axe_after_pickaxe: self.smart_axe, smart_blocks_enabled: self.smart_blocks, ..ControlsCtx::default() };
         reset_controls(&mut self.player);
         let w = controls_from_triggers(&mut self.state, &mut self.env, &mut pack.current, &mut self.player, &ctx);
         let (controls, requests) = ({ w.controls }, { w.requests });
@@ -382,9 +389,10 @@ mod tests {
         let mut h = InputHarness::with_profiles_dir(None);
         snap(&mut h, &[Event::MouseMove { x: 400.0, y: 300.0, dx: 0.0, dy: 0.0 }], true);
         snap(&mut h, &[key(4, 97, true)], true);
-        assert_eq!(h.last_words(), (0, 0), "tick 1: the A press is processed at tick 2");
+        // The second word carries the wire tool's choice (red at the start).
+        assert_eq!(h.last_words(), (0, 1 << 8), "tick 1: the A press is processed at tick 2");
         snap(&mut h, &[key(7, 100, true)], true);
-        assert_eq!(h.last_words(), (IN_LEFT, 0));
+        assert_eq!(h.last_words(), (IN_LEFT, 1 << 8));
     }
 
     #[test]

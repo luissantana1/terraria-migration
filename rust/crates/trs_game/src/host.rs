@@ -331,6 +331,8 @@ impl Host {
     /// How bright it is where the player and his Companion Cube stand.
     fn readings(&self, buttons: u32, lights: u8) {
         let g = &self.g;
+        // The original sets it as it lights the screen; left at 0, every place reads as pitch dark.
+        crate::state::lighting::update_global_brightness(g);
         let mut all = g.tell.readings.borrow_mut();
         all.clear();
         let mut add = |c: Vector2, bright: bool| all.push(((c.x / 16.0) as i32, (c.y / 16.0) as i32, bright));
@@ -560,7 +562,7 @@ impl Host {
         let first = !self.sent_first;
         self.sent_first = true;
         self.times.lap("");
-        let (mut texts, mut pings, mut sky, mut sounds) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut texts, mut pings, mut sky, mut sounds, mut particles) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for e in self.g.effects.take() {
             match e.what {
                 "combat text" => {
@@ -572,6 +574,11 @@ impl Host {
                     let numbers = e.numbers[..].try_into().expect("a sound has eight numbers");
                     sounds.push(crate::heard::Sound { tracked: e.what == "tracked sound", numbers });
                 }
+                "particles" => {
+                    let n = &e.numbers;
+                    particles.push(crate::looks::Particles { kind: n[1] as u8, at: [n[2] as f32, n[3] as f32], movement: [n[4] as f32, n[5] as f32], info: n[6] as i32, who: n[7] as u8 });
+                }
+                what if what.starts_with("GameContent.Drawing.ParticleOrchestrator.") => particles.extend(crate::looks::called(&self.g, what, &e.numbers)),
                 "ping" => pings.push([e.numbers[0] as f32, e.numbers[1] as f32]),
                 // `NetAmbienceModule.Deserialize`: a remix world's sky stays empty.
                 "sky" if !self.g.main.remix_world.get() => sky.push((e.numbers[0] as u8, e.numbers[2] as u8, e.numbers[1] as i32)),
@@ -640,7 +647,7 @@ impl Host {
         if let Some(b) = others(g, &pings, &sky) {
             frame(&b);
         }
-        frame(&crate::looks::frame(g));
+        frame(&crate::looks::frame(g, &particles));
         frame(&crate::heard::frame(g, &sounds));
         frame(&self.snapshot());
         self.nearby = nearby;

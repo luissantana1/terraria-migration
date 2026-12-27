@@ -2,18 +2,80 @@
 //! Nothing the player does depends on it.
 
 use crate::game::Game;
-use crate::state::{lantern_night, player, sandstorm, world_item};
+use crate::state::{dangerous_dungeon_curse as curse, flexible_tile_wand, framing, item, lantern_night, player, sandstorm, smart_cursor_helper, tile, world_item};
+use trs_worldgen::rt::Ref;
 use trs_worldgen::vals::Vector2;
 
 pub const KIND: u8 = 0x98;
 /// The projectiles others look for by their key (`ProjectileKey.TryGetActive` in the draws): the target of 460, the head of 644, the dragon's parts.
-const KEYED: [i32; 6] = [461, 643, 625, 626, 627, 628];
+const KEYED: [i32; 7] = [461, 643, 625, 626, 627, 628, 1022];
 
 fn bits(all: &[bool]) -> u8 {
     all.iter().enumerate().map(|(i, v)| (*v as u8) << i).sum()
 }
 
-pub fn frame(g: &Game) -> Vec<u8> {
+/// An effect of `ParticleOrchestrator` (V-6). From 210 on, calls about the fish at a bobber: pinged, pushed away, drawn to it; `info` is the item.
+pub struct Particles {
+    pub kind: u8,
+    pub at: [f32; 2],
+    pub movement: [f32; 2],
+    pub info: i32,
+    pub who: u8,
+}
+/// The most of them in a tick.
+const PARTICLES: usize = 2000;
+
+/// The calls of `ParticleOrchestrator` that are no effects of their own. `RepelAt` is not among them: the client sees the players move.
+pub fn called(g: &Game, what: &str, n: &[f64]) -> Option<Particles> {
+    let fish = |kind| Some(Particles { kind, at: [0.0; 2], movement: [0.0; 2], info: n[0] as i32, who: 0 });
+    match what.rsplit('.').next()? {
+        "PingFakeFish" => fish(210),
+        "PushAwayFakeFish" => fish(211),
+        "MagnetFakeFish" => fish(212),
+        "SpawnLightningExplosionDust" => {
+            let color = crate::state::projectile::get_lightning_color(g, 1091).packed();
+            Some(Particles { kind: 204, at: [n[0] as f32, n[1] as f32], movement: [0.0; 2], info: color as i32, who: 0 })
+        }
+        _ => None,
+    }
+}
+
+/// V-9: the marks around the local player's pointer.
+fn own(g: &Game, p: &Ref<player::Object>, b: &mut Vec<u8>) {
+    let (m, at) = (&g.main, |x: i32, y: i32| framing::get_tile_safely_i32_i32(g, x, y));
+    // The arrow of the smart cursor's held direction: only where a tile could go.
+    let free = m.smart_cursor_showing.get() && smart_cursor_helper::get_locked_desired_direction2(g).is_some_and(|d| {
+        let (x, y) = (m.smart_cursor_x.get() + d.x, m.smart_cursor_y.get() + d.y);
+        let inside = x >= 0 && y >= 0 && x < m.max_tiles_x.get() && y < m.max_tiles_y.get();
+        inside && (!tile::active(g, at(x, y)) || player::place_thing_is_replaceable_block(g, p, at(x, y)))
+    });
+    b.push(bits(&[p.ruler_line.get(), p.ruler_grid.get(), p.has_rainbow_cursor.get(), free, g.npc.downed_slime_king.get(), g.npc.downed_fishron.get(), p.headcovered.get()]));
+    let old = p.shadow_pos.get().at(2).get();
+    [old.x, old.y, p.music_dist.get()].iter().for_each(|v| b.extend(v.to_le_bytes()));
+    // What the item in hand looks like at the pointer, and what it would use up.
+    let held = player::get_held_item(g, p);
+    let shown = player::biome_campfire_hold_style(g, p, player::biome_torch_hold_style(g, p, held.type_.get()));
+    let wand = item::get_flexible_tile_wand(g, &held);
+    let (mut option, mut used) = Default::default();
+    let used = if !wand.is_null() && wand.shows_hover_ammo_icon.get()
+        && flexible_tile_wand::try_get_placement_option(g, &wand, p.clone(), g.player.flexible_wand_random_seed.get(), g.player.flexible_wand_cycle_offset.get(), &mut option, &mut used)
+    {
+        used.type_.get()
+    } else {
+        0
+    };
+    [shown, used].iter().for_each(|v| b.extend(v.to_le_bytes()));
+    let curse = if p.inside_unbreakable_walls.get() { curse::get_progress_player_needs_to_match(g, p.clone()) - curse::get_progress_player_can_safely_match(g) } else { 0 };
+    b.push(curse.clamp(0, 255) as u8);
+    b.extend((p.sun_scorch_counter.get() as u16).to_le_bytes());
+    let m = &g.main;
+    let others = [&m.drunk_world, &m.get_good_world, &m.tenth_anniversary_world, &m.not_the_bees_world, &m.remix_world, &m.no_traps_world, &m.zenith_world, &m.skyblock_world];
+    let only_dont_starve = m.dont_starve_world.get() && !others.iter().any(|w| w.get());
+    let carried = [p.vortex_monolith_shader.get(), p.nebula_monolith_shader.get(), p.stardust_monolith_shader.get(), p.solar_monolith_shader.get(), p.moon_lord_monolith_shader.get(), p.blood_moon_monolith_shader.get(), p.dont_starve_shader.get(), p.noir_shader.get()];
+    b.extend([bits(&carried), bits(&[p.crt_monolith_shader.get(), p.retro_monolith_shader.get(), p.shimmer_monolith_shader.get(), g.main.dont_starve_world.get(), only_dont_starve])]);
+}
+
+pub fn frame(g: &Game, particles: &[Particles]) -> Vec<u8> {
     let m = &g.main;
     let mut b = vec![KIND];
     b.extend((m.wof_npc_index.get() as i16).to_le_bytes());
@@ -79,7 +141,7 @@ pub fn frame(g: &Game) -> Vec<u8> {
             p.honey.get(), p.dryad_ward.get(), p.poisoned.get(), p.venom.get(), p.chlorophyte_spore.get(), p.on_fire.get(), p.on_fire2.get(), p.on_fire3.get(),
             p.dripping.get(), p.dripping_slime.get(), p.dripping_sparkle_slime.get(), p.ichor.get(), p.electrified.get(), p.burned.get(), p.on_frost_burn.get(), p.on_frost_burn2.get(),
             p.no_items.get(), p.blind.get(), p.bleed.get(), p.palladium_regen.get() && p.stat_life.get() < p.stat_life_max2.get(), p.love_struck.get(), p.stinky.get(), p.slow_ogre_spit.get(), p.withered_armor.get(),
-            weapon, m.vampire_seed.get(),
+            weapon, m.vampire_seed.get(), p.blue_lightning.get(), p.red_lightning.get(),
         ];
         buffs.chunks(8).for_each(|c| r.push(bits(c)));
         r.push([p.nebula_level_life.get(), p.nebula_level_mana.get(), p.nebula_level_damage.get()].iter().rev().fold(0, |b, l| b << 2 | (*l).clamp(0, 3) as u8));
@@ -102,6 +164,15 @@ pub fn frame(g: &Game) -> Vec<u8> {
     b.push(bits(&[m.sundial_cooldown.get() == 0, m.moondial_cooldown.get() == 0]));
     // V-7: how much of the lava he sees through.
     b.extend(local.lava_opacity.get().to_le_bytes());
+    own(g, &local, &mut b);
     crate::furniture::write(g, &mut b);
+    // V-6: the effects that began.
+    let rows = particles.iter().take(PARTICLES).map(|p| {
+        let mut r = vec![p.kind, p.who];
+        [p.at[0], p.at[1], p.movement[0], p.movement[1]].iter().for_each(|v| r.extend(v.to_le_bytes()));
+        r.extend(p.info.to_le_bytes());
+        r
+    });
+    list(&mut b, rows.collect());
     b
 }

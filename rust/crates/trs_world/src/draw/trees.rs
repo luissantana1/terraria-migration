@@ -45,6 +45,15 @@ pub struct TreeDraw {
     /// `SpriteEffects.FlipHorizontally`: the texture is mirrored, the origin stays.
     pub flip: bool,
     pub scale: f32,
+    /// `NextNatureRenderer`: drawn with the sun behind it; the sides where another piece goes on (`SideFlags`), -1 for a glow mask.
+    pub lit: Option<i8>,
+}
+
+/// The sides of a piece near its origin (`GetOriginSides`), besides those of the caller: `SideFlags` Left 1, Right 2, Top 4, Bottom 8.
+pub fn seams(src: [i32; 4], origin: [f32; 2], sides: i8) -> Option<i8> {
+    let (x, y) = ((origin[0] / src[2] as f32) as f64, (origin[1] / src[3] as f32) as f64);
+    let near = [x < 0.25, 1.0 - x < 0.25, y < 0.25, 1.0 - y < 0.25];
+    Some(near.iter().enumerate().fold(sides, |s, (i, n)| s | (*n as i8) << i))
 }
 
 /// What a `WorldGen.Get*TreeFoliageData` lookup returns: the tree frame (the common lookup adds to it), the texture
@@ -328,9 +337,9 @@ fn tree(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDr
         let pos = [(x * 16 + 8) as f32 + wind * 2.0, (y * 16 + 16) as f32 + wind.abs() * 2.0];
         let src = [fol.frame * (tw + 2), 0, tw, th];
         let (rotation, origin) = (wind * 0.08, [(tw / 2) as f32, th as f32]);
-        out.push(TreeDraw { tex: Tex::TreeTop(style as u16), src, pos, rotation, origin, color, paint: paint_top, flip: false, scale: 1.0 });
+        out.push(TreeDraw { tex: Tex::TreeTop(style as u16), src, pos, rotation, origin, color, paint: paint_top, flip: false, scale: 1.0, lit: seams(src, origin, 0) });
         if ty == 634 {
-            out.push(TreeDraw { tex: Tex::Glow(316), src, pos, rotation, origin, color: [255; 4], paint: None, flip: false, scale: 1.0 });
+            out.push(TreeDraw { tex: Tex::Glow(316), src, pos, rotation, origin, color: [255; 4], paint: None, flip: false, scale: 1.0, lit: Some(-1) });
         }
         return;
     }
@@ -353,9 +362,9 @@ fn tree(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDr
         ([px, (y * 16 + 18) as f32], [42, src_y, 40, 40], [0.0, 30.0])
     };
     let rotation = wind * 0.06;
-    out.push(TreeDraw { tex: Tex::TreeBranch(style as u16), src, pos, rotation, origin, color, paint: paint_top, flip: false, scale: 1.0 });
+    out.push(TreeDraw { tex: Tex::TreeBranch(style as u16), src, pos, rotation, origin, color, paint: paint_top, flip: false, scale: 1.0, lit: seams(src, origin, 0) });
     if ty == 634 {
-        out.push(TreeDraw { tex: Tex::Glow(317), src, pos, rotation, origin, color: [255; 4], paint: None, flip: false, scale: 1.0 });
+        out.push(TreeDraw { tex: Tex::Glow(317), src, pos, rotation, origin, color: [255; 4], paint: None, flip: false, scale: 1.0, lit: Some(-1) });
     }
 }
 
@@ -389,7 +398,8 @@ fn palm(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeDr
         rotation: wind * 0.08,
         origin: [(tw / 2) as f32, th as f32],
         color: tree_color(env, x, y, t),
-        paint: paint::foliage_paint(t.color(), index, biome), flip: false, scale: 1.0
+        paint: paint::foliage_paint(t.color(), index, biome), flip: false, scale: 1.0,
+        lit: seams([0, 0, tw, th], [(tw / 2) as f32, th as f32], 0),
     });
 }
 

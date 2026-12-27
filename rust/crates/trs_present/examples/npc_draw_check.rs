@@ -53,6 +53,7 @@ fn main() {
         };
         let color: Vec<u8> = kv["color"].split(',').map(|x| x.parse().unwrap()).collect();
         let n = NpcDraw {
+            dummy: false,
             npc_type,
             position: [px, py],
             width: w,
