@@ -9,7 +9,8 @@
 //! icons. A power click becomes the kind 21 `SET_POWER` record through `senders::set_power_from_out` (the host runs the power's
 //! own checks, `CALL 630`-style, and declines in multiplayer until step 13).
 //!
-//! Not built: the grid of the infinite items (its tab shows an empty window) and the gamepad's link points.
+//! The grid of the infinite items: its entries come from the research rows ([`entries`]); a click on a cell is the caller's
+//! (`slot_clicks`, context 29). Not built: the gamepad's link points.
 //!
 //! The page's clock: the `UserInterface` click guard (200 ms after a state change) counts down with `elapsed_ms`, so this module
 //! advances one game tick (1000 / 60 ms) per update, as `achievements_client` does.
@@ -39,6 +40,9 @@ use terraria_rs::player::sacrifice_cmd::SacrificeWord;
 use trs_ui::creative_infinite::{self, InfiniteNodes, InfiniteOut, InfiniteState, InfiniteTexts, InfiniteInput};
 use trs_ui::creative_sacrifice::{SacrificeOut, SacrificeRequest, SacrificeResult, SacrificeView};
 use crate::sound_effects::FxSound;
+use crate::text_entry::{EntryKey, EntryTarget, TextEntry, SEED_BOX_NO_LIMIT};
+use trs_ui::creative_item_filters::ItemEntry;
+use trs_ui::creative_item_grid::GridOut;
 use terraria_rs::player::PlayerLocalCommand;
 
 /// `SoundEngine.PlaySound(12)`: `ToggleMenu`'s sound (Player and CreativeUI).
@@ -129,6 +133,9 @@ pub fn unfed_powers() -> PowersInput {
 pub fn menu_input() -> MenuInput {
     MenuInput { powers: unfed_powers(), elaborated: false, teammate_unlocks: false }
 }
+
+/// `ItemSlot.Context.CreativeSacrifice`.
+pub const RESEARCH_SLOT: i32 = 30;
 
 /// The sacrifice page's view of the slot (`GetSacrificeNumbers`, `Main.mouseItem.IsAir`): the slot's item and stack from the feed, and
 /// the research row of that item (have and the catalog's total). An item without a row has no catalog cap (`numbers_ok` false).
@@ -290,12 +297,26 @@ pub struct CreativeClient {
     sent: HashMap<u16, (f32, u32)>,
     /// The world's wind and strongest rain, for the texts over their bars.
     pub weather: [f32; 2],
+    /// The grid's items (`ForEachItemWithResearchProgress`), those researched since the last look at them, and the recipes' materials.
+    entries: Vec<ItemEntry>,
+    newly: std::collections::BTreeSet<i32>,
+    pub materials: std::collections::BTreeSet<i32>,
+    /// The names and lines of an item, in the language of the moment.
+    names: HashMap<i32, (String, Vec<String>)>,
+    /// What stays of the grid when the page is built anew: the filters, the search, where it is scrolled to.
+    kept: Option<(trs_ui::creative_filters::FilterSet, String, f32)>,
+    /// The search box while it takes the typed text, and what it held before.
+    entry: Option<(TextEntry, String)>,
+    /// The name of the filter under the pointer.
+    pub tab_text: Option<String>,
+    /// The cell under the pointer: its context and item.
+    cell: Option<(i32, i32)>,
     /// The sparks' random state (the burst's offsets, `Main.rand.NextVector2Circular`, as a small generator).
     rng: u64,
 }
 
 fn frame(mouse: [f32; 2], left: bool, total_ms: f64, elapsed_ms: f64) -> FrameInput {
-    FrameInput { mouse, left, right: false, scroll: 0, total_ms, elapsed_ms, game_menu: false, ignore_mouse_interface: false }
+    FrameInput { mouse, left, right: false, scroll: crate::wheel::delta(), total_ms, elapsed_ms, game_menu: false, ignore_mouse_interface: false }
 }
 
 impl CreativeClient {
@@ -307,7 +328,8 @@ impl CreativeClient {
     /// Takes the page's texts in the language of the moment (before `toggle`).
     pub fn learn(&mut self, lookup: &dyn Fn(&str) -> String) {
         let mut keys: Vec<String> = creative_sliders::KEYS.iter().map(|k| k.to_string()).collect();
-        keys.extend(["CreativePowers.ConfirmInfiniteItemSacrifice", "CreativePowers.ResearchButtonTooltip"].map(String::from));
+        keys.extend(["CreativePowers.ConfirmInfiniteItemSacrifice", "CreativePowers.ResearchButtonTooltip", "UI.PlayerNameSlot"].map(String::from));
+        keys.extend(trs_ui::creative_item_filters::window_filter_set([1, 1]).available.into_iter().map(|f| f.display_key));
         for c in ["InfiniteItemsCategory", "ResearchItemsCategory", "TimeCategory", "WeatherCategory", "PersonalCategory"] {
             keys.extend(["Opened", "Closed"].map(|s| format!("CreativePowers.{c}{s}")));
         }
@@ -324,7 +346,7 @@ impl CreativeClient {
 
     /// The infinite window's texts.
     fn infinite_texts(&self) -> InfiniteTexts {
-        InfiniteTexts { search_placeholder: String::new(), confirm_label: self.text("CreativePowers.ConfirmInfiniteItemSacrifice") }
+        InfiniteTexts { search_placeholder: self.text("UI.PlayerNameSlot"), confirm_label: self.text("CreativePowers.ConfirmInfiniteItemSacrifice") }
     }
 
     /// The effect sounds queued since the last call, taken.
@@ -347,9 +369,92 @@ impl CreativeClient {
         if self.enabled {
             self.open_page(screen, ui_scale, assets);
         } else {
-            self.page = None;
+            self.drop_page();
         }
         true
+    }
+
+    /// The page goes; what the grid showed is kept for the next one.
+    fn drop_page(&mut self) {
+        self.keep_grid();
+        (self.page, self.entry, self.cell) = (None, None, None);
+    }
+
+    fn keep_grid(&mut self) {
+        if let Some((st, nd, tree)) = self.page.as_ref().and_then(|p| p.infinite.as_ref().map(|(st, nd)| (st, nd, &p.ui.tree))) {
+            let at = if let Widget::Scrollbar(s) = &tree.get(nd.scrollbar).widget { s.view_position } else { 0.0 };
+            self.kept = Some((st.filters.clone(), st.search.clone(), at));
+        }
+    }
+
+    /// The names of the researched items not named yet (`Item.Name` and its tooltip's lines), then the grid's entries.
+    pub fn learn_items(&mut self, named: &dyn Fn(i32) -> (String, Vec<String>)) {
+        let missing: Vec<i32> = self.research.iter().map(|r| r.item as i32).filter(|t| !self.names.contains_key(t)).collect();
+        if missing.is_empty() && !self.entries.is_empty() {
+            return;
+        }
+        for t in missing {
+            self.names.insert(t, named(t));
+        }
+        self.make_entries();
+        self.research_edit = self.research_edit.wrapping_add(1);
+    }
+
+    fn make_entries(&mut self) {
+        self.entries = self.research.iter().filter(|r| r.have > 0).filter_map(|r| {
+            let t = r.item as i32;
+            let (name, lines) = self.names.get(&t)?;
+            let e = entry(r, name, lines, self.materials.contains(&t))?;
+            Some(ItemEntry { newly_researched: self.newly.contains(&t), ..e })
+        }).collect();
+    }
+
+    /// The search box takes the keys.
+    pub fn text_input_wanted(&self) -> bool {
+        self.entry.is_some()
+    }
+
+    /// The typed text of the frame for the search box: Enter keeps it, Escape brings back what was there.
+    pub fn feed_text(&mut self, typed: &str, keys: &[u32]) {
+        let Some((mut e, before)) = self.entry.take() else { return };
+        let text = match crate::text_entry::feed(&mut e, typed, keys) {
+            Some(EntryKey::Cancel) => before,
+            Some(EntryKey::Submit) => e.text,
+            None => {
+                let text = e.text.clone();
+                self.entry = Some((e, before));
+                text
+            }
+        };
+        self.set_search(&text);
+    }
+
+    fn set_search(&mut self, text: &str) {
+        let (placeholder, writing) = (self.text("UI.PlayerNameSlot"), self.entry.is_some());
+        let Some(p) = self.page.as_mut() else { return };
+        let Some((st, nd)) = p.infinite.as_mut() else { return };
+        if st.search != text {
+            creative_infinite::set_search(&mut p.ui.tree, nd, st, &self.entries, text);
+        }
+        trs_ui::bestiary_screen::show_search_in(&mut p.ui.tree, nd.search, nd.search_text, text, &placeholder);
+        if let Widget::TextBox(b) = &mut p.ui.tree.get_mut(nd.search_text).widget {
+            b.show_input_ticker = writing;
+        }
+    }
+
+    /// What the research slot holds.
+    pub fn slot_stack(&self) -> i32 {
+        self.slot_stack
+    }
+
+    /// The cell under the pointer: context 29 (its item can be taken) or 34, or the research slot (30), and the item.
+    pub fn cell(&self) -> Option<(i32, i32)> {
+        self.cell.filter(|_| self.enabled)
+    }
+
+    /// The research page is shown (`IsShowingResearchMenu`).
+    pub fn research_page(&self) -> bool {
+        self.page.as_ref().and_then(|p| Some((p, p.infinite.as_ref()?))).is_some_and(|(p, (st, nd))| st.show_sacrifices && cpm::is_attached(&p.ui.tree, nd.window, p.nodes.container))
     }
 
     /// `CreativeUI.DrawToggleButton`: the button below the inventory. True while the pointer is on it; the click is the caller's.
@@ -374,7 +479,7 @@ impl CreativeClient {
     pub fn gate(&mut self, creative_player: bool) {
         if !creative_player && self.enabled {
             self.enabled = false;
-            self.page = None;
+            self.drop_page();
         }
     }
 
@@ -382,7 +487,7 @@ impl CreativeClient {
     pub fn close(&mut self) {
         if self.enabled {
             self.enabled = false;
-            self.page = None;
+            self.drop_page();
         }
     }
 
@@ -396,7 +501,13 @@ impl CreativeClient {
             }
             self.journey = f.journey;
             if let Some(r) = &f.research {
+                // `_newlyUnlocked`: what was finished while this game is on.
+                let full: std::collections::BTreeSet<u16> = self.research.iter().filter(|r| r.have >= r.needed).map(|r| r.item).collect();
+                if !self.research.is_empty() {
+                    self.newly.extend(r.iter().filter(|r| r.have >= r.needed && !full.contains(&r.item)).map(|r| r.item as i32));
+                }
                 self.research = r.clone();
+                self.make_entries();
                 self.research_edit = self.research_edit.wrapping_add(1);
             }
             self.slot_item = f.slot_item;
@@ -471,6 +582,17 @@ impl CreativeClient {
             }
             InfiniteOut::Sacrifice(SacrificeOut::Sound(id)) => self.fx.push(FxSound::Legacy(ui_sound(id as i32))),
             InfiniteOut::Sacrifice(SacrificeOut::MouseText { key }) => out.mouse_text = vec![self.text(&key)],
+            InfiniteOut::SearchOpen if self.entry.is_none() => {
+                let before = self.page.as_ref().and_then(|p| p.infinite.as_ref()).map(|(st, _)| st.search.clone()).unwrap_or_default();
+                self.entry = Some((TextEntry { target: EntryTarget::BestiarySearch, title: String::new(), text: before.clone(), max_units: SEED_BOX_NO_LIMIT }, before.clone()));
+                self.set_search(&before);
+            }
+            InfiniteOut::SearchCleared => {
+                if let Some((e, _)) = &mut self.entry {
+                    e.text.clear();
+                }
+                self.set_search("");
+            }
             _ => {}
         }
     }
@@ -501,6 +623,7 @@ impl CreativeClient {
     }
 
     fn open_page(&mut self, screen: [f32; 2], ui_scale: f32, assets: &Assets) {
+        self.keep_grid();
         let input = self.current_input();
         let mut tree = ElementTree::new(screen, ui_scale);
         let root = tree.new_state("CreativePowersState");
@@ -509,15 +632,35 @@ impl CreativeClient {
             e.width = trs_ui::style::StyleDimension::from_pixels(screen[0]);
             e.height = trs_ui::style::StyleDimension::from_pixels(screen[1]);
         }
-        let (nodes, _outs) = cpm::open(&mut tree, assets, root, &input, &self.menu_state);
+        let (nodes, outs) = cpm::open(&mut tree, assets, root, &input, &self.menu_state);
         let sliders = nodes.sliders.iter().map(|s| creative_sliders::dress(&mut tree, assets, s.node, s.power_id, s.value, &self.texts)).collect();
         // The infinite window's content (the sacrifice panel is its research page; the items grid waits for the item records).
         let view = sacrifice_view(&self.research, self.slot_item, self.slot_stack);
-        let window_input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &[], sacrifice: view };
-        let infinite = creative_infinite::build(&mut tree, assets, nodes.window, &window_input, &self.infinite_texts());
+        let window_input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &self.entries, sacrifice: view };
+        let mut infinite = creative_infinite::build(&mut tree, assets, nodes.window, &window_input, &self.infinite_texts());
         // The confirm button takes the click (the window's own listens are not set by the build).
         tree.get_mut(infinite.1.sacrifice_nodes.confirm).listens |= MouseKind::LeftClick.bit();
+        let (st, nd) = &mut infinite;
+        for o in &outs {
+            if let CreativeMenuOut::InfinitePage(pg) = o {
+                creative_infinite::set_page(st, *pg);
+            }
+        }
+        let mut scrolled = 0.0;
+        if let Some((filters, search, at)) = self.kept.clone() {
+            (st.filters, st.search, scrolled) = (filters, search, at);
+            creative_infinite::update_contents(&mut tree, nd, st, &self.entries);
+        }
+        for t in &nd.filters.tabs {
+            tree.get_mut(*t).listens |= MouseKind::LeftClick.bit() | MouseKind::MouseOver.bit();
+        }
+        for n in [nd.panel, nd.list, nd.grid] {
+            tree.get_mut(n).listens |= MouseKind::ScrollWheel.bit();
+        }
         tree.recalculate(root);
+        if let Widget::Scrollbar(s) = &mut tree.get_mut(nd.scrollbar).widget {
+            s.set_view_position(scrolled);
+        }
         // The elements that take the mouse: the buttons (click and hover) and the strips (hover, `_hovered`). Vanilla's `event != null`
         // checks are these listens bits.
         let hover = MouseKind::MouseOver.bit() | MouseKind::MouseOut.bit();
@@ -530,6 +673,8 @@ impl CreativeClient {
         let mut ui = UserInterface::new(tree);
         ui.set_state(Some(root), &frame([0.0, 0.0], false, self.clock_ms, 0.0));
         self.page = Some(Page { ui, root, nodes, state: self.menu_state, input, infinite: Some(infinite), sliders, left_was: true });
+        let search = self.kept.as_ref().map(|k| k.1.clone()).unwrap_or_default();
+        self.set_search(&search);
     }
 
     /// The page's update for this frame: the clock, the hovers and clicks of the tree, and the out events. Each power click becomes
@@ -566,14 +711,29 @@ impl CreativeClient {
             let strips = [p.nodes.main_strip.strip, p.nodes.time_strip.strip, p.nodes.weather_strip.strip, p.nodes.personal_strip.strip];
             let over_strip = strips.iter().any(|s| within(&p.ui.tree, node, *s));
             match ev.kind {
+                MouseKind::MouseOver if p.infinite.as_ref().is_some_and(|(_, nd)| nd.filters.tabs.contains(&node)) => self.fx.push(FxSound::Legacy(ui_sound(12))),
                 MouseKind::LeftClick => {
                     // The infinite window (the sacrifice panel's confirm and the window's own elements) takes the click first.
                     if let Some((st, nd)) = p.infinite.as_mut() {
                         if within(&p.ui.tree, node, nd.window) {
                             let view = sacrifice_view(&self.research, self.slot_item, self.slot_stack);
-                            let input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &[], sacrifice: view };
+                            let input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &self.entries, sacrifice: view };
                             // The hit may be the button's child (its label or icon): the button above it is the target.
                             let target = if within(&p.ui.tree, node, nd.sacrifice_nodes.confirm) { nd.sacrifice_nodes.confirm } else { node };
+                            let cancel = p.ui.tree.get(nd.search_box).children().last().copied().unwrap_or(nd.search_box);
+                            let target = if st.show_sacrifices {
+                                target
+                            } else if within(&p.ui.tree, node, cancel) {
+                                self.fx.push(FxSound::Legacy(ui_sound(if st.search.is_empty() { 12 } else { 11 })));
+                                cancel
+                            } else if within(&p.ui.tree, node, nd.search) {
+                                nd.search
+                            } else if let Some(t) = nd.filters.tabs.iter().find(|t| within(&p.ui.tree, node, **t)) {
+                                self.fx.push(FxSound::Legacy(ui_sound(12)));
+                                *t
+                            } else {
+                                target
+                            };
                             infinite_outs.extend(creative_infinite::click(&mut p.ui.tree, nd, st, &input, target));
                             continue;
                         }
@@ -623,7 +783,7 @@ impl CreativeClient {
         // The window's own update (the sacrifice animation, the hovers), once per frame.
         if let Some((st, nd)) = p.infinite.as_mut() {
             let view = sacrifice_view(&self.research, self.slot_item, self.slot_stack);
-            let input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &[], sacrifice: view };
+            let input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &self.entries, sacrifice: view };
             let mut seed = self.rng;
             let mut rng = || spark_offset(&mut seed);
             infinite_outs.extend(creative_infinite::update(&mut p.ui.tree, nd, st, &input, &mut rng));
@@ -672,12 +832,8 @@ impl CreativeClient {
                 }
             }
         }
-        // The sacrifice slot: a press moves the item between it and the pointer (`ItemSlot.Handle`, context 23).
-        if let Some((_, nd)) = p.infinite.as_ref() {
-            if left && !p.left_was && over(nd.sacrifice_nodes.slot) {
-                out.records.push(crate::item_inputs::slot_left_record(23, 0, 3));
-            }
-        }
+        // A press beside the search box ends the typing.
+        let leaves = left && !p.left_was && p.infinite.as_ref().is_some_and(|(_, nd)| !over(nd.search));
         p.left_was = left;
         // The per-frame update: unlock colours, the tooltips of the hovered categories, the strips' mouse interface.
         for o in cpm::update(&p.ui.tree, &mut p.nodes, &p.state, p.input.elaborated) {
@@ -693,11 +849,15 @@ impl CreativeClient {
         for o in infinite_outs {
             self.route_infinite(o, &mut out);
         }
+        if leaves && self.entry.take().is_some() {
+            let text = self.page.as_ref().and_then(|p| p.infinite.as_ref()).map(|(st, _)| st.search.clone()).unwrap_or_default();
+            self.set_search(&text);
+        }
         out
     }
 
     /// The page's draw: the strips, the buttons and their icons, the open bar's panel, and the research window.
-    pub fn draw(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: DrawInput, item_ticks: u32) -> Result<(), UiError> {
+    pub fn draw(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, slots: &trs_ui::slot::SlotFrame, input: DrawInput, item_ticks: u32) -> Result<(), UiError> {
         let Some(p) = self.page.as_mut() else { return Ok(()) };
         let (d, _outs) = cpm::draw(&p.ui.tree, &mut p.nodes, &p.input);
         for s in &d.strips {
@@ -730,6 +890,62 @@ impl CreativeClient {
             }
         }
         let texts = InfiniteTexts { search_placeholder: String::new(), confirm_label: String::new() };
+        self.cell = None;
+        // The research slot (`UIItemSlot`, context 30). The pistons lie over it and let the mouse through.
+        if let Some((_, nd)) = p.infinite.as_ref().filter(|(st, nd)| st.show_sacrifices && cpm::is_attached(&p.ui.tree, nd.sacrifice_nodes.slot, p.nodes.container)) {
+            let r = p.ui.tree.dimensions(nd.sacrifice_nodes.slot).to_rectangle();
+            if r.contains(input.mouse[0] as i32, input.mouse[1] as i32) {
+                self.cell = Some((RESEARCH_SLOT, self.slot_item));
+            }
+        }
+        if let Some((st, nd)) = p.infinite.as_ref().filter(|(st, nd)| !st.show_sacrifices && cpm::is_attached(&p.ui.tree, nd.window, p.nodes.container)) {
+            draw_tree(&mut p.ui.tree, nd.infinites, input, batch)?;
+            let (d, outs) = creative_infinite::draw(&p.ui.tree, assets, nd, st, &self.entries, &texts, input.mouse.map(|v| v as i32), false);
+            // The tabs over the window, then the cells inside the list.
+            let (tab, icons) = (assets.get(trs_ui::creative_filters::TABS_BLUE), assets.get(trs_ui::creative_item_filters::ICONS));
+            for t in d.tabs.iter().filter(|_| tab.size != [0, 0] && icons.size != [0, 0]) {
+                let at = p.ui.tree.dimensions(nd.filters.tabs[t.index]);
+                batch.draw_at(tab.id, tab.size, Some([t.frame.x, t.frame.y, t.frame.width, t.frame.height]), [at.x, at.y], [255; 4], 0.0, [0.0; 2], [1.0; 2], 0, 0.0)?;
+                batch.draw_at(icons.id, icons.size, Some(t.icon_source), [t.icon_rect.x as f32, t.icon_rect.y as f32], t.icon_colour, 0.0, [0.0; 2], [1.0; 2], 0, 0.0)?;
+            }
+            for o in outs {
+                match o {
+                    InfiniteOut::Filter(trs_ui::creative_filters::FilterOut::MouseText { key }) => self.tab_text = self.texts.get(&key).cloned(),
+                    InfiniteOut::Grid(GridOut::ItemSlotHandle { context, item_type }) => self.cell = Some((context, item_type)),
+                    _ => {}
+                }
+            }
+            if let Some((_, t)) = self.cell {
+                if self.newly.remove(&t) {
+                    self.entries.iter_mut().filter(|e| e.item_type == t).for_each(|e| e.newly_researched = false);
+                }
+            }
+            let r = p.ui.tree.dimensions(nd.list);
+            let device = [r.x, r.y, r.width, r.height].map(|v| (v * self.ui_scale) as i32);
+            batch.push_clip(device[0], device[1], device[2], device[3])?;
+            for c in d.grid.iter().flat_map(|g| &g.cells) {
+                let Some(mut item) = crate::item_defaults::defaults_for(c.item_type) else { continue };
+                item.new_and_shiny = c.new_and_shiny as u8;
+                let d = trs_ui::slot::SlotDraw {
+                    item,
+                    color: crate::item_defaults::color_for(c.item_type),
+                    context: c.context,
+                    slot: c.index as i32,
+                    position: c.pos,
+                    light: [0; 4],
+                    scale: c.scale,
+                    count: -1,
+                    animated: crate::hud_inputs::item_animated(c.item_type),
+                    pulse: 0,
+                    glow: Default::default(),
+                    link_point_id: -1,
+                };
+                if let Err(e) = trs_ui::slot::draw_inventory_slot(batch, assets, fonts, slots, &d, &Default::default(), &input.text) {
+                    crate::debug_eprintln!("[client] journey grid: {e:?}");
+                }
+            }
+            batch.pop_clip()?;
+        }
         let Some((st, nd)) = p.infinite.as_ref().filter(|(st, nd)| st.show_sacrifices && cpm::is_attached(&p.ui.tree, nd.window, p.nodes.container)) else { return Ok(()) };
         let (idraw, _) = creative_infinite::draw(&p.ui.tree, assets, nd, st, &[], &texts, [0, 0], false);
         let Some(s) = idraw.sacrifice else { return Ok(()) };
@@ -794,6 +1010,48 @@ impl CreativeClient {
     pub fn root(&self) -> Option<NodeId> {
         self.page.as_ref().map(|p| p.root)
     }
+}
+
+/// `ItemID.Sets.SortingPriorityMiscImportants`: the items of the gameplay filter.
+const MISC_IMPORTANT: &[i32] = &[
+    43, 560, 70, 1331, 361, 5120, 1133, 4988, 5334, 544, 556, 557, 1315, 2673, 602, 1844, 1958, 1293, 2767, 4271, 3601, 1291, 109, 29, 50, 3199, 3124, 5437, 5358, 5359, 5360, 5361, 4263, 4819, 5342, 5341,
+    5340, 5339, 5338, 5337, 4910, 4830, 4829, 5343, 5336, 4382, 5326, 5043, 5289, 3335,
+];
+
+/// An item of the grid (`ContentSamples.ItemsByType` with the research beside it).
+fn entry(r: &HostResearch, name: &str, lines: &[String], material: bool) -> Option<ItemEntry> {
+    use terraria_rs::item::native_lookups::{light_pet, proj_hook, vanity_pet};
+    let t = r.item as i32;
+    let i = crate::item_defaults::defaults_for(t)?;
+    Some(ItemEntry {
+        tooltip_lines: std::iter::once(name.to_string()).chain(lines.iter().cloned()).collect(),
+        damage: i.damage,
+        body_slot: i.body_slot as i32,
+        head_slot: i.head_slot as i32,
+        leg_slot: i.leg_slot as i32,
+        vanity: i.vanity != 0,
+        create_tile: i.create_tile,
+        create_wall: i.create_wall,
+        tile_wand: i.tile_wand,
+        tile_frame_important: i.create_tile >= 0 && trs_world::tables::main::TILE_FRAME_IMPORTANT.has(i.create_tile as u32),
+        pick: i.pick,
+        axe: i.axe,
+        hammer: i.hammer,
+        fishing_pole: i.fishing_pole,
+        consumable: i.consumable != 0,
+        accessory: i.accessory != 0,
+        material,
+        mount_type: i.mount_type,
+        buff_type: i.buff_type,
+        shoot: i.shoot,
+        light_pet: i.buff_type > 0 && light_pet(i.buff_type),
+        vanity_pet: i.buff_type > 0 && vanity_pet(i.buff_type),
+        proj_hook: proj_hook(i.shoot),
+        misc_important: MISC_IMPORTANT.contains(&t),
+        creative_order: r.order as i32,
+        fully_researched: r.have >= r.needed,
+        ..ItemEntry::new(t, name)
+    })
 }
 
 /// Whether `node` is `target` or one of its descendants (the hit of a click is the deepest element under the mouse).
@@ -935,7 +1193,7 @@ mod host_feed_tests {
     fn no_feed_keeps_the_last_state_and_the_research_rows_are_kept_between_sends() {
         let assets = crate::achievements_client::tests::assets();
         let mut c = CreativeClient::default();
-        let rows = vec![HostResearch { item: 5, have: 3, needed: 50 }];
+        let rows = vec![HostResearch { item: 5, have: 3, needed: 50, order: 0 }];
         c.feed(Some(&host_feed(Some(rows.clone()))), &assets);
         assert_eq!(c.research(), rows.as_slice());
         c.feed(Some(&host_feed(None)), &assets);
@@ -1006,7 +1264,7 @@ mod sacrifice_page_tests {
 
     #[test]
     fn the_view_reads_the_slot_and_its_research_row() {
-        let rows = [HostResearch { item: 1001, have: 2, needed: 7 }];
+        let rows = [HostResearch { item: 1001, have: 2, needed: 7, order: 0 }];
         let v = sacrifice_view(&rows, 1001, 4);
         assert_eq!((v.item_id_checked, v.amount_have, v.amount_needed, v.slot_stack), (1001, 2, 7, 4));
         assert!(v.numbers_ok && v.mouse_item_air);
@@ -1020,7 +1278,7 @@ mod sacrifice_page_tests {
         let assets = crate::achievements_client::tests::assets();
         let mut c = CreativeClient::default();
         c.toggle([1280.0, 720.0], 1.0, &assets, true, false, false);
-        c.feed(Some(&feed(1001, 4, Some(vec![HostResearch { item: 1001, have: 2, needed: 7 }]))), &assets);
+        c.feed(Some(&feed(1001, 4, Some(vec![HostResearch { item: 1001, have: 2, needed: 7, order: 0 }]))), &assets);
         open_research(&mut c);
         for _ in 0..13 {
             c.update([0.0, 0.0], false, true);
@@ -1036,7 +1294,7 @@ mod sacrifice_page_tests {
         assert_eq!(ints[1], 4, "min(the stack 4, the 5 still needed)");
         assert!(c.pending.is_some(), "the request waits for the feed");
         // The host took the 4 items: the slot's stack falls and the research total rises by 4 (2 to 6 of 7).
-        c.feed(Some(&feed(1001, 0, Some(vec![HostResearch { item: 1001, have: 6, needed: 7 }]))), &assets);
+        c.feed(Some(&feed(1001, 0, Some(vec![HostResearch { item: 1001, have: 6, needed: 7, order: 0 }]))), &assets);
         assert!(c.pending.is_none());
         let p = c.page.as_ref().unwrap();
         let st = &p.infinite.as_ref().unwrap().0;
@@ -1050,7 +1308,7 @@ mod sacrifice_page_tests {
         let assets = crate::achievements_client::tests::assets();
         let mut c = CreativeClient::default();
         c.toggle([1280.0, 720.0], 1.0, &assets, true, false, false);
-        c.feed(Some(&feed(1001, 4, Some(vec![HostResearch { item: 1001, have: 2, needed: 7 }]))), &assets);
+        c.feed(Some(&feed(1001, 4, Some(vec![HostResearch { item: 1001, have: 2, needed: 7, order: 0 }]))), &assets);
         open_research(&mut c);
         for _ in 0..13 {
             c.update([0.0, 0.0], false, true);

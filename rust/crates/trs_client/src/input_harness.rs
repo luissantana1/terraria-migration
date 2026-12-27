@@ -25,7 +25,9 @@ use std::path::{Path, PathBuf};
 use trs_input::controls::{controls_from_triggers, reset_controls, ControlsCtx, PlayerControls};
 use trs_input::gamepad::{gamepad_state, stick_and_trigger_bits};
 use trs_input::input_state::{InputEnv, InputState, MouseState};
+use trs_input::enums::InputMode;
 use trs_input::player_input_profiles::InputProfiles;
+use trs_input::profile::PlayerInputProfile;
 use trs_input::raw_input::{GamepadState, RawInput, PAD_COUNT};
 use trs_input::replay::{format_tick, format_vanilla_tail, trigger_bits, RawTick, VanillaTail, SCRIPT_HEADER};
 use trs_input::triggers::NavigatorContext;
@@ -51,6 +53,8 @@ pub struct InputHarness {
     record: Option<BufWriter<File>>,
     /// The last `controls` and `requests` words (for tests and the record).
     last_words: (u32, u32),
+    /// `Main.FavoriteKey` (the left Alt) is held.
+    favourite: bool,
     /// `TRS_INPUT_SCRIPT`: the window is taken as focused (a headless grab window never gets input focus).
     pub force_focus: bool,
     /// The wires and the cutter chosen in the wire menu (`WiresUI.Settings.ToolMode`), and the settings `SmartAxeAfterPickaxe` and `SmartBlocksEnabled`.
@@ -60,12 +64,15 @@ pub struct InputHarness {
     /// Plan 72, 10a.11: the hotbar key pressed this tick (`Triggers.Current.Hotbar1..10`, the last one wins: Player.cs 25287-25298) and
     /// the wheel's whole notches (`ScrollWheelDelta / -120`, Player.cs 32094-32097; the caller applies the inventory and menu gates).
     last_hotbar: HotbarInput,
+    hotbar_wait: i32,
 }
 
 /// The hotbar part of one input tick (see [`InputHarness::hotbar`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HotbarInput {
     pub key: Option<i32>,
+    /// The keys of the next (1) and the last (-1) slot.
+    pub step: i32,
     pub wheel_steps: i32,
 }
 
@@ -126,11 +133,13 @@ impl InputHarness {
             words: false,
             record: None,
             last_words: (0, 0),
+            favourite: false,
             force_focus: false,
             tool_mode: 1,
             smart_axe: false,
             smart_blocks: false,
             last_hotbar: HotbarInput::default(),
+            hotbar_wait: 0,
         }
     }
 
@@ -138,6 +147,29 @@ impl InputHarness {
     /// `PlayerInput.WritingText` for the next tick (an open text box): the keyboard gives no triggers, the mouse does.
     pub fn set_writing_text(&mut self, on: bool) {
         self.state.writing_text = on;
+    }
+
+    /// The profile of the Controls page (`PlayerInput.CurrentProfile`) is the one the ticks read.
+    pub fn set_profile(&mut self, p: &PlayerInputProfile) {
+        self.profiles.profiles.set(&p.name, p.clone());
+        self.profiles.set_selected_profile(&p.name);
+    }
+
+    /// `PlayerInput.ListenFor` for the bind the page waits for. The next tick with a key, a mouse button or a pad button takes it.
+    pub fn listen_for(&mut self, bind: Option<&str>, mode: InputMode) {
+        if self.state.listening_trigger.as_deref() != bind {
+            self.state.listen_for(bind, mode);
+        }
+    }
+
+    /// The profile after a tick that took the key of the awaited bind; `None` while it waits still.
+    pub fn captured(&self) -> Option<&PlayerInputProfile> {
+        self.state.listening_trigger.is_none().then(|| self.profiles.current_profile()).flatten()
+    }
+
+    /// `PlayerInput.ScrollWheelDelta` of the last tick.
+    pub fn wheel(&self) -> i32 {
+        self.state.scroll_wheel_delta
     }
 
     pub fn event(&mut self, e: &Event) {
@@ -162,6 +194,7 @@ impl InputHarness {
     pub fn frame_with(&mut self, snap: PlatformInput, pads: [PlatformGamepad; PAD_COUNT]) -> String {
         self.env.allow_input_processing = snap.focused;
         let keys: Vec<Keys> = snap.keycodes.iter().map(|&k| keys_from_sdl_keycode(k)).filter(|k| *k != Keys::None).collect();
+        self.favourite = snap.focused && keys.contains(&Keys::LeftAlt);
         let mouse = MouseState {
             x: snap.mouse.x,
             y: snap.mouse.y,
@@ -242,7 +275,16 @@ impl InputHarness {
                 key = Some(i as i32);
             }
         }
-        self.last_hotbar = HotbarInput { key, wheel_steps: self.state.scroll_wheel_delta / -120 };
+        // The keys of the next and the last slot (`HandleHotbarControls`): with the radial's hold time set they act on release, then wait 8 ticks.
+        let of = |t: &trs_input::triggers::TriggersSet| i32::from(t.hotbar_plus()) - i32::from(t.hotbar_minus());
+        let mut step = of(if hold == -1 { &pack.current } else { &pack.just_released });
+        if self.hotbar_wait > 0 {
+            self.hotbar_wait -= 1;
+            step = 0;
+        } else if step != 0 {
+            self.hotbar_wait = 8;
+        }
+        self.last_hotbar = HotbarInput { key, step, wheel_steps: self.state.scroll_wheel_delta / -120 };
 
         // The dump line: the raw part as the probe prints it (keys only while focused, as the replay does), then the
         // vanilla tail after the tick.
@@ -288,6 +330,10 @@ impl InputHarness {
     }
 
     /// The last input word built (controls, requests).
+    pub fn favourite_held(&self) -> bool {
+        self.favourite
+    }
+
     pub fn last_words(&self) -> (u32, u32) {
         self.last_words
     }

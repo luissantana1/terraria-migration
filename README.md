@@ -51,7 +51,7 @@ the original game or its servers. `trs_server` is the server without a window.
 | Mod loader | not started |
 
 **Known limits**
-- Shift, Ctrl and Alt clicks on inventory slots do nothing yet. Other known differences are listed in plan 80.
+- Renaming a chest and writing a sign do not reach the game yet (plan 81). Other known differences are listed in plan 80.
 - English only. No Steam features: no achievements or friends through Steam.
 - The Windows version was only tried with Proton, never on a real Windows. It is not signed, so Windows may warn at the first start.
 

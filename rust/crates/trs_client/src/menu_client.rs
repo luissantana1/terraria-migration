@@ -272,11 +272,18 @@ impl MenuScreen for CharCreationScreen {
 /// The `FrameInput` of a select screen from the client's mouse (the timers are the client's; the screens read them only for
 /// their animations).
 fn frame_input(m: TailMouse, t: FrameTime) -> FrameInput {
-    FrameInput { mouse: [m.x as f32, m.y as f32], left: m.left, right: m.right, scroll: 0, total_ms: t.total_ms, elapsed_ms: t.elapsed_ms, game_menu: false, ignore_mouse_interface: false }
+    FrameInput { mouse: [m.x as f32, m.y as f32], left: m.left, right: m.right, scroll: crate::wheel::delta(), total_ms: t.total_ms, elapsed_ms: t.elapsed_ms, game_menu: false, ignore_mouse_interface: false }
 }
 
 /// One game tick in milliseconds (the game runs at 60 ticks a second).
 pub const MENU_TICK_MS: f64 = 1000.0 / 60.0;
+
+/// A sprite of the menu at the menu's scale (`Main.UpdateMenuScale`).
+pub fn scaled(mut s: trs_render::Sprite, by: f32) -> trs_render::Sprite {
+    s.dst = s.dst.map(|v| v * by);
+    s.clip = s.clip.map(|c| c.map(|v| v * by));
+    s
+}
 
 /// The menu's clock for the screens' `FrameInput`s: the total and the elapsed time of this tick. The `UserInterface` click guard
 /// (200 ms after a state change) counts down with the elapsed time, so a zero elapsed time keeps the clicks off for good
@@ -298,12 +305,9 @@ pub struct MenuFacts {
     /// `alreadyGrabbingSunOrMoon`.
     pub grabbing_sun_or_moon: bool,
     pub settings_unlock_world_evil: bool,
-    pub cave_parallax: f32,
     pub world_backup_exists: bool,
-    pub music_volume: f32,
-    pub sound_volume: f32,
-    pub ambient_volume: f32,
-    pub bg_scroll: i32,
+    /// `displayWidth`, `displayHeight`.
+    pub display_modes: Vec<(i32, i32)>,
     /// `graphics.IsFullScreen`.
     pub full_screen: bool,
 }
@@ -316,12 +320,8 @@ impl Default for MenuFacts {
             day_time: true,
             grabbing_sun_or_moon: false,
             settings_unlock_world_evil: false,
-            cave_parallax: 0.0,
             world_backup_exists: false,
-            music_volume: 0.5,
-            sound_volume: 0.5,
-            ambient_volume: 0.5,
-            bg_scroll: 0,
+            display_modes: Vec::new(),
             full_screen: false,
         }
     }
@@ -516,6 +516,8 @@ pub struct MenuClient {
     pub volumes_changed: bool,
     /// Plan 72, 10a.12: the settings the title menu's pages read and write (the caller keeps them equal to the options client's).
     pub settings: MenuSettings,
+    /// `SetResolution`: the window's new size.
+    pub resolution_requested: Option<[i32; 2]>,
     /// `SaveSettings()` was asked this frame (the caller writes `config.json`).
     pub save_settings_requested: bool,
     /// `ToggleFullScreen()` of the display page.
@@ -610,6 +612,7 @@ impl MenuClient {
             volumes: trs_audio::env::Volumes::default(),
             volumes_changed: false,
             settings: MenuSettings::default(),
+            resolution_requested: None,
             save_settings_requested: false,
             fullscreen_requested: false,
             language_requested: None,
@@ -829,7 +832,10 @@ impl MenuClient {
             if key.starts_with("Lang.menu[") || self.text.keys.contains_key(key) || self.unresolved_keys.contains(key) {
                 continue;
             }
-            match loc.manager.get_text_value(key) {
+            // `Lang.inter[n]` and `Lang.misc[n]` are the legacy tables' rows.
+            let row = |head: &str, table: &str| key.strip_prefix(head).and_then(|k| k.strip_suffix(']')).map(|n| format!("{table}.{n}"));
+            let name = row("Lang.inter[", "LegacyInterface").or_else(|| row("Lang.misc[", "LegacyMisc")).unwrap_or_else(|| key.clone());
+            match loc.manager.get_text_value(&name) {
                 Ok(v) => {
                     self.text.keys.insert(key.clone(), v);
                 }
@@ -854,7 +860,12 @@ impl MenuClient {
             None => menu::fixture_measure(&version),
         };
         let mut g = trs_ui::menu_modes_g::GInput::default();
+        let s = &self.settings;
         g.display.is_full_screen = facts.full_screen;
+        g.display.modes = facts.display_modes.clone();
+        g.display.preferred_back_buffer = (screen[0], screen[1]);
+        (g.mouse_colour, g.mouse_border_colour) = (s.mouse_colour, s.mouse_border_colour);
+        g.smart_cursor = crate::options_client::smart_cursor(s);
         MenuInput {
             screen_width: screen[0],
             screen_height: screen[1],
@@ -890,7 +901,7 @@ impl MenuClient {
             world_list,
             player_list_count: self.lists.players.len(),
             settings_unlock_world_evil: facts.settings_unlock_world_evil,
-            cave_parallax: facts.cave_parallax,
+            cave_parallax: self.settings.cave_parallax,
             g,
             h: trs_ui::menu_modes_h::HInput {
                 ip: self.net.ip.clone(),
@@ -909,10 +920,10 @@ impl MenuClient {
                     color_bar: tex_size("Images/ColorBar"),
                     color_slider: tex_size("Images/ColorSlider"),
                 },
-                music_volume: facts.music_volume,
-                sound_volume: facts.sound_volume,
-                ambient_volume: facts.ambient_volume,
-                bg_scroll: facts.bg_scroll,
+                music_volume: self.volumes.music,
+                sound_volume: self.volumes.sound,
+                ambient_volume: self.volumes.ambient,
+                bg_scroll: self.settings.bg_scroll,
                 global_time_hourly: 0.0,
             },
             version_text: version,
@@ -1043,6 +1054,7 @@ impl MenuClient {
                 self.sounds.append(&mut s.ui.tree.sounds);
             }
             if matches!(end, ControlsEffect::Closed) {
+                self.save_settings_requested = true;
                 self.state.menu_mode = mode::SETTINGS_CONTROLS;
             }
             mouse.left = false;
@@ -1100,6 +1112,7 @@ impl MenuClient {
             return true;
         } else if self.controls.is_open() {
             self.controls.close();
+            self.save_settings_requested = true;
             self.state.menu_mode = mode::SETTINGS;
         } else if self.achievements.is_open() {
             // Its close has the sound.
@@ -1309,7 +1322,7 @@ impl MenuClient {
     /// The Controls screen on the title: the client's profile (memory only, `controls_client`) and the menu's texts.
     fn open_controls(&mut self, assets: &Assets, screen: [i32; 2]) {
         let texts = controls_client::texts(&|i: usize| self.key_menu(i), &|k: &str| self.key(k));
-        self.controls.open(assets, [screen[0] as f32, screen[1] as f32], 1.0, texts);
+        self.controls.open(assets, [screen[0] as f32, screen[1] as f32], 1.0, texts, true);
     }
 
     /// The achievements page (`UIAchievementsMenu` on `Main.MenuUI`, `OnActivate` with the title's top 220), with the host's list.
@@ -1633,6 +1646,14 @@ impl MenuClient {
                         self.note(&text);
                     }
                 }
+                MenuEvent::SetBgScroll(v) => self.settings.bg_scroll = *v,
+                MenuEvent::SetCaveParallax(v) => self.settings.cave_parallax = *v,
+                MenuEvent::CycleMinimapFrame => crate::options_client::cycle_minimap_frame(&mut self.settings),
+                MenuEvent::CycleResourceSet => crate::options_client::cycle_resource_set(&mut self.settings),
+                MenuEvent::CycleNpcPortraitMode => crate::options_client::cycle_portrait(&mut self.settings),
+                MenuEvent::CycleFrameSkipMode => crate::options_client::cycle_frame_skip(&mut self.settings),
+                MenuEvent::ToggleBossLifeText => self.settings.boss_life_text = !self.settings.boss_life_text,
+                MenuEvent::ApplyDisplayMode { width, height, .. } => self.resolution_requested = Some([*width, *height]),
                 MenuEvent::PlayWorld => self.outcome = Some(MenuOutcome::Play),
                 MenuEvent::ErasePlayer(i) => {
                     if let Some(p) = self.lists.players.get(*i) {
@@ -1694,8 +1715,6 @@ impl MenuClient {
                 | MenuEvent::ClearPendingPlayerSelectCallbacks
                 | MenuEvent::SetMenuServer(_)
                 | MenuEvent::SetMenuMultiplayer(_)
-                | MenuEvent::SetBgScroll(_)
-                | MenuEvent::SetCaveParallax(_)
                 | MenuEvent::ClearTextInput
                 | MenuEvent::ResetWorldScene
                 | MenuEvent::UpdateStarsAndClouds

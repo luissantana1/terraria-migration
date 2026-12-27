@@ -4624,7 +4624,7 @@ pub fn shop_panel(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input
                 out.mouse_interface = true;
                 out.hovered_slot = Some(slot);
                 if out.buy.is_none() && it.item.type_ > 0 && input.stack_split <= 1 {
-                    if input.mouse_left && input.mouse_left_release {
+                    if input.mouse_left {
                         out.buy = Some(ShopClick { slot, button: ShopButton::Left });
                     } else if input.mouse_right {
                         out.buy = Some(ShopClick { slot, button: ShopButton::Right });

@@ -176,6 +176,16 @@ impl Platform {
         Ok(())
     }
 
+    /// The sizes the window's screen can have, each once, from small to large; 800 by 600 at least, as the original lists them.
+    pub fn display_sizes(&self) -> Vec<(u32, u32)> {
+        let modes = self.window.get_display().and_then(|d| Ok((d.get_fullscreen_modes()?, d.get_mode()?)));
+        let Ok((modes, now)) = modes else { return Vec::new() };
+        let mut all: Vec<_> = modes.iter().chain([&now]).map(|m| (m.w as u32, m.h as u32)).filter(|&(w, h)| w >= 800 && h >= 600).collect();
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+
     /// Asks the window system for a new size in points. The result arrives later as [`Event::Resized`].
     pub fn request_size(&mut self, width: u32, height: u32) -> Result<()> {
         self.window.set_size(width, height).map_err(err("set window size"))

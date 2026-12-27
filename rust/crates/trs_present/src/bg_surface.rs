@@ -164,7 +164,7 @@ pub struct SurfaceEnv {
     pub only_shimmer_ocean_worlds_generation: bool,
     pub vampire_seed: bool,
     pub not_the_bees_world: bool,
-    /// `Main.BackgroundEnabled` (the port covers the enabled path only).
+    /// `Main.BackgroundEnabled`: off leaves the sky and the clouds.
     pub background_enabled: bool,
     /// `Main.backgroundWidth` / `backgroundHeight`.
     pub sizes: SheetSizes,
@@ -1325,7 +1325,6 @@ fn tag_clouds(clouds: &mut [CloudDraw], after: usize, sky: u32, atmo: f32) {
 }
 
 pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, rand: &mut UnifiedRandom, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>, clouds: &[Cloud], cloud_out: &mut Vec<CloudDraw>) -> u32 {
-    assert!(env.background_enabled, "the OldDrawBackground path is not ported");
     let flag = should_draw_surface_background(env);
     let base = st.color_of_surface_backgrounds_base;
     let mut num: i32 = 30;

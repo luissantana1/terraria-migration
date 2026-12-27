@@ -139,6 +139,8 @@ const HOVER_INTER: [usize; 13] = [95, 96, 97, 98, 99, 100, 101, 102, usize::MAX,
 #[derive(Clone, Debug)]
 pub struct InfoTexts {
     pub labels: InfoLabels,
+    /// The builder toggles' texts (Main.cs 48429-48680).
+    pub builder: trs_ui::inworld::BuilderLabels,
     text: BTreeMap<&'static str, String>,
 }
 
@@ -185,7 +187,20 @@ impl InfoTexts {
             layer_surface: t("GameUI.LayerSurface"),
             hover,
         };
-        Ok(InfoTexts { labels, text })
+        let g = |k: &str| loc.manager.get_text_value(k).unwrap_or_default();
+        let on_off = |k: &str| ["On", "Off"].map(|e| g(&format!("GameUI.{k}{e}")));
+        let builder = trs_ui::inworld::BuilderLabels {
+            ruler: on_off("Ruler"),
+            mech_ruler: on_off("MechanicalRuler"),
+            actuation: on_off("ActuationDevice"),
+            paint_sprayer: on_off("PaintSprayer"),
+            wire_mode: [g("GameUI.WireModeForced"), g("GameUI.WireModeNormal")],
+            wire_names: ["RedWires", "BlueWires", "GreenWires", "YellowWires", "Actuators"].map(|k| g(&format!("Game.{k}"))),
+            wire_states: ["Bright", "Normal", "Faded", "Hidden"].map(|k| g(&format!("GameUI.{k}"))),
+            block_replacer: on_off("BlockReplacer"),
+            torch_swapper: on_off("TorchSwapper"),
+        };
+        Ok(InfoTexts { labels, builder, text })
     }
 
     fn get(&self, k: &str) -> String {

@@ -51,6 +51,37 @@ pub struct HostTownFeed {
     pub rooms: Vec<[i32; 3]>,
 }
 
+/// The settings that change how the game plays, and whether it stands still (client action 6). Read by `Host::settings`.
+pub fn settings_action(s: &trs_ui::menu::MenuSettings, paused: bool) -> Vec<u8> {
+    use trs_ui::menu::DoorOpeningPreference as Door;
+    let on = [
+        paused,
+        s.auto_pause,
+        s.hover_control_hold,
+        s.auto_reuse_all_items,
+        s.reversed_up_down_armor_set_bonuses,
+        s.smart_cursor_toggle_mode,
+        s.highlight_new_items,
+        s.disable_quick_trash,
+        s.disable_left_shift_trash_can,
+        s.placement_preview,
+        s.show_item_text,
+        s.map_enabled,
+        s.child_safety_disabled,
+    ];
+    let bits = on.iter().enumerate().fold(0u16, |b, (i, v)| b | u16::from(*v) << i);
+    let door = match s.door_opening_preference {
+        Door::Disabled => 0,
+        Door::EnabledForGamepadOnly => 1,
+        Door::EnabledForEverything => 2,
+    };
+    let mut b = vec![ACTION_KIND, 6];
+    b.extend(bits.to_le_bytes());
+    b.extend([door, s.invasion_progress_mode as u8]);
+    b.resize(ACTION_BYTES, 0);
+    b
+}
+
 /// Decodes a town feed payload. Refuses a wrong kind or version, and a short or over-long payload.
 pub fn decode_town_feed(b: &[u8]) -> Result<HostTownFeed, String> {
     let mut at = 0usize;

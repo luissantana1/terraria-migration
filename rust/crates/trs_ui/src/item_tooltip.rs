@@ -11,7 +11,7 @@
 //! language strings (`Lang.inter[15..18]`, `Lang.tip[49..51]`, resolved by the caller), the crafting flag (`NewCraftingUI.Visible`),
 //! and the screen and colour values of `BoxEnv` and `TextInput` (`mouseTextColor`).
 //!
-//! Blocked (a port stop, before anything draws): a custom currency price (`CustomCurrencyManager.GetPriceText`), the crafting tooltip
+//! Blocked (a port stop, before anything draws): the crafting tooltip
 //! lines (`NewCraftingUI.AddTooltipLines`, 8d6), more than 30 lines (vanilla's buffer), and a text tag the chat parse cannot draw.
 //! Not in this part: the knockback change of the hover item (the `kbGlove`, `kbBuff` and stealth scaling, Main.cs 20537-20553): the
 //! caller gives the knockback that `GetLinesInfo` reads (8e1d). The item tooltip is reached from `MouseTextInner` only once 8e1d
@@ -143,6 +143,8 @@ pub struct ShopText {
     pub tip_buy: String,
     /// `Lang.tip[51]`: the line for an item with no price (not the coin 3817).
     pub tip_none: String,
+    /// `Currency.DefenderMedals_PriceText`: the only other currency's name.
+    pub medals: String,
 }
 
 /// `MouseText_DrawItemTooltip_AddShopLines` (Main.cs 20651-20760): appends the price line (or the no-price line). The price
@@ -153,7 +155,10 @@ pub fn add_shop_lines(lines: &mut TooltipLines, s: &ShopIn, t: &ShopText) -> Res
     }
     let num = if s.is_shop_item || s.buy_once { s.buy_price } else { s.sell_price };
     if s.special_currency != -1 {
-        return Err(MouseTextError::Blocked("the custom currency price text (CustomCurrencyManager.GetPriceText, not ported)"));
+        // `CustomCurrencySingleCoin.GetPriceText`, in the medals' colour (the pulse of the text is the draw's).
+        let text = format!("{} {} {}", t.tip_buy, num * s.estimate_stack, t.medals);
+        lines.lines.push(TooltipLine { text, color: [240, 100, 120, 255], kind: LineKind::Shop });
+        return Ok(());
     }
     if num > 0 {
         let mut num6 = num * s.estimate_stack;
@@ -403,6 +408,7 @@ mod tests {
             tip_sell: "Sell:".into(),
             tip_buy: "Buy:".into(),
             tip_none: "No value".into(),
+            medals: "medals".into(),
         }
     }
 
@@ -518,11 +524,12 @@ mod tests {
     }
 
     #[test]
-    fn a_custom_currency_price_is_blocked() {
+    fn a_price_in_medals_names_them() {
         let mut s = shop(100, 100);
         s.special_currency = 4;
         let mut l = TooltipLines::default();
-        assert!(matches!(add_shop_lines(&mut l, &s, &text()), Err(MouseTextError::Blocked(m)) if m.contains("custom currency")));
+        add_shop_lines(&mut l, &s, &text()).unwrap();
+        assert!(l.lines[0].text.ends_with("100 medals"), "{}", l.lines[0].text);
     }
 
     // ----- the box -----

@@ -16,7 +16,8 @@ use trs_ui::ingame_options::{ColorSliders, Culture, Ctx, IngameOptionsEvent as E
 use trs_ui::ingame_options_e;
 use trs_ui::inworld::{settings_button, SettingsInput, SettingsState};
 use trs_ui::item_tooltip::draw_inv_bg;
-use trs_ui::menu::{MenuOption, MenuSettings};
+use trs_ui::menu::{DoorOpeningPreference, MenuOption, MenuSettings, PortraitPreference};
+use trs_ui::menu_modes_g::SmartCursorInput;
 use trs_ui::menu_tail_b::put_sprite;
 use trs_ui::textdraw::{draw_border_string, draw_border_string_big, measure, FontId, TextFonts, TextInput};
 
@@ -32,7 +33,7 @@ pub const COLOR_BAR_SIZE: [i32; 2] = [178, 16];
 pub const COLOR_SLIDER_SIZE: [i32; 2] = [11, 25];
 
 /// The events the frame loop performs (the platform and the achievements page); everything else is kept in the client.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OptionsOutcome {
     /// `IngameFancyUI.OpenAchievements` from the window: the window closes quietly and the page opens (`OpenUIState`).
     pub open_achievements: bool,
@@ -42,12 +43,16 @@ pub struct OptionsOutcome {
     pub toggle_fullscreen: bool,
     /// The window's "Save and Quit" (IngameOptions.cs 312-316): the frame loop returns to the title menu (decision 10).
     pub save_and_quit: bool,
+    /// `Main.SetResolution`: the window's new size.
+    pub resolution: Option<[i32; 2]>,
+    /// The hover text of a row.
+    pub mouse_text: Option<String>,
     /// `Main.SaveSettings()` (plan 72, 10a.12): the caller writes `config.json` from [`OptionsClient::settings`].
     pub save_settings: bool,
 }
 
 /// What the window's draw reports back to the frame loop.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WindowOut {
     /// `DrawCursor` was hooked: the caller draws the cursor (the chain stops at the window, so the Cursor layer does not run).
     pub cursor: bool,
@@ -88,6 +93,10 @@ pub struct OptionsClient {
     state: IngameOptionsState,
     /// The settings values (`Main.SettingsEnabled_*`, `Main.musicVolume`, `Player.Settings`, the UI scale ...).
     settings: MenuSettings,
+    /// `Main.mouseColorSlider` and `mouseBorderColorSlider`: they keep the hue of a grey.
+    sliders: [ColorSliders; 2],
+    /// `displayWidth`, `displayHeight`: the sizes the screen can have.
+    pub display_modes: Vec<[i32; 2]>,
     /// `Main.mouseExit` and `Main.exitScale` (the settings button).
     button: SettingsState,
     /// `Main._settingsButtonIsPushedToSide` (the last draw of the button).
@@ -107,6 +116,31 @@ impl Default for OptionsClient {
     /// 0.88 (1190) and `bgScroll` 0 (2513). Config values are 10a.12's (no file is read here).
     fn default() -> Self {
         let settings = MenuSettings {
+            auto_save: true,
+            map_enabled: true,
+            show_item_text: true,
+            invasion_progress_mode: 2,
+            placement_preview: true,
+            highlight_new_items: true,
+            minimap_frame_key: "Default".into(),
+            resource_set_key: "New".into(),
+            boss_life_text: true,
+            flashy_effects_interface: true,
+            frame_skip_mode: 2,
+            light_mode_key: "Color".into(),
+            background_enabled: true,
+            child_safety_disabled: true,
+            miners_wobble: true,
+            tiles_sway_in_wind: true,
+            use_storm_effects: true,
+            foreground_sunlight_effects: true,
+            use_heat_distortion: true,
+            wave_quality: 3,
+            use_screen_shake: true,
+            flashy_effects_world: true,
+            disable_left_shift_trash_can: true,
+            hover_control_hold: true,
+            opaque_box_behind_tooltips: true,
             music_volume: 1.0,
             sound_volume: 1.0,
             ambient_volume: 1.0,
@@ -123,6 +157,8 @@ impl Default for OptionsClient {
         Self {
             window_open: false,
             state: IngameOptionsState::default(),
+            sliders: [sliders_of(settings.mouse_colour, 1.0), sliders_of(settings.mouse_border_colour, 64.0 / 255.0)],
+            display_modes: Vec::new(),
             settings,
             button: SettingsState::default(),
             pushed_to_side: false,
@@ -216,7 +252,8 @@ pub fn apply_option(s: &mut MenuSettings, o: &MenuOption) -> bool {
         MenuOption::SoundVolume(v) => s.sound_volume = v,
         MenuOption::AmbientVolume(v) => s.ambient_volume = v,
         MenuOption::GameZoomTarget(v) => s.game_zoom_target = v,
-        MenuOption::UiScale(v) => s.ui_scale = v,
+        // `Main.UIScale`'s setter: the wanted one is kept, the drawn one is limited by the window (`hud_inputs::ui_scale`).
+        MenuOption::UiScale(v) => (s.ui_scale, s.ui_scale_wanted) = (v, v),
         MenuOption::MapScale(v) => s.map_scale = v,
         MenuOption::AutoReuseAllItems(v) => s.auto_reuse_all_items = v,
         MenuOption::BossLifeText(v) => s.boss_life_text = v,
@@ -233,6 +270,48 @@ pub fn apply_option(s: &mut MenuSettings, o: &MenuOption) -> bool {
     true
 }
 
+/// The pointer page's values.
+pub fn smart_cursor(s: &MenuSettings) -> SmartCursorInput {
+    SmartCursorInput { toggle_mode: s.smart_cursor_toggle_mode, axe_after_pickaxe: s.smart_axe_after_pickaxe, blocks_enabled: s.smart_blocks_enabled, ..Default::default() }
+}
+
+/// The minimap's frames and the life bars' looks, in the original's order.
+pub const MINIMAP_FRAMES: [&str; 9] = ["Default", "Golden", "Remix", "Sticks", "StoneGold", "TwigLeaf", "Leaf", "Retro", "Valkyrie"];
+pub const RESOURCE_SETS: [&str; 6] = ["New", "Default", "HorizontalBarsWithFullText", "HorizontalBarsWithText", "HorizontalBars", "NewWithText"];
+
+/// `SelectionHolder.CycleSelection`: the one before, or the last.
+fn cycle_back(key: &mut String, all: &[&str]) {
+    let at = all.iter().position(|k| k == key).unwrap_or(0);
+    *key = all[(at + all.len() - 1) % all.len()].to_string();
+}
+
+pub fn cycle_minimap_frame(s: &mut MenuSettings) {
+    cycle_back(&mut s.minimap_frame_key, &MINIMAP_FRAMES);
+}
+
+pub fn cycle_resource_set(s: &mut MenuSettings) {
+    cycle_back(&mut s.resource_set_key, &RESOURCE_SETS);
+}
+
+pub fn cycle_portrait(s: &mut MenuSettings) {
+    s.portrait_preference = match s.portrait_preference {
+        PortraitPreference::Detailed => PortraitPreference::CloseUp,
+        PortraitPreference::CloseUp => PortraitPreference::FullBodyRetro,
+        PortraitPreference::FullBodyRetro => PortraitPreference::Disabled,
+        PortraitPreference::Disabled => PortraitPreference::Detailed,
+    };
+}
+
+pub fn cycle_frame_skip(s: &mut MenuSettings) {
+    s.frame_skip_mode = (s.frame_skip_mode + 1) % 3;
+}
+
+/// The sliders at the colour (`ColorSlidersSet.SetHSL`).
+fn sliders_of(c: [u8; 4], alpha: f32) -> ColorSliders {
+    let [hue, saturation, luminance] = trs_ui::slot::rgb_to_hsl(c);
+    ColorSliders { hue, saturation, luminance, alpha }
+}
+
 impl OptionsClient {
     /// Whether the window is open (`Main.ingameOptionsWindow`).
     pub fn window_open(&self) -> bool {
@@ -246,6 +325,9 @@ impl OptionsClient {
 
     /// Replaces the settings (the config load at the start, the title menu's writes).
     pub fn set_settings(&mut self, s: MenuSettings) {
+        if s.mouse_colour != self.settings.mouse_colour || s.mouse_border_colour != self.settings.mouse_border_colour {
+            self.sliders = [sliders_of(s.mouse_colour, 1.0), sliders_of(s.mouse_border_colour, s.mouse_border_colour[3] as f32 / 255.0)];
+        }
         self.settings = s;
     }
 
@@ -296,8 +378,10 @@ impl OptionsClient {
             color_slider_size: COLOR_SLIDER_SIZE,
             our_favorite: OUR_FAVORITE,
             culture: Culture::English,
-            mouse_color_slider: ColorSliders::default(),
-            mouse_border_color_slider: ColorSliders::default(),
+            mouse_color_slider: self.sliders[0],
+            mouse_border_color_slider: self.sliders[1],
+            bg_scroll: self.settings.bg_scroll,
+            smart_cursor: smart_cursor(&self.settings),
             ..IngameOptionsInput::default()
         }
     }
@@ -360,17 +444,30 @@ impl OptionsClient {
                     out.save_and_quit = true;
                     self.note("Save and Quit: the world save is skipped in the linked scope; the host's invasion and notification resets are not sent");
                 }
-                E::CycleMinimapFrame | E::CycleResourceSet | E::CycleNpcPortraitMode | E::CycleDoorOpening | E::CycleHoverControl => {
-                    self.note(format!("{e:?}: cycle of a client setting (owed; its list is not built)"))
+                E::CycleMinimapFrame => cycle_minimap_frame(&mut self.settings),
+                E::CycleResourceSet => cycle_resource_set(&mut self.settings),
+                E::CycleNpcPortraitMode => cycle_portrait(&mut self.settings),
+                E::CycleDoorOpening => {
+                    self.settings.door_opening_preference = match self.settings.door_opening_preference {
+                        DoorOpeningPreference::Disabled => DoorOpeningPreference::EnabledForEverything,
+                        DoorOpeningPreference::EnabledForEverything => DoorOpeningPreference::EnabledForGamepadOnly,
+                        DoorOpeningPreference::EnabledForGamepadOnly => DoorOpeningPreference::Disabled,
+                    }
                 }
-                E::SetMenuMode(v) => self.note(format!("Main.menuMode = {v} from the cursor page (owed: the colour picker's route)")),
+                E::CycleHoverControl => self.settings.hover_control_hold = !self.settings.hover_control_hold,
+                // The colour bars say which of the menu's pages would have them; nothing here reads it.
+                E::SetMenuMode(_) | E::SetLegacyBars { .. } => {}
+                E::CycleFrameSkipMode => cycle_frame_skip(&mut self.settings),
                 E::ToggleFullScreen => out.toggle_fullscreen = true,
-                E::CycleFrameSkipMode | E::NextLightMode | E::CycleLockOnMode => {
-                    self.note(format!("{e:?}: cycle of a client setting (owed; its list is not built)"))
+                // The light comes from the colour engine alone; the lock-on is the gamepad's.
+                E::NextLightMode | E::CycleLockOnMode => self.note(format!("{e:?}: not built")),
+                E::SetResolution { width, height } => out.resolution = Some([*width, *height]),
+                E::SetColorSlider { border, hsl, alpha } => {
+                    let s = &mut self.sliders[usize::from(*border)];
+                    *s = ColorSliders { hue: hsl[0], saturation: hsl[1], luminance: hsl[2], alpha: alpha.unwrap_or(s.alpha) };
                 }
-                E::SetResolution { .. } => self.note("SetResolution: the display modes are the platform's (owed)"),
-                E::SetColorSlider { .. } | E::SetLegacyBars { .. } => self.note("cursor colour sliders (Main.mouseColorSlider, the legacy bars): client state, owed"),
-                E::SetMouseTextFlag(_) | E::MouseText(_) => self.note("mouse text of the window's hover (owed: the mouse text layer)"),
+                E::SetMouseTextFlag(_) => {}
+                E::MouseText(t) => out.mouse_text = Some(t.clone()),
             }
         }
     }
@@ -432,8 +529,7 @@ impl OptionsClient {
         inp.screen = f.screen;
         inp.is_full_screen = f.full_screen;
         inp.pending_resolution = f.window;
-        // Named: the host's display modes (`displayWidth`, `displayHeight`) are not fed; the video page lists none.
-        inp.display_modes = Vec::new();
+        inp.display_modes = self.display_modes.clone();
         let mut out = IngameOptionsOut::default();
         {
             // Disjoint field borrows: the state is written, the tables and the fonts are read.
@@ -471,7 +567,7 @@ impl OptionsClient {
             }
         }
         // The window's events (the hover and the clicks of the draw) and the button's click, in call order.
-        let mut outcome = wd.outcome;
+        let mut outcome = std::mem::take(&mut wd.outcome);
         self.apply(events, &mut outcome);
         wd.outcome = outcome;
         Ok(wd)

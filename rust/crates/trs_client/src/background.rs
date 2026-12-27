@@ -220,7 +220,7 @@ fn weather_env(i: &BgInputs, v: &WorldView, tl: [f32; 2], px: (u32, u32)) -> WxE
         cloud_alpha: v.sky.cloud_alpha,
         wind: i.wind_speed_current,
         raining: i.raining,
-        gfx_quality: 1.0,
+        gfx_quality: crate::look_settings::now().quality,
         atmo: v.sky.atmo,
         water_style: v.water_style,
         snow_tiles: i.scene.snow_tile_count,
@@ -238,7 +238,7 @@ fn weather_env(i: &BgInputs, v: &WorldView, tl: [f32; 2], px: (u32, u32)) -> WxE
         sandstorm_visuals: false,
         severity: 0.0,
         sand_weights: [0.0; 4],
-        max_dust_to_draw: 6000,
+        max_dust_to_draw: crate::look_settings::now().dust(),
     }
 }
 
@@ -1064,7 +1064,7 @@ impl Background {
             only_shimmer_ocean_worlds_generation: false,
             vampire_seed: false,
             not_the_bees_world: false,
-            background_enabled: true,
+            background_enabled: crate::look_settings::now().backgrounds,
             sizes: self.sizes.clone(),
             // Stand-ins (7f4a, see plan 69 "7f4a status"): GetBackgroundCounter is the client's tick count (vanilla's
             // GameUpdateCount); the change overlay's flash power is 0 (no BackgroundsCache in the client yet).
@@ -1072,7 +1072,7 @@ impl Background {
             holy_tile_count: i.scene.holy_tile_count,
             flash_power: [0.0; 13],
         };
-        let layer_env = LayerEnv { cave_parallax: i.cave_parallax, draw_to_screen: i.draw_to_screen, off_screen_range: i.off_screen_range, camera_scaled_y: tl[1] };
+        let layer_env = LayerEnv { cave_parallax: crate::look_settings::now().cave_parallax, draw_to_screen: i.draw_to_screen, off_screen_range: i.off_screen_range, camera_scaled_y: tl[1] };
         let scene = i.scene;
         let shimmer = i.shimmer_alpha;
 
@@ -1193,7 +1193,7 @@ impl Background {
             out: &mut self.draws,
             light: &light,
             gb,
-            gfx_quality: 1.0,
+            gfx_quality: crate::look_settings::now().quality,
             magma_frame: self.magma_frame,
             shimmer,
             max_tiles_x: v.world.width as i32,

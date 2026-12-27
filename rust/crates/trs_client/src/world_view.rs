@@ -73,6 +73,7 @@ pub struct WorldView {
     front_liquid: Vec<Sprite>,
     /// The host's crack entries (interact feed, plan 72 round 9): hitReplace's, then hitTile's, in draw order: (wall, entry).
     cracks: Vec<(bool, draw::CrackIn)>,
+    pub wobble: draw::Wobble,
     /// `DrawWires`' inputs when the wire overlay draws (a mechanical item held, or the wire display accessory).
     wires: Option<draw::WireIn>,
     /// The background layer draws vanilla's underground backgrounds (`TRS_BG=1`): the black stand-in below the surface is off.
@@ -106,6 +107,12 @@ pub struct DrawTimings {
     pub sprite_count: u64,
     /// Frames whose list was not the one a single thread makes (`TRS_DRAW_CHECK=1`).
     pub wrong: u64,
+}
+
+/// The middle of the view for a player (`Main.PlayerFocusedScreenPosition`): 21 pixels over the feet, whatever the height (a mount), and
+/// moved by `gfxOffY`, which takes back a step on a slope or a half block and lets it go little by little.
+pub fn camera_point(row: &terraria_rs::sim::snapshot::EntitySnap, gfx_off_y: f32) -> [f32; 2] {
+    [row.x + 10.0, row.y + row.height as f32 - 21.0 + gfx_off_y]
 }
 
 /// The camera centre that follows the player (plan 72, 10a visual follow-up item 7; `Main.DoDraw_UpdateCameraPosition`): the view's top
@@ -210,6 +217,7 @@ impl WorldView {
             fall_sparkles: Vec::new(),
             front_liquid: Vec::new(),
             cracks: Vec::new(),
+            wobble: Default::default(),
             wires: None,
             underground_bg: false,
             paint_passes: crate::switches::layer_on("TRS_PAINT", &["1"]),
@@ -579,6 +587,7 @@ impl WorldView {
                 },
             )
         });
+        let wobble = &self.wobble;
         let out = &mut self.cmds;
         let crack = |on_wall: bool| -> Vec<draw::CrackIn> { cracks.iter().filter(|c| c.0 == on_wall).map(|c| c.1).collect() };
         // Main's order: background liquid, walls, non-solid tiles, the queued specials (`trees`), falls, solid tiles (with liquid behind them), liquid, wires.
@@ -596,6 +605,9 @@ impl WorldView {
         draw::draw_cracks(w, env, &crack(false), false, out);
         let after_solid = out.len();
         out.extend(front);
+        if crate::look_settings::now().wobble {
+            draw::draw_fresh(w, env, wobble.hits(), out);
+        }
         if let Some(wi) = wires {
             draw::draw_wires(w, env, area, &wi, out);
         }

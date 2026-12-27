@@ -370,7 +370,7 @@ impl AchievementsMenu {
         }
         // The items' own draws, clipped to the list (the overflow of `UIList`).
         let list_dims = self.ui.tree.dimensions(self.list);
-        let clip = [list_dims.x as i32, list_dims.y as i32, list_dims.width as i32, list_dims.height as i32];
+        let clip = [list_dims.x, list_dims.y, list_dims.width, list_dims.height].map(|v| (v * self.ui.tree.ui_scale) as i32);
         batch.push_clip(clip[0], clip[1], clip[2], clip[3])?;
         let assets = &self.assets;
         let achievements = &self.achievements;

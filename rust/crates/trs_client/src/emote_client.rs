@@ -172,7 +172,7 @@ impl EmoteClient {
     pub fn update(&mut self, mouse: [f32; 2], left: bool, left_release: bool, lookup: &dyn Fn(&str) -> String) -> Vec<EmoteMenuOut> {
         self.mouse_text = None;
         let Some(m) = self.menu.as_mut() else { return Vec::new() };
-        let frame = FrameInput { mouse, left, right: false, scroll: 0, total_ms: 0.0, elapsed_ms: 0.0, game_menu: false, ignore_mouse_interface: false };
+        let frame = FrameInput { mouse, left, right: false, scroll: crate::wheel::delta(), total_ms: 0.0, elapsed_ms: 0.0, game_menu: false, ignore_mouse_interface: false };
         widgets::update_tree(&mut m.tree, m.nodes.scrollbar, &frame);
         list::update_scrollbar(&mut m.tree, m.nodes.list);
         m.tree.recalculate(m.root);

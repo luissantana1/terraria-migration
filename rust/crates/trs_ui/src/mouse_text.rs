@@ -910,6 +910,7 @@ mod tests {
             tip_sell: "Sell:".into(),
             tip_buy: "Buy:".into(),
             tip_none: "No value".into(),
+            medals: "medals".into(),
         };
         (item, line_env, shop, shop_text)
     }

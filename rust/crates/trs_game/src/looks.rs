@@ -164,6 +164,8 @@ pub fn frame(g: &Game, particles: &[Particles]) -> Vec<u8> {
     b.push(bits(&[m.sundial_cooldown.get() == 0, m.moondial_cooldown.get() == 0]));
     // V-7: how much of the lava he sees through.
     b.extend(local.lava_opacity.get().to_le_bytes());
+    // The number on the shield beside the armour.
+    b.extend((local.stat_defense.get() as i16).to_le_bytes());
     own(g, &local, &mut b);
     crate::furniture::write(g, &mut b);
     // V-6: the effects that began.

@@ -96,6 +96,8 @@ pub struct Looks {
     pub dials_ready: [bool; 2],
     /// The local player's `lavaOpacity` (V-7).
     pub lava_opacity: f32,
+    /// `Player.statDefense`.
+    pub defense: i32,
     pub own: Own,
     pub furniture: Furniture,
     /// The effects that began in this tick (V-6): what they are, and with what. From 210 on, calls about the fish at a bobber.
@@ -175,6 +177,7 @@ pub fn decode(b: &[u8]) -> Result<Looks, String> {
     l.sight = trs_world::draw::Sight { danger: on(0), treasure: on(1), biome: on(2), ice_skate: on(3), fire_walk: on(4), good_world: on(5), dont_starve: on(6) };
     l.dials_ready = [dials & 1 != 0, dials & 2 != 0];
     l.lava_opacity = r.f32()?;
+    l.defense = r.u16()? as i16 as i32;
     let f = r.u8()?;
     let on = |i: u8| f & (1 << i) != 0;
     l.own = Own {
@@ -238,6 +241,7 @@ mod tests {
         b.extend(0..31u8);
         b.extend([0b10010, 0b10]);
         b.extend(0.4f32.to_le_bytes());
+        b.extend(7u16.to_le_bytes());
         b.push(0b1001);
         [50f32, 60.0, 0.5].iter().for_each(|v| b.extend(v.to_le_bytes()));
         [4388i32, 9].iter().for_each(|v| b.extend(v.to_le_bytes()));
@@ -266,7 +270,7 @@ mod tests {
         assert_eq!(l.players[&0].buffs, trs_present::player_buffs::Buffs { on: trs_present::player_buffs::ON_FIRE | trs_present::player_buffs::VAMPIRE_SEED, nebula: [1, 0, 2] });
         assert_eq!((l.players[&0].beard, l.players[&0].shadow_pos[2], l.players[&0].shadow_frames[30]), (3, [9.0, 10.0], 30));
         assert!(l.sight.treasure && l.sight.fire_walk && !l.sight.danger && l.dials_ready == [false, true]);
-        assert_eq!(l.lava_opacity, 0.4);
+        assert_eq!((l.lava_opacity, l.defense), (0.4, 7));
         assert_eq!(l.own, Own { ruler_line: true, way_free: true, shadow_pos2: [50.0, 60.0], music_dist: 0.5, held_shown: 4388, wand_uses: 9, curse: 2, sun_scorch: 300, carried: 1032, ..Own::default() });
         let f = &l.furniture;
         assert_eq!(f.items[&(20, 30)], trs_world::draw::Contents { item: 75, scale: 1.5, rare: -12, color: [1, 2, 3, 4], alpha: 5, glow_mask: -1 });

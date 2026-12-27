@@ -251,6 +251,43 @@ pub struct NpcChatFacts<'a> {
     pub disco: [i32; 3],
     /// Plan 72 10a.7 item 4: the choice buttons (the host's registry list, built by the caller; empty when none).
     pub choices: &'a [trs_ui::npc_chat_buttons::Choice],
+    pub portrait: PortraitFacts<'a>,
+}
+
+/// The picture of the one spoken to, beside the text (`Main.DrawNPCPortrait`).
+#[derive(Clone, Copy)]
+pub struct PortraitFacts<'a> {
+    pub preference: PortraitOption,
+    /// `GivenOrTypeName`.
+    pub name: &'a [u16],
+    /// `townNpcVariationIndex` (1 is also the shimmered look).
+    pub variant: Option<i32>,
+    pub lycantrope: bool,
+    pub ui_scale: f32,
+    /// The figure for the close-up and the full body, in a box of 96 by 96.
+    pub figure: &'a [trs_render::Sprite],
+}
+
+/// `NPCID.Sets.NPCPortraitsCloseUpOffsets`.
+const CLOSE_UP: &[(i32, [f32; 2])] = &[(17, [6.0, 0.0]), (18, [-6.0, 0.0]), (38, [0.0, -6.0]), (54, [6.0, 0.0]), (108, [6.0, 4.0]), (124, [-6.0, 4.0]), (142, [3.0, 6.0]), (160, [-6.0, 18.0]), (178, [-6.0, 12.0]), (208, [-12.0, 0.0]), (209, [0.0, 6.0]), (227, [-3.0, 0.0]), (228, [9.0, 6.0]), (353, [-6.0, 6.0]), (368, [0.0, 6.0]), (369, [-6.0, -6.0]), (441, [-9.0, 0.0]), (453, [-12.0, 0.0]), (550, [15.0, 12.0]), (588, [3.0, 0.0]), (633, [-3.0, 0.0]), (663, [0.0, -6.0]), (637, [-15.0, 8.0]), (638, [-24.0, 12.0]), (684, [-3.0, 2.0]), (670, [0.0, 2.0]), (678, [-3.0, 2.0]), (679, [0.0, 2.0]), (680, [-6.0, 2.0]), (681, [0.0, 2.0]), (683, [-6.0, 2.0]), (682, [-3.0, 2.0])];
+/// `NPCID.Sets.NPCPortraitsFullBodyRetroOffsets`.
+const FULL_BODY: &[(i32, [f32; 2])] = &[(18, [-3.0, 0.0]), (20, [-4.0, 0.0]), (124, [-6.0, 2.0]), (178, [-4.0, 0.0]), (208, [-4.0, 0.0]), (227, [6.0, 0.0]), (353, [-4.0, 0.0]), (369, [-4.0, 0.0]), (441, [-10.0, 0.0]), (588, [-2.0, 0.0]), (633, [-6.0, 0.0]), (637, [-8.0, 0.0]), (638, [-8.0, 0.0]), (684, [-12.0, 0.0]), (670, [-6.0, 0.0]), (678, [-8.0, 0.0]), (679, [-6.0, 0.0]), (680, [-10.0, 0.0]), (681, [-6.0, 0.0]), (683, [-6.0, 0.0]), (682, [-6.0, 0.0])];
+
+/// The figure at the place and size vanilla's stand-in NPC has: its feet end 4 below the stand-in's box.
+fn draw_figure(batch: &mut UiBatch, figure: &[trs_render::Sprite], d: &DummyDraw, height: f32, half_width: f32) -> Result<(), UiError> {
+    let feet = figure.iter().map(|s| s.dst[1] + s.dst[3]).fold(f32::MIN, f32::max);
+    let at = [d.position[0] + half_width, d.position[1] + height + 4.0];
+    if let Some([x, y, w, h]) = d.scissor {
+        batch.push_clip(x, y, w, h)?;
+    }
+    for s in figure {
+        let dst = [at[0] + (s.dst[0] - 48.0) * d.scale, at[1] + (s.dst[1] - feet) * d.scale, s.dst[2] * d.scale, s.dst[3] * d.scale];
+        batch.push(trs_render::Sprite { dst, ..*s })?;
+    }
+    if d.scissor.is_some() {
+        batch.pop_clip()?;
+    }
+    Ok(())
 }
 
 /// Plan 72 10a.7 item 4: the host's choice list as the panel's `Choice`s, in registry order. The choice's `kind` is the registry
@@ -284,14 +321,19 @@ pub fn draw_npc_chat(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, st
         ignore_mouse_interface: false,
         text_input: f.text_input.clone(),
     };
+    let ctx = PortraitCtx { shimmer: f.portrait.variant == Some(1), variant: f.portrait.variant, lycantrope: f.portrait.lycantrope };
+    // Asked for here: the portrait is drawn once its sheet is in.
+    if let Some(name) = trs_ui::npc_chat_portrait_table::portrait_texture(f.npc_type, &ctx) {
+        let _ = assets.get(name);
+    }
     let portrait = PortraitIn {
-        preference: PortraitOption::Disabled,
+        preference: f.portrait.preference,
         npc_type: f.npc_type,
-        portrait_ctx: PortraitCtx { shimmer: false, variant: None, lycantrope: false },
-        npc: PortraitNpc { name: &[], frame_width: 0, dummy_width: 0, dummy_height: 0, is_town_pet: false, close_up_offset: [0.0, 0.0], full_body_offset: [0.0, 0.0] },
+        portrait_ctx: ctx,
+        npc: PortraitNpc { name: f.portrait.name, frame_width: 0, dummy_width: 18, dummy_height: 40, is_town_pet: false, close_up_offset: CLOSE_UP.iter().find(|o| o.0 == f.npc_type).map_or([0.0; 2], |o| o.1), full_body_offset: FULL_BODY.iter().find(|o| o.0 == f.npc_type).map_or([0.0; 2], |o| o.1) },
         top_left: [0.0, 0.0],
         chat_back: [200, 200, 200, 200],
-        ui_scale: 1.0,
+        ui_scale: f.portrait.ui_scale,
     };
     let corner = CornerIn { corner_item: 0, item: None, bottom_right: [0, 0], mouse: f.mouse, mouse_left: f.mouse_left, mouse_left_release: f.mouse_left_release, drawing_player_chat: false };
     let input = NpcChatIn {
@@ -309,7 +351,7 @@ pub fn draw_npc_chat(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, st
         g_fade: f.g_fade,
         disco: f.disco,
     };
-    draw_npc_chat_layer(batch, assets, fonts, input, state, &mut |_, _: &DummyDraw| Ok(()))
+    draw_npc_chat_layer(batch, assets, fonts, input, state, &mut |b, d: &DummyDraw| Ok(draw_figure(b, f.portrait.figure, d, 40.0, 9.0)?))
 }
 
 /// Whether layer 23's gate passes (`GUIChatDraw`): the text is not empty or a sign is open, and not `editChest`.

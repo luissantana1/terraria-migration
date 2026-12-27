@@ -18,6 +18,9 @@ impl Lightning {
     }
 
     fn new_lightning(&mut self) {
+        if !crate::look_settings::now().flashy_world {
+            return;
+        }
         self.thunder_delay = if self.rng.next_max(3) == 0 {
             self.rng.next_range(1, 31)
         } else if self.rng.next_max(2) == 0 {
@@ -32,7 +35,9 @@ impl Lightning {
     /// `NewLightning(instant: true)`: a bolt that struck near.
     pub fn strike(&mut self) {
         self.new_lightning();
-        (self.speed, self.thunder_delay) = (0.2, 1);
+        if crate::look_settings::now().flashy_world {
+            (self.speed, self.thunder_delay) = (0.2, 1);
+        }
     }
 
     /// One tick; returns `Main.lightning`.

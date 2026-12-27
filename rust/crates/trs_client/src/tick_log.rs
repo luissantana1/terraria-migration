@@ -18,7 +18,7 @@ impl TickLog {
         let p = std::env::var("TRS_TICK_LOG").ok().filter(|p| !p.is_empty())?;
         let f = trs_saveguard::create_file(std::path::Path::new(&p)).ok()?;
         let mut out = std::io::BufWriter::new(f);
-        let _ = writeln!(out, "tick,loop_frame,host_tick,sent_hotbar,host_selected,host_hold_type,host_row_held_type,host_item_anim,host_item_anim_max,host_hold_use_style,client_visual_type,client_visual_use_style,client_visual_hold_style,client_item_anim,client_body_frame_y,x,y,controls,front_arm_enabled,front_arm_stretch,front_arm_rotation,item_loc_x,item_loc_y,item_rotation");
+        let _ = writeln!(out, "tick,loop_frame,host_tick,sent_hotbar,host_selected,host_hold_type,host_row_held_type,host_item_anim,host_item_anim_max,host_hold_use_style,client_visual_type,client_visual_use_style,client_visual_hold_style,client_item_anim,client_body_frame_y,x,y,controls,front_arm_enabled,front_arm_stretch,front_arm_rotation,item_loc_x,item_loc_y,item_rotation,gfx_off_y,camera_x,camera_y");
         Some(TickLog { out, base: 0, sent: -1 })
     }
 
@@ -26,11 +26,12 @@ impl TickLog {
         self.sent = slot.unwrap_or(-1);
     }
 
-    pub fn row(&mut self, loop_frame: u64, snap: &Snapshot, controls: u32) {
+    /// `camera` is the middle of the view in the frame before.
+    pub fn row(&mut self, loop_frame: u64, snap: &Snapshot, controls: u32, camera: [f32; 2]) {
         let Some((p, r)) = crate::hud_inputs::local_player(&snap.players, &snap.entities) else { return };
         let _ = writeln!(
             self.out,
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.1},{:.1},0x{:x},{},{},{:.3},{:.1},{:.1},{:.3}",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.1},{:.1},0x{:x},{},{},{:.3},{:.1},{:.1},{:.3},{:.2},{:.2},{:.2}",
             loop_frame.saturating_sub(self.base),
             loop_frame,
             {snap.world.tick},
@@ -54,7 +55,10 @@ impl TickLog {
             {p.front_arm_rotation},
             { p.item_location }[0],
             { p.item_location }[1],
-            {p.item_rotation}
+            {p.item_rotation},
+            { p.gfx_off_y },
+            camera[0],
+            camera[1]
         );
         let _ = self.out.flush();
         self.sent = -1;

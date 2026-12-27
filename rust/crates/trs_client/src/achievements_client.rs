@@ -68,7 +68,7 @@ pub struct AchievementsClient {
 }
 
 fn frame(mouse: [f32; 2], left: bool, total_ms: f64, elapsed_ms: f64, game_menu: bool) -> FrameInput {
-    FrameInput { mouse, left, right: false, scroll: 0, total_ms, elapsed_ms, game_menu, ignore_mouse_interface: false }
+    FrameInput { mouse, left, right: false, scroll: crate::wheel::delta(), total_ms, elapsed_ms, game_menu, ignore_mouse_interface: false }
 }
 
 impl AchievementsClient {

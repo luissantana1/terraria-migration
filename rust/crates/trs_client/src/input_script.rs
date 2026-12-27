@@ -8,6 +8,7 @@
 //! - `T mouse left|right down|up`
 //! - `T move X Y`          the pointer at window pixel X, Y
 //! - `T aim DX DY`         the pointer over the world at DX, DY world pixels from the local player's centre (a mouse move event)
+//! - `T wheel N`           N notches of the wheel, up positive
 //! - `T text WORDS...`     committed text, as the keyboard's text input gives it
 //! - `T grab NAME`         a frame grab, written to `<TRS_GRAB_DIR>/NAME.png`
 //! - `T end`               exit after this tick's grabs
@@ -20,6 +21,7 @@ enum Act {
     Move(f32, f32),
     Aim(f32, f32),
     Text(String),
+    Wheel(f32),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -40,6 +42,12 @@ pub fn key_codes(name: &str) -> Option<(u32, u32)> {
     if name == "ctrl" {
         return Some((224, 0x4000_00E0));
     }
+    if name == "shift" {
+        return Some((225, 0x4000_00E1));
+    }
+    if name == "alt" {
+        return Some((226, 0x4000_00E2));
+    }
     if name == "enter" {
         return Some((40, 0x0D));
     }
@@ -48,6 +56,20 @@ pub fn key_codes(name: &str) -> Option<(u32, u32)> {
     }
     if name == "escape" {
         return Some((41, 0x1B)); // the inventory key
+    }
+    let sdl = |code: u32| Some((code, 0x4000_0000 | code));
+    match name {
+        "tab" => return Some((43, 0x09)),
+        "right" => return sdl(79),
+        "left" => return sdl(80),
+        "down" => return sdl(81),
+        "up" => return sdl(82),
+        "minus" => return Some((45, 0x2D)),
+        "equals" => return Some((46, 0x3D)),
+        _ => {}
+    }
+    if let Some(n) = name.strip_prefix('f').and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=12).contains(n)) {
+        return sdl(57 + n);
     }
     if b.len() != 1 {
         return None;
@@ -78,6 +100,7 @@ impl InputScript {
                     let b = match w.get(2).copied() {
                         Some("left") => MouseButton::Left,
                         Some("right") => MouseButton::Right,
+                        Some("middle") => MouseButton::Middle,
                         _ => continue,
                     };
                     s.acts.push((tick, Act::Mouse(b, w.get(3) == Some(&"down"))));
@@ -92,6 +115,7 @@ impl InputScript {
                         s.acts.push((tick, Act::Aim(x, y)));
                     }
                 }
+                Some("wheel") => s.acts.push((tick, Act::Wheel(f(2).unwrap_or(0.0)))),
                 Some("text") => s.acts.push((tick, Act::Text(w[2..].join(" ")))),
                 Some("grab") => {
                     if let Some(n) = w.get(2) {
@@ -131,6 +155,7 @@ impl InputScript {
                     out.push(Event::MouseMove { x, y, dx: x - self.mouse.0, dy: y - self.mouse.1 });
                     self.mouse = (x, y);
                 }
+                Act::Wheel(dy) => out.push(Event::MouseWheel { dx: 0.0, dy }),
                 Act::Text(utf8) => out.push(Event::Text { utf8 }),
                 Act::Aim(dx, dy) => {
                     if let Some((x, y)) = aim_to_pixel(dx, dy) {

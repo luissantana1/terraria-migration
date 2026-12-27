@@ -15,61 +15,107 @@ pub struct CrackIn {
     pub crack_style: i32,
 }
 
+/// The cracks' rectangle in their sheet, when the tile or wall can show them.
+fn crack_src(w: &World, env: &DrawEnv, e: &CrackIn, wall: bool) -> Option<[i32; 4]> {
+    let (x, y, damage) = (e.x, e.y, e.damage);
+    if damage < 20 {
+        return None;
+    }
+    if x < 0 || y < 0 || x >= w.width as i32 || y >= w.height as i32 {
+        return None;
+    }
+    let t = w.tile(x, y);
+    let ok = if wall {
+        t.wall != 0 && (env.show_invisible || !t.invisible_wall())
+    } else {
+        t.active() && (env.show_invisible || !t.invisible_block())
+    };
+    if !ok {
+        return None;
+    }
+    let ty = t.tile_type as u32;
+    let (mut solid_like, mut sheet_row_tree) = (false, false);
+    if ty == 10 {
+        solid_like = false;
+    } else if main::TILE_SOLID.has(ty) && !main::TILE_SOLID_TOP.has(ty) {
+        solid_like = true;
+    } else if tile_sets::IS_A_TREE_TRUNK.has(ty) {
+        sheet_row_tree = true;
+        let num = t.frame_x as i32 / 22;
+        let num2 = t.frame_y as i32 / 22;
+        if num2 < 9 {
+            solid_like = ((num != 1 && num != 2) || num2 < 6 || num2 > 8) && (num != 3 || num2 > 2) && (num != 4 || !(3..=5).contains(&num2)) && (num != 5 || !(6..=8).contains(&num2));
+        }
+    } else if ty == 72 {
+        sheet_row_tree = true;
+        if t.frame_x <= 34 {
+            solid_like = true;
+        }
+    }
+    if !(solid_like && t.slope() == 0 && !t.half_brick()) {
+        return None;
+    }
+    let row = if damage >= 80 {
+        3
+    } else if damage >= 60 {
+        2
+    } else if damage >= 40 {
+        1
+    } else {
+        0
+    };
+    let mut sx = e.crack_style * 18;
+    if sheet_row_tree {
+        sx = (4 + e.crack_style / 2) * 18;
+    }
+    Some([sx, row * 18, 16, 16])
+}
+
 /// Appends the cracks of `entries` (one `HitTile`, in its slot order) for `wall` (crack type 2) or tiles (type 1).
 pub fn draw_cracks(w: &World, env: &DrawEnv, entries: &[CrackIn], wall: bool, out: &mut Vec<DrawCmd>) {
     for e in entries {
-        let (x, y, damage) = (e.x, e.y, e.damage);
-        if damage < 20 {
-            continue;
-        }
-        if x < 0 || y < 0 || x >= w.width as i32 || y >= w.height as i32 {
-            continue;
-        }
-        let t = w.tile(x, y);
-        let ok = if wall {
-            t.wall != 0 && (env.show_invisible || !t.invisible_wall())
-        } else {
-            t.active() && (env.show_invisible || !t.invisible_block())
-        };
-        if !ok {
-            continue;
-        }
-        let ty = t.tile_type as u32;
-        let (mut solid_like, mut sheet_row_tree) = (false, false);
-        if ty == 10 {
-            solid_like = false;
-        } else if main::TILE_SOLID.has(ty) && !main::TILE_SOLID_TOP.has(ty) {
-            solid_like = true;
-        } else if tile_sets::IS_A_TREE_TRUNK.has(ty) {
-            sheet_row_tree = true;
-            let num = t.frame_x as i32 / 22;
-            let num2 = t.frame_y as i32 / 22;
-            if num2 < 9 {
-                solid_like = ((num != 1 && num != 2) || num2 < 6 || num2 > 8) && (num != 3 || num2 > 2) && (num != 4 || !(3..=5).contains(&num2)) && (num != 5 || !(6..=8).contains(&num2));
-            }
-        } else if ty == 72 {
-            sheet_row_tree = true;
-            if t.frame_x <= 34 {
-                solid_like = true;
-            }
-        }
-        if !(solid_like && t.slope() == 0 && !t.half_brick()) {
-            continue;
-        }
-        let row = if damage >= 80 {
-            3
-        } else if damage >= 60 {
-            2
-        } else if damage >= 40 {
-            1
-        } else {
-            0
-        };
-        let mut sx = e.crack_style * 18;
-        if sheet_row_tree {
-            sx = (4 + e.crack_style / 2) * 18;
-        }
-        out.push(DrawCmd { paint: None, tex: Tex::TileCrack, src: [sx, row * 18, 16, 16], pos: [x as f32 * 16.0, y as f32 * 16.0], color: env.light(x, y), flip_x: false, corners: None, size: None });
+        let Some(src) = crack_src(w, env, e, wall) else { continue };
+        let (x, y) = (e.x, e.y);
+        out.push(DrawCmd { paint: None, tex: Tex::TileCrack, src, pos: [x as f32 * 16.0, y as f32 * 16.0], color: env.light(x, y), flip_x: false, corners: None, size: None });
+    }
+}
+
+/// What was hit a moment ago jumps a little (`HitTile.DrawFreshAnimations`): each with the ticks since the hit.
+pub fn draw_fresh(w: &World, env: &DrawEnv, hits: &[(bool, CrackIn, u32)], out: &mut Vec<DrawCmd>) {
+    for (wall, e, age) in hits.iter().filter(|h| h.2 < 10) {
+        let Some(crack) = crack_src(w, env, e, *wall) else { continue };
+        let half = age % 5;
+        let up = if *age >= 5 { 5 - half } else { half } as f32 / 5.0;
+        let scale = 1.0 + up * 0.2;
+        let t = w.tile(e.x, e.y);
+        let colour = super::color_mul(env.light(e.x, e.y), 0.8);
+        let pos = [e.x as f32 * 16.0 + 8.0 - 8.0 * scale, e.y as f32 * 16.0 + 8.0 - 8.0 * scale];
+        let one = |tex, src: [i32; 4], color, paint| DrawCmd { paint, tex, src, pos, color, flip_x: false, corners: None, size: Some([src[2] as f32 * scale, src[3] as f32 * scale]) };
+        out.push(one(Tex::Tile(t.tile_type), [t.frame_x as i32, t.frame_y as i32, 16, 16], colour, super::paint::tile_paint(t.color(), t.tile_type as i32, 0)));
+        let [r, g, b, _] = colour;
+        out.push(one(Tex::TileCrack, [crack[0] + 2, crack[1] + 2, 12, 12], [r, g, b, 180], None));
+    }
+}
+
+/// How long ago each crack last grew.
+#[derive(Default)]
+pub struct Wobble {
+    seen: Vec<(bool, CrackIn, u32)>,
+}
+
+impl Wobble {
+    pub fn see(&mut self, now: &[(bool, CrackIn)], ticks: u32) {
+        self.seen = now
+            .iter()
+            .map(|&(wall, c)| match self.seen.iter().find(|(w, o, _)| *w == wall && (o.x, o.y) == (c.x, c.y)) {
+                Some((_, o, age)) if o.damage >= c.damage => (wall, c, (age + ticks).min(10)),
+                _ => (wall, c, 0),
+            })
+            .collect();
+    }
+
+    pub fn hits(&self) -> &[(bool, CrackIn, u32)] {
+        &self.seen
     }
 }
 

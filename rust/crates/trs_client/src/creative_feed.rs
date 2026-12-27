@@ -44,6 +44,8 @@ pub struct HostResearch {
     pub item: u16,
     pub have: i32,
     pub needed: i32,
+    /// The item's place in the Journey grid (`ContentSamples.ItemCreativeSortingId`).
+    pub order: u16,
 }
 
 /// The creative feed of one tick.
@@ -203,7 +205,12 @@ pub fn decode_creative_feed(b: &[u8]) -> Result<HostCreativeFeed, String> {
                 return Err("creative feed research rows are not in item id order".into());
             }
             last = Some(item);
-            rows.push(HostResearch { item, have, needed });
+            rows.push(HostResearch { item, have, needed, order: 0 });
+        }
+        if c.at != b.len() {
+            for r in &mut rows {
+                r.order = c.u16()?;
+            }
         }
         Some(rows)
     } else {
@@ -316,7 +323,7 @@ mod tests {
         assert_eq!((f.slot_item, f.slot_stack), (0, 0));
         assert_eq!(
             f.research.unwrap(),
-            vec![HostResearch { item: 5, have: 3, needed: 50 }, HostResearch { item: 700, have: 0, needed: 1 }]
+            vec![HostResearch { item: 5, have: 3, needed: 50, order: 0 }, HostResearch { item: 700, have: 0, needed: 1, order: 0 }]
         );
         assert!(!f.journey);
     }

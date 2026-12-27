@@ -1,0 +1,40 @@
+# Plan 81: menus, settings, scrolls and the map (2026-12-26, asked by the user)
+
+Every menu, page, setting, slider, scroll bar and the map gone through and compared with the original's code; what did nothing or did the wrong thing is fixed.
+
+## What was wrong
+
+- **Keybindings page:** the page was never given to its interface (`UserInterface::set_state`), so it got no hover, wheel or click; besides, the page
+  and the game read two different key profiles. Now one profile, taken over at once and saved (`controls_client.rs`, `input_harness.rs`).
+- **Wheel:** every page got `scroll: 0`. `wheel.rs` holds the frame's wheel; all `FrameInput`s read it. On the full map it zooms and leaves the hotbar alone.
+- **Settings:** most were only stored, some with wrong defaults. What the look needs is read from `look_settings.rs`; what the game needs goes up in the
+  client actions, sub-kind 6 (approved by the user 2026-12-26). The game pauses as `Main.CanPauseGame` says.
+- **Map:** keys and the buttons of its frame; markers of deaths say how long ago and how much was lost.
+- **Slots** (`slot_clicks.rs`; command kind 30, approved the same day): clicks with Shift, Ctrl and the favourite key, holding the right button, the pointer
+  that shows what a click will do; the Journey grid (tabs, search, scroll, taking items) and the research slot (context 30, was sent as 23).
+- **Drawn or connected now:** hotbar lock, eyes beside the equipment, loadouts, defense, builder icons, reforge and guide windows, portraits of townspeople.
+- **Hints:** an item with a prefix had none (its plain item was not given); armour of a set had none when the first tick was missed (the texts come again
+  when the armour changes and once a second); prices in Defender Medals.
+- **Keys the game never read:** quick buff, loadouts 1 to 3, next and previous loadout came up as asks (`REQ_*`) that nothing took (`host.rs`, `ASKS`).
+- **What is sent only when it changed** (research counts, bestiary, achievements, set texts) was lost when it came while a world was still opening;
+  the link keeps the newest and shows it again then (`SimLink::say_again`).
+- `Lang.inter[n]` and `Lang.misc[n]` in the title's pages read the legacy tables ("Highlight New Items").
+
+Looks-only additions to the link: the defense number (looks frame) and the order of the items (Journey frame).
+
+## Left
+
+- Not sent to the game: a chest's new name, a sign's text, the clicks on the builder icons and on the info accessories' eyes, a wormhole potion by the map.
+- Stored only: placement preview, frame skip, the light modes White, Retro and Trippy.
+- Rebinding the left mouse button changes the game's use, not the interface's. No windows for mannequins and hat racks; no gamepad radial menus.
+
+- **Journey grid:** opening it with something in it stopped the client (`slot.rs` refused slot kinds 29 and 34); shop items say "Buy price".
+- **Camera on slopes and steps** (user): the view did not follow `gfxOffY`, so it jumped up to 16 pixels a step. `world_view::camera_point` is now
+  `Main.PlayerFocusedScreenPosition` without the pan, also right on a mount. Checked per tick on the arena's ramp and stairs with `TRS_TICK_LOG`, which has
+  the camera now: at most 5 pixels a tick. Not there: `cameraX` (the small sideways glide when a rope is grabbed).
+
+## Checked by scripted play (copies of the user's test saves, and the arena)
+
+Keys: rebinding, wheel, use in a world. Title: every settings page. In a world: settings pages, zoom, interface scale, background off, Save & Exit; the big
+map (wheel, drag, close, styles, +/-); slots with left, right held, Shift, Ctrl, Alt; chest; shop (buy, held right button, Ctrl sells); reforge; the Guide's
+window; portrait; loadouts; eyes; Journey research and grid. Not every on/off row was clicked one by one, and nothing was compared side by side with vanilla.

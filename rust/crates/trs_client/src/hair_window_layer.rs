@@ -197,7 +197,7 @@ pub fn draw_frame(
         close,
         screen_w: screen.width,
         screen_h: screen.height,
-        scroll: ScrollIn { mouse, screen_point: screen.mouse, wheel_delta: 0, count: feed.unlocks.len() as i32 },
+        scroll: ScrollIn { mouse, screen_point: screen.mouse, wheel_delta: crate::wheel::delta(), count: feed.unlocks.len() as i32 },
         buy: BuyIn {
             mouse,
             close,

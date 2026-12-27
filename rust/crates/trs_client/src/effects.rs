@@ -20,7 +20,7 @@ use trs_present::dust::{DustPool, DustWorld, Spawn, Vec2};
 use trs_present::dust_draw::{draw_dust, DrawEnv, DustSprite};
 use trs_present::draw_list::DrawList;
 use trs_present::emote::{new_bubble_npc, Anchor, EmoteEnv, EmotePool, EmoteSheet, EntityKind, EntityPose};
-use trs_present::gore::{new_gore, new_gore_perfect, update_gores, GoreEnv, GorePool, GORE_ID_COUNT};
+use trs_present::gore::{new_gore, new_gore_perfect, update_gores, GorePool, GORE_ID_COUNT};
 use trs_present::gore_draw::{draw_gore, draw_gore_behind, GoreDrawEnv};
 use trs_present::dust::{new_dust, update_dust, DustEnv};
 use trs_present::npc_frame::DustBurst;
@@ -42,7 +42,6 @@ const TICKS_PER_SECOND: f64 = 60.0;
 /// The most ticks one frame runs, so a long stall does not spiral.
 const MAX_TICKS_PER_FRAME: u32 = 8;
 /// `maxDustToDraw` at `gfxQuality` 1 (`Main.cs` 17254): `(int)(6000 * (1 * 0.7 + 0.3))`.
-const MAX_DUST_TO_DRAW: i32 = 6000;
 /// The presentation stream's seed (fixed, so headless runs repeat).
 const SEED: i32 = 1;
 const DUST_TEXTURE: &str = "Images/Dust";
@@ -198,7 +197,7 @@ impl Effects {
         if self.pending_gore.is_empty() {
             return;
         }
-        let genv = GoreEnv::default();
+        let genv = crate::look_settings::now().gore_env();
         let mut nw = NativeWorld::new(&v.world, light);
         nw.gore_sizes = std::mem::take(&mut self.gore_sizes);
         let queue = std::mem::take(&mut self.pending_gore);
@@ -277,7 +276,7 @@ impl Effects {
         for _ in 0..due {
             self.ticks += 1;
             let denv = dust_env(cam, sw, sh);
-            let genv = GoreEnv::default();
+            let genv = crate::look_settings::now().gore_env();
             let calls = {
                 let mut nw = NativeWorld::new(&v.world, light.clone());
                 nw.gore_sizes = std::mem::take(&mut self.gore_sizes);
@@ -351,7 +350,7 @@ impl Effects {
         let queued = std::mem::take(&mut self.queued);
         let (cam, sw, sh) = Self::screen(v, px);
         let denv = dust_env(cam, sw, sh);
-        let genv = GoreEnv::default();
+        let genv = crate::look_settings::now().gore_env();
         let mut nw = NativeWorld::new(&v.world, light);
         nw.gore_sizes = std::mem::take(&mut self.gore_sizes);
         for p in &queued {
@@ -634,7 +633,7 @@ impl Effects {
                 screen_position: cam,
                 screen_width: sw,
                 screen_height: sh,
-                max_dust_to_draw: MAX_DUST_TO_DRAW,
+                max_dust_to_draw: crate::look_settings::now().dust(),
                 mouse_text_color: v.env.anim.mouse_text_color,
                 day_time: v.sky.day_time,
                 disco: v.env.anim.disco,
@@ -734,8 +733,8 @@ pub fn dust_env(cam: Vec2, sw: i32, sh: i32) -> DustEnv {
         screen_position: cam,
         screen_width: sw,
         screen_height: sh,
-        max_dust_to_draw: MAX_DUST_TO_DRAW,
-        child_safety_enabled: false,
+        max_dust_to_draw: crate::look_settings::now().dust(),
+        child_safety_enabled: !crate::look_settings::now().gore,
         sandstorm_visuals: false,
     }
 }

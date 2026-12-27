@@ -293,7 +293,7 @@ pub struct DustEnv {
     pub screen_width: i32,
     pub screen_height: i32,
     pub max_dust_to_draw: i32,
-    /// `!ChildSafety.Disabled`. Vanilla's default is off; the path is not ported (see the module doc).
+    /// `!ChildSafety.Disabled`. Vanilla's default is off.
     pub child_safety_enabled: bool,
     /// `Sandstorm.ShowSandstormVisuals()`.
     pub sandstorm_visuals: bool,
@@ -492,6 +492,22 @@ pub fn solid_collision(world: &impl DustWorld, position: Vec2, width: i32, heigh
     false
 }
 
+/// `ChildSafety.DangerousDust`: blood.
+fn dangerous(kind: i32) -> bool {
+    matches!(kind, 5 | 227 | 237 | 248..=251 | 273)
+}
+
+/// The smoke that stands for blood while `ChildSafety` is on.
+fn into_smoke<R: DustRandom + ?Sized>(dust: &mut Dust, rng: &mut R) {
+    dust.first_frame = false;
+    dust.kind = 16;
+    dust.scale = rng.draw_max(i32::MAX) as f32 / i32::MAX as f32 * 1.6 + 0.3;
+    dust.color = Default::default();
+    dust.frame.x = 160;
+    dust.frame.y = 10 * rng.draw_max(3);
+    dust.no_gravity = true;
+}
+
 /// `Dust.NewDust`. Returns the index of the new dust, or the dummy index when none was spawned. Draws from `rng`
 /// in vanilla's order (the pool-density rolls, the offsets, the velocity, the frame, the scale, the type tweaks).
 pub fn new_dust<R: DustRandom + ?Sized>(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut R, s: Spawn) -> usize {
@@ -499,7 +515,6 @@ pub fn new_dust<R: DustRandom + ?Sized>(pool: &mut DustPool, env: &DustEnv, worl
     if env.game_menu || env.game_paused || env.generating_world || env.server {
         return dummy;
     }
-    assert!(!env.child_safety_enabled, "dust: the ChildSafety path is not ported");
     let num = (400f32 * (1f32 - pool.statics.d_count)) as i32;
     let rectangle = Rect {
         x: (env.screen_position.x - num as f32) as i32,
@@ -580,6 +595,14 @@ pub fn new_dust<R: DustRandom + ?Sized>(pool: &mut DustPool, env: &DustEnv, worl
         dust.scale *= s.scale;
         dust.no_light = false;
         dust.first_frame = true;
+        // `ChildSafety.DangerousDust`: half of the blood does not come, the other half is smoke.
+        if env.child_safety_enabled && dangerous(dust.kind) {
+            if rng.draw_max(2) != 0 {
+                dust.active = false;
+                return dummy;
+            }
+            into_smoke(dust, rng);
+        }
         new_dust_type_tweaks(pool, i, world, rng);
         break;
     }
@@ -2246,14 +2269,11 @@ fn update_dust_slot(pool: &mut DustPool, i: usize, env: &DustEnv, world: &mut im
 /// count `num`, which vanilla never increments, so it is 0 after every pass (unless `maxDustToDraw` is negative).
 ///
 /// The dummy slot (index `capacity`) is never visited, as in vanilla (the loop runs to 6,000).
-/// `ChildSafety` is off (vanilla's default); the path is not ported, so an enabled `ChildSafety` panics here as in
-/// [`new_dust`].
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn update_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
     if env.server {
         return;
     }
-    assert!(!env.child_safety_enabled, "dust: the ChildSafety path is not ported");
     begin_update(&mut pool.statics);
     for i in 0..pool.capacity() {
         if (i as i64) < env.max_dust_to_draw as i64 {
@@ -2261,6 +2281,14 @@ pub fn update_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorl
                 continue;
             }
             pool.statics.d_count += 1f32;
+            let d = &mut pool.dust[i];
+            if d.first_frame && env.child_safety_enabled && dangerous(d.kind) {
+                if rng.draw_max(2) == 0 {
+                    into_smoke(d, rng);
+                } else {
+                    d.active = false;
+                }
+            }
             update_dust_slot(pool, i, env, world, rng);
         } else {
             pool.dust[i].active = false;

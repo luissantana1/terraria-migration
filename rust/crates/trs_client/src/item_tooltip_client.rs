@@ -7,7 +7,7 @@
 //! - the shop price takes the happiness modifier and the discount (`shop_in_priced`); a custom currency keeps the base value;
 //! - `shopSellbackHelper.GetAmount` (0: not in the snapshot);
 //! - the journey sacrifice lines and the armour set text are fed from the creative feed and the hover facts frame by the caller;
-//!   `tooltipPrefixComparisonItem` (`prefix_base`) is not fed: an item that needs it stops the tooltip with the port stop `trs_ui` names.
+//!   `tooltipPrefixComparisonItem` (`prefix_base`) is the item's defaults (`item_defaults`).
 
 use terraria_rs::item_record::ItemRecord;
 use terraria_rs::sim::snapshot::{Snapshot, UI_LOCAL_MAGIC_QUIVER, UI_LOCAL_SPACE_GUN, UI_WORLD_DOWNED_PLANT_BOSS, UI_WORLD_TENTH_ANNIVERSARY, SNAP_EVENT_DD2_DOWNED_ANY, SNAP_EVENT_EXPERT, SNAP_EVENT_GET_GOOD_WORLD, SNAP_EVENT_MECH_QUEEN_UP};
@@ -120,7 +120,7 @@ pub fn line_env(snap: &Snapshot, item: &ItemRecord, held_crit: i32, held_type: i
             npc_shop,
         },
         old_kb: item.knock_back,
-        prefix_base: None,
+        prefix_base: if item.prefix > 0 { crate::item_defaults::defaults_for(item.type_) } else { None },
         show_loadout_share_hint: false,
         armor_set_text: None,
         sacrifice: if difficulty == 3 { Sacrifice::NotPorted } else { Sacrifice::NotJourney },
@@ -219,7 +219,7 @@ pub fn recipe_hover_record(
 /// `Lang.inter[15..18]` and `Lang.tip[49..51]`.
 pub fn shop_text(loc: &Localization) -> ShopText {
     let t = LocText { loc };
-    ShopText { units: [t.inter(15), t.inter(16), t.inter(17), t.inter(18)], tip_sell: t.tip(49), tip_buy: t.tip(50), tip_none: t.tip(51) }
+    ShopText { units: [t.inter(15), t.inter(16), t.inter(17), t.inter(18)], tip_sell: t.tip(49), tip_buy: t.tip(50), tip_none: t.tip(51), medals: t.value("Currency.DefenderMedals_PriceText", &[]) }
 }
 
 #[cfg(test)]

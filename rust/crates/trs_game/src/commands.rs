@@ -6,6 +6,7 @@
 
 use crate::effects;
 use crate::game::Game;
+use crate::given;
 use crate::state::*;
 
 type Items = Arr<Ref<item::Object>>;
@@ -26,14 +27,77 @@ fn slots(g: &Game, p: &Ref<player::Object>, context: i32) -> Option<Items> {
         }
         .item
         .get(),
+        5 if m.in_reforge_menu.get() => Arr::from_vec(vec![m.reforge_item.get()]),
+        6 => Arr::from_vec(vec![p.trash_item.get()]),
+        7 if m.in_guide_craft_menu.get() => Arr::from_vec(vec![m.guide_item.get()]),
         8..=11 => p.armor.get(),
         12 => p.dye.get(),
-        23 if main::get_is_journey_mode(g) => m.creative_menu.get().item_slots_for_ui.get(),
+        30 if main::get_is_journey_mode(g) => m.creative_menu.get().item_slots_for_ui.get(),
         15 if m.npc_shop.get() > 0 => return at(g.shop.get(), m.npc_shop.get()),
         16..=20 => p.misc_equips.get(),
         33 => p.misc_dyes.get(),
         _ => return None,
     })
+}
+
+/// The places of one item (`ItemSlot.Handle(ref Item)`): what the click left there goes back.
+fn keep(g: &Game, p: &Ref<player::Object>, context: i32, inv: &Items) {
+    match context {
+        5 => g.main.reforge_item.set(inv.at(0).get()),
+        6 => p.trash_item.set(inv.at(0).get()),
+        7 => g.main.guide_item.set(inv.at(0).get()),
+        _ => {}
+    }
+}
+
+/// `flag || mouseItem.IsAir` (Main.cs 42334, 42375, 42403): a closed accessory slot only gives.
+fn usable(g: &Game, p: &Ref<player::Object>, context: i32, slot: i32) -> bool {
+    !(8..=12).contains(&context) || player::is_item_slot_unlocked_and_usable(g, p, slot) || item::get_is_air(g, &g.main.mouse_item.get())
+}
+
+/// `ItemsSacrificedUnlocksTracker.IsFullyResearched`.
+fn researched(g: &Game, item: i32) -> bool {
+    let (mut have, mut needed) = (0, 0);
+    let tracker = main::get_local_player_creative_tracker(g).item_sacrifices.get();
+    item > 0 && items_sacrificed_unlocks_tracker::try_get_sacrifice_numbers(g, &tracker, item, &mut have, &mut needed) && needed > 0 && have >= needed
+}
+
+/// The cursor `ItemSlot.OverrideHover` and `GetAlternateClickAction` (ItemSlot.cs 571-700) choose, -1 for none.
+fn alternate(g: &Game, p: &Ref<player::Object>, inv: &Items, context: i32, slot: i32, favourite: bool) -> i32 {
+    let m = &g.main;
+    let item = inv.at(slot as usize).get();
+    if item::get_is_air(g, &item) {
+        return -1;
+    }
+    if favourite && matches!(context, 0..=2 | 32 | 8..=12) {
+        return 3;
+    }
+    if item.favorited.get() {
+        return -1;
+    }
+    let o = &g.item_slot_options;
+    let sell_or_trash = || match m.npc_shop.get() > 0 {
+        false => 6,
+        true if (71..=74).contains(&item.type_.get()) => -1,
+        true => 10,
+    };
+    let fits = || player_item_space_status::get_can_take_item_to_personal_inventory(g, &mut player::item_space_item(g, p, item.clone()));
+    if g.control_key.get() && !o.disable_quick_trash.get() && o.disable_left_shift_trash_can.get() {
+        return if matches!(context, 0..=4 | 7 | 32) { sell_or_trash() } else { -1 };
+    }
+    if !g.shift_key.get() {
+        return -1;
+    }
+    match context {
+        0..=2 if g.research_menu.get() => if context == 0 { 9 } else { -1 },
+        0..=2 if m.in_reforge_menu.get() => if context == 0 && item::can_have_prefixes(g, &item) { 9 } else { -1 },
+        0..=2 if m.in_guide_craft_menu.get() => if context == 0 && item.material.get() { 9 } else { -1 },
+        0..=2 if p.chest.get() != -1 => if chest_ui::try_placing_in_chest(g, inv.clone(), slot, true, context) { 9 } else { -1 },
+        0..=2 if !o.disable_quick_trash.get() && !o.disable_left_shift_trash_can.get() => sell_or_trash(),
+        3 | 4 | 32 if fits() => 8,
+        5..=12 | 16..=20 | 33 | 29 if fits() => 7,
+        _ => -1,
+    }
 }
 
 /// A command from the client. It offers what it saw a moment ago; the game decides whether the recipe can still be made.
@@ -56,7 +120,7 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
         2..=6 | 10 => {
             let (context, slot, right) = if kind == 10 { (15, a, b == 1) } else { (a, b, kind == 4 || kind == 6) };
             let Some(inv) = slots(g, p, context) else { return false };
-            if slot < 0 || slot >= inv.len() {
+            if slot < 0 || slot >= inv.len() || !usable(g, p, context, slot) {
                 return false;
             }
             let mouse = [&m.mouse_left, &m.mouse_left_release, &m.mouse_right, &m.mouse_right_release];
@@ -75,7 +139,7 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
                     m.stack_split.set(c & 0xff);
                     m.super_fast_stack.set(c >> 8 & 0xff);
                 }
-                _ => {}
+                _ => m.stack_split.set(0),
             }
             m.cursor_override.set(match kind {
                 2 => 3,
@@ -83,12 +147,60 @@ pub fn run(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) ->
                 _ => -1,
             });
             if right {
-                item_slot::right_click(g, inv, context, slot);
+                item_slot::right_click(g, inv.clone(), context, slot);
             } else {
-                item_slot::left_click(g, inv, context, slot);
+                item_slot::left_click(g, inv.clone(), context, slot);
             }
             m.cursor_override.set(-1);
             mouse.iter().zip(was).for_each(|(v, w)| v.set(w));
+            keep(g, p, context, &inv);
+        }
+        // A press with Shift, Ctrl or the favourite key held, and every click on the Journey grid of unlimited items (context 29,
+        // the slot is the item). The third number: bit 0 Shift, 1 Ctrl, 2 favourite key, 3 the research page is shown, 4 a left
+        // press, 5 the right button, 6 its first tick, then the split clocks of kind 4 from bit 8.
+        30 => {
+            let bit = |i: i32| c >> i & 1 != 0;
+            let inv = if a == 29 {
+                if !main::get_is_journey_mode(g) || !researched(g, b) {
+                    return false;
+                }
+                let item = item::new(g);
+                given::item_set_defaults(g, &item, b, Default::default());
+                Arr::from_vec(vec![item])
+            } else {
+                match slots(g, p, a) {
+                    Some(inv) => inv,
+                    None => return false,
+                }
+            };
+            let slot = if a == 29 { 0 } else { b };
+            if slot < 0 || slot >= inv.len() || !usable(g, p, a, slot) {
+                return false;
+            }
+            let keys = (g.shift_key.get(), g.control_key.get());
+            g.shift_key.set(bit(0));
+            g.control_key.set(bit(1));
+            g.research_menu.set(bit(3));
+            let mouse = [&m.mouse_left, &m.mouse_left_release, &m.mouse_right, &m.mouse_right_release];
+            let was = mouse.map(|v| v.get());
+            for (v, on) in mouse.iter().zip([bit(4), bit(4), bit(5), bit(6)]) {
+                v.set(on);
+            }
+            if bit(5) {
+                m.super_fast_stack.set(c >> 8 & 0xff);
+                m.stack_split.set(c >> 16 & 0xff);
+                item_slot::right_click(g, inv.clone(), a, slot);
+            } else {
+                m.stack_split.set(0);
+                m.cursor_override.set(alternate(g, p, &inv, a, slot, bit(2)));
+                item_slot::left_click(g, inv.clone(), a, slot);
+                m.cursor_override.set(-1);
+            }
+            mouse.iter().zip(was).for_each(|(v, w)| v.set(w));
+            g.research_menu.set(false);
+            g.shift_key.set(keys.0);
+            g.control_key.set(keys.1);
+            keep(g, p, a, &inv);
         }
         // The eyes beside the equipment.
         7 => match a {

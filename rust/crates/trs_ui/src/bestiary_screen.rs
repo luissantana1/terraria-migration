@@ -603,14 +603,17 @@ pub(crate) fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -
 /// text is then cut from its end while it runs past the bar (`TrimDisplayIfOverElementDimensions`, padding 0; the bar is not
 /// laid out yet before the first recalculation, and then nothing is cut). The contents themselves are not cut.
 pub(crate) fn show_search(tree: &mut ElementTree, nodes: &Nodes, contents: &str, placeholder: &str) {
-    let node = nodes.search_text;
+    show_search_in(tree, nodes.search, nodes.search_text, contents, placeholder);
+}
+
+/// [`show_search`] for the text box `node` of any search bar.
+pub fn show_search_in(tree: &mut ElementTree, bar: NodeId, node: NodeId, contents: &str, placeholder: &str) {
     let (shown, color) = if contents.is_empty() { (placeholder, [128, 128, 128, 255]) } else { (contents, [255; 4]) };
     let mut text = shown.to_string();
     text::text_box_set_text(tree, node, &text);
     if let Widget::TextBox(b) = &mut tree.get_mut(node).widget {
         b.panel.color = color;
     }
-    let bar = nodes.search;
     let bd = tree.dimensions(bar);
     if bd.width == 0.0 && bd.height == 0.0 {
         return;

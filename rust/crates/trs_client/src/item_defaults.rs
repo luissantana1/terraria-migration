@@ -18,11 +18,24 @@ use terraria_rs::item_record::ItemRecord;
 pub const VANILLA_ITEM_COUNT: i32 = 6196;
 
 thread_local! {
-    static CACHE: RefCell<HashMap<i32, Option<ItemRecord>>> = RefCell::new(HashMap::new());
+    static CACHE: RefCell<HashMap<i32, Option<(ItemRecord, [u8; 4])>>> = RefCell::new(HashMap::new());
 }
 
 /// The record `SetDefaults(ty)` gives (a stack of 1), cached per type; `None` for an id outside the table or a failed run.
 pub fn defaults_for(ty: i32) -> Option<ItemRecord> {
+    with_color(ty).map(|(r, _)| r)
+}
+
+/// `Item.color` of the type (the tint of its picture; the local player's own colours are left out).
+pub fn color_for(ty: i32) -> [u8; 4] {
+    with_color(ty).map_or([0; 4], |(_, c)| c)
+}
+
+fn with_color(ty: i32) -> Option<(ItemRecord, [u8; 4])> {
+    let color = |o: terraria_rs::item::defaults_env::DefaultsResult| match o.color {
+        terraria_rs::item::defaults::ColorValue::Literal(r, g, b, a) => [r, g, b, a].map(|v| v.clamp(0, 255) as u8),
+        _ => [0; 4],
+    };
     if ty <= 0 || ty >= VANILLA_ITEM_COUNT {
         return None;
     }
@@ -34,12 +47,12 @@ pub fn defaults_for(ty: i32) -> Option<ItemRecord> {
             let mut inputs = Inputs { item_count: VANILLA_ITEM_COUNT, proj_hook: &proj_hook, is_a_material: &materials, conditions: 0, infected_seed: false, dye_types: [ty, ty], dye: [(0, 0), (0, 0)] };
             let (r, request) = run_defaults(&inputs, &mut rec, ty, None);
             match (r, request) {
-                (Ok(_), _) => Some(rec),
+                (Ok(o), _) => Some((rec, color(o))),
                 (Err(_), Some(other)) => {
                     // A nested type's dye values are asked for: answer them with zeros and run again.
                     let mut rec = ItemRecord::new_item();
                     inputs.dye_types = [ty, other];
-                    run_defaults(&inputs, &mut rec, ty, None).0.ok().map(|_| rec)
+                    run_defaults(&inputs, &mut rec, ty, None).0.ok().map(|o| (rec, color(o)))
                 }
                 _ => None,
             }

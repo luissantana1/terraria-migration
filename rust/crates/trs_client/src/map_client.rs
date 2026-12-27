@@ -251,6 +251,14 @@ pub struct MapClient {
     /// `Main.mapStyle` and `Main.mapEnabled`.
     pub map_style: i32,
     pub map_enabled: bool,
+    /// `MinimapFrameManager`'s choice.
+    pub frame: String,
+    pub portal_texts: [String; 2],
+    /// `Game.PlayerDeathTime` (the name and how long ago).
+    pub death_format: String,
+    /// Where each player died last and when (`Player.lastDeathTime`).
+    pub deaths: std::collections::HashMap<usize, ([f32; 2], std::time::Instant)>,
+    style_key_held: bool,
     /// `Main.mapOverlayScale` and `mapOverlayAlpha` (style 2; the starts are Main.cs 912 and 914; the clamp is stored after a draw).
     pub overlay_scale: f32,
     pub overlay_alpha: f32,
@@ -276,12 +284,44 @@ impl MapClient {
             minimap_alpha: MAP_MINIMAP_DEFAULT_ALPHA,
             map_style: MAP_STYLE_START,
             map_enabled: true,
+            frame: "Default".into(),
+            portal_texts: Default::default(),
+            death_format: String::new(),
+            deaths: Default::default(),
+            style_key_held: false,
             overlay_scale: MAP_OVERLAY_SCALE_START,
             overlay_alpha: MAP_OVERLAY_ALPHA_START,
             hover_text: None,
             heads: crate::map_heads::MapHeadRenderer::default(),
             heads_attached: false,
         }
+    }
+}
+
+impl MapClient {
+    /// The map's keys of one tick (Player.cs 25095-25160). Returns the sounds.
+    pub fn keys(&mut self, held: u32) -> Option<u16> {
+        use terraria_rs::sim::input as i;
+        let on = |bit: u32| held & bit != 0;
+        let by = |more: f32, less: f32| if on(i::IN_MAP_ZOOM_IN) { more } else { 1.0 } * if on(i::IN_MAP_ZOOM_OUT) { less } else { 1.0 };
+        let alpha = 0.015 * (on(i::IN_MAP_ALPHA_UP) as i32 - on(i::IN_MAP_ALPHA_DOWN) as i32) as f32;
+        if self.view.fullscreen {
+            self.view.fullscreen_scale *= by(1.05, 0.95);
+            return None;
+        }
+        if self.map_style == 1 {
+            self.minimap_scale *= by(1.025, 0.975);
+            self.minimap_alpha += alpha;
+        } else if self.map_style == 2 {
+            self.overlay_scale *= by(1.05, 0.95);
+            self.overlay_alpha += alpha;
+        }
+        let pressed = on(i::IN_MAP_STYLE) && !self.style_key_held;
+        self.style_key_held = on(i::IN_MAP_STYLE);
+        if pressed {
+            self.map_style = (self.map_style + 1) % 3;
+        }
+        pressed.then_some(12)
     }
 }
 
@@ -334,6 +374,8 @@ impl MapHeads for NoHeads {
 
 /// The caller's per-frame values for layer 16 (the screen, the mouse, the world's view and the rows the icons read).
 pub struct MinimapFrameIn<'a> {
+    /// `PlayerInput.RealScreenWidth`, `RealScreenHeight`.
+    pub real_screen: [i32; 2],
     pub screen: [i32; 2],
     /// `Main.screenPosition` (the view's top-left in world pixels).
     pub screen_position: [f32; 2],
@@ -356,6 +398,7 @@ pub struct MinimapFrameIn<'a> {
 /// the frame, opens and closes the batch, and stores the layer's out values (the clamped scale and alpha). The pylon click is
 /// the caller's to send (kind 19). Draws nothing while the texture is not ready (`map_ready` false).
 pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets, f: &MinimapFrameIn) -> Result<MinimapLayerOut, UiError> {
+    let hints = death_hints(mc, f.players);
     // The piece of column `i` and row `j` is the set's texture of its name (registered after the upload).
     let generation = mc.store.generation;
     let piece = move |i: i32, j: i32| -> Option<Tex> {
@@ -364,6 +407,7 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
         }
         assets.find(&MapStore::piece_name(generation, i as usize, j as usize))
     };
+    let frame_key = mc.frame.clone();
     let input = MinimapLayerIn {
         map_enabled: mc.map_enabled,
         map_ready: mc.store.texture_ready,
@@ -372,7 +416,7 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
         // `Main.MapScale` at its start (`InitialMapScale`, Main.cs 68233).
         map_scale: 1.0,
         screen: f.screen,
-        real_screen: f.screen,
+        real_screen: f.real_screen,
         screen_position: f.screen_position,
         max_tiles: f.max_tiles,
         mouse: [f.mouse[0] as i32, f.mouse[1] as i32],
@@ -383,19 +427,19 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
         push_up: 600,
         map: Some(&piece),
         // The frame name is the client's setting (owed: the default is not read yet).
-        frame: "Default",
+        frame: &frame_key,
         control_torch: false,
         mouse_left: f.mouse_left,
         mouse_left_release: f.mouse_left_release,
         ignore_mouse_interface: false,
         now: f.now,
-        misc: MiscIcons { home: f.home, after_use: f.after_use, golf: None, local_height: 42, home_text: "", exit_text: "" },
+        misc: MiscIcons { home: f.home, after_use: f.after_use, golf: None, local_height: 42, home_text: &mc.portal_texts[0], exit_text: &mc.portal_texts[1] },
         revenge: f.revenge,
     };
     let ctx = HeadContext { local: 0, net_mode: mc.net_mode, team_colors: &crate::map_heads::TEAM_COLOURS };
     let mut icons = MapIconOverlay::new().add_layer(MapLayer::Ping(&mut mc.ping));
     batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(f.ui_scale)))?;
-    let out = draw_map_layer(batch, assets, &input, &mc.heads, &ctx, f.players, f.npcs, Some(&mut icons), &mut mc.minimap_button, &|_| String::new());
+    let out = draw_map_layer(batch, assets, &input, &mc.heads, &ctx, f.players, f.npcs, Some(&mut icons), &mut mc.minimap_button, &|slot| hints.get(&slot).cloned().unwrap_or_default());
     batch.end()?;
     let out = out?;
     mc.minimap_scale = out.map_minimap_scale;
@@ -537,6 +581,32 @@ pub struct FullLayerOut {
     pub text: Option<String>,
     /// A ping to send to the others (`Main.TriggerPing`), in tiles.
     pub ping: Option<[f32; 2]>,
+    /// The coins of the enemy with stolen money under the pointer.
+    pub money: Option<trs_ui::map_revenge::MoneyHover>,
+}
+
+/// `Lang.LocalizedDuration(time, false, false)` in English: the largest unit, one more once past it.
+fn duration(seconds: u64) -> String {
+    let (n, unit) = match seconds {
+        s if s >= 86400 => (s / 86400 + (s > 86400) as u64, "day"),
+        s if s >= 3600 => (s / 3600 + (s > 3600) as u64, "hour"),
+        s if s >= 60 => (s / 60 + (s > 60) as u64, "minute"),
+        s => (s, "second"),
+    };
+    format!("{n} {unit}{}", if n == 1 { "" } else { "s" })
+}
+
+/// The hint over a death marker, for each player that has one.
+fn death_hints(mc: &mut MapClient, players: &[PlayerIcon]) -> std::collections::HashMap<usize, String> {
+    let mut out = std::collections::HashMap::new();
+    for (slot, p) in players.iter().enumerate().filter(|(_, p)| p.show_last_death) {
+        let d = mc.deaths.entry(slot).or_insert((p.last_death, std::time::Instant::now()));
+        if d.0 != p.last_death {
+            *d = (p.last_death, std::time::Instant::now());
+        }
+        out.insert(slot, mc.death_format.replace("{0}", &p.name).replace("{1}", &duration(d.1.elapsed().as_secs())));
+    }
+    out
 }
 
 /// The pieces of the map as the layers take them (`MapPieces`): the copy's grid, each piece's texture from the UI set.
@@ -558,6 +628,7 @@ pub fn map_pieces(mc: &MapClient, assets: &Assets) -> MapPieces {
 /// the minimap otherwise (vanilla `DrawMap`, Main.cs 56433-57260). The pylon overlay is built from the v58 list and the copy's
 /// revealed tiles; the NPC heads, the player heads, the tile names, the chest names and the death and teleport texts are owed.
 pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets, f: &FullFrameIn) -> Result<FullLayerOut, UiError> {
+    let hints = death_hints(mc, f.players);
     let pieces = map_pieces(mc, assets);
     let max = [mc.store.copy.width() as i32, mc.store.copy.height() as i32];
     let world_surface = f.world_surface;
@@ -627,7 +698,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     };
     let legend = map_legend::built_in();
     let tile_text = |x: i32, y: i32| -> Option<String> { tile_hover_text(copy, &mc.store.tables, legend, f.chest_text, x, y) };
-    let no_death = |_slot: usize| -> String { String::new() };
+    let death_text_of = |slot: usize| -> String { hints.get(&slot).cloned().unwrap_or_default() };
     let no_teleport = |_name: &str| -> String { String::new() };
     let data = FullData {
         heads: &mc.heads,
@@ -637,9 +708,9 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
         npcs: f.npcs,
         light: &light,
         tile_text: &tile_text,
-        death_text: &no_death,
+        death_text: &death_text_of,
         teleport_text: &no_teleport,
-        misc: MiscIcons { home: f.home, after_use: f.after_use, golf: None, local_height: 42, home_text: "", exit_text: "" },
+        misc: MiscIcons { home: f.home, after_use: f.after_use, golf: None, local_height: 42, home_text: &mc.portal_texts[0], exit_text: &mc.portal_texts[1] },
         revenge: f.revenge,
     };
     let full_in = FullMapIn {
@@ -677,7 +748,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     sounds.extend(out.sounds.iter().copied());
     mc.hover_text = out.text.clone();
     let pylon = if out.pylon.click.is_some() { out.pylon.clone() } else { overlay.pylons.clone() };
-    Ok(FullLayerOut { sounds, pylon, text: out.text, ping })
+    Ok(FullLayerOut { sounds, pylon, text: out.text, ping, money: out.revenge_money })
 }
 
 #[cfg(test)]

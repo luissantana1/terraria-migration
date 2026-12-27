@@ -407,8 +407,8 @@ pub fn draw(
     let (text, colour) = if state.search.is_empty() { (texts.search_placeholder.clone(), SEARCH_PLACEHOLDER) } else { (state.search.clone(), SEARCH_TEXT) };
     record.search = Some(SearchDraw { rect: tree.dimensions(nodes.search).to_rectangle(), text, colour });
 
-    let c = list::clipping_rectangle(tree, nodes.list, None);
-    let cull = Rect { x: c[0], y: c[1], width: c[2], height: c[3] };
+    // `GetViewCullingArea`: the list's own rectangle.
+    let cull = tree.dimensions(nodes.list).to_rectangle();
     let items = current_items(&state.contents, progress);
     let (grid_draw, grid_outs) = grid::draw(tree, nodes.grid, &items, cull, mouse, ignore_mouse_interface);
     record.grid = Some(grid_draw);

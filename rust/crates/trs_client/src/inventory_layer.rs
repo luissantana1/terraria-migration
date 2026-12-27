@@ -81,7 +81,7 @@ pub const STEPS: [(&str, StepState); 24] = [
     ("trash slot (DrawTrashItemSlot, context 6, 41902)", StepState::Drawn),
     ("title \"Inventory\" (Lang.inter[4], 41904)", StepState::Drawn),
     ("inventory grid, slots 0-49 (41917-41926)", StepState::Drawn),
-    ("hotbar lock icon (DrawHotbarLockIcon, 41933)", StepState::Owed("hbLocked is in the snapshot; missing: the pivot and pushSideToolsUp, which need GetBuilderAccsCountToShow (inworld 3219, not ported), and the HbLock textures and hover text (10a.7)")),
+    ("hotbar lock icon (DrawHotbarLockIcon, 41933)", StepState::Drawn),
     ("radial dpad (ItemSlot.DrawRadialDpad, 41935)", StepState::Owed("gamepad UI: staged last (decision 9, plan 71); no trs_ui draw yet")),
     ("achievement advisor card (41938-41942)", StepState::Owed("missing: the advisor's state and achievement inputs (plan 72 item 3 of 10a.5); achievement_advisor::inventory_card_position exists")),
     ("map icons (mapEnabled, 41944-42033)", StepState::Owed("missing: the map-enabled flag and the map icon textures in the layer; the map block is in the v58 snapshot, the icon draw is not ported (10a.7)")),
@@ -119,6 +119,9 @@ pub struct InventoryState {
     pub equip_page_selected: i32,
     /// The reforge button's state across frames (`reforgeScale`, `mouseReforge`, `reforgeCooldown`).
     pub reforge: ReforgeState,
+    pub loadouts: trs_ui::loadout_buttons::LoadoutButtonsState,
+    /// `hotbarLockMouseOver`.
+    pub lock_over: bool,
     /// `NewCraftingUI.Visible` (plan 72, 10a.6 item 4; the client-kept value approved 2026-12-18): false until the crafting window can open
     /// (input, 10a.11). The gate reads it as `crafting_visible`.
     pub crafting_visible: bool,
@@ -381,6 +384,12 @@ pub struct InventoryGate {
     pub mouse_item_equip_page: i32,
     /// The client's visual-effects time and the loadout-change clock (decision 30; caller values until the client's clock is wired).
     pub time_for_visual_effects: f64,
+    /// `hbLocked`, ten or more builder icons (`pushSideToolsUp`), `statDefense`, `Main.Difficulty`, the disco colour.
+    pub hb_locked: bool,
+    pub tools_up: bool,
+    pub defense: i32,
+    pub difficulty: f32,
+    pub disco: [u8; 3],
     pub loadout_change_time: f64,
     /// `Main.FlashyEffectsInterface` (vanilla default true; the option is read at 10a.12).
     pub flashy: bool,
@@ -446,6 +455,14 @@ pub struct InventoryOut {
     pub pip_hover: Option<(usize, Option<usize>)>,
     /// The equipment slot under the mouse on the equipment page: `(context, slot, the item in it)` (`ItemSlot.MouseHover`, plan 72 round 4).
     pub equip_hover: Option<(i32, usize, ItemRecord)>,
+    /// Any other slot under the mouse (trash, grid, coins, ammunition, reforge, guide): `(context, slot, the item in it)`.
+    pub slot_hover: Option<(i32, usize, ItemRecord)>,
+    /// A click on the eye of an accessory, of the pet, the light or the cart: the numbers of command kind 7.
+    pub eye: Option<[i32; 2]>,
+    /// The hover texts of the eyes, the lock and the defence, and a click on the lock and on a loadout's button.
+    pub icon_text: Option<String>,
+    pub lock_clicked: bool,
+    pub loadout: Option<i32>,
     /// `inventoryTop` of the housing page (`num20`) when `EquipPage` is 1.
     pub housing_top: Option<i32>,
     /// The bestiary button was clicked this frame (`MenuOpen::Bestiary`): the window opens the bestiary (`bestiary_client`).
@@ -599,6 +616,9 @@ pub fn draw_inventory(
     let trash_pos = if chest_or_shop { [453, 426] } else { [448, 258] };
     let trash_scale = if chest_or_shop { 0.755 } else { 0.85 };
     out.mouse_interface |= slot_box_hit(g.mouse, trash_pos, back, trash_scale, g.ignore_mouse_interface);
+    if slot_box_hit(g.mouse, trash_pos, back, trash_scale, g.ignore_mouse_interface) {
+        out.slot_hover = Some((6, 0, t.trash.item));
+    }
     inventory_trash(batch, assets, fonts, text, f, inv_item(&t.trash), [0, 0], chest_or_shop, &mut state.coin)?;
     out.drawn.push(STEPS[3].0);
 
@@ -617,8 +637,35 @@ pub fn draw_inventory(
             out.mouse_interface |= slot_box_hit(g.mouse, pos, back, 0.85, g.ignore_mouse_interface);
         }
     }
+    if let Some(slot) = grid_hover_slot(g.mouse, g.ignore_mouse_interface) {
+        out.slot_hover = t.inventory.get(slot).map(|s| (0, slot, s.item));
+    }
     inventory_grid(batch, assets, fonts, text, f, &items, &mut state.coin, None)?;
     out.drawn.push(STEPS[5].0);
+
+    // `DrawHotbarLockIcon` (43376-43420).
+    if !g.using_gamepad {
+        let y = if g.tools_up { 0 } else { 21 };
+        let tex = assets.get(if g.hb_locked { "Images/Lock_0" } else { "Images/Lock_1" });
+        let [w, h] = [tex.size[0] as i32 / 2, tex.size[1] as i32];
+        let [mx, my] = g.mouse;
+        let over = mx > 0 && (mx as f32) < w as f32 * 0.9 && my > y && (my as f32) < y as f32 + h as f32 * 0.9 && !g.ignore_mouse_interface;
+        batch.draw_at(tex.id, tex.size, Some([0, 0, w, h]), [0.0, y as f32], [255; 4], 0.0, [0.0; 2], [0.9; 2], 0, 0.0).map_err(ui)?;
+        if over {
+            out.mouse_interface = true;
+            out.icon_text = cont.and_then(|c| c.lang.inter.get(if g.hb_locked { 6 } else { 5 }).cloned());
+            if g.mouse_left && release {
+                out.lock_clicked = true;
+                out.sounds.push(22);
+            }
+            batch.draw_at(tex.id, tex.size, Some([w, 0, w, h]), [0.0, y as f32], g.our_favorite_colour, 0.0, [0.0; 2], [0.9; 2], 0, 0.0).map_err(ui)?;
+        }
+        if over && !state.lock_over {
+            out.sounds.push(12);
+        }
+        state.lock_over = over;
+        out.drawn.push(STEPS[6].0);
+    }
 
     // Page icons (42041): yPos = num20 - 32 with num20 = 174 + mH and the armour column's shift.
     let y_pos = 174 + g.mh + shift - 32;
@@ -656,6 +703,80 @@ pub fn draw_inventory(
             .iter()
             .find(|p| slot_box_hit(g.mouse, p.position, [52, 52], lay.scale, g.ignore_mouse_interface))
             .map(|p| (p.context, p.slot, trs_ui::equip::equip_slot_item(&et, p.context, p.slot).item));
+        out.mouse_interface |= out.equip_hover.is_some();
+        // The eyes lie over their slots (42105-42160, 42303-42330).
+        let tick = assets.get("Images/Inventory_Tick_On").size;
+        let eye = slots.iter().filter(|_| t.carried.is_air() && !g.ignore_mouse_interface).find_map(|p| {
+            let [x, y] = p.position;
+            let (which, hidden) = match p.context {
+                10 => ([0, p.slot as i32], ef.hide_visible_accessory[p.slot]),
+                19 | 20 => ([1, p.slot as i32], ef.hide_misc[p.slot]),
+                18 if ef.unlocked_super_cart => ([2, 0], ef.enabled_super_cart),
+                _ => return None,
+            };
+            let at = [x + 34, y - 2];
+            let over = g.mouse[0] >= at[0] && g.mouse[0] < at[0] + tick[0] as i32 && g.mouse[1] >= at[1] && g.mouse[1] < at[1] + tick[1] as i32;
+            over.then_some((which, hidden))
+        });
+        if let Some((which, hidden)) = eye {
+            out.mouse_interface = true;
+            out.equip_hover = None;
+            out.icon_text = cont.and_then(|c| c.lang.inter.get(if hidden { 60 } else { 59 }).cloned()).filter(|_| which[0] != 2);
+            if g.mouse_left && release {
+                out.eye = Some(which);
+                out.sounds.push(12);
+                release = false;
+            }
+        }
+    }
+    if state.equip_page == 0 {
+        let top = 174 + lay.map_push;
+        let (demon, master) = (demon_heart_shown(&ef, &et), master_mode_shown(&ef, &et));
+        let buttons = trs_ui::loadout_buttons::LoadoutButtonsInput {
+            inventory_top: top,
+            demon_heart_slot_available: demon,
+            master_mode_slot_available: master,
+            screen_width: g.screen_width,
+            inventory_scale: lay.scale,
+            current_loadout: ef.loadout_index,
+            mouse: g.mouse,
+            ignore_mouse_interface: g.ignore_mouse_interface,
+            mouse_text: g.mouse_text,
+            mouse_left: g.mouse_left,
+            mouse_left_release: release,
+        };
+        let b = trs_ui::loadout_buttons::draw_loadout_buttons(batch, assets, &mut state.loadouts, &buttons).map_err(ui)?;
+        out.mouse_interface |= b.mouse_interface;
+        if b.play_tick_sound {
+            out.sounds.push(12);
+        }
+        out.icon_text = b.hover_text.or(out.icon_text.take());
+        out.loadout = b.switch_loadout;
+        // `DrawDefenseCounter` (43002) beside the last row but `num36` (42262-42269).
+        let mut row = 8 + demon as i32 + master as i32 - 1;
+        // `_settingsButtonIsPushedToSide`.
+        if g.screen_height - 48 <= top + (47.600002f32 * (row + 1) as f32) as i32 {
+            row -= 1;
+        }
+        let y = (top as f32 + (row * 56) as f32 * lay.scale) as i32 + 4;
+        let d = trs_ui::inventory_icons::DefenseCounterInput {
+            inventory_x: g.screen_width - 92,
+            inventory_y: y,
+            inventory_scale: lay.scale,
+            defense: g.defense,
+            master_mode: pf.master,
+            expert_mode: pf.expert,
+            difficulty: g.difficulty,
+            disco: g.disco,
+            global_time_wrapped_hourly: g.time_hourly,
+            legendary_mode_color: [50, 205, 50, 255],
+            mouse: g.mouse,
+            ignore_mouse_interface: g.ignore_mouse_interface,
+            text_input: *text,
+        };
+        let d = trs_ui::inventory_icons::draw_defense_counter(batch, assets, &d).map_err(ui)?;
+        out.mouse_interface |= d.mouse_interface;
+        out.icon_text = d.hover_item_name.or(out.icon_text.take());
     }
     match state.equip_page {
         2 => {
@@ -713,6 +834,7 @@ pub fn draw_inventory(
             if inside {
                 out.craft_hide = true;
                 out.mouse_interface = true;
+                out.slot_hover = Some((5, 0, g.reforge_item));
             }
             let d = trs_ui::slot::SlotDraw {
                 item: g.reforge_item,
@@ -760,6 +882,7 @@ pub fn draw_inventory(
             if inside {
                 out.craft_hide = true;
                 out.mouse_interface = true;
+                out.slot_hover = Some((7, 0, g.guide_item));
             }
             let d = trs_ui::slot::SlotDraw {
                 item: g.guide_item,
@@ -791,6 +914,7 @@ pub fn draw_inventory(
             Err(i) => out.recipe_error = Some(i),
         }
     }
+    scroll_lists(state, g, rec_frame.as_ref().map_or(0, |r| r.available.len()), &mut out.sounds);
     let mut release_right = g.mouse_right_release;
     if let (Some(c), Some(rf)) = (cr, rec_frame.as_ref()) {
         let gate = pips_gate(&PipsGateIn {
@@ -837,7 +961,7 @@ pub fn draw_inventory(
                 ui_scale: g.ui_scale,
                 description_size: measure(fonts, FontId::MouseText, &desc_units),
                 filter_count: 11,
-                scroll_wheel: 0,
+                scroll_wheel: crate::wheel::delta(),
                 inventory_back: f.inventory_back,
                 inter: c.inter,
                 book: c.book,
@@ -1042,6 +1166,15 @@ pub fn draw_inventory(
     }
 
     // Coins and ammo (42638-42672).
+    for (context, x, first) in [(1, 497, 50usize), (2, 534, 54)] {
+        for n in 0..4usize {
+            let y = (85.0f32 + (n * 56) as f32 * 0.6 + 20.0) as i32;
+            if slot_box_hit(g.mouse, [x, y], back, 0.6, g.ignore_mouse_interface) {
+                out.mouse_interface = true;
+                out.slot_hover = t.inventory.get(first + n).map(|s| (context, first + n, s.item));
+            }
+        }
+    }
     inventory_coin_row(batch, assets, fonts, text, f, &std::array::from_fn(|n| items[50 + n]), &mut state.coin)?;
     out.drawn.push(STEPS[16].0);
     inventory_ammo_label(batch, fonts, f)?;
@@ -1188,6 +1321,7 @@ pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs:
     if let Some(s) = &out.shop {
         if let Some(rec) = crate::senders::shop_buy_from_out(s, &live.stack_split, rf.cursor_override) {
             live.queue.push(rec);
+            live.stack_split.refresh_cooldown();
         }
     }
     if out.sort.sort_request {
@@ -1211,6 +1345,7 @@ pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs:
     }
     for rec in &out.craft_records {
         live.queue.push(*rec);
+        live.stack_split.refresh_cooldown();
     }
 }
 
@@ -1230,6 +1365,53 @@ pub fn apply_visible_events(state: &mut InventoryState, events: &[trs_ui::crafti
             trs_ui::crafting_pips::PipsEvent::CloseNewCrafting => state.crafting_visible = false,
             trs_ui::crafting_pips::PipsEvent::ToggleNewCrafting => state.crafting_visible = !state.crafting_visible,
             _ => {}
+        }
+    }
+}
+
+/// `Main.DoScrollingInInventory`: the wheel over the crafting grid, over a chest with more rows than it shows, else the crafting list.
+fn scroll_lists(state: &mut InventoryState, g: &InventoryGate, recipes: usize, sounds: &mut Vec<i32>) {
+    let mut notches = crate::wheel::notches();
+    if notches == 0 {
+        return;
+    }
+    let over = |r: [i32; 4]| (r[0]..r[0] + r[2]).contains(&g.mouse[0]) && (r[1]..r[1] + r[3]).contains(&g.mouse[1]);
+    let banners = state.pips.page_banners;
+    if state.pips.use_grid {
+        let (w, h) = ((g.screen_width - 310 - 280) / 42, (g.screen_height - 340 - 20) / 42);
+        if over([310, 340, w * 42, h * 42]) {
+            let mut out = PipsOut::default();
+            while notches != 0 {
+                if banners {
+                    state.banner.grid.start -= notches * w;
+                    if notches > 0 {
+                        sounds.push(12);
+                    }
+                } else {
+                    state.crafting_pips.scroll_grid(notches, w, recipes as i32, &mut out);
+                }
+                notches -= notches.signum();
+            }
+            sounds.extend(out.events.iter().filter(|e| matches!(e, PipsEvent::Sound12)).map(|_| 12));
+        }
+    }
+    let rows = state.chest.last_highest_row;
+    if g.chest != -1 && rows > 0 && over([73, g.inv_bottom, 422, 169]) {
+        while notches != 0 {
+            let before = state.chest.starting_row;
+            state.chest.starting_row = (before - notches.signum()).clamp(0, rows);
+            if before != state.chest.starting_row {
+                sounds.push(12);
+            }
+            notches -= notches.signum();
+        }
+        return;
+    }
+    if !g.crafting_visible {
+        if banners {
+            state.banner.list.focus += notches;
+        } else {
+            state.crafting_pips.scroll_focus(notches, recipes);
         }
     }
 }
@@ -1347,6 +1529,11 @@ mod tests {
             back_size: [52, 52],
             mouse_item_equip_page: -1,
             time_for_visual_effects: 0.0,
+            hb_locked: false,
+            tools_up: false,
+            defense: 0,
+            difficulty: 1.0,
+            disco: [0; 3],
             loadout_change_time: 0.0,
             flashy: true,
             capture_mode_disabled: false,
@@ -1471,7 +1658,7 @@ mod tests {
     #[test]
     fn drawn_steps_are_the_ones_the_code_draws() {
         let drawn: Vec<&str> = STEPS.iter().filter(|s| s.1 == StepState::Drawn).map(|s| s.0).collect();
-        assert_eq!(drawn.len(), 18);
+        assert_eq!(drawn.len(), 19);
         assert!(STEPS.iter().any(|s| matches!(s.1, StepState::Owed(_))));
     }
 

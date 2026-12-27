@@ -66,6 +66,9 @@ impl WindowSave {
     }
 }
 
+/// The key that says the port wrote the file with the right defaults.
+const MARK: &str = "TerrariaPortSettings";
+
 /// The settings file of one run.
 pub struct SettingsFile {
     prefs: Preferences,
@@ -95,17 +98,17 @@ fn portrait_from_vanilla(v: i32) -> Option<PortraitPreference> {
 
 fn door_to_vanilla(d: DoorOpeningPreference) -> i64 {
     match d {
-        DoorOpeningPreference::EnabledForEverything => 0,
+        DoorOpeningPreference::EnabledForEverything => 2,
         DoorOpeningPreference::EnabledForGamepadOnly => 1,
-        DoorOpeningPreference::Disabled => 2,
+        DoorOpeningPreference::Disabled => 0,
     }
 }
 
 fn door_from_vanilla(v: i32) -> Option<DoorOpeningPreference> {
     Some(match v {
-        0 => DoorOpeningPreference::EnabledForEverything,
+        0 => DoorOpeningPreference::Disabled,
         1 => DoorOpeningPreference::EnabledForGamepadOnly,
-        2 => DoorOpeningPreference::Disabled,
+        2 => DoorOpeningPreference::EnabledForEverything,
         _ => return None,
     })
 }
@@ -135,6 +138,11 @@ impl SettingsFile {
     /// True when the file existed and was read.
     pub fn loaded(&self) -> bool {
         self.loaded
+    }
+
+    /// Whether the player's interface scale is in the file (`shouldSetDefaultUIScale` when not).
+    pub fn has_ui_scale(&self) -> bool {
+        self.prefs.contains("UIScale") && (self.prefs.contains(MARK) || self.prefs.contains("LastLaunchedVersion"))
     }
 
     /// `Fullscreen`, when the file has it.
@@ -189,6 +197,14 @@ impl SettingsFile {
                 *f = p.get_f32(k, *f);
             }
         };
+        // A file our first versions made: what the player had not set was written as "off". The sizes and the volumes are right in it.
+        let ours_old = !p.contains("LastLaunchedVersion") && !p.contains(MARK);
+        if ours_old && p.contains("SettingsEnabled_TilesSwayInWind") {
+            fl("VolumeMusic", &mut s.music_volume);
+            fl("VolumeSound", &mut s.sound_volume);
+            fl("VolumeAmbient", &mut s.ambient_volume);
+            return;
+        }
         b("AutoSave", &mut s.auto_save);
         b("AutoPause", &mut s.auto_pause);
         b("MapEnabled", &mut s.map_enabled);
@@ -269,7 +285,7 @@ impl SettingsFile {
             };
             s.mouse_border_colour = [c("R", s.mouse_border_colour[0]), c("G", s.mouse_border_colour[1]), c("B", s.mouse_border_colour[2]), c("A", s.mouse_border_colour[3])];
         }
-        b("SmartCursorHoldCanReleaseMidUse", &mut s.smart_cursor_toggle_mode);
+        b("SmartCursorToggle", &mut s.smart_cursor_toggle_mode);
         b("UseSmartAxeAfterSmartPickaxe", &mut s.smart_axe_after_pickaxe);
         b("UseSmartCursorForCommonBlocks", &mut s.smart_blocks_enabled);
         i("BackgroundParallax", &mut s.bg_scroll);
@@ -284,6 +300,7 @@ impl SettingsFile {
         let put_i = |p: &mut Preferences, k: &str, v: i64| p.put(k, Value::Int(v));
         let put_f = |p: &mut Preferences, k: &str, v: f32| p.put(k, Value::Single(v));
         let p = &mut self.prefs;
+        put_i(p, MARK, 1);
         put_b(p, "MapEnabled", s.map_enabled);
         put_i(p, "InvasionBarMode", s.invasion_progress_mode as i64);
         put_b(p, "AutoSave", s.auto_save);
@@ -313,7 +330,7 @@ impl SettingsFile {
         put_b(p, "ShowItemText", s.show_item_text);
         put_b(p, "UseSmartCursorForCommonBlocks", s.smart_blocks_enabled);
         put_b(p, "UseSmartAxeAfterSmartPickaxe", s.smart_axe_after_pickaxe);
-        put_b(p, "SmartCursorHoldCanReleaseMidUse", s.smart_cursor_toggle_mode);
+        put_b(p, "SmartCursorToggle", s.smart_cursor_toggle_mode);
         put_b(p, "DisableLeftShiftTrashCan", s.disable_left_shift_trash_can);
         put_b(p, "DisableQuickTrash", s.disable_quick_trash);
         put_b(p, "HighlightNewItems", s.highlight_new_items);
@@ -393,7 +410,7 @@ mod tests {
         assert_eq!((s.sound_volume, s.music_volume), (0.5, 1.0));
         assert_eq!(s.light_mode_key, "Color");
         assert_eq!(s.portrait_preference, PortraitPreference::FullBodyRetro);
-        assert_eq!(s.door_opening_preference, DoorOpeningPreference::Disabled);
+        assert_eq!(s.door_opening_preference, DoorOpeningPreference::EnabledForEverything);
         assert_eq!(s.mouse_colour, [1, 2, 3, 255]);
         assert_eq!((s.ui_scale_wanted, s.ui_scale), (1.12, 1.12));
         assert_eq!(f.window(), Some(WindowFacts { width: 1920, height: 1080, fullscreen: true }));

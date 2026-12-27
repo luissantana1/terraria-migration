@@ -24,7 +24,7 @@ pub struct VisualValues {
 pub fn frame_values(zoom: f32, bottom_world: f64, screen_position: [f32; 2], screen_height: f32, grav_dir_negative: bool, mouse_text_alpha: u8, visual: &VisualValues) -> PopupFrame {
     PopupFrame {
         bottom_world,
-        show_item_text: true,
+        show_item_text: crate::look_settings::now().item_text,
         target_scale: 1.0 / zoom,
         disco: visual.disco,
         mouse_text_alpha,

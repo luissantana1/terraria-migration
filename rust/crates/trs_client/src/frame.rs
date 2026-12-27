@@ -276,6 +276,9 @@ pub struct SimLink<S: TickSource + Send + 'static> {
     limiter: FrameLimiter,
     /// Plan 72, 10a.6 item 4: the last nearby chests block the host sent (kept until the next one: the host sends only changes).
     nearby: Option<Vec<terraria_rs::sim::nearby::NearbyChest>>,
+    /// The newest of each part that is sent only when it changed, and whether the next tick shows them all.
+    kept: Changed,
+    again: bool,
     /// Tick requests made so far.
     pub requests: u64,
     step_sum: Duration,
@@ -321,6 +324,8 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
             smooth: None,
             limiter: FrameLimiter::new(fps),
             nearby: None,
+            kept: Changed::default(),
+            again: false,
             requests: 0,
             step_sum: Duration::ZERO,
             step_max: Duration::ZERO,
@@ -429,6 +434,12 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
         self.latest().map(|f| TickInfo { tick: f.tick, rows: f.rows }).ok_or_else(|| GONE.into())
     }
 
+    /// The next tick shows again all that is sent only when it changed: for who starts to read now (a world whose first ticks ran behind
+    /// the loading page).
+    pub fn say_again(&mut self) {
+        self.again = true;
+    }
+
     /// A frame without a new tick: nothing happened since the last one, so its events and changed parts must not be seen again.
     fn repeat_frame(&mut self) {
         self.repeats += 1;
@@ -499,6 +510,10 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
         let mut changed = Changed::default();
         for e in &mut self.events {
             changed.merge(std::mem::take(&mut e.changed));
+        }
+        self.kept.merge(changed.clone());
+        if std::mem::take(&mut self.again) {
+            changed = self.kept.clone();
         }
         changed.put_into(&mut p.frame);
         if let Some(c) = p.frame.nearby.take() {

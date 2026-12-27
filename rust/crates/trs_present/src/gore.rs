@@ -330,6 +330,19 @@ pub fn new_gore_direct(
     new_gore(pool, env, world, rng, position, velocity, kind, scale)
 }
 
+/// `ChildSafety.DangerousGore`: blood and body parts.
+fn dangerous(kind: i32) -> bool {
+    !matches!(
+        kind,
+        11..=13 | 16 | 17 | 42 | 44 | 51..=57 | 61..=63 | 67..=69 | 99 | 106 | 120 | 130 | 131 | 147..=150 | 156 | 166..=174 | 197..=204 |
+        213 | 217..=222 | 257 | 265..=269 | 276..=282 | 314..=316 | 321 | 322 | 326 | 331 | 360..=370 | 375..=377 | 406..=430 | 435..=437 |
+        521..=523 | 525..=527 | 542 | 570..=572 | 580..=582 | 603..=606 | 610..=618 | 639 | 660 | 661 | 695..=721 | 728..=734 | 770 |
+        825..=827 | 848..=851 | 853..=862 | 892 | 893 | 898 | 899 | 907..=926 | 939..=943 | 964..=966 | 970..=973 | 992 | 1007 | 1008 |
+        1024..=1030 | 1060 | 1066 | 1087..=1093 | 1113..=1147 | 1160..=1162 | 1201..=1213 | 1218 | 1225 | 1226 | 1248..=1255 | 1257 | 1258 |
+        1261 | 1269 | 1278 | 1333 | 1334 | 1346 | 1361 | 1372..=1376 | 1383 | 1394..=1402
+    )
+}
+
 /// `Gore.NewGore(Position, Velocity, Type, Scale)` (Gore.cs 1360-1580): the first free slot below the capacity gets the
 /// new gore, with its random offsets and the per-type setup. Returns the index, or the dummy index when none spawned.
 /// Draws from `rng` in vanilla's order.
@@ -348,11 +361,10 @@ pub fn new_gore(
     if env.server || env.game_paused || env.generating_world || kind == -1 {
         return dummy;
     }
-    assert!(!env.child_safety_enabled, "gore: the ChildSafety path is not ported");
     let Some(num) = (0..dummy).find(|&i| !pool.gore[i].active) else {
         return dummy;
     };
-    let t = kind;
+    let mut t = kind;
     let goretime = env.gore_time;
     {
         let g = &mut pool.gore[num];
@@ -369,6 +381,13 @@ pub fn new_gore(
         g.alpha = 0;
         g.rotation = 0.0;
         g.scale = scale;
+        if env.child_safety_enabled && dangerous(t) {
+            t = rng.next_range(11, 14);
+            g.kind = t;
+            g.scale = rng.next_float() * 0.5 + 0.5;
+            g.velocity.x /= 2.0;
+            g.velocity.y /= 2.0;
+        }
     }
 
     if goretime == 0

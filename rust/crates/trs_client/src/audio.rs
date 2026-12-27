@@ -862,6 +862,9 @@ pub struct AudioHarness {
     /// The in-game inputs of the current frame (plan 72, 10a.10; `set_frame`); `None` on the title screen.
     frame: Option<crate::audio_scene::SceneOut>,
     focused: bool,
+    /// `Main.SettingPlayWhenUnfocused` and `Main.gamePaused`.
+    pub play_unfocused: bool,
+    pub paused: bool,
     acc: f64,
     /// The music written to the log last.
     logged: i32,
@@ -919,7 +922,7 @@ impl AudioHarness {
                 screen_height: 1080,
                 ..MusicScene::default()
             };
-            Some(AudioHarness { live, scene, tracker: TrackerFacts { game_menu: true, ..TrackerFacts::default() }, frame: None, focused: true, acc: 0.0, logged: -1, _out: out })
+            Some(AudioHarness { live, scene, tracker: TrackerFacts { game_menu: true, ..TrackerFacts::default() }, frame: None, focused: true, play_unfocused: false, paused: false, acc: 0.0, logged: -1, _out: out })
         }
     }
 
@@ -982,7 +985,7 @@ impl AudioHarness {
             scene.music_volume = volumes.music;
             let tracker = TrackerFacts { game_menu, ..self.tracker.clone() };
             let inp = AudioInputs {
-                focus: FocusEnv { is_selected_application: self.focused, ..FocusEnv::default() },
+                focus: FocusEnv { is_selected_application: self.focused, setting_play_when_unfocused: self.play_unfocused, game_paused: self.paused, ..FocusEnv::default() },
                 music_env,
                 scene: &scene,
                 ambience,

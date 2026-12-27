@@ -103,6 +103,8 @@ pub struct HudState {
     /// `SmartCursorIsUsed` and `Player.hasRainbowCursor`, for the pointer's picture.
     pub smart_cursor: bool,
     pub rainbow_cursor: bool,
+    /// `Main.cursorOverride`, when the slot under the mouse asks for another pointer (`slot_clicks::cursor`).
+    pub cursor_override: Option<i32>,
 }
 
 impl Default for HudState {
@@ -113,7 +115,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0, buff_hover: None, smart_cursor: false, rainbow_cursor: false }
+        HudState { cursor_override: None, buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0, buff_hover: None, smart_cursor: false, rainbow_cursor: false }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -128,7 +130,7 @@ impl HudState {
             None => 1,
         };
         for _ in 0..steps {
-            self.cursor.update(DEFAULT_MOUSE_COLOR);
+            self.cursor.update(crate::look_settings::now().cursor);
             self.mouse_text.update();
         }
     }
@@ -197,10 +199,10 @@ pub fn cursor_env(state: &HudState, screen: &HudScreen, p: Option<&terraria_rs::
     };
     CursorEnv {
         mouse: screen.mouse,
-        cursor_override: -1,
+        cursor_override: state.cursor_override.unwrap_or(-1),
         smart: state.smart_cursor,
         housing: None,
-        border: DEFAULT_MOUSE_BORDER,
+        border: crate::look_settings::now().cursor_border,
         time_hourly: snap.world.global_time_wrapped_hourly,
         rainbow: state.rainbow_cursor,
         game_menu: false,
@@ -299,19 +301,19 @@ pub fn draw_info_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Asset
 /// with the inventory open (`playerInventory`, Main.cs 48434-48440); the client's inventory is not wired until 10a.6, so the
 /// inventory is closed here and nothing is drawn. The open path's inputs (the toggle labels from `trs_lang`, the ruler line and grid
 /// bits) are not passed yet: they belong to the inventory's wiring.
-pub fn draw_builder_layer(batch: &mut UiBatch, assets: &Assets, snap: &Snapshot, screen: &HudScreen) -> Result<Option<BuilderOut>, UiError> {
+pub fn draw_builder_layer(batch: &mut UiBatch, assets: &Assets, snap: &Snapshot, screen: &HudScreen, inventory_open: bool, rulers: [bool; 2], labels: &BuilderLabels) -> Result<Option<BuilderOut>, UiError> {
     let Some((p, _row)) = local_player(&snap.players, &snap.entities) else { return Ok(None) };
     let status = builder_status(&p);
     let gates = builder_gates(&p);
     let ui = BuilderUi {
-        player_inventory: false,
+        player_inventory: inventory_open,
         mouse: [screen.mouse[0] as i32, screen.mouse[1] as i32],
         ignore_mouse_interface: false,
         mouse_left: screen.mouse_left,
         mouse_left_release: screen.mouse_left_release,
     };
     batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
-    let out = builder_toggles(batch, assets, [10.0, 77.0], &status, false, false, &gates, p.sign, &ui, &BuilderLabels::default());
+    let out = builder_toggles(batch, assets, [10.0, 77.0], &status, rulers[0], rulers[1], &gates, p.sign, &ui, labels);
     batch.end()?;
     Ok(Some(out?))
 }
@@ -337,7 +339,7 @@ pub fn invasion_strings(loc: &Localization) -> Result<InvasionStrings, String> {
 }
 
 /// A slot frame for the layers that draw no slot (the invasion bar and the banners; `draw_layer_records` reads it for slots only).
-fn no_slot_frame() -> SlotFrame {
+pub fn no_slot_frame() -> SlotFrame {
     SlotFrame {
         selected_item: 0,
         hotbar: 0,
@@ -471,7 +473,7 @@ pub fn draw_boss_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets: &
     state.boss_bars.update(&view, &npcs, &world);
     let heads: Vec<trs_ui::draw::Tex> = BOSS_HEAD_SHEETS.iter().map(|n| assets.get(n)).collect();
     let boss_bar = assets.get(BOSS_BAR_SHEET);
-    let input = BarDrawInput { screen_width: screen.width, screen_height: screen.height, show_text: true, head_index: 0, boss_bar_size: boss_bar.size, icon_size: [0, 0] };
+    let input = BarDrawInput { screen_width: screen.width, screen_height: screen.height, show_text: crate::look_settings::now().boss_text, head_index: 0, boss_bar_size: boss_bar.size, icon_size: [0, 0] };
     let head_size = |i: i32| usize::try_from(i).ok().and_then(|i| heads.get(i)).map_or([0, 0], |t| t.size);
     let measure = |s: &str| {
         let units: Vec<u16> = s.encode_utf16().collect();

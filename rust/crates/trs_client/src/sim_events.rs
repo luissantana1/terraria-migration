@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn a_change_survives_a_later_tick_without_one() {
-        let row = |item| HostResearch { item, have: 0, needed: 1 };
+        let row = |item| HostResearch { item, have: 0, needed: 1, order: 0 };
         let mut c = Changed::default();
         c.merge(Changed { research: Some(vec![row(1)]), nearby: Some(Vec::new()), ..Default::default() });
         c.merge(Changed { research: Some(vec![row(2)]), ..Default::default() });

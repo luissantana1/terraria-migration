@@ -22,6 +22,8 @@ const BUTTONS: [(u32, &str); 23] = [
     (17, "ToggleCreativeMenu"), (18, "MapZoomIn"), (19, "MapZoomOut"), (20, "MapAlphaUp"), (21, "MapAlphaDown"), (22, "MapFull"),
 ];
 const MAP_STYLE: (u32, &str) = (23, "MapStyle");
+/// The keys that ask for one thing, in the second word.
+const ASKS: [(u32, &str); 6] = [(0, "QuickBuff"), (1, "Loadout1"), (2, "Loadout2"), (3, "Loadout3"), (4, "NextLoadout"), (5, "PreviousLoadout")];
 /// `PlayerSpawnContext.SpawningIntoWorld`.
 const INTO_WORLD: i32 = 1;
 
@@ -83,6 +85,8 @@ pub struct Host {
     pub g: Game,
     chat: chat::Monitor,
     ticks: i64,
+    /// The client has the options or another page open (`Main.CanPauseGame`).
+    paused: bool,
     /// The player is a character of a file (not the stand-in of a client that has not chosen one).
     adopted: bool,
     /// Houses given by a click, for the client's cursor.
@@ -96,6 +100,8 @@ pub struct Host {
     /// What the research was packed from: how many of which item were given.
     researched: Vec<(i32, i32)>,
     sent_first: bool,
+    /// The head, body and legs the armour set texts were sent for.
+    worn_sets: [i32; 3],
     /// How many bytes the last tick's frames had.
     sent: usize,
     complained: HashSet<String>,
@@ -162,7 +168,7 @@ impl Host {
         achievements::load(&g);
         achievements::load_file(&g);
         g.tell.on.set(true);
-        Ok(Host { g, chat: Default::default(), ticks: 0, adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], sent_first: false, sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
+        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], sent_first: false, worn_sets: [-1; 3], sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
     }
 
     /// The character joins the server at `address`; the client hears how it goes until the world is there. Err: the client has been told why, or is gone.
@@ -304,6 +310,7 @@ impl Host {
         let (buttons, asks, lights) = (link::i32_at(b, 4) as u32, link::i32_at(b, 8) as u32, b[12]);
         self.pressed = buttons != 0;
         let held: Vec<&str> = BUTTONS.iter().chain([&MAP_STYLE]).filter(|(i, _)| buttons >> i & 1 != 0).map(|b| b.1).collect();
+        let held: Vec<&str> = held.into_iter().chain(ASKS.iter().filter(|(i, _)| asks >> i & 1 != 0).map(|b| b.1)).collect();
         input::press(g, &p, &held);
         if let Some(a) = aim {
             g.main.mouse_x.set(a.mouse.0);
@@ -493,6 +500,26 @@ impl Host {
             3 => commands::toggle_hostile(g, &p),
             4 => commands::change_team(g, &p, f[2] as i32),
             5 => commands::ping(g, Vector2 { x: link::f32_at(f, 4), y: link::f32_at(f, 8) }),
+            6 => {
+                let bits = u16::from_le_bytes([f[2], f[3]]);
+                let on = |i: u32| bits >> i & 1 != 0;
+                let m = &g.main;
+                self.paused = on(0);
+                m.auto_pause.set(on(1));
+                g.player_settings.hover_control.set(if on(2) { 0 } else { 1 });
+                m.settings_enabled_auto_reuse_all_items.set(on(3));
+                m.reversed_up_down_armor_set_bonuses.set(on(4));
+                m.c_smart_cursor_mode_is_toggle_and_not_hold.set(on(5));
+                g.item_slot_options.highlight_new_items.set(on(6));
+                g.item_slot_options.disable_quick_trash.set(on(7));
+                g.item_slot_options.disable_left_shift_trash_can.set(on(8));
+                m.placement_preview.set(on(9));
+                m.show_item_text.set(on(10));
+                m.map_enabled.set(on(11));
+                g.child_safety.disabled.set(on(12));
+                g.door_opening_helper.preference_settings.set(i32::from(f[4].min(2)));
+                m.invasion_progress_mode.set(i32::from(f[5].min(2)));
+            }
             _ => {}
         }
         Ok(())
@@ -506,7 +533,9 @@ impl Host {
         self.g.tell.clear();
         let mut joined = self.joined.take();
         let plays = joined.as_mut().is_none_or(|j| j.before(&mut self.g));
-        if plays {
+        if plays && self.paused && joined.is_none() {
+            self.guarded("the pause", |h| h.stand_still());
+        } else if plays {
             self.play(ticks);
         }
         if let Some(j) = &mut joined {
@@ -516,6 +545,25 @@ impl Host {
             }
         }
         self.joined = joined;
+    }
+
+    /// `Main.DoUpdate_WhilePaused`: the inventory's keys, what he drops from it, and what is in reach.
+    fn stand_still(&self) {
+        let (g, p) = (&self.g, self.me());
+        let held = |k: &str| g.player_input.triggers.get().current.get().key_status.get().get(&Str::new(k));
+        g.main.game_paused.set(true);
+        p.control_inv.set(held("Inventory"));
+        if p.control_inv.get() && p.release_inventory.get() {
+            player::toggle_inv(g, &p);
+        }
+        p.release_inventory.set(!p.control_inv.get());
+        if g.main.player_inventory.get() {
+            player::drop_item_check(g, &p);
+        }
+        player::look_for_tile_interactions(g, &p);
+        player::chest_change_events(g, &p);
+        player::update_nearby_crafting_tiles(g, &p);
+        g.main.game_paused.set(false);
     }
 
     fn play(&mut self, ticks: i64) {
@@ -631,10 +679,19 @@ impl Host {
         frame(&bytes(&|b| host_write::dresser(g, b)));
         frame(&bytes(&|b| host_write::visual(g, b)));
         frame(&bytes(&|b| host_write::progress(g, b, first, if new_bestiary { rows(&bestiary) } else { Arr::default() })));
-        frame(&bytes(&|b| host_write::creative(g, b, if new_research { rows(&research) } else { Arr::default() })));
+        let mut creative = bytes(&|b| host_write::creative(g, b, if new_research { rows(&research) } else { Arr::default() }));
+        if new_research {
+            creative.extend(creative_order(g, &research));
+        }
+        frame(&creative);
         self.times.lap("hair to creative");
         frame(&bytes(&|b| host_write::extras(g, b)));
-        frame(&bytes(&|b| host_write::hover(g, b, first)));
+        // The set texts name what is worn: again when that changed, and once a second for a client that missed them.
+        let armor = self.me().armor.get();
+        let worn = [0, 1, 2].map(|i| armor.at(i as usize).get().type_.get());
+        let sets = first || worn != self.worn_sets || self.ticks % 60 == 0;
+        self.worn_sets = worn;
+        frame(&bytes(&|b| host_write::hover(g, b, sets)));
         frame(&bytes(&|b| host_write::interact(g, b)));
         frame(&bytes(&|b| host_write::town(g, b, self.accepted)));
         frame(&self.list_frame);
@@ -711,6 +768,20 @@ impl Host {
 
 /// Kind 0x97, only when there is something: what the players say over their heads, the pings that have come, and what the server lets cross the sky
 /// (for which player, what, and the number everything else about it follows from).
+/// The place of each research row's item in the Journey grid (`ContentSamples.ItemCreativeSortingId`), a u16 per row.
+fn creative_order(g: &Game, research: &[u8]) -> Vec<u8> {
+    let ids = g.content_samples.item_creative_sorting_id.get();
+    let key = |row: &[u8]| {
+        let mut s = Default::default();
+        let known = ids.try_get_value(&(u16::from_le_bytes([row[0], row[1]]) as i32), &mut s);
+        if known { (s.group as i32, s.order_in_group) } else { (i32::MAX, 0) }
+    };
+    let keys: Vec<(i32, i32)> = research.chunks_exact(12).map(key).collect();
+    let places: std::collections::BTreeSet<(i32, i32)> = keys.iter().copied().collect();
+    let places: std::collections::HashMap<(i32, i32), u16> = places.into_iter().enumerate().map(|(n, k)| (k, n as u16)).collect();
+    keys.iter().flat_map(|k| places[k].to_le_bytes()).collect()
+}
+
 fn others(g: &Game, pings: &[[f32; 2]], sky: &[(u8, u8, i32)]) -> Option<Vec<u8>> {
     if g.main.net_mode.get() != 1 {
         return None;

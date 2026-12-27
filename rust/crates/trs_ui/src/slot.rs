@@ -451,7 +451,7 @@ pub fn draw_pip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f:
 /// The body of `draw_inventory_slot_highlighted` and `draw_pip_slot` (`gold` only reaches context 22's background).
 #[allow(clippy::too_many_arguments)]
 fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>, gold: bool) -> Result<Option<LinkPointOut>, SlotDrawError> {
-    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 14 | 15 | 22 | 32 | 35 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0-7, 14, 15, 22, 32, 35, 41, 42 or 43)", d.context);
+    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 14 | 15 | 22 | 29 | 32 | 34 | 35 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0-7, 14, 15, 22, 29, 32, 34, 35, 41, 42 or 43)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
@@ -514,6 +514,12 @@ fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &
             let stack = { it.stack };
             stack_text_faded(batch, fonts, &stack.to_string(), pos, color, [0.0, ls], [num23, num23], num23, alpha, input)?;
         }
+        // 2722-2727: the cross over an item still being researched.
+        if d.context == 34 {
+            let cd = assets.get("Images/CoolDown");
+            let at = [center[0] - cd.size[0] as f32 * s / 2.0, center[1] - cd.size[1] as f32 * s / 2.0];
+            batch.draw(cd.id, cd.size, None, Dst::Pos(at), mul(color, 0.5), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+        }
     } else if d.context == 6 {
         // 2753-2757: the trash icon of an empty slot, centred, colour (100, 100, 100, 100).
         let trash = assets.get("Images/Trash");
@@ -565,16 +571,18 @@ fn glow_background(d: &SlotDraw) -> Option<(&'static str, [u8; 4])> {
     Some(("Images/Inventory_Back13", crate::chat::color_lerp(value_base, value_hue, num / 2.0)))
 }
 
-/// The client option `ItemSlot.Options.HighlightNewItems` (ItemSlot.cs 32): vanilla's default is true, and the frame does not carry
-/// the option, so it is taken as the default (plan 72, 10a visual follow-up: the stand-in kit is new and shiny, and the missing value
-/// made every inventory and hotbar draw fail with `NewAndShiny`, leaving the UI batch open).
-pub const HIGHLIGHT_NEW_ITEMS: bool = true;
+/// The client option `ItemSlot.Options.HighlightNewItems`.
+static HIGHLIGHT_NEW_ITEMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn highlight_new_items(on: bool) {
+    HIGHLIGHT_NEW_ITEMS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
 
 /// The condition of ItemSlot.cs 2138 without the override: `Options.HighlightNewItems && newAndShiny && !hideNewAndShinyHighlightAt[context]
 /// && !ItemID.Sets.NeverAppearsAsNewInInventory[type]` (hidden at contexts 13, 21, 37, 14, 22, 35, ItemSlot.cs 417-422; the set is
 /// 71-74, the coins, ItemID.cs 1102). The caller has checked the item is new and shiny.
 pub fn new_and_shiny_highlight(context: i32, item_type: i32) -> bool {
-    HIGHLIGHT_NEW_ITEMS && !matches!(context, 13 | 21 | 37 | 14 | 22 | 35) && !(71..=74).contains(&item_type)
+    HIGHLIGHT_NEW_ITEMS.load(std::sync::atomic::Ordering::Relaxed) && !matches!(context, 13 | 21 | 37 | 14 | 22 | 35) && !(71..=74).contains(&item_type)
 }
 
 /// The background of an inventory slot (ItemSlot.cs 2127-2226 for contexts 0, 2 and 6; see `draw_inventory_slot`).
@@ -628,6 +636,13 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw, gold: bool) -> Result<(&'st
     }
     // 2245-2255 and 2279-2284 (the switch): the recipe slots 41 (the grid), 42 (the result) and 43 (the materials) are background 18
     // with the cyan theme of `Color(16, 36, 56, 180) * 0.9`; the light colour multiplies it (2324-2326, plan 70, 8d6a).
+    // 2233-2240: the Journey grid, researched (29) and not yet (34).
+    if d.context == 29 {
+        return Ok(("Images/Inventory_Back18", [53, 69, 127, 255]));
+    }
+    if d.context == 34 {
+        return Ok(("Images/Inventory_Back18", mul([25, 44, 65, 180], 0.9)));
+    }
     if matches!(d.context, 41 | 42 | 43) {
         let c = shift_blue_to_cyan(mul([16, 36, 56, 180], 0.9));
         return Ok(("Images/Inventory_Back18", multiply_rgba(c, d.light)));

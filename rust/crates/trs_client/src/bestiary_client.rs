@@ -258,7 +258,7 @@ impl BestiaryClient {
 
     fn frame_input(&mut self, mouse: [f32; 2], left: bool, right: bool) -> FrameInput {
         let (total_ms, elapsed_ms) = self.frame_times();
-        FrameInput { mouse, left, right, scroll: 0, total_ms, elapsed_ms, game_menu: false, ignore_mouse_interface: false }
+        FrameInput { mouse, left, right, scroll: crate::wheel::delta(), total_ms, elapsed_ms, game_menu: false, ignore_mouse_interface: false }
     }
 
     /// The bestiary button's click (`DrawBestiaryIcon`, `Main.cs` 43349-43365): the sound 12, `SetTalkNPC(-1)`, then the open

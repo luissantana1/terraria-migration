@@ -92,6 +92,24 @@ pub struct HudScreen {
     pub cursor_scale: f32,
 }
 
+/// `Main.UIScale`: what the player wants, as far as 800 by 600 points still fit (`UIScaleMax`).
+pub fn ui_scale(wanted: f32, window: (u32, u32)) -> f32 {
+    wanted.min((window.0 as f32 / 800.0).min(window.1 as f32 / 600.0).max(1.0)).max(0.5)
+}
+
+/// `Main.TryPickingDefaultUIScale`.
+pub fn default_ui_scale(height: u32) -> f32 {
+    ((height as f32 / 1080.0 * 1.1 * 100.0).round() / 100.0).clamp(1.0, 2.0)
+}
+
+impl HudScreen {
+    /// The same frame in the interface's points (`PlayerInput.SetZoom_UI`).
+    pub fn in_ui(self) -> HudScreen {
+        let to = |v: i32| (v as f32 / self.ui_scale) as i32;
+        HudScreen { width: to(self.width), height: to(self.height), mouse: self.mouse.map(to), ..self }
+    }
+}
+
 /// `BarsUi` from the frame's values and the world row. The screen and mouse come from `screen`; the event flags and the vampire
 /// seed and the mouse-text pulse are the world's; the inventory, options, fancy UI and gamepad states are the client's (none of
 /// them exists in the client yet: they read as off, and `InGameUI.IsVisible` as false: no in-game UI state is open; it moves the breath bubbles to the screen bottom).

@@ -22,6 +22,8 @@ pub struct HotbarFacts {
     pub hb_locked: bool,
     /// `Main.playerInventory` (the wheel scrolls the inventory, not the hotbar, then).
     pub inventory_open: bool,
+    /// The options window or a page takes the wheel.
+    pub page_open: bool,
 }
 
 /// The hotbar slot a key or a wheel step selects, or `None` (Player.cs 25287-25298 and 32094-32097; the wheel only with the inventory
@@ -32,8 +34,9 @@ pub fn hotbar_choice(h: HotbarInput, f: HotbarFacts, prev_key: &mut Option<i32>)
     if let Some(k) = edge {
         return Some(k);
     }
-    if !f.inventory_open && h.wheel_steps != 0 {
-        return Some(trs_input::hotbar_controls::clamp_hotbar_offset(f.selected.min(9) + h.wheel_steps));
+    let steps = h.step + if f.page_open { 0 } else { h.wheel_steps };
+    if !f.inventory_open && steps != 0 {
+        return Some(trs_input::hotbar_controls::clamp_hotbar_offset(f.selected.min(9) + steps));
     }
     None
 }
@@ -91,7 +94,7 @@ mod tests {
     use super::*;
 
     fn facts() -> HotbarFacts {
-        HotbarFacts { selected: 2, hb_locked: false, inventory_open: false }
+        HotbarFacts { selected: 2, hb_locked: false, inventory_open: false, page_open: false }
     }
 
     #[test]
@@ -108,15 +111,18 @@ mod tests {
     #[test]
     fn a_held_key_selects_once_and_the_wheel_steps_with_the_inventory_closed() {
         let mut prev = None;
-        let key = HotbarInput { key: Some(4), wheel_steps: 0 };
+        let key = HotbarInput { key: Some(4), step: 0, wheel_steps: 0 };
         assert_eq!(hotbar_choice(key, facts(), &mut prev), Some(4));
         assert_eq!(hotbar_choice(key, facts(), &mut prev), None);
         assert_eq!(hotbar_choice(HotbarInput::default(), facts(), &mut prev), None);
         // The wheel: one notch up is -1 in vanilla's sign (`/ -120`), the slot wraps through ClampHotbarOffset.
-        assert_eq!(hotbar_choice(HotbarInput { key: None, wheel_steps: -1 }, facts(), &mut prev), Some(1));
-        assert_eq!(hotbar_choice(HotbarInput { key: None, wheel_steps: -3 }, facts(), &mut prev), Some(9));
+        assert_eq!(hotbar_choice(HotbarInput { key: None, step: 0, wheel_steps: -1 }, facts(), &mut prev), Some(1));
+        assert_eq!(hotbar_choice(HotbarInput { key: None, step: 0, wheel_steps: -3 }, facts(), &mut prev), Some(9));
+        let page = HotbarFacts { page_open: true, ..facts() };
+        assert_eq!(hotbar_choice(HotbarInput { wheel_steps: 1, ..Default::default() }, page, &mut prev), None);
+        assert_eq!(hotbar_choice(HotbarInput { step: 1, ..Default::default() }, facts(), &mut prev), Some(3));
         let open = HotbarFacts { inventory_open: true, ..facts() };
-        assert_eq!(hotbar_choice(HotbarInput { key: None, wheel_steps: 1 }, open, &mut prev), None);
+        assert_eq!(hotbar_choice(HotbarInput { key: None, step: 0, wheel_steps: 1 }, open, &mut prev), None);
     }
 
     #[test]

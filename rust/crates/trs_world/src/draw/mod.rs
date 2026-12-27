@@ -31,7 +31,7 @@ pub mod specials;
 pub mod trees;
 mod walls;
 
-pub use cracks::{draw_cracks, CrackIn};
+pub use cracks::{draw_cracks, draw_fresh, CrackIn, Wobble};
 pub use wires::{draw_wires, WireIn};
 pub use liquid::{draw_liquid, draw_liquid_behind_tile, draw_behind_rows, draw_liquid_itself, draw_liquid_prepared, prepare_liquid, LiquidPrep};
 pub use paint::PaintPass;

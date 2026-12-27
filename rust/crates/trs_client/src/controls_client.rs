@@ -1,10 +1,10 @@
 //! Plan 72, 10a.9 item 4 (2026-12-19 batch): the ingame options' Controls screen on the native client (`UIManageControls` in
-//! `trs_ui::controls_screen`) over a `PlayerInputProfile` (`trs_input`) that the client holds. Memory only: the config writer is
-//! 10a.12, so nothing is saved and the profile starts from the vanilla default preset each run.
+//! `trs_ui::controls_screen`) over a `PlayerInputProfile` (`trs_input`) that the client holds; the input
+//! ticks read a copy of it (`take_edited`), and it is saved in vanilla's profile file.
 //!
 //! What the screen's outs do here: `Back` closes the screen (vanilla `Main.menuMode = 1127` and `IngameFancyUI.Close`);
-//! `BeginRebind` starts a capture (`PlayerInput.ListenFor`): the next key of the window (Escape cancels) becomes the bind's
-//! single key, and the profile's key conflicts are fixed as vanilla's `FixKeysConflict` does; `ResetToDefaults` copies one
+//! `BeginRebind` starts a capture (`PlayerInput.ListenFor`): the input tick takes the next
+//! key or button, whatever it is (`take_captured`); `ResetToDefaults` copies one
 //! settings group from the original (the named source preset). The profile switch (`SetSelectedProfile`, the five profiles of
 //! vanilla's `Profiles` in order, Custom selected), the toggles (D-pad layouts, thumbstick inversion, dash control, pan modes,
 //! glyph style) and the sliders (deadzones, hotbar radial hold time, inventory move cooldown) are performed here. Glyph style and
@@ -12,9 +12,9 @@
 
 use std::collections::HashMap;
 
-use trs_input::rebinding::fix_keys_conflict;
 use trs_input::xna::keys_from_sdl_keycode;
 use trs_input::xna_gen::Keys;
+use trs_platform::{Event, MouseButton};
 use trs_input::enums::{InputMode as InInputMode, PresetProfiles};
 use trs_input::profile::{ButtonControlMode as InButtonMode, PlayerInputProfile};
 use trs_render::ui::{UiBatch, UiError};
@@ -23,6 +23,25 @@ use trs_ui::controls_screen_c::{ControlsOption, ControlsOut, DpadKind, ResetGrou
 use trs_ui::draw::{Assets, DrawInput};
 use trs_ui::textdraw::TextInput;
 use trs_ui::user_interface::FrameInput;
+
+/// The name a key or a mouse button has in the binds, whether it went down, and whether that is a repeat.
+pub fn press_name(e: &Event) -> Option<(&'static str, bool, bool)> {
+    match *e {
+        Event::Key { keycode, pressed, repeat, .. } => Some((keys_from_sdl_keycode(keycode), pressed, repeat)).filter(|k| k.0 != Keys::None).map(|(k, p, r)| (k.name(), p, r)),
+        Event::MouseButton { button, pressed, .. } => Some((
+            match button {
+                MouseButton::Left => "Mouse1",
+                MouseButton::Right => "Mouse2",
+                MouseButton::Middle => "Mouse3",
+                MouseButton::X1 => "Mouse4",
+                MouseButton::X2 => "Mouse5",
+            },
+            pressed,
+            false,
+        )),
+        _ => None,
+    }
+}
 
 /// A profile at vanilla's default preset for every mode (`PlayerInputProfile.Initialize`, the generated reset table).
 pub fn default_profile(name: &str) -> PlayerInputProfile {
@@ -129,6 +148,8 @@ pub struct ControlsClient {
     clock_ms: f64,
     /// Plan 72, 10a.12 close-out 2d: vanilla's profile file (`Main.InputProfiles`), when a profiles folder was attached.
     file: Option<trs_input::player_input_profiles::InputProfiles>,
+    /// The profile is not yet the input ticks'.
+    edited: bool,
 }
 
 impl Default for ControlsClient {
@@ -181,6 +202,7 @@ impl ControlsClient {
             listening: None,
             clock_ms: 0.0,
             file: None,
+            edited: true,
         }
     }
 
@@ -272,7 +294,7 @@ impl ControlsClient {
     }
 
     /// `UIManageControls` is opened (`IngameFancyUI.OpenKeybinds`). The texts are the caller's localisation.
-    pub fn open(&mut self, assets: &Assets, screen: [f32; 2], ui_scale: f32, texts: ControlsTexts) {
+    pub fn open(&mut self, assets: &Assets, screen: [f32; 2], ui_scale: f32, texts: ControlsTexts, game_menu: bool) {
         let input = ControlsInput {
             screen,
             ui_scale,
@@ -282,7 +304,11 @@ impl ControlsClient {
             assets: assets.clone(),
             factory: None,
         };
-        self.screen = Some(ControlsScreen::new(input));
+        let mut page = ControlsScreen::new(input);
+        // Without this the page has no state and gets no hover, wheel or click. The button that opened it counts as still down.
+        let at = FrameInput { mouse: [-1.0; 2], left: true, right: false, scroll: 0, total_ms: self.clock_ms, elapsed_ms: 0.0, game_menu, ignore_mouse_interface: false };
+        page.open(&at, game_menu);
+        self.screen = Some(page);
         self.listening = None;
     }
 
@@ -305,7 +331,7 @@ impl ControlsClient {
     pub fn update_at(&mut self, mouse: [f32; 2], left: bool, right: bool) -> ControlsEffect {
         let elapsed_ms = 1000.0 / 60.0;
         self.clock_ms += elapsed_ms;
-        let input = FrameInput { mouse, left, right, scroll: 0, total_ms: self.clock_ms, elapsed_ms, game_menu: false, ignore_mouse_interface: false };
+        let input = FrameInput { mouse, left, right, scroll: crate::wheel::delta(), total_ms: self.clock_ms, elapsed_ms, game_menu: false, ignore_mouse_interface: false };
         self.update(&input)
     }
 
@@ -316,27 +342,22 @@ impl ControlsClient {
         screen.draw(&din, batch)
     }
 
-    /// A key press during a capture (`PlayerInput.ListenFor`): the window's keycode becomes the bind's single key in the listened
-    /// mode, the conflicts are fixed (`FixKeysConflict`), and the capture ends. Escape cancels. Returns whether the key was taken.
-    pub fn capture_key(&mut self, keycode: u32) -> bool {
-        let Some((bind, mode)) = self.listening.clone() else { return false };
-        let key = keys_from_sdl_keycode(keycode);
-        if key == Keys::Escape {
-            self.listening = None;
-            return true;
-        }
-        if key == Keys::None {
-            return false;
-        }
-        let m = in_mode(mode);
-        self.profile.mode_mut(m).key_status.set(&bind, vec![key.name().to_string()]);
-        fix_keys_conflict(&mut self.profile, m, &[bind.as_str()]);
+    /// The key was taken (`InputHarness::captured`): the profile has it, and the page shows it.
+    pub fn take_captured(&mut self, profile: &PlayerInputProfile) {
+        self.profile = profile.clone();
         self.listening = None;
-        let values = self.values();
-        if let Some(screen) = self.screen.as_mut() {
-            screen.set_values(values);
-        }
-        true
+        self.edited = true;
+        self.refresh_values();
+    }
+
+    /// Whether the profile changed since the last call: the input ticks then get it.
+    pub fn take_edited(&mut self) -> bool {
+        std::mem::take(&mut self.edited)
+    }
+
+    /// Whether a key or a mouse button (its name, [`press_name`]) is one of the bind's in the game.
+    pub fn bound(&self, bind: &str, name: &str) -> bool {
+        self.profile.mode(InInputMode::Keyboard).key_status.get(bind).is_some_and(|l| l.iter().any(|k| k == name))
     }
 
     /// Stores the loaded profile back into `profiles` and loads the entry at `index` (`SetSelectedProfile`).
@@ -375,6 +396,7 @@ impl ControlsClient {
                     // The next profile of the keys after the current one, wrapping (the screen names the next one).
                     if let Some(i) = self.profiles.iter().position(|q| q.name == name) {
                         self.select(i);
+                        self.edited = true;
                         self.listening = None;
                     }
                     self.refresh_values();
@@ -382,6 +404,7 @@ impl ControlsClient {
                 ControlsOut::ResetToDefaults { group, source_profile, input_mode } => {
                     let m = in_mode(input_mode);
                     let original = self.original_named(&source_profile);
+                    self.edited = true;
                     match group {
                         ResetGroup::Gameplay => self.profile.copy_gameplay_settings_from(&original, m),
                         ResetGroup::Hotbar => self.profile.copy_hotbar_settings_from(&original, m),
@@ -393,10 +416,12 @@ impl ControlsClient {
                 }
                 ControlsOut::ToggleOption(option) => {
                     self.toggle(option);
+                    self.edited = true;
                     self.refresh_values();
                 }
                 ControlsOut::Slider(change) => {
                     self.slide(change);
+                    self.edited = true;
                     self.refresh_values();
                 }
             }
@@ -544,7 +569,7 @@ mod tests {
         // test reads it through `values()` after a close, the way the next opening builds its screen.
         let mut c = ControlsClient::new();
         c.listening = Some(("Jump".to_string(), InputMode::Keyboard));
-        assert!(c.capture_key(113), "the q key (SDL 113) is taken by the capture");
+        capture(&mut c, "Q");
         assert!(c.listening.is_none(), "the capture ends with the key");
         c.close();
         assert_eq!(keys(&c, InputMode::Keyboard, "Jump"), vec!["Q".to_string()], "the next opening shows the kept bind");
@@ -558,33 +583,25 @@ mod tests {
         assert!(c.listening.is_none() && !c.is_open());
     }
 
-    /// A rebind takes the next key as the bind's single key, and ends the capture (`PlayerInput.ListenFor`).
-    #[test]
-    fn a_rebind_takes_the_next_key_and_ends_the_capture() {
-        let mut c = ControlsClient::new();
-        c.listening = Some(("Hotbar1".into(), InputMode::Keyboard));
-        assert_eq!(c.values().listening_trigger.as_deref(), Some("Hotbar1"));
-        assert!(c.capture_key(0x61), "the SDL keycode for 'a' is taken");
-        assert_eq!(keys(&c, InputMode::Keyboard, "Hotbar1"), vec!["A".to_string()]);
-        assert!(c.listening.is_none());
+    /// The input tick wrote `key` to the awaited bind.
+    fn capture(c: &mut ControlsClient, key: &str) {
+        let (bind, mode) = c.listening.clone().unwrap();
+        let mut p = c.profile.clone();
+        p.mode_mut(in_mode(mode)).key_status.set(&bind, vec![key.to_string()]);
+        c.take_captured(&p);
     }
 
-    /// Escape cancels a rebind and keeps the old key (vanilla's capture ends with the cancel key).
+    /// The taken key is the bind's, the capture ends, and the client asks the new profile what a key does.
     #[test]
-    fn escape_cancels_a_rebind() {
+    fn a_taken_key_ends_the_capture_and_is_the_binds() {
         let mut c = ControlsClient::new();
-        c.listening = Some(("Hotbar1".into(), InputMode::Keyboard));
-        assert!(c.capture_key(27));
-        assert!(c.listening.is_none());
-        assert_eq!(keys(&c, InputMode::Keyboard, "Hotbar1"), vec!["D1".to_string()]);
-    }
-
-    /// No capture is running: a key is not taken.
-    #[test]
-    fn a_key_is_not_taken_without_a_capture() {
-        let mut c = ControlsClient::new();
-        assert!(!c.capture_key(0x61));
-        assert_eq!(keys(&c, InputMode::Keyboard, "Hotbar1"), vec!["D1".to_string()]);
+        assert!(c.take_edited() && !c.take_edited(), "the first profile goes to the input ticks once");
+        c.listening = Some(("Inventory".into(), InputMode::Keyboard));
+        assert_eq!(c.values().listening_trigger.as_deref(), Some("Inventory"));
+        assert!(c.bound("Inventory", "Escape"));
+        capture(&mut c, "I");
+        assert!(c.listening.is_none() && c.take_edited());
+        assert!(c.bound("Inventory", "I") && !c.bound("Inventory", "Escape"));
     }
 
     #[test]
