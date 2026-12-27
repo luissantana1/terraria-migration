@@ -24,7 +24,7 @@ Looks-only additions to the link: the defense number (looks frame) and the order
 
 ## Left
 
-- Not sent to the game: a chest's new name, a sign's text, the clicks on the builder icons and on the info accessories' eyes, a wormhole potion by the map.
+- Not sent to the game: a wormhole potion by the map.
 - Stored only: placement preview, frame skip, the light modes White, Retro and Trippy.
 - Rebinding the left mouse button changes the game's use, not the interface's. No windows for mannequins and hat racks; no gamepad radial menus.
 
@@ -32,6 +32,10 @@ Looks-only additions to the link: the defense number (looks frame) and the order
 - **Camera on slopes and steps** (user): the view did not follow `gfxOffY`, so it jumped up to 16 pixels a step. `world_view::camera_point` is now
   `Main.PlayerFocusedScreenPosition` without the pan, also right on a mount. Checked per tick on the arena's ramp and stairs with `TRS_TICK_LOG`, which has
   the camera now: at most 5 pixels a tick. Not there: `cameraX` (the small sideways glide when a rope is grabbed).
+
+- **Signs, chest names, builder and info icons** (user's OK 2026-12-26): `game_text.rs` holds the text while it is written and draws the sign's Close and
+  Edit/Save; the game takes it in `commands.rs` (`write_sign`, `name_chest`, `set_builder`, `hide_info`). Played in the arena: two lines on a sign, saved
+  and read again, Escape keeps the old text; a chest named by Enter; a wire icon, the block swap and the clock line.
 
 ## Checked by scripted play (copies of the user's test saves, and the arena)
 

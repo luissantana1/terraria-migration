@@ -49,6 +49,7 @@ pub mod item_defaults;
 pub mod hover_client;
 pub mod text_entry;
 pub mod controls_client;
+pub mod game_text;
 pub mod look_settings;
 pub mod wheel;
 pub mod map_client;

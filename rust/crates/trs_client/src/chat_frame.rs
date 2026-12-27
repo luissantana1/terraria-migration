@@ -79,20 +79,7 @@ impl ChatFrame {
         let ctrl = self.ctrl;
         // `Main.GetInputText`: the committed text, Backspace (with the keyboard's repeat), Ctrl+V and Ctrl+Z. The control characters are dropped.
         let edit = |old: &[u16]| {
-            let mut t = old.to_vec();
-            for e in &edits {
-                match e {
-                    Event::Text { utf8 } => t.extend(utf8.chars().filter(|c| !c.is_control()).collect::<String>().encode_utf16()),
-                    Event::Key { scancode: 42, pressed: true, .. } => {
-                        if t.pop().is_some_and(|u| (0xDC00..0xE000).contains(&u)) && t.last().is_some_and(|u| (0xD800..0xDC00).contains(u)) {
-                            t.pop();
-                        }
-                    }
-                    Event::Key { scancode: 25, pressed: true, .. } if ctrl => t.extend(clipboard().chars().filter(|c| !c.is_control()).collect::<String>().encode_utf16()),
-                    Event::Key { scancode: 29, pressed: true, repeat: false, .. } if ctrl => t.clear(),
-                    _ => {}
-                }
-            }
+            let t = crate::game_text::type_into(old, &edits, ctrl, false, clipboard);
             Some(TextEdit { text: t, enter, escape: false, composing: false })
         };
         self.typing.drawing_player_chat = self.drawing_player_chat;

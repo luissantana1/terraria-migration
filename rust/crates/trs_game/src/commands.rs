@@ -544,3 +544,40 @@ pub fn scene(g: &Game, p: &Ref<player::Object>, kind: i32, a: i32, b: i32) {
         _ => panic!("no command {kind}"),
     }
 }
+
+/// `Main.SubmitSignText` with what was written.
+pub fn write_sign(g: &Game, p: &Ref<player::Object>, text: Str) {
+    if p.sign.get() >= 0 {
+        g.main.npc_chat_text.set(text);
+        main::submit_sign_text(g);
+    }
+}
+
+/// `ChestUI.RenameChestSubmit`. A client's name goes out when the chest is closed (`editedChestName`).
+pub fn name_chest(g: &Game, p: &Ref<player::Object>, text: Str) {
+    let n = p.chest.get();
+    let chest = if n < 0 { Default::default() } else { g.main.chest.get().at(n as usize).get() };
+    if !chest.is_null() && chest.name.get() != text {
+        chest.name.set(text);
+        if g.main.net_mode.get() == 1 {
+            p.edited_chest_name.set(true);
+        }
+    }
+}
+
+/// A click on a builder toggle: three states for the wires and the actuators, two for the others.
+pub fn set_builder(p: &Ref<player::Object>, slot: u8, value: u8) {
+    let states = if matches!(slot, 4..=7 | 9) { 3 } else { 2 };
+    if slot < 12 && value < states {
+        p.builder_acc_status.get().at(slot as usize).set(value as i32);
+    }
+}
+
+/// A click on an info accessory's icon.
+pub fn hide_info(p: &Ref<player::Object>, line: u8) {
+    if line < 13 {
+        let all = p.hide_info.get();
+        let one = all.at(line as usize);
+        one.set(!one.get());
+    }
+}

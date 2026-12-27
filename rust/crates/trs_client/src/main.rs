@@ -654,6 +654,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut pan_keys = [false; 4];
     let mut map_key_shut = false;
     let mut chat_text_on = false;
+    // The sign's text and the chest's name being written, and the info and builder icons under the pointer (`infoAccMouseOver`, `toggleAccMouseOver`).
+    let mut game_text = trs_client::game_text::GameText::default();
+    let mut icons_over = [-1i32; 2];
     // The client action frames (chat text, clothes window) of this frame, for the next tick request.
     let mut client_actions: Vec<Vec<u8>> = Vec::new();
     layers.mark_wired("Vanilla: Resource Bars");
@@ -769,7 +772,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         let capturing = menu.controls.listening.is_some();
         // A box of the game takes the keys (the bestiary's search, a chest's name, a sign).
-        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active;
+        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign();
         if let Some(h) = &mut input {
             for e in &events {
                 h.event(e);
@@ -841,6 +844,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 // The awaited key of the Controls page does nothing else.
                 _ if capturing && press.is_some() => {}
+                // Escape ends what is being written (`game_text`), and the game must not take the key still down.
+                _ if escape && pressed && (inv_state.chest.rename.active || game_text.on_sign()) => map_key_shut = true,
                 // The Inventory key (Escape, unless the player set another). Plan 72, 10a.9 decision 4: its press runs
                 // `Player.ToggleInv`'s order (`escape_rule`): the map, the options window, then the fancy UI; a press that no
                 // client window takes goes to the host (the Inventory bit, which the input layer sends at 10a.11). Not while the
@@ -1968,8 +1973,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         // Plan 72, 10b-13: the chat box (`DoUpdate_HandleChat`, `DoUpdate_Enter_ToggleChat`); the host runs the text (action frame kind 0x93).
         if let (true, Some(fonts)) = (linked && !(menu_on && menu.running()), ui_bridge.fonts()) {
+            // `Main.InputTextSign` and `InputTextChest`.
+            let (naming, on_sign) = (inv_state.chest.rename.active, game_text.on_sign());
+            if naming || on_sign {
+                let (sign, saved, chest) = snap_now.map_or((-1, vec![], -1), |s| (s.ui.sign_index, trs_client::chat_frame::npc_chat_u16(&s.ui.sign_text.bytes), s.ui.chest));
+                let asked = game_text.frame(&events, sign, &saved, chest, &mut inv_state.chest.rename, &|| platform.clipboard_text());
+                client_actions.extend(asked.actions);
+                if let Some(a) = audio.as_mut() {
+                    a.queue_fx(asked.sounds.into_iter().map(|n| trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(n))));
+                }
+            }
             let gates = trs_ui::chat_input::ChatGates {
-                edit_chest: inv_state.chest.rename.active,
+                edit_chest: naming,
+                edit_sign: on_sign,
                 ingame_options_window: options.window_open(),
                 in_fancy_ui: bestiary.is_open() || emote.is_open() || achievements.is_open(),
                 ..Default::default()
@@ -2926,7 +2942,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Info Accessories Bar" => {
                     if let (true, Some(t), Some(fonts), Some(snap), Some(v)) = (ui_bridge.ready(), info_texts.as_ref(), ui_bridge.fonts(), snap_now, world.as_ref()) {
                         match trs_client::hud::draw_info_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, t, snap, &hud_screen, [v.world.width as i32, v.world.height as i32], &npc_name_of, sim.as_ref().and_then(|s| s.banners()), &trs_client::hud::InfoPlace { inventory: host_inventory_open, map_style: map_client.as_ref().map_or(0, |m| m.map_style), mh: main_mh, equip_page: inv_state.equip_page, extra_slots: inventory_extra_slots }) {
-                            Ok(_) => {}
+                            Ok(Some(o)) => {
+                                frame_mouse_interface |= o.mouse_interface;
+                                client_actions.extend(o.toggle_hide.map(trs_client::game_text::info_action));
+                                if let Some(a) = audio.as_mut().filter(|_| o.toggle_hide.is_some() || (o.state != icons_over[0] && o.state != -1)) {
+                                    a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(12))]);
+                                }
+                                icons_over[0] = o.state;
+                                if let Some(text) = o.hover_text {
+                                    (mouse_hover, hover_item) = (Some((text, 0)), None);
+                                }
+                            }
+                            Ok(None) => {}
                             Err(e) => trs_client::debug_eprintln!("[client] info accessories: {e:?}"),
                         }
                     }
@@ -2939,6 +2966,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         match trs_client::hud::draw_builder_layer(&mut ui_batch, ui_bridge.assets(), snap, &hud_screen, inventory.open(), rulers, &labels) {
                             Ok(Some(o)) => {
                                 frame_mouse_interface |= o.mouse_interface;
+                                client_actions.extend(o.set_status.iter().map(|&(slot, value)| trs_client::game_text::builder_action(slot, value)));
+                                if let Some(a) = audio.as_mut() {
+                                    let over = (o.state != icons_over[1] && o.state != -1).then_some(12);
+                                    // The block replacer and the torch swapper click with sound 22.
+                                    let clicks = o.set_status.iter().map(|s| if s.0 >= 10 { 22 } else { 12 });
+                                    a.queue_fx(over.into_iter().chain(clicks).map(|n| trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(n))));
+                                }
+                                icons_over[1] = o.state;
                                 if let Some(text) = o.hover_text {
                                     (mouse_hover, hover_item) = (Some((text, 0)), None);
                                 }
@@ -3268,6 +3303,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                                 inv_route.queue.push(rec);
                                             }
                                         }
+                                    }
+                                    // The chest's name: the Rename (or Save) and Cancel buttons.
+                                    let asked = match out.chest.as_ref().and_then(|c| c.clicked_button) {
+                                        Some(5) => {
+                                            let name = trs_client::container_frame::chest_name(sec.scalars.as_ref());
+                                            let default = chest_lang.as_ref().map_or(String::new(), |l| trs_ui::inworld::default_chest_name(tile, l));
+                                            game_text.rename_click(&mut inv_state.chest.rename, snap.ui.chest, &name, &default)
+                                        }
+                                        Some(6) => trs_client::game_text::GameText::rename_cancel(&mut inv_state.chest.rename),
+                                        _ => Default::default(),
+                                    };
+                                    client_actions.extend(asked.actions);
+                                    if let Some(a) = audio.as_mut() {
+                                        a.queue_fx(asked.sounds.into_iter().map(|n| trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(n))));
                                     }
                                     if let Some([which, slot]) = out.eye {
                                         inv_route.queue.push(terraria_rs::player::PlayerLocalCommand { kind: 7, reserved: 0, ints: [which, slot, 0] });
@@ -3705,12 +3754,21 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 "Vanilla: NPC / Sign Dialog" => {
                     if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
-                        let text_u16 = trs_client::chat_frame::npc_chat_u16(&snap.ui.npc_chat_text.bytes);
                         let talk = snap.ui.talk_npc;
                         let sign = snap.ui.sign_index;
-                        if trs_client::chat_frame::npc_gate(text_u16.is_empty(), sign != -1) {
+                        // A sign's text is whole in its own field, and one's own while it is being written.
+                        let reads = sign != -1 && talk == -1;
+                        let said = if reads { &snap.ui.sign_text.bytes } else { &snap.ui.npc_chat_text.bytes };
+                        let text_u16 = match game_text.sign_text(sign) {
+                            Some(t) if reads => t.to_vec(),
+                            _ => trs_client::chat_frame::npc_chat_u16(said),
+                        };
+                        if trs_client::chat_frame::npc_gate(text_u16.is_empty(), sign != -1) && !inv_state.chest.rename.active {
                             let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
-                            let choices = trs_client::chat_frame::choices_from_host(sim.as_ref().and_then(|s| s.npc_choices()));
+                            let choices = match &craft_inter {
+                                Some(inter) if reads => game_text.sign_choices(inter),
+                                _ => trs_client::chat_frame::choices_from_host(sim.as_ref().and_then(|s| s.npc_choices())),
+                            };
                             let of = |o: trs_ui::menu::PortraitPreference| match o {
                                 trs_ui::menu::PortraitPreference::Detailed => trs_ui::npc_chat_portrait::PortraitOption::Detailed,
                                 trs_ui::menu::PortraitPreference::CloseUp => trs_ui::npc_chat_portrait::PortraitOption::CloseUp,
@@ -3764,8 +3822,24 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 Ok(out) => {
                                     // The NPC dialog's box takes the mouse (`player.mouseInterface`): the host's use-item gate while it is open.
                                     frame_mouse_interface |= out.mouse_interface;
+                                    if let (true, Some(rect)) = (reads && game_text.on_sign(), out.rect) {
+                                        let (lines, amount) = trs_ui::npc_chat_panel::wrap_text(&fonts, &text_u16);
+                                        let m = ((i32::from(text.pulse) * 2 + 255) / 3) as u8;
+                                        let caret = trs_ui::npc_chat_sign::SignCaretIn { edit_sign: true, text_origin: [rect[0] as f32 + 20.0, rect[1] as f32 + 20.0], lines: &lines, amount, composition: None, ime_color: [255; 4], text_color: [m; 4] };
+                                        if let Err(e) = trs_ui::npc_chat_sign::draw_sign_caret(&mut ui_batch, &fonts, &mut game_text.caret, &caret) {
+                                            trs_client::debug_eprintln!("[client] sign caret: {e:?}");
+                                        }
+                                    }
                                     if let Some((_, kind)) = out.buttons.as_ref().and_then(|b| b.interact) {
-                                        trs_client::click_router::route_npc_interact(kind, &mut inv_route.queue);
+                                        if reads {
+                                            let asked = game_text.sign_click(kind, sign, &text_u16);
+                                            client_actions.extend(asked.actions);
+                                            if let Some(a) = audio.as_mut() {
+                                                a.queue_fx(asked.sounds.into_iter().map(|n| trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(n))));
+                                            }
+                                        } else {
+                                            trs_client::click_router::route_npc_interact(kind, &mut inv_route.queue);
+                                        }
                                     }
                                 }
                                 Err(e) => trs_client::debug_eprintln!("[client] NPC chat: {e:?}"),
@@ -4247,7 +4321,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 eprintln!("[client] fullscreen: {e:?}");
             }
         }
-        if (bestiary.text_input_wanted() || creative.text_input_wanted()) != bestiary_text_on {
+        if (bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign()) != bestiary_text_on {
             bestiary_text_on = !bestiary_text_on;
             if bestiary_text_on {
                 platform.start_text_input();

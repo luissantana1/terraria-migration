@@ -87,6 +87,8 @@ pub struct Host {
     ticks: i64,
     /// The client has the options or another page open (`Main.CanPauseGame`).
     paused: bool,
+    /// What came so far of a text in parts.
+    writing: Vec<u8>,
     /// The player is a character of a file (not the stand-in of a client that has not chosen one).
     adopted: bool,
     /// Houses given by a click, for the client's cursor.
@@ -168,7 +170,7 @@ impl Host {
         achievements::load(&g);
         achievements::load_file(&g);
         g.tell.on.set(true);
-        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], sent_first: false, worn_sets: [-1; 3], sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
+        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, writing: vec![], adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], sent_first: false, worn_sets: [-1; 3], sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
     }
 
     /// The character joins the server at `address`; the client hears how it goes until the world is there. Err: the client has been told why, or is gone.
@@ -520,6 +522,19 @@ impl Host {
                 g.door_opening_helper.preference_settings.set(i32::from(f[4].min(2)));
                 m.invasion_progress_mode.set(i32::from(f[5].min(2)));
             }
+            // A sign's text or a chest's name.
+            7 => {
+                let n = u16::from_le_bytes([f[4], f[5]]) as usize;
+                self.writing.extend_from_slice(f.get(6..6 + n).ok_or("a text that does not end")?);
+                if f[3] == 0 {
+                    let text = std::mem::take(&mut self.writing);
+                    let text = Str::new(&String::from_utf8_lossy(&text));
+                    if f[2] == 1 { commands::write_sign(g, &p, text) } else { commands::name_chest(g, &p, text) }
+                }
+            }
+            8 if p.sign.get() >= 0 => main::close_npc_chat_or_sign(g, false),
+            9 => commands::set_builder(&p, f[2], f[3]),
+            10 => commands::hide_info(&p, f[2]),
             _ => {}
         }
         Ok(())
