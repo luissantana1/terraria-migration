@@ -77,16 +77,20 @@ Lines are rough. Each ends with a test mod that does what is written there, and 
 | **14d** | Whole systems replaced: spawning, music, an interface layer, a draw layer, a generator pass; the engine's own interface for baked mods | 600-900 | a mod replaces each of the five |
 | **14e-1** | The Mods menu, and saves of their own for games with mods (asked by the user, before 14c-3c) | 1509 | done: see "14e-1 result" |
 | **14e** | Settings, keys, chat commands, own windows, skies and shaders | 1,000-1,500 | a mod with a settings page, a key and a sky shader |
-| **14f** | Multiplayer: compare lists, agree on numbers by name, a mod's own messages and data | 500-800 | two games with the mods play together; a player with another list is told what is missing |
+| **14f** | Multiplayer: compare lists, agree on numbers by name, a mod's own messages and data; the Mods menu with Single Player, Multiplayer and Mod Settings (below) | 700-1,100 | two games with the mods play together, joined and hosted from the Mods menu; a player with another list is told what is missing; the settings of a mod are changed from the menu |
 | **14g** | WASM finished: limits, cache, a template to start a mod; the check of a set of mods without a window (quick part) | 700-1,000 | baked and WASM give the same ticks; a broken set is reported before the game opens |
 | **14i** | Gate: a heavy load, the comparisons, both packages, the guide for mod writers | 300-500 | see below |
 | 14h | Optional (user, 2026-12-24): players join without the server's mods. Only when asked | 2,000-3,000 | as in `PLATFORM_ARCHITECTURE.md` §10 |
 
-Without 14h: **8,400 to 12,300 lines**. WASM is not left to the end: from 14c on every hook is made for both kinds. The deep part of the check of mod
+Without 14h: **8,600 to 12,600 lines**. WASM is not left to the end: from 14c on every hook is made for both kinds. The deep part of the check of mod
 sets (each mod alone against all together) and the translator come after this step.
 
 **Time (Claude's, a guess):** one to two working days, 14-0 about an hour. Basis: step 13 was of the same kind and took from 9:21 to 17:04 on
 2026-12-25, pauses included; every change of a rule needs a new build of `trs_game` (about 4 minutes).
+
+**The Mods menu in 14f (user, 2026-12-27; for consistency with the main menu):** its rows become *Single Player* (today's *Play*), *Multiplayer* (join, host and play, the server list, all with the modded characters and
+worlds), *Manage Mods*, *Mod Settings*, *Back*. *Mod Settings* has only the settings of the mods, one page for each mod that is on and has any; the game's own settings stay in the main menu. The pages themselves and how a mod
+declares its settings come with 14e. The main menu's Single Player and Multiplayer stay vanilla.
 
 **Order:** 14-0, 14a and 14b come first, in this order. After 14c-1 the others can change places; 14f and 14g need 14c, 14i is last.
 
@@ -347,7 +351,7 @@ them; the game part killed on purpose in a world and behind the menu, the page w
 **A mod for trying things:** `rust/mods/frost`, the Frost Test Kit (asked by the user). Everything is made by hand from one block of dirt, and each tooltip says what must happen: weapons, a drink, an accessory, a block, a mount, a
 townsperson with a shop, a slime and a boss. Seen in the window; not seen: Frosty's other line after the boss, and digging with the changed pickaxe.
 
-**Left open:** multiplayer with mods has no menu entry (14f). Not seen: Open Folder.
+**Left open:** multiplayer with mods and the settings of mods have no menu entry (14f). Not seen: Open Folder.
 
 ## Heavy mods
 
