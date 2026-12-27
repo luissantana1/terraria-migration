@@ -1,0 +1,40 @@
+# Frosty sells everything, for a copper coin each.
+[[sell]]
+npc = "frost:frosty"
+item = "frost:blade"
+price = 1
+
+[[sell]]
+npc = "frost:frosty"
+item = "frost:wand"
+price = 1
+
+[[sell]]
+npc = "frost:frosty"
+item = "frost:charm"
+price = 1
+
+[[sell]]
+npc = "frost:frosty"
+item = "frost:saddle"
+price = 1
+
+[[sell]]
+npc = "frost:frosty"
+item = "frost:whistle"
+price = 1
+
+[[sell]]
+npc = "frost:frosty"
+item = "frost:bell"
+price = 1
+
+[[sell]]
+npc = "frost:frosty"
+item = "frost:cocoa"
+price = 1
+
+[[sell]]
+npc = "frost:frosty"
+item = "frost:lamp"
+price = 1

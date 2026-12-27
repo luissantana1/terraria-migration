@@ -1,0 +1,40 @@
+# A slime of the day; every fourth creature of a forest is one.
+[[npc]]
+name = "snowling"
+like = "BlueSlime"
+title = "Snowling"
+frames = 2
+frame_time = 12
+width = 28
+height = 22
+life_max = 40
+damage = 8
+defense = 2
+value = 100
+spawn = { chance = [1, 4], where = ["forest", "day"] }
+
+[[npc]]
+name = "core"
+like = "EyeofCthulhu"
+title = "Frost Core"
+boss = true
+frames = 2
+frame_time = 14
+glow = true
+width = 64
+height = 64
+life_max = 900
+damage = 15
+defense = 4
+value = 10000
+
+[[npc]]
+name = "frosty"
+like = "Merchant"
+title = "Frosty"
+arrives = "always"
+names = ["Frosty", "Flake", "Icicle"]
+chat = [
+    "TEST: open my shop. Eight things, a copper coin each.",
+    "TEST: after the Frost Core is beaten I say something else.",
+]

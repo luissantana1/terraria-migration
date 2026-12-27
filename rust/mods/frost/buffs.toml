@@ -1,0 +1,17 @@
+[[buff]]
+name = "cosy"
+like = "Regeneration"
+title = "Cosy"
+tooltip = "TEST: life comes back quickly and you glow"
+
+[[buff]]
+name = "numb"
+like = "Frostburn"
+title = "Numb"
+tooltip = "Slowed down by the cold"
+
+[[buff]]
+name = "sledding"
+like = "SlimeMount"
+title = "Frost Slime"
+tooltip = "TEST: fast, is it not?"

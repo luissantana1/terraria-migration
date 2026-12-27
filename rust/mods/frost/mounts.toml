@@ -1,0 +1,10 @@
+# It looks like vanilla's slime; only the numbers are others.
+[[mount]]
+name = "sled"
+like = "SlimySaddle"
+buff = "frost:sledding"
+run_speed = 11
+dash_speed = 11
+acceleration = 0.4
+jump_height = 24
+jump_speed = 10

@@ -1,0 +1,7 @@
+# A mod for trying things quickly (plan 82): each of its things is made by hand from one block of dirt, and each tooltip says what must happen.
+# Copy this folder into `Mods` in the folder of the saves and play it by Mods, Play in the main menu. Its code is built by tools/build-mod.sh.
+name = "frost"
+version = "1.0"
+title = "Frost Test Kit"
+author = "The port"
+description = "For testing: everything is made by hand from one block of dirt, and each tooltip says what should happen."

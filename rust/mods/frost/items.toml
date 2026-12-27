@@ -1,0 +1,86 @@
+# What the things do beyond these numbers is in code/src/lib.rs.
+[[item]]
+name = "blade"
+like = "CopperBroadsword"
+title = "Frost Blade"
+tooltip = "TEST: each swing throws an ice shard\nThe shard breaks into three on an enemy, and slows it down"
+damage = 45
+use_time = 20
+use_animation = 20
+knock_back = 5
+auto_reuse = true
+shoot = "frost:shard"
+shoot_speed = 11
+rare = 4
+
+[[item]]
+name = "wand"
+like = "AmethystStaff"
+title = "Hail Wand"
+tooltip = "TEST: ice falls from the sky onto your pointer"
+damage = 30
+mana = 3
+use_time = 12
+use_animation = 12
+shoot = "frost:shard"
+shoot_speed = 12
+rare = 4
+
+[[item]]
+name = "cocoa"
+like = "Mushroom"
+title = "Hot Cocoa"
+tooltip = "TEST: heals 120, then you glow and heal quickly for 20 seconds"
+heal_life = 120
+max_stack = 99
+rare = 2
+
+[[item]]
+name = "charm"
+like = "Aglet"
+title = "Snowflake Charm"
+tooltip = "TEST: wear it: you run faster, jump much higher and take no fall damage"
+rare = 4
+
+[[item]]
+name = "lamp"
+like = "StoneBlock"
+title = "Frost Lamp"
+tooltip = "TEST: place it: it shines blue. Right click it: it chimes and throws snow"
+places = "frost:lamp"
+rare = 1
+
+[[item]]
+name = "saddle"
+like = "SlimySaddle"
+title = "Frost Saddle"
+tooltip = "TEST: a slime to ride, much faster and with higher jumps"
+mount = "frost:sled"
+rare = 4
+
+[[item]]
+name = "whistle"
+like = "SuspiciousLookingEye"
+title = "Tester's Whistle"
+tooltip = "TEST: calls Frosty, who sells everything of this mod\nHe comes once; it is not used up"
+consumable = false
+value = 0
+rare = 3
+
+[[item]]
+name = "bell"
+like = "SuspiciousLookingEye"
+title = "Snow Bell"
+tooltip = "TEST: calls the Frost Core, a small boss, at any time of day\nIt is not used up"
+consumable = false
+value = 0
+rare = 5
+
+# An item of vanilla, changed: in a game without mods it must be the usual one.
+[[change]]
+item = "CopperPickaxe"
+title = "Quick Copper Pickaxe"
+tooltip = "TEST: digs very fast. In a game without mods it is the usual one"
+pick = 100
+use_time = 5
+use_animation = 12

@@ -1,0 +1,8 @@
+[[projectile]]
+name = "shard"
+like = "WoodenArrowFriendly"
+title = "Ice Shard"
+glow = true
+width = 12
+height = 12
+time_left = 180

@@ -1,0 +1,34 @@
+# All by hand, from one block of dirt.
+[[recipe]]
+result = "frost:blade"
+ingredients = [["DirtBlock", 1]]
+
+[[recipe]]
+result = "frost:wand"
+ingredients = [["DirtBlock", 1]]
+
+[[recipe]]
+result = "frost:charm"
+ingredients = [["DirtBlock", 1]]
+
+[[recipe]]
+result = "frost:saddle"
+ingredients = [["DirtBlock", 1]]
+
+[[recipe]]
+result = "frost:whistle"
+ingredients = [["DirtBlock", 1]]
+
+[[recipe]]
+result = "frost:bell"
+ingredients = [["DirtBlock", 1]]
+
+[[recipe]]
+result = "frost:cocoa"
+stack = 5
+ingredients = [["DirtBlock", 1]]
+
+[[recipe]]
+result = "frost:lamp"
+stack = 20
+ingredients = [["DirtBlock", 1]]

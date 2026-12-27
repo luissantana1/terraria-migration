@@ -1,0 +1,11 @@
+[[drop]]
+npc = "frost:snowling"
+item = "frost:cocoa"
+chance = [1, 1]
+stack = [1, 2]
+
+[[drop]]
+npc = "frost:core"
+item = "frost:lamp"
+chance = [1, 1]
+stack = [30, 50]

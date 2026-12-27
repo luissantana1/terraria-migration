@@ -344,6 +344,9 @@ Values of code are known only in the game of the one who plays; the others onlin
 **Checked.** All 3,985 tests, the Windows check. Without mods nothing changed: `tools/play-ticks.sh` 12,786 ticks the same as vanilla's, `tools/pair-check.sh` all equal, `tools/join-check.sh` (joining and hosting by the menu) as before. In the window (`tools/capture/mods-menu.script`): every page; off, on, delete; a character and a world copied; the world with a replaced picture and name, and vanilla's world after it in the same window without
 them; the game part killed on purpose in a world and behind the menu, the page with the reason, and playing again; one mod off, the warning, and playing on.
 
+**A mod for trying things:** `rust/mods/frost`, the Frost Test Kit (asked by the user). Everything is made by hand from one block of dirt, and each tooltip says what must happen: weapons, a drink, an accessory, a block, a mount, a
+townsperson with a shop, a slime and a boss. Seen in the window; not seen: Frosty's other line after the boss, and digging with the changed pickaxe.
+
 **Left open:** multiplayer with mods has no menu entry (14f). Not seen: Open Folder.
 
 ## Heavy mods
