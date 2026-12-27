@@ -23,7 +23,7 @@ use crate::draw::Assets;
 use crate::link_points::LinkPointOut;
 use crate::list;
 use crate::slot::{draw_inventory_slot_linked, SlotDraw, SlotDrawError, SlotFrame};
-use crate::textdraw::{draw_colored_string_shadow, FontId, TextFonts, TextInput};
+use crate::textdraw::{draw_with_shadow, FontId, TextFonts, TextInput};
 
 /// The ItemSlot contexts of the window: 41 the grid cell (`ItemGrid.DrawSlot`), 42 the selected recipe's result, 43 its materials.
 pub const GRID_CONTEXT: i32 = 41;
@@ -339,7 +339,8 @@ pub fn crafting_panel(
     state.view = lay.view;
 
     let desc = input.inter.get(25).map(String::as_str).unwrap_or("");
-    draw_colored_string_shadow(batch, fonts, FontId::MouseText, &utf16(desc), lay.description.position(), WHITE, 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 1.0)?;
+    // `UIText.DrawSelf`: the shadow spread is 1.5.
+    let _ = draw_with_shadow(batch, fonts, FontId::MouseText, &utf16(desc), lay.description.position(), WHITE, 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 1.5, input_text)?;
 
     // The grid: each visible cell is `ItemSlot.Draw` in context 41 at `GRID_SCALE`, light White when available (else disabled), drawn
     // inside the list's clip (the list is OverflowHidden, as `UIElement.Draw`). Hover and the click select it (HandleCraftSlot: a
@@ -463,7 +464,7 @@ pub fn crafting_panel(
             // DrawOwnedItemCount: "999+" above 999; green when enough, else red.
             let text = if owned_n > 999 { "999+".to_string() } else { owned_n.to_string() };
             let colour = if enough { ENOUGH_COLOR } else { SHORT_COLOR };
-            draw_colored_string_shadow(batch, fonts, FontId::ItemStack, &utf16(&text), m.owned_position, colour, 0.0, [0.0, 0.0], [m.owned_scale, m.owned_scale], -1.0, 1.0)?;
+            let _ = draw_with_shadow(batch, fonts, FontId::ItemStack, &utf16(&text), m.owned_position, colour, 0.0, [0.0, 0.0], [m.owned_scale, m.owned_scale], -1.0, 1.0, input_text)?;
         }
 
         if !avail {

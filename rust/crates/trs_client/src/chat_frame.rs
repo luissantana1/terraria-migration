@@ -263,7 +263,7 @@ const FULL_BODY: &[(i32, [f32; 2])] = &[(18, [-3.0, 0.0]), (20, [-4.0, 0.0]), (1
 
 /// The figure at the place and size vanilla's stand-in NPC has: its feet end 4 below the stand-in's box.
 fn draw_figure(batch: &mut UiBatch, figure: &[trs_render::Sprite], d: &DummyDraw, height: f32, half_width: f32) -> Result<(), UiError> {
-    let feet = figure.iter().map(|s| s.dst[1] + s.dst[3]).fold(f32::MIN, f32::max);
+    let feet = figure.iter().map(|s| s.dst[1] + s.dst[3] * (1.0 - s.origin[1] / s.src[3].abs().max(1.0))).fold(f32::MIN, f32::max);
     let at = [d.position[0] + half_width, d.position[1] + height + 4.0];
     if let Some([x, y, w, h]) = d.scissor {
         batch.push_clip(x, y, w, h)?;

@@ -709,7 +709,7 @@ pub struct InvItem {
 /// Inputs (each a caller value, not stored by the client): `cursor` (`mouseX`, `mouseY`, the cursor position in the UI scale: a live
 /// driver input, as `mH` in 8d1b2), `cursor_scale` (`Main.cursorScale`, the client's own value, decision 22), `glow` (the value of
 /// `CraftingEffects.GetGlow(item)`) and `flashy` (`Main.FlashyEffectsInterface`). A glow above zero with the flashy effects on draws a
-/// second, shader-tinted icon (ItemSlot.cs 2508-2530): not ported, so it is `SlotDrawError::MouseGlow` and nothing is drawn.
+/// second icon over the first in one colour, larger as the glow fades (ItemSlot.cs 2508-2530, the `MouseItem` pass).
 /// Returns `Ok(false)` when the carried item is air (vanilla's `else` branch of layer 38 is not in this function).
 #[allow(clippy::too_many_arguments)]
 pub fn draw_carried_item(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, item: &InvItem, cursor: [f32; 2], cursor_scale: f32, glow: f32, flashy: bool, input: &TextInput) -> Result<bool, SlotDrawError> {
@@ -730,6 +730,18 @@ pub fn draw_carried_item(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts
         draw_item_coin(batch, assets, it.type_, 0, center, s, 32.0, WHITE, 0, f.g_fade, f.disco, 1.0)?;
     } else {
         draw_item_icon(batch, assets, &f2, &d, center, s, WHITE, 1.0)?;
+    }
+    if glow > 0.0 && flashy {
+        let g2 = glow * glow;
+        let (big, from) = (s * remap(g2, 1.0, 0.0, 1.0, 2.0), batch.sprites().len());
+        if is_a_coin(it.type_) {
+            draw_item_coin(batch, assets, it.type_, 0, center, big, 32.0, WHITE, 0, f.g_fade, f.disco, 1.0)?;
+        } else {
+            draw_item_icon(batch, assets, &f2, &d, center, big, WHITE, 1.0)?;
+        }
+        // `Main.OurFavoriteColor`, and the saturation.
+        let saturation = g2 * remap(glow, 1.0, 0.95, 0.5, 1.0);
+        batch.shade_from(from, trs_render::ShaderId::ITEM_GLOW, [1.0, 231.0 / 255.0, 69.0 / 255.0, saturation, 0.0, 0.0, 0.0, 0.0]);
     }
     if it.stack > 1 {
         let ls = fonts.font(FontId::ItemStack).line_spacing as f32;

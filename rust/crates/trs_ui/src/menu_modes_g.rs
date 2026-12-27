@@ -60,6 +60,16 @@ pub enum LockOnMode {
     ThreeDS,
 }
 
+impl LockOnMode {
+    /// `LockOnHelper.CycleUseModes()`: `FocusTarget` never comes back.
+    pub fn next(self) -> LockOnMode {
+        match self {
+            LockOnMode::TargetClosest => LockOnMode::ThreeDS,
+            LockOnMode::FocusTarget | LockOnMode::ThreeDS => LockOnMode::TargetClosest,
+        }
+    }
+}
+
 /// The chain's modes of this part. Returns `false` when the mode is not one of them.
 pub(crate) fn run(ctx: &mut FrameCtx) -> bool {
     let m = ctx.state.menu_mode;

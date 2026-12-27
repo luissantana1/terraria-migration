@@ -152,6 +152,7 @@ impl Default for OptionsClient {
             mouse_colour: [255, 50, 95, 255],
             mouse_border_colour: [64, 64, 64, 64],
             cave_parallax: 0.88,
+            lock_on: trs_ui::menu_modes_g::LockOnMode::ThreeDS,
             ..MenuSettings::default()
         };
         Self {
@@ -273,7 +274,7 @@ pub fn apply_option(s: &mut MenuSettings, o: &MenuOption) -> bool {
 
 /// The pointer page's values.
 pub fn smart_cursor(s: &MenuSettings) -> SmartCursorInput {
-    SmartCursorInput { toggle_mode: s.smart_cursor_toggle_mode, axe_after_pickaxe: s.smart_axe_after_pickaxe, blocks_enabled: s.smart_blocks_enabled, ..Default::default() }
+    SmartCursorInput { toggle_mode: s.smart_cursor_toggle_mode, axe_after_pickaxe: s.smart_axe_after_pickaxe, blocks_enabled: s.smart_blocks_enabled, lock_on: s.lock_on }
 }
 
 /// The minimap's frames and the life bars' looks, in the original's order.
@@ -328,6 +329,11 @@ impl OptionsClient {
     pub fn volumes(&self) -> trs_audio::env::Volumes {
         let s = &self.settings;
         trs_audio::env::Volumes { sound: s.sound_volume, ambient: s.ambient_volume, music: s.music_volume }
+    }
+
+    /// The zoom the world is drawn with, for the row's second number (`GameViewMatrix.Zoom`).
+    pub fn set_view_zoom(&mut self, zoom: f32) {
+        self.settings.game_view_zoom = zoom;
     }
 
     /// Replaces the settings (the config load at the start, the title menu's writes).
@@ -467,8 +473,7 @@ impl OptionsClient {
                 E::CycleFrameSkipMode => cycle_frame_skip(&mut self.settings),
                 E::ToggleFullScreen => out.toggle_fullscreen = true,
                 E::NextLightMode => crate::look_settings::next_light_mode(&mut self.settings),
-                // The lock-on is the gamepad's.
-                E::CycleLockOnMode => self.note(format!("{e:?}: not built")),
+                E::CycleLockOnMode => self.settings.lock_on = self.settings.lock_on.next(),
                 E::SetResolution { width, height } => out.resolution = Some([*width, *height]),
                 E::SetColorSlider { border, hsl, alpha } => {
                     let s = &mut self.sliders[usize::from(*border)];

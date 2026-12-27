@@ -5,7 +5,7 @@
 //! non-quick craft sets the glow to 1. Decayed once per update step by 0.035 while it is above 0 (`CraftingEffects.Update`, called in
 //! `Main.cs` 17235 after `ItemSlot.UpdateInterface`). Read by the carried item's draw: `ItemSlot.cs` 2508-2530 under
 //! `Main.DoGlowingMouseItemDraw` (`Main.cs` 46125, the cursor draw in context 21). The glow is NOT a grid-cell glow: the
-//! brief's "grid glow" is the carried item's, and that draw is the cursor layer (8e1), not ported here (slot.rs `MouseGlow`).
+//! brief's "grid glow" is the carried item's, and that draw is the cursor layer (8e1), in slot.rs (`draw_carried_item`).
 
 /// `CraftingEffects`' two statics. The default is vanilla's start: no glow, type 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

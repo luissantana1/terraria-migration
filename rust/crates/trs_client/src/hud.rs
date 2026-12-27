@@ -473,7 +473,8 @@ pub fn draw_boss_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets: &
     state.boss_bars.update(&view, &npcs, &world);
     let heads: Vec<trs_ui::draw::Tex> = BOSS_HEAD_SHEETS.iter().map(|n| assets.get(n)).collect();
     let boss_bar = assets.get(BOSS_BAR_SHEET);
-    let input = BarDrawInput { screen_width: screen.width, screen_height: screen.height, show_text: crate::look_settings::now().boss_text, head_index: 0, boss_bar_size: boss_bar.size, icon_size: [0, 0] };
+    state.boss_bars.show_text = crate::look_settings::now().boss_text;
+    let input = BarDrawInput { screen_width: screen.width, screen_height: screen.height, show_text: state.boss_bars.show_text, head_index: 0, boss_bar_size: boss_bar.size, icon_size: [0, 0] };
     let head_size = |i: i32| usize::try_from(i).ok().and_then(|i| heads.get(i)).map_or([0, 0], |t| t.size);
     let measure = |s: &str| {
         let units: Vec<u16> = s.encode_utf16().collect();

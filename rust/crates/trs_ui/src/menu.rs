@@ -818,6 +818,8 @@ pub struct MenuSettings {
     pub smart_cursor_toggle_mode: bool,
     pub smart_axe_after_pickaxe: bool,
     pub smart_blocks_enabled: bool,
+    /// `LockOnHelper.UseMode`: the cursor page's lock-on row (the lock-on itself is the gamepad's).
+    pub lock_on: crate::menu_modes_g::LockOnMode,
     /// The background scroll page (28, decision 6): `Main.bgScroll` (int) and `Main.caveParallax` (float, start 0.88).
     pub bg_scroll: i32,
     pub cave_parallax: f32,

@@ -267,6 +267,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let exit_after = env("TRS_EXIT_AFTER_SECS").and_then(|s| s.parse::<f64>().ok()).map(Duration::from_secs_f64);
     let mut limiter = FrameLimiter::new(env("TRS_FPS_CAP").and_then(|s| s.parse().ok()).unwrap_or(0));
     let mut orb = trs_client::online::Orb::default();
+    let mut smart_cursor = trs_client::hud_inputs::SmartCursor::default();
     let mut script = env_flag("TRS_TEST_RESIZE", false).then(ResizeScript::new);
 
     // `TRS_GRAB=frame:path,frame:path`: the visual follow-up's frame grabs (plan 72, "10a visual follow-up status"). The client runs
@@ -860,7 +861,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             match *e {
                 Event::Quit => break 'main,
                 Event::FocusGained | Event::FocusLost => {
-                    focused = matches!(*e, Event::FocusGained) || grab_mode;
+                    focused = matches!(*e, Event::FocusGained) || (grab_mode && env("TRS_TEST_FOCUS").is_none());
                     if let Some(a) = &mut audio {
                         a.set_focus(matches!(*e, Event::FocusGained));
                     }
@@ -1020,7 +1021,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 // The map's button is the map's key for a tick: the game shuts the inventory and opens the map.
                 let words = (words.0 | if std::mem::take(&mut map_button_pressed) { terraria_rs::sim::input::IN_MAP_FULL_SCREEN } else { 0 }, words.1 | std::mem::take(&mut loadout_pressed));
-                let up = trs_client::input_send::build_input(words, frame_mouse_interface || map_client.as_ref().is_some_and(|m| m.view.fullscreen), block_mouse.world_frame(prev_hud_left), hotbar, hb_locked, &mut inv_route);
+                let mut up = trs_client::input_send::build_input(words, frame_mouse_interface || map_client.as_ref().is_some_and(|m| m.view.fullscreen), block_mouse.world_frame(prev_hud_left), hotbar, hb_locked, &mut inv_route);
+                // The pointer page's last two rows (`Player.SmartCursorSettings`).
+                for (on, bit) in [(options.settings().smart_axe_after_pickaxe, terraria_rs::sim::input::LB_SMART_AXE_AFTER_PICKAXE), (options.settings().smart_blocks_enabled, terraria_rs::sim::input::LB_SMART_BLOCKS)] {
+                    up.light_bits |= if on { bit } else { 0 };
+                }
                 // The scripted pointer: an offset from the local player's centre, as the mouse would be over the world.
                 if let (Some(d), Some(g_world), Some(snap)) = (grab_script.as_ref().and_then(|g| g.aim), world.as_ref(), s.snapshot()) {
                     if let Some((_, row)) = trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
@@ -1453,6 +1458,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     options.set_settings(s.clone());
                 }
                 v.zoom = (dw as f32 / 1920.0).max(dh as f32 / 1200.0).max(1.0) * s.game_zoom_target.clamp(1.0, 2.0);
+                options.set_view_zoom(v.zoom);
             } else {
                 v.zoom_by(0.02 * (zoom_keys[0] as i32 - zoom_keys[1] as i32) as f32);
             }
@@ -1955,7 +1961,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             hover_state.apply(h);
         }
         let link_tick = if linked { sim.as_ref().and_then(|s| s.latest_tick()) } else { None };
-        hud.tick(link_tick);
+        if paused {
+            // The pointer's colour and the texts pulse on while the world stands still (`DoUpdate_AnimateCursorColors`).
+            (0..frame_ticks).for_each(|_| hud.tick(None));
+        } else {
+            hud.tick(link_tick);
+        }
         for _ in 0..frame_ticks {
             mouse_text.tick();
         }
@@ -2007,7 +2018,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             last_aim = trs_client::host_link::Aim { mouse: raw_screen.mouse, world: [tl[0] + raw_screen.mouse[0] as f32 / zoom, tl[1] + raw_screen.mouse[1] as f32 / zoom] };
             last_mouse_interface = std::mem::take(&mut frame_mouse_interface);
             hovering_npc = false;
-            hud.smart_cursor = input.as_ref().is_some_and(|h| h.last_words().1 & terraria_rs::sim::input::REQ_SMART_CURSOR_IS_USED != 0);
+            if let (Some(h), Some(snap), false) = (&input, snap_now, paused) {
+                // As the game itself decides it (Player.cs 25055).
+                let o = options.settings();
+                if trs_client::hud_inputs::local_player(&snap.players, &snap.entities).is_some_and(|(p, _)| p.dead == 0) && (!last_mouse_interface || !o.disable_left_shift_trash_can) {
+                    smart_cursor.tick(h.last_words().0, o.smart_cursor_toggle_mode);
+                }
+            }
+            hud.smart_cursor = smart_cursor.on;
             hud.rainbow_cursor = sim.as_ref().and_then(|s| s.looks()).is_some_and(|l| l.own.rainbow_cursor);
             if let Some(h) = &mut input {
                 let o = options.settings();
@@ -2655,6 +2673,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             npc_chat_release = true;
         }
         // `Main.teamCooldown`.
+        (0..frame_ticks.min(60)).for_each(|_| inv_state.crafting_glow.update());
         inv_state.pvp.team_cooldown = (inv_state.pvp.team_cooldown - frame_ticks as i32).max(0);
         let full_map = map_client.as_ref().is_some_and(|m| m.view.fullscreen);
         // `DrawInterface_12_IngameFancyUI` returns false: with a page open only the bars, the mouse over, its text and the cursor come after it.
@@ -4126,8 +4145,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let text = trs_ui::textdraw::TextInput { pulse: h.frame.mouse_text_colour, mouse, glyph_time: h.glyph_time };
                         let item = trs_ui::slot::InvItem { item: t.carried.item, color: t.carried.color, animated: trs_client::hud_inputs::item_animated(t.carried.item.type_) };
                         if !t.carried.is_air() && ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
-                            // The glow of a fresh craft (`CraftingEffects.GetGlow`) is not drawn.
-                            let drawn = trs_ui::slot::draw_carried_item(&mut ui_batch, ui_bridge.assets(), &fonts, &h.frame, &item, mouse, hud.cursor.scale, 0.0, options.settings().flashy_effects_interface, &text);
+                            let glow = inv_state.crafting_glow.get_glow(t.carried.item.type_);
+                            let drawn = trs_ui::slot::draw_carried_item(&mut ui_batch, ui_bridge.assets(), &fonts, &h.frame, &item, mouse, hud.cursor.scale, glow, options.settings().flashy_effects_interface, &text);
                             let _ = ui_batch.end();
                             if let Err(e) = drawn {
                                 trs_client::debug_eprintln!("[client] carried item: {e:?}");
@@ -4368,9 +4387,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
         }
         // Plan 72, 10a.12: vanilla's autosave (`autoSave`, every 10 minutes): the host writes the character and the world, the client the map.
-        if autosave_last.elapsed() >= autosave_every {
+        // In someone else's world (`netMode` 1) the character is saved every five minutes, whatever the setting says.
+        if autosave_last.elapsed() >= if online.is_some() { autosave_every / 2 } else { autosave_every } {
             autosave_last = Instant::now();
-            if options.settings().auto_save {
+            if options.settings().auto_save || online.is_some() {
                 if let Some(s) = &mut sim {
                     s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);
                 }

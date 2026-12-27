@@ -128,3 +128,23 @@ Left:
 - Night owl, blindness, blackout and obstructed (`LightEnv::night_vision` and the others) are never set by the client: no such effect changes the light.
 - Underground with backgrounds off, `OldDrawBackground` tints and picks the cave's pictures a little differently.
 - Quality "Auto" is High; vanilla lowers it when the frame rate drops. Shift+F9 (next light mode) is not read.
+
+## Achievements page, and the General, Interface and Cursor settings (2026-12-27, user)
+
+- Achievements and crafting window: titles, descriptions, categories and the "owned" counts were drawn as a shadow only, in the text's own
+  colour (`draw_colored_string_shadow`); now shadow and text.
+
+Every row was switched and its effect played in the arena, both ways. Wrong and changed:
+
+- Smart Cursor Priority and Smart Block Placement never reached the game: the client built its input without `light_bits` (`main.rs`; no new bit).
+- Lock On Priority did nothing and was not saved (`LockOnPriority`). The lock-on itself is for gamepads only.
+- Boss Bar Numbers Off left the numbers. The Close-up and Full Body portraits were drawn outside their box.
+- The zoom row's second number (the zoom in use) was always 100 %.
+- The pointer's colour and the texts' pulse stood still while the settings window was open; the smart cursor had no pointer shape of its own.
+- Flashy interface effects: the crafted item on the pointer now glows (`ShaderId::ITEM_GLOW`, `item_glow.frag`: vanilla's `MouseItem` pass for a sprite).
+- In someone else's or a hosted world the character is saved every 5 minutes whatever Autosave says, as vanilla.
+
+Seen to work: zoom and interface scale by dragging, autosave (the interval shortened), autopause, pause without focus, set bonus key, smart doors,
+hover, autofire, pickup text, building grid, tooltip boxes, new items' highlight, quick trash, event bar, portraits off, both smart
+cursor modes, all seven colour sliders. Left: placement preview (above); the older portraits appear a moment late; the lock-on with a real
+gamepad and the save while online were not played.

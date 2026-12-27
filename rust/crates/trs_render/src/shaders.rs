@@ -10,6 +10,9 @@
 /// `misc_HorizonClouds`). The id and the sprite path are kept until the client moves the cloud draw to `misc_HorizonClouds`.
 pub const HORIZON_CLOUDS: &str = "horizon_clouds";
 
+/// vanilla's `MouseItem` pass for a sprite: the crafted item's glow (the misc pass of that name is for `Scene::misc` draws).
+pub const ITEM_GLOW: &str = "item_glow";
+
 /// The number of TileShader passes built in (vanilla's `TileShader` passes 0-43; pass 44 is unbound in vanilla, plan 69 7g2).
 pub const TILE_PASSES: usize = 44;
 
@@ -193,6 +196,8 @@ impl ShaderId {
     pub const NONE: ShaderId = ShaderId(0);
     /// vanilla's `HorizonClouds`, the first built-in pass.
     pub const HORIZON_CLOUDS: ShaderId = ShaderId(1);
+    /// The crafted item's glow, the id after the misc passes. `params`: the colour (0-2) and the saturation (3).
+    pub const ITEM_GLOW: ShaderId = ShaderId(MISC_BASE + MISC_PASSES as u16);
 
     /// vanilla's `TileShader` pass `i` (0-43): the id after `HorizonClouds`. Panics for `i` outside 0-43.
     pub fn tile(i: u16) -> ShaderId {
@@ -237,7 +242,7 @@ impl Default for ShaderRegistry {
 
 impl ShaderRegistry {
     pub fn new() -> Self {
-        Self { names: BUILTIN.iter().chain(TILE_PASS_NAMES.iter()).chain(DYE_PASS_NAMES.iter()).chain(MISC_PASS_NAMES.iter()).map(|s| s.to_string()).collect() }
+        Self { names: BUILTIN.iter().chain(TILE_PASS_NAMES.iter()).chain(DYE_PASS_NAMES.iter()).chain(MISC_PASS_NAMES.iter()).chain([ITEM_GLOW].iter()).map(|s| s.to_string()).collect() }
     }
 
     /// The id of `name`, adding it when it is new. `None` only when the ids run out (more than 65535 passes).
@@ -282,7 +287,8 @@ mod tests {
         assert_eq!(r.id(HORIZON_CLOUDS), Some(ShaderId::HORIZON_CLOUDS));
         assert_eq!(r.name(ShaderId::HORIZON_CLOUDS), Some(HORIZON_CLOUDS));
         assert_eq!(r.name(ShaderId::NONE), None);
-        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES + MISC_PASSES);
+        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES + MISC_PASSES + 1);
+        assert_eq!(r.id(ITEM_GLOW), Some(ShaderId::ITEM_GLOW));
         // The dye passes follow the tile passes: dye 0 is id 46, dye 39 is id 85 (pinned).
         assert_eq!(ShaderId::dye(0), ShaderId(46));
         assert_eq!(ShaderId::dye(39), ShaderId(85));
@@ -304,10 +310,10 @@ mod tests {
     fn a_mod_pass_gets_the_next_id_and_registering_twice_is_stable() {
         let mut r = ShaderRegistry::new();
         let a = r.register("mod_glow").unwrap();
-        assert_eq!(a, ShaderId(2 + TILE_PASSES as u16 + DYE_PASSES as u16 + MISC_PASSES as u16));
+        assert_eq!(a, ShaderId(ShaderId::ITEM_GLOW.0 + 1));
         assert_eq!(r.register("mod_glow"), Some(a));
         assert_eq!(r.register(HORIZON_CLOUDS), Some(ShaderId::HORIZON_CLOUDS));
         assert_eq!(r.name(a), Some("mod_glow"));
-        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES + MISC_PASSES + 1);
+        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES + MISC_PASSES + 2);
     }
 }

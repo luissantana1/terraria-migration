@@ -16,6 +16,7 @@
 use std::path::{Path, PathBuf};
 
 use trs_input::preferences::{Preferences, Value};
+use trs_ui::menu_modes_g::LockOnMode;
 use trs_ui::menu::{DoorOpeningPreference, MenuSettings, PortraitPreference};
 
 /// The lighting modes in `Lighting.Mode` order (`LightMode`: White, Retro, Trippy, Color), the key suffix of `UI.LightMode_`.
@@ -304,6 +305,10 @@ impl SettingsFile {
             s.mouse_border_colour = [c("R", s.mouse_border_colour[0]), c("G", s.mouse_border_colour[1]), c("B", s.mouse_border_colour[2]), c("A", s.mouse_border_colour[3])];
         }
         b("SmartCursorToggle", &mut s.smart_cursor_toggle_mode);
+        if p.contains("LockOnPriority") {
+            // Main.cs 4588: 0 (`FocusTarget`) is read as `ThreeDS`.
+            s.lock_on = if p.get_i32("LockOnPriority", 2) == 1 { LockOnMode::TargetClosest } else { LockOnMode::ThreeDS };
+        }
         b("UseSmartAxeAfterSmartPickaxe", &mut s.smart_axe_after_pickaxe);
         b("UseSmartCursorForCommonBlocks", &mut s.smart_blocks_enabled);
         i("BackgroundParallax", &mut s.bg_scroll);
@@ -354,6 +359,7 @@ impl SettingsFile {
         put_b(p, "UseSmartCursorForCommonBlocks", s.smart_blocks_enabled);
         put_b(p, "UseSmartAxeAfterSmartPickaxe", s.smart_axe_after_pickaxe);
         put_b(p, "SmartCursorToggle", s.smart_cursor_toggle_mode);
+        put_i(p, "LockOnPriority", s.lock_on as i64);
         put_b(p, "DisableLeftShiftTrashCan", s.disable_left_shift_trash_can);
         put_b(p, "DisableQuickTrash", s.disable_quick_trash);
         put_b(p, "HighlightNewItems", s.highlight_new_items);

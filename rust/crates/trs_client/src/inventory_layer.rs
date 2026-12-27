@@ -106,6 +106,8 @@ pub const STEPS: [(&str, StepState); 24] = [
 #[derive(Default)]
 pub struct InventoryState {
     pub coin: CoinSlotState,
+    /// The glow of the item just crafted (`CraftingEffects`).
+    pub crafting_glow: trs_ui::crafting_glow::CraftingGlow,
     pub sort: InventorySortState,
     /// The quick stack button's state (`allChestStackHover`, the stack mode; the mode's save is the caller's, plan 72 owed).
     pub stack_to_chests: trs_ui::stack_to_chests::StackToChestsState,
@@ -944,6 +946,7 @@ pub fn draw_inventory(
             shift_held: g.shift_in_use,
             quick_craft: false,
         };
+        let cr_entries = &c.book.entries;
         let craft_fn = |ty: i32, st: i32| crate::craft_inputs::craft_record(ty, st);
         let result_of = |r: Option<usize>| r.and_then(|r| c.book.entries.get(r)).and_then(|e| crate::craft_inputs::craft_record(e.result.0, e.result.1).ok());
         // `TryAllowingToCraftRecipe` on the carried item.
@@ -1005,6 +1008,9 @@ pub fn draw_inventory(
             }
             if let Some(rec) = crate::senders::craft_from_out(&co, word) {
                 out.craft_records.push(rec);
+                if let Some(e) = co.craft.and_then(|c| cr_entries.get(c.recipe)) {
+                    state.crafting_glow.on_craft(e.result.0, false);
+                }
             }
             out.crafting = Some(co);
         } else if gate.list {
@@ -1030,6 +1036,9 @@ pub fn draw_inventory(
             if gate.in_pip_crafting {
                 let po = draw_recipes_list(batch, assets, fonts, text, f, &mut state.crafting_pips, &pin, adj_y, middle_y, tip)?;
                 apply_pips(&po, &mut out, &mut state.pips.page_banners, &mut release, &mut release_right, g, &word);
+                if let Some(e) = po.craft_click.and_then(|r| c.book.entries.get(r)) {
+                    state.crafting_glow.on_craft(e.result.0, false);
+                }
             }
             state.pips.fast_scroll = state.crafting_pips.fast_scroll;
         }

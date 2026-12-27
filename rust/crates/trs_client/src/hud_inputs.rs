@@ -271,6 +271,27 @@ pub fn hotbar_frame(snap: &Snapshot, screen: &HudScreen, facts: &HotbarFacts) ->
     })
 }
 
+/// Whether the smart cursor is on (`Main.SmartCursorWanted_Mouse`): the game keeps its own; this one gives the pointer its shape.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SmartCursor {
+    pub on: bool,
+    held: bool,
+}
+
+impl SmartCursor {
+    /// `Player.TryToToggleSmartCursor` with this frame's controls. `SmartCursorHoldCanReleaseMidUse` has no row and stays off.
+    pub fn tick(&mut self, controls: u32, toggle: bool) {
+        use terraria_rs::sim::input::{IN_SMART, IN_USE_ITEM};
+        let held = controls & IN_SMART != 0;
+        if toggle {
+            self.on ^= held && !self.held;
+        } else {
+            self.on = held || (self.on && controls & IN_USE_ITEM != 0);
+        }
+        self.held = held;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -287,6 +308,19 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn the_smart_cursor_toggles_or_lasts_while_held() {
+        use terraria_rs::sim::input::{IN_SMART, IN_USE_ITEM};
+        let run = |toggle: bool, words: &[u32]| {
+            let mut s = SmartCursor::default();
+            words.iter().map(|w| { s.tick(*w, toggle); s.on }).collect::<Vec<_>>()
+        };
+        assert_eq!(run(true, &[IN_SMART, IN_SMART, 0, IN_SMART]), [true, true, true, false]);
+        assert_eq!(run(false, &[IN_SMART, 0]), [true, false]);
+        assert_eq!(run(false, &[IN_SMART | IN_USE_ITEM, IN_USE_ITEM, 0]), [true, true, false], "a use under way keeps it");
+    }
+
     use std::collections::BTreeSet;
 
     /// The literal table is every `buffNoTimeDisplay[n] = true;` of the pristine Main.cs (skipped without the pristine tree).

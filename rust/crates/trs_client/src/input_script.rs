@@ -22,6 +22,7 @@ enum Act {
     Aim(f32, f32),
     Text(String),
     Wheel(f32),
+    Focus(bool),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -116,6 +117,7 @@ impl InputScript {
                     }
                 }
                 Some("wheel") => s.acts.push((tick, Act::Wheel(f(2).unwrap_or(0.0)))),
+                Some("focus") => s.acts.push((tick, Act::Focus(w.get(2) == Some(&"on")))),
                 Some("text") => s.acts.push((tick, Act::Text(w[2..].join(" ")))),
                 Some("grab") => {
                     if let Some(n) = w.get(2) {
@@ -155,6 +157,7 @@ impl InputScript {
                     out.push(Event::MouseMove { x, y, dx: x - self.mouse.0, dy: y - self.mouse.1 });
                     self.mouse = (x, y);
                 }
+                Act::Focus(on) => out.push(if on { Event::FocusGained } else { Event::FocusLost }),
                 Act::Wheel(dy) => out.push(Event::MouseWheel { dx: 0.0, dy }),
                 Act::Text(utf8) => out.push(Event::Text { utf8 }),
                 Act::Aim(dx, dy) => {

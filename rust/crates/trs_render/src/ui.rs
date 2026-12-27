@@ -490,6 +490,13 @@ impl UiBatch {
         self.sprites.push(s);
     }
 
+    /// Draws the sprites from the `from`-th on with a pass (an effect applied between two draws of an immediate batch).
+    pub fn shade_from(&mut self, from: usize, shader: crate::ShaderId, params: [f32; 8]) {
+        for s in &mut self.sprites[from..] {
+            (s.shader, s.params) = (shader, params);
+        }
+    }
+
     /// The sprites so far, in call order.
     pub fn sprites(&self) -> &[Sprite] {
         &self.sprites

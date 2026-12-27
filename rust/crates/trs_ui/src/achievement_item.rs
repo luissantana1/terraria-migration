@@ -22,7 +22,7 @@ use crate::achievement_data::{
 use crate::bestiary_options::Rgba;
 use crate::draw::Assets;
 use crate::style::StyleDimension as SD;
-use crate::textdraw::{draw_colored_string_shadow, FontId, TextFonts};
+use crate::textdraw::{draw_with_shadow, FontId, TextFonts, TextInput};
 use crate::tree::{ElementTree, NodeId};
 use crate::widgets::{self, Widget};
 
@@ -185,13 +185,13 @@ pub fn draw_item(
     batch.draw_at(cat.id, cat.size, Some(cat_src), v4, cat_color, 0.0, [0.0, 0.0], [0.5, 0.5], 0, 0.0)?;
     v4[0] += 4.0;
     v4[0] += 17.0;
-    draw_colored_string_shadow(batch, fonts, FontId::ItemStack, &units(&ach.friendly_name), v4, value, 0.0, [0.0, 0.0], [0.85, 0.85], num3, 2.0)?;
+    let _ = draw_with_shadow(batch, fonts, FontId::ItemStack, &units(&ach.friendly_name), v4, value, 0.0, [0.0, 0.0], [0.85, 0.85], num3, 2.0, &TextInput::default())?;
     v4[0] -= 17.0;
     let mut position = [v2[0] + NUM, v2[1] + 27.0];
     draw_panel_bottom(batch, assets, large, position, num3, color)?;
     position[0] += 8.0;
     position[1] += 4.0;
-    draw_colored_string_shadow(batch, fonts, FontId::ItemStack, &units(&text), position, value2, 0.0, [0.0, 0.0], vec3, -1.0, 2.0)?;
+    let _ = draw_with_shadow(batch, fonts, FontId::ItemStack, &units(&text), position, value2, 0.0, [0.0, 0.0], vec3, -1.0, 2.0, &TextInput::default())?;
     if flag {
         let (have, max) = tracker.unwrap_or((0.0, 0.0));
         let mut v5 = [v4[0] + num3, v4[1] + 1.0];
@@ -211,7 +211,7 @@ pub fn draw_item(
         let blip: Rgba = [color2[0], color2[1], color2[2], (color2[3] as f32 * 0.5) as u8];
         draw_progress_bar(batch, assets, progress, [v5[0] - num5 * 0.7, v5[1]], num5, color3, color2, blip)?;
         v5[0] -= num5 * 1.4 + size2[0];
-        draw_colored_string_shadow(batch, fonts, FontId::ItemStack, &units(&text2), v5, value, 0.0, [0.0, 0.0], v6, 90.0, 2.0)?;
+        let _ = draw_with_shadow(batch, fonts, FontId::ItemStack, &units(&text2), v5, value, 0.0, [0.0, 0.0], v6, 90.0, 2.0, &TextInput::default())?;
     }
     Ok(())
 }
