@@ -222,6 +222,7 @@ pub fn finish(g: &Game) {
     for &(id, n) in &l.content.research {
         if n == 0 { drop(counts.remove(&id)) } else { counts.set(id, n) }
     }
+    super::tiles::lists(g);
     let notes = g.mods.notes.borrow();
     if !notes.is_empty() {
         l.tell_with(&g.save_path().0.as_deref().unwrap_or_default(), &notes);
@@ -327,8 +328,11 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
     let look = |id: i32| {
         let it = item::new(g);
         crate::given::item_set_defaults(g, &it, id, Default::default());
-        let c = it.color.get();
-        (it.record(), [c.r(), c.g(), c.b(), c.a()])
+        let (c, mut r) = (it.color.get(), it.record());
+        // The window sorts and names things by the tiles it knows.
+        r.create_tile = l.tile(r.create_tile).map_or(r.create_tile, |t| t.like);
+        r.create_wall = l.wall(r.create_wall).map_or(r.create_wall, |w| w.like);
+        (r, [c.r(), c.g(), c.b(), c.a()])
     };
     let file = |i: &Option<(std::path::PathBuf, (i32, i32))>| i.as_ref().map_or(String::new(), |p| p.0.to_string_lossy().into_owned());
     let mut all = modded::Mods { texts: plain_texts(g), ..Default::default() };
@@ -336,6 +340,9 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
     all.buffs = l.buffs().map(|(_, b)| modded::ModBuff { key: b.key.clone(), like: b.like, title: b.title.clone(), tooltip: b.tooltip.clone(), image: file(&b.image) }).collect();
     all.npcs = l.npcs().map(|(_, n)| modded::ModNpc { key: n.key.clone(), like: n.like, title: n.title.clone(), image: file(&n.image), head: file(&n.head), boss: n.boss, frames: n.frames, frame_time: n.frame_time, glow: n.glow }).collect();
     all.pages = pages(g);
+    all.tiles = l.tiles().map(|(_, t)| modded::ModTile { key: t.key.clone(), like: t.like, title: t.title.clone(), image: file(&t.image), light: t.light }).collect();
+    all.walls = l.walls().map(|(_, w)| modded::ModWall { key: w.key.clone(), like: w.like, image: file(&w.image) }).collect();
+    all.stations = l.stations.clone();
     all.sounds = l.sounds.iter().map(|s| s.to_string_lossy().into_owned()).collect();
     all.items = l.items().map(|(id, i)| {
         let (record, color) = look(id);

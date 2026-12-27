@@ -253,3 +253,10 @@ pub extern "C" fn npc_DemonEye_ai(n: i32) {
     n.put(npc::SPRITE_DIRECTION, if x > 0.0 { 1 } else { -1 });
     n.set(npc::ROTATION, if x > 0.0 { y.atan2(x) } else { y.atan2(x) + core::f32::consts::PI });
 }
+
+/// The Ember Anvil warms who touches it.
+#[no_mangle]
+pub extern "C" fn tile_ember_anvil_use(p: i32, _: i32, _: i32) -> i32 {
+    Player(p).add_buff(WARMTH.get(), 600);
+    1
+}

@@ -87,7 +87,12 @@ pub fn create(g: &Game, new: NewWorld, path: Result<PathBuf, &Path>) -> Result<P
             std::thread::sleep(Duration::from_millis(20));
         }
         match made.join() {
-            Ok(Ok((path, _))) => Ok(path),
+            Ok(Ok((path, _))) => {
+                if !g.mods.loaded.mods.is_empty() {
+                    trs_game::mods::saves::new_world(&path);
+                }
+                Ok(path)
+            }
             Ok(Err(Failure::Broken(e))) => Err(e),
             Ok(Err(Failure::Stopped)) => Err("stopped".into()),
             Err(_) => Err("the generator broke down".into()),

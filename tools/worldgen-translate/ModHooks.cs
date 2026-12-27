@@ -47,6 +47,22 @@ public static class ModHooks
 	public static extern int Arrivals(int first);
 	public static extern int Shops();
 	public static extern int ShopOwner(int n);
+	/// A mod's tile gets the number of the one it is like; its own is returned, or -1.
+	public static extern int EnterTile(Tile tile);
+	public static extern void LeaveTile(Tile tile, int own);
+	public static extern int EnterTileAt(int x, int y);
+	public static extern void LeaveTileAt(int x, int y, int own);
+	public static extern int EnterWall(Tile tile);
+	public static extern void LeaveWall(Tile tile, int own);
+	/// The item, -1: none, 0: as vanilla says.
+	public static extern int TileDrop(Tile tile, bool whole);
+	public static extern int WallDrop(Tile tile);
+	public static extern void TileBroken(int x, int y, int kind);
+	/// A mod's piece of furniture falls when it cannot stand any more. False: not a mod's.
+	public static extern bool FrameTile(int x, int y, int kind);
+	public static extern void TileTick(int x, int y);
+	public static extern int PickDamage(int kind, int pickPower, int damage);
+	public static extern bool UseTile(Player player, int x, int y);
 	public static extern bool Marked(int mark);
 	public static GameContent.ItemDropRules.IItemDropRuleCondition WhenMarked(int mark) => new Mark { mark = mark };
 }

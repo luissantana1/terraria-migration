@@ -4,6 +4,7 @@
 //! items.toml        [[item]] and [[change]] item = "CopperShortsword": the values of `load::field`, title, tooltip, research = 5,
 //!                   groups = ["Wood"] (`RecipeGroups`), sets = { Torches = true } (`ItemID.Sets`),
 //!                   shoot = "test:bolt", buff = "test:glow" (with buff_time), use_sound = "test:zap" (or vanilla's names: `SoundID`)
+//!                   places = "test:ore" (a tile or a wall, also of vanilla)
 //! npcs.toml         [[npc]]: see `load::read_npc`
 //!                   [[change]] npc = "BlueSlime", title, life_max = 40, damage = 9, …
 //! projectiles.toml  [[change]] projectile = "WoodenArrowFriendly", title, penetrate = 3, …
@@ -18,7 +19,7 @@
 //! Names are those of vanilla's code; a mod's item is `mod:name`.
 
 use super::load::{flag, nothing_left, part, table, text, whole, What};
-use crate::state::{buff_id, i_item_drop_rule_condition as condition, item_id, item_id_sets, npc, npcid, projectile, projectile_id, recipe_group, recipe_groups};
+use crate::state::{buff_id, i_item_drop_rule_condition as condition, item_id, item_id_sets, npc, npcid, projectile, projectile_id, recipe_group, recipe_groups, tile_id, wall_id};
 use std::collections::HashMap;
 use std::path::Path;
 use terraria_rs::item::{defaults_table::VANILLA_ITEM_COUNT, modded::VANILLA_NPCS};
@@ -27,6 +28,9 @@ use toml::{Table, Value};
 use trs_worldgen::rt::{Arr, Ref, Var};
 
 pub type Values = Vec<(String, Value)>;
+
+/// `Recipe.station`: the bits of the snapshot that are left for the tiles of mods.
+pub const MOST_STATIONS: usize = 64 - terraria_rs::sim::snapshot::STATION_TILES.len();
 
 /// All mods' changes, in the order of loading: a later one wins.
 #[derive(Debug, Default)]
@@ -49,6 +53,8 @@ pub struct Content {
     /// Shop, item.
     pub no_sales: Vec<(i32, i32)>,
     pub texts: Vec<(String, String)>,
+    /// What the mods' tiles and walls leave: the item that places them, or what they say; -1: nothing.
+    pub left: HashMap<(What, i32), i32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -201,6 +207,14 @@ impl Content {
         if let Some(name) = text(t, "buff")? {
             named.push(("buff_type", r.known(What::Buff, &name)?));
         }
+        if let Some(name) = text(t, "places")? {
+            let (what, n) = r.known(What::Tile, &name).map(|n| (What::Tile, n)).or_else(|_| r.known(What::Wall, &name).map(|n| (What::Wall, n))).map_err(|_| format!("places: there is no tile or wall {name:?}"))?;
+            let (tile, wall) = if what == What::Tile { (n, -1) } else { (-1, n) };
+            named.extend([("create_tile", tile), ("create_wall", wall), ("place_style", 0)]);
+            if name.contains(':') {
+                self.left.entry((what, n)).or_insert(i);
+            }
+        }
         for (field, n) in named {
             self.items.entry(i).or_default().push((field.to_string(), Value::Integer(n as i64)));
         }
@@ -227,6 +241,8 @@ impl Content {
         let all = |a: &mut HashMap<i32, Values>, b: HashMap<i32, Values>| b.into_iter().for_each(|(k, v)| a.entry(k).or_default().extend(v));
         all(&mut self.items, o.items);
         self.sounds.extend(o.sounds);
+        // What a tile leaves stays when another mod's item places it too.
+        o.left.into_iter().for_each(|(k, v)| drop(self.left.entry(k).or_insert(v)));
         all(&mut self.npcs, o.npcs);
         all(&mut self.projectiles, o.projectiles);
         macro_rules! lists { ($($f:ident)*) => { $(self.$f.extend(o.$f);)* } }
@@ -271,7 +287,7 @@ impl Reader<'_> {
         nothing_left(&t).map_err(|e| format!("{name}: {e}"))
     }
 
-    fn known(&self, what: What, name: &str) -> Result<i32, String> {
+    pub(super) fn known(&self, what: What, name: &str) -> Result<i32, String> {
         let kind = if what == What::Npc { "NPC".to_string() } else { format!("{what:?}").to_lowercase() };
         if name.contains(':') {
             return (self.id)(what, name).ok_or(format!("there is no {kind} {name:?} (another mod's needs that mod in `needs`)"));
@@ -281,6 +297,8 @@ impl Reader<'_> {
             What::Projectile => projectile_id::search_id(name).filter(|i| *i > 0),
             What::Buff => buff_id::search_id(name).filter(|i| *i > 0),
             What::Npc => npcid::search_id(name).filter(|i| *i != 0 && *i > -66),
+            What::Tile => tile_id::search_id(name),
+            What::Wall => wall_id::search_id(name).filter(|i| *i > 0),
             What::Sound => crate::given::sound_number(&crate::game::Game::new(0, 0), name),
         };
         n.ok_or(format!("vanilla has no {kind} {name:?}"))
@@ -316,6 +334,8 @@ impl Reader<'_> {
             None => -1,
             // No item puts it up.
             Some(s) if s == "DemonAltar" => 26,
+            // A tile of a mod, by its own name.
+            Some(s) if s.contains(':') && (self.id)(What::Tile, &s).is_some() => (self.id)(What::Tile, &s).unwrap_or(-1),
             Some(s) => {
                 let tile = crate::given::tile_of_item(self.known(What::Item, &s)?);
                 // The window is told of these only.
@@ -432,7 +452,7 @@ pub fn same_sets(visit: impl Fn(&mut dyn FnMut(&str, &dyn trs_worldgen::check::F
                 }
             })* };
         }
-        kinds!(bool Option<bool> i32 i16 f32 Option<f32>);
+        kinds!(bool Option<bool> i32 i16 u16 u8 f32 Option<f32>);
     });
 }
 

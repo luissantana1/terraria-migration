@@ -56,7 +56,7 @@ pub fn recipe_requirements_text(inter: &[String], entry: &terraria_rs::item::rec
     ];
     let mut parts: Vec<String> = Vec::new();
     if entry.station >= 0 {
-        parts.push(station_text(legend, entry.station, crimson));
+        parts.push(terraria_rs::item::modded::tile(entry.station).map_or_else(|| station_text(legend, entry.station, crimson), |t| t.title));
     }
     parts.extend(order.iter().filter(|(f, _)| entry.flags & f != 0).map(|(_, i)| inter[*i].clone()));
     if explicit_none && parts.is_empty() {

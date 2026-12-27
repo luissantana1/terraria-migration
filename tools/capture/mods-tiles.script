@@ -1,0 +1,72 @@
+# The sample mod's blocks (plan 82, 14c-3a), in the arena and in a dark pocket: ore, anvil and wall put by hand, the anvil used, the ore hit, what they leave, and the
+# crafting list at the anvil. Items: 6200 ore, 6201 anvil, 6202 wall. Needs the sample mod in the capture's `Mods`.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 400 400 200 200
+101 give 0 6200 99
+102 give 1 6201 5
+103 give 2 6202 99
+104 give 3 3521 1
+105 give 4 3509 1
+106 give 5 3508 1
+110 aim 56 14
+114 mouse left down
+124 aim 72 14
+134 aim 88 14
+144 aim 88 -2
+154 aim 72 -2
+164 mouse left up
+170 grab ore
+180 key 3 down
+182 key 3 up
+184 aim -40 10
+188 mouse left down
+198 aim -56 10
+208 aim -56 -6
+218 aim -40 -6
+228 aim -40 -22
+238 aim -56 -22
+248 mouse left up
+256 grab wall
+262 key 2 down
+264 key 2 up
+266 aim -24 14
+272 mouse left down
+276 mouse left up
+290 grab anvil
+292 mouse right down
+296 mouse right up
+310 grab used
+312 key escape down
+314 key escape up
+330 grab crafting
+332 key escape down
+334 key escape up
+340 key 5 down
+342 key 5 up
+344 aim 72 -2
+350 mouse left down
+420 mouse left up
+424 grab weakpick
+430 key 4 down
+432 key 4 up
+440 mouse left down
+462 grab crack
+520 mouse left up
+524 grab mined
+530 pocket 2185 450
+530 tele 35024 7238
+534 key 1 down
+536 key 1 up
+540 aim 40 14
+546 mouse left down
+552 mouse left up
+556 key 2 down
+558 key 2 up
+560 aim -40 14
+566 mouse left down
+570 mouse left up
+600 grab dark
+620 end

@@ -74,6 +74,27 @@ pub struct FrameRegion {
     pub reset: bool,
 }
 
+/// What a record puts into the world: a tile or wall of a mod becomes the one it is like, its own number goes beside.
+fn taken(r: &TileRecord) -> (Tile, (u16, u16)) {
+    use terraria_rs::item::modded::{VANILLA_TILES, VANILLA_WALLS};
+    if r.present == 0 {
+        return (Tile::default(), (0, 0));
+    }
+    let (mut t, mut own) = (tile_from_record(r), (0, 0));
+    if t.tile_type >= VANILLA_TILES as u16 || t.wall >= VANILLA_WALLS as u16 {
+        let all = terraria_rs::item::modded::all().1;
+        if let Some(m) = t.tile_type.checked_sub(VANILLA_TILES as u16) {
+            own.0 = t.tile_type;
+            t.tile_type = all.tiles.get(m as usize).map_or(0, |m| m.like as u16);
+        }
+        if let Some(m) = t.wall.checked_sub(VANILLA_WALLS as u16) {
+            own.1 = t.wall;
+            t.wall = all.walls.get(m as usize).map_or(0, |m| m.like as u16);
+        }
+    }
+    (t, own)
+}
+
 /// The tile a host record writes over `old`: the host's fields, with the client's own frame numbers (the random variant of a block
 /// or wall, which the host never rolls; the framing rolls it for chunks the cache never held) kept while the tile and wall are what
 /// they were. A tile placed over another one takes the host's number (variant 0) until its chunk is framed fresh.
@@ -152,6 +173,10 @@ impl TileFeed {
     pub fn apply(&mut self, world: &mut World, block: &TileBlock) -> Result<usize, String> {
         let r = block.rect;
         r.validate()?;
+        let mods = terraria_rs::item::modded::all().1;
+        if world.own_lights.len() != mods.tiles.len() {
+            world.own_lights = mods.tiles.iter().map(|t| t.light).collect();
+        }
         if let Some(chunks) = &block.delta {
             return self.apply_delta(world, block, chunks);
         }
@@ -177,7 +202,8 @@ impl TileFeed {
         for (k, rec) in block.records.iter().enumerate() {
             let x = r.x + (k / h) as i32;
             let y = r.y + (k % h) as i32;
-            let new = if rec.present == 0 { Tile::default() } else { tile_from_record(rec) };
+            let (new, own) = taken(rec);
+            world.set_own(x, y, own);
             *world.tile_mut(x, y) = merge_framed(world.tile(x, y), new);
         }
         for cx in r.x / CHUNK..=(r.x + r.w - 1) / CHUNK {
@@ -215,7 +241,8 @@ impl TileFeed {
             for (k, rec) in c.records.iter().enumerate() {
                 let x = x0 + (k / c.h as usize) as i32;
                 let y = y0 + (k % c.h as usize) as i32;
-                let new = if rec.present == 0 { Tile::default() } else { tile_from_record(rec) };
+                let (new, own) = taken(rec);
+                world.set_own(x, y, own);
                 *world.tile_mut(x, y) = merge_framed(world.tile(x, y), new);
             }
             self.regions.push(FrameRegion { x0, y0, x1: x0 + c.w, y1: y0 + c.h, reset });

@@ -154,6 +154,12 @@ impl Game {
         if name == "Terraria.ID.NPCID.Count" {
             self.npcid.count.set(self.npcid.count.get() + self.mods.loaded.npcs().count() as i16);
         }
+        if name == "Terraria.ID.TileID.Count" {
+            self.tile_id.count.set(self.tile_id.count.get() + self.mods.loaded.tiles().count() as u16);
+        }
+        if name == "Terraria.ID.WallID.Count" {
+            self.wall_id.count.set(self.wall_id.count.get() + self.mods.loaded.walls().count() as u16);
+        }
         if name == "Terraria.ID.BuffID.Count" {
             self.buff_id.count.set(self.buff_id.count.get() + self.mods.loaded.buffs().count() as i32);
         }

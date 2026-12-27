@@ -227,9 +227,9 @@ fn frame(d: &TileDrawData) -> [i32; 2] {
 }
 
 /// `GetTileDrawTexture`: a herb in bloom has the sheet of the next type.
-fn sheet(w: &World, env: &DrawEnv, y: i32, t: &Tile) -> (Tex, Option<PaintPass>) {
+fn sheet(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile) -> (Tex, Option<PaintPass>) {
     let ty = if t.tile_type == 83 && is_harvestable(w, env, t.frame_x as i32 / 18, y) { 84 } else { t.tile_type };
-    (Tex::Tile(ty), tile_paint(t.color(), ty as i32, 0))
+    (Tex::Tile(if ty == t.tile_type { w.look(x, y).0 } else { ty }), tile_paint(t.color(), ty as i32, 0))
 }
 
 /// `DrawGrass`'s wind: none behind a wall or in water.
@@ -248,7 +248,7 @@ fn grass(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut Vec<TreeD
     let d = tile_draw_data(w, env, x, y);
     let color = tile_light(w, env, x, y, t, frame(&d));
     let bend = grass_wind(w, env, x, y, t) + env.anim.wind_grid.push(x, y, 20, 0.35)[0];
-    let (tex, paint) = sheet(w, env, y, t);
+    let (tex, paint) = sheet(w, env, x, y, t);
     let draw = TreeDraw {
         tex,
         src: source(&d),
@@ -298,7 +298,7 @@ fn any_direction(w: &World, env: &DrawEnv, x: i32, y: i32, t: &Tile, out: &mut V
         _ => {}
     }
     let bend = wind + (push[0] * dir[0] + push[1] * dir[1]);
-    let (tex, paint) = sheet(w, env, y, t);
+    let (tex, paint) = sheet(w, env, x, y, t);
     let draw = TreeDraw { tex, src: source(&d), pos, rotation: bend * 0.1, origin, color, paint, flip: d.flip_x, scale: 1.0, lit: seams(source(&d), origin, 0) };
     out.push(draw);
     if let Some((tex, _, color)) = d.glow {
@@ -364,7 +364,7 @@ fn tall(w: &World, env: &DrawEnv, x: i32, mut y: i32, out: &mut Vec<TreeDraw>) {
                 d.flip_x ^= env.wind_for_visuals >= 0.0;
                 corner[0] += if d.flip_x { 6.0 } else { -6.0 };
             }
-            let (tex, paint) = sheet(w, env, j, &t);
+            let (tex, paint) = sheet(w, env, i, j, &t);
             let sides = (i > x) as i8 | ((i < x + sx - 1) as i8) << 1 | ((j > y) as i8) << 2 | ((j < y + sy - 1) as i8) << 3;
             let draw = TreeDraw {
                 tex,
@@ -467,7 +467,7 @@ fn hanging(w: &World, env: &DrawEnv, x: i32, y: i32, out: &mut Vec<TreeDraw>) {
             let d = tile_draw_data(w, env, i, j);
             let color = tile_light(w, env, i, j, &t, frame(&d));
             let corner = [(i * 16) as f32 - if ty == 698 { 10.0 } else { 0.0 }, (j * 16 + d.top) as f32 + up];
-            let (tex, paint) = sheet(w, env, j, &t);
+            let (tex, paint) = sheet(w, env, i, j, &t);
             let draw = TreeDraw {
                 tex,
                 src: source(&d),
@@ -597,7 +597,7 @@ fn vine(w: &World, env: &DrawEnv, x: i32, root: i32, out: &mut Vec<TreeDraw>) {
             let d = tile_draw_data(w, env, x, y);
             let mut color = if t.fullbright_block() { [255; 4] } else { env.light(x, y) };
             biome_light(env, t.tile_type, &mut color);
-            let (tex, paint) = sheet(w, env, y, &t);
+            let (tex, paint) = sheet(w, env, x, y, &t);
             let origin = [(d.width / 2) as f32, (d.half_brick_height - d.top) as f32];
             let below = w.tile(x, y + 1);
             let more = below.active() && tile_sets::VINE_THREADS.has(below.tile_type as u32);
@@ -624,7 +624,7 @@ fn rising_vine(w: &World, env: &DrawEnv, x: i32, root: i32, out: &mut Vec<TreeDr
         if is_visible(&t, env) {
             let d = tile_draw_data(w, env, x, y);
             let color = if t.fullbright_block() { [255; 4] } else { env.light(x, y) };
-            let (tex, paint) = sheet(w, env, y, &t);
+            let (tex, paint) = sheet(w, env, x, y, &t);
             let origin = [(d.width / 2) as f32, (d.half_brick_height - d.top + d.height) as f32];
             let above = w.tile(x, y - 1);
             let more = above.active() && tile_sets::REVERSE_VINE_THREADS.has(above.tile_type as u32);

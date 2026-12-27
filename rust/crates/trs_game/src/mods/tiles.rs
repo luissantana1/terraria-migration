@@ -1,0 +1,396 @@
+//! Plan 82, 14c-3a: the tiles and walls of mods. In the world they have their own numbers; vanilla's lists treat each as the one it is `like` (`lists`),
+//! and what goes by the number of one tile sees that one's meanwhile (`enter_tile` to `leave_tile`, called from ModSource.cs). A piece of furniture stands
+//! as vanilla's data of objects says (`frame_tile`). Veins of ore come into a world when it is loaded for the first time (`spread`).
+
+use super::content::same_sets;
+use super::hooks::{Of, Player};
+use super::load::{Ore, What, VANILLA_TILES, VANILLA_WALLS};
+use crate::game::Game;
+use crate::state::*;
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
+use trs_worldgen::check::Field;
+use trs_worldgen::rt::{Arr, List, Rand, Ref, Var};
+use trs_worldgen::tile::{TileData, TileRef};
+
+#[derive(Default)]
+pub struct Tiles {
+    /// The ores that are in this world already, by `mod:name`. Kept with it (`saves`).
+    pub ores: RefCell<BTreeSet<String>>,
+    /// The world was made just now.
+    pub fresh: Cell<bool>,
+}
+
+/// `Tile.active()`.
+const ACTIVE: u16 = 32;
+
+fn active(t: TileRef) -> bool {
+    !t.is_null() && t.s_tile_header.get() & ACTIVE != 0
+}
+fn inside(g: &Game, x: i32, y: i32) -> bool {
+    x >= 0 && y >= 0 && x < g.main.max_tiles_x.get() && y < g.main.max_tiles_y.get()
+}
+
+// ---- As the one it is like
+
+#[inline]
+pub fn enter_tile(g: &Game, t: TileRef) -> i32 {
+    let own = if t.is_null() { 0 } else { t.type_.get() as i32 };
+    if own < VANILLA_TILES {
+        return -1;
+    }
+    let Some(m) = g.mods.loaded.tile(own) else { return -1 };
+    t.type_.set(m.like as u16);
+    own
+}
+#[inline]
+pub fn leave_tile(g: &Game, t: TileRef, own: i32) {
+    // Vanilla's code may have made it into another one.
+    if own >= 0 && g.mods.loaded.tile(own).is_some_and(|m| m.like == t.type_.get() as i32) {
+        t.type_.set(own as u16);
+    }
+}
+#[inline]
+pub fn enter_tile_at(g: &Game, x: i32, y: i32) -> i32 {
+    if g.mods.loaded.tiles.is_empty() || !inside(g, x, y) { -1 } else { enter_tile(g, g.grid.at(x, y)) }
+}
+#[inline]
+pub fn leave_tile_at(g: &Game, x: i32, y: i32, own: i32) {
+    if own >= 0 {
+        leave_tile(g, g.grid.at(x, y), own);
+    }
+}
+#[inline]
+pub fn enter_wall(g: &Game, t: TileRef) -> i32 {
+    let own = if t.is_null() { 0 } else { t.wall.get() as i32 };
+    if own < VANILLA_WALLS {
+        return -1;
+    }
+    let Some(m) = g.mods.loaded.wall(own) else { return -1 };
+    t.wall.set(m.like as u16);
+    own
+}
+#[inline]
+pub fn leave_wall(g: &Game, t: TileRef, own: i32) {
+    if own >= 0 && g.mods.loaded.wall(own).is_some_and(|m| m.like == t.wall.get() as i32) {
+        t.wall.set(own as u16);
+    }
+}
+
+/// How much a hit of a pickaxe does; `damage` is what it would do to the one it is like.
+pub fn pick_damage(g: &Game, own: i32, power: i32, damage: i32) -> i32 {
+    let Some(m) = g.mods.loaded.tile(own) else { return damage };
+    let n = match m.min_pick {
+        Some(least) if power < least => 0,
+        Some(_) => power,
+        None => damage,
+    };
+    if n <= 0 { 0 } else { ((n as f32 / m.hardness) as i32).max(1) }
+}
+
+// ---- What it leaves
+
+/// The data of the object a tile is a part of; null for a block.
+fn object(g: &Game, kind: i32) -> Ref<tile_object_data::Object> {
+    if g.main.tile_frame_important.get().at(kind as usize).get() { tile_object_data::get_tile_data_i32_i32_i32(g, kind, 0, 0) } else { Ref::default() }
+}
+fn size(g: &Game, kind: i32) -> (i32, i32) {
+    let d = object(g, kind);
+    if d.is_null() { (1, 1) } else { (tile_object_data::get_width(g, &d), tile_object_data::get_height(g, &d)) }
+}
+fn left(g: &Game, what: What, kind: i32) -> i32 {
+    g.mods.loaded.content.left.get(&(what, kind)).copied().unwrap_or(-1)
+}
+
+/// `whole`: the object goes in one, as when another takes its place.
+#[inline]
+pub fn tile_drop(g: &Game, t: TileRef, whole: bool) -> i32 {
+    let own = t.type_.get() as i32;
+    if own < VANILLA_TILES {
+        return 0;
+    }
+    // Of a larger object only the whole leaves something (`fall`).
+    if !whole && size(g, own) != (1, 1) { -1 } else { left(g, What::Tile, own) }
+}
+#[inline]
+pub fn wall_drop(g: &Game, t: TileRef) -> i32 {
+    let own = t.wall.get() as i32;
+    if own < VANILLA_WALLS { 0 } else { left(g, What::Wall, own) }
+}
+
+fn say_broken(g: &Game, x: i32, y: i32, kind: i32) {
+    g.mods.who(Of::Tile, kind).iter().for_each(|m| m.tile_break(g, x, y));
+}
+/// A tile is gone; `kind` is what it was.
+#[inline]
+pub fn tile_broken(g: &Game, x: i32, y: i32, kind: i32) {
+    if g.mods.hooks.get().is_some() && (kind < VANILLA_TILES || size(g, kind) == (1, 1)) {
+        say_broken(g, x, y, kind);
+    }
+}
+
+// ---- Furniture
+
+/// `WorldGen.TileFrameImportant` of a mod's tile: the object it is a part of falls when a part is missing or it could not be put there any more.
+pub fn frame_tile(g: &Game, x: i32, y: i32, kind: i32) -> bool {
+    if g.mods.loaded.tile(kind).is_none() {
+        return false;
+    }
+    let (w, d) = (&g.world_gen, object(g, kind));
+    if d.is_null() || w.destroy_object.get() || w.is_generating_or_loading_world.get() {
+        return true;
+    }
+    use tile_object_data as data;
+    let t = g.grid.at(x, y);
+    let (wide, high) = (data::get_width(g, &d), data::get_height(g, &d));
+    let (full_w, full_h) = (data::get_coordinate_full_width(g, &d).max(1), data::get_coordinate_full_height(g, &d).max(1));
+    let (part_w, padding) = (data::get_coordinate_width(g, &d), data::get_coordinate_padding(g, &d));
+    let (in_x, mut in_y) = ((t.frame_x.get() as i32).rem_euclid(full_w), (t.frame_y.get() as i32).rem_euclid(full_h));
+    let heights = data::get_coordinate_heights(g, &d);
+    let mut row = 0;
+    while row + 1 < high && in_y >= heights.at(row as usize).get() + padding {
+        in_y -= heights.at(row as usize).get() + padding;
+        row += 1;
+    }
+    let (left, top) = (x - (in_x / (part_w + padding).max(1)).min(wide - 1), y - row);
+    let parts: Vec<(i32, i32)> = (0..wide).flat_map(|i| (0..high).map(move |j| (left + i, top + j))).collect();
+    if parts.iter().any(|p| !inside(g, p.0, p.1)) {
+        return true;
+    }
+    let there = |p: &(i32, i32)| Some(g.grid.at(p.0, p.1)).filter(|t| active(*t) && t.type_.get() as i32 == kind);
+    if parts.iter().any(|p| there(p).is_none()) || !stands(g, kind, &d, (left, top), &parts) {
+        w.destroy_object.set(true);
+        for p in &parts {
+            if there(p).is_some() {
+                world_gen::kill_tile(g, p.0, p.1, false, false, false);
+            }
+        }
+        w.destroy_object.set(false);
+        fall(g, kind, (left, top), (wide, high));
+        for i in left - 1..=left + wide {
+            for j in top - 1..=top + high {
+                world_gen::tile_frame(g, i, j, false, false);
+            }
+        }
+    }
+    true
+}
+
+/// Whether the object could be put where it is: vanilla is asked while its tiles are away.
+fn stands(g: &Game, kind: i32, d: &Ref<tile_object_data::Object>, (left, top): (i32, i32), parts: &[(i32, i32)]) -> bool {
+    let was: Vec<TileData> = parts.iter().map(|p| g.grid.at(p.0, p.1).data()).collect();
+    for p in parts {
+        let t = g.grid.at(p.0, p.1);
+        t.s_tile_header.set(t.s_tile_header.get() & !ACTIVE);
+        t.liquid.set(0);
+    }
+    // The other ways it can stand (turned round, on a wall) may have another tile under the cursor.
+    let ways = tile_object_data::get_alternates_count(g, d);
+    let fits = (0..=ways).any(|n| {
+        let d = tile_object_data::get_tile_data_i32_i32_i32(g, kind, 0, n);
+        if d.is_null() {
+            return false;
+        }
+        let (at, mut o) = (tile_object_data::get_origin(g, &d), tile_object::Struct::default());
+        tile_object::can_place(g, left + at.x as i32, top + at.y as i32, kind, 0, 0, &mut o, false, Some(0)) && (o.x_coord, o.y_coord) == (left, top)
+    });
+    parts.iter().zip(was).for_each(|(p, d)| g.grid.at(p.0, p.1).set_data(d));
+    fits
+}
+
+/// An object is gone: what it leaves.
+fn fall(g: &Game, kind: i32, (x, y): (i32, i32), (wide, high): (i32, i32)) {
+    // A single one has left its item by itself.
+    if (wide, high) == (1, 1) {
+        return;
+    }
+    let item = left(g, What::Tile, kind);
+    if item > 0 {
+        let of = entity_source_wiring::new(g, x, y);
+        item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(g, of, x * 16, y * 16, wide * 16, high * 16, item, 1, false, 0, 0, None, Default::default());
+    }
+    say_broken(g, x, y, kind);
+}
+
+// ---- Code
+
+/// Vanilla looks at this tile of the world now, as it does for grass to grow.
+#[inline]
+pub fn tile_tick(g: &Game, x: i32, y: i32) {
+    if g.mods.hooks.get().is_some() {
+        let t = g.grid.at(x, y);
+        if active(t) {
+            g.mods.who(Of::Tile, t.type_.get() as i32).iter().for_each(|m| m.tile_tick(g, x, y));
+        }
+    }
+}
+/// A player uses a tile (the right button). True: vanilla does nothing more.
+pub fn use_tile(g: &Game, p: Player, x: i32, y: i32) -> bool {
+    let t = g.grid.at(x, y);
+    active(t) && g.mods.who(Of::Tile, t.type_.get() as i32).iter().fold(false, |done, m| m.tile_use(g, &p, x, y) || done)
+}
+
+// ---- Vanilla's lists
+
+/// After `Main.Initialize`: a mod's tile stands where the one it is like stands.
+pub fn lists(g: &Game) {
+    let l = &g.mods.loaded;
+    if l.tiles.is_empty() && l.walls.is_empty() {
+        return;
+    }
+    let of_main = |start: &'static str| move |f: &mut dyn FnMut(&str, &dyn Field)| g.main.visit(&mut |n, v| if n.starts_with(start) { f(n, v) });
+    let grow = |id: i32, like: i32| {
+        move |_: &str, v: &dyn Field| {
+            let Some(v) = v.any() else { return };
+            if let Some(a) = v.downcast_ref::<Var<Arr<i32>>>().filter(|a| !a.get().is_null()) {
+                let mut all = a.get().to_list().to_vec();
+                if all.contains(&like) {
+                    all.push(id);
+                    a.set(Arr::from_vec(all));
+                }
+            } else if let Some(a) = v.downcast_ref::<Var<List<i32>>>().map(|a| a.get()).filter(|a| !a.is_null() && a.contains(&like)) {
+                a.add(id);
+            }
+        }
+    };
+    for (id, t) in l.tiles() {
+        same_sets(of_main("Terraria.Main.tile"), id, t.like);
+        same_sets(|f| g.tile_id_sets.visit(f), id, t.like);
+        same_sets(|f| g.tile_id_sets_conversion.visit(f), id, t.like);
+        same_sets(|f| g.tile_id_sets_for_advanced_collision.visit(f), id, t.like);
+        same_sets(|f| g.tile_id_sets_room_needs.visit(f), id, t.like);
+        same_sets(|f| g.tile_id_sets_tile_cut_ignore.visit(f), id, t.like);
+        same_sets(|f| g.tile_id_sets_wiring.visit(f), id, t.like);
+        // Lists of numbers: what makes a room, and what counts for a biome.
+        g.tile_id_sets_room_needs.visit(&mut |n, v| if n.ends_with("Types") { grow(id, t.like)(n, v) });
+        g.tile_id_sets.visit(&mut |n, v| if n.ends_with("CountCollection") { grow(id, t.like)(n, v) });
+        let merge = g.main.tile_merge.get();
+        if !merge.is_null() && !merge.at(t.like as usize).get().is_null() {
+            merge.at(id as usize).set(merge.at(t.like as usize).get().copy());
+            for row in (0..merge.len()).map(|n| merge.at(n as usize).get()).filter(|r| !r.is_null() && r.len() > id) {
+                row.at(id as usize).set(row.at(t.like as usize).get());
+            }
+        }
+        recipe::add_tile_counts_as(g, id, t.like);
+        let data = g.tile_object_data.data.get();
+        data.set(id, data.get(t.like));
+        if g.main.tile_frame_important.get().at(id as usize).get() && data.get(id).is_null() {
+            g.mods.notes.borrow_mut().push(format!("{}: vanilla has no plan of what it is like: every tile of it stands alone", t.key));
+        }
+    }
+    for (id, w) in l.walls() {
+        same_sets(of_main("Terraria.Main.wall"), id, w.like);
+        same_sets(|f| g.wall_id_sets.visit(f), id, w.like);
+        same_sets(|f| g.wall_id_sets_conversion.visit(f), id, w.like);
+    }
+}
+
+// ---- Ore
+
+/// A world was read: the veins of the mods' ores that are not in it yet.
+pub fn spread(g: &Game) {
+    let fresh = g.mods.tiles.fresh.take();
+    for (id, t) in g.mods.loaded.tiles() {
+        let Some(o) = t.ore.as_ref().filter(|o| fresh || o.old_worlds) else { continue };
+        if g.mods.tiles.ores.borrow_mut().insert(t.key.clone()) {
+            let n = veins(g, id, &t.key, o);
+            println!("[MODS] {}: {n} veins in {}", t.key, g.main.world_name.get().0.as_deref().unwrap_or("the world"));
+        }
+    }
+}
+
+fn veins(g: &Game, id: i32, key: &str, o: &Ore) -> i32 {
+    let (wide, high) = (g.main.max_tiles_x.get(), g.main.max_tiles_y.get());
+    let at = |depth: usize| [10, g.main.world_surface.get() as i32, g.main.rock_layer.get() as i32, high - 200, high - 10][depth].clamp(10, high - 10);
+    let (top, bottom) = (at(o.depth.0), at(o.depth.1));
+    if top >= bottom || wide <= 20 {
+        return 0;
+    }
+    // The same world gets the same veins, whatever else has used the game's random numbers.
+    let seed = key.bytes().fold(main::get_world_id(g), |n, b| (n ^ b as i32).wrapping_mul(16_777_619));
+    let before = g.main.rand.get();
+    g.main.rand.set(Ref::new(Rand::new(seed)));
+    let made = g.world_gen.generating_world.get();
+    g.world_gen.generating_world.set(true);
+    let n = (wide as f64 * high as f64 / 100_000.0 * o.veins).ceil() as i32;
+    for _ in 0..n {
+        let r = g.rand();
+        let (x, y) = (r.next_i32_i32(10, wide - 10), r.next_i32_i32(top, bottom));
+        let (size, length) = (r.next_i32_i32(o.size.0, o.size.1 + 1), r.next_i32_i32(o.length.0, o.length.1 + 1));
+        world_gen::ore_runner(g, x, y, size as f64, length, id, -1, None, -1, -1);
+    }
+    g.world_gen.generating_world.set(made);
+    g.main.rand.set(before);
+    n
+}
+
+// ---- In the file of the world
+
+/// Runs `write` while every tile and wall of a mod is the one it is like; where they are, by `tiles/x,y,height;…` and `walls/…`, with that one's number.
+pub fn without_tiles<R>(g: &Game, write: impl FnOnce() -> R) -> (Vec<(String, String, i32)>, R) {
+    let l = &g.mods.loaded;
+    if l.tiles.is_empty() && l.walls.is_empty() {
+        return (vec![], write());
+    }
+    type Runs = Vec<Vec<(i32, i32, i32)>>;
+    fn put(runs: &mut Runs, n: usize, x: i32, y: i32) {
+        match runs[n].last_mut() {
+            Some(r) if r.0 == x && r.1 + r.2 == y => r.2 += 1,
+            _ => runs[n].push((x, y, 1)),
+        }
+    }
+    let (mut tiles, mut walls): (Runs, Runs) = (vec![vec![]; l.tiles.len()], vec![vec![]; l.walls.len()]);
+    for x in 0..g.main.max_tiles_x.get() {
+        for y in 0..g.main.max_tiles_y.get() {
+            let t = g.grid.at(x, y);
+            if t.is_null() {
+                continue;
+            }
+            let own = enter_tile(g, t);
+            if own >= 0 {
+                put(&mut tiles, (own - VANILLA_TILES) as usize, x, y);
+            }
+            let own = enter_wall(g, t);
+            if own >= 0 {
+                put(&mut walls, (own - VANILLA_WALLS) as usize, x, y);
+            }
+        }
+    }
+    let counts = (g.tile_id.count.get(), g.wall_id.count.get());
+    g.tile_id.count.set(VANILLA_TILES as u16);
+    g.wall_id.count.set(VANILLA_WALLS as u16);
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(write));
+    g.tile_id.count.set(counts.0);
+    g.wall_id.count.set(counts.1);
+    let back = |runs: &Runs, first: i32, set: &dyn Fn(TileRef, u16)| {
+        for (id, all) in (first..).zip(runs) {
+            all.iter().for_each(|&(x, y, h)| (y..y + h).for_each(|y| set(g.grid.at(x, y), id as u16)));
+        }
+    };
+    back(&tiles, VANILLA_TILES, &|t, id| t.type_.set(id));
+    back(&walls, VANILLA_WALLS, &|t, id| t.wall.set(id));
+    let text = |what: &str, runs: &[(i32, i32, i32)]| format!("{what}/{}", runs.iter().map(|(x, y, h)| format!("{x},{y},{h}")).collect::<Vec<_>>().join(";"));
+    let rows = l.tiles().zip(&tiles).filter(|t| !t.1.is_empty()).map(|((_, t), r)| (text("tiles", r), t.key.clone(), t.like));
+    let rows = rows.chain(l.walls().zip(&walls).filter(|w| !w.1.is_empty()).map(|((_, w), r)| (text("walls", r), w.key.clone(), w.like))).collect();
+    (rows, r.unwrap_or_else(|e| std::panic::resume_unwind(e)))
+}
+
+/// Puts the tiles or walls of one row back, where the one they are like still stands. False: the row says nothing.
+pub fn put_back(g: &Game, walls: bool, runs: &str, like: i32, own: i32) -> bool {
+    let read = |r: &str| match r.split(',').map(|n| n.parse::<i32>().ok()).collect::<Option<Vec<_>>>().as_deref() {
+        Some(&[x, y, h]) => Some((x, y, h)),
+        _ => None,
+    };
+    let Some(all) = runs.split(';').map(read).collect::<Option<Vec<_>>>() else { return false };
+    for (x, y, h) in all {
+        for y in y..y.saturating_add(h.clamp(0, 100_000)) {
+            let t = if inside(g, x, y) { g.grid.at(x, y) } else { continue };
+            if walls && !t.is_null() && t.wall.get() as i32 == like {
+                t.wall.set(own as u16);
+            } else if !walls && active(t) && t.type_.get() as i32 == like {
+                t.type_.set(own as u16);
+            }
+        }
+    }
+    true
+}

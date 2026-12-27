@@ -31,6 +31,8 @@ pub fn take(payload: &[u8]) -> Result<(), String> {
     files.extend((VANILLA_ITEM_COUNT..).zip(&all.items).map(|(id, i)| picture("Item", id, &i.image, i.like)));
     files.extend((PROJECTILE_TYPES as i32..).zip(&all.projectiles).map(|(id, p)| picture("Projectile", id, &p.image, p.like)));
     files.extend((modded::VANILLA_BUFFS..).zip(&all.buffs).map(|(id, b)| picture("Buff", id, &b.image, b.like)));
+    files.extend((modded::VANILLA_TILES..).zip(&all.tiles).map(|(id, t)| picture("Tiles", id, &t.image, t.like)));
+    files.extend((modded::VANILLA_WALLS..).zip(&all.walls).map(|(id, w)| picture("Wall", id, &w.image, w.like)));
     for (n, i) in (0..).zip(&all.npcs) {
         files.insert(format!("Images/NPC_{}", modded::VANILLA_NPCS + n), picture("NPC", 0, &i.image, i.like).1);
         if !i.head.is_empty() {

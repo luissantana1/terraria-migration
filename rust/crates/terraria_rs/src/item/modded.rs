@@ -82,6 +82,26 @@ pub struct ModNpc {
     pub glow: bool,
 }
 
+/// `TileID.Count` and `WallID.Count`.
+pub const VANILLA_TILES: i32 = 754;
+pub const VANILLA_WALLS: i32 = 367;
+
+/// A mod's tile (14c-3a). The window treats it as `like`, but for its picture (laid out as that one's), its light and its name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModTile {
+    pub key: String,
+    pub like: i32,
+    pub title: String,
+    pub image: String,
+    pub light: Option<[f32; 3]>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModWall {
+    pub key: String,
+    pub like: i32,
+    pub image: String,
+}
+
 /// What the bestiary says of an NPC that is a mod's or changed by one.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Page {
@@ -114,6 +134,11 @@ pub struct Mods {
     pub changed: Vec<Changed>,
     pub npcs: Vec<ModNpc>,
     pub pages: Vec<Page>,
+    /// From `VANILLA_TILES` and `VANILLA_WALLS` on.
+    pub tiles: Vec<ModTile>,
+    pub walls: Vec<ModWall>,
+    /// The mods' tiles something is made at; they follow `STATION_TILES` in the snapshot.
+    pub stations: Vec<i32>,
     /// `Main.recipe` whole, and the items of each recipe group; empty when they are vanilla's.
     pub recipes: Vec<RecipeEntry>,
     pub groups: Vec<Vec<i32>>,
@@ -182,6 +207,15 @@ pub fn boss_head(id: i32) -> Option<i32> {
 pub fn npc_look(e: &crate::sim::snapshot::EntitySnap) -> i32 {
     let own = npc_of(e);
     if npc(own).is_some_and(|n| !n.image.is_empty()) { own } else { e.type_ }
+}
+
+pub fn tile(id: i32) -> Option<ModTile> {
+    let n = usize::try_from(id.checked_sub(VANILLA_TILES)?).ok()?;
+    all().1.tiles.get(n).cloned()
+}
+/// Everything something can be made at, by the bits of the snapshot.
+pub fn stations() -> Vec<i32> {
+    crate::sim::snapshot::STATION_TILES.into_iter().chain(all().1.stations.iter().copied()).collect()
 }
 
 /// `Main.projFrames` of a mod's projectile.
@@ -283,6 +317,17 @@ pub fn frame(all: &Mods) -> Vec<u8> {
             d.notes.iter().for_each(|s| b.text(s));
         }
     }
+    b.number(all.tiles.len() as i32);
+    for t in &all.tiles {
+        [t.like, t.light.is_some() as i32].into_iter().chain(t.light.unwrap_or_default().map(|l| l.to_bits() as i32)).for_each(|n| b.number(n));
+        [&t.key, &t.title, &t.image].into_iter().for_each(|s| b.text(s));
+    }
+    b.number(all.walls.len() as i32);
+    for w in &all.walls {
+        b.number(w.like);
+        [&w.key, &w.image].into_iter().for_each(|s| b.text(s));
+    }
+    b.numbers(&all.stations);
     b.number(all.recipes.len() as i32);
     for r in &all.recipes {
         [r.result.0, r.result.1, r.station, r.flags as i32].into_iter().for_each(|n| b.number(n));
@@ -364,6 +409,12 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
             let drop = |r: &mut Rest| Ok(PageDrop { item: r.number()?, stack: (r.number()?, r.number()?), rate: r.part()?, notes: r.list(Rest::text)? });
             Ok(Page { npc: r.number()?, life_max: r.number()?, defense: r.number()?, damage: r.number()?, knock_back: r.part()?, value: r.part()?, drops: r.list(drop)? })
         })?,
+        tiles: r.list(|r| {
+            let (like, lit, light) = (r.number()?, r.number()? != 0, [r.part()?, r.part()?, r.part()?]);
+            Ok(ModTile { like, light: Some(light).filter(|_| lit), key: r.text()?, title: r.text()?, image: r.text()? })
+        })?,
+        walls: r.list(|r| Ok(ModWall { like: r.number()?, key: r.text()?, image: r.text()? }))?,
+        stations: r.list(Rest::number)?,
         recipes: r.list(|r| {
             let (result, station, flags) = ((r.number()?, r.number()?), r.number()?, r.number()? as u16);
             Ok(RecipeEntry { result, station, flags, ingredients: r.pairs()?, groups: r.list(Rest::number)?, shimmer: r.pairs()? })
@@ -392,7 +443,9 @@ mod tests {
         let buff = ModBuff { key: "test:glow".into(), like: 9, title: "G".into(), tooltip: String::new(), image: String::new() };
         let npc = ModNpc { key: "test:beast".into(), like: 1, title: "B".into(), image: "/a.png".into(), head: String::new(), boss: true, frames: 2, frame_time: 9, glow: false };
         let page = Page { npc: 697, life_max: 5, defense: 1, damage: 2, knock_back: 0.5, value: 60.0, drops: vec![PageDrop { item: 9, stack: (1, 3), rate: 0.25, notes: vec!["n".into()] }] };
-        let all = Mods { npcs: vec![npc], pages: vec![page], items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())] };
+        let tile = ModTile { key: "test:ore".into(), like: 107, title: "O".into(), image: String::new(), light: Some([0.5, 0.0, 1.0]) };
+        let wall = ModWall { key: "test:wall".into(), like: 4, image: "/w.png".into() };
+        let all = Mods { tiles: vec![tile.clone(), ModTile { light: None, ..tile }], walls: vec![wall], stations: vec![755], npcs: vec![npc], pages: vec![page], items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())] };
         let b = frame(&all);
         assert_eq!(decode(&b), Ok(all));
         assert!((0..b.len()).all(|n| decode(&b[..n]).is_err()));

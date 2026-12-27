@@ -47,6 +47,16 @@ like = "Ruby"
 max_stack = 50
 "#;
 
+const ROCK: &str = r#"
+[[tile]]
+name = "rock"
+like = "Cobalt"
+ore = { veins = 4, depth = ["rock", "bottom"], size = [3, 5], length = [3, 5], old_worlds = true }
+[[wall]]
+name = "bricks"
+like = "GrayBrick"
+"#;
+
 #[test]
 fn order_and_reasons() {
     let d = fresh("order");
@@ -201,10 +211,12 @@ fn a_world_with_the_mod_without_and_with_it_again() {
     [&with, &again].iter().for_each(|d| {
         put(d, "Mods/m/mod.toml", "name = \"test\"");
         put(d, "Mods/m/items.toml", BLADE);
+        put(d, "Mods/m/tiles.toml", ROCK);
         put(d, "Mods/m/npcs.toml", "[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\n[[npc]]\nname = \"friend\"\nlike = \"Merchant\"");
     });
     put(&again, "Mods/a/mod.toml", "name = \"aaa\"");
     put(&again, "Mods/a/npcs.toml", "[[npc]]\nname = \"a\"\nlike = \"Zombie\"");
+    put(&again, "Mods/a/tiles.toml", "[[tile]]\nname = \"a\"\nlike = \"Stone\"\n[[wall]]\nname = \"a\"\nlike = \"Stone\"");
     const FILES: [&str; 2] = ["Worlds/w.wld", "Worlds/w.wld.mods"];
     std::fs::create_dir_all(with.join("Worlds")).unwrap();
     std::fs::copy(world, with.join(FILES[0])).unwrap();
@@ -241,8 +253,18 @@ fn a_world_with_the_mod_without_and_with_it_again() {
         town_room_manager::set_room_i32_i32_i32(&g, &town(&g), friend, 260, 200);
         g.npc.shimmered_town_np_cs.get().at(friend as usize).set(true);
         mods::set_mark(&g, "test:beast", 4);
+        // 14c-3a: the ore came when the world was loaded; a wall by hand; one that is something else by the time the mod is back.
+        let count = |g: &Game, kind: i32| {
+            let all = (0..g.main.max_tiles_x.get()).flat_map(|x| (0..g.main.max_tiles_y.get()).map(move |y| (x, y)));
+            all.filter(|p| { let t = g.grid.at(p.0, p.1); t.s_tile_header.get() & 32 != 0 && t.type_.get() as i32 == kind }).collect::<Vec<_>>()
+        };
+        let veins = count(&g, 754);
+        assert!(veins.len() > 300 && veins.iter().all(|v| v.1 as f64 > g.main.rock_layer.get() - 20.0), "{}", veins.len());
+        g.grid.at(300, 300).wall.set(367);
+        let tiles = |g: &Game| veins.iter().map(|v| g.grid.at(v.0, v.1).data().type_).collect::<Vec<_>>();
         files::save_world(&g, false, false).unwrap();
         assert!(npc::any_np_cs(&g, friend) && npc::any_np_cs(&g, friend - 1) && town_room_manager::has_room_quick(&g, &town(&g), friend), "all is as before the save");
+        assert!(count(&g, 754) == veins && g.grid.at(300, 300).wall.get() == 367 && g.tile_id.count.get() == 755);
         let text = std::fs::read_to_string(with.join(FILES[1])).unwrap();
         assert!(text.contains("test:gem") && text.contains("entity/300,300/frame/0"), "{text}");
         is(&g, &chests.at(place).get().item.get().at(5).get(), "test:gem", 21, 0);
@@ -252,6 +274,8 @@ fn a_world_with_the_mod_without_and_with_it_again() {
         let g = open(&without);
         assert!(item::get_is_air(&g, &g.main.chest.get().at(place).get().item.get().at(5).get()));
         assert_eq!(mods::mark(&g, "test:beast"), 4, "a mark needs no mod");
+        assert!(tiles(&g).iter().all(|t| *t == 107) && g.grid.at(300, 300).wall.get() == 5, "as those they are like");
+        g.grid.at(veins[0].0, veins[0].1).type_.set(1);
         assert!(g.main.npc.get().to_list().to_vec().iter().all(|n| n.type_.get() < 697));
         files::save_world(&g, false, false).unwrap();
         files::save_world(&g, false, false).unwrap();
@@ -268,7 +292,46 @@ fn a_world_with_the_mod_without_and_with_it_again() {
         assert_eq!((he.len(), he[0].type_.get(), npc::get_given_name2(&g, he[0]), he[0].home_tile_x.get(), he[0].homeless.get(), he[0].position.get().x), (1, new, Str::new("Bo/2"), 260, false, 4000.0));
         assert!(town_room_manager::has_room_quick(&g, &town(&g), new) && g.npc.shimmered_town_np_cs.get().at(new as usize).get());
         assert_eq!(mods::mark(&g, "test:beast"), 4);
+        let now = tiles(&g);
+        assert!(now[0] == 1 && now[1..].iter().all(|t| *t == 755) && g.grid.at(300, 300).wall.get() == 368);
+        assert_eq!(count(&g, 755).len(), veins.len() - 1, "no second time");
         [with, without, again].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
+    });
+}
+
+/// 14c-3a: an ore for new worlds only: not in one that was played, once in one that was made just now, and the same veins each time.
+#[test]
+fn ore_for_new_worlds() {
+    let Ok(world) = std::env::var("TRS_MOD_WORLD") else { return println!("no TRS_MOD_WORLD: not run") };
+    let run = move |name: &str, made_now: bool| {
+        let (d, world) = (fresh(name), world.clone());
+        put(&d, "Mods/m/mod.toml", "name = \"test\"");
+        put(&d, "Mods/m/tiles.toml", ROCK.replace("old_worlds = true", "old_worlds = false"));
+        let file = d.join("Worlds/w.wld");
+        std::fs::create_dir_all(d.join("Worlds")).unwrap();
+        std::fs::copy(world, &file).unwrap();
+        if made_now {
+            mods::saves::new_world(&file);
+        }
+        let mut g = game(&d);
+        let mut open = |save: bool| {
+            g.main.active_world_file_data.set(world_file::get_all_metadata(&g, Str::new(file.to_str().unwrap()), false));
+            files::load_world_or_backup(&mut g).unwrap();
+            if save {
+                files::save_world(&g, false, false).unwrap();
+            }
+            let all = (0..g.main.max_tiles_x.get()).flat_map(|x| (0..g.main.max_tiles_y.get()).map(move |y| (x, y)));
+            all.filter(|p| g.grid.at(p.0, p.1).type_.get() == 754).collect::<Vec<_>>()
+        };
+        let (first, second) = (open(true), open(false));
+        assert!(first == second, "{name}: {} and then {}", first.len(), second.len());
+        std::fs::remove_dir_all(d).unwrap();
+        first
+    };
+    deep(move || {
+        assert!(run("ore1", false).is_empty());
+        let (a, b) = (run("ore2", true), run("ore3", true));
+        assert!(a.len() > 300 && a == b, "{} and {}", a.len(), b.len());
     });
 }
 
@@ -293,7 +356,7 @@ fn a_mod_changes_vanilla_without_code() {
         let (g, v) = (game(&d), game(&plain));
         let text = g.mods.loaded.report.join("\n");
         println!("{text}");
-        let (blade, ration, lamp) = (FIRST, FIRST + 1, FIRST + 4);
+        let (blade, ration, lamp) = (FIRST, FIRST + 1, FIRST + 7);
         assert_eq!(g.mods.loaded.id("two:lamp"), Some(lamp), "{text}");
         let item = |g: &Game, id: i32| g.content_samples.items_by_type.get().get(&id);
         let shortsword = trs_game::state::item_id::search_id("CopperShortsword").unwrap();
@@ -317,11 +380,11 @@ fn a_mod_changes_vanilla_without_code() {
 
         // Recipes: made, removed, and what follows from them.
         let recipes = |g: &Game, of: i32| (0..g.recipe.num_recipes.get() as usize).map(|i| g.main.recipe.get().at(i).get()).filter(|r| r.create_item.get().type_.get() == of).collect::<Vec<_>>();
-        assert_eq!((recipes(&g, blade).len(), recipes(&g, blade)[0].required_tile.get()), (1, 16));
+        assert_eq!((recipes(&g, blade).len(), recipes(&g, blade)[0].required_tile.get()), (1, 755));
         assert_eq!(recipes(&g, ration)[0].create_item.get().stack.get(), 3);
         assert!(recipes(&g, 40).is_empty() && !recipes(&v, 40).is_empty());
         let gone = recipes(&v, 40).len() as i32;
-        assert_eq!(g.recipe.num_recipes.get(), v.recipe.num_recipes.get() + 4 - gone);
+        assert_eq!(g.recipe.num_recipes.get(), v.recipe.num_recipes.get() + 6 - gone);
         assert!(sets.is_a_material.get().at(ration as usize).get(), "a fruit");
 
         // Drops.
@@ -354,7 +417,8 @@ fn a_mod_changes_vanilla_without_code() {
         // What the window is told; its recipes are the game's.
         assert!(trs_game::mods::apply::frame(&v).is_none());
         let all = terraria_rs::item::modded::decode(&trs_game::mods::apply::frame(&g).unwrap()).unwrap();
-        assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (5, 1, g.recipe.num_recipes.get()));
+        assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (8, 1, g.recipe.num_recipes.get()));
+        assert_eq!((all.tiles.len(), all.walls.len(), all.stations.clone(), all.tiles[1].like, !all.tiles[1].image.is_empty()), (2, 1, vec![755], 16, true));
         assert_eq!(all.changed[0].title.as_deref(), Some("Sharpened Shortsword"));
         [d, plain].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
     });

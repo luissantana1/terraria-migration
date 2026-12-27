@@ -71,7 +71,8 @@ Lines are rough. Each ends with a test mod that does what is written there, and 
 | **14b** | Data: numbers of items, NPCs, projectiles; recipes, drops, shops, sets, texts | 600-900 (was about 1,150 with tests) | done: see "14b result" |
 | **14c-1** | Items, projectiles, buffs with code; art and sounds by path, replacing vanilla's too | 1,000-1,400 (was about 1,800 with the writers' library and tests) | done: see "14c-1 result" |
 | **14c-2** | NPCs: AI, drawing, hits, death, drops, spawning, shops, bestiary; bosses and events with their "beaten" marks | 900-1,300 (was about 1,700) | done: see "14c-2 result" |
-| **14c-3** | Tiles, walls, furniture, tile entities, biomes; equipment, set bonuses, damage classes, prefixes, mounts, player data | 1,200-1,700 | a new ore from the generator to the armour set |
+| **14c-3a** | Blocks, ore, walls, furniture, places to make things at | (1,200-1,700 with 14c-3b) | done: see "14c-3a result" |
+| **14c-3b** | Equipment, set bonuses, damage classes, prefixes, mounts, player data; chests, signs, doors, block entities, banners, biomes | the rest of it | from the new ore to the armour set |
 | **14d** | Whole systems replaced: spawning, music, an interface layer, a draw layer, a generator pass; the engine's own interface for baked mods | 600-900 | a mod replaces each of the five |
 | **14e** | Settings, keys, chat commands, own windows, skies and shaders; the mods page in the menu | 1,000-1,500 | a mod with a settings page, a key and a sky shader |
 | **14f** | Multiplayer: compare lists, agree on numbers by name, a mod's own messages and data | 500-800 | two games with the mods play together; a player with another list is told what is missing |
@@ -258,6 +259,38 @@ vanilla's, `tools/pair-check.sh` all equal.
 **Left open:** own buttons in the talk (a mod's townsperson has those of vanilla: shop, happiness, home, close; 14e, with own windows). His happiness is that of `like`. An own picture of a townsperson needs all of vanilla's
 frames. When it dies, an NPC bursts into the pieces of `like` (the sample's Heart into those of the Eye); there are no own pieces yet. A boss of several parts (a worm) needs code that makes and joins its parts. A mod's NPC gives no banner (14c-3, with the tiles). Players without the mod online: 14f.
 
+## 14c-3a result (2026-12-27)
+
+**Blocks, furniture and walls by files** (`tiles.toml`, `[[tile]]` and `[[wall]]`; example: `rust/mods/sample`; the words: `read_tile` and `read_wall` in `trs_game/src/mods/load.rs`)
+
+| Word | What |
+|---|---|
+| `name, like, title` | behaves as `like` of vanilla: solid or not, its frames, how it joins its neighbours, its size as furniture |
+| `Images/NAME_tile.png`, `Images/NAME_wall.png` | laid out as the picture of `like`; without one it looks like it |
+| `min_pick`, `hardness` | the pickaxe it needs, how many times as long it takes |
+| `light = [r, g, b]` | its light |
+| `drop` | what it leaves; without it the item that places it; `"none"` |
+| `ore = { veins, depth, size, length, old_worlds }` | veins in new worlds, with `old_worlds` once in every world that has none yet |
+
+An item puts it down with `places = "MOD:NAME"`. In recipes `station = "MOD:NAME"` works; a mod's anvil also counts as an anvil. At most 29 such stations are shown in the window.
+
+**Code:** `tile_NAME_tick`, `_use`, `_break`, also for vanilla's (`tile_Dirt_break`); to reach: look at, put and break tiles and walls.
+
+- **Numbers:** tiles from 754, walls from 367, in the world itself. What vanilla decides by one tile's number sees `like` (`enter_tile`, `leave_tile`); its lists have the new number where they have `like`.
+- **Hooks:** 15 rules more in `ModSource.cs`. `tile_id::search_id` and `wall_id::search_id` are translated now.
+- **Furniture** falls when a part of it is missing or vanilla would not let it be put there any more (`frame_tile`).
+- **Saves:** the `.wld` is written with `like` in the place of each, and stays one vanilla can open; where the own ones are is in `FILE.mods`. Without the mod they wait there, and come back where `like` still stands.
+- **Ore** comes when a world is loaded, not in the generator: the generator stays vanilla's, and a world made by any program gets it. The same world gets the same veins. `new` and `ore` rows in `FILE.mods` say what is done.
+- **Link:** no new kind. 0x9A grew by tiles, walls and stations; tile records carry the new numbers; free bits of the nearby stations are used. **Kept by the client:** the own numbers beside its tiles.
+
+**Checked.** All 3,973 tests; new ones: blocks, furniture and walls put, hit, broken, with what they leave and their code; a world saved with the mod, opened and saved without it, and opened with it again (its numbers
+others by then); ore in a world made new, once and always the same, and none in a played one without `old_worlds`. In the window with the sample (`tools/capture/mods-tiles.script`, the pictures looked at): ore, anvil and wall
+put by hand, the anvil's buff, a copper pickaxe that cannot and a gold one that can break the ore, its item, the Ember Blade offered at the new anvil, the light of ore and anvil in the dark. Not seen in the window: the veins
+in the ground, a new world from the menu. The Windows check is clean. Without mods nothing changed: `tools/play-ticks.sh` 12,786 ticks the same as vanilla's, `tools/pair-check.sh` all equal.
+
+**Left open:** the map shows the colour and name of `like`, and dust and sound are those of `like`. A mod's sand does not fall. Chests, signs, doors and what holds items are refused as `like` (14c-3b). A tile has no `sets` of its own.
+Before furniture is put down there is no picture of where it will stand; the port does not have it for vanilla's either (a job of its own). Players without the mod online: 14f.
+
 ## Heavy mods
 
 The user's goal is speed with mods like Calamity. Today 200 NPCs with 1,000 shots take 3.1 ms for the tick and 1.2 ms for packing, of the 16.7 ms there are (measured in 14-0; the
@@ -275,7 +308,7 @@ AI stays on one thread: it is not the cost (plan 77).
 
 ## Decided by the user (2026-12-27)
 
-1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b, 14c-1 and 14c-2); the meaning of `visual_index` for NPC rows (14c-2).
+1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b, 14c-1, 14c-2 and 14c-3a); the meaning of `visual_index` for NPC rows (14c-2); tile records carry numbers from 754 and 367 on, and the bits 35 to 63 of the nearby stations are those of mods (14c-3a).
 2. **Missing mod:** the character or world opens with a warning; the mod's items are kept in a file beside the save and come back with the mod.
 
 ## To decide by the user

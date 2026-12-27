@@ -1152,7 +1152,31 @@ pub fn can_kill_tile_i32_i32<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
 }
 
 /// `WorldGen.CanKillTile` (WorldGen.cs:62836).
+#[inline]
 pub fn can_kill_tile_i32_i32_ref_bool<'a>(g: &'a Gen, mut i: i32, mut j: i32, block_damaged: &mut bool) -> bool {
+    let mut own: i32 = crate::mods::enter_tile_at(g, i, j);
+    let mut can: bool = world_gen::can_kill_tile_of_vanilla(g, i, j, &mut (*block_damaged));
+    crate::mods::leave_tile_at(g, i, j, own);
+    return can;
+}
+
+/// `WorldGen.CanKillTile` (WorldGen.cs:62813).
+#[inline]
+pub fn can_kill_tile_i32_i32_special_kill_tile_context<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut context: i32) -> bool {
+    if (context == 1i32) {
+        let mut tile: TileRef<'a> = g.grid.at(i, j);
+        if tile.is_null() {
+            return false;
+        }
+        if (((tile.type_.get() as i32) == 2i32) || ((tile.type_.get() as i32) == 109i32)) {
+            return true;
+        }
+    }
+    return world_gen::can_kill_tile_i32_i32(g, i, j);
+}
+
+/// `WorldGen.CanKillTileOfVanilla` (WorldGen.cs:62836).
+pub fn can_kill_tile_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32, block_damaged: &mut bool) -> bool {
     (*block_damaged) = false;
     if ((((i < 0i32) || (j < 0i32)) || (i >= g.main.max_tiles_x.get())) || (j >= g.main.max_tiles_y.get())) {
         return false;
@@ -1240,21 +1264,6 @@ pub fn can_kill_tile_i32_i32_ref_bool<'a>(g: &'a Gen, mut i: i32, mut j: i32, bl
         _ => {}
     }
     return true;
-}
-
-/// `WorldGen.CanKillTile` (WorldGen.cs:62813).
-#[inline]
-pub fn can_kill_tile_i32_i32_special_kill_tile_context<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut context: i32) -> bool {
-    if (context == 1i32) {
-        let mut tile: TileRef<'a> = g.grid.at(i, j);
-        if tile.is_null() {
-            return false;
-        }
-        if (((tile.type_.get() as i32) == 2i32) || ((tile.type_.get() as i32) == 109i32)) {
-            return true;
-        }
-    }
-    return world_gen::can_kill_tile_i32_i32(g, i, j);
 }
 
 /// `WorldGen.CanPlaceProjectilePressurePad` (WorldGen.cs:87911).
@@ -28047,9 +28056,11 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
     } else if unsafe { g.tile_id_sets.truncates_walls.r() }.at((tile.type_.get() as i32) as usize).get() {
         world_gen::square_wall_frame(g, i, j, true);
     }
+    let mut mod_kind: i32 = (tile.type_.get() as i32);
     tile.type_.set(0u16);
     tile::in_active_bool(g, tile, false);
     world_gen::square_tile_frame(g, i, j, true);
+    crate::mods::tile_broken(g, i, j, mod_kind);
     world_gen::check_exploit_destroy_queue(g);
 }
 
@@ -28380,6 +28391,10 @@ pub fn kill_tile_get_item_drops<'a>(
     (*secondary_item) = 0i32;
     (*secondary_item_stack) = 1i32;
     (*no_prefix) = false;
+    (*drop_item) = crate::mods::tile_drop(g, tile_cache, include_large_object_drops);
+    if ((*drop_item) != 0i32) {
+        return;
+    }
     let mut num: i32 = 0i32;
     if include_large_object_drops {
         match tile_cache.type_.get() {
@@ -30034,7 +30049,16 @@ pub fn kill_tile_get_item_drops<'a>(
 }
 
 /// `WorldGen.KillTile_GetTileDustAmount` (WorldGen.cs:67250).
+#[inline]
 pub fn kill_tile_get_tile_dust_amount<'a>(g: &'a Gen, mut fail: bool, mut tile_cache: TileRef<'a>) -> i32 {
+    let mut own: i32 = crate::mods::enter_tile(g, tile_cache);
+    let mut n: i32 = world_gen::kill_tile_get_tile_dust_amount_of_vanilla(g, fail, tile_cache);
+    crate::mods::leave_tile(g, tile_cache, own);
+    return n;
+}
+
+/// `WorldGen.KillTile_GetTileDustAmountOfVanilla` (WorldGen.cs:67250).
+pub fn kill_tile_get_tile_dust_amount_of_vanilla<'a>(g: &'a Gen, mut fail: bool, mut tile_cache: TileRef<'a>) -> i32 {
     match tile_cache.type_.get() {
         654u16 => {
             return 0i32;
@@ -30163,7 +30187,16 @@ pub fn kill_tile_get_tree_drops<'a>(
 }
 
 /// `WorldGen.KillTile_MakeTileDust` (WorldGen.cs:67340).
+#[inline]
 pub fn kill_tile_make_tile_dust<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>) -> i32 {
+    let mut own: i32 = crate::mods::enter_tile(g, tile_cache);
+    let mut n: i32 = world_gen::kill_tile_make_tile_dust_of_vanilla(g, i, j, tile_cache);
+    crate::mods::leave_tile(g, tile_cache, own);
+    return n;
+}
+
+/// `WorldGen.KillTile_MakeTileDustOfVanilla` (WorldGen.cs:67340).
+pub fn kill_tile_make_tile_dust_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>) -> i32 {
     let mut num: i32 = 0i32;
     if ((tile_cache.type_.get() as i32) == 216i32) {
         num = (-1i32);
@@ -32403,7 +32436,15 @@ pub fn kill_tile_make_tile_dust<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile
 }
 
 /// `WorldGen.KillTile_PlaySounds` (WorldGen.cs:67079).
+#[inline]
 pub fn kill_tile_play_sounds<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut tile_cache: TileRef<'a>) {
+    let mut own: i32 = crate::mods::enter_tile(g, tile_cache);
+    world_gen::kill_tile_play_sounds_of_vanilla(g, i, j, fail, tile_cache);
+    crate::mods::leave_tile(g, tile_cache, own);
+}
+
+/// `WorldGen.KillTile_PlaySoundsOfVanilla` (WorldGen.cs:67079).
+pub fn kill_tile_play_sounds_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut tile_cache: TileRef<'a>) {
     if g.world_gen.is_generating_or_loading_world.get() {
         return;
     }
@@ -32753,6 +32794,10 @@ pub fn kill_wall_drop_items<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cac
 
 /// `WorldGen.KillWall_GetItemDrops` (WorldGen.cs:61063).
 pub fn kill_wall_get_item_drops<'a>(g: &'a Gen, mut tile_cache: TileRef<'a>) -> i32 {
+    let mut own: i32 = crate::mods::wall_drop(g, tile_cache);
+    if (own != 0i32) {
+        return own;
+    }
     match tile_cache.wall.get() {
         237u16 => {
             return 4233i32;
@@ -33538,7 +33583,15 @@ pub fn kill_wall_get_item_drops<'a>(g: &'a Gen, mut tile_cache: TileRef<'a>) -> 
 }
 
 /// `WorldGen.KillWall_MakeWallDust` (WorldGen.cs:61956).
+#[inline]
 pub fn kill_wall_make_wall_dust<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>) {
+    let mut own: i32 = crate::mods::enter_wall(g, tile_cache);
+    world_gen::kill_wall_make_wall_dust_of_vanilla(g, i, j, tile_cache);
+    crate::mods::leave_wall(g, tile_cache, own);
+}
+
+/// `WorldGen.KillWall_MakeWallDustOfVanilla` (WorldGen.cs:61956).
+pub fn kill_wall_make_wall_dust_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>) {
     let mut num: i32 = 0i32;
     match tile_cache.wall.get() {
         366u16 => {
@@ -34173,6 +34226,14 @@ pub fn kill_wall_make_wall_dust<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile
 /// `WorldGen.KillWall_PlaySounds` (WorldGen.cs:61034).
 #[inline]
 pub fn kill_wall_play_sounds<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>) {
+    let mut own: i32 = crate::mods::enter_wall(g, tile_cache);
+    world_gen::kill_wall_play_sounds_of_vanilla(g, i, j, tile_cache);
+    crate::mods::leave_wall(g, tile_cache, own);
+}
+
+/// `WorldGen.KillWall_PlaySoundsOfVanilla` (WorldGen.cs:61034).
+#[inline]
+pub fn kill_wall_play_sounds_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>) {
     if ((((((((((((((((tile_cache.wall.get() as i32) == 241i32)
         || (((tile_cache.wall.get() as i32) >= 88i32) && ((tile_cache.wall.get() as i32) <= 93i32)))
         || ((tile_cache.wall.get() as i32) == 21i32))
@@ -52253,6 +52314,9 @@ pub fn tile_frame_cosmetic<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cach
 
 /// `WorldGen.TileFrameImportant` (WorldGen.cs:86488).
 pub fn tile_frame_important<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut tile_cache: TileRef<'a>, mut reset_frame: bool) {
+    if crate::mods::frame_tile(g, i, j, type_) {
+        return;
+    }
     match type_ {
         518i32 => {
             world_gen::check_lily_pad(g, i, j);
@@ -55339,6 +55403,7 @@ pub fn update_world<'a>(g: &'a Gen) {
             while ((l as f64) < (((g.main.max_tiles_x.get() * g.main.max_tiles_y.get()) as f64) * num3)) {
                 let mut i3: i32 = g.rand().next_i32_i32(10i32, (g.main.max_tiles_x.get() - 10i32));
                 let mut j3: i32 = g.rand().next_i32_i32((i32_f64(g.main.world_surface.get()) - 1i32), (g.main.max_tiles_y.get() - 20i32));
+                crate::mods::tile_tick(g, i3, j3);
                 world_gen::update_world_underground_tile(g, i3, j3, wall_dist);
                 l += 1;
             }
@@ -55931,6 +55996,7 @@ pub fn update_world_grass_growth<'a>(
 
 /// `WorldGen.UpdateWorld_OvergroundTile` (WorldGen.cs:72849).
 pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut wall_dist: i32) {
+    crate::mods::tile_tick(g, i, j);
     let mut num: i32 = (i - 1i32);
     let mut num2: i32 = (i + 2i32);
     let mut num3: i32 = (j - 1i32);

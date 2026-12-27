@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use trs_game::game::Game;
 use trs_game::mods::{self, load};
-use trs_game::state::{item, npc, player, projectile};
+use trs_game::state::{item, npc, player, projectile, world_gen};
 use trs_worldgen::rt::{Rand, Ref, Str};
 use trs_worldgen::vals::Vector2;
 
@@ -40,6 +40,7 @@ fn fresh(name: &str) -> PathBuf {
     put(&d, "Mods/t/projectiles.toml", "[[projectile]]\nname = \"bolt\"\nlike = \"WoodenArrowFriendly\"\npenetrate = 5");
     put(&d, "Mods/t/buffs.toml", "[[buff]]\nname = \"glow\"\nlike = \"Regeneration\"\ndebuff = true");
     put(&d, "Mods/t/npcs.toml", "[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\ntitle = \"The Beast\"\nboss = true\nlife_max = 300\ndamage = 9\n[[npc]]\nname = \"friend\"\nlike = \"Merchant\"\nnames = [\"Bo\"]\nchat = [\"Hello\"]\n[[change]]\nnpc = \"test:friend\"\ndefense = 44");
+    put(&d, "Mods/t/tiles.toml", "[[tile]]\nname = \"rock\"\nlike = \"Cobalt\"\nmin_pick = 60\nhardness = 2\ndrop = \"Ruby\"\n[[tile]]\nname = \"bench\"\nlike = \"Anvils\"\ndrop = \"Topaz\"\n[[wall]]\nname = \"bricks\"\nlike = \"GrayBrick\"\ndrop = \"Emerald\"");
     put(&d, "Mods/t/drops.toml", "[[drop]]\nnpc = \"test:beast\"\nitem = \"Ruby\"\n[[drop]]\nnpc = \"test:beast\"\nitem = \"Emerald\"\nwhen = \"after:test:beast\"\n[[drop]]\nnpc = \"BlueSlime\"\nitem = \"Topaz\"");
     put(&d, "Mods/t/shops.toml", "[[sell]]\nnpc = \"test:friend\"\nitem = \"Ruby\"\n[[sell]]\nnpc = \"test:friend\"\nitem = \"Topaz\"\nwhen = \"after:test:beast\"");
     let wav = [b"RIFF\x2c\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x22\x56\0\0\x44\xac\0\0\x02\0\x10\0data\x04\0\0\0".as_slice(), &[1, 0, 2, 0]].concat();
@@ -52,12 +53,13 @@ fn fresh(name: &str) -> PathBuf {
 fn game(name: &str, f: impl FnOnce(&Game) + Send + 'static) {
     let d = fresh(name);
     let run = move || {
-        let g = Game::start(d.to_str().unwrap());
+        let mut g = Game::start(d.to_str().unwrap());
         g.initialize(Rand::new(1));
         assert!(g.unstarted.borrow().iter().all(|u| u.1.starts_with("later: ")), "{:?}", g.unstarted.borrow());
         println!("{}", g.mods.loaded.report.join("\n"));
         assert_eq!(g.mods.loaded.mods.len(), 1);
         g.main.my_player.set(0);
+        g.grid = trs_worldgen::tile::Grid::new(g.main.max_tiles_x.get(), g.main.max_tiles_y.get());
         f(&g);
         std::fs::remove_dir_all(d).unwrap();
     };
@@ -271,4 +273,50 @@ fn a_mod_with_wrong_code_stays_out() {
         assert!(said.contains("NOT LOADED") && said.contains(why), "{name}: {said}");
         std::fs::remove_dir_all(d).unwrap();
     }
+}
+
+/// 14c-3a: blocks, a piece of furniture and walls: put, hit, broken, what they leave, and their code.
+#[test]
+fn tiles_and_walls_of_a_mod() {
+    game("tiles", |g| {
+        const ROCK: i32 = 754;
+        const BENCH: i32 = 755;
+        const BRICKS: i32 = 367;
+        let kind = |x: i32, y: i32| { let t = g.grid.at(x, y); if t.s_tile_header.get() & 32 != 0 { t.type_.get() as i32 } else { -1 } };
+        let left = || {
+            let all = g.main.item.get().to_list().to_vec().into_iter().map(|i| i.inner.get()).filter(|i| i.type_.get() > 0 && i.stack.get() > 0).collect::<Vec<_>>();
+            all.into_iter().map(|i| { let n = (i.type_.get(), i.stack.get()); item::turn_to_air(g, &i); n }).collect::<Vec<_>>()
+        };
+        assert_eq!((g.tile_id.count.get(), g.wall_id.count.get()), (756, 368));
+        assert!(g.main.tile_solid.get().at(ROCK as usize).get() && g.main.tile_frame_important.get().at(BENCH as usize).get() && !g.main.tile_frame_important.get().at(ROCK as usize).get());
+        assert_eq!((mods::pick_damage(g, ROCK, 59, 30), mods::pick_damage(g, ROCK, 60, 30), mods::pick_damage(g, BENCH, 60, 30), mods::pick_damage(g, -1, 60, 30)), (0, 30, 30, 30));
+
+        // A floor of vanilla's, furniture on it.
+        (100..106).for_each(|x| assert!(world_gen::place_tile(g, x, 100, 1, true, false, -1, 0)));
+        assert_eq!(mods::reach::place_tile(g, 102, 99, BENCH), Ok(1));
+        assert_eq!((kind(102, 99), kind(103, 99), g.grid.at(103, 99).frame_x.get()), (BENCH, BENCH, 18));
+        assert_eq!(mods::reach::place_tile(g, 103, 95, BENCH), Ok(0), "nothing under it");
+        world_gen::tile_frame(g, 102, 99, false, false);
+        assert_eq!((kind(102, 99), left()), (BENCH, vec![]), "it stands");
+        assert!(mods::use_tile(g, me(g), 103, 99) && !mods::use_tile(g, me(g), 103, 100));
+        // One half goes: all of it, one item, its code once.
+        world_gen::kill_tile(g, 103, 99, false, false, false);
+        assert_eq!((kind(102, 99), kind(103, 99), left()), (-1, -1, vec![(180, 1)]));
+        assert_eq!((mods::mark(g, "test:benches"), mods::mark(g, "test:bench_at")), (1, 102 * 10_000 + 99));
+        // The floor goes from under it.
+        assert_eq!(mods::reach::place_tile(g, 102, 99, BENCH), Ok(1));
+        world_gen::kill_tile(g, 103, 100, false, false, true);
+        assert_eq!((kind(102, 99), kind(103, 99), left(), mods::mark(g, "test:benches")), (-1, -1, vec![(180, 1)], 2));
+
+        // A block: it grows by its code, with a wall behind.
+        assert_eq!(mods::reach::place_tile(g, 101, 99, ROCK), Ok(1));
+        mods::tile_tick(g, 101, 99);
+        assert_eq!((kind(101, 98), g.grid.at(101, 98).wall.get() as i32), (ROCK, BRICKS));
+        world_gen::kill_tile(g, 101, 98, true, false, false);
+        assert_eq!((kind(101, 98), left()), (ROCK, vec![]), "a hit alone");
+        world_gen::kill_tile(g, 101, 98, false, false, false);
+        world_gen::kill_wall(g, 101, 98, false);
+        assert_eq!((kind(101, 98), g.grid.at(101, 98).wall.get(), left()), (-1, 0, vec![(178, 1), (179, 1)]));
+        assert!(mods::reach::place_tile(g, 1, 1, 756).is_err() && mods::reach::tile(g, -5, 99999) == -1);
+    });
 }

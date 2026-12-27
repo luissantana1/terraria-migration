@@ -776,7 +776,7 @@ impl Host {
             p.item_location.set(item);
         }
         add(&g.tell.light_rows());
-        host_write::items_list_u8_i32s(g, b.clone(), Arr::from_vec(terraria_rs::sim::snapshot::STATION_TILES.to_vec()));
+        host_write::items_list_u8_i32s(g, b.clone(), Arr::from_vec([&terraria_rs::sim::snapshot::STATION_TILES[..], &g.mods.loaded.stations].concat()));
         self.times.lap("snapshot: stations");
         // `ReportInvasionProgress` sets it to 160; it was counted down before the world's update.
         let reported = g.main.invasion_progress_display_left.get() == 160;

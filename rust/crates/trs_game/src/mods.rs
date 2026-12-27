@@ -14,6 +14,7 @@ pub mod load;
 pub mod npcs;
 pub mod reach;
 pub mod saves;
+pub mod tiles;
 #[cfg(feature = "wasm")]
 pub mod wasm;
 
@@ -29,6 +30,7 @@ pub struct Mods {
     hooks: std::cell::OnceCell<hooks::Table>,
     wearing: hooks::Wearing,
     npcs: npcs::Npcs,
+    pub tiles: tiles::Tiles,
     /// What has happened in this world, by `mod:name`: bosses that are beaten and what code sets. Kept with the world (`saves`).
     pub marks: std::cell::RefCell<std::collections::BTreeMap<String, i32>>,
     /// Texts for the chat, said with the next tick.
@@ -65,6 +67,9 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
 pub use apply::{drops, projectile_numbers, recipes, shop};
 pub use hooks::*;
 pub use npcs::*;
+pub use tiles::{
+    enter_tile, enter_tile_at, enter_wall, frame_tile, leave_tile, leave_tile_at, leave_wall, pick_damage, tile_broken, tile_drop, tile_tick, use_tile, wall_drop,
+};
 
 /// The classes have started: a mod's things stand in vanilla's lists where the ones they are like stand, and the mods' code listens from now on.
 pub fn start(g: &Game) {

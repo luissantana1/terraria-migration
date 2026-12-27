@@ -1,6 +1,6 @@
 //! The module of `trs_game/tests/mods_wasm.rs`: one hook of each kind that leaves a trace, and what can go wrong.
 
-use trs_mod::{marked, names, npc, npcs_of, number_of, of_world, player, projectile, set_marked, talks, world, Npc, Player, Projectile};
+use trs_mod::{marked, names, npc, npcs_of, number_of, of_world, player, projectile, put_tile, put_wall, set_marked, talks, tile_at, world, Npc, Player, Projectile};
 
 const HITS: i32 = projectile::LOCAL0;
 
@@ -111,4 +111,24 @@ pub extern "C" fn npc_friend_chat(_: i32) {
 #[no_mangle]
 pub extern "C" fn world_tick() {
     set_marked("ticks", marked("ticks") + 1);
+}
+
+/// 14c-3a: what happens to the tiles is counted.
+#[no_mangle]
+pub extern "C" fn tile_bench_break(x: i32, y: i32) {
+    set_marked("benches", marked("benches") + 1);
+    set_marked("bench_at", x * 10_000 + y);
+}
+#[no_mangle]
+pub extern "C" fn tile_bench_use(_: i32, x: i32, y: i32) -> i32 {
+    (tile_at(x, y) == number_of(names::TILE, "bench")) as i32
+}
+#[no_mangle]
+pub extern "C" fn tile_rock_tick(x: i32, y: i32) {
+    put_tile(x, y - 1, number_of(names::TILE, "rock"));
+    put_wall(x, y - 1, number_of(names::WALL, "bricks"));
+}
+#[no_mangle]
+pub extern "C" fn tile_Dirt_break(_: i32, _: i32) {
+    set_marked("dirt", marked("dirt") + 1);
 }

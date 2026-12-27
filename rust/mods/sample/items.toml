@@ -53,3 +53,26 @@ like = "SuspiciousLookingEye"
 title = "Furnace Bell"
 tooltip = "Rings for the Furnace Heart"
 value = 0
+
+# Things of blocks (14c-3a, see tiles.toml): `places` is what they put down.
+[[item]]
+name = "ember_ore"
+like = "CobaltOre"
+title = "Ember Ore"
+tooltip = "Warm to the touch"
+places = "sample:ember_ore"
+value = 900
+rare = 2
+
+[[item]]
+name = "ember_anvil"
+like = "IronAnvil"
+title = "Ember Anvil"
+tooltip = "Counts as an anvil\nUse it to warm your hands"
+places = "sample:ember_anvil"
+
+[[item]]
+name = "ember_wall"
+like = "StoneWall"
+title = "Ember Brick Wall"
+places = "sample:ember_wall"

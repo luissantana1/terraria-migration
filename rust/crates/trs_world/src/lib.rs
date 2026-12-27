@@ -51,6 +51,10 @@ pub struct World {
     /// The world header's background rows (plan 69, 7f2): `Main.moonType`, the tree and cave columns and styles, the
     /// ice, jungle and hell styles, `Main.worldID`, and the `WorldGen.setBG` bytes.
     pub header_bg: HeaderBg,
+    /// Tiles and walls of mods, by their place in `tiles`: their own numbers (0: vanilla's), where `tiles` has the ones they are like (plan 82, 14c-3a).
+    pub own: std::collections::HashMap<u32, (u16, u16)>,
+    /// The light of the tiles of mods from `VANILLA_TILE_COUNT` on; `None`: as those they are like.
+    pub own_lights: Vec<Option<[f32; 3]>>,
 }
 
 /// The background rows of the world header (`WorldFile.LoadWorldFlags`, plan 69, 7f2). Vanilla reads them as `Main`
@@ -94,6 +98,27 @@ impl World {
             more_lightning_seed: false,
             no_lightning_seed: false,
             header_bg: HeaderBg::default(),
+            own: Default::default(),
+            own_lights: vec![],
+        }
+    }
+
+    /// The numbers whose pictures the tile and the wall have.
+    #[inline]
+    pub fn look(&self, x: i32, y: i32) -> (u16, u16) {
+        let at = x as usize * self.height + y as usize;
+        let t = &self.tiles[at];
+        match if self.own.is_empty() { None } else { self.own.get(&(at as u32)) } {
+            Some(&(tile, wall)) => (if tile > 0 { tile } else { t.tile_type }, if wall > 0 { wall } else { t.wall }),
+            None => (t.tile_type, t.wall),
+        }
+    }
+    pub fn set_own(&mut self, x: i32, y: i32, own: (u16, u16)) {
+        let at = (x as usize * self.height + y as usize) as u32;
+        if own != (0, 0) {
+            self.own.insert(at, own);
+        } else if !self.own.is_empty() {
+            self.own.remove(&at);
         }
     }
 

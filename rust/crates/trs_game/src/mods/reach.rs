@@ -245,6 +245,47 @@ pub fn drop_item(g: &Game, x: f32, y: f32, kind: i32, stack: i32) -> Result<i32,
     Ok(item::new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_vector2_new_item_modifier_bool(g, of, at(x, y), kind, stack.max(1), 0, 0, None, Default::default(), false))
 }
 
+// ---- 14c-3a
+
+fn tile_at(g: &Game, x: i32, y: i32) -> Option<trs_worldgen::tile::TileRef<'_>> {
+    let inside = x >= 0 && y >= 0 && x < g.main.max_tiles_x.get() && y < g.main.max_tiles_y.get();
+    inside.then(|| g.grid.at(x, y)).filter(|t| !t.is_null())
+}
+/// Its number, or -1.
+pub fn tile(g: &Game, x: i32, y: i32) -> i32 {
+    tile_at(g, x, y).filter(|t| tile::active(g, *t)).map_or(-1, |t| t.type_.get() as i32)
+}
+pub fn wall(g: &Game, x: i32, y: i32) -> i32 {
+    tile_at(g, x, y).map_or(0, |t| t.wall.get() as i32)
+}
+/// Whether it is there now. An object is put with the tile vanilla's cursor would point at.
+pub fn place_tile(g: &Game, x: i32, y: i32, kind: i32) -> Result<i32, String> {
+    if !(0..g.tile_id.count.get() as i32).contains(&kind) {
+        return Err(format!("there is no kind {kind} of tile"));
+    }
+    if tile_at(g, x, y).is_none() {
+        return Ok(0);
+    }
+    let whole = g.main.tile_frame_important.get().at(kind as usize).get() && !tile_object_data::get_tile_data_i32_i32_i32(g, kind, 0, 0).is_null();
+    if whole { world_gen::place_object(g, x, y, kind, true, 0, 0, -1, -1) } else { world_gen::place_tile(g, x, y, kind, true, false, -1, 0) };
+    Ok((tile(g, x, y) == kind) as i32)
+}
+pub fn place_wall(g: &Game, x: i32, y: i32, kind: i32) -> Result<i32, String> {
+    if !(1..g.wall_id.count.get() as i32).contains(&kind) {
+        return Err(format!("there is no kind {kind} of wall"));
+    }
+    if tile_at(g, x, y).is_some() {
+        world_gen::place_wall(g, x, y, kind, true);
+    }
+    Ok((wall(g, x, y) == kind) as i32)
+}
+pub fn break_tile(g: &Game, x: i32, y: i32, leave: bool) -> Result<(), String> {
+    if tile_at(g, x, y).is_some() {
+        world_gen::kill_tile(g, x, y, false, false, !leave);
+    }
+    Ok(())
+}
+
 // ---- 14c-2
 
 fn a_kind(g: &Game, kind: i32) -> Result<i32, String> {

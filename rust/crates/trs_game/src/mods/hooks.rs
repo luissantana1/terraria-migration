@@ -76,6 +76,15 @@ pub trait Hooks {
     fn projectile_hit_npc(&self, g: &Game, p: &Projectile, n: &Npc, damage: i32, knock_back: f32, crit: bool) {}
     fn projectile_hit_player(&self, g: &Game, p: &Projectile, who: &Player) {}
 
+    /// Its turn has come, as grass has it to grow.
+    fn tile_tick(&self, g: &Game, x: i32, y: i32) {}
+    /// Used with the right button. True: vanilla does nothing more.
+    fn tile_use(&self, g: &Game, p: &Player, x: i32, y: i32) -> bool {
+        false
+    }
+    /// It is gone (of a larger object: once, with its upper left tile).
+    fn tile_break(&self, g: &Game, x: i32, y: i32) {}
+
     fn player_buff(&self, g: &Game, p: &Player, slot: i32) {}
     fn npc_buff(&self, g: &Game, n: &Npc, slot: i32) {}
 }
@@ -88,6 +97,7 @@ pub enum Of {
     Npc,
     Buff,
     World,
+    Tile,
 }
 
 type List = Vec<Vec<Rc<dyn Hooks>>>;
@@ -100,6 +110,7 @@ pub struct Table {
     npcs: List,
     buffs: List,
     worlds: List,
+    tiles: List,
 }
 
 impl Table {
@@ -116,7 +127,7 @@ impl Table {
             }
             l
         };
-        Table { items: make(Of::Item, g.item_id.count.get() as i32), projectiles: make(Of::Projectile, g.projectile_id.count.get() as i32), npcs: make(Of::Npc, g.npcid.count.get() as i32), buffs: make(Of::Buff, g.buff_id.count.get()), worlds: make(Of::World, 1) }
+        Table { items: make(Of::Item, g.item_id.count.get() as i32), projectiles: make(Of::Projectile, g.projectile_id.count.get() as i32), npcs: make(Of::Npc, g.npcid.count.get() as i32), buffs: make(Of::Buff, g.buff_id.count.get()), worlds: make(Of::World, 1), tiles: make(Of::Tile, g.tile_id.count.get() as i32) }
     }
     fn list(&self, of: Of) -> &List {
         match of {
@@ -125,6 +136,7 @@ impl Table {
             Of::Npc => &self.npcs,
             Of::Buff => &self.buffs,
             Of::World => &self.worlds,
+            Of::Tile => &self.tiles,
         }
     }
 }

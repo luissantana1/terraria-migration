@@ -8,7 +8,7 @@ use super::hooks::{Hooks, Item, Npc, Of, Player, Projectile, Shot};
 use super::load::What;
 use super::reach::{self, numbers::names};
 use crate::game::Game;
-use crate::state::{buff_id, item_id, npcid, projectile_id};
+use crate::state::{buff_id, item_id, npcid, projectile_id, tile_id, wall_id};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -110,6 +110,8 @@ fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
         names::BUFF => What::Buff,
         names::SOUND => What::Sound,
         names::NPC => What::Npc,
+        names::TILE => What::Tile,
+        names::WALL => What::Wall,
         _ => return Err(format!("no kind of names has the number {what}")),
     };
     let l = &g.mods.loaded;
@@ -119,6 +121,8 @@ fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
         What::Projectile => projectile_id::search_id(name),
         What::Buff => buff_id::search_id(name),
         What::Npc => npcid::search_id(name),
+        What::Tile => tile_id::search_id(name),
+        What::Wall => wall_id::search_id(name),
         What::Sound => crate::given::sound_number(g, name),
     };
     own.or_else(vanilla).ok_or(format!("nobody knows {name:?}"))
@@ -167,6 +171,11 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
             wasmtime::Result::Ok(super::set_mark(c.data().game()?, &name, v))
         };
+        tile |c, x: i32, y: i32| wasmtime::Result::Ok(reach::tile(c.data().game()?, x, y));
+        wall |c, x: i32, y: i32| wasmtime::Result::Ok(reach::wall(c.data().game()?, x, y));
+        place_tile |c, x: i32, y: i32, kind: i32| waiting(c, |g| reach::place_tile(g, x, y, kind));
+        place_wall |c, x: i32, y: i32, kind: i32| waiting(c, |g| reach::place_wall(g, x, y, kind));
+        break_tile |c, x: i32, y: i32, leave: i32| waiting(c, |g| reach::break_tile(g, x, y, leave != 0));
         message |c, at: i32, len: i32, red: i32, green: i32, blue: i32| {
             let t = text(&mut c, at, len)?;
             wasmtime::Result::Ok(reach::message(c.data().game()?, &t, red, green, blue))
@@ -231,6 +240,9 @@ functions! {
     arrives Npc "can_arrive" ">i" () i32;
     chat Npc "chat" "i>" (i32) ();
     world_tick World "tick" ">" () ();
+    tile_tick Tile "tick" "ii>" (i32, i32) ();
+    tile_use Tile "use" "iii>i" (i32, i32, i32) i32;
+    tile_break Tile "break" "ii>" (i32, i32) ();
 }
 
 impl Code {
@@ -246,7 +258,7 @@ impl Code {
         let mut all = vec![];
         for e in self.0.exports() {
             let ExternType::Func(f) = e.ty() else { continue };
-            let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc), ("world_", Of::World)];
+            let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc), ("world_", Of::World), ("tile_", Of::Tile)];
             let Some((rest, of)) = starts.iter().find_map(|(s, of)| Some((e.name().strip_prefix(s)?, *of))) else { continue };
             let rest = if of == Of::World { format!("all_{rest}") } else { rest.to_string() };
             // The longest end that fits: `x_post_ai` is no `ai` of `x_post`.
@@ -267,9 +279,10 @@ impl Code {
                 (n, Of::Projectile) => own(What::Projectile, n).or_else(|| projectile_id::search_id(n)),
                 (n, Of::Buff) => own(What::Buff, n).or_else(|| buff_id::search_id(n)),
                 (n, Of::Npc) => own(What::Npc, n).or_else(|| npcid::search_id(n)),
+                (n, Of::Tile) => own(What::Tile, n).or_else(|| tile_id::search_id(n)),
                 (_, Of::World) => None,
             };
-            if thing != "all" && kind.is_none_or(|k| k <= 0) {
+            if thing != "all" && kind.is_none_or(|k| k < (of != Of::Tile) as i32) {
                 return Err(format!("the function {}: nothing is called {thing}", e.name()));
             }
             all.push(Export { name: e.name().to_string(), of, kind, end });
@@ -375,6 +388,15 @@ impl Hooks for Module {
     }
     fn world_tick(&self, g: &Game) {
         self.call(g, &self.calls.world_tick, ());
+    }
+    fn tile_tick(&self, g: &Game, x: i32, y: i32) {
+        self.call(g, &self.calls.tile_tick, (x, y));
+    }
+    fn tile_use(&self, g: &Game, p: &Player, x: i32, y: i32) -> bool {
+        self.call(g, &self.calls.tile_use, (p.who_am_i.get(), x, y)).is_some_and(|v| v != 0)
+    }
+    fn tile_break(&self, g: &Game, x: i32, y: i32) {
+        self.call(g, &self.calls.tile_break, (x, y));
     }
     fn can_use(&self, g: &Game, p: &Player, _: &Item) -> bool {
         self.asks(g, &self.calls.can_use, (p.who_am_i.get(),))

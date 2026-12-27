@@ -17,6 +17,8 @@ use trs_worldgen::vals::{Color, Vector2};
 pub struct Kept {
     /// `inventory/5`, `chest/100,200/3`, `entity/100,200/frame/0`; `buff/2`, with its time as the stack. Of the world also (14c-2) townspeople
     /// (`npc/X,Y/HOME X,HOME Y/homeless,leaves,look/name`), their rooms (`room/X,Y`), `shimmered`, and marks (`mark`, with its value as the stack).
+    /// 14c-3a: `tiles/X,Y,HEIGHT;…` and `walls/…` with the number of the one that stands there in the file as the stack, `ore`: its veins are in
+    /// this world, `new`: the world was never played.
     at: String,
     /// `mod:item`, or `mod:buff`.
     item: String,
@@ -51,6 +53,8 @@ fn known(g: &Game, k: &Kept) -> Option<i32> {
     let what = match k.at.split('/').next() {
         Some("buff") => What::Buff,
         Some("npc" | "room" | "shimmered") => What::Npc,
+        Some("tiles") => What::Tile,
+        Some("walls") => What::Wall,
         _ => What::Item,
     };
     g.mods.loaded.number(what, &k.item)
@@ -204,17 +208,29 @@ fn without_npcs<R>(g: &Game, write: impl FnOnce() -> R) -> (Vec<Kept>, R) {
 
 /// A townsperson, a room, a shimmered one or a mark goes back. What it cannot be put back is returned.
 fn put_npc(g: &Game, k: Kept) -> Option<Kept> {
-    if k.at == "mark" {
-        super::set_mark(g, &k.item, k.stack);
-        return None;
+    match k.at.as_str() {
+        "mark" => {
+            super::set_mark(g, &k.item, k.stack);
+            return None;
+        }
+        "ore" => {
+            g.mods.tiles.ores.borrow_mut().insert(k.item);
+            return None;
+        }
+        "new" => {
+            g.mods.tiles.fresh.set(true);
+            return None;
+        }
+        _ => {}
     }
     let (what, rest) = k.at.split_once('/').unwrap_or((&k.at, ""));
-    if !matches!(what, "npc" | "room" | "shimmered") {
+    if !matches!(what, "npc" | "room" | "shimmered" | "tiles" | "walls") {
         return Some(k);
     }
     let Some(id) = known(g, &k) else { return Some(k) };
     let numbers = |t: &str| t.split(',').map(|n| n.parse::<i32>().ok()).collect::<Option<Vec<_>>>();
     let done = match what {
+        "tiles" | "walls" => super::tiles::put_back(g, what == "walls", rest, k.stack, id),
         "shimmered" => {
             g.npc.shimmered_town_np_cs.get().at(id as usize).set(true);
             true
@@ -264,8 +280,10 @@ pub fn player_without<R>(g: &Game, file: &Path, p: &Ref<player::Object>, write: 
 }
 /// The same for the world.
 pub fn world_without<R>(g: &Game, write: impl FnOnce() -> R) -> (Option<String>, R) {
-    let (mut kept, (npcs, r)) = without(g, |f| of_world(g, f), || without_npcs(g, write));
+    let (mut kept, (npcs, (tiles, r))) = without(g, |f| of_world(g, f), || without_npcs(g, || super::tiles::without_tiles(g, write)));
     kept.extend(npcs);
+    let ores = g.mods.tiles.ores.borrow().iter().map(|k| ("ore".to_string(), k.clone(), 1)).collect::<Vec<_>>();
+    kept.extend(tiles.into_iter().chain(ores).map(|(at, item, stack)| Kept { at, item, stack, prefix: 0, favorite: false }));
     kept.extend(g.mods.waiting.borrow().world.clone());
     (to_text(kept), r)
 }
@@ -391,8 +409,18 @@ pub fn player_loaded(g: &Game, file: &Path, p: &Ref<player::Object>) {
 /// The world was read from `file`.
 pub fn world_loaded(g: &Game, file: &Path) {
     g.mods.marks.borrow_mut().clear();
+    g.mods.tiles.ores.borrow_mut().clear();
+    g.mods.tiles.fresh.set(false);
     let rest = put(g, read(file), |f| of_world(g, f)).into_iter().filter_map(|k| put_npc(g, k)).collect();
     g.mods.waiting.borrow_mut().world = rest;
+}
+
+/// A world was made: written beside it, so that the mods' ores come into it when it is played.
+pub fn new_world(file: &Path) {
+    let now = Kept { at: "new".into(), item: String::new(), stack: 1, prefix: 0, favorite: false };
+    if let Err(e) = trs_saveguard::write(&beside_of(file), to_text(vec![now]).unwrap_or_default()) {
+        println!("[MODS] {}: {e}", beside_of(file).display());
+    }
 }
 
 /// Tells the player who comes into the world what is kept and not there.

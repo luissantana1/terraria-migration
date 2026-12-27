@@ -22,6 +22,9 @@
 //! npc_NAME_kill(npc: i32) -> i32                     it dies; 0: without its drops and what vanilla does then
 //! npc_NAME_can_arrive() -> i32                       whether a townsperson may move in, in the place of what the file says
 //! npc_NAME_chat(npc: i32)                            it is talked to: `talk` says what it says
+//! tile_NAME_tick(x: i32, y: i32)                      its turn has come, as grass has it to grow (each tile about every few minutes)
+//! tile_NAME_use(player: i32, x: i32, y: i32) -> i32   the right button; 1: vanilla does nothing more
+//! tile_NAME_break(x: i32, y: i32)                     it is gone (of a larger object: once, with its upper left tile)
 //! world_tick()                                       before each tick of a world
 //! ```
 //!
@@ -56,6 +59,11 @@ extern "C" {
     fn mark(name: *const u8, len: i32) -> i32;
     fn set_mark(name: *const u8, len: i32, v: i32);
     fn message(text: *const u8, len: i32, red: i32, green: i32, blue: i32);
+    fn tile(x: i32, y: i32) -> i32;
+    fn wall(x: i32, y: i32) -> i32;
+    fn place_tile(x: i32, y: i32, kind: i32) -> i32;
+    fn place_wall(x: i32, y: i32, kind: i32) -> i32;
+    fn break_tile(x: i32, y: i32, leave: i32);
     fn talk(text: *const u8, len: i32);
     fn say(text: *const u8, len: i32);
 }
@@ -158,6 +166,25 @@ impl Player {
 /// Whether a tile (not a place in the world: that divided by 16) is solid.
 pub fn is_solid(x: i32, y: i32) -> bool {
     unsafe { solid(x, y) != 0 }
+}
+/// The number of the tile there, or -1; `number_of(names::TILE, …)` has those of names.
+pub fn tile_at(x: i32, y: i32) -> i32 {
+    unsafe { tile(x, y) }
+}
+/// 0: none.
+pub fn wall_at(x: i32, y: i32) -> i32 {
+    unsafe { wall(x, y) }
+}
+/// Whether it is there now: only where a player could put it.
+pub fn put_tile(x: i32, y: i32, kind: i32) -> bool {
+    unsafe { place_tile(x, y, kind) != 0 }
+}
+pub fn put_wall(x: i32, y: i32, kind: i32) -> bool {
+    unsafe { place_wall(x, y, kind) != 0 }
+}
+/// `leave`: with its item.
+pub fn remove_tile(x: i32, y: i32, leave: bool) {
+    unsafe { break_tile(x, y, leave as i32) }
 }
 /// Whether no tile stands between two places.
 pub fn sees(from: (f32, f32), to: (f32, f32)) -> bool {

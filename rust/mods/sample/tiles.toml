@@ -1,0 +1,22 @@
+# Blocks, furniture and walls (14c-3a). Each behaves like one of vanilla; its picture is laid out as that one's: Images/NAME_tile.png, Images/NAME_wall.png.
+# What it leaves is the item that places it; `drop` says another one, or "none".
+[[tile]]
+name = "ember_ore"
+like = "Cobalt"
+title = "Ember Ore"
+# The pickaxe it needs, and how many times as long it takes.
+min_pick = 55
+hardness = 1.5
+light = [0.35, 0.14, 0.03]
+# veins: for each 100,000 tiles of a new world. depth: from and to, of sky, surface, rock, underworld, bottom.
+ore = { veins = 5.0, depth = ["rock", "bottom"], size = [3, 6], length = [3, 7], old_worlds = true }
+
+[[tile]]
+name = "ember_anvil"
+like = "Anvils"
+title = "Ember Anvil"
+light = [0.7, 0.3, 0.08]
+
+[[wall]]
+name = "ember_wall"
+like = "GrayBrick"

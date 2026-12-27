@@ -210,7 +210,7 @@ fn sliced_block(env: &DrawEnv, x: i32, y: i32, info: &Info, pos: [f32; 2], o: &m
         let mut c = [(slice[0] + own[0]) * 0.5, (slice[1] + own[1]) * 0.5, (slice[2] + own[2]) * 0.5];
         final_light_vec(env, &info.tile, &mut c, info.shine2);
         let color = piece_color(c);
-        o.draw_tex(Tex::Tile(info.ty), info, [pos[0] + rect[0] as f32, pos[1] + rect[1] as f32], [rect[0] + fx, rect[1] + fy, rect[2], rect[3]], color);
+        o.draw_tex(Tex::Tile(info.sheet), info, [pos[0] + rect[0] as f32, pos[1] + rect[1] as f32], [rect[0] + fx, rect[1] + fy, rect[2], rect[3]], color);
     };
     let above = |low: f32, high: f32| {
         let n = low * (1.0 - env.quality) + high * env.quality;
@@ -262,6 +262,8 @@ fn final_light(env: &DrawEnv, t: &Tile, light: [u8; 4], tint: [u8; 4], shine2: O
 struct Info {
     tile: Tile,
     ty: u16,
+    /// The number of its picture.
+    sheet: u16,
     frame_x: i32,
     frame_y: i32,
     width: i32,
@@ -286,7 +288,7 @@ struct Out<'a> {
 
 impl Out<'_> {
     fn draw(&mut self, info: &Info, pos: [f32; 2], src: [i32; 4]) {
-        self.draw_tex(Tex::Tile(info.ty), info, pos, src, info.color);
+        self.draw_tex(Tex::Tile(info.sheet), info, pos, src, info.color);
     }
 
     /// A critter cage's lid: the cage-top texture, painted with the tile's paint through the cage-top settings.
@@ -303,7 +305,7 @@ impl Out<'_> {
             return;
         }
         // The paint is the tile's texture's (`GetTileDrawTexture`): the other textures of a tile (glow masks, the alchemy plant) are unpainted here.
-        let paint = if tex == Tex::Tile(info.ty) { info.paint } else { None };
+        let paint = if tex == Tex::Tile(info.sheet) { info.paint } else { None };
         self.layers[self.layer].push(DrawCmd { paint, corners: None, size: None, tex, src, pos, color, flip_x: info.flip_x });
     }
 }
@@ -415,6 +417,7 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
         paint: super::paint::tile_paint(tile.color(), sheet as i32, style),
         tile,
         ty: sheet,
+        sheet: if sheet == ty { w.look(x, y).0 } else { sheet },
         frame_x: d.frame_x as i32,
         frame_y: d.frame_y as i32,
         width: d.width,
@@ -1042,7 +1045,7 @@ fn draw_glow_mask(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: [
         627 | 628 | 692 => color = { let d = env.disco(); [d[0], d[1], d[2], 255] },
         391 => color = [250, 250, 250, 200],
         429 | 445 => {
-            tex = Tex::Tile(info.ty);
+            tex = Tex::Tile(info.sheet);
             add_fr_y = 18;
         }
         129 => {

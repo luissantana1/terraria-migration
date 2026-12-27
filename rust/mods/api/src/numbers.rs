@@ -13,7 +13,7 @@ pub mod what {
 
 /// What a name is the name of.
 pub mod names {
-    numbered! { ITEM PROJECTILE NPC BUFF SOUND }
+    numbered! { ITEM PROJECTILE NPC BUFF SOUND TILE WALL }
 }
 
 pub mod projectile {

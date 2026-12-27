@@ -56,7 +56,11 @@ impl Scanner {
         }
         apply_wall_light(w, env, le, &tile, x, y, &mut rng, &mut c);
         if tile.active() {
-            apply_tile_light(w, env, le, &tile, x, y, &mut rng, &mut c);
+            let own = if w.own.is_empty() { None } else { (w.look(x, y).0 as usize).checked_sub(crate::tables::VANILLA_TILE_COUNT as usize) };
+            match own.and_then(|n| w.own_lights.get(n).copied().flatten()) {
+                Some(l) => (0..3).for_each(|i| c[i] = c[i].max(l[i])),
+                None => apply_tile_light(w, env, le, &tile, x, y, &mut rng, &mut c),
+            }
         }
         liquid_light(env, &tile, &mut c);
         c

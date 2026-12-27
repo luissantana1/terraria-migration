@@ -1,8 +1,8 @@
 # station: the item that puts it up. groups: any item of the group will do. near: water, honey, lava, snow, graveyard.
 [[recipe]]
 result = "sample:ember_blade"
-ingredients = [["CopperBroadsword", 1], ["Torch", 10]]
-station = "IronAnvil"
+ingredients = [["CopperBroadsword", 1], ["sample:ember_ore", 12]]
+station = "sample:ember_anvil"
 
 [[recipe]]
 result = "sample:ration"
@@ -21,4 +21,15 @@ station = "WorkBench"
 [[recipe]]
 result = "sample:heart_bell"
 ingredients = [["Torch", 10], ["Gel", 10]]
+station = "WorkBench"
+
+[[recipe]]
+result = "sample:ember_anvil"
+ingredients = [["IronAnvil", 1], ["sample:ember_ore", 10]]
+station = "IronAnvil"
+
+[[recipe]]
+result = "sample:ember_wall"
+stack = 4
+ingredients = [["sample:ember_ore", 1]]
 station = "WorkBench"

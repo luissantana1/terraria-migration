@@ -70486,7 +70486,16 @@ pub fn can_cut_tiles<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> bool {
 }
 
 /// `Projectile.CanExplodeTile` (Projectile.cs:80402).
+#[inline]
 pub fn can_explode_tile<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut x: i32, mut y: i32, mut explode_hardmode_ores: bool) -> bool {
+    let mut own: i32 = crate::mods::enter_tile_at(g, x, y);
+    let mut can: bool = projectile::can_explode_tile_of_vanilla(g, this, x, y, explode_hardmode_ores);
+    crate::mods::leave_tile_at(g, x, y, own);
+    return can;
+}
+
+/// `Projectile.CanExplodeTileOfVanilla` (Projectile.cs:80402).
+pub fn can_explode_tile_of_vanilla<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut x: i32, mut y: i32, mut explode_hardmode_ores: bool) -> bool {
     if (unsafe { g.main.tile_dungeon.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()
         || unsafe { g.tile_id_sets.basic_chest.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
     {

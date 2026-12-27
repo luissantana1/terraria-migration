@@ -146,6 +146,10 @@ fn make(new: NewWorld, folder: PathBuf, watch: Arc<Watch>) -> Made {
         Err(Failure::Broken(e)) => return Made::Failed(e),
     };
     eprintln!("[client] new world {:?}, seed {:?}: {} bytes in {:?}, {}", new.header.name, new.header.seed_text, file.len(), started.elapsed(), path.display());
+    let saves = folder.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    if !trs_game::mods::load::of(&saves).mods.is_empty() {
+        trs_game::mods::saves::new_world(&path);
+    }
     row(&path, &file).map_or_else(Made::Failed, |r| Made::World(Box::new(r)))
 }
 

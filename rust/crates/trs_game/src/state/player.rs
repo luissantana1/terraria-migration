@@ -14949,7 +14949,24 @@ pub fn get_pan_control_values<'a>(g: &'a Gen, this: &Ref<player::Object>, pan_fa
 }
 
 /// `Player.GetPickaxeDamage` (Player.cs:54641).
+#[inline]
 pub fn get_pickaxe_damage<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut x: i32,
+    mut y: i32,
+    mut pick_power: i32,
+    mut hit_buffer_index: i32,
+    mut tile_target: TileRef<'a>,
+) -> i32 {
+    let mut own: i32 = crate::mods::enter_tile(g, tile_target);
+    let mut n: i32 = player::get_pickaxe_damage_of_vanilla(g, this, x, y, pick_power, hit_buffer_index, tile_target);
+    crate::mods::leave_tile(g, tile_target, own);
+    return (if (own < 0i32) { n } else { crate::mods::pick_damage(g, own, pick_power, n) });
+}
+
+/// `Player.GetPickaxeDamageOfVanilla` (Player.cs:54641).
+pub fn get_pickaxe_damage_of_vanilla<'a>(
     g: &'a Gen,
     this: &Ref<player::Object>,
     mut x: i32,
@@ -51575,6 +51592,9 @@ pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_
     }
     let mut flag: bool = this.release_use_tile.get();
     if !this.tile_interact_attempted.get() {
+        return;
+    }
+    if (flag && crate::mods::use_tile(g, this.clone(), my_x, my_y)) {
         return;
     }
     let mut flag2: bool = false;

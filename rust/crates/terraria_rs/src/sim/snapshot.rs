@@ -932,7 +932,7 @@ impl StationsSection {
 
     /// `Player.adjTile[tile]` for a station tile; false for a tile that no recipe names.
     pub fn adj_tile(&self, tile: i32) -> bool {
-        STATION_TILES.iter().position(|&t| t == tile).is_some_and(|k| (self.tiles >> k) & 1 == 1)
+        crate::item::modded::stations().iter().position(|&t| t == tile).is_some_and(|k| (self.tiles >> k) & 1 == 1)
     }
 
     #[cfg(test)]
@@ -974,8 +974,10 @@ fn decode_stations(rest: &[u8]) -> Result<(StationsSection, &[u8]), String> {
     if s.flags & !STATION_FLAGS_ALL != 0 {
         return Err(format!("stations flags {:#x} name bits past 3", s.flags));
     }
-    if s.tiles >> STATION_TILES.len() != 0 {
-        return Err(format!("stations tiles {:#x} name bits past {}", s.tiles, STATION_TILES.len()));
+    // Those of mods follow (plan 82, 14c-3a).
+    let known = crate::item::modded::stations().len() as u32;
+    if s.tiles.checked_shr(known).unwrap_or(0) != 0 {
+        return Err(format!("stations tiles {:#x} name bits past {known}", s.tiles));
     }
     if s.owner == ITEM_OWNER_NONE && (s.flags != 0 || s.tiles != 0) {
         return Err("stations set with no owner".into());

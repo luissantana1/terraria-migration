@@ -5,6 +5,7 @@
 //!                  /items.toml      [[item]] name = "blade", like = "CopperShortsword", title = "…", tooltip = "…", damage = 40, …
 //!                  /….toml          what it changes in vanilla (14b): see `content`
 //!                  /projectiles.toml, /buffs.toml, /npcs.toml     [[projectile]], [[buff]] and [[npc]]: see `read_projectile`, `read_buff`, `read_npc`
+//!                  /tiles.toml      [[tile]] and [[wall]]: see `read_tile`
 //!                  /Images/blade.png                 the picture of its item, projectile or buff of that name
 //!                  /Sounds/zap.wav                   a sound (16-bit PCM), for `use_sound` and its code
 //!                  /Replace/Images/Item_1.png, /Replace/Sounds/Item_1.wav     in the place of vanilla's file of that name
@@ -17,7 +18,7 @@
 //! are no name: what is saved is called `mod:item`.
 
 use super::content::{npc_field, projectile_field, when_of, Content, Reader, Values, When};
-use crate::state::{buff_id, item_id, npc, npcid, projectile, projectile_id};
+use crate::state::{buff_id, item_id, npc, npcid, projectile, projectile_id, tile_id, wall_id};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -114,6 +115,48 @@ pub const PLACES: [&str; 24] = [
     "glowing_mushroom", "graveyard", "meteor", "underground_desert", "water", "day", "night", "rain", "blood_moon", "eclipse",
 ];
 
+/// A mod's tile (14c-3a): a block, or a piece of furniture when `like` is one. It has its own number in the world and stands in vanilla's lists where `like`
+/// stands. In a world's file it is `like` (`saves`).
+#[derive(Debug)]
+pub struct Tile {
+    pub key: String,
+    pub like: i32,
+    pub title: String,
+    /// Laid out as the picture of `like`.
+    pub image: Option<(PathBuf, (i32, i32))>,
+    /// The pickaxe it needs, in the place of what `like` needs.
+    pub min_pick: Option<i32>,
+    /// So many times as long to dig.
+    pub hardness: f32,
+    pub light: Option<[f32; 3]>,
+    /// What it leaves, by its name; `none`: nothing. Without the word: the item that places it.
+    drop: Option<String>,
+    pub ore: Option<Ore>,
+}
+
+/// Veins in a new world.
+#[derive(Debug)]
+pub struct Ore {
+    /// For each 100,000 tiles of the world (vanilla's copper: 6 near the surface, 8 and 20 below).
+    pub veins: f64,
+    /// Between which of `DEPTHS`.
+    pub depth: (usize, usize),
+    /// How wide and how long a vein is (`OreRunner`), each from and to.
+    pub size: (i32, i32),
+    pub length: (i32, i32),
+    /// Also into worlds that are there already.
+    pub old_worlds: bool,
+}
+pub const DEPTHS: [&str; 5] = ["sky", "surface", "rock", "underworld", "bottom"];
+
+#[derive(Debug)]
+pub struct Wall {
+    pub key: String,
+    pub like: i32,
+    pub image: Option<(PathBuf, (i32, i32))>,
+    drop: Option<String>,
+}
+
 /// What a name is the name of: an item and a projectile may have the same one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum What {
@@ -122,10 +165,12 @@ pub enum What {
     Buff,
     Sound,
     Npc,
+    Tile,
+    Wall,
 }
 
 /// The mods' sounds are kinds of `SoundID` of their own, from this number on.
-pub use terraria_rs::item::modded::{FIRST_SOUND, VANILLA_BUFFS, VANILLA_NPCS};
+pub use terraria_rs::item::modded::{FIRST_SOUND, VANILLA_BUFFS, VANILLA_NPCS, VANILLA_TILES, VANILLA_WALLS};
 
 impl Item {
     /// Makes the values of `like` its own.
@@ -145,6 +190,8 @@ pub struct Mod {
     projectiles: Vec<Projectile>,
     buffs: Vec<Buff>,
     npcs: Vec<Npc>,
+    tiles: Vec<Tile>,
+    walls: Vec<Wall>,
     /// `mod:name` and the file.
     sounds: Vec<(String, PathBuf)>,
     /// The name of a file of vanilla, and what stands in its place.
@@ -164,6 +211,8 @@ pub struct Loaded {
     pub(super) projectiles: Vec<(usize, usize)>,
     buffs: Vec<(usize, usize)>,
     pub(super) npcs: Vec<(usize, usize)>,
+    pub(super) tiles: Vec<(usize, usize)>,
+    pub(super) walls: Vec<(usize, usize)>,
     /// From `FIRST_SOUND` on.
     pub sounds: Vec<PathBuf>,
     ids: HashMap<(What, String), i32>,
@@ -171,6 +220,8 @@ pub struct Loaded {
     pub content: Content,
     /// The lines of `last-load.txt`.
     pub report: Vec<String>,
+    /// The tiles of mods something is made at.
+    pub stations: Vec<i32>,
 }
 
 /// The numbers of items are 16 bits wide.
@@ -192,6 +243,22 @@ impl Loaded {
     pub fn npc(&self, id: i32) -> Option<&Npc> {
         let n = usize::try_from(id.checked_sub(VANILLA_NPCS)?).ok()?;
         self.npcs.get(n).map(|&(m, i)| &self.mods[m].npcs[i])
+    }
+    #[inline]
+    pub fn tile(&self, id: i32) -> Option<&Tile> {
+        let n = usize::try_from(id.checked_sub(VANILLA_TILES)?).ok()?;
+        self.tiles.get(n).map(|&(m, i)| &self.mods[m].tiles[i])
+    }
+    #[inline]
+    pub fn wall(&self, id: i32) -> Option<&Wall> {
+        let n = usize::try_from(id.checked_sub(VANILLA_WALLS)?).ok()?;
+        self.walls.get(n).map(|&(m, i)| &self.mods[m].walls[i])
+    }
+    pub fn tiles(&self) -> impl Iterator<Item = (i32, &Tile)> {
+        (VANILLA_TILES..).zip(self.tiles.iter().map(|&(m, i)| &self.mods[m].tiles[i]))
+    }
+    pub fn walls(&self) -> impl Iterator<Item = (i32, &Wall)> {
+        (VANILLA_WALLS..).zip(self.walls.iter().map(|&(m, i)| &self.mods[m].walls[i]))
     }
     pub fn npcs(&self) -> impl Iterator<Item = (i32, &Npc)> {
         (VANILLA_NPCS..).zip(self.npcs.iter().map(|&(m, i)| &self.mods[m].npcs[i]))
@@ -310,12 +377,22 @@ pub fn read(folder: &Path) -> Loaded {
         own.extend((VANILLA_BUFFS + l.buffs.len() as i32..).zip(&m.buffs).map(|(n, i)| ((What::Buff, i.key.clone()), n)));
         own.extend((VANILLA_NPCS + l.npcs.len() as i32..).zip(&m.npcs).map(|(n, i)| ((What::Npc, i.key.clone()), n)));
         own.extend((FIRST_SOUND + l.sounds.len() as i32..).zip(&m.sounds).map(|(n, i)| ((What::Sound, i.0.clone()), n)));
+        let (first_tile, first_wall) = (VANILLA_TILES + l.tiles.len() as i32, VANILLA_WALLS + l.walls.len() as i32);
+        own.extend((first_tile..).zip(&m.tiles).map(|(n, i)| ((What::Tile, i.key.clone()), n)));
+        own.extend((first_wall..).zip(&m.walls).map(|(n, i)| ((What::Wall, i.key.clone()), n)));
         let id = |what: What, key: &str| l.number(what, key).or_else(|| own.get(&(what, key.to_string())).copied());
         let content = Content::read(&m.folder, &id).and_then(|mut c| {
             // Before what the new items name is added to it.
             let counts = c.counts();
             for (id_, i) in (first..).zip(&m.items) {
                 c.lists(id_, &mut i.lists.clone(), &Reader { id: &id }).map_err(|e| format!("items.toml, {}: {e}", i.key))?;
+            }
+            let tiles = (first_tile..).zip(&m.tiles).map(|(n, t)| (What::Tile, n, &t.key, &t.drop));
+            for (what, n, key, drop) in tiles.chain((first_wall..).zip(&m.walls).map(|(n, w)| (What::Wall, n, &w.key, &w.drop))) {
+                if let Some(d) = drop {
+                    let item = if d == "none" { -1 } else { Reader { id: &id }.known(What::Item, d).map_err(|e| format!("tiles.toml, {key}: drop: {e}"))? };
+                    c.left.insert((what, n), item);
+                }
             }
             Ok((c, counts))
         });
@@ -332,7 +409,7 @@ pub fn read(folder: &Path) -> Loaded {
                 let functions = m.code.as_ref().map_or(0, |c| c.1.len());
                 #[cfg(not(feature = "wasm"))]
                 let functions = 0;
-                let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.npcs.len(), "new NPCs"), (m.sounds.len(), "sounds"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
+                let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.npcs.len(), "new NPCs"), (m.tiles.len(), "tiles"), (m.walls.len(), "walls"), (m.sounds.len(), "sounds"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
                 let more: String = more.iter().filter(|a| a.0 > 0).map(|a| format!(", {} {}", a.0, a.1)).collect();
                 l.report.push(format!("{next} {}: loaded, {} items{more}{}", m.version, m.items.len(), counts));
                 l.content.add(c);
@@ -348,8 +425,17 @@ pub fn read(folder: &Path) -> Loaded {
         l.projectiles.extend((0..m.projectiles.len()).map(|n| (me, n)));
         l.buffs.extend((0..m.buffs.len()).map(|n| (me, n)));
         l.npcs.extend((0..m.npcs.len()).map(|n| (me, n)));
+        l.tiles.extend((0..m.tiles.len()).map(|n| (me, n)));
+        l.walls.extend((0..m.walls.len()).map(|n| (me, n)));
         l.sounds.extend(m.sounds.iter().map(|s| s.1.clone()));
         l.mods.push(m);
+    }
+    l.stations = l.content.recipes.iter().map(|r| r.station).filter(|s| *s >= VANILLA_TILES).collect();
+    l.stations.sort_unstable();
+    l.stations.dedup();
+    if l.stations.len() > super::content::MOST_STATIONS {
+        l.report.push(format!("more than {} tiles of mods to make things at: the window does not show what is made at the others", super::content::MOST_STATIONS));
+        l.stations.truncate(super::content::MOST_STATIONS);
     }
     for m in found.values() {
         let missing: Vec<&str> = m.needs.iter().map(String::as_str).filter(|n| !l.mods.iter().any(|m| m.name == *n)).collect();
@@ -401,6 +487,8 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
     let projectiles = rows(folder, "projectiles.toml", "projectile", |t| read_projectile(folder, &name, t), |i| &i.key)?;
     let buffs = rows(folder, "buffs.toml", "buff", |t| read_buff(folder, &name, t), |i| &i.key)?;
     let npcs = rows(folder, "npcs.toml", "npc", |t| read_npc(folder, &name, t), |i| &i.key)?;
+    let tiles = rows(folder, "tiles.toml", "tile", |t| read_tile(folder, &name, t), |i| &i.key)?;
+    let walls = rows(folder, "tiles.toml", "wall", |t| read_wall(folder, &name, t), |i| &i.key)?;
     let mut sounds = vec![];
     for (n, file) in files(&folder.join("Sounds"), "wav")? {
         let mut t = Table::from_iter([("name".to_string(), Value::String(n))]);
@@ -429,6 +517,8 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
         projectiles,
         buffs,
         npcs,
+        tiles,
+        walls,
         sounds,
         replaced,
         #[cfg(feature = "wasm")]
@@ -572,13 +662,76 @@ fn read_npc(folder: &Path, owner: &str, mut t: Table) -> Result<Npc, String> {
     Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, changes })
 }
 
+/// These are more than their tile: a chest has its things, a sign its text, a door a second kind.
+const NOT_LIKE: [i32; 24] = [10, 11, 21, 55, 85, 88, 128, 269, 334, 378, 386, 387, 388, 389, 395, 423, 425, 441, 467, 468, 470, 471, 475, 573];
+
+/// `[[tile]] name = "ember_ore", like = "Cobalt", title = "…", min_pick = 65, hardness = 1.5, light = [0.4, 0.1, 0.0], drop = "ember_ore" (or "none"),
+/// ore = { veins = 4.0, depth = ["rock", "bottom"], size = [3, 6], length = [3, 7], old_worlds = true }`. The item that places it says `places`.
+fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
+    let name = good_name(&mut t)?;
+    let said = |e: String| format!("{name}: {e}");
+    let like = text(&mut t, "like")?.ok_or(format!("{name}: no like, the tile of vanilla it behaves like"))?;
+    let like = tile_id::search_id(&like).ok_or(format!("{name}: vanilla has no tile {like:?}"))?;
+    if NOT_LIKE.contains(&like) {
+        return Err(format!("{name}: a mod's tile cannot be like a chest, a sign, a door or one that holds an item"));
+    }
+    let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
+    let min_pick = t.remove("min_pick").map(|v| whole(&v, 0, 100_000)).transpose().map_err(|e| format!("{name}: min_pick {e}"))?;
+    let hardness = t.remove("hardness").map_or(Ok(1.0), |v| part(&v)).map_err(|e| format!("{name}: hardness {e}"))?;
+    if !(0.01..=1000.0).contains(&hardness) {
+        return Err(format!("{name}: hardness is not between 0.01 and 1000"));
+    }
+    let light = t.remove("light").map(|v| match v.as_array().map(|a| a.iter().map(part).collect::<Result<Vec<_>, _>>()) {
+        Some(Ok(l)) if l.len() == 3 && l.iter().all(|c| (0.0..=2.0).contains(c)) => Ok([l[0], l[1], l[2]]),
+        _ => Err(format!("{name}: light is not [red, green, blue], each from 0 to 2")),
+    });
+    let ore = t.remove("ore").map(|v| {
+        let mut t = v.try_into::<Table>().map_err(|_| "it is not { veins = 4.0, depth = [\"rock\", \"bottom\"] }")?;
+        let veins = part(&t.remove("veins").ok_or("no veins")?).map_err(|e| format!("veins {e}"))? as f64;
+        if !(0.0..=1000.0).contains(&veins) {
+            return Err("veins is not between 0 and 1000".to_string());
+        }
+        let depth: Vec<String> = t.remove("depth").and_then(|v| v.try_into().ok()).unwrap_or_default();
+        let depth: Vec<usize> = depth.iter().filter_map(|d| DEPTHS.iter().position(|p| p == d)).collect();
+        let &[from, to] = depth.as_slice() else { return Err(format!("depth is not two of {}", DEPTHS.join(", "))) };
+        if from >= to {
+            return Err("depth: the first is not above the second".to_string());
+        }
+        let mut two = |key: &str, none| match t.remove(key) {
+            None => Ok(none),
+            Some(v) => match v.as_array().map(|a| a.iter().map(|n| whole(n, 1, 100)).collect::<Result<Vec<_>, _>>()) {
+                Some(Ok(n)) if n.len() == 2 && n[0] <= n[1] => Ok((n[0], n[1])),
+                _ => Err(format!("{key} is not [3, 6], from 1 to 100")),
+            },
+        };
+        let (size, length) = (two("size", (3, 6))?, two("length", (3, 7))?);
+        let old_worlds = maybe(&mut t, "old_worlds")?.unwrap_or(false);
+        nothing_left(&t)?;
+        Ok(Ore { veins, depth: (from, to), size, length, old_worlds })
+    });
+    let ore = ore.transpose().map_err(|e| format!("{name}: ore: {e}"))?;
+    let drop = text(&mut t, "drop")?;
+    nothing_left(&t).map_err(said)?;
+    Ok(Tile { key: format!("{owner}:{name}"), like, title, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, drop, ore })
+}
+
+/// `[[wall]] name = "ember_wall", like = "Stone", drop = "none"`.
+fn read_wall(folder: &Path, owner: &str, mut t: Table) -> Result<Wall, String> {
+    let name = good_name(&mut t)?;
+    let like = text(&mut t, "like")?.ok_or(format!("{name}: no like, the wall of vanilla it behaves like"))?;
+    let like = wall_id::search_id(&like).filter(|id| *id > 0).ok_or(format!("{name}: vanilla has no wall {like:?}"))?;
+    let drop = text(&mut t, "drop")?;
+    nothing_left(&t).map_err(|e| format!("{name}: {e}"))?;
+    Ok(Wall { key: format!("{owner}:{name}"), like, image: picture(folder, &format!("{name}_wall"))?, drop })
+}
+
 fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
     let name = good_name(&mut t)?;
     let like = text(&mut t, "like")?.ok_or(format!("{name}: no like, the item of vanilla it starts from"))?;
     let like = item_id::search_id(&like).filter(|id| (1..VANILLA_ITEM_COUNT).contains(id)).ok_or(format!("{name}: vanilla has no item {like:?}"))?;
     let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
     let tooltip = text(&mut t, "tooltip")?.unwrap_or_default();
-    let mut lists: Table = ["groups", "sets", "research", "buff", "use_sound"].iter().filter_map(|k| Some((k.to_string(), t.remove(*k)?))).collect();
+    let mut lists: Table = ["groups", "sets", "research", "buff", "use_sound", "places"].iter().filter_map(|k| Some((k.to_string(), t.remove(*k)?))).collect();
     if t.get("shoot").is_some_and(Value::is_str) {
         lists.extend(t.remove("shoot").map(|v| ("shoot".to_string(), v)));
     }
@@ -621,6 +774,7 @@ pub(super) fn written(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), S
     match name {
         "shoot" => whole(v, 0, PROJECTILE_TYPES as i64 - 1).map(drop)?,
         "buff_type" => whole(v, 0, VANILLA_BUFFS as i64 - 1).map(drop)?,
+        "create_tile" | "create_wall" | "place_style" => return Err("is not known: what it puts down is `places`".into()),
         _ => {}
     }
     field(r, name, v)
@@ -642,6 +796,9 @@ pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), Str
                 "shoot" => r.shoot = within(0, i16::MAX.into())?,
                 "buff_type" => r.buff_type = within(0, i16::MAX.into())?,
                 "rare" => r.rare = within(-13, 11)?,
+                "create_tile" => r.create_tile = within(-1, u16::MAX.into())?,
+                "create_wall" => r.create_wall = within(-1, u16::MAX.into())?,
+                "place_style" => r.place_style = within(0, i16::MAX.into())?,
                 _ => return Err("is not known".into()),
             }
         };

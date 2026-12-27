@@ -58,7 +58,7 @@ pub fn pairs(rows: &[SlotInput]) -> Vec<(i32, i32)> {
 /// the station tiles from the stations section (only the tiles of `STATION_TILES` can be set), the three adjacency flags, the
 /// Mechdusa seed flag, and the three player-row facts the caller passes in.
 pub fn craft_environment(st: &StationsSection, zone_snow: bool, zone_graveyard: bool, unlocked_biome_torches: bool) -> Environment {
-    let adj_tiles = STATION_TILES.iter().copied().filter(|&t| station_adj_tile(st, t)).collect();
+    let adj_tiles = terraria_rs::item::modded::stations().into_iter().filter(|&t| station_adj_tile(st, t)).collect();
     Environment {
         adj_tiles,
         adj_water_source: station_flag(st, STATION_FLAG_WATER),
