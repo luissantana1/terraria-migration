@@ -87,7 +87,7 @@ impl MouseTextClient {
 
     /// Layer 33: the hover name, the ruler text and the instrument text, in vanilla's order. Draws under the UI matrix.
     pub fn draw_layer(&mut self, batch: &mut UiBatch, fonts: &TextFonts, input: &TextInput, layer: &Layer33In, resolve: &dyn Fn(&str) -> String, ui_scale: f32) -> Result<Layer33Out, UiError> {
-        batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Point, Some(ui_matrix(ui_scale)))?;
+        batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(ui_matrix(ui_scale)))?;
         let out = mouse_text::draw_mouse_text_layer(batch, fonts, &mut self.state, layer, resolve, input)?;
         batch.end()?;
         Ok(out)

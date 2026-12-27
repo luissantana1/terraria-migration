@@ -148,3 +148,11 @@ Seen to work: zoom and interface scale by dragging, autosave (the interval short
 hover, autofire, pickup text, building grid, tooltip boxes, new items' highlight, quick trash, event bar, portraits off, both smart
 cursor modes, all seven colour sliders. Left: placement preview (above); the older portraits appear a moment late; the lock-on with a real
 gamepad and the save while online were not played.
+
+## Jagged interface icons (2026-12-27, user)
+
+The inventory, hotbar, info icons, builder switches, event, boss and health bars, hover text, sign bubble and the icons on both maps were drawn with
+the nearest texel (`SpriteSampler::Point`), so icons shrunk to 85 % had uneven pixels. A vanilla interface layer begins with a null sampler, which is
+LinearClamp (`GameInterfaceLayer.Draw`): they are `Linear` now. Sharp in vanilla too, so kept: breath, buffs (inventory closed), the map's picture, the minimap's frame,
+the coins at a revenge marker. `UiBatch::set_sampler` changes it within a batch. The scale rules (`UIScaleMax`, the first start's
+height / 1080 * 1.1) were already vanilla's. Not compared side by side with vanilla; the full-screen map was not pictured.

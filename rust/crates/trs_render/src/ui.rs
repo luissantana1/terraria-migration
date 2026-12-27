@@ -230,6 +230,12 @@ impl UiBatch {
         self.open.take().is_some()
     }
 
+    /// Changes the open batch's sampler (vanilla's `End` and `Begin` with the same matrix and another `SamplerState`).
+    pub fn set_sampler(&mut self, sampler: SpriteSampler) -> Result<(), UiError> {
+        self.open.as_mut().ok_or(UiError::NoBatch)?.sampler = sampler;
+        Ok(())
+    }
+
     /// Closes the batch (`SpriteBatch.End`).
     pub fn end(&mut self) -> Result<(), UiError> {
         self.open.take().ok_or(UiError::NoBatch)?;

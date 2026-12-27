@@ -242,7 +242,7 @@ pub fn draw_menu_cursor(state: &HudState, batch: &mut UiBatch, assets: &Assets, 
 pub fn draw_hotbar_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, frame: &HotbarFrame, screen: &HudScreen) -> Result<HotbarOut, SlotDrawError> {
     let input = frame.input();
     let text = TextInput { pulse: frame.frame.mouse_text_colour, mouse: [screen.mouse[0] as f32, screen.mouse[1] as f32], glyph_time: frame.glyph_time };
-    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(screen.ui_scale)))?;
     let out = hotbar_layer(batch, assets, fonts, &text, &frame.frame, &mut state.hotbar, &input)?;
     batch.end()?;
     Ok(out)
@@ -290,7 +290,7 @@ pub fn draw_info_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Asset
     };
     let kept = std::cell::RefCell::new(std::mem::take(&mut state.info_kept));
     let other = |n: usize| info_other(texts, snap, &p, &row, &mut kept.borrow_mut(), n, npc_name, banners);
-    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(screen.ui_scale)))?;
     let out = info_accessories(batch, assets, fonts, &ip, &w, &ui, &texts.labels, &other);
     batch.end()?;
     state.info_kept = kept.into_inner();
@@ -312,7 +312,7 @@ pub fn draw_builder_layer(batch: &mut UiBatch, assets: &Assets, snap: &Snapshot,
         mouse_left: screen.mouse_left,
         mouse_left_release: screen.mouse_left_release,
     };
-    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(screen.ui_scale)))?;
     let out = builder_toggles(batch, assets, [10.0, 77.0], &status, rulers[0], rulers[1], &gates, p.sign, &ui, labels);
     batch.end()?;
     Ok(Some(out?))
@@ -387,7 +387,7 @@ pub fn draw_invasion_layer(state: &mut HudState, batch: &mut UiBatch, assets: &A
     if records.is_empty() {
         return Ok(());
     }
-    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale))).map_err(|e| format!("{e:?}"))?;
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(screen.ui_scale))).map_err(|e| format!("{e:?}"))?;
     let drawn = draw_layer_records(batch, assets, fonts, &no_slot_frame(), &TextInput::default(), &records);
     batch.end().map_err(|e| format!("{e:?}"))?;
     drawn.map_err(|e| format!("{e:?}"))
@@ -485,7 +485,7 @@ pub fn draw_boss_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets: &
         return Ok(());
     }
     let textures = BarTextures { boss_bar, magic_pixel: assets.get("Images/MagicPixel") };
-    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale))).map_err(|e| format!("{e:?}"))?;
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(screen.ui_scale))).map_err(|e| format!("{e:?}"))?;
     let drawn = draw_bar_records(batch, fonts, &textures, &heads, &records);
     batch.end().map_err(|e| format!("{e:?}"))?;
     drawn.map_err(|e| format!("{e:?}"))
@@ -579,7 +579,7 @@ pub fn draw_health_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets:
     };
     let world = BarWorld { settings: 1, expert_mode: expert, time_hourly: snap.world.global_time_wrapped_hourly as f32 };
     let reads = ClientBarReads { light };
-    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(matrix))?;
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(matrix))?;
     let dhb = entity_health_bars(batch, assets, &s, &pv, &mut npcs, &reads, world, state.destroyer_hb);
     batch.end()?;
     state.destroyer_hb = dhb?;

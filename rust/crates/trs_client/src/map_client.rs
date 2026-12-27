@@ -741,6 +741,8 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
         game_menu: false,
         in_game_ui_visible: false,
     };
+    // The map itself is sharp, what lies on it is smoothed (Main.cs 56784).
+    batch.set_sampler(SpriteSampler::Linear)?;
     let out = draw_full_map(batch, assets, &full_in, &data, &mut mc.view, &mut mc.full, Some(&mut overlay))?;
     batch.end()?;
     if let Some(v) = out.overlay_scale {

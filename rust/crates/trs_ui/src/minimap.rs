@@ -25,6 +25,7 @@
 //! and style 2 paths (8f2d, 8f2e), the `Begin`/`End` sequence and the matrices of vanilla (the caller opens the batch in the
 //! space of `transformMatrix2`, scaled by `MapScale`), and `MapRenderer.CheckMapTargets` (8f3a6). See the status in plan 70.
 
+use trs_render::SpriteSampler;
 use trs_render::ui::{UiBatch, UiError};
 
 use crate::draw::{Assets, Tex};
@@ -410,6 +411,10 @@ fn draw_minimap(
         }
     };
     let rect = [mini_x, mini_y, MINIMAP_SIZE, MINIMAP_SIZE];
+    // Main.cs 56784: smoothed above the map's own size, and the heads always (56882).
+    if num5 > 1.0 {
+        batch.set_sampler(SpriteSampler::Linear)?;
+    }
     if let Some(icons) = icons {
         icons.draw(batch, assets, [num12, num13], [num3 + num10, num4 + num11], Some(rect), num5, num48, b as i32, input.mouse_screen, input.screen, input.now, &mut out.text)?;
         out.pylon = icons.pylons.clone();
@@ -419,6 +424,7 @@ fn draw_minimap(
     let revenge_hit = draw_revenge_markers(batch, assets, input.revenge, &misc_place)?;
     draw_misc_map_icons(batch, assets, &input.misc, &misc_place, &mut out.text)?;
     let m = NpcMinimapIn { x2: num3, y2: num4, scale: num5, alpha: b, x_off: num10, y_off: num11, left: num12, top: num13, head_scale: num48, rect };
+    batch.set_sampler(SpriteSampler::Linear)?;
     draw_npc_icons2(batch, heads, npcs, mouse, &m, &mut out.text)?;
     let players_in = MinimapPlayersIn { top_left: [num12, num13], scale: num5, base: [num3, num4], pan: [num10, num11], rect, head_scale: num48, alpha: b };
     if let Some(j) = draw_minimap_players(batch, assets, heads, ctx, players, mouse, &players_in, &mut out.text)? {
@@ -428,6 +434,7 @@ fn draw_minimap(
         out.text = None;
         out.revenge_money = Some(money);
     }
+    batch.set_sampler(SpriteSampler::Point)?;
     minimap_frame::draw_foreground(batch, assets, input.frame, frame_pos, frame_state)?;
     Ok(())
 }
@@ -436,7 +443,7 @@ fn draw_minimap(
 mod tests {
     use super::*;
     use trs_render::ui::UiCall;
-    use trs_render::{Blend, SpriteSampler, TextureId};
+    use trs_render::{Blend, TextureId};
 
     struct NoHeads;
 

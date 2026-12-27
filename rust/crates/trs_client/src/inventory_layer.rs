@@ -1323,7 +1323,7 @@ pub fn draw_layer(
     if !g.player_inventory {
         return Ok(InventoryOut::default());
     }
-    batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Point, Some(trs_ui::layer_driver::ui_matrix(ui_scale)))?;
+    batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(ui_scale)))?;
     let out = draw_inventory(batch, assets, fonts, state, t, pf, f, text, g, cont, bn, cr)?;
     batch.end()?;
     Ok(out)
