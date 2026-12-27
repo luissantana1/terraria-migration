@@ -266,13 +266,24 @@ impl WorldMap {
         light: &dyn Fn(i32, i32) -> [f32; 3],
         area: MapRect,
         scene: MapRect,
+        mode: crate::light::LightMode,
     ) -> usize {
         let world_rect = rect_inflate(MapRect { x: 0, y: 0, w: self.width as i32, h: self.height as i32 }, -40, -40);
         let area = rect_intersect(rect_intersect(area, world_rect), scene);
         let mut changed = 0;
         for i in area.x..rect_right(area) {
             for j in area.y..rect_bottom(area) {
-                let b = light_byte(light(i, j));
+                let c = light(i, j);
+                let b = if mode == crate::light::LightMode::Color {
+                    light_byte(c)
+                } else {
+                    // `LegacyLighting.TryUpdatingMapWithLight`.
+                    let b = light_byte(if mode.retro() { c } else { c.map(|v| v * 1.5) });
+                    let t = world.tile(i, j);
+                    let sky = (j as f64) < world.world_surface as f64 && !t.active() && t.wall == 0 && t.liquid == 0;
+                    let known = self.tiles[self.index(i, j)].light > 0;
+                    if sky || (b > 18 || known) && b < 22 { 22 } else { b }
+                };
                 if self.update_lighting(env, world, i, j, b) {
                     changed += 1;
                 }
@@ -551,14 +562,14 @@ mod tests {
         let mut m = WorldMap::new(100, 100);
         let lit = |_x: i32, _y: i32| [1.0f32, 1.0, 1.0];
         // The inset world is 40..60 on each axis (inflate -40 of the 100-tile world): 20 by 20 tiles.
-        let n = m.light_pass(&env, &w, &lit, MapRect { x: 0, y: 0, w: 100, h: 100 }, MapRect { x: 0, y: 0, w: 100, h: 100 });
+        let n = m.light_pass(&env, &w, &lit, MapRect { x: 0, y: 0, w: 100, h: 100 }, MapRect { x: 0, y: 0, w: 100, h: 100 }, crate::light::LightMode::Color);
         assert_eq!(n, 400, "the inset area is 20 by 20 tiles");
         assert!(m.is_revealed(40, 40) && m.is_revealed(59, 59));
         assert!(!m.is_revealed(39, 50), "the 40-tile border is never lit by the pass");
         assert!(!m.is_revealed(60, 50));
         // The scene area cuts the pass as well.
         let mut m2 = WorldMap::new(100, 100);
-        let n2 = m2.light_pass(&env, &w, &lit, MapRect { x: 0, y: 0, w: 100, h: 100 }, MapRect { x: 40, y: 40, w: 5, h: 5 });
+        let n2 = m2.light_pass(&env, &w, &lit, MapRect { x: 0, y: 0, w: 100, h: 100 }, MapRect { x: 40, y: 40, w: 5, h: 5 }, crate::light::LightMode::Color);
         assert_eq!(n2, 25);
         assert!(!m2.is_revealed(50, 50));
     }

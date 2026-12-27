@@ -69,7 +69,7 @@ pub fn draw_horizon(h: &Horizon, env: &SurfaceEnv, ids: &SurfaceIds, front: &[f3
         ([157, 192, 255], front[4], ids.ocean_bg == 283),
     ];
     for (color, weight, shown) in drawers {
-        if weight > 0f32 && shown {
+        if weight > 0f32 && shown && env.background_enabled {
             let c: [u8; 3] = std::array::from_fn(|i| (f32::from(color[i]) / 255f32 * (f32::from(base[i]) / 255f32) * 255f32) as u8);
             out.push(BgDraw::rect(Sheet::Event(GRADIENT_DITHER), drawer_rect(env), color_mul([c[0], c[1], c[2], 255], weight)));
         }

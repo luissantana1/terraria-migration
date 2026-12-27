@@ -247,6 +247,10 @@ impl FilterLayer {
         let (w, h) = (px.0 as f32 / zoom, px.1 as f32 / zoom);
         let tl = [v.camera[0] - w / 2.0, v.camera[1] - h / 2.0];
         let mut out = Vec::new();
+        // `Filters.Scene` runs with `Lighting.NotRetro` only.
+        if crate::look_settings::now().light.retro() {
+            return out;
+        }
         for i in self.scene.visible_chain() {
             let f = &self.scene.filters[i];
             let Some(pass) = screen_pass_index(&f.shader.pass) else { continue };

@@ -243,6 +243,10 @@ pub struct DrawEnv {
     pub liquid_alpha: Option<[f32; 15]>,
     /// The local player's `lavaOpacity`.
     pub lava_opacity: f32,
+    /// `Main.gfxQuality`.
+    pub quality: f32,
+    /// `!Lighting.NotRetro`: the lighting modes Retro and Trippy.
+    pub retro: bool,
     /// What lies on the furniture, by the furniture's top left tile.
     pub contents: std::collections::HashMap<(i32, i32), Contents>,
 }
@@ -260,6 +264,8 @@ impl Default for DrawEnv {
             light: None,
             liquid_alpha: None,
             lava_opacity: 1.0,
+            quality: 1.0,
+            retro: false,
             contents: Default::default(),
         }
     }

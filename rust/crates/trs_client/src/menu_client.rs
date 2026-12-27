@@ -1665,6 +1665,7 @@ impl MenuClient {
                 MenuEvent::CycleResourceSet => crate::options_client::cycle_resource_set(&mut self.settings),
                 MenuEvent::CycleNpcPortraitMode => crate::options_client::cycle_portrait(&mut self.settings),
                 MenuEvent::CycleFrameSkipMode => crate::options_client::cycle_frame_skip(&mut self.settings),
+                MenuEvent::NextLightMode => crate::look_settings::next_light_mode(&mut self.settings),
                 MenuEvent::ToggleBossLifeText => self.settings.boss_life_text = !self.settings.boss_life_text,
                 MenuEvent::ApplyDisplayMode { width, height, .. } => self.resolution_requested = Some([*width, *height]),
                 MenuEvent::PlayWorld => self.outcome = Some(MenuOutcome::Play),

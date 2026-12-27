@@ -4,6 +4,7 @@
 
 pub mod engine;
 pub mod fast_random;
+pub mod legacy;
 pub mod map;
 pub mod scanner;
 pub mod sky;
@@ -11,6 +12,7 @@ pub(crate) mod tile_light;
 
 pub use engine::{Engine, LightView, Rect};
 pub use fast_random::FastRandom;
+pub use legacy::LightMode;
 pub use tile_light::torch_light;
 pub(crate) use tile_light::{portal_color, SCENE_DEFAULTS};
 pub use map::{LightMap, Mask};

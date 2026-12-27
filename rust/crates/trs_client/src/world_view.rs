@@ -338,6 +338,8 @@ impl WorldView {
     fn light(&mut self, area: Area, gpu: Option<&mut dyn FnMut(&mut [[f32; 3]], &[[f32; 3]], usize, usize, usize)>) {
         let colors = sky::set_back_color(&self.sky);
         self.sky_color = colors.sky;
+        let look = crate::look_settings::now();
+        (self.env.quality, self.env.retro) = (look.quality, look.light.retro() && self.lighting.is_some());
         self.light_env.tile_color = match self.tile_tint {
             Some([black, white]) => std::array::from_fn(|i| if i == 3 { 255 } else { (black[i] as f32 + (white[i] as f32 - black[i] as f32) * colors.tile[i] as f32 / 255.0) as u8 }),
             None => colors.tile,
@@ -349,9 +351,8 @@ impl WorldView {
             return;
         };
         let screen = Rect { x: area.x0, y: area.y0, w: area.x1 - area.x0, h: area.y1 - area.y0 };
-        if self.env.light.is_none() {
-            engine.scan(&self.world, &self.env, &self.light_env, screen);
-            engine.blur_and_present_with(&self.light_env, gpu);
+        if engine.set_mode(look.light) || self.env.light.is_none() {
+            engine.whole(&self.world, &self.env, &self.light_env, screen, gpu);
         } else {
             engine.frame_with(&self.world, &self.env, &self.light_env, screen, gpu);
         }

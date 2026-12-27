@@ -59,7 +59,7 @@ fn main() {
         let t = Instant::now();
         for _ in 0..frames {
             if let Some(l) = v.env.light.as_ref() {
-                mc.store.reveal(&v.world, l, spawn, true);
+                mc.store.reveal(&v.world, l, spawn, true, trs_world::light::LightMode::Color);
             }
         }
         let reveal = t.elapsed().as_micros() as f64 / frames as f64;

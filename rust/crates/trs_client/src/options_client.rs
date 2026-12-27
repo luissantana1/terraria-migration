@@ -466,8 +466,9 @@ impl OptionsClient {
                 E::SetMenuMode(_) | E::SetLegacyBars { .. } => {}
                 E::CycleFrameSkipMode => cycle_frame_skip(&mut self.settings),
                 E::ToggleFullScreen => out.toggle_fullscreen = true,
-                // The light comes from the colour engine alone; the lock-on is the gamepad's.
-                E::NextLightMode | E::CycleLockOnMode => self.note(format!("{e:?}: not built")),
+                E::NextLightMode => crate::look_settings::next_light_mode(&mut self.settings),
+                // The lock-on is the gamepad's.
+                E::CycleLockOnMode => self.note(format!("{e:?}: not built")),
                 E::SetResolution { width, height } => out.resolution = Some([*width, *height]),
                 E::SetColorSlider { border, hsl, alpha } => {
                     let s = &mut self.sliders[usize::from(*border)];

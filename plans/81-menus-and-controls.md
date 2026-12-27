@@ -25,7 +25,7 @@ Looks-only additions to the link: the defense number (looks frame) and the order
 ## Left
 
 - Not sent to the game: a wormhole potion by the map.
-- Stored only: placement preview, frame skip, the light modes White, Retro and Trippy.
+- Stored only: placement preview (see "Every setting" below), frame skip (nothing to connect: the game's clock does not depend on the frames).
 - Rebinding the left mouse button changes the game's use, not the interface's. No windows for mannequins and hat racks; no gamepad radial menus.
 
 - **Journey grid:** opening it with something in it stopped the client (`slot.rs` refused slot kinds 29 and 34); shop items say "Buy price".
@@ -102,3 +102,29 @@ buying in a shop, the hotbar, all sliders and scroll bars, the secret seeds list
 - The minimap's zoom buttons and the chat's Up and Down worked once a frame; now 60 times a second, whatever the frame rate.
 - Checked live in the arena: a chest opened with the button held gives nothing, then 1, 3, 13, 50 after 2, 40, 80, 130 frames of a new hold;
   the same in the Merchant's shop; a sale with the button held stays sold. Banners, the minimap and the chat were not tried live.
+
+## Every setting (2026-12-27, user: "the video options don't change the visuals")
+
+Every row of the window's General, Interface and Video pages was clicked by script (`config.json` before and after compared) and each setting's
+reader compared with vanilla's. Changed:
+
+- Lighting did nothing. White, Retro and Trippy are vanilla's older engine, now `trs_world/src/light/legacy.rs` (`LegacyLighting` modes 1 to 3;
+  the scan is the colour engine's). Retro and Trippy also light a tile in one colour, draw the simple water (`oldDrawWater`), use no screen
+  filters, and all three have their own rule for the map's brightness. The title page's row works too.
+- Quality did not reach the blocks and walls: how finely they are lit and from which light on walls get their edges (`DrawEnv::quality`).
+- Map Scale did nothing: the minimap was always full size.
+- Background Off missed the sunset's tints, the sky's creatures and the underworld. There vanilla draws the lava's picture down to the bottom,
+  the port now too.
+- That picture takes 70,000 sprites in a full window; the renderer dropped all beyond 65,536, which were the player and the interface. The limit is
+  262,144 now (`MAX_SPRITES`).
+
+Seen in pictures: the four light modes by day, with a torch and in the underworld (Trippy with a torch only), Low quality, backgrounds off in a
+forest and the underworld, the map scale, the minimap's frame, life numbers, tile grid. By code only: storm, heat, waves, wind, screen shake,
+thunder, gore, sunlight, parallax. The simple water was not seen (the test world is dry).
+
+Left:
+
+- Placement preview: the game knows what would be placed, the client does not; it needs a new link message (user's OK).
+- Night owl, blindness, blackout and obstructed (`LightEnv::night_vision` and the others) are never set by the client: no such effect changes the light.
+- Underground with backgrounds off, `OldDrawBackground` tints and picks the cave's pictures a little differently.
+- Quality "Auto" is High; vanilla lowers it when the frame rate drops. Shift+F9 (next light mode) is not read.

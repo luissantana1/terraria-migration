@@ -200,7 +200,7 @@ fn piece_color(c: [f32; 3]) -> [u8; 4] {
 }
 
 /// `TileDrawing.DrawSingleTile_SlicedBlock`: a bright block in nine pieces, a dim one in four, each lit by the mean of
-/// its own light and the neighbours' (gfxQuality 1: high quality above (30, 33, 36), medium above (2, 2, 2)).
+/// its own light and the neighbours', a dark one whole. The quality says from which light on (`PreDrawTiles`' two requirements).
 fn sliced_block(env: &DrawEnv, x: i32, y: i32, info: &Info, pos: [f32; 2], o: &mut Out<'_>) {
     let Some(view) = &env.light else { return };
     let l = info.light;
@@ -212,7 +212,11 @@ fn sliced_block(env: &DrawEnv, x: i32, y: i32, info: &Info, pos: [f32; 2], o: &m
         let color = piece_color(c);
         o.draw_tex(Tex::Tile(info.ty), info, [pos[0] + rect[0] as f32, pos[1] + rect[1] as f32], [rect[0] + fx, rect[1] + fy, rect[2], rect[3]], color);
     };
-    if l[0] > 30 || l[1] > 33 || l[2] > 36 {
+    let above = |low: f32, high: f32| {
+        let n = low * (1.0 - env.quality) + high * env.quality;
+        l[0] > n as u8 || l[1] > (n as f64 * 1.1) as u8 || l[2] > (n as f64 * 1.2) as u8
+    };
+    if above(255.0, 30.0) {
         let slices = if info.tile.fullbright_block() { [[1.0; 3]; 9] } else { view.nine_slice(x, y) };
         const RECTS: [[i32; 4]; 9] = [
             [0, 0, 4, 4],
@@ -228,7 +232,7 @@ fn sliced_block(env: &DrawEnv, x: i32, y: i32, info: &Info, pos: [f32; 2], o: &m
         for i in 0..9 {
             piece(RECTS[i], slices[i], o);
         }
-    } else if l[0] > 2 || l[1] > 2 || l[2] > 2 {
+    } else if above(50.0, 2.0) {
         let slices = if info.tile.fullbright_block() { [[1.0; 3]; 4] } else { view.four_slice(x, y) };
         const RECTS: [[i32; 4]; 4] = [[0, 0, 8, 8], [8, 0, 8, 8], [0, 8, 8, 8], [8, 8, 8, 8]];
         for i in 0..4 {
@@ -890,7 +894,7 @@ fn draw_basic_tile(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: 
         }
         return;
     }
-    if sliced && main::TILE_SOLID.has(ty) && !t.half_brick() {
+    if sliced && !env.retro && main::TILE_SOLID.has(ty) && !t.half_brick() {
         if env.lit() {
             sliced_block(env, x, y, info, pos, o);
         } else {

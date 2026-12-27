@@ -15,7 +15,8 @@
 //!   `bgWidthScaled`, `ColorOfSurfaceBackgroundsModified`, and the cloud background's own state (`cloudBGAlpha`, `cloudBGX`).
 //! * `SetBackgroundOffsets` (61729), which the surface branches call.
 //! * the `DrawBackground_*` layers (53971-56200), which write `bgTopY`, `bgStartX`, `bgStartY`, `bgLoopsY` in their loops.
-//! * `OldDrawBackground` (used when `BackgroundEnabled` is false; the sweep runs with it on, and `background_enabled` must be true).
+//! * `OldDrawBackground` (used when `BackgroundEnabled` is false): the same layers with the lava's going on to the world's bottom; its lights and
+//!   its choice of the cave's pictures differ a little.
 //! * the `gameMenu` branches (the menu's own style) and the `Capture` overrides of the visibility functions.
 //!
 //! The inputs the client lacks (the zone flags and tile counts, the world's background ids, the cave and forest columns,
@@ -664,7 +665,6 @@ pub fn draw_background_state(st: &mut BgState, w: &BgWorld, s: &Scene, screen: &
         st.ug_back_transition = 0.0;
         return;
     }
-    assert!(w.background_enabled, "OldDrawBackground is not ported (BackgroundEnabled false)");
     let num2_base = (w.max_tiles_y - 330) as f64;
     let num3 = (((num2_base - w.world_surface) / 6.0) as i32 * 6) as f64;
     let magma_layer = w.world_surface + num3 - 5.0;

@@ -49,8 +49,9 @@ pub(crate) fn fail(message: impl Into<String>) -> RenderError {
 
 const FRAMES_IN_FLIGHT: usize = 2;
 
-/// Sprites per frame. 64k × 112 bytes = 7 MiB per frame in flight; more are dropped and counted.
-pub const MAX_SPRITES: usize = 65536;
+/// Sprites per frame. 256k × 112 bytes = 28 MiB per frame in flight; more are dropped and counted. The lit lava behind the underworld (backgrounds
+/// off) takes 70,000 in a full window.
+pub const MAX_SPRITES: usize = 262_144;
 
 pub use atlas::{MAX_PAGES, PAGE_SIZE, UPLOAD_BUDGET};
 

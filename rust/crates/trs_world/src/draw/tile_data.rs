@@ -95,6 +95,8 @@ pub struct DrawAnim {
     pub weather_vane_bobframe: i32,
     /// `LiquidRenderer._frameState` and `_waterfallFrameState` (0-16).
     pub liquid_state: [f32; 2],
+    /// `Main.wFrCounter`, `wFrame`: the surface of the simple water.
+    pub simple_water: [f32; 2],
     /// `WaterfallManager.CheckForWaterfall`: where the falls of the last search begin.
     pub waterfalls: std::collections::HashSet<(i32, i32)>,
     /// `Main.mouseTextColor` (pulses 190-255 in `DoUpdate_AnimateCursorColors`); default 255, the top of the pulse.
@@ -159,6 +161,7 @@ impl Default for DrawAnim {
             cage_frames: HashMap::new(),
             weather_vane_bobframe: 0,
             liquid_state: [0.0; 2],
+            simple_water: [0.0, 1.0],
             waterfalls: Default::default(),
             mouse_text_color: 255,
             martian_light: 1.0,
@@ -225,6 +228,23 @@ impl DrawAnim {
         }
         *flow %= 16.0;
         *fall = (*fall + 0.5 / 60.0) % 16.0;
+        // `DoUpdate_AnimateWaterfalls`.
+        let [count, frame] = &mut self.simple_water;
+        *count += wind * 2.0;
+        if *count > 4.0 {
+            *count = 0.0;
+            *frame += 1.0;
+        }
+        if *count < 0.0 {
+            *count = 4.0;
+            *frame -= 1.0;
+        }
+        if *frame > 16.0 {
+            *frame = 1.0;
+        }
+        if *frame < 1.0 {
+            *frame = 16.0;
+        }
     }
 
     pub fn liquid_frame(&self) -> i32 {

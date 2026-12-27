@@ -618,6 +618,9 @@ impl BgLightEnv for WorldLight<'_> {
     fn tile_active(&self, x: i32, y: i32) -> bool {
         self.tile_at(x, y).is_some_and(|t| t.active())
     }
+    fn not_retro(&self) -> bool {
+        !crate::look_settings::now().light.retro()
+    }
     fn wall_light_at(&self, x: i32, y: i32) -> bool {
         let wall = self.tile_at(x, y).map_or(0, |t| u32::from(t.wall));
         WALL_LIGHT.has(wall)
@@ -1037,7 +1040,7 @@ impl Background {
             hallow_bg: i.hallow_bg,
             tree_bg: i.tree_bg,
             desert: i.desert,
-            background_enabled: true,
+            background_enabled: crate::look_settings::now().backgrounds,
         };
         let env = SurfaceEnv {
             horizon: horizon(v),
@@ -1118,6 +1121,7 @@ impl Background {
             world_surface: amb_world.world_surface,
             underworld_layer: amb_world.underworld_layer,
             game_menu: i.game_menu,
+            background_enabled: env.background_enabled,
             remix_world: i.remix_world,
             day_rate: 1,
             atmo: v.sky.atmo,
@@ -1182,9 +1186,11 @@ impl Background {
             global_time_hourly: ((self.ticks as f64 / TICKS_PER_SECOND) % 3600.0) as f32,
             zoom: 1.0,
         };
-        bg_draw::draw_underworld_background(&uw, &mut amb_calls, &mut self.draws);
-        // DrawSurfaceBG_DrawChangeOverlay(12) closes DrawUnderworldBackground (7f4b; flash 0 on the client until its flash exists).
-        underworld_flash_overlay(&env, &mut self.draws);
+        if env.background_enabled {
+            bg_draw::draw_underworld_background(&uw, &mut amb_calls, &mut self.draws);
+            // DrawSurfaceBG_DrawChangeOverlay(12) closes DrawUnderworldBackground (7f4b; flash 0 on the client until its flash exists).
+            underworld_flash_overlay(&env, &mut self.draws);
+        }
         // Lighting.GlobalBrightness during the layers: the first-line value (DrawBackground 53935-53936).
         let num4 = ((tl[1] - (w.world_surface as f32) * 16.0) / 300.0).clamp(0.0, 1.0);
         let gb = gb_prev * (1.0 - num4) + num4;

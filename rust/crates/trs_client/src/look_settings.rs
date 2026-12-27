@@ -4,11 +4,16 @@
 use std::sync::RwLock;
 
 use trs_ui::menu::MenuSettings;
+use trs_world::light::LightMode;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     /// `Main.gfxQuality`: 1, or what the graphics quality setting says.
     pub quality: f32,
+    /// `Lighting.Mode`.
+    pub light: LightMode,
+    /// `Main.MapScale`: the size of the minimap.
+    pub map_scale: f32,
     pub backgrounds: bool,
     /// `ChildSafety.Disabled`: blood and gore are shown.
     pub gore: bool,
@@ -24,6 +29,8 @@ pub struct Look {
 
 const START: Look = Look {
     quality: 1.0,
+    light: LightMode::Color,
+    map_scale: 1.0,
     backgrounds: true,
     gore: true,
     wobble: true,
@@ -46,6 +53,8 @@ pub fn set(s: &MenuSettings) {
     trs_ui::slot::highlight_new_items(s.highlight_new_items);
     let look = Look {
         quality: [1.0, 1.0, 0.5, 0.0][s.qa_style.clamp(0, 3) as usize],
+        light: light_of(&s.light_mode_key),
+        map_scale: s.map_scale.clamp(0.5, 1.0),
         backgrounds: s.background_enabled,
         gore: s.child_safety_disabled,
         wobble: s.miners_wobble,
@@ -60,6 +69,17 @@ pub fn set(s: &MenuSettings) {
     if let Ok(mut l) = NOW.write() {
         *l = look;
     }
+}
+
+/// The mode a settings key names.
+fn light_of(key: &str) -> LightMode {
+    crate::config_file::LIGHT_MODE_KEYS.iter().position(|k| *k == key).map_or(LightMode::Color, |i| LightMode::ALL[i])
+}
+
+/// `Lighting.NextLightMode()`.
+pub fn next_light_mode(s: &mut MenuSettings) {
+    let i = LightMode::ALL.iter().position(|m| *m == light_of(&s.light_mode_key)).unwrap_or(3);
+    s.light_mode_key = crate::config_file::LIGHT_MODE_KEYS[(i + 1) % 4].into();
 }
 
 impl Look {

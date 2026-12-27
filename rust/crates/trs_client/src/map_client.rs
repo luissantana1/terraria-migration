@@ -57,7 +57,7 @@ pub const SPRITE_EFFECT_FLIP_HORIZONTALLY: u8 = 1;
 /// map. Run after `WorldView::update_light` in both light modes. Returns the tiles that changed (0 when the view has no light yet).
 pub fn feed_reveal(mc: &mut MapClient, v: &crate::world_view::WorldView, tile_center: (i32, i32)) -> usize {
     match v.env.light.as_ref() {
-        Some(view) => mc.store.reveal(&v.world, view, tile_center, mc.map_enabled),
+        Some(view) => mc.store.reveal(&v.world, view, tile_center, mc.map_enabled, crate::look_settings::now().light),
         None => 0,
     }
 }
@@ -164,15 +164,16 @@ impl MapStore {
     /// goes to the copy (`light_pass`, the scene is the whole world here), then the changed tiles of the area are drawn into the
     /// render cache (`MapRenderer.DrawToMap`). `tile_center` is `SceneMetrics.TileCenter` (the player's tile). Returns the tiles
     /// that changed in the copy.
-    pub fn reveal(&mut self, world: &World, view: &LightView, tile_center: (i32, i32), enabled: bool) -> usize {
+    pub fn reveal(&mut self, world: &World, view: &LightView, tile_center: (i32, i32), enabled: bool, mode: trs_world::light::LightMode) -> usize {
         // `ExportToMiniMap` (LightingEngine.cs 254-258): the processed area less the scan padding (28 tiles each side, so the screen's
         // own tiles), cut to the world inset by 40 and to `MapHelper.sceneArea` = `Utils.CenteredRectangle(TileCenter, ZoneScanSize)`
         // (169 x 124). The reveal used the padded area and the whole world as the scene, which uncovered about twice the view.
         let (zw, zh) = trs_world::scene_metrics::ZONE_SCAN_SIZE;
         let scene = MapRect { x: tile_center.0 - zw / 2, y: tile_center.1 - zh / 2, w: zw, h: zh };
-        let area = MapRect { x: view.area.x + 28, y: view.area.y + 28, w: view.area.w - 56, h: view.area.h - 56 };
+        let pad = mode.pad();
+        let area = MapRect { x: view.area.x + pad, y: view.area.y + pad, w: view.area.w - 2 * pad, h: view.area.h - 2 * pad };
         let env = ClientMapEnv { tables: &self.tables, world, tile_center, snow_tile_count: 0 };
-        let changed = self.copy.light_pass(&env, world, &|i, j| view.light(i, j), area, scene);
+        let changed = self.copy.light_pass(&env, world, &|i, j| view.light(i, j), area, scene, mode);
         self.renderer.draw_to_map(&mut self.copy, &self.tables, area, enabled, MAX_MAP_UPDATES);
         changed
     }
@@ -415,8 +416,7 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
         map_ready: mc.store.texture_ready,
         map_style: mc.map_style,
         fullscreen: mc.view.fullscreen,
-        // `Main.MapScale` at its start (`InitialMapScale`, Main.cs 68233).
-        map_scale: 1.0,
+        map_scale: crate::look_settings::now().map_scale,
         screen: f.screen,
         real_screen: f.real_screen,
         screen_position: f.screen_position,
@@ -440,7 +440,9 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
     };
     let ctx = HeadContext { local: 0, net_mode: mc.net_mode, team_colors: &crate::map_heads::TEAM_COLOURS };
     let mut icons = MapIconOverlay::new().add_layer(MapLayer::Ping(&mut mc.ping));
-    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(f.ui_scale)))?;
+    // The minimap is laid out as if it were full size, then the map scale makes it smaller.
+    let size = if input.map_style == 1 { input.map_scale } else { 1.0 };
+    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(f.ui_scale * size)))?;
     let out = draw_map_layer(batch, assets, &input, &mc.heads, &ctx, f.players, f.npcs, Some(&mut icons), &mut mc.minimap_button, &|slot| hints.get(&slot).cloned().unwrap_or_default());
     batch.end()?;
     let out = out?;
@@ -943,7 +945,7 @@ mod piece_tests {
         let mut s = MapStore::new(300, 300);
         let view = LightView { area: Rect { x: 100, y: 100, w: 90, h: 90 }, colors: vec![[1.0, 1.0, 1.0]; 8100] };
         // ExportToMiniMap insets the processed area by 28 tiles, so a 90-tile area reveals its middle 34.
-        let changed = s.reveal(&w, &view, (145, 145), true);
+        let changed = s.reveal(&w, &view, (145, 145), true, trs_world::light::LightMode::Color);
         assert!(changed > 0, "lit tiles changed the copy");
         assert!(s.copy.is_revealed(145, 145), "a lit tile is revealed");
         assert!(!s.copy.is_revealed(10, 10), "an unlit tile outside the area is not");

@@ -6,6 +6,7 @@
 
 use super::map::LightMap;
 use super::scanner::Scanner;
+use super::legacy::{Legacy, LightMode};
 use super::LightEnv;
 use crate::draw::DrawEnv;
 use crate::World;
@@ -51,6 +52,9 @@ pub struct Engine {
     auto_count: u32,
     /// The four-frame cycle position (`EngineState`): 0 minimap, 1 metrics, 2 scan, 3 blur.
     pub state: u8,
+    /// `Lighting.Mode`; the other three have their own engine, which leaves its map in `active` too.
+    mode: LightMode,
+    legacy: Legacy,
 }
 
 impl Engine {
@@ -69,7 +73,32 @@ impl Engine {
             game_update_count: None,
             auto_count: 0,
             state: 0,
+            mode: LightMode::Color,
+            legacy: Legacy::new(map_seed_a),
         }
+    }
+
+    pub fn mode(&self) -> LightMode {
+        self.mode
+    }
+
+    /// `Lighting.Mode`. True when it changed: the caller then lights the view anew ([`Self::whole`]).
+    pub fn set_mode(&mut self, mode: LightMode) -> bool {
+        let changed = self.mode != mode;
+        self.mode = mode;
+        changed
+    }
+
+    /// A finished map at once.
+    pub fn whole(&mut self, w: &World, env: &DrawEnv, le: &LightEnv, area: Rect, gpu: Option<&mut dyn FnMut(&mut [[f32; 3]], &[[f32; 3]], usize, usize, usize)>) {
+        self.state = 0;
+        if self.mode == LightMode::Color {
+            self.scan(w, env, le, area);
+            return self.blur_and_present_with(le, gpu);
+        }
+        let lights = self.lights_now();
+        self.legacy.whole(self.mode, w, env, le, &mut self.scanner, area, &lights);
+        self.legacy.show(&mut self.active, &mut self.active_area);
     }
 
     /// `AddLight(x, y, color)`.
@@ -91,6 +120,17 @@ impl Engine {
         area: Rect,
         gpu: Option<&mut dyn FnMut(&mut [[f32; 3]], &[[f32; 3]], usize, usize, usize)>,
     ) {
+        if self.mode != LightMode::Color {
+            let mut legacy = std::mem::replace(&mut self.legacy, Legacy::new(0));
+            let mut scanner = self.scanner.clone();
+            let done = legacy.frame(self.mode, w, env, le, &mut scanner, area, &mut || self.lights_now());
+            (self.legacy, self.scanner) = (legacy, scanner);
+            if done {
+                self.legacy.show(&mut self.active, &mut self.active_area);
+            }
+            self.state = u8::from(!done);
+            return;
+        }
         match self.state {
             2 => self.scan(w, env, le, area),
             3 => self.blur_and_present_with(le, gpu),
@@ -143,17 +183,8 @@ impl Engine {
     /// than 60 frames a second) the old list is applied again; when it has moved, the calls since the last swap are applied
     /// and become the old list (`LightingEngine.cs` 208-234).
     fn apply_per_frame_lights(&mut self) {
-        let count = match self.game_update_count {
-            Some(c) => c,
-            None => {
-                self.auto_count = self.auto_count.wrapping_add(1);
-                self.auto_count
-            }
-        };
         let a = self.working_area;
-        let reuse_old = count == self.swap_update_count;
-        let list = if reuse_old { &self.old_per_frame_lights } else { &self.per_frame_lights };
-        for &(x, y, c) in list {
+        for (x, y, c) in self.lights_now() {
             if a.contains(x, y) {
                 let (mx, my) = ((x - a.x) as usize, (y - a.y) as usize);
                 let mut v = self.working.get(mx, my);
@@ -163,11 +194,23 @@ impl Engine {
                 self.working.set(mx, my, v);
             }
         }
+    }
+
+    fn lights_now(&mut self) -> Vec<(i32, i32, [f32; 3])> {
+        let count = match self.game_update_count {
+            Some(c) => c,
+            None => {
+                self.auto_count = self.auto_count.wrapping_add(1);
+                self.auto_count
+            }
+        };
+        let reuse_old = count == self.swap_update_count;
         if !reuse_old {
             std::mem::swap(&mut self.per_frame_lights, &mut self.old_per_frame_lights);
         }
         self.per_frame_lights.clear();
         self.swap_update_count = count;
+        self.old_per_frame_lights.clone()
     }
 
     /// The presented map as a [`LightView`] for drawing.

@@ -1011,10 +1011,139 @@ pub fn draw_liquid_prepared(
 
 /// The first part of the background pass (`DrawLiquidBehindTiles`) for `rows`, a part of the area's rows and the four below.
 pub fn draw_behind_rows(world: &World, env: &DrawEnv, area: Area, rows: std::ops::Range<i32>, water_style: i32, out: &mut Vec<DrawCmd>) {
+    if env.retro {
+        return;
+    }
     for y in rows {
         for x in area.x0 - 2..area.x1 + 2 {
             if world.in_bounds(x, y) {
                 liquid_behind_tile(world, env, false, water_style, x, y, out);
+            }
+        }
+    }
+}
+
+/// `Main.oldDrawWater`: the water of the lighting modes Retro and Trippy, one flat picture a tile. `only_water` is `drewLava`.
+#[allow(clippy::too_many_arguments)]
+fn draw_simple_liquids(world: &World, env: &DrawEnv, area: Area, style: i32, background: bool, alpha: f32, drew_lava: bool, out: &mut Vec<DrawCmd>) {
+    let time = env.anim.time_for_visual_effects;
+    let amount = |x: i32, y: i32| world.tile(x, y).liquid as i32;
+    let wall = |x: i32, y: i32| solid_or_sloped_tile(world.tile(x, y));
+    // `(byte)(channel * opacity)`, and the shimmer's tint.
+    let tinted = |c: [u8; 4], a: f32, shimmer: bool, x: i32, y: i32| {
+        let c = c.map(|v| (v as f32 * a) as u8);
+        if shimmer {
+            let tint = shimmer_base_color(x as f32, y as f32, time);
+            let v = to_vec4(c);
+            color_from_vec4(std::array::from_fn(|i| v[i] * tint[i]))
+        } else {
+            c
+        }
+    };
+    for y in area.y0..area.y1 {
+        for x in area.x0..area.x1 {
+            if !world.in_bounds(x - 1, y - 1) || !world.in_bounds(x + 1, y + 8) {
+                continue;
+            }
+            let t = world.tile(x, y);
+            let light = env.light(x, y);
+            if t.liquid == 0 || wall(x, y) || (!background && light[..3] == [0; 3]) {
+                continue;
+            }
+            let kind = t.liquid_type();
+            if drew_lava && (kind == 1 || kind == 2) {
+                continue;
+            }
+            let shimmer = kind == 3;
+            let tex = match kind {
+                1 => 1,
+                2 => 11,
+                3 => 14,
+                _ => style,
+            };
+            let mut a = if background { 1.0 } else { 0.5 };
+            if tex != 1 && tex != 11 {
+                a *= alpha;
+            }
+            if tex == 1 {
+                a *= env.lava_opacity;
+            }
+            draw_tile_in_water(world, env, x, y, out);
+            let gap = (256 - t.liquid as i32) as f32 / 32.0;
+            let (px, py, g) = ((x * 16) as f32, y * 16, gap as i32);
+            let mut pos = [px, (py + g * 2) as f32];
+            let mut src = [0, 0, 16, 16 - g * 2];
+            let mut covered = true;
+            if amount(x, y + 1) < 245 && !wall(x, y + 1) {
+                let below = (256 - amount(x, y + 1)) as f32 / 32.0;
+                a = (0.5 * (8.0 - gap) / 4.0).clamp(0.35, 0.55);
+                let half = (gap / 2.0) as i32;
+                if amount(x, y + 1) < 200 {
+                    if background {
+                        continue;
+                    }
+                    if amount(x, y - 1) > 0 {
+                        src = [0, 4, 16, 16];
+                        a = 0.5;
+                    } else if amount(x, y + 1) > 0 {
+                        pos = [px, (py + g * 2 + below as i32 * 2) as f32];
+                        src = [0, 4, 16, 16 - g * 2];
+                    } else {
+                        pos = [px + half as f32, (py + half * 2 + below as i32 * 2) as f32];
+                        src = [0, 4, 16 - half * 2, 16 - half * 2];
+                    }
+                } else {
+                    a = 0.5;
+                    src = [0, 4, 16, 16 - g * 2 + below as i32 * 2];
+                }
+            } else if amount(x, y - 1) > 32 {
+                src[1] = 4;
+            } else if gap < 1.0 && wall(x, y - 1) {
+                (pos, src) = ([px, py as f32], [0, 4, 16, 16]);
+            } else {
+                covered = (y + 1..y + 6).take_while(|k| !wall(x, *k)).all(|k| amount(x, k) >= 200);
+                if !covered {
+                    a = 0.5;
+                    src = [0, 4, 16, 16];
+                } else if amount(x, y - 1) > 0 {
+                    src[1] = 2;
+                }
+            }
+            if kind == 2 {
+                a = (a * 1.6f32).min(1.0);
+            }
+            if kind == 1 {
+                a = (a * 1.8f32).min(1.0);
+            }
+            let mut put = |pos: [f32; 2], src: [i32; 4], color: [u8; 4]| out.push(DrawCmd { paint: None, corners: None, size: None, tex: Tex::Liquid(tex as u16), src, pos, color, flip_x: false });
+            let glitter = shimmer_glitter_color_at(covered, x as f32, y as f32, time);
+            if src[1] < 4 {
+                src[0] += (env.anim.simple_water[1] * 18.0) as i32;
+            }
+            put(pos, src, tinted(light, a, shimmer, x, y));
+            if shimmer {
+                put(pos, [src[0], src[1] + 36, src[2], src[3]], glitter);
+            }
+            if !world.tile(x, y + 1).half_brick() {
+                continue;
+            }
+            // A half block below: the water stands in its upper half and shines through what is under it.
+            let color = tinted(env.light(x, y + 1), a, shimmer, x, y);
+            put([px, (py + 16) as f32], [0, 4, 16, 8], color);
+            if shimmer {
+                put([px, (py + 16) as f32], [0, 40, 16, 8], glitter);
+            }
+            let (deep, share) = if tex == 1 || tex == 11 { (4, 0.5) } else { (6, 0.75) };
+            for m in 0..deep {
+                let k = y + 2 + m;
+                if solid_tile(world, x, k) {
+                    break;
+                }
+                let f = (1.0 - m as f32 / deep as f32) * share;
+                put([px, (k * 16 - 2) as f32], [0, 18, 16, 16], color_mul(color, f));
+                if shimmer {
+                    put([px, (k * 16 - 2) as f32], [0, 54, 16, 16], color_mul(glitter, f));
+                }
             }
         }
     }
@@ -1029,11 +1158,19 @@ pub fn draw_liquid_itself(world: &World, env: &DrawEnv, p: &LiquidPrep, water_st
     for style in (0..15).filter(|s| is_liquid_style_water(*s) && *s != water_style) {
         let alpha = liquid_alpha(env, style, water_style);
         if alpha > 0.0 {
-            draw_normal_liquids(world, env, prep, style, background, if background { 1.0 } else { alpha }, true, out, &mut late);
+            let shown = if background { 1.0 } else { alpha };
+            if env.retro {
+                draw_simple_liquids(world, env, p.area, style, background, shown, fading, out);
+            } else {
+                draw_normal_liquids(world, env, prep, style, background, shown, true, out, &mut late);
+            }
             fading = true;
         }
     }
     let alpha = if fading { liquid_alpha(env, water_style, water_style) } else { 1.0 };
+    if env.retro {
+        return draw_simple_liquids(world, env, p.area, water_style, background, alpha, fading, out);
+    }
     draw_normal_liquids(world, env, prep, water_style, background, alpha, false, out, &mut late);
     draw_shimmer(world, env, prep, background, out, &mut late);
     out.append(&mut late);

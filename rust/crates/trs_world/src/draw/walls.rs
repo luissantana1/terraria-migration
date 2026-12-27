@@ -67,8 +67,8 @@ pub fn join_walls(mut parts: Vec<[Vec<DrawCmd>; 2]>, out: &mut Vec<DrawCmd>) {
 /// The walls of `area` and its black strips.
 pub fn draw_wall_rows(w: &World, env: &DrawEnv, area: Area) -> [Vec<DrawCmd>; 2] {
     let mut out = Vec::new();
-    // `DrawWalls`' outline thresholds at gfxQuality 1: (int)(120 × 0 + 40 × 1) = 40, then × 0.4, 0.35, 0.3.
-    let q = 40;
+    // `DrawWalls`' outline thresholds.
+    let q = (120.0 * (1.0 - env.quality) + 40.0 * env.quality) as i32;
     let (o_r, o_g, o_b) = ((q as f32 * 0.4) as u8, (q as f32 * 0.35) as u8, (q as f32 * 0.3) as u8);
     let mut blacks = BlackStrips::default();
     let mut black_out = Vec::new();
@@ -100,7 +100,7 @@ pub fn draw_wall_rows(w: &World, env: &DrawEnv, area: Area) -> [Vec<DrawCmd>; 2]
             let lerp_white = |c: [u8; 4]| c.map(|v| (v as f32 + (255.0 - v as f32) * 0.5) as u8);
             let disco = { let d = env.disco(); [d[0], d[1], d[2], 255] };
             let mut cmd = DrawCmd { paint: super::paint::wall_paint(t.wall_color(), wall as i32), corners: None, size: None, tex: Tex::Wall(wall), src, pos, color, flip_x: false };
-            if env.lit() && !main::WALL_LIGHT.has(wall as u32) && wall != 241 && !(88..=93).contains(&wall) && !solid_tile(t) {
+            if env.lit() && !env.retro && !main::WALL_LIGHT.has(wall as u32) && wall != 241 && !(88..=93).contains(&wall) && !solid_tile(t) {
                 let mut corners = if wall == 346 || wall == 44 { [disco; 4] } else { env.corner_colors(x, y) };
                 if (341..=345).contains(&wall) {
                     corners = corners.map(lerp_white);

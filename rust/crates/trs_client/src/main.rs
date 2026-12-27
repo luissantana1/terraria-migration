@@ -1589,7 +1589,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let centre = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map_or((0, 0), |p| ((p.mounted_center[0] / 16.0) as i32, (p.mounted_center[1] / 16.0) as i32));
                 // Only once the chunks under the revealed area (the view area less the 28 tile scan padding) have arrived.
                 let loaded = match (tile_feed.as_ref(), v.env.light.as_ref()) {
-                    (Some(f), Some(l)) => f.covers_tiles(l.area.x + 28, l.area.y + 28, l.area.w - 56, l.area.h - 56),
+                    (Some(f), Some(l)) => {
+                        let pad = trs_client::look_settings::now().light.pad();
+                        f.covers_tiles(l.area.x + pad, l.area.y + pad, l.area.w - 2 * pad, l.area.h - 2 * pad)
+                    }
                     _ => true,
                 };
                 // ... and the light of the cycle that follows (scan and blur take up to four frames) was computed from them.

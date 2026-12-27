@@ -166,7 +166,8 @@ fn magma_layer(dc: &mut Option<DrawCtx>, st: &BgState, s: &Screen, g: &mut Surfa
         g.bg_loops_y = ((sh as f32 - g.bg_top_y + (oy as f32) * 2f32) as i32) / bh2 + 1;
     }
     let ul = w.max_tiles_y - 200;
-    if (ul as f32) * 16f32 < sy + sh as f32 {
+    // `OldDrawBackground` has no underworld of its own: the lava's picture goes on to the bottom.
+    if w.background_enabled && (ul as f32) * 16f32 < sy + sh as f32 {
         g.bg_loops_y = ((((ul as f32) * 16f32 - sy - (g.bg_start_y as f32)) / (bh2 as f32)) as f64).ceil() as i32;
         flag = true;
     }
@@ -694,7 +695,7 @@ fn black_box(d: &mut DrawCtx, w: &BgWorld, s: &Screen, g: &SurfaceGeo, e: &Layer
     let oy = offset(e) as f32;
     let mut num = s.height + 200;
     let width = s.width + 100;
-    if ((w.max_tiles_y - 200) as f32) * 16f32 < s.y + s.height as f32 {
+    if w.background_enabled && ((w.max_tiles_y - 200) as f32) * 16f32 < s.y + s.height as f32 {
         let num2 = (g.hell_black_box_bottom - s.y + oy) as i32;
         if num > num2 {
             num = num2;
