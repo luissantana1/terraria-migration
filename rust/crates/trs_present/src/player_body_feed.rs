@@ -53,7 +53,9 @@ fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDra
         let c = crate::player_colour::lighting_get_color(sample(t.x, t.armor_body_y));
         p.item_color = [c.r, c.g, c.b, c.a];
     }
-    let input = input_from_snapshot(&e, &p, DrawArgs { draw_position: p.position, shadow: 0f32 });
+    // `DrawPlayerFull`: the body stands `gfxOffY` off its place, as the camera does, so a step in the ground lets it glide.
+    let at = [p.position[0], p.position[1] + p.gfx_off_y];
+    let input = input_from_snapshot(&e, &p, DrawArgs { draw_position: at, shadow: 0f32 });
     let mut front = boring_setup_front(&input).map_err(|_| "front section unported")?;
     let df = p.draw_flags;
     let ci = ColourInput {

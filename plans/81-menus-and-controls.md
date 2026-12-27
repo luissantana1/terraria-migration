@@ -47,3 +47,9 @@ Looks-only additions to the link: the defense number (looks frame) and the order
 Keys: rebinding, wheel, use in a world. Title: every settings page. In a world: settings pages, zoom, interface scale, background off, Save & Exit; the big
 map (wheel, drag, close, styles, +/-); slots with left, right held, Shift, Ctrl, Alt; chest; shop (buy, held right button, Ctrl sells); reforge; the Guide's
 window; portrait; loadouts; eyes; Journey research and grid. Not every on/off row was clicked one by one, and nothing was compared side by side with vanilla.
+
+## Held torch, uneven ground, world list by touchpad (2026-12-27)
+
+- **Held torch invisible:** the reader's `PlayerSnap` had `wet` and the three zone flags before `town_npcs`; the host writes `town_npcs` first. With a town NPC near, the character read as wet and the torch was hidden (the zone flags were read wrong too). Only the reader changed: no snapshot bump. The other fields were compared one by one: all in the writer's order.
+- **Uneven ground:** the camera had `gfxOffY` since the slope fix, the body did not, so it jumped 8 to 16 pixels at each step. The body is drawn at `position + gfxOffY` (`DrawPlayerFull`). Position, `gfxOffY` and camera equal vanilla on natural ground until an enemy hit; frames compared with vanilla over a drop, a half block and a ramp. The vanilla probe's `ticks.csv` has `gfx_off_y`, `step_speed`, `screen_x`, `screen_y`, `vel_y`.
+- **World list:** a touchpad's double tap sends release, press and release at once; only the state at the end of a frame was read, so the second click was lost. `RawInputCollector` now gives each change its own frame (also in game). Reproduced with a script; not tried on a real touchpad.

@@ -84,7 +84,7 @@ public static class VanillaCaptureProgram
 		Program.SavePath = Environment.GetEnvironmentVariable("CAP_SAVE");
 		Directory.CreateDirectory(_out);
 		_csv = new StreamWriter(Path.Combine(_out, "ticks.csv"));
-		_csv.WriteLine("tick,update,selected,held_type,item_anim,item_anim_max,visual_type,visual_use_style,body_frame_y,x,y,mouse_left,front_arm_enabled,front_arm_stretch,front_arm_rotation,item_loc_x,item_loc_y,item_rotation,vel_x,control_left");
+		_csv.WriteLine("tick,update,selected,held_type,item_anim,item_anim_max,visual_type,visual_use_style,body_frame_y,x,y,mouse_left,front_arm_enabled,front_arm_stretch,front_arm_rotation,item_loc_x,item_loc_y,item_rotation,vel_x,control_left,gfx_off_y,step_speed,screen_x,screen_y,vel_y");
 		foreach (string raw in File.ReadAllLines(script))
 		{
 			string line = raw.Split('#')[0].Trim();
@@ -217,8 +217,8 @@ public static class VanillaCaptureProgram
 		if (_killAt >= 0 && _tick == _killAt) { Player kp = global::Terraria.Main.LocalPlayer; kp.KillMe(global::Terraria.DataStructures.PlayerDeathReason.ByOther(0), 9999.0, 0); kp.headVelocity = new Microsoft.Xna.Framework.Vector2(1.5f, -3f); kp.bodyVelocity = new Microsoft.Xna.Framework.Vector2(-1.5f, -2f); kp.legVelocity = new Microsoft.Xna.Framework.Vector2(0.5f, -3.5f); Console.WriteLine("[VC] kill: player dead " + kp.dead + " respawnTimer " + kp.respawnTimer + " difficulty " + kp.difficulty + " items " + global::Terraria.Main.item.Count(it => it != null && it.active && it.type > 0) + " projectiles " + string.Join(",", global::Terraria.Main.projectile.Where(pr => pr.active).Select(pr => pr.type)) + " dustActive " + global::Terraria.Main.dust.Count(d => d.active)); }
 		if (_killAt >= 0 && _tick > _killAt && _tick < _killAt + 40) { Player dp = global::Terraria.Main.LocalPlayer; Console.WriteLine("[DEADPARTS] t " + (_tick - _killAt) + " pos " + dp.position + " vel " + dp.velocity + " head " + dp.headPosition + " v " + dp.headVelocity + " " + dp.headRotation + " body " + dp.bodyPosition + " v " + dp.bodyVelocity + " " + dp.bodyRotation + " leg " + dp.legPosition + " v " + dp.legVelocity + " " + dp.legRotation); }
 		Player lp = global::Terraria.Main.LocalPlayer;
-		_csv.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9:F1},{10:F1},{11},{12},{13},{14:F3},{15:F1},{16:F1},{17:F3},{18:F3},{19}", _tick, _updates, lp.selectedItem, lp.inventory[lp.selectedItem].type, lp.itemAnimation, lp.itemAnimationMax,
-			lp.lastVisualizedSelectedItem?.type ?? -1, lp.lastVisualizedSelectedItem?.useStyle ?? -1, lp.bodyFrame.Y, lp.position.X, lp.position.Y, _left ? 1 : 0, lp.compositeFrontArm.enabled ? 1 : 0, (int)lp.compositeFrontArm.stretch, lp.compositeFrontArm.rotation, lp.itemLocation.X, lp.itemLocation.Y, lp.itemRotation, lp.velocity.X, lp.controlLeft ? 1 : 0));
+		_csv.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9:F1},{10:F1},{11},{12},{13},{14:F3},{15:F1},{16:F1},{17:F3},{18:F3},{19},{20:F2},{21:F2},{22:F2},{23:F2},{24:F3}", _tick, _updates, lp.selectedItem, lp.inventory[lp.selectedItem].type, lp.itemAnimation, lp.itemAnimationMax,
+			lp.lastVisualizedSelectedItem?.type ?? -1, lp.lastVisualizedSelectedItem?.useStyle ?? -1, lp.bodyFrame.Y, lp.position.X, lp.position.Y, _left ? 1 : 0, lp.compositeFrontArm.enabled ? 1 : 0, (int)lp.compositeFrontArm.stretch, lp.compositeFrontArm.rotation, lp.itemLocation.X, lp.itemLocation.Y, lp.itemRotation, lp.velocity.X, lp.controlLeft ? 1 : 0, lp.gfxOffY, lp.stepSpeed, global::Terraria.Main.screenPosition.X, global::Terraria.Main.screenPosition.Y, lp.velocity.Y));
 		_csv.Flush();
 		foreach (var g in Grabs) if (g.Key == _tick) _pendingGrab = g.Value;
 		if (_end >= 0 && _tick >= _end && _pendingGrab == null) { _csv.Close(); Console.WriteLine("[VC] done at tick " + _tick + ", updates " + _updates + ", draws " + _draws); Environment.Exit(0); }

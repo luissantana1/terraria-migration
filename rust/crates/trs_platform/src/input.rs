@@ -56,6 +56,10 @@ pub struct RawInputCollector {
     mouse_y: f32,
     wheel: f32,
     buttons: [bool; 5],
+    /// The changes of each button that came after its first one since the last snapshot. A touchpad's double tap sends a release, a
+    /// press and a release at once: each must be seen by one snapshot, or the click is lost.
+    later: [std::collections::VecDeque<bool>; 5],
+    changed: [bool; 5],
     text: String,
     focused: bool,
 }
@@ -69,7 +73,7 @@ impl Default for RawInputCollector {
 impl RawInputCollector {
     /// Nothing held, the mouse at (0, 0), the wheel at 0, and the window taken as focused until it reports otherwise.
     pub fn new() -> Self {
-        Self { held: Vec::new(), mouse_x: 0.0, mouse_y: 0.0, wheel: 0.0, buttons: [false; 5], text: String::new(), focused: true }
+        Self { held: Vec::new(), mouse_x: 0.0, mouse_y: 0.0, wheel: 0.0, buttons: [false; 5], later: Default::default(), changed: [false; 5], text: String::new(), focused: true }
     }
 
     /// Folds one event in. Events other than keys, text, mouse, wheel and focus are ignored.
@@ -93,7 +97,13 @@ impl RawInputCollector {
             Event::MouseButton { button, pressed, x, y } => {
                 self.mouse_x = *x;
                 self.mouse_y = *y;
-                self.buttons[button_index(*button)] = *pressed;
+                let i = button_index(*button);
+                if !self.changed[i] {
+                    self.changed[i] = self.buttons[i] != *pressed;
+                    self.buttons[i] = *pressed;
+                } else if *self.later[i].back().unwrap_or(&self.buttons[i]) != *pressed {
+                    self.later[i].push_back(*pressed);
+                }
             }
             // The installed FNA.dll truncates each event's y to a whole notch before the 120 (measured, T2).
             Event::MouseWheel { dy, .. } => self.wheel += (*dy as i32) as f32 * WHEEL_DELTA,
@@ -105,13 +115,19 @@ impl RawInputCollector {
 
     /// The state now. The text is taken: a second call without new text returns an empty string.
     pub fn snapshot(&mut self) -> PlatformInput {
+        let buttons = self.buttons;
+        for i in 0..buttons.len() {
+            let next = self.later[i].pop_front();
+            self.changed[i] = next.is_some();
+            self.buttons[i] = next.unwrap_or(self.buttons[i]);
+        }
         PlatformInput {
             keycodes: self.held.iter().map(|h| h.keycode).collect(),
             mouse: PlatformMouse {
                 x: self.mouse_x as i32,
                 y: self.mouse_y as i32,
                 scroll_wheel_value: self.wheel as i32,
-                buttons: self.buttons,
+                buttons,
             },
             text: std::mem::take(&mut self.text),
             focused: self.focused,
@@ -232,10 +248,22 @@ mod tests {
         c.push(&Event::MouseButton { button: MouseButton::X2, pressed: true, x: 13.0, y: 41.0 });
         c.push(&Event::MouseButton { button: MouseButton::Right, pressed: true, x: 13.0, y: 41.0 });
         c.push(&Event::MouseButton { button: MouseButton::Left, pressed: true, x: 13.0, y: 41.0 });
+        c.snapshot();
         c.push(&Event::MouseButton { button: MouseButton::Right, pressed: false, x: 13.0, y: 41.0 });
         let m = c.snapshot().mouse;
         assert_eq!((m.x, m.y), (13, 41));
         assert_eq!(m.buttons, [true, false, false, false, true]);
+    }
+
+    #[test]
+    fn a_double_tap_within_one_frame_is_two_clicks() {
+        let mut c = RawInputCollector::new();
+        let mut left = |c: &mut RawInputCollector, pressed: bool| c.push(&Event::MouseButton { button: MouseButton::Left, pressed, x: 1.0, y: 1.0 });
+        left(&mut c, true);
+        assert!(c.snapshot().mouse.buttons[0]);
+        [false, true, false].map(|p| left(&mut c, p));
+        let seen: Vec<bool> = (0..5).map(|_| c.snapshot().mouse.buttons[0]).collect();
+        assert_eq!(seen, [false, true, false, false, false]);
     }
 
     #[test]

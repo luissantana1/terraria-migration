@@ -354,13 +354,13 @@ pub struct PlayerSnap {
     /// `statLife` and `statLifeMax2`.
     pub stat_life: i32,
     pub stat_life_max: i32,
+    /// `townNPCs`: the host writes it before the four flags.
+    pub town_npcs: i32,
     /// `wet`, `ZoneCorrupt`, `ZoneCrimson`, `ZoneGraveyard` (0 or 1).
     pub wet: u8,
     pub zone_corrupt: u8,
     pub zone_crimson: u8,
     pub zone_graveyard: u8,
-    /// `townNPCs`.
-    pub town_npcs: i32,
     /// `NPC.AnyDanger()`, `LanternNight.LanternsUp`, `BirthdayParty.PartyIsUp` (0 or 1), computed by the host.
     pub any_danger: u8,
     pub lantern_up: u8,
@@ -2617,6 +2617,14 @@ fn decode_pulse(rest: &[u8]) -> Result<(PulseSection, &[u8]), String> {
 #[cfg(test)]
 mod trail_tests {
     use super::*;
+
+    /// The order the host writes them in (`host_write_player_snap::write`); the other way round a town NPC near made the player wet.
+    #[test]
+    fn town_npcs_come_before_wet() {
+        use std::mem::offset_of;
+        assert_eq!(offset_of!(PlayerSnap, wet), offset_of!(PlayerSnap, town_npcs) + 4);
+        assert_eq!(offset_of!(PlayerSnap, any_danger), offset_of!(PlayerSnap, wet) + 4);
+    }
 
     #[test]
     fn a_trail_is_found_by_its_slot_and_its_length_comes_from_the_row() {
