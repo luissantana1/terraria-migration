@@ -1,6 +1,6 @@
 //! The module of `trs_game/tests/mods_wasm.rs`: one hook of each kind that leaves a trace, and what can go wrong.
 
-use trs_mod::{names, npc, number_of, player, projectile, Npc, Player, Projectile};
+use trs_mod::{marked, names, npc, npcs_of, number_of, of_world, player, projectile, set_marked, talks, world, Npc, Player, Projectile};
 
 const HITS: i32 = projectile::LOCAL0;
 
@@ -62,4 +62,53 @@ pub extern "C" fn npc_Zombie_ai(n: i32) {
 #[no_mangle]
 pub extern "C" fn npc_all_post_ai(n: i32) {
     Npc(n).add(npc::AI3, 1.0);
+}
+
+/// Each leaves a trace in `localAI`; its own number is seen everywhere.
+fn beast(n: i32) -> Npc {
+    let n = Npc(n);
+    if n.kind() != number_of(names::NPC, "beast") {
+        n.set(npc::LOCAL0, -1000.0);
+    }
+    n
+}
+#[no_mangle]
+pub extern "C" fn npc_beast_ai(n: i32) {
+    beast(n).add(npc::LOCAL0, 1.0);
+}
+#[no_mangle]
+pub extern "C" fn npc_beast_hit(n: i32, direction: i32, damage: i32) {
+    beast(n).add(npc::LOCAL1, (direction * damage) as f32);
+}
+#[no_mangle]
+pub extern "C" fn npc_beast_hit_player(n: i32, p: i32) {
+    beast(n);
+    Player(p).put(player::MANA, 3);
+}
+/// Another comes out of it, which is hit at once: the game calls this module while it waits.
+#[no_mangle]
+pub extern "C" fn npc_beast_kill(n: i32) -> i32 {
+    let n = beast(n);
+    let next = Npc::new(n.centre(), n.kind(), [0.0; 4]);
+    next.hurt(Player(0), 10, 0.0, 1, false);
+    set_marked("left", npcs_of(n.kind()));
+    (marked("test:quiet") == 0) as i32
+}
+#[no_mangle]
+pub extern "C" fn npc_beast_spawn_chance(_: i32, x: i32, _: i32) -> f32 {
+    (x > 100) as i32 as f32
+}
+#[no_mangle]
+pub extern "C" fn npc_friend_can_arrive() -> i32 {
+    (marked("left") > 0) as i32
+}
+#[no_mangle]
+pub extern "C" fn npc_friend_chat(_: i32) {
+    if of_world(world::HARD_MODE) != 0.0 {
+        talks("It is hard now");
+    }
+}
+#[no_mangle]
+pub extern "C" fn world_tick() {
+    set_marked("ticks", marked("ticks") + 1);
 }

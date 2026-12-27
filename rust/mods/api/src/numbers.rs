@@ -8,7 +8,7 @@ macro_rules! numbered {
 
 /// Which of the game's lists a slot is in.
 pub mod what {
-    numbered! { PROJECTILE NPC PLAYER }
+    numbered! { PROJECTILE NPC PLAYER WORLD }
 }
 
 /// What a name is the name of.
@@ -30,6 +30,11 @@ pub mod npc {
         TARGET LIFE LIFE_MAX DAMAGE DEFENSE ROTATION SCALE ALPHA KNOCK_BACK_RESIST LIFE_REGEN AI0 AI1 AI2 AI3 LOCAL0 LOCAL1 LOCAL2 LOCAL3
         SPRITE_DIRECTION FRIENDLY TOWN BOSS NO_GRAVITY NO_TILE_COLLIDE NET_UPDATE
     }
+}
+
+/// Only to be read.
+pub mod world {
+    numbered! { DAY TIME HARD_MODE BLOOD_MOON ECLIPSE RAIN EXPERT MASTER MOON_PHASE WIDTH HEIGHT SURFACE ROCK }
 }
 
 pub mod player {

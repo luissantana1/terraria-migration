@@ -95,10 +95,16 @@ pub fn npc_rows(snap: &Snapshot, facts: &crate::hover_facts::HoverState, texture
             // The host is a dedicated server: `NPC.FindFrame` returns at once there, so the snapshot's frame is empty. Vanilla's frame is the
             // texture's width and one frame's height (`npcFrameCount`): the hover box reads it (round 9: no NPC name under the cursor).
             // The Deerclops' and a few others' width is known (`frame.Width = 180`), the height is not.
+            let own = e.map_or(0, terraria_rs::item::modded::npc_of);
+            let own = if own >= terraria_rs::item::modded::VANILLA_NPCS { terraria_rs::item::modded::npc(own).map(|m| (own, m)) } else { None };
+            if let Some((_, m)) = own.as_ref().filter(|_| r.given_name.is_empty()) {
+                r.given_name = m.title.clone();
+            }
             if r.active && r.frame.contains(&0) {
-                let [tw, th] = texture_size(r.type_);
+                let [tw, th] = texture_size(own.as_ref().map_or(r.type_, |o| o.0));
                 if tw > 0 && th > 0 {
-                    let own = [tw, th / trs_present::npc_frame_count::frame_count(r.type_).max(1)];
+                    let frames = own.map(|o| o.1.frames).filter(|f| *f > 0).unwrap_or(trs_present::npc_frame_count::frame_count(r.type_));
+                    let own = [tw, th / frames.max(1)];
                     r.frame = [0, 1].map(|i| if r.frame[i] == 0 { own[i] } else { r.frame[i] });
                 }
             }

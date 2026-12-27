@@ -31,6 +31,13 @@ pub fn take(payload: &[u8]) -> Result<(), String> {
     files.extend((VANILLA_ITEM_COUNT..).zip(&all.items).map(|(id, i)| picture("Item", id, &i.image, i.like)));
     files.extend((PROJECTILE_TYPES as i32..).zip(&all.projectiles).map(|(id, p)| picture("Projectile", id, &p.image, p.like)));
     files.extend((modded::VANILLA_BUFFS..).zip(&all.buffs).map(|(id, b)| picture("Buff", id, &b.image, b.like)));
+    for (n, i) in (0..).zip(&all.npcs) {
+        files.insert(format!("Images/NPC_{}", modded::VANILLA_NPCS + n), picture("NPC", 0, &i.image, i.like).1);
+        if !i.head.is_empty() {
+            let kind = if i.boss { "NPC_Head_Boss" } else { "NPC_Head" };
+            files.insert(format!("Images/{kind}_{}", modded::FIRST_HEAD + n), Instead::File(i.head.clone().into()));
+        }
+    }
     files.extend((0..).zip(&all.sounds).map(|(n, f)| (sound_key(n), Instead::File(f.into()))));
     // One of vanilla's pictures that stands for a mod's thing may itself be replaced.
     let own = REPLACED.get();
@@ -59,6 +66,9 @@ pub fn name(texts: Option<&mut Localization>, seen: &mut u64) {
         }
         for (id, b) in (modded::VANILLA_BUFFS..).zip(all.buffs.iter()) {
             texts.lang.add_buff(&mut texts.manager, id, &b.key, &b.title, &b.tooltip);
+        }
+        for (id, n) in (modded::VANILLA_NPCS..).zip(all.npcs.iter()) {
+            texts.lang.add_npc(&mut texts.manager, id, &n.key, &n.title);
         }
         for c in &all.changed {
             texts.lang.rename_item(&mut texts.manager, c.id, c.title.as_deref(), c.tooltip.as_deref());

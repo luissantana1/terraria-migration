@@ -298,9 +298,9 @@ public static class HostWrite
 		for (int i = 0; i < Main.maxNPCs; i++)
 		{
 			NPC n = Main.npc[i];
-			if (!n.active || !NpcTrail(n.type)) continue;
+			if (!n.active || !NpcTrail(ModHooks.NpcLikeKind(n.type))) continue;
 			int len = NPCID.Sets.TrailCacheLength[n.type];
-			U8(b, SnapNpc); I32(b, i); I32(b, n.type); I32(b, len);
+			U8(b, SnapNpc); I32(b, i); I32(b, ModHooks.NpcLikeKind(n.type)); I32(b, len);
 			rows++;
 			for (int k = 0; k < len; k++) { F32(points, n.oldPos[k].X); F32(points, n.oldPos[k].Y); F32(points, n.oldRot[k]); U8(points, 0); }
 			count += len;
@@ -2620,7 +2620,10 @@ public static class HostWrite
 	private static EntitySnap NpcRow(int i, bool before, float[] emote, float[] frame)
 	{
 		NPC n = Main.npc[i];
-		var r = Base(SnapNpc, n, n.netID);
+		int like = ModHooks.NpcLikeKind(n.netID);
+		var r = Base(SnapNpc, n, like);
+		// A mod's NPC goes as the one it is like, with its own number here.
+		r.VisualIndex = (short)(like == n.netID ? 0 : n.netID);
 		r.SpriteDirection = (sbyte)n.spriteDirection;
 		r.Rotation = n.rotation;
 		r.Frame = n.frame.Y;
@@ -2808,7 +2811,7 @@ public static class HostWrite
 
 	private static Vector2 BossHeadCentre(NPC n)
 	{
-		if (n.type != 134) return n.Center + new Vector2(0f, n.gfxOffY) + n.netOffset;
+		if (ModHooks.NpcLikeKind(n.type) != 134) return n.Center + new Vector2(0f, n.gfxOffY) + n.netOffset;
 		Vector2 center = n.Center;
 		int count = 1;
 		int next = (int)n.ai[0];

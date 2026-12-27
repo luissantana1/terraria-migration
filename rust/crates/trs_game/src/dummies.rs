@@ -34,7 +34,10 @@ fn dummy(g: &Game, (net_id, portrait): Asked) -> Dummy {
     n.is_a_bestiary_icon_dummy.set(true);
     npc::set_defaults(g, &n, net_id, npc_spawn_params::Struct::default());
     let offsets = g.npcid_sets.npc_bestiary_draw_offset.get();
-    let look = offsets.contains_key(&net_id).then(|| offsets.get(&net_id));
+    // A picture with frames of its own is not laid out as vanilla's, which the offsets are for.
+    let own = terraria_rs::item::modded::npc(net_id).is_some_and(|m| m.frames > 0);
+    let net_id = crate::mods::npc_like_kind(g, net_id);
+    let look = (!own && offsets.contains_key(&net_id)).then(|| offsets.get(&net_id));
     let (mut offset, mut picture, mut speed, mut fixed) = ([0.0; 2], None, 0.0, None);
     n.direction.set(-1);
     n.sprite_direction.set(-1);
@@ -77,7 +80,9 @@ fn dummy(g: &Game, (net_id, portrait): Asked) -> Dummy {
     for k in 0..if moves { TICKS } else { 1 } {
         special(k == 0);
         n.velocity.set(Vector2 { x: n.direction.get() as f32 * speed, y: 0.0 });
+        crate::mods::enter_npc(g, n.clone(), true);
         npc::find_frame(g, &n);
+        crate::mods::leave_npc(g, n.clone());
         if let Some(row) = fixed {
             let mut f = n.frame.get();
             f.y = f.height.max(1) * row;

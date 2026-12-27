@@ -346,7 +346,7 @@ pub fn initialize<'a>(g: &'a Gen) {
             let mut n_pc: Ref<npc::Object> = npc::new(g);
             npc::set_defaults(g, &n_pc, i, Default::default());
             g.content_samples.npcs_by_net_id.get().set(i, n_pc.clone());
-            let mut name: Str = npcid::search_name(n_pc.net_id.get());
+            let mut name: Str = crate::mods::npc_key(g, n_pc.net_id.get());
             g.content_samples.npc_persistent_ids_by_net_ids.get().set(i, name.clone());
             g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().set(i, name.clone());
             g.content_samples.npc_net_ids_by_persistent_ids.get().set(name.clone(), i);

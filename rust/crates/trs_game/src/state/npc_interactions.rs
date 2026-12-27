@@ -47,6 +47,13 @@ pub fn initialize<'a>(g: &'a Gen) {
     npc_interactions::shop(g, 633i32, 23i32, Default::default());
     npc_interactions::shop(g, 663i32, 24i32, Default::default());
     npc_interactions::shop(g, 227i32, 25i32, Str::new("GameUI.PainterDecor"));
+    {
+        let mut n: i32 = 0i32;
+        while (n < crate::mods::shops(g)) {
+            npc_interactions::shop(g, crate::mods::shop_owner(g, n), (26i32 + n), Default::default());
+            n += 1;
+        }
+    }
     npc_interactions::register(g, {
         let o_ = Ref::new(npc_interaction::Object::default());
         o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES);

@@ -227,6 +227,12 @@ impl Lang {
         self.projectile.resize(self.projectile.len().max(id as usize + 1), String::new());
         self.projectile[id as usize] = name;
     }
+    pub fn add_npc(&mut self, mgr: &mut LanguageManager, id: i32, key: &str, title: &str) {
+        let name = format!("NPCName.{key}");
+        mgr.set_text(&name, title);
+        self.npc.resize(self.npc.len().max(id as usize + 1), String::new());
+        self.npc[id as usize] = name;
+    }
     pub fn add_buff(&mut self, mgr: &mut LanguageManager, id: i32, key: &str, title: &str, tooltip: &str) {
         for (list, kind, text) in [(&mut self.buff, "BuffName", title), (&mut self.buff_description, "BuffDescription", tooltip)] {
             let name = format!("{kind}.{key}");

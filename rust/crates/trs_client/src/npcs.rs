@@ -74,6 +74,7 @@ const TYPE1_ALPHA_CASES: [i32; 7] = [364, 365, 366, 1104, 1105, 1106, 8];
 /// One NPC row of the snapshot, as the layer reads it (copies of the packed fields).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
+    look: Option<Look>,
     pub snap: EntitySnap,
     pub index: usize,
     pub type_: i32,
@@ -114,9 +115,34 @@ pub fn type_of_net_id(id: i32) -> i32 {
     }
 }
 
+/// A mod's NPC that has its own picture: the number of the picture, its frames (0: as the one it is like has them) and whether it glows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    id: i32,
+    frames: i32,
+    frame_time: i32,
+    glow: bool,
+}
+fn look_of(r: &EntitySnap) -> Option<Look> {
+    use terraria_rs::item::modded;
+    let id = modded::npc_of(r);
+    // Vanilla's do not ask the list of the mods.
+    let m = if id >= modded::VANILLA_NPCS { modded::npc(id) } else { None }?;
+    Some(Look { id: if m.image.is_empty() { type_of_net_id(r.type_) } else { id }, frames: m.frames, frame_time: m.frame_time.max(1), glow: m.glow })
+}
+
 impl Row {
+    /// The number its sheet is kept under.
+    fn sheet(&self) -> i32 {
+        self.look.map_or(self.type_, |l| l.id)
+    }
+    fn own_picture(&self) -> bool {
+        self.sheet() != self.type_
+    }
+
     pub fn of(r: &EntitySnap) -> Self {
         Self {
+            look: look_of(r),
             snap: *r,
             index: r.index.max(0) as usize,
             type_: type_of_net_id(r.type_),
@@ -452,7 +478,7 @@ impl Npcs {
     /// The ported NPC types of the rows whose texture has not loaded yet. A harness that draws a view waits for this to be 0
     /// as well: a type that is not drawn in the view is never counted in [`Counts::waiting`].
     pub fn textures_loading(&self) -> usize {
-        let types: BTreeSet<i32> = self.rows.iter().filter(|r| ported(r)).map(|r| r.type_).collect();
+        let types: BTreeSet<i32> = self.rows.iter().filter(|r| ported(r)).flat_map(|r| [r.type_, r.sheet()]).collect();
         types.iter().filter(|t| !self.tex.contains_key(t)).count()
     }
 
@@ -470,7 +496,7 @@ impl Npcs {
     /// resets the frame's counts.
     pub fn prepare(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
         self.frame = Counts::default();
-        let mut types: BTreeSet<i32> = self.rows.iter().filter(|r| ported(r)).map(|r| r.type_).collect();
+        let mut types: BTreeSet<i32> = self.rows.iter().filter(|r| ported(r)).flat_map(|r| [r.type_, r.sheet()]).collect();
         // 594's draw reads its slave slime's sheet (`NPC_1`: the slime's frame for its held item).
         if types.contains(&594) {
             types.insert(1);
@@ -813,7 +839,7 @@ impl Npcs {
         // the highest slot; -1 with none (Main.cs 18364).
         let golem_boss = self.rows.iter().filter(|x| x.type_ == 245).map(|x| x.index as i32).max().unwrap_or(-1);
         for r in order.into_iter().map(|i| &self.rows[i]) {
-            let Some(&(tex, (tw, th))) = self.tex.get(&r.type_) else {
+            let Some(&(tex, (tw, th))) = self.tex.get(&r.sheet()) else {
                 frame.waiting += 1;
                 continue;
             };
@@ -829,7 +855,8 @@ impl Npcs {
                 frame.waiting += 1;
                 continue;
             }
-            let frames = frame_count(r.type_).max(1);
+            let cycles = r.look.filter(|l| l.frames > 0);
+            let frames = cycles.map_or(frame_count(r.type_), |l| l.frames).max(1);
             let frame_h = th / frames;
             let given = self.as_given.then(|| FrameState { frame: r.snap.frame, sprite_direction: r.sprite_direction, rotation: r.rotation, ..FrameState::default() });
             let state = given.unwrap_or_else(|| self.slots.get(r.index).map_or(FrameState::default(), |s| s.state));
@@ -841,6 +868,7 @@ impl Npcs {
                 396 => state.frame,
                 _ => state.frame * frame_h,
             };
+            let frame_y = cycles.map_or(frame_y, |l| (self.ticks_total / l.frame_time as u64 % frames as u64) as i32 * frame_h);
             let position = interp::position(r.prev, r.cur, alpha);
             let centre = [position[0] + r.width as f32 / 2.0, position[1] + r.height as f32 / 2.0];
             let light = match &nw {
@@ -850,6 +878,7 @@ impl Npcs {
                 }
                 None => [255, 255, 255, 255],
             };
+            let light = if r.look.is_some_and(|l| l.glow) { [255; 4] } else { light };
             // vanilla's per-type offset switch (Main.cs 23237-23370), on the row's state and the frame the layer draws.
             let offsets = type_offsets(
                 &OffsetInput { npc_type: r.type_, ai2: r.ai[2], ai3: r.ai[3], local_ai0: r.snap.local_ai[0], frame_y, direction: r.direction, wet: r.wet() },
@@ -890,6 +919,10 @@ impl Npcs {
             };
             let mut local = Vec::new();
             match r.type_ {
+                // A mod's with frames of its own: nothing of the other's drawing fits it.
+                // It is placed as vanilla
+                // places what has no rule of its own (kind 0): in its middle, on its feet.
+                _ if cycles.is_some() => generic_draw(&NpcDraw { npc_type: 0, num45: 0.0, num46: 0.0, num47: 0.0, ..n }, tex, (tw, frame_h * frame_count(0).max(1)), &mut local),
                 // The Deerclops: its frame is the snapshot's (`frame_sim` keeps it), and its glow sheet is `Extra_245`.
                 668 => {
                     let st = DeerclopsState { frame_index: r.snap.frame, ai0: r.ai[0], ai1: r.ai[1], local_ai3: r.local_ai3, global_time };
@@ -1119,7 +1152,7 @@ impl Npcs {
                         }
                     };
                     hands(true, &mut local);
-                    generic_draw(&n, own.as_deref().and_then(&sheet).map_or(tex, |s| s.0), (tw, th), &mut local);
+                    generic_draw(&n, own.as_deref().filter(|_| !r.own_picture()).and_then(&sheet).map_or(tex, |s| s.0), (tw, th), &mut local);
                     // 516's own sheet after the body, then four copies along the velocity (Main.cs 26615-26624).
                     if r.type_ == 516 {
                         mask_glow_draw(&n, tex, (tw, th), trs_present::npc_draw::GlowColor::Full, &mut local);
@@ -1162,7 +1195,7 @@ impl Npcs {
                     if let Some((glow, _)) = post_glow.and_then(|name| self.named.get(name)) {
                         trs_present::npc_draw::post_glow_draw(&n, *glow, (tw, th), &mut local);
                     }
-                    if let (Some((_, rule)), Some(&glow)) = (glow_mask_of(r.type_), self.mask_glow.get(&r.type_)) {
+                    if let (Some((_, rule)), Some(&glow)) = (glow_mask_of(r.type_).filter(|_| !r.own_picture()), self.mask_glow.get(&r.type_)) {
                         mask_glow_draw(&n, glow, (tw, th), rule, &mut local);
                     }
                     if r.type_ == 425 {
@@ -1176,7 +1209,7 @@ impl Npcs {
             // position (as the projectile layer does); the others are zoomed as before.
             let mut kept = Vec::with_capacity(local.len());
             // 676 and 681 (Main.cs 25778-25798): the body, their first sprite, draws through `RainbowTownSlime`.
-            let mut rainbow = RAINBOW_SLIMES.iter().position(|&t| t == r.type_).and_then(|k| self.rainbow_sheets[k]);
+            let mut rainbow = RAINBOW_SLIMES.iter().position(|&t| t == r.type_ && !r.own_picture()).and_then(|k| self.rainbow_sheets[k]);
             for s in local {
                 if let Some(q) = rainbow.take().and_then(|img| crate::projectiles::rainbow_slime_quad(&s, img, global_time, [v.zoom, px.0 as f32, px.1 as f32], out.len() + kept.len())) {
                     self.misc.borrow_mut().push(q);

@@ -70,7 +70,7 @@ Lines are rough. Each ends with a test mod that does what is written there, and 
 | **14a** | Registry, loading order, `mods/` with its list, load report, growing the content numbers (client's constants too), tables to the client, files beside the saves | 1,200-1,700 (was about 1,100) | done: see "14a result" |
 | **14b** | Data: numbers of items, NPCs, projectiles; recipes, drops, shops, sets, texts | 600-900 (was about 1,150 with tests) | done: see "14b result" |
 | **14c-1** | Items, projectiles, buffs with code; art and sounds by path, replacing vanilla's too | 1,000-1,400 (was about 1,800 with the writers' library and tests) | done: see "14c-1 result" |
-| **14c-2** | NPCs: AI, drawing, hits, death, drops, spawning, shops, bestiary; bosses and events with their "beaten" marks | 900-1,300 | a new enemy, a boss and a townsperson; one vanilla AI replaced |
+| **14c-2** | NPCs: AI, drawing, hits, death, drops, spawning, shops, bestiary; bosses and events with their "beaten" marks | 900-1,300 (was about 1,700) | done: see "14c-2 result" |
 | **14c-3** | Tiles, walls, furniture, tile entities, biomes; equipment, set bonuses, damage classes, prefixes, mounts, player data | 1,200-1,700 | a new ore from the generator to the armour set |
 | **14d** | Whole systems replaced: spawning, music, an interface layer, a draw layer, a generator pass; the engine's own interface for baked mods | 600-900 | a mod replaces each of the five |
 | **14e** | Settings, keys, chat commands, own windows, skies and shaders; the mods page in the menu | 1,000-1,500 | a mod with a settings page, a key and a sky shader |
@@ -223,6 +223,41 @@ item 5 with a replaced picture. All suites of the client, drawing, sound and gam
 **Left open:** a sound that goes on (`PlayTrackedSound`) cannot be a mod's; ogg files are not read. A projectile without an own picture is drawn whole as its `like`, one with a picture in vanilla's plain way
 (no trail, no afterimage). In multiplayer the other side does not know the numbers (14f). A replaced picture should have the size of vanilla's: parts are cut out of it where vanilla has them.
 
+## 14c-2 result (2026-12-27)
+
+**New NPCs by files** (`npcs.toml`, `[[npc]]`; example: `rust/mods/sample`; the words: the head of `read_npc` in `trs_game/src/mods/load.rs`)
+
+| Word | What |
+|---|---|
+| `name, like, title`, the values of `[[change]]` | made as `like` and then changed; `width`, `height` and `boss` are new among the values |
+| `Images/NAME.png` with `frames`, `frame_time`, `glow` | own frames that go by themselves, drawn plainly; without `frames` the picture is laid out as that of `like` and is drawn like it |
+| `Images/NAME_head.png` | the head on the map, in the housing window and (a boss) at its bar |
+| `spawn = { chance = [1, 8], where = ["forest", "night"], when = "…" }` | in the place of what vanilla would let appear; 24 places (`load::PLACES`) |
+| `boss = true` | when it has died, the mark `MOD:NAME` is set in the world |
+| `arrives = "always"` or a `when`, `names`, `chat` | a townsperson: when he may move in, his names, what he says; `like` has to be one |
+
+In `drops.toml` and `shops.toml` the names of mods' NPCs work too. `when` everywhere also takes `after:MOD:NAME`: that mark is set. The shops of townspeople get numbers from 26 on.
+
+**Code.** 7 functions more: `npc_NAME_spawn_chance`, `_hit`, `_hit_player`, `_kill`, `_can_arrive`, `_chat`, and `world_tick` for events; all of `npc_…` also for vanilla's (`npc_DemonEye_ai` in the sample).
+New to reach: make NPCs, call a boss, shots of NPCs, count and target, marks (read and set), a line in the chat, values of the world. **Events** are marks and `world_tick`: the sample's rain of cinders.
+
+- **Same way as projectiles:** vanilla's code sees `like` while it updates, strikes, shows hits and talks (`enter_npc`, `leave_npc`), the mod's code always the own number. **It dies as itself**: so it has only
+  its own drops, and vanilla's marks, achievements and invasion counts of `like` are not touched. The mark comes after its drops are chosen.
+- **Hooks:** 15 places more in `ModSource.cs`, a class of condition for drops (`Mark` in `ModHooks.cs`).
+- **Saves:** townspeople of mods, their rooms, whether they shimmered, and all marks are in `FILE.mods` beside the world; the `.wld` stays vanilla's. Without the mod they wait there. Kills and talks for the
+  bestiary are texts in vanilla's file already and stay in it.
+- **Link:** kind 0x9A grew by the NPCs and the pages of the bestiary that are not vanilla's. In NPC rows of the snapshot `visual_index` (until now only a projectile's) is the own number and `type_` that of `like`. The
+  progress feed's bestiary rows are as many as there are kinds. **Kept by the client:** the list. No new kind, no larger snapshot.
+- **The bestiary's pages** show the mods' NPCs, and changed numbers and drops of vanilla's (left open in 14b).
+
+**Checked.** All 3,971 tests, the new ones among them: a new enemy, a boss with its mark, a townsperson with a shop and a house, a vanilla AI replaced, saving and loading. In the window with the sample
+(`tools/capture/mods-npcs.script`, the pictures looked at): the Stoker's talk, name and shop; Cinders; the Demon Eye with other code; the Heart by its bell, its bar, head, fire, death and drops; its page in the
+bestiary. Not seen in the window, only in tests: the spawning by night, the moving in by itself, the rain of cinders. Without mods nothing changed: `tools/play-ticks.sh` (NPCs, items, moving) 12,786 ticks the same as
+vanilla's, `tools/pair-check.sh` all equal.
+
+**Left open:** own buttons in the talk (a mod's townsperson has those of vanilla: shop, happiness, home, close; 14e, with own windows). His happiness is that of `like`. An own picture of a townsperson needs all of vanilla's
+frames. When it dies, an NPC bursts into the pieces of `like` (the sample's Heart into those of the Eye); there are no own pieces yet. A boss of several parts (a worm) needs code that makes and joins its parts. A mod's NPC gives no banner (14c-3, with the tiles). Players without the mod online: 14f.
+
 ## Heavy mods
 
 The user's goal is speed with mods like Calamity. Today 200 NPCs with 1,000 shots take 3.1 ms for the tick and 1.2 ms for packing, of the 16.7 ms there are (measured in 14-0; the
@@ -240,7 +275,7 @@ AI stays on one thread: it is not the cost (plan 77).
 
 ## Decided by the user (2026-12-27)
 
-1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b and 14c-1).
+1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b, 14c-1 and 14c-2); the meaning of `visual_index` for NPC rows (14c-2).
 2. **Missing mod:** the character or world opens with a warning; the mod's items are kept in a file beside the save and come back with the mod.
 
 ## To decide by the user

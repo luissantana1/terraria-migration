@@ -2755,7 +2755,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         }
                         let npcs = trs_client::map_client::npc_icons(&snap.ui, &|slot| {
                             let given = sim.as_ref().and_then(|s| s.town()).and_then(|t| t.npcs.iter().find(|n| n.slot == slot)).map(|n| n.name.clone());
-                            given.unwrap_or_else(|| snap.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_NPC && e.index == slot as i32).map_or_else(String::new, |e| npc_name_of(e.type_)))
+                            given.unwrap_or_else(|| snap.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_NPC && e.index == slot as i32).map_or_else(String::new, |e| npc_name_of(terraria_rs::item::modded::npc_of(e))))
                         });
                         let revenge = trs_client::map_client::revenge_icons(&snap.ui);
                         let (home, after_use) = trs_client::map_client::misc_positions(&snap.ui);
@@ -3854,13 +3854,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             };
                             let talked = snap.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_NPC && e.index == talk);
                             let given: Vec<u16> = talked.map(|e| { let n = e.given_name; n[..(e.given_name_len as usize).min(n.len())].to_vec() }).unwrap_or_default();
-                            let kind = trs_client::chat_frame::talk_npc_type(snap, talk);
+                            let kind = trs_client::chat_frame::talk_npc_own(snap, talk);
                             let name: Vec<u16> = if given.is_empty() {
                                 loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.lang.npc_name(&loc.manager, kind).value(&loc.manager.globals).ok()).unwrap_or_default().encode_utf16().collect()
                             } else {
                                 given
                             };
-                            let preference = of(options.settings().portrait_preference);
+                            let mut preference = of(options.settings().portrait_preference);
+                            // There is no portrait of a mod's townsperson who has a picture of his own: he is drawn himself.
+                            if preference == trs_ui::npc_chat_portrait::PortraitOption::Detailed && terraria_rs::item::modded::npc(kind).is_some_and(|n| !n.image.is_empty()) {
+                                preference = trs_ui::npc_chat_portrait::PortraitOption::FullBodyRetro;
+                            }
                             // The two older looks draw the townsperson itself, from its picture in the bestiary.
                             let mut figure = Vec::new();
                             if matches!(preference, trs_ui::npc_chat_portrait::PortraitOption::CloseUp | trs_ui::npc_chat_portrait::PortraitOption::FullBodyRetro) && kind > 0 {

@@ -13235,7 +13235,9 @@ pub fn try_spawn_an_npc<'a>(g: &'a Gen, this: &Ref<npc_spawner::Object>, mut pla
         return false;
     }
     npc_spawner::set_spawn_flags_for_chosen_tile(g, this, spawn_tile_x, spawn_tile_y, ground_tile_y, type_, spawn_wall_type);
-    npc_spawner::spawn_an_npc(g, this, spawn_tile_x, spawn_tile_y, type_, spawn_wall_type, x_range, player.who_am_i.get());
+    if !crate::mods::spawn(g, this.clone(), player.clone(), spawn_tile_x, spawn_tile_y) {
+        npc_spawner::spawn_an_npc(g, this, spawn_tile_x, spawn_tile_y, type_, spawn_wall_type, x_range, player.who_am_i.get());
+    }
     if (g.main.net_mode.get() == 2i32) {
         npc_spawner::sync_newly_spawned_np_cs(g);
     }

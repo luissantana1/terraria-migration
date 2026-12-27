@@ -16,13 +16,20 @@
 //! buff_NAME_player(player: i32, slot: i32)           each tick a player has it
 //! buff_NAME_npc(npc: i32, slot: i32)
 //! npc_NAME_pre_ai(npc: i32) -> i32, npc_NAME_ai(npc: i32), npc_NAME_post_ai(npc: i32)
+//! npc_NAME_spawn_chance(player: i32, x: i32, y: i32) -> f32       how likely it appears at this tile, 0 to 1, in the place of what the file says
+//! npc_NAME_hit(npc: i32, direction: i32, damage: i32)             it was hit; it dies when its life is 0 or less
+//! npc_NAME_hit_player(npc: i32, player: i32)         its body hurt a player
+//! npc_NAME_kill(npc: i32) -> i32                     it dies; 0: without its drops and what vanilla does then
+//! npc_NAME_can_arrive() -> i32                       whether a townsperson may move in, in the place of what the file says
+//! npc_NAME_chat(npc: i32)                            it is talked to: `talk` says what it says
+//! world_tick()                                       before each tick of a world
 //! ```
 //!
 //! NAME is a thing of the mod (`ember_staff`), one of vanilla (`CopperShortsword`), or `all`. Each is written as
 //! `#[no_mangle] pub extern "C" fn …`. The numbers handed over are slots: `Projectile(slot)`, `Npc(slot)`, `Player(slot)`.
 
 pub mod numbers;
-pub use numbers::{names, npc, player, projectile, what};
+pub use numbers::{names, npc, player, projectile, what, world};
 
 #[link(wasm_import_module = "game")]
 extern "C" {
@@ -41,6 +48,15 @@ extern "C" {
     fn sound(sound: i32, x: f32, y: f32, volume: f32, pitch: f32);
     fn drop_item(x: f32, y: f32, item: i32, stack: i32) -> i32;
     fn number(what: i32, name: *const u8, len: i32) -> i32;
+    fn spawn_npc(x: f32, y: f32, kind: i32, ai0: f32, ai1: f32, ai2: f32, ai3: f32) -> i32;
+    fn summon(player: i32, kind: i32);
+    fn npc_shoot(npc: i32, x: f32, y: f32, speed_x: f32, speed_y: f32, kind: i32, damage: i32, knock_back: f32, ai0: f32, ai1: f32) -> i32;
+    fn count_npcs(kind: i32) -> i32;
+    fn target(npc: i32, turn: i32) -> i32;
+    fn mark(name: *const u8, len: i32) -> i32;
+    fn set_mark(name: *const u8, len: i32, v: i32);
+    fn message(text: *const u8, len: i32, red: i32, green: i32, blue: i32);
+    fn talk(text: *const u8, len: i32);
     fn say(text: *const u8, len: i32);
 }
 
@@ -106,6 +122,18 @@ impl Projectile {
 }
 impl Npc {
     pub const SLOTS: i32 = 200;
+    /// With its feet at a place. Not active: there was no room.
+    pub fn new(at: (f32, f32), kind: i32, ai: [f32; 4]) -> Npc {
+        Npc(unsafe { spawn_npc(at.0, at.1, kind, ai[0], ai[1], ai[2], ai[3]) }.min(Npc::SLOTS - 1))
+    }
+    /// The nearest player, who is its target from now on. `turn`: it looks at him.
+    pub fn target(self, turn: bool) -> Player {
+        Player(unsafe { target(self.0, turn as i32) })
+    }
+    /// A shot that hurts players (in expert worlds twice what is said here, in master worlds three times, as vanilla does).
+    pub fn shoot(self, from: (f32, f32), speed: (f32, f32), kind: i32, damage: i32, knock_back: f32, ai: [f32; 2]) -> Projectile {
+        Projectile(unsafe { npc_shoot(self.0, from.0, from.1, speed.0, speed.1, kind, damage, knock_back, ai[0], ai[1]) })
+    }
     /// A hit by a player.
     pub fn hurt(self, by: Player, damage: i32, knock_back: f32, direction: i32, crit: bool) {
         unsafe { hurt_npc(by.0, self.0, damage, knock_back, direction, crit as i32) }
@@ -157,6 +185,33 @@ pub fn drop(at: (f32, f32), item: i32, stack: i32) -> i32 {
 /// It stays the same as long as the game runs: ask once.
 pub fn number_of(of: i32, name: &str) -> i32 {
     unsafe { number(of, name.as_ptr(), name.len() as i32) }
+}
+/// A boss comes for a player, as when its item is used.
+pub fn call_boss(player: Player, kind: i32) {
+    unsafe { summon(player.0, kind) }
+}
+pub fn npcs_of(kind: i32) -> i32 {
+    unsafe { count_npcs(kind) }
+}
+/// A value of the world by its number (`world::HARD_MODE`).
+pub fn of_world(field: i32) -> f32 {
+    unsafe { get(what::WORLD, 0, field) as f32 }
+}
+/// What has happened in this world, by a name; 0 when nothing has. It is kept with the world, and files can ask for it (`when = "after:MOD:NAME"`).
+/// A boss of a mod sets the mark of its name to 1 when it dies. Without `MOD:` it is the mod's own.
+pub fn marked(name: &str) -> i32 {
+    unsafe { mark(name.as_ptr(), name.len() as i32) }
+}
+pub fn set_marked(name: &str, v: i32) {
+    unsafe { set_mark(name.as_ptr(), name.len() as i32, v) }
+}
+/// A line in the chat.
+pub fn announce(text: &str, [red, green, blue]: [i32; 3]) {
+    unsafe { message(text.as_ptr(), text.len() as i32, red, green, blue) }
+}
+/// Only in `npc_NAME_chat`.
+pub fn talks(text: &str) {
+    unsafe { talk(text.as_ptr(), text.len() as i32) }
 }
 /// A line on the game's console.
 pub fn tell(text: &str) {

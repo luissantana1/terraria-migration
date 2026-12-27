@@ -19,7 +19,7 @@ use trs_render::ui::{UiBatch, UiError};
 use trs_ui::bestiary_grid::{EntryIn, UnlockState};
 use trs_ui::bestiary_screen::{BestiaryInput, BestiaryScreen, BestiaryTexts, Callbacks};
 use trs_ui::bestiary_info::InfoElementIn;
-use trs_ui::bestiary_table::{built_in, InfoCtx, TrackerRow};
+use trs_ui::bestiary_table::{built_in, BestiaryTable, InfoCtx, InfoPayload, Rule, TableEntry, TableInfo, TrackerRow};
 use trs_ui::bestiary_screen_flow::BestiaryOut;
 use trs_ui::draw::{Assets, DrawInput};
 use trs_ui::ingame::{IngameFancyUI, IngameHost};
@@ -191,11 +191,96 @@ impl Default for BestiaryClient {
     }
 }
 
+/// Vanilla's table with the pages of the mods (`modded::Page`). Made once for each time the mods change, which is once per program.
+fn table() -> Option<&'static BestiaryTable> {
+    use std::sync::Mutex;
+    static NOW: Mutex<(u64, Option<&'static BestiaryTable>)> = Mutex::new((0, None));
+    let vanilla = built_in()?;
+    let (n, mods) = terraria_rs::item::modded::all();
+    if mods.pages.is_empty() {
+        return Some(vanilla);
+    }
+    let mut now = NOW.lock().unwrap_or_else(|e| e.into_inner());
+    if now.0 != n || now.1.is_none() {
+        *now = (n, Some(Box::leak(Box::new(with_mods(vanilla, &mods)))));
+    }
+    now.1
+}
+
+fn with_mods(vanilla: &BestiaryTable, mods: &terraria_rs::item::modded::Mods) -> BestiaryTable {
+    let mut t = vanilla.clone();
+    for p in &mods.pages {
+        let own = usize::try_from(p.npc - terraria_rs::item::modded::VANILLA_NPCS).ok().and_then(|n| mods.npcs.get(n));
+        let like = own.map_or(p.npc, |m| m.like);
+        let Some(from) = t.entries.iter().position(|e| e.net_ids.first() == Some(&like)) else { continue };
+        let at = match own {
+            None => from,
+            Some(m) => {
+                let mut e = t.entries[from].clone();
+                let old = std::mem::replace(&mut e.name, m.title.clone());
+                e.net_ids = vec![p.npc];
+                e.display_index = t.entries.iter().filter_map(|e| e.display_index).max().map(|n| n + 1);
+                e.rule = match e.rule {
+                    r @ (Rule::Common { .. } | Rule::Critter | Rule::Town) => r,
+                    _ => Rule::Common { quick: m.boss, needed: 50 },
+                };
+                e.icons.iter_mut().filter(|i| i.hover == old).for_each(|i| i.hover = m.title.clone());
+                let (old, new) = (old.to_lowercase(), m.title.to_lowercase());
+                e.search.iter_mut().flatten().filter(|s| **s == old).for_each(|s| *s = new.clone());
+                t.filters.iter_mut().for_each(|f| f.fits.push(f.fits[from]));
+                for s in &mut t.steps {
+                    // A place in vanilla's order: that of the entry that is nearest in what is sorted by, else of the one it is like.
+                    let stat = |e: &TableEntry| e.payloads.iter().find_map(|x| match (&x.1, s.name.as_str()) {
+                        (InfoPayload::Stats { damage, .. }, "Attack") => Some((*damage, p.damage)),
+                        (InfoPayload::Stats { defense, .. }, "Defense") => Some((*defense, p.defense)),
+                        (InfoPayload::Stats { life_max, .. }, "HP") => Some((*life_max, p.life_max)),
+                        _ => None,
+                    });
+                    let all = || t.entries.iter().zip(&s.ranks);
+                    let rank = match s.name.as_str() {
+                        "Name" => all().filter(|(e, _)| e.name.to_lowercase() <= new).map(|(_, r)| *r).max(),
+                        "ID" | "Bestiary ID" => s.ranks.iter().max().map(|r| r + 1),
+                        _ => all().filter_map(|(e, r)| stat(e).map(|(a, b)| ((a - b).abs(), *r))).min().map(|x| x.1),
+                    };
+                    let rank = rank.unwrap_or(s.ranks[from]);
+                    s.ranks.push(rank);
+                }
+                t.entries.push(e);
+                t.entries.len() - 1
+            }
+        };
+        let e = &mut t.entries[at];
+        let mut rows: Vec<(TableInfo, Option<InfoPayload>)> = std::mem::take(&mut e.info).into_iter().enumerate().map(|(k, i)| (i, e.payloads.iter().find(|x| x.0 == k).map(|x| x.1.clone()))).collect();
+        let mut vanillas: Vec<_> = rows.iter().filter(|r| matches!(r.1, Some(InfoPayload::Drop { .. }))).cloned().collect();
+        rows.retain(|(_, x)| !matches!(x, Some(InfoPayload::Drop { .. })) && (own.is_none() || !matches!(x, Some(InfoPayload::Flavor(_) | InfoPayload::Catch(_)))));
+        for (_, x) in &mut rows {
+            match x {
+                Some(InfoPayload::Stats { npc_id, life_max, defense, damage, knockback, monetary, .. }) => (*npc_id, *life_max, *defense, *damage, *knockback, *monetary) = (p.npc, p.life_max, p.defense, p.damage, p.knock_back, p.value),
+                Some(InfoPayload::KillCounter(id)) => *id = p.npc,
+                Some(InfoPayload::NamePlate { key, npc_id }) if own.is_some() => (*key, *npc_id) = (format!("NPCName.{}", own.map_or("", |m| &m.key)), p.npc),
+                _ => {}
+            }
+        }
+        // A drop vanilla has too keeps vanilla's words, and stays hidden where vanilla hides it.
+        rows.extend(p.drops.iter().map(|d| {
+            let known = vanillas.iter().position(|(_, x)| own.is_none() && matches!(x, Some(InfoPayload::Drop { item, stack_min, stack_max, .. }) if (*item, (*stack_min, *stack_max)) == (d.item, d.stack)));
+            if let Some(n) = known {
+                return vanillas.remove(n);
+            }
+            let drop = InfoPayload::Drop { item: d.item, stack_min: d.stack.0, stack_max: d.stack.1, rate: d.rate, conditions: d.notes.len() as i32, show: true, notes: d.notes.clone() };
+            (TableInfo { type_name: "ItemDropBestiaryInfoElement".into(), category: 5, priority: 0.0 }, Some(drop))
+        }));
+        e.payloads = rows.iter().enumerate().filter_map(|(k, r)| Some((k, r.1.clone()?))).collect();
+        e.info = rows.into_iter().map(|r| r.0).collect();
+    }
+    t
+}
+
 /// The entries and their callbacks at this tracker (plan 72, 10a.9 item 2): vanilla's database from the generated table
 /// (`trs_ui::bestiary_table`), the unlock states from the kill rows of the tracker. Without the table (a clean build) there are
 /// no entries. The sort compare and the search read the table's ranks and strings of each entry's unlock state.
 fn table_parts(tracker: &[BestiaryRow], world: Option<i32>, lookup: &dyn Fn(&str) -> String) -> (Vec<EntryIn>, Callbacks, Vec<Vec<InfoElementIn>>) {
-    let Some(table) = built_in() else {
+    let Some(table) = table() else {
         return (
             Vec::new(),
             Callbacks { compare: Box::new(|_, _, _| 0), before_sort: Box::new(|_| {}), search_mask: Box::new(|_| Vec::new()) },
@@ -224,7 +309,7 @@ fn table_parts(tracker: &[BestiaryRow], world: Option<i32>, lookup: &dyn Fn(&str
 /// The screen's input at this tracker: the table's filters, fits and sort steps, and the entries of [`table_parts`].
 fn screen_input(screen: [f32; 2], ui_scale: f32, assets: &Assets, texts: &BestiaryTexts, tracker: &[BestiaryRow], world: Option<i32>, lookup: &dyn Fn(&str) -> String) -> (BestiaryInput, Vec<Vec<InfoElementIn>>) {
     let (entries, callbacks, info) = table_parts(tracker, world, lookup);
-    let (filters, fits, sort_steps) = match built_in() {
+    let (filters, fits, sort_steps) = match table() {
         Some(table) => (table.filter_inputs(), table.fits(), table.sort_inputs()),
         None => (Vec::new(), Vec::new(), Vec::new()),
     };

@@ -25,7 +25,7 @@ pub fn interact<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) {
     crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
     main::do_npc_portrait_hop(g);
     let mut talk_npc: Ref<npc::Object> = npc_interaction::get_talk_npc(g, this);
-    let mut text: Str = crate::given::join(&[&Str::new("TownNPCMood_"), &npcid::search_name(talk_npc.net_id.get())]);
+    let mut text: Str = crate::given::join(&[&Str::new("TownNPCMood_"), &npcid::search_name(crate::mods::npc_like_kind(g, talk_npc.net_id.get()))]);
     if ((talk_npc.type_.get() == 633i32) && (talk_npc.alt_texture.get() == 2i32)) {
         text = crate::given::join(&[&text.clone(), &Str::new("Transformed")]);
     }

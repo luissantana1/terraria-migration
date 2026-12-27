@@ -93971,7 +93971,20 @@ pub fn get_can_talk<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
 }
 
 /// `NPC.GetChat` (NPC.cs:95093).
+#[inline]
 pub fn get_chat<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
+    let mut own: Str = crate::mods::chat(g, this.clone());
+    if !own.is_null() {
+        return own.clone();
+    }
+    crate::mods::enter_npc(g, this.clone(), true);
+    own = npc::get_chat_of_vanilla(g, this);
+    crate::mods::leave_npc(g, this.clone());
+    return own.clone();
+}
+
+/// `NPC.GetChatOfVanilla` (NPC.cs:95093).
+pub fn get_chat_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
     if !this.next_dialogue.get().is_null() {
         return conditional_dialogue::v_get_chat_and_clear_condition(g, &this.next_dialogue.get(), this.clone());
     }
@@ -96613,7 +96626,16 @@ pub fn heal_effect_rectangle_i32_bool<'a>(g: &'a Gen, mut r: Rectangle, mut heal
 }
 
 /// `NPC.HitEffect` (NPC.cs:82657).
+#[inline]
 pub fn hit_effect<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i32, mut dmg: f64) {
+    crate::mods::enter_npc(g, this.clone(), true);
+    npc::hit_effect_of_vanilla(g, this, hit_direction, dmg);
+    crate::mods::leave_npc(g, this.clone());
+    crate::mods::npc_hit(g, this.clone(), hit_direction, dmg);
+}
+
+/// `NPC.HitEffectOfVanilla` (NPC.cs:82657).
+pub fn hit_effect_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut hit_direction: i32, mut dmg: f64) {
     if !this.active.get() {
         return;
     }
@@ -121024,80 +121046,13 @@ pub fn npc_can_stick_to_walls_vector2<'a>(g: &'a Gen, this: &Ref<npc::Object>, m
 }
 
 /// `NPC.NPCLoot` (NPC.cs:79794).
+#[inline]
 pub fn npc_loot<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
-    if ((((g.main.net_mode.get() == 1i32) || (this.type_.get() >= (g.npcid.count.get() as i32)))
-        || ((((g.main.get_good_world.get() || !main::get_is_there_a_world_surface(g)) && !g.npc.downed_boss3.get())
-            && !main::get_only_shimmer_ocean_worlds(g))
-            && (((((((((this.type_.get() == 31i32) || (this.type_.get() == 294i32)) || (this.type_.get() == 296i32)) || (this.type_.get() == 295i32))
-                || (this.type_.get() == 32i32))
-                || (this.type_.get() == 34i32))
-                || (this.type_.get() == 71i32))
-                || (this.type_.get() == 693i32))
-                || (this.type_.get() == 694i32))))
-        || ((this.type_.get() == 32i32) && (unsafe { this.local_ai.r() }.at((3i32) as usize).get() == 1.0f32)))
-    {
-        return;
+    crate::mods::enter_npc(g, this.clone(), false);
+    if crate::mods::pre_loot(g, this.clone()) {
+        npc::npc_loot_of_vanilla(g, this);
     }
-    let mut closest_player: Ref<player::Object> =
-        g.main.player.get().at((player::find_closest(g, this.position.get(), this.width.get(), this.height.get()) as i32) as usize).get();
-    {
-        npc::count_kill_for_achievements(g, this);
-        if npc::get_were_there_any_interactions(g, this) {
-            if npc::is_npc_valid_for_bestiary_kill_credit(g, this) {
-                npc_kills_tracker::register_kill(g, &g.main.bestiary_tracker.get().kills.get(), this.clone());
-            }
-            npc::count_kill_for_banners_and_drop_them(g, this);
-        }
-    }
-    if (((this.spawned_from_statue.get() && unsafe { g.npcid_sets.no_earlymode_loot_when_spawned_from_statue.r() }.at((this.type_.get()) as usize).get())
-        && !g.main.hard_mode.get())
-        || ((this.spawned_from_statue.get() && (unsafe { g.npcid_sets.statue_spawned_drop_rarity.r() }.at((this.type_.get()) as usize).get() != (-1.0f32)))
-            && ((utils::next_float_unified_random(g, g.rand().clone())
-                >= unsafe { g.npcid_sets.statue_spawned_drop_rarity.r() }.at((this.type_.get()) as usize).get())
-                || !npc::any_interactions(g, this))))
-    {
-        return;
-    }
-    let mut flag: bool = ((g.npc.downed_mech_boss1.get() && g.npc.downed_mech_boss2.get()) && g.npc.downed_mech_boss3.get());
-    npc::do_death_events_before_loot(g, this, closest_player.clone());
-    npc::npc_loot_drop_items(g, this, closest_player.clone());
-    npc::do_death_events(g, this, closest_player.clone());
-    if special_seed_features::get_mechdusa(g) {
-        let mut num: i32 = this.type_.get();
-        if ((((num - 125i32) as u32) <= 2u32) || (num == 134i32)) {
-            let mut flag2: bool = ((this.type_.get() == 127i32) || !npc::any_np_cs(g, 127i32));
-            let mut flag3: bool = ((this.type_.get() == 134i32) || !npc::any_np_cs(g, 134i32));
-            let mut num2: bool = ((this.type_.get() == 126i32) || !npc::any_np_cs(g, 126i32));
-            let mut flag4: bool = ((this.type_.get() == 125i32) || !npc::any_np_cs(g, 125i32));
-            if (((num2 & flag4) & flag3) & flag2) {
-                achievements_helper::notify_progression_event(g, 31i32);
-            }
-        }
-    }
-    if ((((!flag && g.npc.downed_mech_boss1.get()) && g.npc.downed_mech_boss2.get()) && g.npc.downed_mech_boss3.get()) && g.main.hard_mode.get()) {
-        crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("misc", 32i32), &[]), g.chat_colors.world.get(), (-1i32));
-    }
-    if npc::is_npc_valid_for_bestiary_kill_credit(g, this) {
-        if ((this.type_.get() == 4i32) && g.world_gen_skyblock.no_altars.get()) {
-            npc::npc_loot_drop_altar(g, this);
-        }
-        if (((((this.type_.get() == 14i32) || (this.type_.get() == 13i32)) || (this.type_.get() == 15i32)) || (this.type_.get() == 266i32))
-            && g.world_gen_skyblock.no_dungeon.get())
-        {
-            npc::npc_loot_drop_dungeon_stuff(g, this);
-        }
-        if ((this.type_.get() == 35i32) && g.world_gen_skyblock.no_hellforge.get()) {
-            npc::npc_loot_drop_hellforge(g, this);
-        }
-        if ((this.type_.get() == 262i32) && g.world_gen_skyblock.no_temple.get()) {
-            npc::npc_loot_drop_lihzahrd_stuff(g, this);
-        }
-        if ((this.type_.get() == 245i32) && g.world_gen_skyblock.low_tiles.get()) {
-            npc::npc_loot_drop_temple_traps(g, this);
-        }
-    }
-    npc::npc_loot_drop_money(g, this, closest_player.clone());
-    npc::npc_loot_drop_heals(g, this, closest_player.clone());
+    crate::mods::leave_npc(g, this.clone());
 }
 
 /// `NPC.NPCLoot_DropAltar` (NPC.cs:80582).
@@ -121927,6 +121882,83 @@ pub fn npc_loot_drop_temple_traps<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         Default::default(),
         Default::default(),
     );
+}
+
+/// `NPC.NPCLootOfVanilla` (NPC.cs:79794).
+pub fn npc_loot_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
+    if ((((g.main.net_mode.get() == 1i32) || (this.type_.get() >= (g.npcid.count.get() as i32)))
+        || ((((g.main.get_good_world.get() || !main::get_is_there_a_world_surface(g)) && !g.npc.downed_boss3.get())
+            && !main::get_only_shimmer_ocean_worlds(g))
+            && (((((((((this.type_.get() == 31i32) || (this.type_.get() == 294i32)) || (this.type_.get() == 296i32)) || (this.type_.get() == 295i32))
+                || (this.type_.get() == 32i32))
+                || (this.type_.get() == 34i32))
+                || (this.type_.get() == 71i32))
+                || (this.type_.get() == 693i32))
+                || (this.type_.get() == 694i32))))
+        || ((this.type_.get() == 32i32) && (unsafe { this.local_ai.r() }.at((3i32) as usize).get() == 1.0f32)))
+    {
+        return;
+    }
+    let mut closest_player: Ref<player::Object> =
+        g.main.player.get().at((player::find_closest(g, this.position.get(), this.width.get(), this.height.get()) as i32) as usize).get();
+    {
+        npc::count_kill_for_achievements(g, this);
+        if npc::get_were_there_any_interactions(g, this) {
+            if npc::is_npc_valid_for_bestiary_kill_credit(g, this) {
+                npc_kills_tracker::register_kill(g, &g.main.bestiary_tracker.get().kills.get(), this.clone());
+            }
+            npc::count_kill_for_banners_and_drop_them(g, this);
+        }
+    }
+    if (((this.spawned_from_statue.get() && unsafe { g.npcid_sets.no_earlymode_loot_when_spawned_from_statue.r() }.at((this.type_.get()) as usize).get())
+        && !g.main.hard_mode.get())
+        || ((this.spawned_from_statue.get() && (unsafe { g.npcid_sets.statue_spawned_drop_rarity.r() }.at((this.type_.get()) as usize).get() != (-1.0f32)))
+            && ((utils::next_float_unified_random(g, g.rand().clone())
+                >= unsafe { g.npcid_sets.statue_spawned_drop_rarity.r() }.at((this.type_.get()) as usize).get())
+                || !npc::any_interactions(g, this))))
+    {
+        return;
+    }
+    let mut flag: bool = ((g.npc.downed_mech_boss1.get() && g.npc.downed_mech_boss2.get()) && g.npc.downed_mech_boss3.get());
+    npc::do_death_events_before_loot(g, this, closest_player.clone());
+    npc::npc_loot_drop_items(g, this, closest_player.clone());
+    npc::do_death_events(g, this, closest_player.clone());
+    if special_seed_features::get_mechdusa(g) {
+        let mut num: i32 = this.type_.get();
+        if ((((num - 125i32) as u32) <= 2u32) || (num == 134i32)) {
+            let mut flag2: bool = ((this.type_.get() == 127i32) || !npc::any_np_cs(g, 127i32));
+            let mut flag3: bool = ((this.type_.get() == 134i32) || !npc::any_np_cs(g, 134i32));
+            let mut num2: bool = ((this.type_.get() == 126i32) || !npc::any_np_cs(g, 126i32));
+            let mut flag4: bool = ((this.type_.get() == 125i32) || !npc::any_np_cs(g, 125i32));
+            if (((num2 & flag4) & flag3) & flag2) {
+                achievements_helper::notify_progression_event(g, 31i32);
+            }
+        }
+    }
+    if ((((!flag && g.npc.downed_mech_boss1.get()) && g.npc.downed_mech_boss2.get()) && g.npc.downed_mech_boss3.get()) && g.main.hard_mode.get()) {
+        crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("misc", 32i32), &[]), g.chat_colors.world.get(), (-1i32));
+    }
+    if npc::is_npc_valid_for_bestiary_kill_credit(g, this) {
+        if ((this.type_.get() == 4i32) && g.world_gen_skyblock.no_altars.get()) {
+            npc::npc_loot_drop_altar(g, this);
+        }
+        if (((((this.type_.get() == 14i32) || (this.type_.get() == 13i32)) || (this.type_.get() == 15i32)) || (this.type_.get() == 266i32))
+            && g.world_gen_skyblock.no_dungeon.get())
+        {
+            npc::npc_loot_drop_dungeon_stuff(g, this);
+        }
+        if ((this.type_.get() == 35i32) && g.world_gen_skyblock.no_hellforge.get()) {
+            npc::npc_loot_drop_hellforge(g, this);
+        }
+        if ((this.type_.get() == 262i32) && g.world_gen_skyblock.no_temple.get()) {
+            npc::npc_loot_drop_lihzahrd_stuff(g, this);
+        }
+        if ((this.type_.get() == 245i32) && g.world_gen_skyblock.low_tiles.get()) {
+            npc::npc_loot_drop_temple_traps(g, this);
+        }
+    }
+    npc::npc_loot_drop_money(g, this, closest_player.clone());
+    npc::npc_loot_drop_heals(g, this, closest_player.clone());
 }
 
 /// `NPC.NPCLuck` (NPC.cs:82631).
@@ -122851,6 +122883,8 @@ pub fn scale_stats_for_expert_hardmode<'a>(g: &'a Gen, this: &Ref<npc::Object>) 
 
 /// `NPC.SetDefaults` (NPC.cs:8461).
 pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut spawnparams: npc_spawn_params::Struct) {
+    let mut mod_kind: i32 = type_;
+    type_ = crate::mods::npc_like(g, this.clone(), type_);
     if ((g.main.get_good_world.get() && !this.is_a_bestiary_icon_dummy.get()) && spawnparams.size_scale_override.is_some()) {
         spawnparams.size_scale_override = (match (
             (match (
@@ -131030,7 +131064,7 @@ pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut
         this.width.set(i32_f64((((this.width.get() as f32) * this.scale.get()) as f64)));
         this.height.set(i32_f64((((this.height.get() as f32) * this.scale.get()) as f64)));
     }
-    crate::mods::npc_numbers(g, this.clone(), this.type_.get());
+    crate::mods::npc_numbers(g, this.clone(), this.type_.get(), mod_kind);
     this.life.set(this.life_max.get());
     this.def_damage.set(this.damage.get());
     this.def_defense.set(this.defense.get());
@@ -131072,6 +131106,7 @@ pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut
     }
     npc::scale_stats(g, this, spawnparams.player_count_for_multiplayer_difficulty_override, spawnparams.difficulty_override);
     this.life.set(this.life_max.get());
+    crate::mods::npc_made(g, this.clone(), mod_kind);
 }
 
 /// `NPC.SetDefaults_ForNetId` (NPC.cs:8382).
@@ -131752,7 +131787,7 @@ pub fn set_defaults_from_net_id<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut id:
     }
     this.net_id.set(id);
     this.life_max.set(this.life.get());
-    crate::mods::npc_numbers(g, this.clone(), id);
+    crate::mods::npc_numbers(g, this.clone(), id, id);
     this.def_damage.set(this.damage.get());
     this.def_defense.set(this.defense.get());
     this.def_life_max.set(this.life_max.get());
@@ -133362,7 +133397,10 @@ pub fn strike_npc<'a>(
         let _finally = crate::given::finally(|| {
             g.npc.current_strike_pending_damage.set(Default::default());
         });
-        return npc::strike_npc_inner(g, this, damage, knock_back, hit_direction, crit, from_net, owner);
+        crate::mods::enter_npc(g, this.clone(), true);
+        let mut struck: i32 = npc::strike_npc_inner(g, this, damage, knock_back, hit_direction, crit, from_net, owner);
+        crate::mods::leave_npc(g, this.clone());
+        return struck;
     }
 }
 
@@ -134324,6 +134362,11 @@ pub fn tweak_swing_stats<'a>(
 
 /// `NPC.TypeToDefaultHeadIndex` (NPC.cs:7544).
 pub fn type_to_default_head_index<'a>(g: &'a Gen, mut type_: i32) -> i32 {
+    let mut own: i32 = crate::mods::npc_head(g, type_);
+    if (own > 0i32) {
+        return own;
+    }
+    type_ = crate::mods::npc_like_kind(g, type_);
     return (match type_ {
         0i32 => 0i32,
         17i32 => 2i32,
@@ -134583,299 +134626,11 @@ pub fn update_network_code<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) 
 }
 
 /// `NPC.UpdateNPC` (NPC.cs:91548).
+#[inline]
 pub fn update_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) {
-    this.who_am_i.set(i);
-    if !this.active.get() {
-        return;
-    }
-    if ((((((g.main.net_mode.get() == 2i32) || (g.npc.off_set_delay_time.get() > 0i32)) || (g.main.multiplayer_npc_smoothing_range.get() <= 0i32))
-        || unsafe { g.npcid_sets.no_multiplayer_smoothing_by_type.r() }.at((this.type_.get()) as usize).get())
-        || unsafe { g.npcid_sets.no_multiplayer_smoothing_by_ai.r() }.at((this.ai_style.get()) as usize).get())
-        || (this.town_npc.get() && (unsafe { this.ai.r() }.at((0i32) as usize).get() == 25.0f32)))
-    {
-        this.net_offset.set(Vector2::op_multiply_vector2_f32(this.net_offset.get(), 0.0f32));
-    } else if Vector2::op_inequality(Vector2::default(), Vector2::zero()) {
-        this.net_offset.set(Vector2::default());
-    } else if Vector2::op_inequality(this.net_offset.get(), Vector2::new_f32_f32(0.0f32, 0.0f32)) {
-        let mut num: f32 = 2.0f32;
-        let mut num2: f32 = (g.main.multiplayer_npc_smoothing_range.get() as f32);
-        let mut num3: f32 = this.net_offset.get().length();
-        if (num3 > num2) {
-            {
-                let v_ = &this.net_offset;
-                let mut t_ = v_.get();
-                t_.normalize();
-                v_.set(t_);
-            };
-            this.net_offset.set(Vector2::op_multiply_vector2_f32(this.net_offset.get(), num2));
-            num3 = this.net_offset.get().length();
-        }
-        num = (num + ((num3 / num2) * num));
-        let mut vector: Vector2 = this.net_offset.get();
-        vector.normalize();
-        vector = Vector2::op_multiply_vector2_f32(vector, num);
-        this.net_offset.set(Vector2::op_subtraction(this.net_offset.get(), vector));
-        if (this.net_offset.get().length() < num) {
-            this.net_offset.set(Vector2::op_multiply_vector2_f32(this.net_offset.get(), 0.0f32));
-        }
-        if (this.town_npc.get()
-            && (Vector2::distance_vector2_vector2(
-                this.position.get(),
-                Vector2::new_f32_f32(
-                    ((((this.home_tile_x.get() * 16i32) + 8i32) - (this.width.get() / 2i32)) as f32),
-                    ((((this.home_tile_y.get() * 16i32) - this.height.get()) as f32) - 0.1f32),
-                ),
-            ) < 1.0f32))
-        {
-            this.net_offset.set(Vector2::op_multiply_vector2_f32(this.net_offset.get(), 0.0f32));
-        }
-    }
-    npc::update_alt_texture(g, this);
-    if (this.type_.get() == 368i32) {
-        g.npc.travel_npc.set(true);
-    }
-    if (g.main.net_mode.get() != 2i32) {
-        npc::update_npc_cast_lights(g, this);
-    }
-    npc::update_npc_teleport_visuals(g, this);
-    npc::update_npc_critter_sounds(g, this);
-    if (this.look_for_home_timeout.get() > 0i32) {
-        this.look_for_home_timeout.set(this.look_for_home_timeout.get() - 1);
-    }
-    npc::try_syncing_unique_town_npc_data(g, this, i);
-    if (((this.ai_style.get() == 7i32) && (this.position.get().y > ((g.main.bottom_world.get() - 640.0f32) + (this.height.get() as f32))))
-        && (g.main.net_mode.get() != 1i32))
-    {
-        npc::strike_npc_no_interaction(g, this, 9999i32, 0.0f32, 0i32);
-    }
-    if ((g.main.net_mode.get() == 1i32) && unsafe { g.npcid_sets.skip_update_in_unsynced_tiles.r() }.at((this.type_.get()) as usize).get()) {
-        let mut flag: bool = false;
-        let mut num4: i32 = (i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32);
-        let mut num5: i32 = (i32_f64(((this.position.get().y + ((this.height.get() / 2i32) as f32)) as f64)) / 16i32);
-        match attempt(|| -> Flow<()> {
-            if ((((num4 >= 4i32) && (num4 <= (g.main.max_tiles_x.get() - 4i32))) && (num5 >= 4i32)) && (num5 <= (g.main.max_tiles_y.get() - 4i32))) {
-                if g.grid.at(num4, num5).is_null() {
-                    flag = true;
-                } else if !world_gen::is_tile_loaded(g, (num4 - 3i32), num5) {
-                    flag = true;
-                } else if !world_gen::is_tile_loaded(g, (num4 + 3i32), num5) {
-                    flag = true;
-                } else if !world_gen::is_tile_loaded(g, num4, (num5 - 3i32)) {
-                    flag = true;
-                } else if !world_gen::is_tile_loaded(g, num4, (num5 + 3i32)) {
-                    flag = true;
-                }
-            }
-            Flow::Next
-        }) {
-            Some(_) => {}
-            None => {
-                flag = true;
-            }
-        }
-        if flag {
-            return;
-        }
-    }
-    npc::update_npc_buff_flags_reset(g, this);
-    npc::update_npc_buff_set_flags(g, this, true);
-    npc::update_npc_soul_drain_debuff(g, this);
-    npc::update_npc_buff_clear_expired_buffs(g, this);
-    npc::update_npc_buff_apply_do_ts(g, this);
-    npc::update_npc_buff_apply_vfx(g, this);
-    npc::update_npc_blood_moon_transformations(g, this);
-    let mut max_fall_speed: f32 = Default::default();
-    npc::update_npc_update_gravity(g, this, &mut max_fall_speed);
-    if (this.sound_delay.get() > 0i32) {
-        this.sound_delay.set(this.sound_delay.get() - 1);
-    }
-    if (this.life.get() <= 0i32) {
-        this.active.set(false);
-        npc::update_network_code(g, this, i);
-        this.net_update.set(false);
-        this.just_hit.set(false);
-        return;
-    }
-    this.old_target.set(this.target.get());
-    this.old_direction.set(this.direction.get());
-    this.old_direction_y.set(this.direction_y.get());
-    let mut num6: f32 = (1.0f32 + (math::abs_f32(this.velocity.get().x) / 3.0f32));
-    if (this.gfx_off_y.get() > 0.0f32) {
-        this.gfx_off_y.set((this.gfx_off_y.get() - (num6 * this.step_speed.get())));
-        if (this.gfx_off_y.get() < 0.0f32) {
-            this.gfx_off_y.set(0.0f32);
-        }
-    } else if (this.gfx_off_y.get() < 0.0f32) {
-        this.gfx_off_y.set((this.gfx_off_y.get() + (num6 * this.step_speed.get())));
-        if (this.gfx_off_y.get() > 0.0f32) {
-            this.gfx_off_y.set(0.0f32);
-        }
-    }
-    if (this.gfx_off_y.get() > 16.0f32) {
-        this.gfx_off_y.set(16.0f32);
-    }
-    if (this.gfx_off_y.get() < (-16.0f32)) {
-        this.gfx_off_y.set((-16.0f32));
-    }
-    npc::try_portal_jumping(g, this);
-    npc::idle_sounds(g, this);
-    if crate::mods::pre_ai(g, this.clone()) {
-        npc::ai(g, this);
-    }
-    crate::mods::post_ai(g, this.clone());
-    npc::sub_ai_handle_temporary_catchable_npc_player_invulnerability(g, this);
-    if ((g.main.net_mode.get() != 2i32) && (this.extra_value.get() > 0i32)) {
-        let mut num7: i32 = 244i32;
-        let mut num8: f32 = 30.0f32;
-        if (this.extra_value.get() >= 1000000i32) {
-            num7 = 247i32;
-            num8 = (num8 * 0.25f32);
-        } else if (this.extra_value.get() >= 10000i32) {
-            num7 = 246i32;
-            num8 = (num8 * 0.5f32);
-        } else if (this.extra_value.get() >= 100i32) {
-            num7 = 245i32;
-            num8 = (num8 * 0.75f32);
-        }
-        if (g.rand().next_i32(i32_f64((num8 as f64))) == 0i32) {
-            this.position.set(Vector2::op_addition(this.position.get(), this.net_offset.get()));
-            let mut num9: i32 = crate::effects::new_dust(
-                g,
-                dust::new_dust,
-                this.position.get(),
-                this.width.get(),
-                this.height.get(),
-                num7,
-                0.0f32,
-                0.0f32,
-                254i32,
-                Default::default(),
-                0.25f32,
-            );
-            unsafe { g.main.dust.r() }
-                .at((num9) as usize)
-                .get()
-                .velocity
-                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num9) as usize).get().velocity.get(), 0.1f32));
-            this.position.set(Vector2::op_subtraction(this.position.get(), this.net_offset.get()));
-        }
-    }
-    {
-        let mut j: i32 = 0i32;
-        while (j < 256i32) {
-            if (unsafe { this.immune.r() }.at((j) as usize).get() > 0i32) {
-                {
-                    let v_ = &unsafe { this.immune.r() }.at((j) as usize);
-                    let mut t_ = v_.get();
-                    t_ -= 1;
-                    v_.set(t_);
-                }
-            }
-            j += 1;
-        }
-    }
-    if (!this.no_gravity.get() && !this.no_tile_collide.get()) {
-        let mut x: i32 = (i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32);
-        let mut y: i32 = (i32_f64(((this.position.get().y + ((this.height.get() / 2i32) as f32)) as f64)) / 16i32);
-        if !world_gen::is_tile_loaded(g, x, y) {
-            g.npc.gravity.set(0.0f32);
-            {
-                let v_ = &this.velocity;
-                let w_ = 0.0f32;
-                let mut t_ = v_.get();
-                t_.x = w_;
-                v_.set(t_);
-            }
-            {
-                let v_ = &this.velocity;
-                let w_ = 0.0f32;
-                let mut t_ = v_.get();
-                t_.y = w_;
-                v_.set(t_);
-            }
-        }
-    }
-    if !this.no_gravity.get() {
-        {
-            let v_ = &this.velocity;
-            let n_ = (v_.get().y + g.npc.gravity.get());
-            let mut t_ = v_.get();
-            t_.y = n_;
-            v_.set(t_);
-        }
-        if (this.velocity.get().y > max_fall_speed) {
-            {
-                let v_ = &this.velocity;
-                let w_ = max_fall_speed;
-                let mut t_ = v_.get();
-                t_.y = w_;
-                v_.set(t_);
-            }
-        }
-    }
-    if (((this.velocity.get().x as f64) < 0.005f64) && ((this.velocity.get().x as f64) > (-0.005f64))) {
-        {
-            let v_ = &this.velocity;
-            let w_ = 0.0f32;
-            let mut t_ = v_.get();
-            t_.x = w_;
-            v_.set(t_);
-        }
-    }
-    if (((g.main.net_mode.get() != 1i32) && (this.type_.get() != 37i32))
-        && (this.friendly.get() || unsafe { g.npcid_sets.takes_damage_from_hostiles_without_being_friendly.r() }.at((this.type_.get()) as usize).get()))
-    {
-        if this.town_npc.get() {
-            npc::check_drowning(g, this);
-        }
-        npc::check_life_regen(g, this);
-        npc::get_hurt_by_other_np_cs(g, this, g.npcid_sets.all_np_cs.get());
-    }
-    if ((((g.main.net_mode.get() != 1i32)
-        && (unsafe { g.npc.npcs_found_for_check_active.r() }.at((210i32) as usize).get()
-            || unsafe { g.npc.npcs_found_for_check_active.r() }.at((211i32) as usize).get()))
-        && unsafe { g.npcid_sets.can_be_hurt_by_bees.r() }.at((this.type_.get()) as usize).get())
-        && ((this.type_.get() != 1i32)
-            || ((unsafe { this.ai.r() }.at((1i32) as usize).get() != 1124.0f32) && (unsafe { this.ai.r() }.at((1i32) as usize).get() != 1125.0f32))))
-    {
-        npc::get_hurt_by_other_np_cs(g, this, g.npcid_sets.hurting_bees.get());
-    }
-    if !this.no_tile_collide.get() {
-        npc::update_collision(g, this);
-    } else {
-        this.old_position.set(this.position.get());
-        this.old_direction.set(this.direction.get());
-        this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
-        if collision::wet_collision(g, this.position.get(), this.width.get(), this.height.get()) {
-            npc::try_removing_water_perishable_effects(g, this, false);
-        }
-    }
-    if (((((g.main.net_mode.get() != 1i32) && !this.no_tile_collide.get()) && (this.life_max.get() > 1i32))
-        && collision::switch_tiles(g, Entity::from(this.clone()), this.position.get(), this.width.get(), this.height.get(), this.old_position.get(), 2i32))
-        && ((((((((((((((this.type_.get() == 46i32) || (this.type_.get() == 148i32)) || (this.type_.get() == 149i32))
-            || (this.type_.get() == 303i32))
-            || (this.type_.get() == 361i32))
-            || (this.type_.get() == 362i32))
-            || (this.type_.get() == 364i32))
-            || (this.type_.get() == 366i32))
-            || (this.type_.get() == 367i32))
-            || ((this.type_.get() >= 442i32) && (this.type_.get() <= 448i32)))
-            || (this.type_.get() == 602i32))
-            || (this.type_.get() == 608i32))
-            || (this.type_.get() == 614i32))
-            || (this.type_.get() == 687i32)))
-    {
-        unsafe { this.ai.r() }.at((0i32) as usize).set(1.0f32);
-        unsafe { this.ai.r() }.at((1i32) as usize).set(400.0f32);
-        unsafe { this.ai.r() }.at((2i32) as usize).set(0.0f32);
-    }
-    npc::check_dialogue(g, this);
-    npc::find_frame(g, this);
-    npc::update_npc_update_trails(g, this);
-    npc::update_network_code(g, this, i);
-    npc::check_active(g, this);
-    this.net_update.set(false);
-    this.just_hit.set(false);
+    crate::mods::enter_npc(g, this.clone(), true);
+    npc::update_npc_of_vanilla(g, this, i);
+    crate::mods::leave_npc(g, this.clone());
 }
 
 /// `NPC.UpdateNPC_BloodMoonTransformations` (NPC.cs:93214).
@@ -136264,6 +136019,302 @@ pub fn update_npc_critter_sounds<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     } else if ((((this.type_.get() == 300i32) || (this.type_.get() == 447i32)) || (this.type_.get() == 610i32)) && (g.rand().next_i32(1800i32) == 0i32)) {
         crate::effects::sound_of_near(g, 33i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
     }
+}
+
+/// `NPC.UpdateNPCOfVanilla` (NPC.cs:91548).
+pub fn update_npc_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) {
+    this.who_am_i.set(i);
+    if !this.active.get() {
+        return;
+    }
+    if ((((((g.main.net_mode.get() == 2i32) || (g.npc.off_set_delay_time.get() > 0i32)) || (g.main.multiplayer_npc_smoothing_range.get() <= 0i32))
+        || unsafe { g.npcid_sets.no_multiplayer_smoothing_by_type.r() }.at((this.type_.get()) as usize).get())
+        || unsafe { g.npcid_sets.no_multiplayer_smoothing_by_ai.r() }.at((this.ai_style.get()) as usize).get())
+        || (this.town_npc.get() && (unsafe { this.ai.r() }.at((0i32) as usize).get() == 25.0f32)))
+    {
+        this.net_offset.set(Vector2::op_multiply_vector2_f32(this.net_offset.get(), 0.0f32));
+    } else if Vector2::op_inequality(Vector2::default(), Vector2::zero()) {
+        this.net_offset.set(Vector2::default());
+    } else if Vector2::op_inequality(this.net_offset.get(), Vector2::new_f32_f32(0.0f32, 0.0f32)) {
+        let mut num: f32 = 2.0f32;
+        let mut num2: f32 = (g.main.multiplayer_npc_smoothing_range.get() as f32);
+        let mut num3: f32 = this.net_offset.get().length();
+        if (num3 > num2) {
+            {
+                let v_ = &this.net_offset;
+                let mut t_ = v_.get();
+                t_.normalize();
+                v_.set(t_);
+            };
+            this.net_offset.set(Vector2::op_multiply_vector2_f32(this.net_offset.get(), num2));
+            num3 = this.net_offset.get().length();
+        }
+        num = (num + ((num3 / num2) * num));
+        let mut vector: Vector2 = this.net_offset.get();
+        vector.normalize();
+        vector = Vector2::op_multiply_vector2_f32(vector, num);
+        this.net_offset.set(Vector2::op_subtraction(this.net_offset.get(), vector));
+        if (this.net_offset.get().length() < num) {
+            this.net_offset.set(Vector2::op_multiply_vector2_f32(this.net_offset.get(), 0.0f32));
+        }
+        if (this.town_npc.get()
+            && (Vector2::distance_vector2_vector2(
+                this.position.get(),
+                Vector2::new_f32_f32(
+                    ((((this.home_tile_x.get() * 16i32) + 8i32) - (this.width.get() / 2i32)) as f32),
+                    ((((this.home_tile_y.get() * 16i32) - this.height.get()) as f32) - 0.1f32),
+                ),
+            ) < 1.0f32))
+        {
+            this.net_offset.set(Vector2::op_multiply_vector2_f32(this.net_offset.get(), 0.0f32));
+        }
+    }
+    npc::update_alt_texture(g, this);
+    if (this.type_.get() == 368i32) {
+        g.npc.travel_npc.set(true);
+    }
+    if (g.main.net_mode.get() != 2i32) {
+        npc::update_npc_cast_lights(g, this);
+    }
+    npc::update_npc_teleport_visuals(g, this);
+    npc::update_npc_critter_sounds(g, this);
+    if (this.look_for_home_timeout.get() > 0i32) {
+        this.look_for_home_timeout.set(this.look_for_home_timeout.get() - 1);
+    }
+    npc::try_syncing_unique_town_npc_data(g, this, i);
+    if (((this.ai_style.get() == 7i32) && (this.position.get().y > ((g.main.bottom_world.get() - 640.0f32) + (this.height.get() as f32))))
+        && (g.main.net_mode.get() != 1i32))
+    {
+        npc::strike_npc_no_interaction(g, this, 9999i32, 0.0f32, 0i32);
+    }
+    if ((g.main.net_mode.get() == 1i32) && unsafe { g.npcid_sets.skip_update_in_unsynced_tiles.r() }.at((this.type_.get()) as usize).get()) {
+        let mut flag: bool = false;
+        let mut num4: i32 = (i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32);
+        let mut num5: i32 = (i32_f64(((this.position.get().y + ((this.height.get() / 2i32) as f32)) as f64)) / 16i32);
+        match attempt(|| -> Flow<()> {
+            if ((((num4 >= 4i32) && (num4 <= (g.main.max_tiles_x.get() - 4i32))) && (num5 >= 4i32)) && (num5 <= (g.main.max_tiles_y.get() - 4i32))) {
+                if g.grid.at(num4, num5).is_null() {
+                    flag = true;
+                } else if !world_gen::is_tile_loaded(g, (num4 - 3i32), num5) {
+                    flag = true;
+                } else if !world_gen::is_tile_loaded(g, (num4 + 3i32), num5) {
+                    flag = true;
+                } else if !world_gen::is_tile_loaded(g, num4, (num5 - 3i32)) {
+                    flag = true;
+                } else if !world_gen::is_tile_loaded(g, num4, (num5 + 3i32)) {
+                    flag = true;
+                }
+            }
+            Flow::Next
+        }) {
+            Some(_) => {}
+            None => {
+                flag = true;
+            }
+        }
+        if flag {
+            return;
+        }
+    }
+    npc::update_npc_buff_flags_reset(g, this);
+    npc::update_npc_buff_set_flags(g, this, true);
+    npc::update_npc_soul_drain_debuff(g, this);
+    npc::update_npc_buff_clear_expired_buffs(g, this);
+    npc::update_npc_buff_apply_do_ts(g, this);
+    npc::update_npc_buff_apply_vfx(g, this);
+    npc::update_npc_blood_moon_transformations(g, this);
+    let mut max_fall_speed: f32 = Default::default();
+    npc::update_npc_update_gravity(g, this, &mut max_fall_speed);
+    if (this.sound_delay.get() > 0i32) {
+        this.sound_delay.set(this.sound_delay.get() - 1);
+    }
+    if (this.life.get() <= 0i32) {
+        this.active.set(false);
+        npc::update_network_code(g, this, i);
+        this.net_update.set(false);
+        this.just_hit.set(false);
+        return;
+    }
+    this.old_target.set(this.target.get());
+    this.old_direction.set(this.direction.get());
+    this.old_direction_y.set(this.direction_y.get());
+    let mut num6: f32 = (1.0f32 + (math::abs_f32(this.velocity.get().x) / 3.0f32));
+    if (this.gfx_off_y.get() > 0.0f32) {
+        this.gfx_off_y.set((this.gfx_off_y.get() - (num6 * this.step_speed.get())));
+        if (this.gfx_off_y.get() < 0.0f32) {
+            this.gfx_off_y.set(0.0f32);
+        }
+    } else if (this.gfx_off_y.get() < 0.0f32) {
+        this.gfx_off_y.set((this.gfx_off_y.get() + (num6 * this.step_speed.get())));
+        if (this.gfx_off_y.get() > 0.0f32) {
+            this.gfx_off_y.set(0.0f32);
+        }
+    }
+    if (this.gfx_off_y.get() > 16.0f32) {
+        this.gfx_off_y.set(16.0f32);
+    }
+    if (this.gfx_off_y.get() < (-16.0f32)) {
+        this.gfx_off_y.set((-16.0f32));
+    }
+    npc::try_portal_jumping(g, this);
+    npc::idle_sounds(g, this);
+    if crate::mods::pre_ai(g, this.clone()) {
+        npc::ai(g, this);
+    }
+    crate::mods::post_ai(g, this.clone());
+    npc::sub_ai_handle_temporary_catchable_npc_player_invulnerability(g, this);
+    if ((g.main.net_mode.get() != 2i32) && (this.extra_value.get() > 0i32)) {
+        let mut num7: i32 = 244i32;
+        let mut num8: f32 = 30.0f32;
+        if (this.extra_value.get() >= 1000000i32) {
+            num7 = 247i32;
+            num8 = (num8 * 0.25f32);
+        } else if (this.extra_value.get() >= 10000i32) {
+            num7 = 246i32;
+            num8 = (num8 * 0.5f32);
+        } else if (this.extra_value.get() >= 100i32) {
+            num7 = 245i32;
+            num8 = (num8 * 0.75f32);
+        }
+        if (g.rand().next_i32(i32_f64((num8 as f64))) == 0i32) {
+            this.position.set(Vector2::op_addition(this.position.get(), this.net_offset.get()));
+            let mut num9: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                this.position.get(),
+                this.width.get(),
+                this.height.get(),
+                num7,
+                0.0f32,
+                0.0f32,
+                254i32,
+                Default::default(),
+                0.25f32,
+            );
+            unsafe { g.main.dust.r() }
+                .at((num9) as usize)
+                .get()
+                .velocity
+                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num9) as usize).get().velocity.get(), 0.1f32));
+            this.position.set(Vector2::op_subtraction(this.position.get(), this.net_offset.get()));
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < 256i32) {
+            if (unsafe { this.immune.r() }.at((j) as usize).get() > 0i32) {
+                {
+                    let v_ = &unsafe { this.immune.r() }.at((j) as usize);
+                    let mut t_ = v_.get();
+                    t_ -= 1;
+                    v_.set(t_);
+                }
+            }
+            j += 1;
+        }
+    }
+    if (!this.no_gravity.get() && !this.no_tile_collide.get()) {
+        let mut x: i32 = (i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32);
+        let mut y: i32 = (i32_f64(((this.position.get().y + ((this.height.get() / 2i32) as f32)) as f64)) / 16i32);
+        if !world_gen::is_tile_loaded(g, x, y) {
+            g.npc.gravity.set(0.0f32);
+            {
+                let v_ = &this.velocity;
+                let w_ = 0.0f32;
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+            {
+                let v_ = &this.velocity;
+                let w_ = 0.0f32;
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    }
+    if !this.no_gravity.get() {
+        {
+            let v_ = &this.velocity;
+            let n_ = (v_.get().y + g.npc.gravity.get());
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        if (this.velocity.get().y > max_fall_speed) {
+            {
+                let v_ = &this.velocity;
+                let w_ = max_fall_speed;
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    }
+    if (((this.velocity.get().x as f64) < 0.005f64) && ((this.velocity.get().x as f64) > (-0.005f64))) {
+        {
+            let v_ = &this.velocity;
+            let w_ = 0.0f32;
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+    }
+    if (((g.main.net_mode.get() != 1i32) && (this.type_.get() != 37i32))
+        && (this.friendly.get() || unsafe { g.npcid_sets.takes_damage_from_hostiles_without_being_friendly.r() }.at((this.type_.get()) as usize).get()))
+    {
+        if this.town_npc.get() {
+            npc::check_drowning(g, this);
+        }
+        npc::check_life_regen(g, this);
+        npc::get_hurt_by_other_np_cs(g, this, g.npcid_sets.all_np_cs.get());
+    }
+    if ((((g.main.net_mode.get() != 1i32)
+        && (unsafe { g.npc.npcs_found_for_check_active.r() }.at((210i32) as usize).get()
+            || unsafe { g.npc.npcs_found_for_check_active.r() }.at((211i32) as usize).get()))
+        && unsafe { g.npcid_sets.can_be_hurt_by_bees.r() }.at((this.type_.get()) as usize).get())
+        && ((this.type_.get() != 1i32)
+            || ((unsafe { this.ai.r() }.at((1i32) as usize).get() != 1124.0f32) && (unsafe { this.ai.r() }.at((1i32) as usize).get() != 1125.0f32))))
+    {
+        npc::get_hurt_by_other_np_cs(g, this, g.npcid_sets.hurting_bees.get());
+    }
+    if !this.no_tile_collide.get() {
+        npc::update_collision(g, this);
+    } else {
+        this.old_position.set(this.position.get());
+        this.old_direction.set(this.direction.get());
+        this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+        if collision::wet_collision(g, this.position.get(), this.width.get(), this.height.get()) {
+            npc::try_removing_water_perishable_effects(g, this, false);
+        }
+    }
+    if (((((g.main.net_mode.get() != 1i32) && !this.no_tile_collide.get()) && (this.life_max.get() > 1i32))
+        && collision::switch_tiles(g, Entity::from(this.clone()), this.position.get(), this.width.get(), this.height.get(), this.old_position.get(), 2i32))
+        && ((((((((((((((this.type_.get() == 46i32) || (this.type_.get() == 148i32)) || (this.type_.get() == 149i32))
+            || (this.type_.get() == 303i32))
+            || (this.type_.get() == 361i32))
+            || (this.type_.get() == 362i32))
+            || (this.type_.get() == 364i32))
+            || (this.type_.get() == 366i32))
+            || (this.type_.get() == 367i32))
+            || ((this.type_.get() >= 442i32) && (this.type_.get() <= 448i32)))
+            || (this.type_.get() == 602i32))
+            || (this.type_.get() == 608i32))
+            || (this.type_.get() == 614i32))
+            || (this.type_.get() == 687i32)))
+    {
+        unsafe { this.ai.r() }.at((0i32) as usize).set(1.0f32);
+        unsafe { this.ai.r() }.at((1i32) as usize).set(400.0f32);
+        unsafe { this.ai.r() }.at((2i32) as usize).set(0.0f32);
+    }
+    npc::check_dialogue(g, this);
+    npc::find_frame(g, this);
+    npc::update_npc_update_trails(g, this);
+    npc::update_network_code(g, this, i);
+    npc::check_active(g, this);
+    this.net_update.set(false);
+    this.just_hit.set(false);
 }
 
 /// `NPC.UpdateNPC_SoulDrainDebuff` (NPC.cs:92255).

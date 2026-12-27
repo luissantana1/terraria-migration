@@ -31,6 +31,27 @@ pub trait Hooks {
     }
     fn post_ai(&self, g: &Game, n: &Npc) {}
 
+    /// How likely it appears at this tile now, 0 to 1; `None`: as its file says.
+    fn spawn_chance(&self, g: &Game, p: &Player, x: i32, y: i32) -> Option<f32> {
+        None
+    }
+    /// It was hit; it is dying when its life is 0 or less.
+    fn npc_hit(&self, g: &Game, n: &Npc, direction: i32, damage: i32) {}
+    fn npc_hit_player(&self, g: &Game, n: &Npc, p: &Player) {}
+    /// It dies. False: without what it leaves and what vanilla does then.
+    fn npc_kill(&self, g: &Game, n: &Npc) -> bool {
+        true
+    }
+    /// Whether a townsperson may move in; `None`: as its file says.
+    fn arrives(&self, g: &Game) -> Option<bool> {
+        None
+    }
+    fn chat(&self, g: &Game, n: &Npc) -> Option<String> {
+        None
+    }
+    /// Before each tick of a world.
+    fn world_tick(&self, g: &Game) {}
+
     fn can_use(&self, g: &Game, p: &Player, i: &Item) -> bool {
         true
     }
@@ -66,6 +87,7 @@ pub enum Of {
     Projectile,
     Npc,
     Buff,
+    World,
 }
 
 type List = Vec<Vec<Rc<dyn Hooks>>>;
@@ -77,6 +99,7 @@ pub struct Table {
     projectiles: List,
     npcs: List,
     buffs: List,
+    worlds: List,
 }
 
 impl Table {
@@ -93,7 +116,7 @@ impl Table {
             }
             l
         };
-        Table { items: make(Of::Item, g.item_id.count.get() as i32), projectiles: make(Of::Projectile, g.projectile_id.count.get() as i32), npcs: make(Of::Npc, g.npcid.count.get() as i32), buffs: make(Of::Buff, g.buff_id.count.get()) }
+        Table { items: make(Of::Item, g.item_id.count.get() as i32), projectiles: make(Of::Projectile, g.projectile_id.count.get() as i32), npcs: make(Of::Npc, g.npcid.count.get() as i32), buffs: make(Of::Buff, g.buff_id.count.get()), worlds: make(Of::World, 1) }
     }
     fn list(&self, of: Of) -> &List {
         match of {
@@ -101,31 +124,24 @@ impl Table {
             Of::Projectile => &self.projectiles,
             Of::Npc => &self.npcs,
             Of::Buff => &self.buffs,
+            Of::World => &self.worlds,
         }
     }
 }
 
 impl super::Mods {
+    pub fn each_world(&self, f: impl Fn(&dyn Hooks)) {
+        self.who(Of::World, 0).iter().for_each(|m| f(&**m));
+    }
     #[inline]
-    fn who(&self, of: Of, kind: i32) -> &[Rc<dyn Hooks>] {
+    pub(super) fn who(&self, of: Of, kind: i32) -> &[Rc<dyn Hooks>] {
         self.hooks.get().and_then(|t| t.list(of).get(kind as usize)).map_or(&[], |v| v)
     }
 }
 
 /// Every mod is asked, also after one has said no (as in tModLoader).
-fn ask(all: &[Rc<dyn Hooks>], f: impl Fn(&dyn Hooks) -> bool) -> bool {
+pub(super) fn ask(all: &[Rc<dyn Hooks>], f: impl Fn(&dyn Hooks) -> bool) -> bool {
     all.iter().fold(true, |vanilla, m| f(&**m) && vanilla)
-}
-
-// ---- NPCs
-
-#[inline]
-pub fn pre_ai(g: &Game, n: Npc) -> bool {
-    ask(g.mods.who(Of::Npc, n.type_.get()), |m| m.pre_ai(g, &n))
-}
-#[inline]
-pub fn post_ai(g: &Game, n: Npc) {
-    g.mods.who(Of::Npc, n.type_.get()).iter().for_each(|m| m.post_ai(g, &n));
 }
 
 // ---- Items

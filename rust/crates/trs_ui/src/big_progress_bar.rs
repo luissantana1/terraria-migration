@@ -181,6 +181,10 @@ pub fn fill_scale_x(width: i32) -> f32 {
 /// and 440. `-1` means no head (the bar does not track the NPC).
 pub fn boss_head_texture_index(n: &BossNpcInput) -> i32 {
     use terraria_rs::content_sets::npc::BOSS_HEAD_TEXTURES;
+    // A mod's own comes after vanilla's.
+    if let Some(n) = terraria_rs::item::modded::boss_head(n.net_id) {
+        return BOSS_HEAD_SHEETS.len() as i32 + n;
+    }
     let mut result = BOSS_HEAD_TEXTURES.get(n.npc_type);
     match n.npc_type {
         4 => {

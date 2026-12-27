@@ -109,7 +109,7 @@ fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
         names::PROJECTILE => What::Projectile,
         names::BUFF => What::Buff,
         names::SOUND => What::Sound,
-        names::NPC => return npcid::search_id(name).ok_or(format!("vanilla has no NPC {name:?}")),
+        names::NPC => What::Npc,
         _ => return Err(format!("no kind of names has the number {what}")),
     };
     let l = &g.mods.loaded;
@@ -118,9 +118,15 @@ fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
         What::Item => item_id::search_id(name),
         What::Projectile => projectile_id::search_id(name),
         What::Buff => buff_id::search_id(name),
+        What::Npc => npcid::search_id(name),
         What::Sound => crate::given::sound_number(g, name),
     };
     own.or_else(vanilla).ok_or(format!("nobody knows {name:?}"))
+}
+
+/// A mark without a mod's name is the mod's own.
+fn own_mark(of: &str, name: &str) -> String {
+    if name.contains(':') { name.to_string() } else { format!("{of}:{name}") }
 }
 
 /// Everything a module can ask for.
@@ -148,6 +154,27 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         light |c, x: f32, y: f32, red: f32, green: f32, blue: f32| wasmtime::Result::Ok(reach::light(c.data().game()?, x, y, red, green, blue));
         sound |c, sound: i32, x: f32, y: f32, volume: f32, pitch: f32| reach::sound(c.data().game()?, sound, x, y, volume, pitch).map_err(no);
         drop_item |c, x: f32, y: f32, item: i32, stack: i32| waiting(c, |g| reach::drop_item(g, x, y, item, stack));
+        spawn_npc |c, x: f32, y: f32, kind: i32, ai0: f32, ai1: f32, ai2: f32, ai3: f32| waiting(c, |g| reach::spawn_npc(g, x, y, kind, [ai0, ai1, ai2, ai3]));
+        summon |c, player: i32, kind: i32| waiting(c, |g| reach::summon(g, player, kind));
+        npc_shoot |c, npc: i32, x: f32, y: f32, speed_x: f32, speed_y: f32, kind: i32, damage: i32, knock_back: f32, ai0: f32, ai1: f32| waiting(c, |g| reach::npc_shoot(g, npc, x, y, speed_x, speed_y, kind, damage, knock_back, ai0, ai1));
+        count_npcs |c, kind: i32| wasmtime::Result::Ok(reach::count_npcs(c.data().game()?, kind));
+        target |c, npc: i32, turn: i32| waiting(c, |g| reach::target(g, npc, turn != 0));
+        mark |c, at: i32, len: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            wasmtime::Result::Ok(super::mark(c.data().game()?, &name))
+        };
+        set_mark |c, at: i32, len: i32, v: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            wasmtime::Result::Ok(super::set_mark(c.data().game()?, &name, v))
+        };
+        message |c, at: i32, len: i32, red: i32, green: i32, blue: i32| {
+            let t = text(&mut c, at, len)?;
+            wasmtime::Result::Ok(reach::message(c.data().game()?, &t, red, green, blue))
+        };
+        talk |c, at: i32, len: i32| {
+            let t = text(&mut c, at, len)?;
+            wasmtime::Result::Ok(drop(c.data().game()?.mods.npcs.talk.replace(Some(t))))
+        };
         number |c, what: i32, at: i32, len: i32| {
             let name = text(&mut c, at, len)?;
             number(c.data().game()?, &c.data().of, what, &name).map_err(no)
@@ -197,6 +224,13 @@ functions! {
     pre_ai Npc "pre_ai" "i>i" (i32) i32;
     ai Npc "ai" "i>" (i32) ();
     post_ai Npc "post_ai" "i>" (i32) ();
+    spawn_chance Npc "spawn_chance" "iii>f" (i32, i32, i32) f32;
+    npc_hit Npc "hit" "iii>" (i32, i32, i32) ();
+    npc_hit_player Npc "hit_player" "ii>" (i32, i32) ();
+    npc_kill Npc "kill" "i>i" (i32) i32;
+    arrives Npc "can_arrive" ">i" () i32;
+    chat Npc "chat" "i>" (i32) ();
+    world_tick World "tick" ">" () ();
 }
 
 impl Code {
@@ -212,8 +246,9 @@ impl Code {
         let mut all = vec![];
         for e in self.0.exports() {
             let ExternType::Func(f) = e.ty() else { continue };
-            let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc)];
+            let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc), ("world_", Of::World)];
             let Some((rest, of)) = starts.iter().find_map(|(s, of)| Some((e.name().strip_prefix(s)?, *of))) else { continue };
+            let rest = if of == Of::World { format!("all_{rest}") } else { rest.to_string() };
             // The longest end that fits: `x_post_ai` is no `ai` of `x_post`.
             let fits = FUNCTIONS.iter().filter(|f| f.0 == of).filter_map(|f| Some((rest.strip_suffix(f.1)?.strip_suffix('_')?, f)));
             let (thing, &(_, end, form)) = fits.max_by_key(|f| f.1 .1.len()).ok_or(format!("the function {}: nothing ends so (see rust/mods/api)", e.name()))?;
@@ -231,7 +266,8 @@ impl Code {
                 (n, Of::Item) => own(What::Item, n).or_else(|| item_id::search_id(n)),
                 (n, Of::Projectile) => own(What::Projectile, n).or_else(|| projectile_id::search_id(n)),
                 (n, Of::Buff) => own(What::Buff, n).or_else(|| buff_id::search_id(n)),
-                (n, Of::Npc) => npcid::search_id(n),
+                (n, Of::Npc) => own(What::Npc, n).or_else(|| npcid::search_id(n)),
+                (_, Of::World) => None,
             };
             if thing != "all" && kind.is_none_or(|k| k <= 0) {
                 return Err(format!("the function {}: nothing is called {thing}", e.name()));
@@ -316,6 +352,29 @@ impl Hooks for Module {
     }
     fn post_ai(&self, g: &Game, n: &Npc) {
         self.call(g, &self.calls.post_ai, (n.who_am_i.get(),));
+    }
+    fn spawn_chance(&self, g: &Game, p: &Player, x: i32, y: i32) -> Option<f32> {
+        self.call(g, &self.calls.spawn_chance, (p.who_am_i.get(), x, y))
+    }
+    fn npc_hit(&self, g: &Game, n: &Npc, direction: i32, damage: i32) {
+        self.call(g, &self.calls.npc_hit, (n.who_am_i.get(), direction, damage));
+    }
+    fn npc_hit_player(&self, g: &Game, n: &Npc, p: &Player) {
+        self.call(g, &self.calls.npc_hit_player, (n.who_am_i.get(), p.who_am_i.get()));
+    }
+    fn npc_kill(&self, g: &Game, n: &Npc) -> bool {
+        self.asks(g, &self.calls.npc_kill, (n.who_am_i.get(),))
+    }
+    fn arrives(&self, g: &Game) -> Option<bool> {
+        self.call(g, &self.calls.arrives, ()).map(|v| v != 0)
+    }
+    fn chat(&self, g: &Game, n: &Npc) -> Option<String> {
+        g.mods.npcs.talk.take();
+        self.call(g, &self.calls.chat, (n.who_am_i.get(),))?;
+        g.mods.npcs.talk.take()
+    }
+    fn world_tick(&self, g: &Game) {
+        self.call(g, &self.calls.world_tick, ());
     }
     fn can_use(&self, g: &Game, p: &Player, _: &Item) -> bool {
         self.asks(g, &self.calls.can_use, (p.who_am_i.get(),))

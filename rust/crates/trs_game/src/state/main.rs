@@ -19266,7 +19266,7 @@ pub fn update_time_spawn_town_np_cs<'a>(g: &'a Gen) {
         if (((num42 == 0i32) && g.npc.bought_dog.get()) && (num29 < 1i32)) {
             num42 = 638i32;
         }
-        g.world_gen.prioritized_town_npc_type.set(num42);
+        g.world_gen.prioritized_town_npc_type.set(crate::mods::arrivals(g, num42));
     }
 }
 

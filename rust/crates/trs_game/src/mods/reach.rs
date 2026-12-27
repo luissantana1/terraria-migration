@@ -120,8 +120,28 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 { AI0 ai 0; AI1 ai 1; AI2 ai 2; AI3 ai 3; LOCAL0 local_ai 0; LOCAL1 local_ai 1; LOCAL2 local_ai 2; LOCAL3 local_ai 3; }
                 numbers::npc::KIND => {
                     fixed("the kind")?;
-                    o.type_.get() as f64
+                    super::npc_kind(g, &o) as f64
                 }
+            }
+        }
+        what::WORLD => {
+            fixed("the world")?;
+            let m = &g.main;
+            match field {
+                numbers::world::DAY => m.day_time.get().out(),
+                numbers::world::TIME => m.time.get(),
+                numbers::world::HARD_MODE => m.hard_mode.get().out(),
+                numbers::world::BLOOD_MOON => m.blood_moon.get().out(),
+                numbers::world::ECLIPSE => m.eclipse.get().out(),
+                numbers::world::RAIN => m.raining.get().out(),
+                numbers::world::EXPERT => main::get_expert_mode(g).out(),
+                numbers::world::MASTER => main::get_master_mode(g).out(),
+                numbers::world::MOON_PHASE => m.moon_phase.get().out(),
+                numbers::world::WIDTH => m.max_tiles_x.get().out(),
+                numbers::world::HEIGHT => m.max_tiles_y.get().out(),
+                numbers::world::SURFACE => m.world_surface.get(),
+                numbers::world::ROCK => m.rock_layer.get(),
+                n => return Err(format!("the world has no value {n}")),
             }
         }
         what::PLAYER => {
@@ -223,4 +243,45 @@ pub fn drop_item(g: &Game, x: f32, y: f32, kind: i32, stack: i32) -> Result<i32,
     }
     let of = entity_source_wiring::new(g, (x / 16.0) as i32, (y / 16.0) as i32);
     Ok(item::new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_vector2_new_item_modifier_bool(g, of, at(x, y), kind, stack.max(1), 0, 0, None, Default::default(), false))
+}
+
+// ---- 14c-2
+
+fn a_kind(g: &Game, kind: i32) -> Result<i32, String> {
+    if (1..g.npcid.count.get() as i32).contains(&kind) { Ok(kind) } else { Err(format!("there is no kind {kind} of NPC")) }
+}
+/// Its feet are at `y`. 200: there is no room.
+pub fn spawn_npc(g: &Game, x: f32, y: f32, kind: i32, ai: [f32; 4]) -> Result<i32, String> {
+    Ok(npc::new_npc(g, npc::get_spawn_source_for_natural_spawn(g), x as i32, y as i32, a_kind(g, kind)?, 0, ai[0], ai[1], ai[2], ai[3], 255))
+}
+/// As a boss comes by its item: out of sight, with the line that it has awoken.
+pub fn summon(g: &Game, player: i32, kind: i32) -> Result<(), String> {
+    a_player(g, player)?;
+    npc::spawn_on_player(g, player, a_kind(g, kind)?, 0.0, 0.0, 0.0, 0.0);
+    Ok(())
+}
+#[allow(clippy::too_many_arguments)]
+pub fn npc_shoot(g: &Game, npc: i32, x: f32, y: f32, speed_x: f32, speed_y: f32, kind: i32, damage: i32, knock_back: f32, ai0: f32, ai1: f32) -> Result<i32, String> {
+    if !(1..g.projectile_id.count.get() as i32).contains(&kind) {
+        return Err(format!("there is no kind {kind} of projectile"));
+    }
+    let of = entity_source_parent::new(g, Entity::NPC(an_npc(g, npc)?));
+    let p = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(g, of, x, y, speed_x, speed_y, kind, damage, knock_back, g.main.my_player.get(), ai0, ai1, 0.0, Default::default());
+    // Also a kind that is a player's else hurts players now.
+    if let Ok(p) = a_projectile(g, p) {
+        p.hostile.set(true);
+        p.friendly.set(false);
+    }
+    Ok(p)
+}
+pub fn count_npcs(g: &Game, kind: i32) -> i32 {
+    npc::count_npcs(g, kind)
+}
+pub fn target(g: &Game, npc: i32, turn: bool) -> Result<i32, String> {
+    let n = an_npc(g, npc)?;
+    npc::target_closest(g, &n, turn);
+    Ok(n.target.get())
+}
+pub fn message(g: &Game, text: &str, red: i32, green: i32, blue: i32) {
+    crate::sync::new_text_in(g, Str::new(text), Color::new_i32_i32_i32(red, green, blue));
 }

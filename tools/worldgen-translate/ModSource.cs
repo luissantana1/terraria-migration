@@ -10,8 +10,8 @@ static class ModSource
 		// A mod's item has no field in `ItemID`: its name is `mod:name`.
 		("ContentSamples.cs", 1, "ItemID.Search.GetName(item.type)", H + "ItemKey(item.type)"),
 		// 14b: numbers, before vanilla fits them to the world's difficulty.
-		("NPC.cs", 1, "\t\tlife = lifeMax;\n\t\tdefDamage = damage;", "\t\t" + H + "NpcNumbers(this, type); life = lifeMax;\n\t\tdefDamage = damage;"),
-		("NPC.cs", 1, "\t\tnetID = id;\n\t\tlifeMax = life;", "\t\tnetID = id;\n\t\tlifeMax = life; " + H + "NpcNumbers(this, id);"),
+		("NPC.cs", 1, "\t\tlife = lifeMax;\n\t\tdefDamage = damage;", "\t\t" + H + "NpcNumbers(this, type, modKind); life = lifeMax;\n\t\tdefDamage = damage;"),
+		("NPC.cs", 1, "\t\tnetID = id;\n\t\tlifeMax = life;", "\t\tnetID = id;\n\t\tlifeMax = life; " + H + "NpcNumbers(this, id, id);"),
 		("Projectile.cs", 1, "\t\tmaxPenetrate = penetrate;", "\t\t" + H + "ProjectileNumbers(this, modKind); maxPenetrate = penetrate;"),
 		("Recipe.cs", 1, "\t\tCreateReverseWallRecipes();", "\t\t" + H + "Recipes(); CreateReverseWallRecipes();"),
 		("ItemDropDatabase.cs", 1, "\t\tTrimDuplicateRulesForNegativeIDs();", "\t\tTrimDuplicateRulesForNegativeIDs(); " + H + "Drops(this);"),
@@ -39,6 +39,23 @@ static class ModSource
 		("Player.cs", 1, "\t\t\tApplyNPCOnHitEffects(sItem, itemRectangle, damage, knockBack, nPC, num3, num4);", "\t\t\tApplyNPCOnHitEffects(sItem, itemRectangle, damage, knockBack, nPC, num3, num4); " + H + "ItemHitNPC(this, sItem, nPC, num4, knockBack, crit);"),
 		("Player.cs", 1, "\t\t\tif (buffType[j] == 1)\n\t\t\t{\n\t\t\t\tlavaImmune = true;", "\t\t\t" + H + "PlayerBuff(this, j); if (buffType[j] == 1)\n\t\t\t{\n\t\t\t\tlavaImmune = true;"),
 		("NPC.cs", 1, "\t\t\tif (lowerBuffTime)\n\t\t\t{\n\t\t\t\tbuffTime[i]--;\n\t\t\t}", "\t\t\tif (lowerBuffTime)\n\t\t\t{\n\t\t\t\tbuffTime[i]--; " + H + "NPCBuff(this, i);\n\t\t\t}"),
+		// 14c-2: the same for NPCs. While an NPC of a mod is updated, struck and talked to, vanilla sees the kind it is like; when it dies its own, so that the
+		// other's drops, marks and achievements stay the other's.
+		("NPC.cs", 1, "\tpublic void SetDefaults(int Type, NPCSpawnParams spawnparams = default(NPCSpawnParams))\n\t{", "\tpublic void SetDefaults(int Type, NPCSpawnParams spawnparams = default(NPCSpawnParams))\n\t{ int modKind = Type; Type = " + H + "NpcLike(this, Type);"),
+		("NPC.cs", 1, "\t\tScaleStats(spawnparams.playerCountForMultiplayerDifficultyOverride, spawnparams.difficultyOverride);\n\t\tlife = lifeMax;\n\t}", "\t\tScaleStats(spawnparams.playerCountForMultiplayerDifficultyOverride, spawnparams.difficultyOverride);\n\t\tlife = lifeMax; " + H + "NpcMade(this, modKind);\n\t}"),
+		("NPC.cs", 1, "\tpublic void UpdateNPC(int i)\n\t{", "\tpublic void UpdateNPC(int i) { " + H + "EnterNpc(this, true); UpdateNPCOfVanilla(i); " + H + "LeaveNpc(this); } public void UpdateNPCOfVanilla(int i)\n\t{"),
+		("NPC.cs", 1, "\t\t\treturn StrikeNPC_Inner(Damage, knockBack, hitDirection, crit, fromNet, owner);", "\t\t\t" + H + "EnterNpc(this, true); var struck = StrikeNPC_Inner(Damage, knockBack, hitDirection, crit, fromNet, owner); " + H + "LeaveNpc(this); return struck;"),
+		("NPC.cs", 1, "\tpublic void HitEffect(int hitDirection = 0, double dmg = 10.0)\n\t{", "\tpublic void HitEffect(int hitDirection = 0, double dmg = 10.0) { " + H + "EnterNpc(this, true); HitEffectOfVanilla(hitDirection, dmg); " + H + "LeaveNpc(this); " + H + "NpcHit(this, hitDirection, dmg); } public void HitEffectOfVanilla(int hitDirection, double dmg)\n\t{"),
+		("NPC.cs", 1, "\tpublic void NPCLoot()\n\t{", "\tpublic void NPCLoot() { " + H + "EnterNpc(this, false); if (" + H + "PreLoot(this)) NPCLootOfVanilla(); " + H + "LeaveNpc(this); } public void NPCLootOfVanilla()\n\t{"),
+		("NPC.cs", 1, "\tpublic string GetChat()\n\t{", "\tpublic string GetChat() { string own = " + H + "Chat(this); if (own != null) return own; " + H + "EnterNpc(this, true); own = GetChatOfVanilla(); " + H + "LeaveNpc(this); return own; } public string GetChatOfVanilla()\n\t{"),
+		("NPC.cs", 1, "\tpublic static int TypeToDefaultHeadIndex(int type)\n\t{", "\tpublic static int TypeToDefaultHeadIndex(int type)\n\t{ int own = " + H + "NpcHead(type); if (own > 0) return own; type = " + H + "NpcLikeKind(type);"),
+		("NPC.cs", 1, "\t\t\tSpawnAnNPC(spawnTileX, spawnTileY, type, spawnWallType, xRange, player.whoAmI);", "\t\t\tif (!" + H + "Spawn(this, player, spawnTileX, spawnTileY)) SpawnAnNPC(spawnTileX, spawnTileY, type, spawnWallType, xRange, player.whoAmI);"),
+		("Main.cs", 1, "\t\t\tWorldGen.prioritizedTownNPCType = num42;", "\t\t\tWorldGen.prioritizedTownNPCType = " + H + "Arrivals(num42);"),
+		("Player.cs", 1, "\tpublic void StatusFromNPC(NPC npc)\n\t{", "\tpublic void StatusFromNPC(NPC npc) { " + H + "EnterNpc(npc, true); StatusFromNPCOfVanilla(npc); " + H + "LeaveNpc(npc); " + H + "NpcHitPlayer(npc, this); } public void StatusFromNPCOfVanilla(NPC npc)\n\t{"),
+		("ShopHelper.cs", 1, "\t\tProcessMood(player, npc);", "\t\t" + H + "EnterNpc(npc, true); ProcessMood(player, npc); " + H + "LeaveNpc(npc);"),
+		("ContentSamples.cs", 1, "NPCID.Search.GetName(nPC.netID)", H + "NpcKey(nPC.netID)"),
+		("NPCInteractions.cs", 1, "NPCID.Search.GetName(talkNPC.netID)", "NPCID.Search.GetName(" + H + "NpcLikeKind(talkNPC.netID))"),
+		("NPCInteractions.cs", 1, "\t\tShop(227, 25, \"GameUI.PainterDecor\");", "\t\tShop(227, 25, \"GameUI.PainterDecor\"); for (int n = 0; n < " + H + "Shops(); n++) Shop(" + H + "ShopOwner(n), 26 + n);"),
 	};
 	static string Around(string call) => "{ " + H + "EnterProjectile(this); " + call + "; " + H + "LeaveProjectile(this); } ";
 }

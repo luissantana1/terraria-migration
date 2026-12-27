@@ -1,0 +1,53 @@
+# The sample mod's NPCs (plan 82, 14c-2): the Stoker (699) and his talk, Cinders (697), a Demon Eye with other code, the Furnace Heart (698) by its bell
+# (item 6199), its fire, its bar, and what it leaves. Needs the sample mod in the capture's `Mods`.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 400 400 200 200
+112 townnpc 699 3
+116 aim 48 5
+119 mouse right down
+122 mouse right up
+130 aim 60 5
+133 mouse right down
+136 mouse right up
+144 aim 72 5
+147 mouse right down
+150 mouse right up
+156 grab talk
+158 move 760 178
+161 mouse left down
+163 mouse left up
+169 grab shop
+170 key escape down
+172 key escape up
+173 aim 60 0
+175 grab hover
+176 give 0 6199 1
+177 give 1 4956 1
+184 npc 697 14 0 0
+185 npc 697 -12 0 0
+186 npc 2 22 -8 0
+190 aim 224 0
+196 grab cinders
+210 grab cinders2
+226 key 1 down
+228 key 1 up
+234 aim 0 -90
+240 mouse left down
+246 mouse left up
+300 grab heart1
+360 grab heart2
+400 key 2 down
+402 key 2 up
+404 aim 0 -230
+410 mouse left down
+420 grab fight1
+480 grab fight2
+520 grab fight3
+1100 mouse left up
+610 grab fight4
+1000 grab fight5
+1110 grab after2
+1120 end

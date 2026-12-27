@@ -8,3 +8,21 @@ stack = [1, 3]
 [[remove]]
 npc = "Zombie"
 item = "Shackle"
+
+[[drop]]
+npc = "sample:cinder"
+item = "Torch"
+chance = [1, 2]
+stack = [2, 5]
+
+[[drop]]
+npc = "sample:furnace_heart"
+item = "sample:ember_staff"
+chance = [1, 1]
+
+# after:MOD:NAME: only when that mark is set. The first time the Heart dies it is not yet when its drops are chosen.
+[[drop]]
+npc = "sample:cinder"
+item = "sample:ration"
+chance = [1, 3]
+when = "after:sample:furnace_heart"

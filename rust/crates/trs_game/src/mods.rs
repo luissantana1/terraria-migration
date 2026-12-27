@@ -11,6 +11,7 @@ pub mod baked;
 pub mod content;
 pub mod hooks;
 pub mod load;
+pub mod npcs;
 pub mod reach;
 pub mod saves;
 #[cfg(feature = "wasm")]
@@ -27,6 +28,9 @@ pub struct Mods {
     /// Empty until the hooks are known, then never changed.
     hooks: std::cell::OnceCell<hooks::Table>,
     wearing: hooks::Wearing,
+    npcs: npcs::Npcs,
+    /// What has happened in this world, by `mod:name`: bosses that are beaten and what code sets. Kept with the world (`saves`).
+    pub marks: std::cell::RefCell<std::collections::BTreeMap<String, i32>>,
     /// Texts for the chat, said with the next tick.
     said: std::cell::RefCell<Vec<String>>,
 }
@@ -47,6 +51,7 @@ pub fn tell(g: &Game, text: String) {
 pub fn tick(g: &Game) {
     let said = std::mem::take(&mut *g.mods.said.borrow_mut());
     said.iter().for_each(|t| crate::sync::new_text_in(g, trs_worldgen::rt::Str::new(t), trs_worldgen::vals::Color::new_i32_i32_i32(255, 240, 20)));
+    g.mods.each_world(|m| m.world_tick(g));
 }
 
 /// `ItemID.Search.GetName` of an item: a mod's is called `mod:name`.
@@ -57,8 +62,9 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
     }
 }
 
-pub use apply::{drops, npc_numbers, projectile_numbers, recipes, shop};
+pub use apply::{drops, projectile_numbers, recipes, shop};
 pub use hooks::*;
+pub use npcs::*;
 
 /// The classes have started: a mod's things stand in vanilla's lists where the ones they are like stand, and the mods' code listens from now on.
 pub fn start(g: &Game) {

@@ -471,7 +471,11 @@ pub fn draw_boss_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets: &
         reference_life_max: &reference,
     };
     state.boss_bars.update(&view, &npcs, &world);
-    let heads: Vec<trs_ui::draw::Tex> = BOSS_HEAD_SHEETS.iter().map(|n| assets.get(n)).collect();
+    let heads: Vec<trs_ui::draw::Tex> = {
+        use terraria_rs::item::modded::{all, FIRST_HEAD};
+        let own = all().1.npcs.clone();
+        BOSS_HEAD_SHEETS.iter().map(|n| assets.get(n)).chain((0..).zip(&own).map(|(n, m)| assets.get(&if m.boss && !m.head.is_empty() { format!("Images/NPC_Head_Boss_{}", FIRST_HEAD + n) } else { BOSS_HEAD_SHEETS[0].to_string() }))).collect()
+    };
     let boss_bar = assets.get(BOSS_BAR_SHEET);
     state.boss_bars.show_text = crate::look_settings::now().boss_text;
     let input = BarDrawInput { screen_width: screen.width, screen_height: screen.height, show_text: state.boss_bars.show_text, head_index: 0, boss_bar_size: boss_bar.size, icon_size: [0, 0] };

@@ -46,3 +46,10 @@ shoot = "sample:ember_bolt"
 shoot_speed = 8
 use_sound = "sample:zap"
 rare = 3
+
+[[item]]
+name = "heart_bell"
+like = "SuspiciousLookingEye"
+title = "Furnace Bell"
+tooltip = "Rings for the Furnace Heart"
+value = 0

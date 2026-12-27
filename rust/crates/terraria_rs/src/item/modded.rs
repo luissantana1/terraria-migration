@@ -62,6 +62,45 @@ pub struct ModBuff {
     pub image: String,
 }
 
+/// `NPCID.Count`.
+pub const VANILLA_NPCS: i32 = 697;
+/// The heads of the mods' NPCs are `Images/NPC_Head_…` and, for bosses, `Images/NPC_Head_Boss_…` from here on, by the place of the NPC among the mods'.
+pub const FIRST_HEAD: i32 = 1000;
+
+/// A mod's NPC (14c-2). In the snapshot it goes as `like`, with its own number in `visual_index`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModNpc {
+    pub key: String,
+    pub like: i32,
+    pub title: String,
+    pub image: String,
+    pub head: String,
+    pub boss: bool,
+    /// 0: the picture has the frames of `like`.
+    pub frames: i32,
+    pub frame_time: i32,
+    pub glow: bool,
+}
+
+/// What the bestiary says of an NPC that is a mod's or changed by one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Page {
+    pub npc: i32,
+    pub life_max: i32,
+    pub defense: i32,
+    pub damage: i32,
+    pub knock_back: f32,
+    pub value: f32,
+    pub drops: Vec<PageDrop>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageDrop {
+    pub item: i32,
+    pub stack: (i32, i32),
+    pub rate: f32,
+    pub notes: Vec<String>,
+}
+
 /// All the window has to know of the mods.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Mods {
@@ -73,6 +112,8 @@ pub struct Mods {
     /// The files of the sounds from `FIRST_SOUND` on.
     pub sounds: Vec<String>,
     pub changed: Vec<Changed>,
+    pub npcs: Vec<ModNpc>,
+    pub pages: Vec<Page>,
     /// `Main.recipe` whole, and the items of each recipe group; empty when they are vanilla's.
     pub recipes: Vec<RecipeEntry>,
     pub groups: Vec<Vec<i32>>,
@@ -123,6 +164,24 @@ pub fn is_projectile(id: i32) -> bool {
 pub fn projectile(id: i32) -> Option<ModProjectile> {
     let n = usize::try_from(id - PROJECTILE_TYPES as i32).ok()?;
     all().1.projectiles.get(n).cloned()
+}
+
+/// The number of an NPC of the snapshot: a mod's own, or `type_`.
+pub fn npc_of(e: &crate::sim::snapshot::EntitySnap) -> i32 {
+    if i32::from(e.visual_index) >= VANILLA_NPCS { i32::from(e.visual_index) } else { e.type_ }
+}
+pub fn npc(id: i32) -> Option<ModNpc> {
+    let n = usize::try_from(id.checked_sub(VANILLA_NPCS)?).ok()?;
+    all().1.npcs.get(n).cloned()
+}
+/// The place of a mod's NPC among the mods', when it has a head of its own for the boss's bar.
+pub fn boss_head(id: i32) -> Option<i32> {
+    npc(id).filter(|n| n.boss && !n.head.is_empty()).map(|_| id - VANILLA_NPCS)
+}
+/// The number whose picture an NPC has: its own, or that of the one it is like.
+pub fn npc_look(e: &crate::sim::snapshot::EntitySnap) -> i32 {
+    let own = npc_of(e);
+    if npc(own).is_some_and(|n| !n.image.is_empty()) { own } else { e.type_ }
 }
 
 /// `Main.projFrames` of a mod's projectile.
@@ -211,6 +270,19 @@ pub fn frame(all: &Mods) -> Vec<u8> {
             b.text(t.as_deref().unwrap_or_default());
         }
     }
+    b.number(all.npcs.len() as i32);
+    for n in &all.npcs {
+        [n.like, n.boss as i32, n.frames, n.frame_time, n.glow as i32].into_iter().for_each(|n| b.number(n));
+        [&n.key, &n.title, &n.image, &n.head].into_iter().for_each(|s| b.text(s));
+    }
+    b.number(all.pages.len() as i32);
+    for p in &all.pages {
+        [p.npc, p.life_max, p.defense, p.damage, p.knock_back.to_bits() as i32, p.value.to_bits() as i32, p.drops.len() as i32].into_iter().for_each(|n| b.number(n));
+        for d in &p.drops {
+            [d.item, d.stack.0, d.stack.1, d.rate.to_bits() as i32, d.notes.len() as i32].into_iter().for_each(|n| b.number(n));
+            d.notes.iter().for_each(|s| b.text(s));
+        }
+    }
     b.number(all.recipes.len() as i32);
     for r in &all.recipes {
         [r.result.0, r.result.1, r.station, r.flags as i32].into_iter().for_each(|n| b.number(n));
@@ -238,6 +310,9 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
         }
         fn number(&mut self) -> Result<i32, String> {
             Ok(i32::from_le_bytes(self.take(4)?.try_into().unwrap()))
+        }
+        fn part(&mut self) -> Result<f32, String> {
+            Ok(f32::from_bits(self.number()? as u32))
         }
         fn text(&mut self) -> Result<String, String> {
             let n = self.number()? as u32 as usize;
@@ -281,6 +356,14 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
             };
             Ok(Changed { id, record, color, title: maybe(r)?, tooltip: maybe(r)? })
         })?,
+        npcs: r.list(|r| {
+            let (like, boss, frames, frame_time, glow) = (r.number()?, r.number()? != 0, r.number()?, r.number()?, r.number()? != 0);
+            Ok(ModNpc { like, boss, frames, frame_time, glow, key: r.text()?, title: r.text()?, image: r.text()?, head: r.text()? })
+        })?,
+        pages: r.list(|r| {
+            let drop = |r: &mut Rest| Ok(PageDrop { item: r.number()?, stack: (r.number()?, r.number()?), rate: r.part()?, notes: r.list(Rest::text)? });
+            Ok(Page { npc: r.number()?, life_max: r.number()?, defense: r.number()?, damage: r.number()?, knock_back: r.part()?, value: r.part()?, drops: r.list(drop)? })
+        })?,
         recipes: r.list(|r| {
             let (result, station, flags) = ((r.number()?, r.number()?), r.number()?, r.number()? as u16);
             Ok(RecipeEntry { result, station, flags, ingredients: r.pairs()?, groups: r.list(Rest::number)?, shimmer: r.pairs()? })
@@ -307,7 +390,9 @@ mod tests {
         let recipe = RecipeEntry { result: (4, 2), ingredients: vec![(9, 10), (6196, 1)], groups: vec![1], station: 18, flags: 5, shimmer: vec![(3, 3)] };
         let shot = ModProjectile { key: "test:bolt".into(), like: 1, title: "Bolt".into(), image: "/a.png".into(), frames: 3, glow: true };
         let buff = ModBuff { key: "test:glow".into(), like: 9, title: "G".into(), tooltip: String::new(), image: String::new() };
-        let all = Mods { items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())] };
+        let npc = ModNpc { key: "test:beast".into(), like: 1, title: "B".into(), image: "/a.png".into(), head: String::new(), boss: true, frames: 2, frame_time: 9, glow: false };
+        let page = Page { npc: 697, life_max: 5, defense: 1, damage: 2, knock_back: 0.5, value: 60.0, drops: vec![PageDrop { item: 9, stack: (1, 3), rate: 0.25, notes: vec!["n".into()] }] };
+        let all = Mods { npcs: vec![npc], pages: vec![page], items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())] };
         let b = frame(&all);
         assert_eq!(decode(&b), Ok(all));
         assert!((0..b.len()).all(|n| decode(&b[..n]).is_err()));

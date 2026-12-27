@@ -9,7 +9,12 @@ root Terraria.DataStructures.TileEntity.UpdateStart
 root Terraria.DataStructures.TileEntity.UpdateEnd
 # The player slots nobody plays in (Game::load).
 root Terraria.Player.new
-# What given.rs calls.
+# What given.rs and mods call.
+root Terraria.Host.ModHooks.WhenMarked
+root Terraria.NPC.SpawnOnPlayer
+root Terraria.NPC.CountNPCS
+root Terraria.NPC.AnyNPCs
+root Terraria.NPC.TargetClosest
 root Terraria.NPC.getNewNPCName
 root Terraria.NPC.get_isLikeATownNPC
 root Terraria.NPC.set_GivenName

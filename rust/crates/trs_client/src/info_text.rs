@@ -315,7 +315,7 @@ pub fn info_other(
         11 => match critter_guide(&mut kept.critter, &snap.entities, center) {
             CritterLine::None => text(t.get("GameUI.NoRareCreatures"), true, false),
             CritterLine::Npc(slot) => {
-                let ty = snap.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_NPC && e.index == slot).map(|e| e.type_)?;
+                let ty = snap.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_NPC && e.index == slot).map(terraria_rs::item::modded::npc_of)?;
                 let gold = IS_GOLD_CRITTER.get(ty) != 0;
                 text(npc_name(ty), false, gold)
             }

@@ -6,16 +6,17 @@ use crate::files::beside;
 use crate::game::Game;
 use crate::given;
 use super::load::What;
-use crate::state::{creative_ui, item, player, tile_entity};
+use crate::state::{creative_ui, item, npc, player, tile_entity, town_room_manager};
 use std::path::{Path, PathBuf};
 use trs_input::preferences::{read_json, write_json, Value};
 use trs_input::triggers::OrderedMap;
 use trs_worldgen::rt::{Arr, Ref, Str};
-use trs_worldgen::vals::Color;
+use trs_worldgen::vals::{Color, Vector2};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kept {
-    /// `inventory/5`, `chest/100,200/3`, `entity/100,200/frame/0`; `buff/2`, with its time as the stack.
+    /// `inventory/5`, `chest/100,200/3`, `entity/100,200/frame/0`; `buff/2`, with its time as the stack. Of the world also (14c-2) townspeople
+    /// (`npc/X,Y/HOME X,HOME Y/homeless,leaves,look/name`), their rooms (`room/X,Y`), `shimmered`, and marks (`mark`, with its value as the stack).
     at: String,
     /// `mod:item`, or `mod:buff`.
     item: String,
@@ -47,7 +48,12 @@ fn is_buff(k: &Kept) -> bool {
 }
 /// Its number, if its mod is loaded.
 fn known(g: &Game, k: &Kept) -> Option<i32> {
-    g.mods.loaded.number(if is_buff(k) { What::Buff } else { What::Item }, &k.item)
+    let what = match k.at.split('/').next() {
+        Some("buff") => What::Buff,
+        Some("npc" | "room" | "shimmered") => What::Npc,
+        _ => What::Item,
+    };
+    g.mods.loaded.number(what, &k.item)
 }
 
 fn all(at: &str, items: &Arr<Item>, f: &mut dyn FnMut(String, Place)) {
@@ -156,6 +162,95 @@ fn without<R>(g: &Game, places: impl Fn(&mut dyn FnMut(String, Place)), write: i
     (kept, r.unwrap_or_else(|e| std::panic::resume_unwind(e)))
 }
 
+/// Runs `write` while the mods' NPCs are not there, and says what there was of them.
+fn without_npcs<R>(g: &Game, write: impl FnOnce() -> R) -> (Vec<Kept>, R) {
+    let l = &g.mods.loaded;
+    let keep = |at: String, item: &str, stack: i32| Kept { at, item: item.to_string(), stack, prefix: 0, favorite: false };
+    let mut kept: Vec<Kept> = g.mods.marks.borrow().iter().map(|(k, v)| keep("mark".into(), k, *v)).collect();
+    if l.npcs().next().is_none() {
+        return (kept, write());
+    }
+    let gone: Vec<_> = g.main.npc.get().to_list().to_vec().into_iter().filter(|n| !n.is_null() && n.active.get() && l.npc(super::npc_kind(g, n)).is_some()).collect();
+    for n in gone.iter().filter(|n| n.town_npc.get()) {
+        let p = n.position.get();
+        let at = format!("npc/{},{}/{},{}/{},{},{}/{}", p.x as i32, p.y as i32, n.home_tile_x.get(), n.home_tile_y.get(), n.homeless.get() as i32, n.homeless_despawn.get() as i32, n.town_npc_variation_index.get(), npc::get_given_name2(g, n).0.as_deref().unwrap_or(""));
+        kept.push(keep(at, &l.npc(super::npc_kind(g, n)).expect("one of a mod").key, 1));
+    }
+    let rooms = g.world_gen.town_manager.get();
+    let all = if rooms.is_null() { vec![] } else { rooms.room_location_pairs.get().to_vec() };
+    let shimmered = g.npc.shimmered_town_np_cs.get();
+    let mut changed = vec![];
+    for (id, m) in l.npcs() {
+        kept.extend(all.iter().filter(|r| r.item1.get() == id).map(|r| keep(format!("room/{},{}", r.item2.get().x, r.item2.get().y), &m.key, 1)));
+        if shimmered.at(id as usize).get() {
+            kept.push(keep("shimmered".into(), &m.key, 1));
+            changed.push(id as usize);
+        }
+    }
+    let there = |yes: bool| {
+        gone.iter().for_each(|n| n.active.set(yes));
+        changed.iter().for_each(|i| shimmered.at(*i).set(yes));
+        if !all.is_empty() {
+            let now = rooms.room_location_pairs.get();
+            now.clear();
+            all.iter().filter(|r| yes || l.npc(r.item1.get()).is_none()).for_each(|r| now.add(r.clone()));
+        }
+    };
+    there(false);
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(write));
+    there(true);
+    (kept, r.unwrap_or_else(|e| std::panic::resume_unwind(e)))
+}
+
+/// A townsperson, a room, a shimmered one or a mark goes back. What it cannot be put back is returned.
+fn put_npc(g: &Game, k: Kept) -> Option<Kept> {
+    if k.at == "mark" {
+        super::set_mark(g, &k.item, k.stack);
+        return None;
+    }
+    let (what, rest) = k.at.split_once('/').unwrap_or((&k.at, ""));
+    if !matches!(what, "npc" | "room" | "shimmered") {
+        return Some(k);
+    }
+    let Some(id) = known(g, &k) else { return Some(k) };
+    let numbers = |t: &str| t.split(',').map(|n| n.parse::<i32>().ok()).collect::<Option<Vec<_>>>();
+    let done = match what {
+        "shimmered" => {
+            g.npc.shimmered_town_np_cs.get().at(id as usize).set(true);
+            true
+        }
+        "room" => match numbers(rest).as_deref() {
+            Some(&[x, y]) => {
+                town_room_manager::set_room_i32_i32_i32(g, &g.world_gen.town_manager.get(), id, x, y);
+                true
+            }
+            _ => false,
+        },
+        _ => {
+            let mut parts = rest.splitn(4, '/');
+            let mut next = || parts.next().and_then(numbers).unwrap_or_default();
+            let (at, home, more) = (next(), next(), next());
+            let name = parts.next().unwrap_or("");
+            let free = (0..200).map(|n| g.main.npc.get().at(n).get()).find(|n| !n.active.get());
+            match (&at[..], &home[..], &more[..], free) {
+                (&[x, y], &[home_x, home_y], &[homeless, leaves, look], Some(n)) => {
+                    npc::set_defaults(g, &n, id, Default::default());
+                    npc::set_given_name2(g, &n, Str::new(name));
+                    n.position.set(Vector2::new_f32_f32(x as f32, y as f32));
+                    n.home_tile_x.set(home_x);
+                    n.home_tile_y.set(home_y);
+                    n.homeless.set(homeless != 0);
+                    n.homeless_despawn.set(leaves != 0);
+                    n.town_npc_variation_index.set(look);
+                    true
+                }
+                _ => false,
+            }
+        }
+    };
+    (!done).then_some(k)
+}
+
 /// Runs `write`, which makes the bytes of a character's file; the text for beside it, if there is any.
 pub fn player_without<R>(g: &Game, file: &Path, p: &Ref<player::Object>, write: impl FnOnce() -> R) -> (Option<String>, R) {
     let places = |f: &mut dyn FnMut(String, Place)| {
@@ -169,7 +264,8 @@ pub fn player_without<R>(g: &Game, file: &Path, p: &Ref<player::Object>, write: 
 }
 /// The same for the world.
 pub fn world_without<R>(g: &Game, write: impl FnOnce() -> R) -> (Option<String>, R) {
-    let (mut kept, r) = without(g, |f| of_world(g, f), write);
+    let (mut kept, (npcs, r)) = without(g, |f| of_world(g, f), || without_npcs(g, write));
+    kept.extend(npcs);
     kept.extend(g.mods.waiting.borrow().world.clone());
     (to_text(kept), r)
 }
@@ -294,7 +390,8 @@ pub fn player_loaded(g: &Game, file: &Path, p: &Ref<player::Object>) {
 }
 /// The world was read from `file`.
 pub fn world_loaded(g: &Game, file: &Path) {
-    let rest = put(g, read(file), |f| of_world(g, f));
+    g.mods.marks.borrow_mut().clear();
+    let rest = put(g, read(file), |f| of_world(g, f)).into_iter().filter_map(|k| put_npc(g, k)).collect();
     g.mods.waiting.borrow_mut().world = rest;
 }
 

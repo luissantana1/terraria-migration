@@ -4,11 +4,12 @@
 //! items.toml        [[item]] and [[change]] item = "CopperShortsword": the values of `load::field`, title, tooltip, research = 5,
 //!                   groups = ["Wood"] (`RecipeGroups`), sets = { Torches = true } (`ItemID.Sets`),
 //!                   shoot = "test:bolt", buff = "test:glow" (with buff_time), use_sound = "test:zap" (or vanilla's names: `SoundID`)
-//! npcs.toml         [[change]] npc = "BlueSlime", title, life_max = 40, damage = 9, …
+//! npcs.toml         [[npc]]: see `load::read_npc`
+//!                   [[change]] npc = "BlueSlime", title, life_max = 40, damage = 9, …
 //! projectiles.toml  [[change]] projectile = "WoodenArrowFriendly", title, penetrate = 3, …
 //! recipes.toml      [[recipe]] result = "test:blade", stack = 1, ingredients = [["Wood", 10]], groups = ["Wood"], station = "WorkBench", near = ["water"]
 //!                   [[remove]] result = "Torch", with = "Gel"
-//! drops.toml        [[drop]] npc = "BlueSlime" (or "all"), item, chance = [1, 20], stack = [1, 3], when = "hardmode"
+//! drops.toml        [[drop]] npc = "BlueSlime" (or "all"), item, chance = [1, 20], stack = [1, 3], when = "hardmode" (see `When`)
 //!                   [[remove]] npc, item
 //! shops.toml        [[sell]] npc = "Merchant", item, price = 500, when;  [[remove]] npc, item
 //! texts.toml        "Key.Of.The.Text" = "…"
@@ -20,7 +21,7 @@ use super::load::{flag, nothing_left, part, table, text, whole, What};
 use crate::state::{buff_id, i_item_drop_rule_condition as condition, item_id, item_id_sets, npc, npcid, projectile, projectile_id, recipe_group, recipe_groups};
 use std::collections::HashMap;
 use std::path::Path;
-use terraria_rs::item::defaults_table::VANILLA_ITEM_COUNT;
+use terraria_rs::item::{defaults_table::VANILLA_ITEM_COUNT, modded::VANILLA_NPCS};
 use terraria_rs::item_record::ItemRecord;
 use toml::{Table, Value};
 use trs_worldgen::rt::{Arr, Ref, Var};
@@ -84,7 +85,16 @@ pub struct Drop {
     pub item: i32,
     pub chance: (i32, i32),
     pub stack: (i32, i32),
-    pub when: Option<u16>,
+    pub when: Option<When>,
+}
+
+/// When something is there: `hardmode`, `before_hardmode`, `expert`, `not_expert`, `master`, `after_plantera`, or `after:MOD:NAME`, when that mark of a mod
+/// is set in the world (a boss of a mod sets its own when it dies; code sets any).
+#[derive(Debug, Clone, PartialEq)]
+pub enum When {
+    /// By its kind among the conditions of drops.
+    Vanilla(u16),
+    Mark(String),
 }
 
 #[derive(Debug)]
@@ -92,7 +102,7 @@ pub struct Sale {
     pub shop: i32,
     pub item: i32,
     pub price: Option<i32>,
-    pub when: Option<u16>,
+    pub when: Option<When>,
 }
 
 /// `Recipe.maxRequirements`.
@@ -157,7 +167,8 @@ impl Content {
                 25
             } else {
                 let (name, npc) = r.npc(t)?;
-                SHOPS.iter().find(|s| s.0 == npc).ok_or(format!("{name} has no shop"))?.1
+                // A mod's townsperson has the shop that is filled for it; it gets its number with the game (`apply::shop`).
+                if npc >= VANILLA_NPCS { npc } else { SHOPS.iter().find(|s| s.0 == npc).ok_or(format!("{name} has no shop"))?.1 }
             };
             let item = r.item(t, "item")?;
             match kind {
@@ -248,6 +259,7 @@ impl Reader<'_> {
         match name {
             "items.toml" => drop(t.remove("item")),
             "projectiles.toml" => drop(t.remove("projectile")),
+            "npcs.toml" => drop(t.remove("npc")),
             _ => {}
         }
         for kind in kinds {
@@ -260,7 +272,7 @@ impl Reader<'_> {
     }
 
     fn known(&self, what: What, name: &str) -> Result<i32, String> {
-        let kind = format!("{what:?}").to_lowercase();
+        let kind = if what == What::Npc { "NPC".to_string() } else { format!("{what:?}").to_lowercase() };
         if name.contains(':') {
             return (self.id)(what, name).ok_or(format!("there is no {kind} {name:?} (another mod's needs that mod in `needs`)"));
         }
@@ -268,6 +280,7 @@ impl Reader<'_> {
             What::Item => item_id::search_id(name).filter(|i| (1..VANILLA_ITEM_COUNT).contains(i)),
             What::Projectile => projectile_id::search_id(name).filter(|i| *i > 0),
             What::Buff => buff_id::search_id(name).filter(|i| *i > 0),
+            What::Npc => npcid::search_id(name).filter(|i| *i != 0 && *i > -66),
             What::Sound => crate::given::sound_number(&crate::game::Game::new(0, 0), name),
         };
         n.ok_or(format!("vanilla has no {kind} {name:?}"))
@@ -277,7 +290,7 @@ impl Reader<'_> {
     }
     fn npc(&self, t: &mut Table) -> Result<(String, i32), String> {
         let name = needed(t, "npc")?;
-        let i = npcid::search_id(&name).filter(|i| *i != 0 && *i > -66).ok_or(format!("vanilla has no NPC {name:?}"))?;
+        let i = self.known(What::Npc, &name)?;
         Ok((name, i))
     }
 
@@ -340,17 +353,21 @@ fn pair(t: &mut Table, key: &str, one: impl Fn(i32) -> (i32, i32)) -> Result<(i3
     if a > b { Err(format!("{key}: {a} is more than {b}")) } else { Ok((a, b)) }
 }
 
-/// A condition by its kind among the conditions of drops.
-fn when(t: &mut Table) -> Result<Option<u16>, String> {
-    let Some(w) = text(t, "when")? else { return Ok(None) };
-    Ok(Some(match w.as_str() {
+fn when(t: &mut Table) -> Result<Option<When>, String> {
+    text(t, "when")?.map(|w| when_of(&w).map_err(|e| format!("when: {e}"))).transpose()
+}
+pub(super) fn when_of(w: &str) -> Result<When, String> {
+    if let Some(mark) = w.strip_prefix("after:") {
+        return if mark.contains(':') { Ok(When::Mark(mark.to_string())) } else { Err(format!("{w:?}: a mark is called MOD:NAME")) };
+    }
+    Ok(When::Vanilla(match w {
         "hardmode" => condition::KIND_CONDITIONS_IS_HARDMODE,
         "before_hardmode" => condition::KIND_CONDITIONS_EASYMODE,
         "expert" => condition::KIND_CONDITIONS_IS_EXPERT,
         "not_expert" => condition::KIND_CONDITIONS_NOT_EXPERT,
         "master" => condition::KIND_CONDITIONS_IS_MASTER_MODE,
         "after_plantera" => condition::KIND_CONDITIONS_DOWNED_PLANTERA,
-        _ => return Err(format!("when: {w:?} is not hardmode, before_hardmode, expert, not_expert, master or after_plantera")),
+        _ => return Err(format!("{w:?} is not hardmode, before_hardmode, expert, not_expert, master, after_plantera or after:MOD:NAME")),
     }))
 }
 
@@ -431,6 +448,9 @@ macro_rules! fields {
 /// Sets a value of an NPC by its name, before vanilla fits it to the world's difficulty.
 pub fn npc_field(o: &npc::Object, name: &str, v: &Value) -> Result<(), String> {
     fields! { o, name, v,
+        width = whole(v, 1, 2000);
+        height = whole(v, 1, 2000);
+        boss = flag(v).map(|b| b != 0);
         life_max = whole(v, 1, 1_000_000_000);
         damage = whole(v, 0, 1_000_000);
         defense = whole(v, -1000, 1_000_000);

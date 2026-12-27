@@ -123,7 +123,9 @@ pub fn get_shopping_settings<'a>(
     };
     this.current_npc_being_talked_to.set(npc.clone());
     this.current_player_talking.set(player.clone());
+    crate::mods::enter_npc(g, npc.clone(), true);
     shop_helper::process_mood(g, this, player.clone(), npc.clone());
+    crate::mods::leave_npc(g, npc.clone());
     result.price_adjustment = this.current_price_adjustment.get();
     result.happiness_report = this.current_happiness.get();
     return result.clone();

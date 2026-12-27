@@ -151,6 +151,9 @@ impl Game {
         if name == "Terraria.ID.ProjectileID.Count" {
             self.projectile_id.count.set(self.projectile_id.count.get() + self.mods.loaded.projectiles().count() as i16);
         }
+        if name == "Terraria.ID.NPCID.Count" {
+            self.npcid.count.set(self.npcid.count.get() + self.mods.loaded.npcs().count() as i16);
+        }
         if name == "Terraria.ID.BuffID.Count" {
             self.buff_id.count.set(self.buff_id.count.get() + self.mods.loaded.buffs().count() as i32);
         }

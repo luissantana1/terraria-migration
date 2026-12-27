@@ -4,7 +4,7 @@
 //! Mods/<any folder>/mod.toml        name = "test", version = "1.0", needs = ["other"]
 //!                  /items.toml      [[item]] name = "blade", like = "CopperShortsword", title = "…", tooltip = "…", damage = 40, …
 //!                  /….toml          what it changes in vanilla (14b): see `content`
-//!                  /projectiles.toml, /buffs.toml     [[projectile]] and [[buff]] (14c-1): see `read_projectile`, `read_buff`
+//!                  /projectiles.toml, /buffs.toml, /npcs.toml     [[projectile]], [[buff]] and [[npc]]: see `read_projectile`, `read_buff`, `read_npc`
 //!                  /Images/blade.png                 the picture of its item, projectile or buff of that name
 //!                  /Sounds/zap.wav                   a sound (16-bit PCM), for `use_sound` and its code
 //!                  /Replace/Images/Item_1.png, /Replace/Sounds/Item_1.wav     in the place of vanilla's file of that name
@@ -16,8 +16,8 @@
 //! A mod with a mistake stays out whole, with the reason; the game goes on. The numbers of the items follow vanilla's, in the order of loading, so they
 //! are no name: what is saved is called `mod:item`.
 
-use super::content::{projectile_field, Content, Reader, Values};
-use crate::state::{buff_id, item_id, projectile, projectile_id};
+use super::content::{npc_field, projectile_field, when_of, Content, Reader, Values, When};
+use crate::state::{buff_id, item_id, npc, npcid, projectile, projectile_id};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -71,6 +71,49 @@ pub struct Buff {
     pub no_time: Option<bool>,
 }
 
+/// A mod's NPC (14c-2). It is made as `like` and does what that one does, but for its own values and code; what it drops is its own only.
+#[derive(Debug)]
+pub struct Npc {
+    pub key: String,
+    pub like: i32,
+    pub title: String,
+    pub image: Option<(PathBuf, (i32, i32))>,
+    /// `Images/NAME_head.png`: for the map, the boss's bar and the housing window.
+    pub head: Option<(PathBuf, (i32, i32))>,
+    /// 0: its picture has the frames of `like` and moves like it. Else so many one below the other, `frame_time` ticks each.
+    pub frames: i32,
+    pub frame_time: i32,
+    pub glow: bool,
+    /// When it dies, the mark of its name is set in the world.
+    pub boss: bool,
+    pub spawn: Option<Spawn>,
+    /// Of a townsperson: when it may move in (`arrives`; `None`: by its code only), what it can be called and what it says.
+    pub arrives: Option<Arrives>,
+    pub names: Vec<String>,
+    pub chat: Vec<String>,
+    pub changes: Values,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Arrives {
+    Always,
+    When(When),
+}
+
+/// In the place of what vanilla would let appear: `chance` out of each time, where all of `places` are so.
+#[derive(Debug)]
+pub struct Spawn {
+    pub chance: (i32, i32),
+    pub places: Vec<String>,
+    pub when: Option<When>,
+}
+
+/// What `where` knows (`apply::is_so`).
+pub const PLACES: [&str; 24] = [
+    "forest", "surface", "sky", "underground", "cavern", "underworld", "corruption", "crimson", "hallow", "jungle", "snow", "desert", "beach", "dungeon",
+    "glowing_mushroom", "graveyard", "meteor", "underground_desert", "water", "day", "night", "rain", "blood_moon", "eclipse",
+];
+
 /// What a name is the name of: an item and a projectile may have the same one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum What {
@@ -78,10 +121,11 @@ pub enum What {
     Projectile,
     Buff,
     Sound,
+    Npc,
 }
 
 /// The mods' sounds are kinds of `SoundID` of their own, from this number on.
-pub use terraria_rs::item::modded::{FIRST_SOUND, VANILLA_BUFFS};
+pub use terraria_rs::item::modded::{FIRST_SOUND, VANILLA_BUFFS, VANILLA_NPCS};
 
 impl Item {
     /// Makes the values of `like` its own.
@@ -100,6 +144,7 @@ pub struct Mod {
     items: Vec<Item>,
     projectiles: Vec<Projectile>,
     buffs: Vec<Buff>,
+    npcs: Vec<Npc>,
     /// `mod:name` and the file.
     sounds: Vec<(String, PathBuf)>,
     /// The name of a file of vanilla, and what stands in its place.
@@ -118,6 +163,7 @@ pub struct Loaded {
     /// The same from `PROJECTILE_TYPES` and from `VANILLA_BUFFS` on.
     pub(super) projectiles: Vec<(usize, usize)>,
     buffs: Vec<(usize, usize)>,
+    pub(super) npcs: Vec<(usize, usize)>,
     /// From `FIRST_SOUND` on.
     pub sounds: Vec<PathBuf>,
     ids: HashMap<(What, String), i32>,
@@ -142,6 +188,13 @@ impl Loaded {
     pub fn buff(&self, id: i32) -> Option<&Buff> {
         let n = usize::try_from(id.checked_sub(VANILLA_BUFFS)?).ok()?;
         self.buffs.get(n).map(|&(m, i)| &self.mods[m].buffs[i])
+    }
+    pub fn npc(&self, id: i32) -> Option<&Npc> {
+        let n = usize::try_from(id.checked_sub(VANILLA_NPCS)?).ok()?;
+        self.npcs.get(n).map(|&(m, i)| &self.mods[m].npcs[i])
+    }
+    pub fn npcs(&self) -> impl Iterator<Item = (i32, &Npc)> {
+        (VANILLA_NPCS..).zip(self.npcs.iter().map(|&(m, i)| &self.mods[m].npcs[i]))
     }
     /// The number of an item.
     pub fn id(&self, key: &str) -> Option<i32> {
@@ -170,6 +223,7 @@ impl Loaded {
         }
         self.projectiles().for_each(|(id, p)| texts.lang.add_projectile(&mut texts.manager, id, &p.key, &p.title));
         self.buffs().for_each(|(id, b)| texts.lang.add_buff(&mut texts.manager, id, &b.key, &b.title, &b.tooltip));
+        self.npcs().for_each(|(id, n)| texts.lang.add_npc(&mut texts.manager, id, &n.key, &n.title));
         for (what, s) in &self.content.titles {
             use super::content::Titled::*;
             match *what {
@@ -245,8 +299,8 @@ pub fn read(folder: &Path) -> Loaded {
         #[allow(unused_mut)]
         let mut m = found.remove(&next).unwrap();
         let most = MOST - (PROJECTILE_TYPES - 1);
-        if l.items.len() + m.items.len() > MOST || l.projectiles.len() + m.projectiles.len() > most {
-            l.report.push(format!("{next} {}: NOT LOADED: more than {MOST} new items or {most} projectiles in all", m.version));
+        if l.items.len() + m.items.len() > MOST || l.projectiles.len() + m.projectiles.len() > most || l.npcs.len() + m.npcs.len() > most {
+            l.report.push(format!("{next} {}: NOT LOADED: more than {MOST} new items, {most} projectiles or {most} NPCs in all", m.version));
             continue;
         }
         let first = VANILLA_ITEM_COUNT + l.items.len() as i32;
@@ -254,6 +308,7 @@ pub fn read(folder: &Path) -> Loaded {
         own.extend((first..).zip(&m.items).map(|(n, i)| ((What::Item, i.key.clone()), n)));
         own.extend((PROJECTILE_TYPES as i32 + l.projectiles.len() as i32..).zip(&m.projectiles).map(|(n, i)| ((What::Projectile, i.key.clone()), n)));
         own.extend((VANILLA_BUFFS + l.buffs.len() as i32..).zip(&m.buffs).map(|(n, i)| ((What::Buff, i.key.clone()), n)));
+        own.extend((VANILLA_NPCS + l.npcs.len() as i32..).zip(&m.npcs).map(|(n, i)| ((What::Npc, i.key.clone()), n)));
         own.extend((FIRST_SOUND + l.sounds.len() as i32..).zip(&m.sounds).map(|(n, i)| ((What::Sound, i.0.clone()), n)));
         let id = |what: What, key: &str| l.number(what, key).or_else(|| own.get(&(what, key.to_string())).copied());
         let content = Content::read(&m.folder, &id).and_then(|mut c| {
@@ -277,7 +332,7 @@ pub fn read(folder: &Path) -> Loaded {
                 let functions = m.code.as_ref().map_or(0, |c| c.1.len());
                 #[cfg(not(feature = "wasm"))]
                 let functions = 0;
-                let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.sounds.len(), "sounds"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
+                let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.npcs.len(), "new NPCs"), (m.sounds.len(), "sounds"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
                 let more: String = more.iter().filter(|a| a.0 > 0).map(|a| format!(", {} {}", a.0, a.1)).collect();
                 l.report.push(format!("{next} {}: loaded, {} items{more}{}", m.version, m.items.len(), counts));
                 l.content.add(c);
@@ -292,6 +347,7 @@ pub fn read(folder: &Path) -> Loaded {
         l.items.extend((0..m.items.len()).map(|n| (me, n)));
         l.projectiles.extend((0..m.projectiles.len()).map(|n| (me, n)));
         l.buffs.extend((0..m.buffs.len()).map(|n| (me, n)));
+        l.npcs.extend((0..m.npcs.len()).map(|n| (me, n)));
         l.sounds.extend(m.sounds.iter().map(|s| s.1.clone()));
         l.mods.push(m);
     }
@@ -344,6 +400,7 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
     let items = rows(folder, "items.toml", "item", |t| read_item(folder, &name, t), |i| &i.key)?;
     let projectiles = rows(folder, "projectiles.toml", "projectile", |t| read_projectile(folder, &name, t), |i| &i.key)?;
     let buffs = rows(folder, "buffs.toml", "buff", |t| read_buff(folder, &name, t), |i| &i.key)?;
+    let npcs = rows(folder, "npcs.toml", "npc", |t| read_npc(folder, &name, t), |i| &i.key)?;
     let mut sounds = vec![];
     for (n, file) in files(&folder.join("Sounds"), "wav")? {
         let mut t = Table::from_iter([("name".to_string(), Value::String(n))]);
@@ -371,6 +428,7 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
         items,
         projectiles,
         buffs,
+        npcs,
         sounds,
         replaced,
         #[cfg(feature = "wasm")]
@@ -466,6 +524,52 @@ fn read_buff(folder: &Path, owner: &str, mut t: Table) -> Result<Buff, String> {
     let b = Buff { key: format!("{owner}:{name}"), like, title, tooltip, image: picture(folder, &name)?, debuff: maybe(&mut t, "debuff")?, no_save: maybe(&mut t, "no_save")?, no_time: maybe(&mut t, "no_time")? };
     nothing_left(&t).map_err(|e| format!("{name}: {e}"))?;
     Ok(b)
+}
+
+/// `[[npc]] name = "ember_slime", like = "BlueSlime", title = "…", frames = 4, frame_time = 8, glow = true, boss = true,
+/// spawn = { chance = [1, 8], where = ["forest", "night"], when = "hardmode" }`, for a townsperson `arrives = "always"` (or as `when`), `names`, `chat`;
+/// and the values of `content::npc_field`.
+fn read_npc(folder: &Path, owner: &str, mut t: Table) -> Result<Npc, String> {
+    let name = good_name(&mut t)?;
+    let said = |e: String| format!("{name}: {e}");
+    let like = text(&mut t, "like")?.ok_or(format!("{name}: no like, the NPC of vanilla it behaves like"))?;
+    let like = npcid::search_id(&like).filter(|id| *id > 0).ok_or(format!("{name}: vanilla has no NPC {like:?} (those that are only another size of one cannot be used)"))?;
+    let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
+    let number = |t: &mut Table, key: &str| t.remove(key).map_or(Ok(0), |v| whole(&v, 0, 1000)).map_err(|e| format!("{name}: {key} {e}"));
+    let (frames, frame_time) = (number(&mut t, "frames")?, number(&mut t, "frame_time")?);
+    let glow = maybe(&mut t, "glow").map_err(said)?.unwrap_or(false);
+    let image = picture(folder, &name)?;
+    match &image {
+        None if frames > 0 || frame_time > 0 => return Err(format!("{name}: frames without a picture Images/{name}.png")),
+        Some((_, (_, high))) if high % frames.max(1) != 0 => return Err(format!("{name}: its picture is {high} high, which is no {frames} equal frames")),
+        _ if frame_time > 0 && frames == 0 => return Err(format!("{name}: frame_time without frames")),
+        _ => {}
+    }
+    let lines = |t: &mut Table, key: &str| -> Result<Vec<String>, String> { t.remove(key).map_or(Ok(vec![]), |v| v.try_into().map_err(|_| format!("{name}: {key} is not a list of texts"))) };
+    let (names, chat) = (lines(&mut t, "names")?, lines(&mut t, "chat")?);
+    let arrives = text(&mut t, "arrives").map_err(said)?.map(|w| if w == "always" { Ok(Arrives::Always) } else { when_of(&w).map(Arrives::When) });
+    let arrives = arrives.transpose().map_err(|e| format!("{name}: arrives: {e}"))?;
+    let spawn = t.remove("spawn").map(|v| {
+        let mut t = v.try_into::<Table>().map_err(|_| "it is not { chance = [1, 8], where = [\"forest\"] }")?;
+        let pair: Vec<i32> = t.remove("chance").and_then(|v| v.try_into().ok()).unwrap_or_default();
+        let &[a, b] = pair.as_slice() else { return Err("chance is not [1, 8]".to_string()) };
+        if a < 1 || a > b {
+            return Err(format!("chance: {a} in {b}"));
+        }
+        let places = lines(&mut t, "where")?;
+        if let Some(p) = places.iter().find(|p| !PLACES.contains(&p.as_str())) {
+            return Err(format!("where: {p:?} is none of {}", PLACES.join(", ")));
+        }
+        let when = text(&mut t, "when")?.map(|w| when_of(&w)).transpose()?;
+        nothing_left(&t)?;
+        Ok(Spawn { chance: (a, b), places, when })
+    });
+    let spawn = spawn.transpose().map_err(|e| format!("{name}: spawn: {e}"))?;
+    let boss = t.get("boss").is_some_and(|v| v.as_bool() == Some(true));
+    let changes: Values = t.into_iter().collect();
+    changes.iter().try_for_each(|(n, v)| npc_field(&npc::Object::default(), n, v).map_err(|e| format!("{name}: {n} {e}")))?;
+    let head = picture(folder, &format!("{name}_head"))?;
+    Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, changes })
 }
 
 fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {

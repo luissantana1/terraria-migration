@@ -267,6 +267,13 @@ pub fn town_npc_data(g: &Game, type_: i32, slot: i32) {
     if !npc::get_is_like_a_town_npc(g, &n) {
         return;
     }
+    if let Some(m) = g.mods.loaded.npc(type_) {
+        let name = if m.names.is_empty() { "" } else { &m.names[g.rand().next_i32(m.names.len() as i32) as usize] };
+        npc::set_given_name2(g, &n, Str::new(name));
+        n.town_npc_variation_index.set(0);
+        n.needs_unique_info_update.set(true);
+        return;
+    }
     npc::set_given_name2(g, &n, npc::get_new_npc_name(g, type_));
     let pet = match type_ {
         637 => Some(("Cat", ["Siamese", "Black", "OrangeTabby", "RussianBlue", "Silver", "White"])),
@@ -307,6 +314,9 @@ pub fn join(parts: &[&Str]) -> Str {
 
 /// `Lang.GetNPCName(id).Key`: the names of `NPCID` (`Lang.FillNameCacheArray`); some of the negative kinds have a name of their own.
 pub fn npc_name_key(g: &Game, id: i32, name: fn(i32) -> Str, from_net_id: impl Fn(&Game, i32) -> i32) -> Str {
+    if let Some(m) = g.mods.loaded.npc(id) {
+        return Str::new(&format!("NPCName.{}", m.key));
+    }
     let own = match id {
         -1 => "Slimeling",
         -2 => "Slimer2",

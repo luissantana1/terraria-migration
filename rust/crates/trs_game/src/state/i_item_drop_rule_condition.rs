@@ -141,6 +141,8 @@ pub const KIND_CONDITIONS_YOYOS_HEL_FIRE: u16 = 68;
 pub const KIND_CONDITIONS_YOYOS_KRAKEN: u16 = 69;
 /// `Terraria.GameContent.ItemDropRules.Conditions+YoyosYelets`.
 pub const KIND_CONDITIONS_YOYOS_YELETS: u16 = 70;
+/// `Terraria.Host.Mark`.
+pub const KIND_MARK: u16 = 71;
 /// `Terraria.GameContent.ItemDropRules.IItemDropRuleCondition` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
@@ -150,6 +152,7 @@ pub struct Object {
     pub conditions_is_using_specific_ai_values_ai_slot_to_check: Var<i32>,
     pub conditions_is_using_specific_ai_values_value_to_match: Var<f32>,
     pub conditions_named_npc_needed_name: Var<Str>,
+    pub mark_mark: Var<i32>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
@@ -164,6 +167,9 @@ impl trs_worldgen::check::Fields for Object {
         }
         if matches!(self.kind.get(), KIND_CONDITIONS_NAMED_NPC) {
             f("neededName", &self.conditions_named_npc_needed_name);
+        }
+        if matches!(self.kind.get(), KIND_MARK) {
+            f("mark", &self.mark_mark);
         }
     }
     fn set_class(&self, name: &str) {
@@ -240,6 +246,7 @@ impl trs_worldgen::check::Fields for Object {
             "Terraria.GameContent.ItemDropRules.Conditions+YoyosHelFire" => KIND_CONDITIONS_YOYOS_HEL_FIRE,
             "Terraria.GameContent.ItemDropRules.Conditions+YoyosKraken" => KIND_CONDITIONS_YOYOS_KRAKEN,
             "Terraria.GameContent.ItemDropRules.Conditions+YoyosYelets" => KIND_CONDITIONS_YOYOS_YELETS,
+            "Terraria.Host.Mark" => KIND_MARK,
             _ => 0,
         });
     }
@@ -326,6 +333,7 @@ pub fn v_can_drop<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule_condition::Object>
         i_item_drop_rule_condition::KIND_CONDITIONS_SKYBLOCK_IS_UP => conditions_skyblock_is_up::can_drop(g, this, info),
         i_item_drop_rule_condition::KIND_CONDITIONS_SKYBLOCK_IS_NOT_UP => conditions_skyblock_is_not_up::can_drop(g, this, info),
         i_item_drop_rule_condition::KIND_CONDITIONS_SKYBLOCK_IS_UP_NO_SICKLE => conditions_skyblock_is_up_no_sickle::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_MARK => mark::can_drop(g, this, info),
         _ => cut("IItemDropRuleCondition.CanDrop of a class the generator does not make"),
     }
 }

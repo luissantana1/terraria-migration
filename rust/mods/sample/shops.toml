@@ -7,3 +7,16 @@ price = 500
 [[remove]]
 npc = "Merchant"
 item = "Torch"
+
+[[sell]]
+npc = "sample:stoker"
+item = "sample:ration"
+
+[[sell]]
+npc = "sample:stoker"
+item = "sample:heart_bell"
+price = 20000
+
+[[sell]]
+npc = "sample:stoker"
+item = "Torch"

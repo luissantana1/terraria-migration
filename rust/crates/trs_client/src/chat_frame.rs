@@ -369,6 +369,11 @@ pub fn talk_npc_type(snap: &Snapshot, talk_npc: i32) -> i32 {
     snap.entities.iter().find(|e| e.kind == SNAP_NPC && e.index == talk_npc).map(|e| e.type_).unwrap_or(0)
 }
 
+/// Its own number, when it is a mod's.
+pub fn talk_npc_own(snap: &Snapshot, talk_npc: i32) -> i32 {
+    snap.entities.iter().find(|e| e.kind == SNAP_NPC && talk_npc >= 0 && e.index == talk_npc).map_or(0, terraria_rs::item::modded::npc_of)
+}
+
 /// The NPC chat text as UTF-16 (`Main.npcChatText`, the snapshot's UTF-8 bytes).
 pub fn npc_chat_u16(bytes: &[u8]) -> Vec<u16> {
     String::from_utf8_lossy(bytes).encode_utf16().collect()

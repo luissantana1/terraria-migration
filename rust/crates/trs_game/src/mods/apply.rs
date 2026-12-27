@@ -1,18 +1,10 @@
 //! Plan 82, 14b: the mods' changes put into the game's tables. Called from the translated code (ModSource.cs) where vanilla has just made each.
 
-use super::content::{group, npc_field, projectile_field, put_in_set, same_sets, Near, Titled};
+use super::content::{group, projectile_field, put_in_set, same_sets, Near, Titled, When};
 use crate::game::Game;
 use crate::state::*;
 use terraria_rs::item::{modded, recipe::RecipeEntry, recipe_table as flags};
 use trs_worldgen::rt::Ref;
-
-/// In `NPC.SetDefaults`, before the difficulty; `id` also below 0.
-pub fn npc_numbers(g: &Game, n: Ref<npc::Object>, id: i32) {
-    let all = &g.mods.loaded.content.npcs;
-    if !all.is_empty() {
-        all.get(&id).into_iter().flatten().for_each(|(name, v)| npc_field(&n, name, v).expect("checked when it was read"));
-    }
-}
 
 /// At the end of `Projectile.SetDefaults`; `kind` is what was asked for. A mod's was made as the one it is like and gets its own number and values here.
 pub fn projectile_numbers(g: &Game, p: Ref<projectile::Object>, kind: i32) {
@@ -92,6 +84,20 @@ fn condition(kind: u16) -> Ref<i_item_drop_rule_condition::Object> {
     c
 }
 
+fn rule(g: &Game, w: &When) -> Ref<i_item_drop_rule_condition::Object> {
+    match w {
+        When::Vanilla(k) => condition(*k),
+        When::Mark(name) => mod_hooks::when_marked(g, super::npcs::mark_number(g, name)),
+    }
+}
+/// Whether it is so now.
+pub fn holds(g: &Game, w: &When) -> bool {
+    match w {
+        When::Vanilla(k) => i_item_drop_rule_condition::v_can_drop(g, &condition(*k), Default::default()),
+        When::Mark(name) => super::mark(g, name) != 0,
+    }
+}
+
 /// At the end of `ItemDropDatabase.Populate`.
 pub fn drops(g: &Game, d: Ref<item_drop_database::Object>) {
     let c = &g.mods.loaded.content;
@@ -117,8 +123,8 @@ pub fn drops(g: &Game, d: Ref<item_drop_database::Object>) {
     }
     for r in &c.drops {
         let ((num, of), (least, most)) = (r.chance, r.stack);
-        let rule = match r.when {
-            Some(k) => item_drop_rule::by_condition(g, condition(k), r.item, of, least, most, num),
+        let rule = match &r.when {
+            Some(k) => item_drop_rule::by_condition(g, rule(g, k), r.item, of, least, most, num),
             None => common_drop::new(g, r.item, of, least, most, num),
         };
         match r.npc {
@@ -128,8 +134,13 @@ pub fn drops(g: &Game, d: Ref<item_drop_database::Object>) {
     }
 }
 
+/// The first number vanilla's shops leave free (`NPCInteractions`).
+pub const FIRST_SHOP: i32 = 26;
+
 /// In `Chest.SetupShop`: `num` places are filled. Says how many are now.
 pub fn shop(g: &Game, shop: Ref<chest::Object>, kind: i32, mut num: i32) -> i32 {
+    // Those of the mods' own townspeople are called by the NPC here.
+    let kind = usize::try_from(kind - FIRST_SHOP).ok().and_then(|n| super::shop_owners(g).get(n).copied()).unwrap_or(kind);
     let c = &g.mods.loaded.content;
     if c.sales.is_empty() && c.no_sales.is_empty() {
         return num;
@@ -148,7 +159,7 @@ pub fn shop(g: &Game, shop: Ref<chest::Object>, kind: i32, mut num: i32) -> i32 
         }
     }
     for s in c.sales.iter().filter(|s| s.shop == kind) {
-        if !s.when.is_none_or(|k| i_item_drop_rule_condition::v_can_drop(g, &condition(k), Default::default())) {
+        if !s.when.as_ref().is_none_or(|k| holds(g, k)) {
             continue;
         }
         // The last place stays free, as in vanilla: things sold are bought back from there.
@@ -166,6 +177,15 @@ pub fn sets(g: &Game) {
     let l = &g.mods.loaded;
     l.items().for_each(|(id, i)| same_sets(|f| g.item_id_sets.visit(f), id, i.like));
     l.projectiles().for_each(|(id, i)| same_sets(|f| g.projectile_id_sets.visit(f), id, i.like));
+    l.npcs().for_each(|(id, i)| same_sets(|f| g.npcid_sets.visit(f), id, i.like));
+    for (n, (id, _)) in l.npcs().enumerate().filter(|(_, (_, i))| i.boss && i.head.is_some()) {
+        g.npcid_sets.boss_head_textures.get().at(id as usize).set(modded::FIRST_HEAD + n as i32);
+    }
+    // `Main.Initialize` wants as many as there are kinds.
+    let frames = &g.main.npc_frame_count;
+    let mut all = frames.get().to_list().to_vec();
+    all.extend(l.npcs().map(|(_, i)| if i.frames > 0 { i.frames } else { all[i.like as usize] }).collect::<Vec<_>>());
+    frames.set(trs_worldgen::rt::Arr::from_vec(all));
     l.buffs().for_each(|(id, i)| same_sets(|f| g.buff_id_sets.visit(f), id, i.like));
     for (item, name, v) in &g.mods.loaded.content.sets {
         put_in_set(&g.item_id_sets, name, v, Some(*item)).expect("checked when it was read");
@@ -187,6 +207,10 @@ pub fn finish(g: &Game) {
         [&m.proj_hostile, &m.proj_hook, &m.proj_pet].iter().map(|a| a.get()).for_each(|a| a.at(id as usize).set(a.at(p.like as usize).get()));
         let frames = m.proj_frames.get();
         frames.at(id as usize).set(if p.image.is_some() { p.frames } else { frames.at(p.like as usize).get() });
+    }
+    for (id, n) in l.npcs() {
+        let caught = m.npc_catchable.get();
+        caught.at(id as usize).set(caught.at(n.like as usize).get());
     }
     for (id, b) in l.buffs() {
         let lists = [&m.pvp_buff, &m.persistent_buff, &m.vanity_pet, &m.light_pet, &m.melee_buff, &m.debuff, &m.buff_no_save, &m.buff_no_time_display, &m.buff_double_apply];
@@ -243,6 +267,60 @@ fn recipe_rows(g: &Game) -> Vec<RecipeEntry> {
     }).collect()
 }
 
+/// What the bestiary says of a drop of a mod. Of vanilla's the window has its own words.
+fn drop_note(g: &Game, c: &Ref<i_item_drop_rule_condition::Object>) -> Option<String> {
+    use i_item_drop_rule_condition as rule;
+    let key = match c.kind.get() {
+        rule::KIND_MARK => {
+            let name = super::npcs::mark_name(g, c.mark_mark.get());
+            let boss = g.mods.loaded.npcs().find(|n| n.1.key == name)?.1;
+            return Some(format!("After {}", boss.title));
+        }
+        rule::KIND_CONDITIONS_IS_EXPERT => "IsExpert",
+        rule::KIND_CONDITIONS_NOT_EXPERT => "NotExpert",
+        rule::KIND_CONDITIONS_IS_MASTER_MODE => "IsMasterMode",
+        _ => return None,
+    };
+    crate::given::text(g, &Str::new(&format!("Bestiary_ItemDropConditions.{key}")), &[]).0.as_deref().map(str::to_string)
+}
+
+/// The pages of the bestiary that are not as vanilla's are.
+fn pages(g: &Game) -> Vec<modded::Page> {
+    let (l, c) = (&g.mods.loaded, &g.mods.loaded.content);
+    let mut whom: Vec<i32> = l.npcs().map(|n| n.0).chain(c.npcs.keys().copied()).chain(c.drops.iter().map(|d| d.npc)).chain(c.no_drops.iter().map(|d| d.0)).filter(|n| *n != 0).collect();
+    whom.sort_unstable();
+    whom.dedup();
+    let db = g.main.bestiary_db.get();
+    if whom.is_empty() || db.is_null() {
+        return vec![];
+    }
+    use i_bestiary_info_element as element;
+    whom.into_iter().filter_map(|npc| {
+        let mut e = Ref::default();
+        db.by_npc_id.get().try_get_value(&npc, &mut e).then_some(())?;
+        let mut p = modded::Page { npc, ..Default::default() };
+        for i in e.info.get().to_vec() {
+            match i.kind.get() {
+                element::KIND_NPC_STATS_REPORT_INFO_ELEMENT => {
+                    p.life_max = i.npc_stats_report_info_element_life_max.get();
+                    p.defense = i.npc_stats_report_info_element_defense.get();
+                    p.damage = i.npc_stats_report_info_element_damage.get();
+                    p.knock_back = i.npc_stats_report_info_element_knockback_resist.get();
+                    p.value = i.npc_stats_report_info_element_monetary_value.get();
+                }
+                element::KIND_ITEM_DROP_BESTIARY_INFO_ELEMENT => {
+                    let d = i.item_drop_bestiary_info_element_droprate_info.get();
+                    let all = if d.conditions.is_null() { vec![] } else { d.conditions.to_vec() };
+                    let notes = all.iter().filter_map(|c| drop_note(g, c)).collect();
+                    p.drops.push(modded::PageDrop { item: d.item_id, stack: (d.stack_min, d.stack_max), rate: d.drop_rate, notes });
+                }
+                _ => {}
+            }
+        }
+        Some(p)
+    }).collect()
+}
+
 /// What the window must know of the mods (kind 0x9A); nothing without them.
 pub fn frame(g: &Game) -> Option<Vec<u8>> {
     let (l, c) = (&g.mods.loaded, &g.mods.loaded.content);
@@ -256,6 +334,8 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
     let mut all = modded::Mods { texts: plain_texts(g), ..Default::default() };
     all.projectiles = l.projectiles().map(|(_, p)| modded::ModProjectile { key: p.key.clone(), like: p.like, title: p.title.clone(), image: file(&p.image), frames: p.frames, glow: p.glow }).collect();
     all.buffs = l.buffs().map(|(_, b)| modded::ModBuff { key: b.key.clone(), like: b.like, title: b.title.clone(), tooltip: b.tooltip.clone(), image: file(&b.image) }).collect();
+    all.npcs = l.npcs().map(|(_, n)| modded::ModNpc { key: n.key.clone(), like: n.like, title: n.title.clone(), image: file(&n.image), head: file(&n.head), boss: n.boss, frames: n.frames, frame_time: n.frame_time, glow: n.glow }).collect();
+    all.pages = pages(g);
     all.sounds = l.sounds.iter().map(|s| s.to_string_lossy().into_owned()).collect();
     all.items = l.items().map(|(id, i)| {
         let (record, color) = look(id);

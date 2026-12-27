@@ -4,3 +4,51 @@ npc = "BlueSlime"
 title = "Sturdy Slime"
 life_max = 60
 damage = 12
+
+# Each new NPC starts as one of vanilla (`like`), moves and is drawn like it, and changes what is written here. What it drops is only what drops.toml
+# says. The picture is Images/NAME.png: with `frames` so many of its own, else laid out as that of `like`. What it does beyond this is in code/src/lib.rs.
+[[npc]]
+name = "cinder"
+like = "BlueSlime"
+title = "Cinder"
+frames = 2
+frame_time = 12
+glow = true
+width = 28
+height = 22
+life_max = 45
+damage = 14
+defense = 4
+knock_back_resist = 0.8
+value = 150
+# One in six of what would appear in a forest at night is one of these.
+spawn = { chance = [1, 6], where = ["forest", "night"] }
+
+# A boss: when it dies, the mark "sample:furnace_heart" is set in this world, which drops, shops, spawns and arrivals can ask for.
+[[npc]]
+name = "furnace_heart"
+like = "EyeofCthulhu"
+title = "Furnace Heart"
+boss = true
+frames = 2
+frame_time = 10
+glow = true
+width = 72
+height = 72
+life_max = 1600
+damage = 24
+defense = 8
+value = 30000
+
+# A townsperson moves in like vanilla's, when there is a free house and `arrives` is so ("always", or as `when`).
+[[npc]]
+name = "stoker"
+like = "Guide"
+title = "Stoker"
+arrives = "after:sample:furnace_heart"
+names = ["Brand", "Ashley", "Kohl", "Soot"]
+chat = [
+    "It is warmer here since the Heart is out. Odd, is it not?",
+    "Rations, blades, bells. All of it a little burnt.",
+    "Never pour water on a cinder. It only gets angry.",
+]

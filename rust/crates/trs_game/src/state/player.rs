@@ -49429,7 +49429,16 @@ pub fn start_channeling_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
 }
 
 /// `Player.StatusFromNPC` (Player.cs:22518).
+#[inline]
 pub fn status_from_npc<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc: Ref<npc::Object>) {
+    crate::mods::enter_npc(g, npc.clone(), true);
+    player::status_from_npc_of_vanilla(g, this, npc.clone());
+    crate::mods::leave_npc(g, npc.clone());
+    crate::mods::npc_hit_player(g, npc.clone(), this.clone());
+}
+
+/// `Player.StatusFromNPCOfVanilla` (Player.cs:22518).
+pub fn status_from_npc_of_vanilla<'a>(g: &'a Gen, this: &Ref<player::Object>, mut npc: Ref<npc::Object>) {
     if (main::get_expert_mode(g) && (((npc.type_.get() == 266i32) && (g.rand().next_i32(3i32) == 0i32)) || (npc.type_.get() == 267i32))) {
         let mut num: i32 = g.rand().next_i32(9i32);
         if ((num == 2i32) || (num == 4i32)) {

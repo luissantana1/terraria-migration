@@ -3,9 +3,10 @@
 
 use std::path::{Path, PathBuf};
 use trs_game::game::Game;
-use trs_game::state::{item, player, tile_entity, world_file};
-use trs_game::{files, given, mods::load};
+use trs_game::state::{item, npc, player, tile_entity, town_room_manager, world_file};
+use trs_game::{files, given, mods, mods::load, mods::load::What};
 use trs_worldgen::rt::{Rand, Ref, Str};
+use trs_worldgen::vals::Vector2;
 
 const FIRST: i32 = 6196;
 
@@ -200,7 +201,10 @@ fn a_world_with_the_mod_without_and_with_it_again() {
     [&with, &again].iter().for_each(|d| {
         put(d, "Mods/m/mod.toml", "name = \"test\"");
         put(d, "Mods/m/items.toml", BLADE);
+        put(d, "Mods/m/npcs.toml", "[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\n[[npc]]\nname = \"friend\"\nlike = \"Merchant\"");
     });
+    put(&again, "Mods/a/mod.toml", "name = \"aaa\"");
+    put(&again, "Mods/a/npcs.toml", "[[npc]]\nname = \"a\"\nlike = \"Zombie\"");
     const FILES: [&str; 2] = ["Worlds/w.wld", "Worlds/w.wld.mods"];
     std::fs::create_dir_all(with.join("Worlds")).unwrap();
     std::fs::copy(world, with.join(FILES[0])).unwrap();
@@ -223,7 +227,22 @@ fn a_world_with_the_mod_without_and_with_it_again() {
         make(&g, &frame.te_item_frame_item.get(), "test:blade", 1, 0);
         g.tile_entity.by_id.get().set(9000, frame.clone());
         g.tile_entity.by_position.get().set(frame.position.get(), frame);
+        // 14c-2: a townsperson with a room, one that is only an enemy, and a mark.
+        let (friend, slot) = (g.mods.loaded.number(What::Npc, "test:friend").unwrap(), 150);
+        for (i, kind) in [(slot, friend), (slot + 1, friend - 1)] {
+            let n = g.main.npc.get().at(i).get();
+            npc::set_defaults(&g, &n, kind, Default::default());
+            n.active.set(true);
+            n.position.set(Vector2::new_f32_f32(4000.0, 3200.0));
+            (n.home_tile_x.set(260), n.home_tile_y.set(200), n.homeless.set(false));
+            npc::set_given_name2(&g, &n, Str::new("Bo/2"));
+        }
+        let town = |g: &Game| g.world_gen.town_manager.get();
+        town_room_manager::set_room_i32_i32_i32(&g, &town(&g), friend, 260, 200);
+        g.npc.shimmered_town_np_cs.get().at(friend as usize).set(true);
+        mods::set_mark(&g, "test:beast", 4);
         files::save_world(&g, false, false).unwrap();
+        assert!(npc::any_np_cs(&g, friend) && npc::any_np_cs(&g, friend - 1) && town_room_manager::has_room_quick(&g, &town(&g), friend), "all is as before the save");
         let text = std::fs::read_to_string(with.join(FILES[1])).unwrap();
         assert!(text.contains("test:gem") && text.contains("entity/300,300/frame/0"), "{text}");
         is(&g, &chests.at(place).get().item.get().at(5).get(), "test:gem", 21, 0);
@@ -232,6 +251,8 @@ fn a_world_with_the_mod_without_and_with_it_again() {
         moved(&with, &without, &FILES);
         let g = open(&without);
         assert!(item::get_is_air(&g, &g.main.chest.get().at(place).get().item.get().at(5).get()));
+        assert_eq!(mods::mark(&g, "test:beast"), 4, "a mark needs no mod");
+        assert!(g.main.npc.get().to_list().to_vec().iter().all(|n| n.type_.get() < 697));
         files::save_world(&g, false, false).unwrap();
         files::save_world(&g, false, false).unwrap();
         drop(g);
@@ -239,6 +260,14 @@ fn a_world_with_the_mod_without_and_with_it_again() {
         moved(&without, &again, &FILES);
         let g = open(&again);
         is(&g, &g.main.chest.get().at(place).get().item.get().at(5).get(), "test:gem", 21, 0);
+        // Another mod came before it: his number is another one.
+        let new = g.mods.loaded.number(What::Npc, "test:friend").unwrap();
+        assert_ne!(new, friend);
+        let all = g.main.npc.get().to_list().to_vec();
+        let he = all.iter().filter(|n| n.active.get() && n.type_.get() >= 697).collect::<Vec<_>>();
+        assert_eq!((he.len(), he[0].type_.get(), npc::get_given_name2(&g, he[0]), he[0].home_tile_x.get(), he[0].homeless.get(), he[0].position.get().x), (1, new, Str::new("Bo/2"), 260, false, 4000.0));
+        assert!(town_room_manager::has_room_quick(&g, &town(&g), new) && g.npc.shimmered_town_np_cs.get().at(new as usize).get());
+        assert_eq!(mods::mark(&g, "test:beast"), 4);
         [with, without, again].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
     });
 }
@@ -246,7 +275,7 @@ fn a_world_with_the_mod_without_and_with_it_again() {
 /// 14b: the sample mod changes one of each.
 #[test]
 fn a_mod_changes_vanilla_without_code() {
-    use trs_game::state::{chest, npc};
+    use trs_game::state::chest;
     let d = fresh("changes");
     let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods/sample");
     for part in ["", "Images", "Sounds"] {
@@ -264,7 +293,7 @@ fn a_mod_changes_vanilla_without_code() {
         let (g, v) = (game(&d), game(&plain));
         let text = g.mods.loaded.report.join("\n");
         println!("{text}");
-        let (blade, ration, lamp) = (FIRST, FIRST + 1, FIRST + 3);
+        let (blade, ration, lamp) = (FIRST, FIRST + 1, FIRST + 4);
         assert_eq!(g.mods.loaded.id("two:lamp"), Some(lamp), "{text}");
         let item = |g: &Game, id: i32| g.content_samples.items_by_type.get().get(&id);
         let shortsword = trs_game::state::item_id::search_id("CopperShortsword").unwrap();
@@ -292,7 +321,7 @@ fn a_mod_changes_vanilla_without_code() {
         assert_eq!(recipes(&g, ration)[0].create_item.get().stack.get(), 3);
         assert!(recipes(&g, 40).is_empty() && !recipes(&v, 40).is_empty());
         let gone = recipes(&v, 40).len() as i32;
-        assert_eq!(g.recipe.num_recipes.get(), v.recipe.num_recipes.get() + 3 - gone);
+        assert_eq!(g.recipe.num_recipes.get(), v.recipe.num_recipes.get() + 4 - gone);
         assert!(sets.is_a_material.get().at(ration as usize).get(), "a fruit");
 
         // Drops.
@@ -325,7 +354,7 @@ fn a_mod_changes_vanilla_without_code() {
         // What the window is told; its recipes are the game's.
         assert!(trs_game::mods::apply::frame(&v).is_none());
         let all = terraria_rs::item::modded::decode(&trs_game::mods::apply::frame(&g).unwrap()).unwrap();
-        assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (4, 1, g.recipe.num_recipes.get()));
+        assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (5, 1, g.recipe.num_recipes.get()));
         assert_eq!(all.changed[0].title.as_deref(), Some("Sharpened Shortsword"));
         [d, plain].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
     });

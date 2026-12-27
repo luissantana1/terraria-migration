@@ -17,3 +17,8 @@ result = "WoodenArrow"
 result = "sample:ember_staff"
 ingredients = [["Wood", 12], ["Torch", 10], ["Gel", 5]]
 station = "WorkBench"
+
+[[recipe]]
+result = "sample:heart_bell"
+ingredients = [["Torch", 10], ["Gel", 10]]
+station = "WorkBench"

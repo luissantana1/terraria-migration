@@ -5,11 +5,13 @@ use std::path::{Path, PathBuf};
 use trs_game::game::Game;
 use trs_game::mods::{self, load};
 use trs_game::state::{item, npc, player, projectile};
-use trs_worldgen::rt::{Rand, Ref};
+use trs_worldgen::rt::{Rand, Ref, Str};
 use trs_worldgen::vals::Vector2;
 
 const BOLT: i32 = 1136;
 const GLOW: i32 = 401;
+const BEAST: i32 = 697;
+const FRIEND: i32 = 698;
 
 /// Builds the test's module when it is not there.
 fn module() -> Vec<u8> {
@@ -37,6 +39,9 @@ fn fresh(name: &str) -> PathBuf {
     put(&d, "Mods/t/items.toml", "[[item]]\nname = \"blade\"\nlike = \"CopperShortsword\"\nshoot = \"test:bolt\"\nbuff = \"test:glow\"\nbuff_time = 60\nuse_sound = \"test:zap\"\n[[item]]\nname = \"bow\"\nlike = \"WoodenBow\"\nuse_sound = \"Item12\"\nshoot = \"FireArrow\"");
     put(&d, "Mods/t/projectiles.toml", "[[projectile]]\nname = \"bolt\"\nlike = \"WoodenArrowFriendly\"\npenetrate = 5");
     put(&d, "Mods/t/buffs.toml", "[[buff]]\nname = \"glow\"\nlike = \"Regeneration\"\ndebuff = true");
+    put(&d, "Mods/t/npcs.toml", "[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\ntitle = \"The Beast\"\nboss = true\nlife_max = 300\ndamage = 9\n[[npc]]\nname = \"friend\"\nlike = \"Merchant\"\nnames = [\"Bo\"]\nchat = [\"Hello\"]\n[[change]]\nnpc = \"test:friend\"\ndefense = 44");
+    put(&d, "Mods/t/drops.toml", "[[drop]]\nnpc = \"test:beast\"\nitem = \"Ruby\"\n[[drop]]\nnpc = \"test:beast\"\nitem = \"Emerald\"\nwhen = \"after:test:beast\"\n[[drop]]\nnpc = \"BlueSlime\"\nitem = \"Topaz\"");
+    put(&d, "Mods/t/shops.toml", "[[sell]]\nnpc = \"test:friend\"\nitem = \"Ruby\"\n[[sell]]\nnpc = \"test:friend\"\nitem = \"Topaz\"\nwhen = \"after:test:beast\"");
     let wav = [b"RIFF\x2c\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x22\x56\0\0\x44\xac\0\0\x02\0\x10\0data\x04\0\0\0".as_slice(), &[1, 0, 2, 0]].concat();
     put(&d, "Mods/t/Sounds/zap.wav", &wav);
     put(&d, "Mods/t/Replace/Sounds/Item_1.wav", &wav);
@@ -145,6 +150,92 @@ fn code_of_items_projectiles_and_buffs_runs() {
 }
 
 #[test]
+fn a_new_npc_is_vanillas_for_vanilla_and_its_own_for_itself() {
+    game("npcs", |g| {
+        let n = beast(g, 0, BEAST);
+        assert_eq!((n.type_.get(), n.net_id.get(), n.ai_style.get(), n.life_max.get(), n.life.get(), n.boss.get()), (BEAST, BEAST, 1, 300, 300, true));
+        assert_eq!((g.npcid.count.get() as i32, g.main.npc_frame_count.get().len()), (FRIEND + 1, FRIEND + 1));
+        assert_eq!(beast(g, 1, FRIEND).defense.get(), 44, "a change of a mod's own");
+        // Worn as the slime, once more as itself inside.
+        mods::enter_npc(g, n.clone(), true);
+        assert_eq!((n.type_.get(), n.net_id.get(), mods::npc_kind(g, &n)), (1, 1, BEAST));
+        assert!(!mods::pre_ai(g, n.clone()), "its code is in the place of the slime's");
+        assert_eq!((n.type_.get(), n.local_ai.get().at(0).get()), (1, 1.0));
+        mods::enter_npc(g, n.clone(), false);
+        assert_eq!(n.type_.get(), BEAST);
+        mods::leave_npc(g, n.clone());
+        mods::leave_npc(g, n.clone());
+        assert_eq!((n.type_.get(), n.net_id.get()), (BEAST, BEAST));
+        // Made into another one meanwhile.
+        mods::enter_npc(g, n.clone(), true);
+        npc::set_defaults(g, &n, 3, Default::default());
+        mods::leave_npc(g, n.clone());
+        assert_eq!((n.type_.get(), mods::npc_kind(g, &n)), (3, 3));
+        // The real update.
+        let n = beast(g, 0, BEAST);
+        n.position.set(Vector2::new_f32_f32(3000.0, 3000.0));
+        npc::update_npc(g, &n, 0);
+        assert_eq!(n.type_.get(), BEAST);
+        mods::npc_hit_player(g, n, me(g));
+        assert_eq!(me(g).stat_mana.get(), 3);
+        let all = trs_game::mods::apply::frame(g).map(|b| terraria_rs::item::modded::decode(&b).unwrap()).unwrap();
+        println!("{:?}", all.pages);
+        assert_eq!(all.npcs.iter().map(|n| (n.like, n.boss)).collect::<Vec<_>>(), [(1, true), (17, false)]);
+        let page = all.pages.iter().find(|p| p.npc == BEAST).unwrap();
+        assert_eq!((page.life_max, page.damage, page.drops.len(), page.drops[1].notes.join("")), (300, 9, 2, "After The Beast".to_string()));
+        assert!(all.pages.iter().any(|p| p.npc == 1 && p.drops.len() > 1), "the slime's page has the topaz");
+    });
+}
+
+#[test]
+fn hits_death_drops_marks_and_shops() {
+    game("death", |g| {
+        let dropped = |g: &Game| {
+            let all = g.main.item.get().to_list().to_vec();
+            all.iter().filter(|i| trs_game::state::world_item::get_active(g, i)).map(|i| i.inner.get().type_.get()).collect::<Vec<_>>()
+        };
+        let sold = |g: &Game| {
+            let shop = trs_game::state::chest::create_shop(g);
+            trs_game::state::chest::setup_shop(g, &shop, 26);
+            shop.item.get().to_list().to_vec().iter().map(|i| i.type_.get()).filter(|t| *t > 0).collect::<Vec<_>>()
+        };
+        assert_eq!((sold(g), mods::shops(g), mods::shop_owner(g, 0)), (vec![178], 1, FRIEND));
+        for (round, gems) in [(0, vec![178]), (1, vec![178, 179])] {
+            g.main.item.get().to_list().to_vec().iter().for_each(|i| trs_game::state::world_item::turn_to_air(g, i));
+            g.main.npc.get().to_list().to_vec().iter().for_each(|n| n.active.set(false));
+            let n = beast(g, 0, BEAST);
+            n.position.set(Vector2::new_f32_f32(3000.0, 3000.0));
+            npc::strike_npc(g, &n, 20, 0.0, 1, false, false, 0);
+            assert!(n.local_ai.get().at(1).get() > 5.0 && n.life.get() < 300 && n.type_.get() == BEAST);
+            npc::strike_npc(g, &n, 5000, 0.0, 1, false, false, 0);
+            let mut all = dropped(g);
+            all.retain(|i| [178, 179, 180, 23].contains(i));
+            all.sort();
+            assert_eq!((n.active.get(), all), (false, gems), "round {round}: its own drops, not the slime's; the emerald once it is beaten");
+            assert_eq!((mods::mark(g, "test:beast"), mods::mark(g, "test:left")), (1, 2), "the dying one still counts");
+        }
+        assert_eq!(sold(g), [178, 180]);
+        mods::set_mark(g, "test:quiet", 1);
+        g.main.item.get().to_list().to_vec().iter().for_each(|i| trs_game::state::world_item::turn_to_air(g, i));
+        npc::strike_npc(g, &beast(g, 5, BEAST), 5000, 0.0, 1, false, false, 0);
+        assert!(!dropped(g).contains(&178), "its code said no");
+        // Arrival, talk, the world's own code.
+        assert_eq!((mods::arrivals(g, 0), mods::arrivals(g, 22)), (FRIEND, 22));
+        assert!(g.main.town_npc_can_spawn.get().at(FRIEND as usize).get());
+        let f = beast(g, 6, FRIEND);
+        assert_eq!(npc::get_chat(g, &f), Str::new("Hello"));
+        g.main.hard_mode.set(true);
+        assert_eq!(npc::get_chat(g, &f), Str::new("It is hard now"));
+        assert_eq!(mods::arrivals(g, 0), 0, "he is here");
+        trs_game::given::town_npc_data(g, FRIEND, 6);
+        assert_eq!(npc::get_given_name2(g, &f), Str::new("Bo"));
+        mods::tick(g);
+        mods::tick(g);
+        assert_eq!(mods::mark(g, "test:ticks"), 2);
+    });
+}
+
+#[test]
 fn code_that_fails_or_hangs_is_switched_off() {
     // The blue slime's reaches for an NPC that cannot be, the zombie's does not come back.
     for kind in [1, 3] {
@@ -163,7 +254,10 @@ fn code_that_fails_or_hangs_is_switched_off() {
 
 #[test]
 fn a_mod_with_wrong_code_stays_out() {
-    let cases: [(&str, &str, &[u8], &str); 5] = [
+    let cases: [(&str, &str, &[u8], &str); 8] = [
+        ("nonpc", "npcs.toml", b"[[npc]]\nname = \"beast\"\nlike = \"BlueSlme\"", "beast: vanilla has no NPC \"BlueSlme\""),
+        ("place", "npcs.toml", b"[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\nspawn = { chance = [1, 2], where = [\"moon\"] }", "\"moon\" is none of"),
+        ("when", "npcs.toml", b"[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\narrives = \"soon\"", "beast: arrives: \"soon\" is not"),
         ("noitem", "items.toml", b"", "the function item_blade_can_use: nothing is called blade"),
         ("nocode", "mod.wasm", b"no module", "mod.wasm: "),
         ("nosound", "Sounds/zap.wav", b"RIFF", "zap.wav: "),

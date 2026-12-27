@@ -70,7 +70,7 @@ pub fn banners<'a>(g: &'a Gen, mut b: List<u8>) {
     }
 }
 
-/// `Host.HostWrite.Base` (HostWrite.cs:2706).
+/// `Host.HostWrite.Base` (HostWrite.cs:2709).
 pub fn base<'a>(g: &'a Gen, mut kind: u8, mut e: Entity, mut type_: i32) -> Ref<host_write_entity_snap::Object> {
     return {
         let mut o_ = {
@@ -127,10 +127,10 @@ pub fn bestiary<'a>(g: &'a Gen, mut b: List<u8>) {
     }
 }
 
-/// `Host.HostWrite.BossHeadCentre` (HostWrite.cs:2809).
+/// `Host.HostWrite.BossHeadCentre` (HostWrite.cs:2812).
 #[inline]
 pub fn boss_head_centre<'a>(g: &'a Gen, mut n: Ref<npc::Object>) -> Vector2 {
-    if (n.type_.get() != 134i32) {
+    if (crate::mods::npc_like_kind(g, n.type_.get()) != 134i32) {
         return Vector2::op_addition(Vector2::op_addition(npc::entity_get_center(g, &n), Vector2::new_f32_f32(0.0f32, n.gfx_off_y.get())), n.net_offset.get());
     }
     let mut center: Vector2 = npc::entity_get_center(g, &n);
@@ -372,7 +372,7 @@ pub fn coins<'a>(g: &'a Gen, mut c: Ref<chest::Object>) -> i64 {
     return utils::coins_count(g, &mut overflow, c.item.get(), Arr::<i32>::from_vec(vec![]));
 }
 
-/// `Host.HostWrite.ContainerScalarsOf` (HostWrite.cs:2788).
+/// `Host.HostWrite.ContainerScalarsOf` (HostWrite.cs:2791).
 pub fn container_scalars_of<'a>(g: &'a Gen, mut p: Ref<player::Object>, mut c: Ref<chest::Object>) -> Ref<host_write_container_scalars::Object> {
     let mut sc: Ref<host_write_container_scalars::Object> = {
         let o_ = Ref::new(host_write_container_scalars::Object::default());
@@ -638,7 +638,7 @@ pub fn dev_name<'a>(g: &'a Gen, mut name: Str) -> u8 {
     return 0u8;
 }
 
-/// `Host.HostWrite.DontTakeDamageFromHostilesOf` (HostWrite.cs:3128).
+/// `Host.HostWrite.DontTakeDamageFromHostilesOf` (HostWrite.cs:3131).
 #[inline]
 pub fn dont_take_damage_from_hostiles_of<'a>(g: &'a Gen, mut n: Ref<npc::Object>) -> u8 {
     return ((if n.dont_take_damage_from_hostiles.get() { 1i32 } else { 0i32 }) as u8);
@@ -964,7 +964,7 @@ pub fn forget_pointer<'a>(g: &'a Gen, mut p: Ref<player::Object>) {
     g.main.item_icon_cache_time.set(0i32);
 }
 
-/// `Host.HostWrite.GetHairColorUnlit` (HostWrite.cs:2825).
+/// `Host.HostWrite.GetHairColorUnlit` (HostWrite.cs:2828).
 pub fn get_hair_color_unlit<'a>(g: &'a Gen, mut p: Ref<player::Object>) -> Color {
     match (p.hair_dye.get() as i32) {
         1i32 => {
@@ -1028,7 +1028,7 @@ pub fn hair<'a>(g: &'a Gen, mut b: List<u8>) {
     }
 }
 
-/// `Host.HostWrite.HairDye1977` (HostWrite.cs:2844).
+/// `Host.HostWrite.HairDye1977` (HostWrite.cs:2847).
 #[inline]
 pub fn hair_dye1977<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     {
@@ -1049,7 +1049,7 @@ pub fn hair_dye1977<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_col
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye1978` (HostWrite.cs:2852).
+/// `Host.HostWrite.HairDye1978` (HostWrite.cs:2855).
 #[inline]
 pub fn hair_dye1978<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     {
@@ -1070,7 +1070,7 @@ pub fn hair_dye1978<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_col
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye1979` (HostWrite.cs:2860).
+/// `Host.HostWrite.HairDye1979` (HostWrite.cs:2863).
 pub fn hair_dye1979<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     let mut num: f32 = (((g.main.world_surface.get() * 0.45f64) as f32) * 16.0f32);
     let mut num2: f32 = (((g.main.world_surface.get() + g.main.rock_layer.get()) as f32) * 8.0f32);
@@ -1172,7 +1172,7 @@ pub fn hair_dye1979<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_col
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye1980` (HostWrite.cs:2911).
+/// `Host.HostWrite.HairDye1980` (HostWrite.cs:2914).
 pub fn hair_dye1980<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     let mut num: i64 = 0i64;
     {
@@ -1269,7 +1269,7 @@ pub fn hair_dye1980<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_col
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye1981` (HostWrite.cs:2982).
+/// `Host.HostWrite.HairDye1981` (HostWrite.cs:2985).
 pub fn hair_dye1981<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     let mut color: Color = Color::new_i32_i32_i32(1i32, 142i32, 255i32);
     let mut color2: Color = Color::new_i32_i32_i32(255i32, 255i32, 0i32);
@@ -1355,7 +1355,7 @@ pub fn hair_dye1981<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_col
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye1982` (HostWrite.cs:3028).
+/// `Host.HostWrite.HairDye1982` (HostWrite.cs:3031).
 #[inline]
 pub fn hair_dye1982<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     let mut num: i32 = (if (g.main.net_mode.get() != 0i32) { player.team.get() } else { 0i32 });
@@ -1365,7 +1365,7 @@ pub fn hair_dye1982<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_col
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye1983` (HostWrite.cs:3038).
+/// `Host.HostWrite.HairDye1983` (HostWrite.cs:3041).
 pub fn hair_dye1983<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     let mut color: Color = Default::default();
     if !player::get_zone_shimmer(g, &player) {
@@ -1447,21 +1447,21 @@ pub fn hair_dye1983<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_col
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye1984` (HostWrite.cs:3083).
+/// `Host.HostWrite.HairDye1984` (HostWrite.cs:3086).
 #[inline]
 pub fn hair_dye1984<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     new_color = Color::new_i32_i32_i32(244i32, 22i32, 175i32);
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye1985` (HostWrite.cs:3089).
+/// `Host.HostWrite.HairDye1985` (HostWrite.cs:3092).
 #[inline]
 pub fn hair_dye1985<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     new_color = Color::new_i32_i32_i32(g.main.disco_r.get(), g.main.disco_g.get(), g.main.disco_b.get());
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye1986` (HostWrite.cs:3095).
+/// `Host.HostWrite.HairDye1986` (HostWrite.cs:3098).
 #[inline]
 pub fn hair_dye1986<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     let mut num: f32 = (math::abs_f32(player.velocity.get().x) + math::abs_f32(player.velocity.get().y));
@@ -1489,7 +1489,7 @@ pub fn hair_dye1986<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_col
     return new_color;
 }
 
-/// `Host.HostWrite.HairDye2863` (HostWrite.cs:3111).
+/// `Host.HostWrite.HairDye2863` (HostWrite.cs:3114).
 #[inline]
 pub fn hair_dye2863<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_color: Color) -> Color {
     let mut x: i32 = (i32_f64(((player.position.get().x as f64) + ((player.width.get() as f64) * 0.5f64))) / 16i32);
@@ -1513,7 +1513,7 @@ pub fn hair_dye2863<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut new_col
     return new_color;
 }
 
-/// `Host.HostWrite.HotbarCountOf` (HostWrite.cs:2745).
+/// `Host.HostWrite.HotbarCountOf` (HostWrite.cs:2748).
 pub fn hotbar_count_of<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut inv: Arr<Ref<item::Object>>, mut slot: i32) -> i32 {
     let mut item: Ref<item::Object> = inv.at((slot) as usize).get();
     let mut num22: i32 = (-1i32);
@@ -1787,7 +1787,7 @@ pub fn item_owner_slot<'a>(g: &'a Gen) -> i32 {
     return (-1i32);
 }
 
-/// `Host.HostWrite.ItemRow` (HostWrite.cs:2696).
+/// `Host.HostWrite.ItemRow` (HostWrite.cs:2699).
 #[inline]
 pub fn item_row<'a>(g: &'a Gen, mut i: i32) -> Ref<host_write_entity_snap::Object> {
     let mut it: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((i) as usize).get();
@@ -2177,7 +2177,9 @@ pub fn nearby<'a>(g: &'a Gen, mut b: List<u8>) {
 /// `Host.HostWrite.NpcRow` (HostWrite.cs:2620).
 pub fn npc_row<'a>(g: &'a Gen, mut i: i32, mut before: bool, mut emote: Arr<f32>, mut frame: Arr<f32>) -> Ref<host_write_entity_snap::Object> {
     let mut n: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
-    let mut r: Ref<host_write_entity_snap::Object> = host_write::base(g, 1u8, Entity::from(n.clone()), n.net_id.get());
+    let mut like: i32 = crate::mods::npc_like_kind(g, n.net_id.get());
+    let mut r: Ref<host_write_entity_snap::Object> = host_write::base(g, 1u8, Entity::from(n.clone()), like);
+    r.visual_index.set(((if (like == n.net_id.get()) { 0i32 } else { n.net_id.get() }) as i16));
     r.sprite_direction.set((n.sprite_direction.get() as i8));
     r.rotation.set(n.rotation.get());
     r.frame.set(n.frame.get().y);
@@ -2250,7 +2252,7 @@ pub fn npc_row<'a>(g: &'a Gen, mut i: i32, mut before: bool, mut emote: Arr<f32>
     return r.clone();
 }
 
-/// `Host.HostWrite.NpcStatus` (HostWrite.cs:2733).
+/// `Host.HostWrite.NpcStatus` (HostWrite.cs:2736).
 #[inline]
 pub fn npc_status<'a>(g: &'a Gen, mut n: Ref<npc::Object>) -> u32 {
     let mut b: u32 = 0u32;
@@ -2373,7 +2375,7 @@ pub fn own<'a>(g: &'a Gen, mut b: List<u8>, mut p: Ref<i_creative_power::Object>
     );
 }
 
-/// `Host.HostWrite.Pack` (HostWrite.cs:3134).
+/// `Host.HostWrite.Pack` (HostWrite.cs:3137).
 pub fn pack<'a>(g: &'a Gen, mut item: Ref<item::Object>, mut r: Ref<host_write_item_record::Object>) {
     r.width.set(item.width.get());
     r.height.set(item.height.get());
@@ -3119,7 +3121,7 @@ pub fn player_snap_of<'a>(g: &'a Gen, mut i: i32) -> Ref<host_write_player_snap:
     return r.clone();
 }
 
-/// `Host.HostWrite.PlayerStatus` (HostWrite.cs:2717).
+/// `Host.HostWrite.PlayerStatus` (HostWrite.cs:2720).
 pub fn player_status<'a>(g: &'a Gen, mut p: Ref<player::Object>) -> u32 {
     let mut b: u32 = 0u32;
     if player::get_zone_snow(g, &p) {
@@ -3241,7 +3243,7 @@ pub fn progress<'a>(g: &'a Gen, mut b: List<u8>, mut names: bool, mut bestiary: 
     }
 }
 
-/// `Host.HostWrite.ProjectileRow` (HostWrite.cs:2664).
+/// `Host.HostWrite.ProjectileRow` (HostWrite.cs:2667).
 pub fn projectile_row<'a>(g: &'a Gen, mut i: i32) -> Ref<host_write_entity_snap::Object> {
     let mut j: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((i) as usize).get();
     let mut r: Ref<host_write_entity_snap::Object> = host_write::base(g, 2u8, Entity::from(j.clone()), j.type_.get());
@@ -3812,13 +3814,13 @@ pub fn trails<'a>(g: &'a Gen, mut b: List<u8>) {
         while (i < g.main.max_np_cs.get()) {
             'c1: {
                 let mut n: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
-                if (!n.active.get() || !host_write::npc_trail(g, n.type_.get())) {
+                if (!n.active.get() || !host_write::npc_trail(g, crate::mods::npc_like_kind(g, n.type_.get()))) {
                     break 'c1;
                 }
                 let mut len: i32 = unsafe { g.npcid_sets.trail_cache_length.r() }.at((n.type_.get()) as usize).get();
                 host_write::u8(g, b.clone(), 1u8);
                 host_write::i32(g, b.clone(), i);
-                host_write::i32(g, b.clone(), n.type_.get());
+                host_write::i32(g, b.clone(), crate::mods::npc_like_kind(g, n.type_.get()));
                 host_write::i32(g, b.clone(), len);
                 rows += 1;
                 {
