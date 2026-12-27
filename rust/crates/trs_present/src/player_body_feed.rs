@@ -22,6 +22,19 @@ fn rgba(c: [u8; 4]) -> Rgba {
 /// those paths are missing, so a non-empty list means the draw is partial). `Err` when the front section or the colours
 /// are unported: the player gets no body draw.
 pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(Vec<DrawData>, i32, Vec<&'static str>), &'static str> {
+    let mut beard = env.extra.beard;
+    if let Some((q, instead)) = crate::mod_worn::like(p, &mut beard) {
+        let of_vanilla = |env: &mut BodyEnv| {
+            env.extra.beard = beard;
+            vanilla_body_quads(e, &q, env)
+        };
+        let mut done = instead.sized(env, of_vanilla)?;
+        done.0.iter_mut().for_each(|d| instead.put(d));
+        return Ok(done);
+    }
+    vanilla_body_quads(e, p, env)
+}
+fn vanilla_body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(Vec<DrawData>, i32, Vec<&'static str>), &'static str> {
     let mut b = body_set(e, p, env)?;
     run_body_layers(&mut b, env);
     let unported = b.unported.clone();
@@ -34,6 +47,19 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
 /// `GetHairColor(false)` (`GameShaders.Hair.GetColor(hairDye, player, Color.White)`): the caller's colour for a wired legacy hair dye,
 /// else the raw `Player.hairColor` of the snapshot (`hair_color_raw`, v35), which is what the base shader returns with no dye.
 pub fn head_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv, x: f32, y: f32, hair_unlit: Option<Rgba>) -> Result<crate::player_head_only::HeadOnlyOut, &'static str> {
+    let mut beard = env.extra.beard;
+    if let Some((q, instead)) = crate::mod_worn::like(p, &mut beard) {
+        let of_vanilla = |env: &mut BodyEnv| {
+            env.extra.beard = beard;
+            vanilla_head_quads(e, &q, env, x, y, hair_unlit)
+        };
+        let mut done = instead.sized(env, of_vanilla)?;
+        done.quads.iter_mut().for_each(|d| instead.put(&mut d.draw));
+        return Ok(done);
+    }
+    vanilla_head_quads(e, p, env, x, y, hair_unlit)
+}
+fn vanilla_head_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv, x: f32, y: f32, hair_unlit: Option<Rgba>) -> Result<crate::player_head_only::HeadOnlyOut, &'static str> {
     use crate::player_colour::Rgba;
     let b = body_set(e, p, env)?;
     let c = |v: [u8; 4]| Rgba { r: v[0], g: v[1], b: v[2], a: v[3] };

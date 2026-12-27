@@ -9,6 +9,7 @@ use crate::game::Game;
 pub mod apply;
 pub mod baked;
 pub mod content;
+pub mod gear;
 pub mod hooks;
 pub mod load;
 pub mod npcs;
@@ -31,6 +32,7 @@ pub struct Mods {
     wearing: hooks::Wearing,
     npcs: npcs::Npcs,
     pub tiles: tiles::Tiles,
+    pub gear: gear::State,
     /// What has happened in this world, by `mod:name`: bosses that are beaten and what code sets. Kept with the world (`saves`).
     pub marks: std::cell::RefCell<std::collections::BTreeMap<String, i32>>,
     /// Texts for the chat, said with the next tick.
@@ -65,6 +67,7 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
 }
 
 pub use apply::{drops, projectile_numbers, recipes, shop};
+pub use gear::{class_crit, class_damage, equip, equip_prefix, mount_like, mount_number, player_dies, player_hurt, player_tick, prefix_count, prefix_part, projectile_crit, reset_player};
 pub use hooks::*;
 pub use npcs::*;
 pub use tiles::{

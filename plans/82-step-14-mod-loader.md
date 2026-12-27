@@ -72,7 +72,8 @@ Lines are rough. Each ends with a test mod that does what is written there, and 
 | **14c-1** | Items, projectiles, buffs with code; art and sounds by path, replacing vanilla's too | 1,000-1,400 (was about 1,800 with the writers' library and tests) | done: see "14c-1 result" |
 | **14c-2** | NPCs: AI, drawing, hits, death, drops, spawning, shops, bestiary; bosses and events with their "beaten" marks | 900-1,300 (was about 1,700) | done: see "14c-2 result" |
 | **14c-3a** | Blocks, ore, walls, furniture, places to make things at | (1,200-1,700 with 14c-3b) | done: see "14c-3a result" |
-| **14c-3b** | Equipment, set bonuses, damage classes, prefixes, mounts, player data; chests, signs, doors, block entities, banners, biomes | the rest of it | from the new ore to the armour set |
+| **14c-3b** | Equipment with its looks, set bonuses, damage classes, prefixes, mounts, player data | about 1,000 | done: see "14c-3b result" |
+| **14c-3c** | Chests, signs, doors, block entities, banners, biomes | 500-800 | a chest of a mod keeps its things without the mod |
 | **14d** | Whole systems replaced: spawning, music, an interface layer, a draw layer, a generator pass; the engine's own interface for baked mods | 600-900 | a mod replaces each of the five |
 | **14e** | Settings, keys, chat commands, own windows, skies and shaders; the mods page in the menu | 1,000-1,500 | a mod with a settings page, a key and a sky shader |
 | **14f** | Multiplayer: compare lists, agree on numbers by name, a mod's own messages and data | 500-800 | two games with the mods play together; a player with another list is told what is missing |
@@ -288,8 +289,40 @@ others by then); ore in a world made new, once and always the same, and none in 
 put by hand, the anvil's buff, a copper pickaxe that cannot and a gold one that can break the ore, its item, the Ember Blade offered at the new anvil, the light of ore and anvil in the dark. Not seen in the window: the veins
 in the ground, a new world from the menu. The Windows check is clean. Without mods nothing changed: `tools/play-ticks.sh` 12,786 ticks the same as vanilla's, `tools/pair-check.sh` all equal.
 
-**Left open:** the map shows the colour and name of `like`, and dust and sound are those of `like`. A mod's sand does not fall. Chests, signs, doors and what holds items are refused as `like` (14c-3b). A tile has no `sets` of its own.
+**Left open:** the map shows the colour and name of `like`, and dust and sound are those of `like`. A mod's sand does not fall. Chests, signs, doors and what holds items are refused as `like` (14c-3c). A tile has no `sets` of its own.
 Before furniture is put down there is no picture of where it will stand; the port does not have it for vanilla's either (a job of its own). Players without the mod online: 14f.
+
+## 14c-3b result (2026-12-27)
+
+**What is worn, by files** (all words: the head of `trs_game/src/mods/gear.rs`; example: `rust/mods/sample`)
+
+| File | Word | What |
+|---|---|---|
+| `items.toml` | `worn = "picture"` or `{ hand_on = "…", hand_off = "…" }` | its own look on the body, laid out as the picture `like` has there |
+| | `equip = { defense, life, mana, damage, crit, move_speed, minions, … }` | what it gives to who wears it; `works_like = ["HermesBoots"]` gives what an item of vanilla gives |
+| | `class`, `mount`, `wing_time` | its kind of damage, what it calls, how long its wings carry |
+| `equipment.toml` | `[[class]]` | a kind of damage; its weapons are also melee, ranged, magic or summon (`like`), whose bonuses count for them |
+| | `[[prefix]]` | a word for swords, magic, accessories, …, with its values; it comes by itself and at the smith |
+| | `[[set]]` | the parts (several items for a part are allowed), the bonus text, what it gives |
+| `mounts.toml` | `[[mount]]` | behaves as the mount `like` calls, with its own speeds, buff and pictures |
+
+**Code:** `item_NAME_equip`, `set_NAME_equip`, `player_tick`, `player_hurt` (the damage, or none), `player_die`; to reach: `Player::add_class`, `value` and `set_value` (kept with the character), ten more values of players.
+
+- **Numbers:** a piece with its own picture has its own number (heads from 293, bodies 262, legs 254, …), so what vanilla does for one piece by its number does not happen; its lists have the new number where they have `like`.
+  At the places with one-byte numbers there is room for 76 to 123 new pictures in all. Prefixes from 98: 158 in all (the byte stays). Mounts from 66: vanilla sees `like`, the own one is known by its buff.
+- **Hooks:** 17 rules more in `ModSource.cs`. Rolling a prefix is one piece of code for vanilla and mods (`terraria_rs::item::prefix`).
+- **Saves:** a prefix of a mod on an item of vanilla goes to `FILE.mods` (`word/PLACE`), by name; without its mod it waits, and finds its item again also in another place. Values of code are `value` rows.
+- **Link:** new down kind 0x9B: how much more of each kind of damage the local player has, for the tooltip, sent when it changes. 0x9A grew by looks, mounts, prefixes and kinds of damage. **Kept by the client:** both.
+
+**Checked.** All 3,977 tests. New tests: looks, what a piece, a set, a kind of damage, a prefix and `works_like` give, the mount by its buff, being hurt and dying by code; a character saved with the mod, and read without
+what is kept beside him; twelve mistakes in the files, each with its reason. In the window with the sample (`tools/capture/mods-armour.script`, the pictures looked at): helmet, mail and greaves put on by clicks, standing, walking,
+jumping and casting; 27 ember damage where the staff has 22; the names and lines of both prefixes; the set in green as (3/3); the saddle, riding and jumping. Not seen in the window: rolling a mod's prefix at the
+smith, the fifth blow in smoke, wings and accessories with a picture of their own (only tested or built). The Windows check is clean. Without mods nothing changed: `tools/play-ticks.sh` 12,786 ticks the same as vanilla's, `tools/pair-check.sh` all equal.
+
+**Found on the way:** the window never marked an item as worn, so vanilla's sets stayed grey in their text too, and items in slots for looks did not say that they give nothing. Both are as in vanilla now (`ItemSlot.MouseHover`).
+
+**Left open:** what vanilla draws or does for one piece by its number (a robe's skirt, a glow, wings that move in their own way) comes from `like` in the window only. A mount has the size and the frames of `like`.
+Values of code are known only in the game of the one who plays; the others online see what comes of them. A mod's prefix has no list of its own at the smith. Hair, hair dyes and dyes of mods are not there.
 
 ## Heavy mods
 
@@ -302,13 +335,13 @@ AI stays on one thread: it is not the cost (plan 77).
 - **Loops over all kinds.** Vanilla picks at random among "all items" in places; with more kinds the same input gives other results. Without mods nothing changes;
   with mods it is expected. 14a lists those places.
 - **Tests on numbers.** About 8,000 comparisons with a kind's number stay as they are: new kinds pass them by. What vanilla gives by range (`type >= 0 && type < N`) is found by 14a.
-- **The one-byte numbers** (prefix, hair, hair dye, moon, invasion): state, message and file have to grow together, in 14c-3.
+- **The one-byte numbers** (prefix, hair, hair dye, moon, invasion): the prefix stays one byte (14c-3b: room for 158 of mods); the others would need state, message and file to grow together.
 - **The client's pictures by kind** (`trs_present`, 72,000 lines) know vanilla's cases only. A new kind gets vanilla's general way, or its own hook.
 - **New translator output** touches every rule. Hooks are added in groups, one build and one comparison for each group.
 
 ## Decided by the user (2026-12-27)
 
-1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b, 14c-1, 14c-2 and 14c-3a); the meaning of `visual_index` for NPC rows (14c-2); tile records carry numbers from 754 and 367 on, and the bits 35 to 63 of the nearby stations are those of mods (14c-3a).
+1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b, 14c-1, 14c-2, 14c-3a and 14c-3b); down kind 0x9B (14c-3b); the meaning of `visual_index` for NPC rows (14c-2); tile records carry numbers from 754 and 367 on, and the bits 35 to 63 of the nearby stations are those of mods (14c-3a).
 2. **Missing mod:** the character or world opens with a warning; the mod's items are kept in a file beside the save and come back with the mod.
 
 ## To decide by the user

@@ -160,6 +160,40 @@ impl Game {
         if name == "Terraria.ID.WallID.Count" {
             self.wall_id.count.set(self.wall_id.count.get() + self.mods.loaded.walls().count() as u16);
         }
+        let gear = &self.mods.loaded.content.gear;
+        macro_rules! worn {
+            ($($name:literal => ($at:literal, $class:ident, $t:ty);)*) => {
+                match name {
+                    $($name => self.$class.count.set(self.$class.count.get() + gear.worn_at($at) as $t),)*
+                    _ => {}
+                }
+            };
+        }
+        if name.starts_with("Terraria.ID.ArmorIDs+") {
+            worn! {
+                "Terraria.ID.ArmorIDs+Head.Count" => (0, armor_i_ds_head, i32);
+                "Terraria.ID.ArmorIDs+Body.Count" => (1, armor_i_ds_body, i32);
+                "Terraria.ID.ArmorIDs+Legs.Count" => (2, armor_i_ds_legs, i32);
+                "Terraria.ID.ArmorIDs+HandOn.Count" => (3, armor_i_ds_hand_on, i32);
+                "Terraria.ID.ArmorIDs+HandOff.Count" => (4, armor_i_ds_hand_off, i32);
+                "Terraria.ID.ArmorIDs+Back.Count" => (5, armor_i_ds_back, i32);
+                "Terraria.ID.ArmorIDs+Front.Count" => (6, armor_i_ds_front, i32);
+                "Terraria.ID.ArmorIDs+Shoe.Count" => (7, armor_i_ds_shoe, i32);
+                "Terraria.ID.ArmorIDs+Waist.Count" => (8, armor_i_ds_waist, i32);
+                "Terraria.ID.ArmorIDs+Wing.Count" => (9, armor_i_ds_wing, i32);
+                "Terraria.ID.ArmorIDs+Shield.Count" => (10, armor_i_ds_shield, i32);
+                "Terraria.ID.ArmorIDs+Neck.Count" => (11, armor_i_ds_neck, i32);
+                "Terraria.ID.ArmorIDs+Face.Count" => (12, armor_i_ds_face, i8);
+                "Terraria.ID.ArmorIDs+Balloon.Count" => (13, armor_i_ds_balloon, i32);
+                "Terraria.ID.ArmorIDs+Beard.Count" => (14, armor_i_ds_beard, i8);
+            }
+        }
+        if name == "Terraria.ID.MountID.Count" {
+            self.mount_id.count.set(self.mount_id.count.get() + gear.mounts.len() as i32);
+        }
+        if name == "Terraria.ID.PrefixID.Count" {
+            self.prefix_id.count.set(self.prefix_id.count.get() + gear.prefixes.len() as i32);
+        }
         if name == "Terraria.ID.BuffID.Count" {
             self.buff_id.count.set(self.buff_id.count.get() + self.mods.loaded.buffs().count() as i32);
         }

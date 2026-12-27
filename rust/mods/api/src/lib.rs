@@ -25,6 +25,11 @@
 //! tile_NAME_tick(x: i32, y: i32)                      its turn has come, as grass has it to grow (each tile about every few minutes)
 //! tile_NAME_use(player: i32, x: i32, y: i32) -> i32   the right button; 1: vanilla does nothing more
 //! tile_NAME_break(x: i32, y: i32)                     it is gone (of a larger object: once, with its upper left tile)
+//! item_NAME_equip(player: i32)                        each tick it is worn and works
+//! set_NAME_equip(player: i32)                         each tick all parts of the set are worn
+//! player_tick(player: i32)                            each tick, for each player, when what he wears has counted
+//! player_hurt(player: i32, damage: i32, direction: i32) -> i32       the one who plays here is about to be hurt (before defense): the damage; 0: none
+//! player_die(player: i32) -> i32                      the same one dies; 0: he does not, with at least 1 life
 //! world_tick()                                       before each tick of a world
 //! ```
 //!
@@ -58,6 +63,9 @@ extern "C" {
     fn target(npc: i32, turn: i32) -> i32;
     fn mark(name: *const u8, len: i32) -> i32;
     fn set_mark(name: *const u8, len: i32, v: i32);
+    fn add_class(player: i32, class: i32, damage: f32, crit: i32);
+    fn player_value(player: i32, name: *const u8, len: i32) -> i32;
+    fn set_player_value(player: i32, name: *const u8, len: i32, v: i32);
     fn message(text: *const u8, len: i32, red: i32, green: i32, blue: i32);
     fn tile(x: i32, y: i32) -> i32;
     fn wall(x: i32, y: i32) -> i32;
@@ -156,6 +164,17 @@ impl Player {
     }
     pub fn add_buff(self, buff: i32, ticks: i32) {
         unsafe { add_buff(what::PLAYER, self.0, buff, ticks) }
+    }
+    /// More of a kind of damage of a mod, until the next tick: `equip = { classes = … }` by code. 0.1 is a tenth.
+    pub fn add_class(self, class: i32, damage: f32, crit: i32) {
+        unsafe { add_class(self.0, class, damage, crit) }
+    }
+    /// What the mod keeps with this character, by a name; 0 when there is nothing. It is saved with him, and only known where he plays.
+    pub fn value(self, name: &str) -> i32 {
+        unsafe { player_value(self.0, name.as_ptr(), name.len() as i32) }
+    }
+    pub fn set_value(self, name: &str, v: i32) {
+        unsafe { set_player_value(self.0, name.as_ptr(), name.len() as i32, v) }
     }
     /// Where he points at in the world. Only known of the one who plays here.
     pub fn cursor(self) -> (f32, f32) {

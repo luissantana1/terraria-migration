@@ -269,7 +269,9 @@ pub(crate) fn part1(b: &mut Buf, it: &ItemRecord, env: &LineEnv, text: &dyn Line
             damage = apply_rapid_attack_bonus(damage, ty, p.rapid_attack_bonus);
         }
         let shown = (p.weapon_damage_multiplier * damage as f32 + 5e-6f32) as i32;
-        let suffix = if it.melee != 0 {
+        let suffix = if let Some(title) = terraria_rs::item::modded::class_title(ty) {
+            format!(" {title}")
+        } else if it.melee != 0 {
             text.tip(2)
         } else if it.ranged != 0 {
             text.tip(3)
@@ -282,7 +284,7 @@ pub(crate) fn part1(b: &mut Buf, it: &ItemRecord, env: &LineEnv, text: &dyn Line
         };
         b.add(format!("{shown}{suffix}"));
 
-        let visual = visual_crit(it, p);
+        let visual = visual_crit(it, p) + terraria_rs::item::modded::bonus(ty).1;
         if it.melee != 0 {
             let num2 = p.melee_crit - p.held_crit + visual;
             b.add(format!("{num2}{}", text.tip(5)));

@@ -1,0 +1,34 @@
+# Kinds of damage, prefixes and sets (14c-3b).
+# A weapon of a kind (items.toml: class) is also one of vanilla's kind `like`, whose bonuses count for it; what `classes` gives counts for its own only.
+[[class]]
+name = "ember"
+title = "ember damage"
+like = "magic"
+
+# A prefix. for: sword, spear, gun, magic, summon, boomerang, accessory. The numbers are times what the item has (1.1: a tenth more), but for
+# crit, tag_damage and armor_penetration, which are added. The game writes these into the tooltip by itself.
+[[prefix]]
+name = "smoldering"
+title = "Smoldering"
+for = ["sword", "magic"]
+damage = 1.12
+use_time = 0.92
+crit = 3
+
+# On accessories it gives something to the one who wears them.
+[[prefix]]
+name = "warm"
+title = "Warm"
+tooltip = "+1 life regeneration"
+for = ["accessory"]
+value = 1.15
+equip = { life_regen = 1 }
+
+# A set: its parts (more than one item for a part: any of them), what is said of it, and what it gives. More is in code/src/lib.rs.
+[[set]]
+name = "ember"
+head = ["sample:ember_helmet"]
+body = ["sample:ember_mail"]
+legs = ["sample:ember_greaves"]
+bonus = "15% increased ember damage\nEmbers follow you, and every fifth blow goes up in smoke"
+equip = { classes = { "sample:ember" = { damage = 0.15 } } }

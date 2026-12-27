@@ -1991,15 +1991,15 @@ pub fn try_get_prefix_stat_multipliers_for_item<'a>(
     arpen: &mut i32,
     value: &mut f32,
 ) -> bool {
-    (*dmg) = 1.0f32;
-    (*kb) = 1.0f32;
-    (*spd) = 1.0f32;
-    (*size) = 1.0f32;
-    (*shtspd) = 1.0f32;
-    (*mcst) = 1.0f32;
-    (*crt) = 0i32;
-    (*tagdmg) = 0i32;
-    (*arpen) = 0i32;
+    (*dmg) = crate::mods::prefix_part(g, rolled_prefix, 0i32);
+    (*kb) = crate::mods::prefix_part(g, rolled_prefix, 1i32);
+    (*spd) = crate::mods::prefix_part(g, rolled_prefix, 2i32);
+    (*size) = crate::mods::prefix_part(g, rolled_prefix, 3i32);
+    (*shtspd) = crate::mods::prefix_part(g, rolled_prefix, 4i32);
+    (*mcst) = crate::mods::prefix_part(g, rolled_prefix, 5i32);
+    (*crt) = crate::mods::prefix_count(g, rolled_prefix, 0i32);
+    (*tagdmg) = crate::mods::prefix_count(g, rolled_prefix, 1i32);
+    (*arpen) = crate::mods::prefix_count(g, rolled_prefix, 2i32);
     match rolled_prefix {
         1i32 => {
             (*size) = 1.12f32;
@@ -2326,10 +2326,11 @@ pub fn try_get_prefix_stat_multipliers_for_item<'a>(
         }
         _ => {}
     }
-    (*value) = (((((((((1.0f32 * (*dmg)) * (2.0f32 - (*spd))) * (2.0f32 - (*mcst))) * (*size)) * (*kb)) * (*shtspd))
+    (*value) = ((((((((((1.0f32 * (*dmg)) * (2.0f32 - (*spd))) * (2.0f32 - (*mcst))) * (*size)) * (*kb)) * (*shtspd))
         * (1.0f32 + (((*crt) as f32) * 0.02f32)))
         * (1.0f32 + (((*arpen) as f32) * 0.015f32)))
-        * (1.0f32 + (((*tagdmg) as f32) * 0.03f32)));
+        * (1.0f32 + (((*tagdmg) as f32) * 0.03f32)))
+        * crate::mods::prefix_part(g, rolled_prefix, 6i32));
     if ((((rolled_prefix == 62i32) || (rolled_prefix == 69i32)) || (rolled_prefix == 73i32)) || (rolled_prefix == 77i32)) {
         (*value) = ((*value) * 1.05f32);
     }

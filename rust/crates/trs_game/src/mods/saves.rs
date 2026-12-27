@@ -19,12 +19,16 @@ pub struct Kept {
     /// (`npc/X,Y/HOME X,HOME Y/homeless,leaves,look/name`), their rooms (`room/X,Y`), `shimmered`, and marks (`mark`, with its value as the stack).
     /// 14c-3a: `tiles/X,Y,HEIGHT;…` and `walls/…` with the number of the one that stands there in the file as the stack, `ore`: its veins are in
     /// this world, `new`: the world was never played.
+    /// 14c-3b: `word/PLACE`: the item there has the prefix `item` of a mod (in the file it has none); `word` says which item. Of a character `value`: what
+    /// code keeps with him, with the value as the stack.
     at: String,
     /// `mod:item`, or `mod:buff`.
     item: String,
     stack: i32,
     prefix: u8,
     favorite: bool,
+    /// Of an item its prefix, if that is a mod's: `mod:name`.
+    word: String,
 }
 
 /// What found no place, by who holds it.
@@ -55,6 +59,7 @@ fn known(g: &Game, k: &Kept) -> Option<i32> {
         Some("npc" | "room" | "shimmered") => What::Npc,
         Some("tiles") => What::Tile,
         Some("walls") => What::Wall,
+        Some("word") => What::Prefix,
         _ => What::Item,
     };
     g.mods.loaded.number(what, &k.item)
@@ -123,36 +128,46 @@ fn of_world(g: &Game, f: &mut dyn FnMut(String, Place)) {
 /// Runs `write` while no place holds an item of a mod, and says what lay there.
 fn without<R>(g: &Game, places: impl Fn(&mut dyn FnMut(String, Place)), write: impl FnOnce() -> R) -> (Vec<Kept>, R) {
     let mods = &g.mods.loaded;
-    if mods.items().next().is_none() && mods.buffs().next().is_none() {
+    if mods.items().next().is_none() && mods.buffs().next().is_none() && mods.content.gear.prefixes.is_empty() {
         return (vec![], write());
     }
-    let (mut kept, mut items, mut leashes, mut buffs) = (vec![], vec![], vec![], vec![]);
+    let (mut kept, mut items, mut leashes, mut buffs, mut words) = (vec![], vec![], vec![], vec![], vec![]);
+    let word_of = |n: u8| usize::try_from(n as i32 - super::gear::VANILLA_PREFIXES).ok().and_then(|n| mods.content.gear.prefixes.get(n)).map(|p| p.key.clone());
     places(&mut |at, place| match place {
         Place::Item(i) => {
-            let Some(m) = mods.item(i.type_.get()) else { return };
+            let word = word_of(i.prefix.get());
+            let Some(m) = mods.item(i.type_.get()) else {
+                if let Some(word) = word.filter(|_| i.stack.get() > 0) {
+                    let name = super::item_key(g, i.type_.get()).0.as_deref().unwrap_or("").to_string();
+                    kept.push(Kept { at: format!("word/{at}"), item: word, stack: 1, prefix: 0, favorite: false, word: name });
+                    words.push((i.clone(), i.prefix.get()));
+                }
+                return;
+            };
             let was = (i.type_.get(), i.stack.get(), i.prefix.get(), i.favorited.get());
             if was.1 > 0 {
-                kept.push(Kept { at, item: m.key.clone(), stack: was.1, prefix: was.2, favorite: was.3 });
+                kept.push(Kept { at, item: m.key.clone(), stack: was.1, prefix: if word.is_some() { 0 } else { was.2 }, favorite: was.3, word: word.unwrap_or_default() });
             }
             items.push((i, was));
         }
         Place::Leash(e) => {
             let kind = e.te_leashed_entity_anchor_with_item_item_type.get();
             let Some(m) = mods.item(kind) else { return };
-            kept.push(Kept { at, item: m.key.clone(), stack: 1, prefix: 0, favorite: false });
+            kept.push(Kept { at, item: m.key.clone(), stack: 1, prefix: 0, favorite: false, word: String::new() });
             leashes.push((e, kind, m.like));
         }
         Place::Buff(p, n) => {
             let was = (p.buff_type.get().at(n).get(), p.buff_time.get().at(n).get());
             let Some(b) = mods.buff(was.0) else { return };
             if was.1 > 0 && !g.main.buff_no_save.get().at(was.0 as usize).get() {
-                kept.push(Kept { at, item: b.key.clone(), stack: was.1, prefix: 0, favorite: false });
+                kept.push(Kept { at, item: b.key.clone(), stack: was.1, prefix: 0, favorite: false, word: String::new() });
             }
             buffs.push((p.clone(), n, was));
         }
     });
     let lay = |i: &Item, w: (i32, i32, u8, bool)| (i.type_.set(w.0), i.stack.set(w.1), i.prefix.set(w.2), i.favorited.set(w.3));
     items.iter().for_each(|(i, _)| drop(lay(i, (0, 0, 0, false))));
+    words.iter().for_each(|(i, _)| i.prefix.set(0));
     leashes.iter().for_each(|(e, _, like)| e.te_leashed_entity_anchor_with_item_item_type.set(*like));
     let wear = |(p, n, _): &(Ref<player::Object>, usize, (i32, i32)), w: (i32, i32)| {
         p.buff_type.get().at(*n).set(w.0);
@@ -161,6 +176,7 @@ fn without<R>(g: &Game, places: impl Fn(&mut dyn FnMut(String, Place)), write: i
     buffs.iter().for_each(|b| wear(b, (0, 0)));
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(write));
     items.iter().for_each(|(i, was)| drop(lay(i, *was)));
+    words.iter().for_each(|(i, was)| i.prefix.set(*was));
     leashes.iter().for_each(|(e, kind, _)| e.te_leashed_entity_anchor_with_item_item_type.set(*kind));
     buffs.iter().for_each(|b| wear(b, b.2));
     (kept, r.unwrap_or_else(|e| std::panic::resume_unwind(e)))
@@ -169,7 +185,7 @@ fn without<R>(g: &Game, places: impl Fn(&mut dyn FnMut(String, Place)), write: i
 /// Runs `write` while the mods' NPCs are not there, and says what there was of them.
 fn without_npcs<R>(g: &Game, write: impl FnOnce() -> R) -> (Vec<Kept>, R) {
     let l = &g.mods.loaded;
-    let keep = |at: String, item: &str, stack: i32| Kept { at, item: item.to_string(), stack, prefix: 0, favorite: false };
+    let keep = |at: String, item: &str, stack: i32| Kept { at, item: item.to_string(), stack, prefix: 0, favorite: false, word: String::new() };
     let mut kept: Vec<Kept> = g.mods.marks.borrow().iter().map(|(k, v)| keep("mark".into(), k, *v)).collect();
     if l.npcs().next().is_none() {
         return (kept, write());
@@ -276,6 +292,9 @@ pub fn player_without<R>(g: &Game, file: &Path, p: &Ref<player::Object>, write: 
     let (mut kept, r) = without(g, places, write);
     let waiting = g.mods.waiting.borrow();
     kept.extend(waiting.players.iter().filter(|w| w.0 == file && w.1.same(p)).flat_map(|w| w.2.clone()));
+    let values = g.mods.gear.values.borrow();
+    let values = values.iter().filter(|v| v.1.same(p)).flat_map(|v| &v.2);
+    kept.extend(values.map(|(k, v)| Kept { at: "value".into(), item: k.clone(), stack: *v, prefix: 0, favorite: false, word: String::new() }));
     (to_text(kept), r)
 }
 /// The same for the world.
@@ -283,7 +302,7 @@ pub fn world_without<R>(g: &Game, write: impl FnOnce() -> R) -> (Option<String>,
     let (mut kept, (npcs, (tiles, r))) = without(g, |f| of_world(g, f), || without_npcs(g, || super::tiles::without_tiles(g, write)));
     kept.extend(npcs);
     let ores = g.mods.tiles.ores.borrow().iter().map(|k| ("ore".to_string(), k.clone(), 1)).collect::<Vec<_>>();
-    kept.extend(tiles.into_iter().chain(ores).map(|(at, item, stack)| Kept { at, item, stack, prefix: 0, favorite: false }));
+    kept.extend(tiles.into_iter().chain(ores).map(|(at, item, stack)| Kept { at, item, stack, prefix: 0, favorite: false, word: String::new() }));
     kept.extend(g.mods.waiting.borrow().world.clone());
     (to_text(kept), r)
 }
@@ -299,6 +318,9 @@ fn to_text(kept: Vec<Kept>) -> Option<String> {
         o.set("stack", Value::Int(k.stack as i64));
         o.set("prefix", Value::Int(k.prefix as i64));
         o.set("favorite", Value::Bool(k.favorite));
+        if !k.word.is_empty() {
+            o.set("word", Value::Str(k.word));
+        }
         Value::Object(o)
     });
     let mut o = OrderedMap::new();
@@ -317,7 +339,7 @@ fn from_text(text: &str) -> Result<Vec<Kept>, String> {
         let Value::Object(o) = v else { return None };
         let text = |k: &str| if let Some(Value::Str(s)) = o.get(k) { Some(s.clone()) } else { None };
         let number = |k: &str| if let Some(Value::Int(n)) = o.get(k) { Some(*n) } else { None };
-        Some(Kept { at: text("at")?, item: text("item")?, stack: number("stack")?.try_into().ok()?, prefix: number("prefix")?.try_into().ok()?, favorite: matches!(o.get("favorite"), Some(Value::Bool(true))) })
+        Some(Kept { at: text("at")?, item: text("item")?, stack: number("stack")?.try_into().ok()?, prefix: number("prefix")?.try_into().ok()?, favorite: matches!(o.get("favorite"), Some(Value::Bool(true))), word: text("word").unwrap_or_default() })
     };
     rows.iter().map(row).collect::<Option<_>>().ok_or("an item that is not whole".into())
 }
@@ -343,8 +365,39 @@ fn read(save: &Path) -> Vec<Kept> {
 fn lay(g: &Game, i: &Item, id: i32, k: &Kept) {
     given::item_set_defaults(g, i, id, Default::default());
     i.stack.set(k.stack);
-    given::item_prefix_i32(g, i, k.prefix as i32);
+    given::item_prefix_i32(g, i, g.mods.loaded.number(What::Prefix, &k.word).unwrap_or(k.prefix as i32));
     i.favorited.set(k.favorite);
+}
+/// The prefix of a mod that is not there, while the item is: it waits by itself.
+fn left_word(g: &Game, k: &Kept) -> Option<Kept> {
+    let gone = !k.word.is_empty() && g.mods.loaded.number(What::Prefix, &k.word).is_none();
+    gone.then(|| Kept { at: format!("word/{}", k.at), item: k.word.clone(), stack: 1, prefix: 0, favorite: false, word: k.item.clone() })
+}
+/// Gives an item the prefix that was kept for it. False: it is another one, or has one by now.
+fn put_word(g: &Game, i: &Item, k: &Kept) -> bool {
+    let fits = i.stack.get() > 0 && i.prefix.get() == 0 && super::item_key(g, i.type_.get()).0.as_deref() == Some(&k.word);
+    let word = known(g, k).filter(|_| fits);
+    if let Some(word) = word {
+        given::item_prefix_i32(g, i, word);
+    }
+    word.is_some()
+}
+/// The prefixes in `kept` go to their items, wherever these are by now; those of mods that are not there are returned with the rest. Without its item a
+/// prefix is gone.
+fn put_words(g: &Game, kept: Vec<Kept>, places: impl Fn(&mut dyn FnMut(String, Place))) -> Vec<Kept> {
+    let (mut words, mut rest): (Vec<_>, Vec<_>) = kept.into_iter().partition(|k| k.at.starts_with("word/") && known(g, k).is_some());
+    for anywhere in [false, true] {
+        if !words.is_empty() {
+            places(&mut |at, place| {
+                if let Place::Item(i) = place {
+                    let n = words.iter().position(|k| (anywhere || k.at.strip_prefix("word/") == Some(&at)) && put_word(g, &i, k));
+                    n.into_iter().for_each(|n| drop(words.remove(n)));
+                }
+            });
+        }
+    }
+    rest.shrink_to_fit();
+    rest
 }
 
 /// Puts the items back; what remains is returned.
@@ -356,7 +409,11 @@ fn put(g: &Game, mut kept: Vec<Kept>, places: impl Fn(&mut dyn FnMut(String, Pla
         let Some(n) = kept.iter().position(|k| k.at == at) else { return };
         let Some(id) = known(g, &kept[n]) else { return };
         match place {
-            Place::Item(i) if i.type_.get() <= 0 || i.stack.get() <= 0 => lay(g, &i, id, &kept.remove(n)),
+            Place::Item(i) if i.type_.get() <= 0 || i.stack.get() <= 0 => {
+                let k = kept.remove(n);
+                lay(g, &i, id, &k);
+                kept.extend(left_word(g, &k));
+            }
             Place::Leash(e) if g.mods.loaded.item(id).is_some_and(|m| m.like == e.te_leashed_entity_anchor_with_item_item_type.get()) => {
                 kept.remove(n);
                 e.te_leashed_entity_anchor_with_item_item_type.set(id);
@@ -364,12 +421,17 @@ fn put(g: &Game, mut kept: Vec<Kept>, places: impl Fn(&mut dyn FnMut(String, Pla
             _ => {}
         }
     });
-    kept
+    put_words(g, kept, places)
 }
 
 /// A character was read from `file`.
 pub fn player_loaded(g: &Game, file: &Path, p: &Ref<player::Object>) {
-    let kept = put(g, read(file), |f| of_player(p, f));
+    let (values, kept): (Vec<_>, Vec<_>) = read(file).into_iter().partition(|k| k.at == "value");
+    // What he had in his hand is in slots of its own.
+    let kept = put(g, kept, |f| {
+        of_player(p, f);
+        all("hand", &p.temporary_item_slots.get(), f);
+    });
     let mut waiting = vec![];
     for k in kept {
         let Some(id) = known(g, &k) else {
@@ -391,17 +453,27 @@ pub fn player_loaded(g: &Game, file: &Path, p: &Ref<player::Object>) {
         if let Some((a, n)) = hand {
             a.at(n).set(item::new(g));
             lay(g, &a.at(n).get(), id, &k);
+            waiting.extend(left_word(g, &k));
             continue;
         }
         match (0..50).map(|n| p.inventory.get().at(n).get()).find(|i| item::get_is_air(g, i)) {
-            Some(i) => lay(g, &i, id, &k),
+            Some(i) => {
+                lay(g, &i, id, &k);
+                waiting.extend(left_word(g, &k));
+            }
             None => waiting.push(k),
         }
     }
     // The list of characters is read again during play: what the one who plays has waiting stays.
     let playing = g.main.active_player_file_data.get();
     let now = &mut g.mods.waiting.borrow_mut().players;
-    now.retain(|w| w.0 != file || (!playing.is_null() && playing.player_file_data_player.get().same(&w.1)));
+    let stays = |f: &Path, who: &Ref<player::Object>| f != file || (!playing.is_null() && playing.player_file_data_player.get().same(who));
+    now.retain(|w| stays(&w.0, &w.1));
+    let all = &mut g.mods.gear.values.borrow_mut();
+    all.retain(|v| stays(&v.0, &v.1));
+    if !values.is_empty() {
+        all.push((file.to_path_buf(), p.clone(), values.into_iter().map(|k| (k.item, k.stack)).collect()));
+    }
     if !waiting.is_empty() {
         now.push((file.to_path_buf(), p.clone(), waiting));
     }
@@ -417,7 +489,7 @@ pub fn world_loaded(g: &Game, file: &Path) {
 
 /// A world was made: written beside it, so that the mods' ores come into it when it is played.
 pub fn new_world(file: &Path) {
-    let now = Kept { at: "new".into(), item: String::new(), stack: 1, prefix: 0, favorite: false };
+    let now = Kept { at: "new".into(), item: String::new(), stack: 1, prefix: 0, favorite: false, word: String::new() };
     if let Err(e) = trs_saveguard::write(&beside_of(file), to_text(vec![now]).unwrap_or_default()) {
         println!("[MODS] {}: {e}", beside_of(file).display());
     }
@@ -452,7 +524,8 @@ mod tests {
 
     #[test]
     fn the_file_is_read_back() {
-        let k = Kept { at: "chest/10,20/3".into(), item: "test:blade".into(), stack: 7, prefix: 81, favorite: true };
+        let k = Kept { at: "chest/10,20/3".into(), item: "test:blade".into(), stack: 7, prefix: 81, favorite: true, word: String::new() };
+        let k = Kept { word: "test:hot".into(), ..k };
         assert_eq!(from_text(&to_text(vec![k.clone(), k.clone()]).unwrap()), Ok(vec![k.clone(), k]));
         assert_eq!(to_text(vec![]), None);
         assert!(from_text("{}").is_err() && from_text("x").is_err() && from_text(r#"{"version":1,"items":[{"at":"a"}]}"#).is_err());

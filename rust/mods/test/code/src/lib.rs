@@ -132,3 +132,32 @@ pub extern "C" fn tile_rock_tick(x: i32, y: i32) {
 pub extern "C" fn tile_Dirt_break(_: i32, _: i32) {
     set_marked("dirt", marked("dirt") + 1);
 }
+
+/// 14c-3b: what is worn, and the one who wears it.
+#[no_mangle]
+pub extern "C" fn item_hat_equip(p: i32) {
+    Player(p).add(player::MINIONS_MAX, 1.0);
+}
+#[no_mangle]
+pub extern "C" fn set_suit_equip(p: i32) {
+    Player(p).add_class(number_of(names::CLASS, "fire"), 0.5, 7);
+}
+#[no_mangle]
+pub extern "C" fn player_tick(p: i32) {
+    let p = Player(p);
+    p.set_value("ticks", p.value("ticks") + 1);
+}
+/// Half of it; nothing of 1.
+#[no_mangle]
+pub extern "C" fn player_hurt(p: i32, damage: i32, direction: i32) -> i32 {
+    Player(p).set_value("from", direction);
+    damage / 2
+}
+/// Once.
+#[no_mangle]
+pub extern "C" fn player_die(p: i32) -> i32 {
+    let p = Player(p);
+    let dies = p.value("saved");
+    p.set_value("saved", 1);
+    dies
+}

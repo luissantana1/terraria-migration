@@ -227,6 +227,12 @@ impl Lang {
         self.projectile.resize(self.projectile.len().max(id as usize + 1), String::new());
         self.projectile[id as usize] = name;
     }
+    pub fn add_prefix(&mut self, mgr: &mut LanguageManager, id: i32, key: &str, title: &str) {
+        let name = format!("Prefix.{key}");
+        mgr.set_text(&name, title);
+        self.prefix.resize(self.prefix.len().max(id as usize + 1), String::new());
+        self.prefix[id as usize] = name;
+    }
     pub fn add_npc(&mut self, mgr: &mut LanguageManager, id: i32, key: &str, title: &str) {
         let name = format!("NPCName.{key}");
         mgr.set_text(&name, title);

@@ -190,6 +190,7 @@ pub fn sets(g: &Game) {
     for (item, name, v) in &g.mods.loaded.content.sets {
         put_in_set(&g.item_id_sets, name, v, Some(*item)).expect("checked when it was read");
     }
+    super::gear::lists(g);
 }
 
 /// The game is ready: how many of each Journey wants, and what is to be told of the changes.
@@ -223,6 +224,7 @@ pub fn finish(g: &Game) {
         if n == 0 { drop(counts.remove(&id)) } else { counts.set(id, n) }
     }
     super::tiles::lists(g);
+    super::gear::mounts(g);
     let notes = g.mods.notes.borrow();
     if !notes.is_empty() {
         l.tell_with(&g.save_path().0.as_deref().unwrap_or_default(), &notes);
@@ -331,6 +333,7 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
         let (c, mut r) = (it.color.get(), it.record());
         // The window sorts and names things by the tiles it knows.
         r.create_tile = l.tile(r.create_tile).map_or(r.create_tile, |t| t.like);
+        r.mount_type = super::mount_like(g, r.mount_type);
         r.create_wall = l.wall(r.create_wall).map_or(r.create_wall, |w| w.like);
         (r, [c.r(), c.g(), c.b(), c.a()])
     };
@@ -342,6 +345,12 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
     all.pages = pages(g);
     all.tiles = l.tiles().map(|(_, t)| modded::ModTile { key: t.key.clone(), like: t.like, title: t.title.clone(), image: file(&t.image), light: t.light }).collect();
     all.walls = l.walls().map(|(_, w)| modded::ModWall { key: w.key.clone(), like: w.like, image: file(&w.image) }).collect();
+    let gear = &c.gear;
+    all.worn = gear.worn.clone();
+    all.mounts = gear.mounts.iter().map(|(m, buff)| modded::ModMount { buff: *buff, images: m.images.clone().map(|i| i.map_or(String::new(), |p| p.to_string_lossy().into_owned())) }).collect();
+    all.prefixes = gear.prefixes.iter().map(|p| modded::ModPrefix { key: p.key.clone(), title: p.title.clone(), tooltip: p.tooltip.clone() }).collect();
+    all.classes = gear.classes.iter().map(|c| c.title.clone()).collect();
+    all.classed = gear.classed.iter().map(|(i, c)| (*i, *c)).collect();
     all.stations = l.stations.clone();
     all.sounds = l.sounds.iter().map(|s| s.to_string_lossy().into_owned()).collect();
     all.items = l.items().map(|(id, i)| {

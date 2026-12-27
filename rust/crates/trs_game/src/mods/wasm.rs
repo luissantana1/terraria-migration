@@ -112,6 +112,10 @@ fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
         names::NPC => What::Npc,
         names::TILE => What::Tile,
         names::WALL => What::Wall,
+        names::CLASS => What::Class,
+        names::PREFIX => What::Prefix,
+        names::SET => What::Set,
+        names::MOUNT => What::Mount,
         _ => return Err(format!("no kind of names has the number {what}")),
     };
     let l = &g.mods.loaded;
@@ -124,6 +128,7 @@ fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
         What::Tile => tile_id::search_id(name),
         What::Wall => wall_id::search_id(name),
         What::Sound => crate::given::sound_number(g, name),
+        What::Class | What::Prefix | What::Set | What::Mount => None,
     };
     own.or_else(vanilla).ok_or(format!("nobody knows {name:?}"))
 }
@@ -176,6 +181,20 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         place_tile |c, x: i32, y: i32, kind: i32| waiting(c, |g| reach::place_tile(g, x, y, kind));
         place_wall |c, x: i32, y: i32, kind: i32| waiting(c, |g| reach::place_wall(g, x, y, kind));
         break_tile |c, x: i32, y: i32, leave: i32| waiting(c, |g| reach::break_tile(g, x, y, leave != 0));
+        add_class |c, player: i32, class: i32, damage: f32, crit: i32| {
+            let g = c.data().game()?;
+            reach::a_player(g, player).map(|p| super::gear::more_of_class(g, &p, class, damage, crit)).map_err(no)
+        };
+        player_value |c, player: i32, at: i32, len: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            let g = c.data().game()?;
+            reach::a_player(g, player).map(|p| super::gear::value(g, &p, &name)).map_err(no)
+        };
+        set_player_value |c, player: i32, at: i32, len: i32, v: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            let g = c.data().game()?;
+            reach::a_player(g, player).map(|p| super::gear::set_value(g, &p, &name, v)).map_err(no)
+        };
         message |c, at: i32, len: i32, red: i32, green: i32, blue: i32| {
             let t = text(&mut c, at, len)?;
             wasmtime::Result::Ok(reach::message(c.data().game()?, &t, red, green, blue))
@@ -243,6 +262,11 @@ functions! {
     tile_tick Tile "tick" "ii>" (i32, i32) ();
     tile_use Tile "use" "iii>i" (i32, i32, i32) i32;
     tile_break Tile "break" "ii>" (i32, i32) ();
+    item_equip Item "equip" "i>" (i32) ();
+    set_equip Set "equip" "i>" (i32) ();
+    player_tick Player "tick" "i>" (i32) ();
+    player_hurt Player "hurt" "iii>i" (i32, i32, i32) i32;
+    player_dies Player "die" "i>i" (i32) i32;
 }
 
 impl Code {
@@ -258,9 +282,9 @@ impl Code {
         let mut all = vec![];
         for e in self.0.exports() {
             let ExternType::Func(f) = e.ty() else { continue };
-            let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc), ("world_", Of::World), ("tile_", Of::Tile)];
+            let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc), ("world_", Of::World), ("tile_", Of::Tile), ("set_", Of::Set), ("player_", Of::Player)];
             let Some((rest, of)) = starts.iter().find_map(|(s, of)| Some((e.name().strip_prefix(s)?, *of))) else { continue };
-            let rest = if of == Of::World { format!("all_{rest}") } else { rest.to_string() };
+            let rest = if matches!(of, Of::World | Of::Player) { format!("all_{rest}") } else { rest.to_string() };
             // The longest end that fits: `x_post_ai` is no `ai` of `x_post`.
             let fits = FUNCTIONS.iter().filter(|f| f.0 == of).filter_map(|f| Some((rest.strip_suffix(f.1)?.strip_suffix('_')?, f)));
             let (thing, &(_, end, form)) = fits.max_by_key(|f| f.1 .1.len()).ok_or(format!("the function {}: nothing ends so (see rust/mods/api)", e.name()))?;
@@ -280,9 +304,10 @@ impl Code {
                 (n, Of::Buff) => own(What::Buff, n).or_else(|| buff_id::search_id(n)),
                 (n, Of::Npc) => own(What::Npc, n).or_else(|| npcid::search_id(n)),
                 (n, Of::Tile) => own(What::Tile, n).or_else(|| tile_id::search_id(n)),
-                (_, Of::World) => None,
+                (n, Of::Set) => own(What::Set, n),
+                (_, Of::World | Of::Player) => None,
             };
-            if thing != "all" && kind.is_none_or(|k| k < (of != Of::Tile) as i32) {
+            if thing != "all" && kind.is_none_or(|k| k < !matches!(of, Of::Tile | Of::Set) as i32) {
                 return Err(format!("the function {}: nothing is called {thing}", e.name()));
             }
             all.push(Export { name: e.name().to_string(), of, kind, end });
@@ -397,6 +422,21 @@ impl Hooks for Module {
     }
     fn tile_break(&self, g: &Game, x: i32, y: i32) {
         self.call(g, &self.calls.tile_break, (x, y));
+    }
+    fn item_equip(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.item_equip, (p.who_am_i.get(),));
+    }
+    fn set_equip(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.set_equip, (p.who_am_i.get(),));
+    }
+    fn player_tick(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.player_tick, (p.who_am_i.get(),));
+    }
+    fn player_hurt(&self, g: &Game, p: &Player, damage: i32, direction: i32) -> i32 {
+        self.call(g, &self.calls.player_hurt, (p.who_am_i.get(), damage, direction)).unwrap_or(damage)
+    }
+    fn player_dies(&self, g: &Game, p: &Player) -> bool {
+        self.asks(g, &self.calls.player_dies, (p.who_am_i.get(),))
     }
     fn can_use(&self, g: &Game, p: &Player, _: &Item) -> bool {
         self.asks(g, &self.calls.can_use, (p.who_am_i.get(),))

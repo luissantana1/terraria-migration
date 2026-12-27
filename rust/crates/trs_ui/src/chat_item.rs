@@ -55,8 +55,8 @@ pub fn prefix_step(item: &mut ItemRecord, want: i32, accessory: bool, vanity: bo
     if want == 0 || !can_have_prefixes(item.type_, accessory, vanity) {
         return PrefixStep::Unchanged;
     }
-    let fits = try_get_prefix_stat_multipliers(want, item.damage, item.use_animation, item.mana, item.knock_back).is_some();
-    match prefix_item(item, want, rng, accessory, vanity) {
+    let fits = try_get_prefix_stat_multipliers(want, item.damage, item.use_animation, item.mana, item.knock_back, &[]).is_some();
+    match prefix_item(item, want, rng, accessory, vanity, &[]) {
         Ok(Some(top_tier)) => PrefixStep::Applied { top_tier, rolled: !fits },
         _ => PrefixStep::Unchanged,
     }
@@ -222,7 +222,7 @@ mod tests {
         assert_ne!(rng, before, "the refused prefix consumed Main.rand (Next(4) at least)");
         let mut expect_rng = before.clone();
         let mut expect = sword(1);
-        let _ = prefix_item(&mut expect, 3, &mut expect_rng, false, false);
+        let _ = prefix_item(&mut expect, 3, &mut expect_rng, false, false, &[]);
         assert_eq!({ tag.item.prefix }, { expect.prefix }, "the rolled prefix is the one pristine's loop picks");
         assert_eq!({ tag.item.scale }, { expect.scale });
         assert_eq!(rng, expect_rng);

@@ -33,3 +33,23 @@ result = "sample:ember_wall"
 stack = 4
 ingredients = [["sample:ember_ore", 1]]
 station = "WorkBench"
+
+[[recipe]]
+result = "sample:ember_helmet"
+ingredients = [["sample:ember_ore", 30]]
+station = "sample:ember_anvil"
+
+[[recipe]]
+result = "sample:ember_mail"
+ingredients = [["sample:ember_ore", 45]]
+station = "sample:ember_anvil"
+
+[[recipe]]
+result = "sample:ember_greaves"
+ingredients = [["sample:ember_ore", 35]]
+station = "sample:ember_anvil"
+
+[[recipe]]
+result = "sample:ember_saddle"
+ingredients = [["Leather", 5], ["Gel", 50], ["sample:ember_ore", 20]]
+station = "sample:ember_anvil"

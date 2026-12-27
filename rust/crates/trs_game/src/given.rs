@@ -170,12 +170,16 @@ fn change_sound(g: &Game, item: &Ref<item::Object>, type_: i32) {
     }
 }
 
-/// The tile an item of vanilla puts up; there is no game yet.
-pub fn tile_of_item(type_: i32) -> Option<i32> {
+/// An item of vanilla as it always is; there is no game yet.
+pub fn plain_item(type_: i32) -> Option<terraria_rs::item_record::ItemRecord> {
     let mut r = terraria_rs::item_record::ItemRecord::new_item();
     let inputs = Inputs { item_count: VANILLA_ITEM_COUNT, proj_hook: &[0; 2048], is_a_material: &[0; VANILLA_ITEM_COUNT as usize], conditions: 0, infected_seed: false, dye_types: [type_; 2], dye: [(0, 0); 2] };
     run_defaults(&inputs, &mut r, type_, None).0.ok()?;
-    Some(r.create_tile).filter(|t| *t >= 0)
+    Some(r)
+}
+/// The tile it puts up.
+pub fn tile_of_item(type_: i32) -> Option<i32> {
+    Some(plain_item(type_)?.create_tile).filter(|t| *t >= 0)
 }
 
 /// The sound `SoundID.NAME`.
@@ -224,7 +228,7 @@ pub fn item_prefix_i32_ref_bool(g: &Game, item: &Ref<item::Object>, want: i32, t
     // Which words fit goes by lists of vanilla's kinds: a mod's item gets those of the one it is like.
     let kind = r.type_;
     r.type_ = g.mods.loaded.item(kind).map_or(kind, |m| m.like);
-    let done = g.rand().with(|s| prefix_item(&mut r, want, s, accessory, vanity)).unwrap_or_else(|_| throw("ArgumentOutOfRangeException: Next(max)"));
+    let done = g.rand().with(|s| prefix_item(&mut r, want, s, accessory, vanity, &g.mods.loaded.content.gear.rolls)).unwrap_or_else(|_| throw("ArgumentOutOfRangeException: Next(max)"));
     r.type_ = kind;
     item.set_record(&r);
     *top = done.unwrap_or(false);
@@ -487,6 +491,7 @@ pub fn research_counts(this: &Ref<crate::state::creative_item_sacrifices_catalog
 
 /// `ArmorSetBonuses.BuildLookup`: the sets each item belongs to. An item that is found as a head and as a body keeps the later list, as in vanilla.
 pub fn build_set_lookup(g: &Game) {
+    crate::mods::gear::sets(g);
     let (none, all) = (Arr::from_vec(Vec::new()), g.armor_set_bonuses.all.get().to_vec());
     let table = Arr::from_vec(vec![none.clone(); g.item_id.count.get() as usize]);
     for part in 0..3 {

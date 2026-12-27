@@ -102,6 +102,65 @@ pub struct ModWall {
     pub image: String,
 }
 
+/// 14c-3b: the places something worn is drawn at, and what vanilla calls the pictures there. A mod's piece with a picture of its own has a number of its own
+/// from `count` on; the window draws it as `like` with the other picture.
+pub struct WornAt {
+    pub name: &'static str,
+    /// `ArmorIDs.….Count`.
+    pub count: i32,
+    pub pictures: &'static [&'static str],
+}
+pub const WORN: [WornAt; 15] = [
+    WornAt { name: "head", count: 293, pictures: &["Armor_Head"] },
+    WornAt { name: "body", count: 262, pictures: &["Armor/Armor"] },
+    WornAt { name: "legs", count: 254, pictures: &["Armor_Legs"] },
+    WornAt { name: "hand_on", count: 33, pictures: &["Acc_HandsOn", "Accessories/Acc_HandsOn"] },
+    WornAt { name: "hand_off", count: 19, pictures: &["Acc_HandsOff", "Accessories/Acc_HandsOff"] },
+    WornAt { name: "back", count: 42, pictures: &["Acc_Back", "BackPack"] },
+    WornAt { name: "front", count: 18, pictures: &["Acc_Front"] },
+    WornAt { name: "shoes", count: 31, pictures: &["Acc_Shoes"] },
+    WornAt { name: "waist", count: 18, pictures: &["Acc_Waist"] },
+    WornAt { name: "wings", count: 52, pictures: &["Wings"] },
+    WornAt { name: "shield", count: 13, pictures: &["Acc_Shield"] },
+    WornAt { name: "neck", count: 15, pictures: &["Acc_Neck"] },
+    WornAt { name: "face", count: 24, pictures: &["Acc_Face"] },
+    WornAt { name: "balloon", count: 20, pictures: &["Acc_Balloon"] },
+    WornAt { name: "beard", count: 5, pictures: &["Acc_Beard"] },
+];
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModWorn {
+    /// Of `WORN`.
+    pub at: i32,
+    pub own: i32,
+    pub like: i32,
+    pub image: String,
+}
+/// What the own picture of a worn piece, or of a part of a mount, is called among the files.
+pub fn worn_key(at: i32, own: i32) -> String {
+    format!("Images/Mods/Worn_{at}_{own}")
+}
+pub fn mount_key(buff: i32, part: usize) -> String {
+    format!("Images/Mods/Mount_{buff}_{part}")
+}
+
+/// `MountID.Count`.
+pub const VANILLA_MOUNTS: i32 = 66;
+/// A mod's mount. The snapshot has the kind it is like and its own buff, which says whose it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModMount {
+    pub buff: i32,
+    /// Behind the rider, before him, and what vanilla has besides at both; all empty: as the one it is like.
+    pub images: [String; 4],
+}
+/// A mod's prefix, from `prefix::VANILLA_PREFIXES` on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModPrefix {
+    pub key: String,
+    pub title: String,
+    /// The lines it adds to an item's.
+    pub tooltip: String,
+}
+
 /// What the bestiary says of an NPC that is a mod's or changed by one.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Page {
@@ -137,6 +196,13 @@ pub struct Mods {
     /// From `VANILLA_TILES` and `VANILLA_WALLS` on.
     pub tiles: Vec<ModTile>,
     pub walls: Vec<ModWall>,
+    pub worn: Vec<ModWorn>,
+    pub mounts: Vec<ModMount>,
+    pub prefixes: Vec<ModPrefix>,
+    /// The kinds of damage: what stands behind the number ("ember damage").
+    pub classes: Vec<String>,
+    /// Which items (sorted) do which kind.
+    pub classed: Vec<(i32, i32)>,
     /// The mods' tiles something is made at; they follow `STATION_TILES` in the snapshot.
     pub stations: Vec<i32>,
     /// `Main.recipe` whole, and the items of each recipe group; empty when they are vanilla's.
@@ -207,6 +273,38 @@ pub fn boss_head(id: i32) -> Option<i32> {
 pub fn npc_look(e: &crate::sim::snapshot::EntitySnap) -> i32 {
     let own = npc_of(e);
     if npc(own).is_some_and(|n| !n.image.is_empty()) { own } else { e.type_ }
+}
+
+pub fn prefix(id: i32) -> Option<ModPrefix> {
+    let n = usize::try_from(id.checked_sub(super::prefix::VANILLA_PREFIXES)?).ok()?;
+    all().1.prefixes.get(n).cloned()
+}
+/// The kind of damage of an item, when it is a mod's.
+pub fn class(item: i32) -> Option<i32> {
+    let all = all().1;
+    all.classed.binary_search_by_key(&item, |c| c.0).ok().map(|n| all.classed[n].1)
+}
+pub fn class_title(item: i32) -> Option<String> {
+    let c = class(item)?;
+    all().1.classes.get(c as usize).cloned()
+}
+
+/// What the local player has of each kind of damage of the mods besides vanilla's (kind 0x9B): so much more damage and chance of a critical hit.
+pub const BONUS_KIND: u8 = 0x9B;
+static BONUS: RwLock<Vec<(f32, i32)>> = RwLock::new(Vec::new());
+pub fn bonus(item: i32) -> (f32, i32) {
+    let now = BONUS.read().unwrap_or_else(|e| e.into_inner());
+    class(item).and_then(|c| now.get(c as usize).copied()).unwrap_or_default()
+}
+pub fn bonus_frame(all: &[(f32, i32)]) -> Vec<u8> {
+    let rows = all.iter().flat_map(|(d, c)| [d.to_le_bytes(), c.to_le_bytes()]).flatten();
+    [BONUS_KIND].into_iter().chain(rows).collect()
+}
+pub fn take_bonus(b: &[u8]) -> Result<(), String> {
+    let rows = b.strip_prefix(&[BONUS_KIND]).filter(|r| r.len() % 8 == 0).ok_or("not a whole frame of kind 0x9B")?;
+    let all = rows.chunks_exact(8).map(|r| (f32::from_le_bytes(r[..4].try_into().unwrap()), i32::from_le_bytes(r[4..].try_into().unwrap()))).collect();
+    *BONUS.write().unwrap_or_else(|e| e.into_inner()) = all;
+    Ok(())
 }
 
 pub fn tile(id: i32) -> Option<ModTile> {
@@ -327,6 +425,21 @@ pub fn frame(all: &Mods) -> Vec<u8> {
         b.number(w.like);
         [&w.key, &w.image].into_iter().for_each(|s| b.text(s));
     }
+    b.number(all.worn.len() as i32);
+    for w in &all.worn {
+        [w.at, w.own, w.like].into_iter().for_each(|n| b.number(n));
+        b.text(&w.image);
+    }
+    b.number(all.mounts.len() as i32);
+    for m in &all.mounts {
+        b.number(m.buff);
+        m.images.iter().for_each(|s| b.text(s));
+    }
+    b.number(all.prefixes.len() as i32);
+    all.prefixes.iter().flat_map(|p| [&p.key, &p.title, &p.tooltip]).for_each(|s| b.text(s));
+    b.number(all.classes.len() as i32);
+    all.classes.iter().for_each(|s| b.text(s));
+    b.pairs(&all.classed);
     b.numbers(&all.stations);
     b.number(all.recipes.len() as i32);
     for r in &all.recipes {
@@ -414,6 +527,11 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
             Ok(ModTile { like, light: Some(light).filter(|_| lit), key: r.text()?, title: r.text()?, image: r.text()? })
         })?,
         walls: r.list(|r| Ok(ModWall { like: r.number()?, key: r.text()?, image: r.text()? }))?,
+        worn: r.list(|r| Ok(ModWorn { at: r.number()?, own: r.number()?, like: r.number()?, image: r.text()? }))?,
+        mounts: r.list(|r| Ok(ModMount { buff: r.number()?, images: [r.text()?, r.text()?, r.text()?, r.text()?] }))?,
+        prefixes: r.list(|r| Ok(ModPrefix { key: r.text()?, title: r.text()?, tooltip: r.text()? }))?,
+        classes: r.list(Rest::text)?,
+        classed: r.pairs()?,
         stations: r.list(Rest::number)?,
         recipes: r.list(|r| {
             let (result, station, flags) = ((r.number()?, r.number()?), r.number()?, r.number()? as u16);
@@ -424,6 +542,9 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
     };
     if all.recipes.iter().flat_map(|r| &r.groups).any(|g| *g < 0 || *g as usize >= all.groups.len()) {
         return Err("a recipe with a group nobody knows".into());
+    }
+    if all.worn.iter().any(|w| WORN.get(w.at as usize).is_none()) {
+        return Err("something worn at a place nobody knows".into());
     }
     if r.0.is_empty() { Ok(all) } else { Err("a frame of kind 0x9A with more than it says".into()) }
 }
@@ -445,7 +566,10 @@ mod tests {
         let page = Page { npc: 697, life_max: 5, defense: 1, damage: 2, knock_back: 0.5, value: 60.0, drops: vec![PageDrop { item: 9, stack: (1, 3), rate: 0.25, notes: vec!["n".into()] }] };
         let tile = ModTile { key: "test:ore".into(), like: 107, title: "O".into(), image: String::new(), light: Some([0.5, 0.0, 1.0]) };
         let wall = ModWall { key: "test:wall".into(), like: 4, image: "/w.png".into() };
-        let all = Mods { tiles: vec![tile.clone(), ModTile { light: None, ..tile }], walls: vec![wall], stations: vec![755], npcs: vec![npc], pages: vec![page], items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())] };
+        let worn = ModWorn { at: 9, own: 52, like: 3, image: "/wings.png".into() };
+        let mount = ModMount { buff: 402, images: ["/m.png".into(), String::new(), String::new(), String::new()] };
+        let prefix = ModPrefix { key: "test:hot".into(), title: "Hot".into(), tooltip: "+1\n+2".into() };
+        let all = Mods { worn: vec![worn], mounts: vec![mount], prefixes: vec![prefix], classes: vec!["ember damage".into()], classed: vec![(4, 0), (6196, 0)], tiles: vec![tile.clone(), ModTile { light: None, ..tile }], walls: vec![wall], stations: vec![755], npcs: vec![npc], pages: vec![page], items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())] };
         let b = frame(&all);
         assert_eq!(decode(&b), Ok(all));
         assert!((0..b.len()).all(|n| decode(&b[..n]).is_err()));

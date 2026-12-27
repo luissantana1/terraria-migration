@@ -101,6 +101,8 @@ pub struct Host {
     research: Vec<u8>,
     /// What the research was packed from: how many of which item were given.
     researched: Vec<(i32, i32)>,
+    /// What the window knows of the kinds of damage of mods (`mods::gear::bonuses`).
+    more: Vec<(f32, i32)>,
     sent_first: bool,
     /// The head, body and legs the armour set texts were sent for.
     worn_sets: [i32; 3],
@@ -173,7 +175,7 @@ impl Host {
         achievements::load(&g);
         achievements::load_file(&g);
         g.tell.on.set(true);
-        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, writing: vec![], adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], sent_first: false, worn_sets: [-1; 3], sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
+        Ok(Host { g, chat: Default::default(), ticks: 0, paused: false, writing: vec![], adopted: false, accepted: 0, lists: None, list_frame: vec![], nearby: vec![], bestiary: vec![], research: vec![], researched: vec![], more: vec![], sent_first: false, worn_sets: [-1; 3], sent: 0, complained: Default::default(), scene: Default::default(), pressed: false, times: Default::default(), joined: None, lost: None })
     }
 
     /// The character joins the server at `address`; the client hears how it goes until the world is there. Err: the client has been told why, or is gone.
@@ -675,6 +677,11 @@ impl Host {
         let rows = |all: &[u8]| if all.is_empty() { Arr::default() } else { Arr::from_vec(all.to_vec()) };
         if let Some(b) = if first { crate::mods::apply::frame(g) } else { None } {
             frame(&b);
+        }
+        let more = crate::mods::gear::bonuses(g);
+        if !more.is_empty() && more != self.more {
+            frame(&terraria_rs::item::modded::bonus_frame(&more));
+            self.more = more;
         }
         self.times.lap("what happened");
         // The bestiary changes with a kill or a meeting: a look every eighth tick is soon enough for its page.

@@ -932,6 +932,11 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                 Ok(h) => looks = Some(h),
                 Err(e) => return Ok(Err(e)),
             },
+            terraria_rs::item::modded::BONUS_KIND => {
+                if let Err(e) = terraria_rs::item::modded::take_bonus(&payload) {
+                    return Ok(Err(e));
+                }
+            }
             terraria_rs::item::modded::KIND => {
                 if let Err(e) = crate::mod_items::take(&payload) {
                     return Ok(Err(e));

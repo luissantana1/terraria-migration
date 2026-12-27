@@ -355,7 +355,7 @@ pub fn can_mount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut m: i32, mut moun
     if !player::can_fit_in_space_with_size(g, &mounting_player, vector, Default::default()) {
         return false;
     }
-    if ((m == 56i32)
+    if ((crate::mods::mount_like(g, m) == 56i32)
         && ((mounting_player.wet.get() || mounting_player.dripping.get())
             || collision::wet_collision(
                 g,
@@ -4639,7 +4639,7 @@ pub fn set_as_roller_skate<'a>(g: &'a Gen, mut new_mount: Ref<mount_mount_data::
 
 /// `Mount.SetMount` (Mount.cs:6269).
 pub fn set_mount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut m: i32, mut mounted_player: Ref<player::Object>) {
-    if ((((this.type_.get() == m) || (m <= (-1i32))) || (m >= g.mount_id.count.get())) || ((m == 5i32) && mounted_player.wet.get())) {
+    if ((((crate::mods::mount_number(g, this.clone()) == m) || (m <= (-1i32))) || (m >= g.mount_id.count.get())) || ((m == 5i32) && mounted_player.wet.get())) {
         return;
     }
     if this.active.get() {
@@ -4655,7 +4655,7 @@ pub fn set_mount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut m: i32, mut moun
         this.active.set(true);
     }
     this.fly_time.set(0i32);
-    this.type_.set(m);
+    this.type_.set(crate::mods::mount_like(g, m));
     this.data.set(unsafe { g.mount.mounts.r() }.at((m) as usize).get());
     this.fatigue_max.set((this.data.get().fatigue_max.get() as f32));
     if (!mounted_player.is_display_doll_or_inanimate.get() && (mounted_player.who_am_i.get() == g.main.my_player.get())) {
@@ -4787,7 +4787,7 @@ pub fn set_mount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut m: i32, mut moun
     if (this.type_.get() == 54i32) {
         this.mount_specific_data.set(Any::object(mount_selective_flying_mount_data::new(g)));
     }
-    mount::finalize_mount_data(g, this, m, mounted_player.clone());
+    mount::finalize_mount_data(g, this, this.type_.get(), mounted_player.clone());
     mount::do_spawn_dust(g, this, mounted_player.clone(), false);
     if ((this.type_.get() == 38i32) && (mounted_player.who_am_i.get() == g.main.my_player.get())) {
         achievements_helper::notify_progression_event(g, 32i32);

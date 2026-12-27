@@ -15663,6 +15663,12 @@ pub fn get_using_super_cart<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool 
 /// `Player.GetWeaponCrit` (Player.cs:54105).
 #[inline]
 pub fn get_weapon_crit<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> i32 {
+    return crate::mods::class_crit(g, this.clone(), s_item.clone(), player::get_weapon_crit_of_vanilla(g, this, s_item.clone()));
+}
+
+/// `Player.GetWeaponCritOfVanilla` (Player.cs:54105).
+#[inline]
+pub fn get_weapon_crit_of_vanilla<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>) -> i32 {
     if s_item.melee.get() {
         return this.melee_crit.get();
     }
@@ -15688,6 +15694,12 @@ pub fn get_weapon_damage<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item:
 /// `Player.GetWeaponDamageMultiplier` (Player.cs:54122).
 #[inline]
 pub fn get_weapon_damage_multiplier<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> f32 {
+    return crate::mods::class_damage(g, this.clone(), item.clone(), player::get_weapon_damage_multiplier_of_vanilla(g, this, item.clone()));
+}
+
+/// `Player.GetWeaponDamageMultiplierOfVanilla` (Player.cs:54122).
+#[inline]
+pub fn get_weapon_damage_multiplier_of_vanilla<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) -> f32 {
     if item.melee.get() {
         return this.melee_damage.get();
     }
@@ -16303,6 +16315,7 @@ pub fn grab_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
 
 /// `Player.GrantArmorBenefits` (Player.cs:13206).
 pub fn grant_armor_benefits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut armor_piece: Ref<item::Object>) {
+    crate::mods::equip(g, this.clone(), armor_piece.clone());
     let mut type_: i32 = armor_piece.type_.get();
     player::refresh_info_accs_from_item_type(g, this, type_);
     player::refresh_mechanical_accs_from_item_type(g, this, type_);
@@ -17032,6 +17045,7 @@ pub fn grant_armor_benefits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut armo
 
 /// `Player.GrantPrefixBenefits` (Player.cs:14057).
 pub fn grant_prefix_benefits<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<item::Object>) {
+    crate::mods::equip_prefix(g, this.clone(), item.clone());
     if ((item.prefix.get() as i32) == 62i32) {
         this.stat_defense.set(this.stat_defense.get() + 1);
     }
@@ -18643,6 +18657,10 @@ pub fn hurt<'a>(
     }
     if ((this.who_am_i.get() == g.main.my_player.get()) && this.set_squire_t2.get()) {
         player::add_buff(g, this, 205i32, 300i32, false);
+    }
+    damage = crate::mods::player_hurt(g, this.clone(), damage, hit_direction, quiet);
+    if (damage == (-2147483648i32)) {
+        return 0.0f64;
     }
     this.stealth.set(1.0f32);
     let mut num: i32 = damage;
@@ -25425,7 +25443,7 @@ pub fn item_check_manage_right_click_features<'a>(g: &'a Gen, this: &Ref<player:
     }
     if (((player::trying_to_use_item(g, this) && mount::get_active2(g, &this.mount.get()))
         && mount::dismounts_on_item_use(g, mount::get_type_2(g, &this.mount.get())))
-        && (player::get_held_item(g, this).mount_type.get() != mount::get_type_2(g, &this.mount.get())))
+        && (player::get_held_item(g, this).mount_type.get() != crate::mods::mount_number(g, this.mount.get())))
     {
         mount::try_early_dismount(g, &this.mount.get(), this.clone());
         if mount::get_active2(g, &this.mount.get()) {
@@ -34118,7 +34136,7 @@ pub fn kill_me<'a>(
     mut hit_direction: i32,
     mut pvp: bool,
 ) {
-    if (this.creative_god_mode.get() || this.dead.get()) {
+    if ((this.creative_god_mode.get() || this.dead.get()) || !crate::mods::player_dies(g, this.clone())) {
         return;
     }
     if (this.who_am_i.get() == g.main.my_player.get()) {
@@ -45283,6 +45301,7 @@ pub fn reset_controls<'a>(g: &'a Gen, this: &Ref<player::Object>) {
 
 /// `Player.ResetEffects` (Player.cs:18394).
 pub fn reset_effects<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    crate::mods::reset_player(g, this.clone());
     this.is_allowed_to_hold_items.set(true);
     if (this.rapid_attack_bonus.get() > 0.0f32) {
         this.rapid_attack_bonus.set((this.rapid_attack_bonus.get() - 0.005f32));
@@ -55489,7 +55508,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
             triggers_set::copy_into_during_chat(g, &g.player_input.triggers.get().current.get(), this.clone());
         }
         if ((player::trying_to_use_item(g, this) && mount::get_active2(g, &this.mount.get()))
-            && (player::get_held_item(g, this).mount_type.get() != mount::get_type_2(g, &this.mount.get())))
+            && (player::get_held_item(g, this).mount_type.get() != crate::mods::mount_number(g, this.mount.get())))
         {
             mount::try_early_dismount(g, &this.mount.get(), this.clone());
         }
@@ -56178,6 +56197,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     }
     player::update_armor_lights(g, this);
     player::update_armor_sets(g, this, i);
+    crate::mods::player_tick(g, this.clone());
     if (i == g.main.my_player.get()) {
         let mut num21: i32 = (if (player::get_effective_armor_i32(g, this, 10i32).head_slot.get() >= 0i32) {
             player::get_effective_armor_i32(g, this, 10i32).head_slot.get()

@@ -217,6 +217,7 @@ pub extern "C" fn npc_stoker_chat(n: i32) {
 /// An event of its own: once in a world, on the first night after the Heart, cinders fall from the sky.
 #[no_mangle]
 pub extern "C" fn world_tick() {
+    TICKS.fetch_add(1, Relaxed);
     let night = of_world(world::DAY) == 0.0;
     match (marked("cinder_rain"), night) {
         (0, true) if marked("furnace_heart") != 0 && of_world(world::TIME) < 600.0 => {
@@ -259,4 +260,36 @@ pub extern "C" fn npc_DemonEye_ai(n: i32) {
 pub extern "C" fn tile_ember_anvil_use(p: i32, _: i32, _: i32) -> i32 {
     Player(p).add_buff(WARMTH.get(), 600);
     1
+}
+
+/// The whole ember set: light, and sparks from the feet of who runs.
+#[no_mangle]
+pub extern "C" fn set_ember_equip(p: i32) {
+    let p = Player(p);
+    let (x, y) = p.centre();
+    add_light((x, y), [0.6, 0.28, 0.08]);
+    if p.speed().0.abs() > 2.0 && random_below(4) == 0 {
+        make_dust((p.get(player::X), y + 14.0), (p.whole(player::WIDTH), 8), 6, (0.0, -1.0), 1.3, true);
+    }
+    WORN[p.0 as usize].store(TICKS.load(Relaxed), Relaxed);
+}
+/// The ticks of the world, and the last one in which each player wore the set.
+static TICKS: AtomicI32 = AtomicI32::new(10);
+static WORN: [AtomicI32; 256] = [const { AtomicI32::new(0) }; 256];
+
+/// Every fifth blow does nothing. The count is kept with the character.
+#[no_mangle]
+pub extern "C" fn player_hurt(p: i32, damage: i32, _direction: i32) -> i32 {
+    if TICKS.load(Relaxed) - WORN[p as usize].load(Relaxed) > 1 {
+        return damage;
+    }
+    let p = Player(p);
+    let blows = p.value("blows") + 1;
+    p.set_value("blows", blows % 5);
+    if blows < 5 {
+        return damage;
+    }
+    let (x, y) = p.centre();
+    make_dust((x - 16.0, y - 24.0), (32, 48), 31, (0.0, -1.5), 1.6, true);
+    0
 }

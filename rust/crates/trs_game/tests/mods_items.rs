@@ -356,7 +356,7 @@ fn a_mod_changes_vanilla_without_code() {
         let (g, v) = (game(&d), game(&plain));
         let text = g.mods.loaded.report.join("\n");
         println!("{text}");
-        let (blade, ration, lamp) = (FIRST, FIRST + 1, FIRST + 7);
+        let (blade, ration, lamp) = (FIRST, FIRST + 1, FIRST + 11);
         assert_eq!(g.mods.loaded.id("two:lamp"), Some(lamp), "{text}");
         let item = |g: &Game, id: i32| g.content_samples.items_by_type.get().get(&id);
         let shortsword = trs_game::state::item_id::search_id("CopperShortsword").unwrap();
@@ -384,7 +384,7 @@ fn a_mod_changes_vanilla_without_code() {
         assert_eq!(recipes(&g, ration)[0].create_item.get().stack.get(), 3);
         assert!(recipes(&g, 40).is_empty() && !recipes(&v, 40).is_empty());
         let gone = recipes(&v, 40).len() as i32;
-        assert_eq!(g.recipe.num_recipes.get(), v.recipe.num_recipes.get() + 6 - gone);
+        assert_eq!(g.recipe.num_recipes.get(), v.recipe.num_recipes.get() + 10 - gone);
         assert!(sets.is_a_material.get().at(ration as usize).get(), "a fruit");
 
         // Drops.
@@ -417,7 +417,7 @@ fn a_mod_changes_vanilla_without_code() {
         // What the window is told; its recipes are the game's.
         assert!(trs_game::mods::apply::frame(&v).is_none());
         let all = terraria_rs::item::modded::decode(&trs_game::mods::apply::frame(&g).unwrap()).unwrap();
-        assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (8, 1, g.recipe.num_recipes.get()));
+        assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (12, 1, g.recipe.num_recipes.get()));
         assert_eq!((all.tiles.len(), all.walls.len(), all.stations.clone(), all.tiles[1].like, !all.tiles[1].image.is_empty()), (2, 1, vec![755], 16, true));
         assert_eq!(all.changed[0].title.as_deref(), Some("Sharpened Shortsword"));
         [d, plain].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());

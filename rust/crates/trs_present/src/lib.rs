@@ -90,6 +90,7 @@ pub mod player_mount;
 pub mod player_overlay;
 pub mod player_buffs;
 pub mod player_shampoo;
+pub mod mod_worn;
 pub mod mount_data;
 pub mod player_held;
 pub mod player_held_alpha;

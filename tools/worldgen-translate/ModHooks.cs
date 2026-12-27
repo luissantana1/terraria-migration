@@ -63,6 +63,24 @@ public static class ModHooks
 	public static extern void TileTick(int x, int y);
 	public static extern int PickDamage(int kind, int pickPower, int damage);
 	public static extern bool UseTile(Player player, int x, int y);
+	public static extern void ResetPlayer(Player player);
+	public static extern void Equip(Player player, Item item);
+	public static extern void EquipPrefix(Player player, Item item);
+	public static extern int ClassCrit(Player player, Item item, int crit);
+	public static extern float ClassDamage(Player player, Item item, float damage);
+	public static extern int ProjectileCrit(Projectile projectile);
+	public static extern void PlayerTick(Player player);
+	/// `int.MinValue`: he is not hurt.
+	public static extern int PlayerHurt(Player player, int damage, int direction, bool quiet);
+	public static extern bool PlayerDies(Player player);
+	/// What a word multiplies: damage, knock-back, use time, size, speed of the shot, mana, value. 1: nothing.
+	public static extern float PrefixPart(int prefix, int what);
+	/// What a word adds: crit, tag damage, armour penetration.
+	public static extern int PrefixCount(int prefix, int what);
+	/// The number of a mount: a mod's own, or `Type`.
+	public static extern int MountNumber(Mount mount);
+	/// The kind of vanilla a number stands for.
+	public static extern int MountLike(int kind);
 	public static extern bool Marked(int mark);
 	public static GameContent.ItemDropRules.IItemDropRuleCondition WhenMarked(int mark) => new Mark { mark = mark };
 }

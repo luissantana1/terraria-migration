@@ -19,6 +19,7 @@
 //! Names are those of vanilla's code; a mod's item is `mod:name`.
 
 use super::load::{flag, nothing_left, part, table, text, whole, What};
+use crate::state::{armor_i_ds_body_sets_include_cape_front_and_back_info as cape, wing_stats};
 use crate::state::{buff_id, i_item_drop_rule_condition as condition, item_id, item_id_sets, npc, npcid, projectile, projectile_id, recipe_group, recipe_groups, tile_id, wall_id};
 use std::collections::HashMap;
 use std::path::Path;
@@ -55,6 +56,8 @@ pub struct Content {
     pub texts: Vec<(String, String)>,
     /// What the mods' tiles and walls leave: the item that places them, or what they say; -1: nothing.
     pub left: HashMap<(What, i32), i32>,
+    /// 14c-3b.
+    pub gear: super::gear::All,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -215,6 +218,9 @@ impl Content {
                 self.left.entry((what, n)).or_insert(i);
             }
         }
+        let mut more = vec![];
+        self.gear.item(i, t, r, &mut more)?;
+        self.items.entry(i).or_default().extend(more);
         for (field, n) in named {
             self.items.entry(i).or_default().push((field.to_string(), Value::Integer(n as i64)));
         }
@@ -241,6 +247,7 @@ impl Content {
         let all = |a: &mut HashMap<i32, Values>, b: HashMap<i32, Values>| b.into_iter().for_each(|(k, v)| a.entry(k).or_default().extend(v));
         all(&mut self.items, o.items);
         self.sounds.extend(o.sounds);
+        self.gear.add(o.gear);
         // What a tile leaves stays when another mod's item places it too.
         o.left.into_iter().for_each(|(k, v)| drop(self.left.entry(k).or_insert(v)));
         all(&mut self.npcs, o.npcs);
@@ -300,6 +307,7 @@ impl Reader<'_> {
             What::Tile => tile_id::search_id(name),
             What::Wall => wall_id::search_id(name).filter(|i| *i > 0),
             What::Sound => crate::given::sound_number(&crate::game::Game::new(0, 0), name),
+            What::Class | What::Prefix | What::Set | What::Mount => None,
         };
         n.ok_or(format!("vanilla has no {kind} {name:?}"))
     }
@@ -354,11 +362,11 @@ impl Reader<'_> {
     }
 }
 
-fn needed(t: &mut Table, key: &str) -> Result<String, String> {
+pub(super) fn needed(t: &mut Table, key: &str) -> Result<String, String> {
     text(t, key)?.ok_or(format!("no {key}"))
 }
 
-fn names(t: &mut Table, key: &str) -> Result<Vec<String>, String> {
+pub(super) fn names(t: &mut Table, key: &str) -> Result<Vec<String>, String> {
     t.remove(key).map_or(Ok(vec![]), |v| v.try_into().map_err(|_| format!("{key} is not a list of names")))
 }
 
@@ -452,7 +460,7 @@ pub fn same_sets(visit: impl Fn(&mut dyn FnMut(&str, &dyn trs_worldgen::check::F
                 }
             })* };
         }
-        kinds!(bool Option<bool> i32 i16 u16 u8 f32 Option<f32>);
+        kinds!(bool Option<bool> i32 i16 u16 u8 f32 Option<f32> wing_stats::Struct cape::Struct);
     });
 }
 

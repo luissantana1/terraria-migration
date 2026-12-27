@@ -3356,6 +3356,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                             mouse_hover = trs_client::inventory_layer::item_hover(ctx, slot, &rec, &base).or(mouse_hover.take());
                                             hover_item = (rec.type_ > 0 && rec.stack > 0).then_some(rec);
                                         }
+                                        // `ItemSlot.MouseHover`: worn, its set counts; in a slot for looks it gives nothing.
+                                        if let Some(rec) = hover_item.as_mut() {
+                                            rec.worn_armor |= (context == 8) as u8;
+                                            rec.social |= matches!(context, 9 | 11) as u8;
+                                        }
                                         let s = options.settings();
                                         let windows = trs_client::slot_clicks::Windows {
                                             npc_shop: gate.npc_shop,

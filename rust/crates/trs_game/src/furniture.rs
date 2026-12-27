@@ -117,7 +117,7 @@ fn mannequin(g: &Game, t: &Ref<tile_entity::Object>, x: i32, y: i32, index: i32,
     let saddle = equip.at(8).get();
     let kind = if item::get_is_air(g, &saddle) { -1 } else { saddle.mount_type.get() };
     let mount = p.mount.get();
-    if mount.type_.get() != kind {
+    if crate::mods::mount_number(g, mount.clone()) != kind {
         if kind == -1 {
             mount::dismount(g, &mount, p.clone(), false);
         } else {

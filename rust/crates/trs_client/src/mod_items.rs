@@ -40,6 +40,10 @@ pub fn take(payload: &[u8]) -> Result<(), String> {
             files.insert(format!("Images/{kind}_{}", modded::FIRST_HEAD + n), Instead::File(i.head.clone().into()));
         }
     }
+    files.extend(all.worn.iter().map(|w| (modded::worn_key(w.at, w.own), Instead::File(w.image.clone().into()))));
+    for m in &all.mounts {
+        files.extend(m.images.iter().enumerate().filter(|i| !i.1.is_empty()).map(|(n, i)| (modded::mount_key(m.buff, n), Instead::File(i.into()))));
+    }
     files.extend((0..).zip(&all.sounds).map(|(n, f)| (sound_key(n), Instead::File(f.into()))));
     // One of vanilla's pictures that stands for a mod's thing may itself be replaced.
     let own = REPLACED.get();
@@ -71,6 +75,9 @@ pub fn name(texts: Option<&mut Localization>, seen: &mut u64) {
         }
         for (id, n) in (modded::VANILLA_NPCS..).zip(all.npcs.iter()) {
             texts.lang.add_npc(&mut texts.manager, id, &n.key, &n.title);
+        }
+        for (id, p) in (terraria_rs::item::prefix::VANILLA_PREFIXES..).zip(all.prefixes.iter()) {
+            texts.lang.add_prefix(&mut texts.manager, id, &p.key, &p.title);
         }
         for c in &all.changed {
             texts.lang.rename_item(&mut texts.manager, c.id, c.title.as_deref(), c.tooltip.as_deref());

@@ -5,6 +5,7 @@
 //!                  /items.toml      [[item]] name = "blade", like = "CopperShortsword", title = "…", tooltip = "…", damage = 40, …
 //!                  /….toml          what it changes in vanilla (14b): see `content`
 //!                  /projectiles.toml, /buffs.toml, /npcs.toml     [[projectile]], [[buff]] and [[npc]]: see `read_projectile`, `read_buff`, `read_npc`
+//!                  /equipment.toml, /mounts.toml     sets, kinds of damage, prefixes and mounts: see `gear`
 //!                  /tiles.toml      [[tile]] and [[wall]]: see `read_tile`
 //!                  /Images/blade.png                 the picture of its item, projectile or buff of that name
 //!                  /Sounds/zap.wav                   a sound (16-bit PCM), for `use_sound` and its code
@@ -37,7 +38,10 @@ pub struct Item {
     /// Its own picture, one still frame, and its size.
     pub image: Option<(PathBuf, (i32, i32))>,
     changes: Vec<(String, Value)>,
-    /// `groups`, `sets` and `research`, and the names of projectiles, buffs and sounds: read when it has a number.
+    pub worn: Vec<super::gear::Worn>,
+    /// How long its wings carry, if they have a picture of their own.
+    pub wing_time: Option<i32>,
+    /// `groups`, `sets` and `research`, `equip`, and the names of projectiles, buffs and sounds: read when it has a number.
     lists: Table,
 }
 
@@ -167,6 +171,10 @@ pub enum What {
     Npc,
     Tile,
     Wall,
+    Class,
+    Prefix,
+    Set,
+    Mount,
 }
 
 /// The mods' sounds are kinds of `SoundID` of their own, from this number on.
@@ -192,6 +200,7 @@ pub struct Mod {
     npcs: Vec<Npc>,
     tiles: Vec<Tile>,
     walls: Vec<Wall>,
+    gear: super::gear::Gear,
     /// `mod:name` and the file.
     sounds: Vec<(String, PathBuf)>,
     /// The name of a file of vanilla, and what stands in its place.
@@ -290,6 +299,9 @@ impl Loaded {
         }
         self.projectiles().for_each(|(id, p)| texts.lang.add_projectile(&mut texts.manager, id, &p.key, &p.title));
         self.buffs().for_each(|(id, b)| texts.lang.add_buff(&mut texts.manager, id, &b.key, &b.title, &b.tooltip));
+        for (id, p) in (super::gear::VANILLA_PREFIXES..).zip(&self.content.gear.prefixes) {
+            texts.lang.add_prefix(&mut texts.manager, id, &p.key, &p.title);
+        }
         self.npcs().for_each(|(id, n)| texts.lang.add_npc(&mut texts.manager, id, &n.key, &n.title));
         for (what, s) in &self.content.titles {
             use super::content::Titled::*;
@@ -380,6 +392,7 @@ pub fn read(folder: &Path) -> Loaded {
         let (first_tile, first_wall) = (VANILLA_TILES + l.tiles.len() as i32, VANILLA_WALLS + l.walls.len() as i32);
         own.extend((first_tile..).zip(&m.tiles).map(|(n, i)| ((What::Tile, i.key.clone()), n)));
         own.extend((first_wall..).zip(&m.walls).map(|(n, i)| ((What::Wall, i.key.clone()), n)));
+        own.extend(m.gear.numbers(&l.content.gear));
         let id = |what: What, key: &str| l.number(what, key).or_else(|| own.get(&(what, key.to_string())).copied());
         let content = Content::read(&m.folder, &id).and_then(|mut c| {
             // Before what the new items name is added to it.
@@ -387,6 +400,8 @@ pub fn read(folder: &Path) -> Loaded {
             for (id_, i) in (first..).zip(&m.items) {
                 c.lists(id_, &mut i.lists.clone(), &Reader { id: &id }).map_err(|e| format!("items.toml, {}: {e}", i.key))?;
             }
+            m.gear.known(&l.content.gear, &mut (first..).zip(&m.items), &Reader { id: &id }, &mut c)?;
+            c.gear.kinds(&l.content.gear, &mut c.items);
             let tiles = (first_tile..).zip(&m.tiles).map(|(n, t)| (What::Tile, n, &t.key, &t.drop));
             for (what, n, key, drop) in tiles.chain((first_wall..).zip(&m.walls).map(|(n, w)| (What::Wall, n, &w.key, &w.drop))) {
                 if let Some(d) = drop {
@@ -409,7 +424,7 @@ pub fn read(folder: &Path) -> Loaded {
                 let functions = m.code.as_ref().map_or(0, |c| c.1.len());
                 #[cfg(not(feature = "wasm"))]
                 let functions = 0;
-                let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.npcs.len(), "new NPCs"), (m.tiles.len(), "tiles"), (m.walls.len(), "walls"), (m.sounds.len(), "sounds"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
+                let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.npcs.len(), "new NPCs"), (m.tiles.len(), "tiles"), (m.walls.len(), "walls"), (m.gear.sets.len(), "sets"), (m.gear.classes.len(), "kinds of damage"), (m.gear.prefixes.len(), "prefixes"), (m.gear.mounts.len(), "mounts"), (m.sounds.len(), "sounds"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
                 let more: String = more.iter().filter(|a| a.0 > 0).map(|a| format!(", {} {}", a.0, a.1)).collect();
                 l.report.push(format!("{next} {}: loaded, {} items{more}{}", m.version, m.items.len(), counts));
                 l.content.add(c);
@@ -460,7 +475,7 @@ pub(super) fn text(t: &mut Table, key: &str) -> Result<Option<String>, String> {
 }
 
 /// The names of mods and of what is in them: they are in saves and in paths.
-fn good_name(t: &mut Table) -> Result<String, String> {
+pub(super) fn good_name(t: &mut Table) -> Result<String, String> {
     let n = text(t, "name")?.ok_or("no name")?;
     if n.is_empty() || n.len() > 64 || !n.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_') {
         return Err(format!("the name {n:?}: only a to z, 0 to 9 and _ (at most 64)"));
@@ -489,6 +504,7 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
     let npcs = rows(folder, "npcs.toml", "npc", |t| read_npc(folder, &name, t), |i| &i.key)?;
     let tiles = rows(folder, "tiles.toml", "tile", |t| read_tile(folder, &name, t), |i| &i.key)?;
     let walls = rows(folder, "tiles.toml", "wall", |t| read_wall(folder, &name, t), |i| &i.key)?;
+    let gear = super::gear::Gear::read(folder, &name)?;
     let mut sounds = vec![];
     for (n, file) in files(&folder.join("Sounds"), "wav")? {
         let mut t = Table::from_iter([("name".to_string(), Value::String(n))]);
@@ -519,6 +535,7 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
         npcs,
         tiles,
         walls,
+        gear,
         sounds,
         replaced,
         #[cfg(feature = "wasm")]
@@ -528,7 +545,7 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
 }
 
 /// The new things of a file. Its other rows are read by `Content::read`.
-fn rows<T>(folder: &Path, file: &str, kind: &str, read: impl Fn(Table) -> Result<T, String>, key: impl Fn(&T) -> &String) -> Result<Vec<T>, String> {
+pub(super) fn rows<T>(folder: &Path, file: &str, kind: &str, read: impl Fn(Table) -> Result<T, String>, key: impl Fn(&T) -> &String) -> Result<Vec<T>, String> {
     let mut all: Vec<T> = vec![];
     if folder.join(file).is_file() {
         let mut t = table(&folder.join(file))?;
@@ -569,17 +586,21 @@ fn sound_file(file: &Path) -> Result<PathBuf, String> {
 }
 
 /// `Images/NAME.png`, if it is there.
-fn picture(folder: &Path, name: &str) -> Result<Option<(PathBuf, (i32, i32))>, String> {
+pub(super) fn picture(folder: &Path, name: &str) -> Result<Option<(PathBuf, (i32, i32))>, String> {
+    sheet(folder, name, 1024)
+}
+/// One that may be larger: what is worn has twenty frames.
+pub(super) fn sheet(folder: &Path, name: &str, most: u32) -> Result<Option<(PathBuf, (i32, i32))>, String> {
     let file = folder.join("Images").join(format!("{name}.png"));
     if !file.is_file() {
         return Ok(None);
     }
     let file = std::fs::canonicalize(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-    let size = picture_size(&file, 1024).map_err(|e| format!("Images/{name}.png: {e}"))?;
+    let size = picture_size(&file, most).map_err(|e| format!("Images/{name}.png: {e}"))?;
     Ok(Some((file, size)))
 }
 
-fn maybe(t: &mut Table, key: &str) -> Result<Option<bool>, String> {
+pub(super) fn maybe(t: &mut Table, key: &str) -> Result<Option<bool>, String> {
     t.remove(key).map(|v| flag(&v)).transpose().map(|v| v.map(|b| b != 0)).map_err(|e| format!("{key} {e}"))
 }
 
@@ -731,9 +752,14 @@ fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
     let like = item_id::search_id(&like).filter(|id| (1..VANILLA_ITEM_COUNT).contains(id)).ok_or(format!("{name}: vanilla has no item {like:?}"))?;
     let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
     let tooltip = text(&mut t, "tooltip")?.unwrap_or_default();
-    let mut lists: Table = ["groups", "sets", "research", "buff", "use_sound", "places"].iter().filter_map(|k| Some((k.to_string(), t.remove(*k)?))).collect();
+    let mut lists: Table = ["groups", "sets", "research", "buff", "use_sound", "places", "equip", "mount", "class"].iter().filter_map(|k| Some((k.to_string(), t.remove(*k)?))).collect();
     if t.get("shoot").is_some_and(Value::is_str) {
         lists.extend(t.remove("shoot").map(|v| ("shoot".to_string(), v)));
+    }
+    let worn = t.remove("worn").map_or(Ok(vec![]), |v| super::gear::read_worn(folder, like, v)).map_err(|e| format!("{name}: worn: {e}"))?;
+    let wing_time = t.remove("wing_time").map(|v| whole(&v, 0, 1_000_000)).transpose().map_err(|e| format!("{name}: wing_time {e}"))?;
+    if wing_time.is_some() && !worn.iter().any(|w| super::gear::WORN[w.at].name == "wings") {
+        return Err(format!("{name}: wing_time is for wings with a picture of their own (worn)"));
     }
     let changes: Vec<(String, Value)> = t.into_iter().collect();
     let mut r = ItemRecord::new_item();
@@ -741,7 +767,7 @@ fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
         written(&mut r, n, v).map_err(|e| format!("{name}: {n} {e}"))?;
     }
     let image = picture(folder, &name)?;
-    Ok(Item { key: format!("{owner}:{name}"), like, title, tooltip, image, changes, lists })
+    Ok(Item { key: format!("{owner}:{name}"), like, title, tooltip, image, changes, worn, wing_time, lists })
 }
 
 /// Reads the whole picture, so that a broken one is said here and not only by the window.
@@ -775,6 +801,8 @@ pub(super) fn written(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), S
         "shoot" => whole(v, 0, PROJECTILE_TYPES as i64 - 1).map(drop)?,
         "buff_type" => whole(v, 0, VANILLA_BUFFS as i64 - 1).map(drop)?,
         "create_tile" | "create_wall" | "place_style" => return Err("is not known: what it puts down is `places`".into()),
+        "mount_type" => return Err("is not known: what it calls is `mount`".into()),
+        n if n.ends_with("_slot") => return Err("is not known: how it looks when worn is `worn`".into()),
         _ => {}
     }
     field(r, name, v)
@@ -785,6 +813,7 @@ pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), Str
     let within = |low: i64, high: i64| whole(v, low, high);
     let any = || within(-1_000_000_000, 1_000_000_000);
     let count = || within(0, 1_000_000_000);
+    let slot = || within(-1, i8::MAX.into()).map(|n| n as i8);
     let (part, flag) = (|| part(v), || flag(v));
     macro_rules! one_of {
         ($($get:ident: $($f:ident)*;)*) => {
@@ -798,6 +827,10 @@ pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), Str
                 "rare" => r.rare = within(-13, 11)?,
                 "create_tile" => r.create_tile = within(-1, u16::MAX.into())?,
                 "create_wall" => r.create_wall = within(-1, u16::MAX.into())?,
+                "mount_type" => r.mount_type = within(-1, i16::MAX.into())?,
+                "head_slot" => r.head_slot = within(-1, i16::MAX.into())?,
+                "body_slot" => r.body_slot = within(-1, i16::MAX.into())?,
+                "leg_slot" => r.leg_slot = within(-1, i16::MAX.into())?,
                 "place_style" => r.place_style = within(0, i16::MAX.into())?,
                 _ => return Err("is not known".into()),
             }
@@ -808,6 +841,7 @@ pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), Str
         count: width height damage defense value mana heal_life heal_mana pick axe hammer fishing_pole bait reuse_delay buff_time alpha;
         part: knock_back shoot_speed scale;
         flag: auto_reuse use_turn consumable channel no_melee no_use_graphic potion accessory vanity melee magic ranged summon;
+        slot: hand_on_slot hand_off_slot back_slot front_slot shoe_slot waist_slot wing_slot shield_slot neck_slot face_slot balloon_slot beard_slot;
     }
     Ok(())
 }

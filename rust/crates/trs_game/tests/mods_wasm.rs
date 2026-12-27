@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use trs_game::game::Game;
 use trs_game::mods::{self, load};
-use trs_game::state::{item, npc, player, projectile, world_gen};
+use trs_game::state::{item, mount, npc, player, projectile, world_gen};
 use trs_worldgen::rt::{Rand, Ref, Str};
 use trs_worldgen::vals::Vector2;
 
@@ -12,6 +12,9 @@ const BOLT: i32 = 1136;
 const GLOW: i32 = 401;
 const BEAST: i32 = 697;
 const FRIEND: i32 = 698;
+
+/// A picture of one point.
+const PIXEL: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\x0d\x49\x44\x41\x54\x78\xda\x63\xf8\xdf\xc0\xf0\x1f\x00\x06\x80\x02\x7f\xcf\x12\x09\xf1\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
 
 /// Builds the test's module when it is not there.
 fn module() -> Vec<u8> {
@@ -36,7 +39,38 @@ fn fresh(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("trs-code-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     put(&d, "Mods/t/mod.toml", "name = \"test\"");
-    put(&d, "Mods/t/items.toml", "[[item]]\nname = \"blade\"\nlike = \"CopperShortsword\"\nshoot = \"test:bolt\"\nbuff = \"test:glow\"\nbuff_time = 60\nuse_sound = \"test:zap\"\n[[item]]\nname = \"bow\"\nlike = \"WoodenBow\"\nuse_sound = \"Item12\"\nshoot = \"FireArrow\"");
+    put(&d, "Mods/t/items.toml", "[[item]]\nname = \"blade\"\nlike = \"CopperShortsword\"\nshoot = \"test:bolt\"\nbuff = \"test:glow\"\nbuff_time = 60\nuse_sound = \"test:zap\"\n[[item]]\nname = \"bow\"\nlike = \"WoodenBow\"\nuse_sound = \"Item12\"\nshoot = \"FireArrow\"
+[[item]]
+name = \"hat\"
+like = \"CopperHelmet\"
+worn = \"look\"
+defense = 3
+equip = { defense = 2, life = 50, melee_damage = 0.25, crit = 3, classes = { \"test:fire\" = { damage = 0.25, crit = 2 } } }
+[[item]]
+name = \"shirt\"
+like = \"CopperChainmail\"
+worn = \"look\"
+[[item]]
+name = \"boots\"
+like = \"Aglet\"
+equip = { works_like = [\"HermesBoots\"], no_knock_back = true }
+[[item]]
+name = \"torch\"
+like = \"AmethystStaff\"
+class = \"test:fire\"
+[[item]]
+name = \"saddle\"
+like = \"SlimySaddle\"
+mount = \"test:steed\"
+[[item]]
+name = \"wings\"
+like = \"AngelWings\"
+worn = \"look\"
+wing_time = 77");
+    put(&d, "Mods/t/equipment.toml", "[[class]]\nname = \"fire\"\ntitle = \"fire damage\"\nlike = \"magic\"\n[[prefix]]\nname = \"hot\"\ntitle = \"Hot\"\nfor = [\"sword\", \"magic\"]\ndamage = 1.5\ncrit = 4\n[[prefix]]\nname = \"thick\"\nfor = [\"accessory\"]\nequip = { defense = 6 }\n[[set]]\nname = \"suit\"\nhead = [\"test:hat\"]\nbody = [\"test:shirt\"]\nbonus = \"It fits\"\nequip = { mana = 60 }");
+    put(&d, "Mods/t/mounts.toml", "[[mount]]\nname = \"steed\"\nlike = \"SlimySaddle\"\nbuff = \"test:glow\"\nrun_speed = 11");
+    put(&d, "Mods/t/Images/look.png", PIXEL);
+    put(&d, "Mods/t/Images/steed_mount_back.png", PIXEL);
     put(&d, "Mods/t/projectiles.toml", "[[projectile]]\nname = \"bolt\"\nlike = \"WoodenArrowFriendly\"\npenetrate = 5");
     put(&d, "Mods/t/buffs.toml", "[[buff]]\nname = \"glow\"\nlike = \"Regeneration\"\ndebuff = true");
     put(&d, "Mods/t/npcs.toml", "[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\ntitle = \"The Beast\"\nboss = true\nlife_max = 300\ndamage = 9\n[[npc]]\nname = \"friend\"\nlike = \"Merchant\"\nnames = [\"Bo\"]\nchat = [\"Hello\"]\n[[change]]\nnpc = \"test:friend\"\ndefense = 44");
@@ -63,7 +97,13 @@ fn game(name: &str, f: impl FnOnce(&Game) + Send + 'static) {
         f(&g);
         std::fs::remove_dir_all(d).unwrap();
     };
-    std::thread::Builder::new().stack_size(1 << 28).spawn(run).unwrap().join().unwrap();
+    if let Err(e) = std::thread::Builder::new().stack_size(1 << 28).spawn(run).unwrap().join() {
+        // The game's own exceptions say nothing by themselves.
+        if let Some(e) = e.downcast_ref::<trs_worldgen::rt::Exception>() {
+            println!("an exception of the game: {}", e.0);
+        }
+        std::panic::resume_unwind(e);
+    }
 }
 
 fn shot(g: &Game, i: usize, kind: i32) -> Ref<projectile::Object> {
@@ -268,6 +308,7 @@ fn a_mod_with_wrong_code_stays_out() {
     ];
     for (name, file, text, why) in cases {
         let d = fresh(name);
+        ["equipment.toml", "mounts.toml"].iter().for_each(|f| std::fs::remove_file(d.join("Mods/t").join(f)).unwrap());
         put(&d, &format!("Mods/t/{file}"), text);
         let said = load::read(&d.join("Mods")).report.join("\n");
         assert!(said.contains("NOT LOADED") && said.contains(why), "{name}: {said}");
@@ -319,4 +360,137 @@ fn tiles_and_walls_of_a_mod() {
         assert_eq!((kind(101, 98), g.grid.at(101, 98).wall.get(), left()), (-1, 0, vec![(178, 1), (179, 1)]));
         assert!(mods::reach::place_tile(g, 1, 1, 756).is_err() && mods::reach::tile(g, -5, 99999) == -1);
     });
+}
+
+/// 14c-3b: what is worn has its own look and gives what the file and the code say; sets, kinds of damage, prefixes and mounts.
+#[test]
+fn equipment_of_a_mod() {
+    game("worn", |g| {
+        let (p, id) = (me(g), |n: &str| g.mods.loaded.id(&format!("test:{n}")).unwrap());
+        p.active.set(true);
+        let set = |i: &Ref<item::Object>, n: &str, prefix: i32| {
+            trs_game::given::item_set_defaults(g, i, id(n), Default::default());
+            trs_game::given::item_prefix_i32(g, i, prefix);
+        };
+        let armor = |n: usize| p.armor.get().at(n).get();
+        // The numbers of the looks, and vanilla's lists with them.
+        set(&armor(0), "hat", 0);
+        set(&armor(1), "shirt", 0);
+        assert_eq!((armor(0).head_slot.get(), armor(1).body_slot.get(), g.armor_i_ds_head.count.get(), g.armor_i_ds_legs.count.get(), g.armor_i_ds_wing.count.get()), (293, 262, 294, 254, 53));
+        let wings = g.armor_i_ds_wing_sets.stats.get();
+        let (own, like) = (wings.at(52).get(), wings.at(2).get());
+        assert_eq!((own.fly_time, own.acc_run_speed_override), (77, like.acc_run_speed_override));
+
+        let tick = || {
+            player::reset_effects(g, &p);
+            player::update_equips(g, &p, 0);
+            player::update_armor_sets(g, &p, 0);
+            mods::player_tick(g, p.clone());
+        };
+        tick();
+        assert_eq!((p.stat_defense.get(), p.stat_life_max2.get() - p.stat_life_max.get(), p.melee_damage.get(), p.melee_crit.get(), p.max_minions.get()), (3 + 2 + armor(1).defense.get(), 50, 1.25, 7, 2));
+        assert_eq!(p.stat_mana_max2.get() - p.stat_mana_max.get(), 60, "the set of two parts");
+        // Hat and set: for the weapons of its kind only, besides vanilla's of the kind it is like.
+        let (fire, magic) = (item::new(g), item::new(g));
+        set(&fire, "torch", 0);
+        trs_game::given::item_set_defaults(g, &magic, 739, Default::default());
+        assert!(fire.magic.get() && !fire.melee.get());
+        assert_eq!((player::get_weapon_damage_multiplier(g, &p, fire.clone()), player::get_weapon_damage_multiplier(g, &p, magic.clone())), (1.75, 1.0));
+        assert_eq!(player::get_weapon_crit(g, &p, fire.clone()) - fire.crit.get(), player::get_weapon_crit(g, &p, magic.clone()) - magic.crit.get() + 9);
+        assert_eq!(mods::gear::bonuses(g), [(0.75, 9)]);
+        // Without the shirt there is no set.
+        item::turn_to_air(g, &armor(1));
+        tick();
+        assert_eq!((p.stat_mana_max2.get() - p.stat_mana_max.get(), mods::gear::bonuses(g)), (0, vec![(0.25, 2)]));
+
+        // An accessory with a prefix, which works like another one too.
+        let words = |n: &str| g.mods.loaded.number(load::What::Prefix, n).unwrap();
+        set(&armor(3), "boots", words("test:thick"));
+        assert_eq!((armor(3).prefix.get(), words("test:hot"), g.prefix_id.count.get()), (99, 98, 100));
+        let before = (p.stat_defense.get(), p.acc_run_speed.get());
+        tick();
+        assert_eq!((p.stat_defense.get() - before.0, p.no_knockback.get(), p.acc_run_speed.get()), (6, true, 6.0));
+        let plain = (fire.damage.get(), fire.crit.get());
+        set(&fire, "torch", 98);
+        assert_eq!((fire.damage.get(), fire.crit.get(), fire.prefix.get()), ((plain.0 as f32 * 1.5) as i32, plain.1 + 4, 98));
+        // It comes by itself too, on what it is for.
+        let rolled = |i: &str| (0..400).filter(|_| { let it = item::new(g); set(&it, i, -1); it.prefix.get() == 98 }).count();
+        assert!(rolled("torch") > 0 && rolled("boots") == 0);
+
+        // The mount: vanilla's kind with its own values, known by its buff.
+        assert_eq!((g.content_samples.items_by_type.get().get(&id("saddle")).mount_type.get(), g.mount_id.count.get()), (66, 67));
+        let m = p.mount.get();
+        mount::set_mount(g, &m, 66, p.clone());
+        assert_eq!((m.type_.get(), mods::mount_number(g, m.clone()), m.data.get().run_speed.get(), m.data.get().buff.get()), (3, 66, 11.0, GLOW));
+        assert!(m.active.get() && p.buff_type.get().to_list().to_vec().contains(&GLOW));
+        mount::set_mount(g, &m, 3, p.clone());
+        assert_eq!((m.type_.get(), mods::mount_number(g, m.clone())), (3, 3));
+        mount::dismount(g, &m, p.clone(), false);
+
+        // He is hurt, and dies the second time.
+        assert_eq!((mods::player_hurt(g, p.clone(), 40, -1, false), mods::player_hurt(g, p.clone(), 1, 1, false), mods::player_hurt(g, p.clone(), 40, 1, true)), (20, i32::MIN, 40));
+        p.stat_life.set(0);
+        assert!(!mods::player_dies(g, p.clone()) && p.stat_life.get() == 1 && mods::player_dies(g, p.clone()));
+        assert_eq!((mods::gear::value(g, &p, "test:ticks"), mods::gear::value(g, &p, "test:from"), mods::gear::value(g, &p, "test:none")), (3, 1, 0));
+
+        let all = mods::apply::frame(g).map(|b| terraria_rs::item::modded::decode(&b).unwrap()).unwrap();
+        assert_eq!((all.worn.iter().map(|w| (w.at, w.own)).collect::<Vec<_>>(), all.mounts.len(), all.prefixes.len(), all.classes, all.classed), (vec![(0, 293), (1, 262), (9, 52)], 1, 2, vec!["fire damage".to_string()], vec![(id("torch"), 0)]));
+        assert!(all.mounts[0].images[0].ends_with("steed_mount_back.png") && all.mounts[0].images[1].is_empty());
+    });
+}
+
+/// What code keeps with a character and prefixes of mods, saved, without the mod, and back.
+#[test]
+fn a_character_keeps_prefixes_and_values() {
+    game("kept", |g| {
+        let p = player::new(g);
+        p.name.set(Str::new("Bea"));
+        let inv = p.inventory.get();
+        let word = |n: usize| (inv.at(n).get().type_.get(), inv.at(n).get().prefix.get());
+        for (n, kind) in [(2, 1), (5, g.mods.loaded.id("test:torch").unwrap())] {
+            trs_game::given::item_set_defaults(g, &inv.at(n).get(), kind, Default::default());
+            trs_game::given::item_prefix_i32(g, &inv.at(n).get(), 98);
+        }
+        mods::gear::set_value(g, &p, "test:level", 12);
+        mods::gear::set_value(g, &p, "other:kept", 5);
+        let f = trs_game::files::create_player(g, &p).unwrap();
+        assert_eq!((word(2).1, word(5).1), (98, 98), "what he carries is as it was");
+        let q = trs_game::files::get_player_file(g, &f.path.get()).player_file_data_player.get();
+        let inv = q.inventory.get();
+        let damage = |n: usize| (inv.at(n).get().prefix.get(), inv.at(n).get().damage.get());
+        assert_eq!((damage(2), damage(5)), ((98, p.inventory.get().at(2).get().damage.get()), (98, p.inventory.get().at(5).get().damage.get())));
+        assert_eq!((mods::gear::value(g, &q, "test:level"), mods::gear::value(g, &q, "other:kept")), (12, 5));
+        // Vanilla's file has no word of a mod.
+        let beside = trs_game::mods::saves::beside_of(Path::new(f.path.get().0.as_deref().unwrap()));
+        std::fs::remove_file(beside).unwrap();
+        let q = trs_game::files::get_player_file(g, &f.path.get()).player_file_data_player.get();
+        assert_eq!((q.inventory.get().at(2).get().prefix.get(), q.inventory.get().at(5).get().type_.get(), mods::gear::value(g, &q, "test:level")), (0, 0, 0));
+    });
+}
+
+#[test]
+fn equipment_with_a_mistake_keeps_the_mod_out() {
+    let cases = [
+        ("items.toml", "[[item]]\nname = \"a\"\nlike = \"Wood\"\nworn = \"look\"", "is not seen when it is worn"),
+        ("items.toml", "[[item]]\nname = \"a\"\nlike = \"CopperHelmet\"\nworn = \"gone\"", "there is no picture Images/gone.png"),
+        ("items.toml", "[[item]]\nname = \"a\"\nlike = \"CopperHelmet\"\nequip = { speed = 1 }", "equip: speed is not known"),
+        ("items.toml", "[[item]]\nname = \"a\"\nlike = \"CopperHelmet\"\nhead_slot = 1", "how it looks when worn is `worn`"),
+        ("items.toml", "[[item]]\nname = \"a\"\nlike = \"WoodenSword\"\nclass = \"m:no\"", "there is no class \"m:no\""),
+        ("equipment.toml", "[[class]]\nname = \"a\"\nlike = \"fire\"", "like is not melee, ranged, magic or summon"),
+        ("equipment.toml", "[[prefix]]\nname = \"a\"\nfor = [\"hats\"]", "\"hats\" is none of sword"),
+        ("equipment.toml", "[[prefix]]\nname = \"a\"\nfor = [\"sword\"]\nequip = { defense = 1 }", "accessories only"),
+        ("equipment.toml", "[[set]]\nname = \"a\"\nhead = [\"CopperHelmet\"]", "at least two"),
+        ("equipment.toml", "[[sets]]\nname = \"a\"", "sets is not known"),
+        ("mounts.toml", "[[mount]]\nname = \"a\"\nlike = \"Wood\"\nbuff = \"m:b\"", "no item of vanilla that calls a mount"),
+        ("mounts.toml", "[[mount]]\nname = \"a\"\nlike = \"SlimySaddle\"\nbuff = \"Swiftness\"", "there is no buff of a mod"),
+    ];
+    for (n, (file, text, why)) in cases.into_iter().enumerate() {
+        let d = std::env::temp_dir().join(format!("trs-gear-{n}-{}", std::process::id()));
+        put(&d, "m/mod.toml", "name = \"m\"");
+        put(&d, "m/Images/look.png", PIXEL);
+        put(&d, &format!("m/{file}"), text);
+        let l = load::read(&d);
+        assert!(l.mods.is_empty() && l.report[0].contains(why), "{text}: {:?}", l.report);
+        std::fs::remove_dir_all(d).unwrap();
+    }
 }

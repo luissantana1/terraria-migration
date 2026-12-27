@@ -43,6 +43,8 @@ mana = 4
 use_time = 24
 use_animation = 24
 shoot = "sample:ember_bolt"
+# Its kind of damage (equipment.toml).
+class = "sample:ember"
 shoot_speed = 8
 use_sound = "sample:zap"
 rare = 3
@@ -76,3 +78,45 @@ name = "ember_wall"
 like = "StoneWall"
 title = "Ember Brick Wall"
 places = "sample:ember_wall"
+
+# Things to wear (14c-3b). `worn` is the picture on the body, laid out as the one `like` has there; an item that is worn at more than one place says
+# which: worn = { hand_on = "…", hand_off = "…" }. `equip` is what it gives. The set these three make is in equipment.toml.
+[[item]]
+name = "ember_helmet"
+like = "MoltenHelmet"
+title = "Ember Helmet"
+tooltip = "8% increased ember damage"
+worn = "ember_helmet_worn"
+defense = 7
+rare = 3
+value = 45000
+equip = { classes = { "sample:ember" = { damage = 0.08 } } }
+
+[[item]]
+name = "ember_mail"
+like = "MoltenBreastplate"
+title = "Ember Mail"
+tooltip = "4% increased ember critical strike chance\nIncreases maximum mana by 40"
+worn = "ember_mail_worn"
+defense = 9
+rare = 3
+value = 40000
+equip = { mana = 40, classes = { "sample:ember" = { crit = 4 } } }
+
+[[item]]
+name = "ember_greaves"
+like = "MoltenGreaves"
+title = "Ember Greaves"
+tooltip = "10% increased movement speed\nHot soles: no harm from hot blocks"
+worn = "ember_greaves_worn"
+defense = 7
+rare = 3
+value = 35000
+equip = { move_speed = 0.1, fire_walk = true }
+
+[[item]]
+name = "ember_saddle"
+like = "SlimySaddle"
+title = "Ember Saddle"
+tooltip = "Summons a rideable Ember Strider"
+mount = "sample:ember_strider"

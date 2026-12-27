@@ -73952,7 +73952,7 @@ pub fn damage_pve_inner<'a>(
         num7 = (num7 + 5i32);
     }
     if owned_by_someone {
-        let mut num13: i32 = 0i32;
+        let mut num13: i32 = crate::mods::projectile_crit(g, this.clone());
         if (this.bonus_crit_chance.get() > 0i32) {
             num13 = (num13 + this.bonus_crit_chance.get());
         }

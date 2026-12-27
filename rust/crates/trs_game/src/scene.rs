@@ -104,7 +104,7 @@ impl Scene {
             let mut w = l.split('#').next()?.split_whitespace();
             let tick = w.next()?.parse().ok()?;
             let w: Vec<String> = w.map(String::from).collect();
-            let known = |w: &String| EVENTS.contains(&w.as_str()) || matches!(w.as_str(), "cmd" | "say" | "craft" | "reforge" | "put" | "anchor");
+            let known = |w: &String| EVENTS.contains(&w.as_str()) || matches!(w.as_str(), "cmd" | "say" | "craft" | "reforge" | "prefix" | "put" | "anchor");
             w.first().is_some_and(known).then_some((tick, w))
         }).collect();
         events.sort_by_key(|e| e.0);
@@ -165,6 +165,10 @@ impl Scene {
                     commands::click(g, p, 11, [recipe.map_or(-1, |r| r as i32), 0, a[1]]);
                 }
                 // The item lies in the reforge slot, and the click on the hammer.
+                // `prefix SLOT PREFIX`
+                "prefix" if a.len() > 1 => {
+                    given::item_prefix_i32(g, &p.inventory.get().at(a[0] as usize).get(), a[1]);
+                }
                 "reforge" if a.len() > 1 => {
                     let item = item::new(g);
                     given::item_set_defaults(g, &item, a[0], Default::default());

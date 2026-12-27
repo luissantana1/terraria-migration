@@ -85,6 +85,21 @@ pub trait Hooks {
     /// It is gone (of a larger object: once, with its upper left tile).
     fn tile_break(&self, g: &Game, x: i32, y: i32) {}
 
+    /// It is worn and works.
+    fn item_equip(&self, g: &Game, p: &Player) {}
+    /// All parts of the set are worn.
+    fn set_equip(&self, g: &Game, p: &Player) {}
+    /// Each tick, when all that is worn has counted.
+    fn player_tick(&self, g: &Game, p: &Player) {}
+    /// The own player is about to be hurt: the damage before defense. What is returned is in its place; 0: not hurt.
+    fn player_hurt(&self, g: &Game, p: &Player, damage: i32, direction: i32) -> i32 {
+        damage
+    }
+    /// False: does not die.
+    fn player_dies(&self, g: &Game, p: &Player) -> bool {
+        true
+    }
+
     fn player_buff(&self, g: &Game, p: &Player, slot: i32) {}
     fn npc_buff(&self, g: &Game, n: &Npc, slot: i32) {}
 }
@@ -98,6 +113,8 @@ pub enum Of {
     Buff,
     World,
     Tile,
+    Set,
+    Player,
 }
 
 type List = Vec<Vec<Rc<dyn Hooks>>>;
@@ -111,6 +128,8 @@ pub struct Table {
     buffs: List,
     worlds: List,
     tiles: List,
+    sets: List,
+    players: List,
 }
 
 impl Table {
@@ -127,7 +146,7 @@ impl Table {
             }
             l
         };
-        Table { items: make(Of::Item, g.item_id.count.get() as i32), projectiles: make(Of::Projectile, g.projectile_id.count.get() as i32), npcs: make(Of::Npc, g.npcid.count.get() as i32), buffs: make(Of::Buff, g.buff_id.count.get()), worlds: make(Of::World, 1), tiles: make(Of::Tile, g.tile_id.count.get() as i32) }
+        Table { items: make(Of::Item, g.item_id.count.get() as i32), projectiles: make(Of::Projectile, g.projectile_id.count.get() as i32), npcs: make(Of::Npc, g.npcid.count.get() as i32), buffs: make(Of::Buff, g.buff_id.count.get()), worlds: make(Of::World, 1), tiles: make(Of::Tile, g.tile_id.count.get() as i32), sets: make(Of::Set, g.mods.loaded.content.gear.set_count()), players: make(Of::Player, 1) }
     }
     fn list(&self, of: Of) -> &List {
         match of {
@@ -137,6 +156,8 @@ impl Table {
             Of::Buff => &self.buffs,
             Of::World => &self.worlds,
             Of::Tile => &self.tiles,
+            Of::Set => &self.sets,
+            Of::Player => &self.players,
         }
     }
 }

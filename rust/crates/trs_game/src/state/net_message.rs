@@ -1249,7 +1249,7 @@ pub fn send_data<'a>(
                         utils::write_vector2(g, writer.clone(), player7.velocity.get());
                     }
                     if bits_byte::get_item(g, &mut bits_byte22, 7i32) {
-                        writer.write_u16((mount::get_type_2(g, &player7.mount.get()) as u16));
+                        writer.write_u16((crate::mods::mount_number(g, player7.mount.get()) as u16));
                     }
                     if bits_byte::get_item(g, &mut bits_byte23, 6i32) {
                         utils::write_vector2(g, writer.clone(), player7.potion_of_return_original_use_position.get().expect("InvalidOperationException"));

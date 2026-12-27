@@ -151,6 +151,8 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 LIFE_REGEN life_regen; MOVE_SPEED move_speed; MELEE_SPEED melee_speed; MELEE_DAMAGE melee_damage; RANGED_DAMAGE ranged_damage; MAGIC_DAMAGE magic_damage;
                 MINION_DAMAGE minion_damage; ITEM_TIME item_time; ITEM_ANIMATION item_animation; ITEM_ROTATION item_rotation; GRAVITY grav_dir; USING control_use_item; CHANNEL channel;
                 ALT_USE alt_function_use; JUMP_SPEED jump_speed_boost; RUN_SPEED max_run_speed; NO_FALL_DAMAGE no_fall_dmg; WING_TIME wing_time;
+                MELEE_CRIT melee_crit; RANGED_CRIT ranged_crit; MAGIC_CRIT magic_crit; MANA_COST mana_cost; MINIONS num_minions; MINIONS_MAX max_minions;
+                ARMOR_PENETRATION armor_penetration; ENDURANCE endurance; THORNS thorns; LIFE_REGEN_TIME life_regen_time;
                 {}
                 numbers::player::ACTIVE => {
                     fixed("whether a player is there")?;

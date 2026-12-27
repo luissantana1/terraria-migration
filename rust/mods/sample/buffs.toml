@@ -10,3 +10,9 @@ name = "warmth"
 like = "Regeneration"
 title = "Warmth"
 tooltip = "The staff keeps you warm: life comes back"
+
+[[buff]]
+name = "riding"
+like = "SlimeMount"
+title = "Ember Strider"
+tooltip = "It hisses when it lands in water"

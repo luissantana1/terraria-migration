@@ -1,0 +1,11 @@
+# A mount behaves like the one of vanilla that the item `like` calls, but for what is written here. While it is there the rider has its buff.
+# Its pictures: Images/NAME_mount_back.png, _mount_front, _mount_back_extra and _mount_front_extra, laid out as that one's.
+[[mount]]
+name = "ember_strider"
+like = "SlimySaddle"
+buff = "sample:riding"
+run_speed = 7
+dash_speed = 7
+acceleration = 0.2
+jump_height = 16
+jump_speed = 7.5

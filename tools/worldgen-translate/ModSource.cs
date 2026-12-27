@@ -73,6 +73,26 @@ static class ModSource
 		("Projectile.cs", 1, "\tpublic bool CanExplodeTile(int x, int y, bool explodeHardmodeOres = false)\n\t{", "\tpublic bool CanExplodeTile(int x, int y, bool explodeHardmodeOres = false) { int own = " + H + "EnterTileAt(x, y); bool can = CanExplodeTileOfVanilla(x, y, explodeHardmodeOres); " + H + "LeaveTileAt(x, y, own); return can; } public bool CanExplodeTileOfVanilla(int x, int y, bool explodeHardmodeOres)\n\t{"),
 		("Player.cs", 1, "\tprivate int GetPickaxeDamage(int x, int y, int pickPower, int hitBufferIndex, Tile tileTarget)\n\t{", "\tprivate int GetPickaxeDamage(int x, int y, int pickPower, int hitBufferIndex, Tile tileTarget) { int own = " + H + "EnterTile(tileTarget); int n = GetPickaxeDamageOfVanilla(x, y, pickPower, hitBufferIndex, tileTarget); " + H + "LeaveTile(tileTarget, own); return own < 0 ? n : " + H + "PickDamage(own, pickPower, n); } private int GetPickaxeDamageOfVanilla(int x, int y, int pickPower, int hitBufferIndex, Tile tileTarget)\n\t{"),
 		("Player.cs", 1, "\t\tbool flag2 = false;\n\t\tif (Main.tile[myX, myY].type == 212 &&", "\t\tif (flag && " + H + "UseTile(this, myX, myY)) return; bool flag2 = false;\n\t\tif (Main.tile[myX, myY].type == 212 &&"),
+		// 14c-3b: what is worn, words (prefixes), kinds of damage, mounts and what happens to players.
+		("Player.cs", 1, "\tpublic void ResetEffects()\n\t{", "\tpublic void ResetEffects()\n\t{ " + H + "ResetPlayer(this);"),
+		("Player.cs", 1, "\tprivate void GrantArmorBenefits(Item armorPiece)\n\t{", "\tprivate void GrantArmorBenefits(Item armorPiece)\n\t{ " + H + "Equip(this, armorPiece);"),
+		("Player.cs", 1, "\tprivate void GrantPrefixBenefits(Item item)\n\t{", "\tprivate void GrantPrefixBenefits(Item item)\n\t{ " + H + "EquipPrefix(this, item);"),
+		("Player.cs", 1, "\tpublic int GetWeaponCrit(Item sItem)\n\t{", "\tpublic int GetWeaponCrit(Item sItem) => " + H + "ClassCrit(this, sItem, GetWeaponCritOfVanilla(sItem)); public int GetWeaponCritOfVanilla(Item sItem)\n\t{"),
+		("Player.cs", 1, "\tpublic float GetWeaponDamageMultiplier(Item item)\n\t{", "\tpublic float GetWeaponDamageMultiplier(Item item) => " + H + "ClassDamage(this, item, GetWeaponDamageMultiplierOfVanilla(item)); public float GetWeaponDamageMultiplierOfVanilla(Item item)\n\t{"),
+		("Player.cs", 1, "\t\tUpdateArmorSets(i);\n\t\tif (i == Main.myPlayer)", "\t\tUpdateArmorSets(i); " + H + "PlayerTick(this);\n\t\tif (i == Main.myPlayer)"),
+		("Player.cs", 1, "\t\tstealth = 1f;\n\t\tint num = Damage;", "\t\tDamage = " + H + "PlayerHurt(this, Damage, hitDirection, quiet); if (Damage == int.MinValue) return 0.0; stealth = 1f;\n\t\tint num = Damage;"),
+		("Player.cs", 1, "\t\tif (creativeGodMode || dead)\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tif (whoAmI == Main.myPlayer)\n\t\t{\n\t\t\t_localMinionRespawner", "\t\tif (creativeGodMode || dead || !" + H + "PlayerDies(this))\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tif (whoAmI == Main.myPlayer)\n\t\t{\n\t\t\t_localMinionRespawner"),
+		("Projectile.cs", 1, "\t\t\tint num13 = 0;\n\t\t\tif (bonusCritChance > 0)", "\t\t\tint num13 = " + H + "ProjectileCrit(this);\n\t\t\tif (bonusCritChance > 0)"),
+		("Item.cs", 1, "\t\tdmg = 1f;\n\t\tkb = 1f;\n\t\tspd = 1f;\n\t\tsize = 1f;\n\t\tshtspd = 1f;\n\t\tmcst = 1f;\n\t\tcrt = 0;\n\t\ttagdmg = 0;\n\t\tarpen = 0;",
+			"\t\tdmg = " + H + "PrefixPart(rolledPrefix, 0);\n\t\tkb = " + H + "PrefixPart(rolledPrefix, 1);\n\t\tspd = " + H + "PrefixPart(rolledPrefix, 2);\n\t\tsize = " + H + "PrefixPart(rolledPrefix, 3);\n\t\tshtspd = " + H + "PrefixPart(rolledPrefix, 4);\n\t\tmcst = " + H + "PrefixPart(rolledPrefix, 5);\n\t\tcrt = " + H + "PrefixCount(rolledPrefix, 0);\n\t\ttagdmg = " + H + "PrefixCount(rolledPrefix, 1);\n\t\tarpen = " + H + "PrefixCount(rolledPrefix, 2);"),
+		("Item.cs", 1, " * (1f + (float)tagdmg * 0.03f);", " * (1f + (float)tagdmg * 0.03f) * " + H + "PrefixPart(rolledPrefix, 6);"),
+		// A mod's mount has the kind of the one it is like and its own values (`Mount.mounts` has them under its own number).
+		("Mount.cs", 1, "\t\tif (_type == m || m <= -1 ||", "\t\tif (" + H + "MountNumber(this) == m || m <= -1 ||"),
+		("Mount.cs", 1, "\t\t_type = m;\n\t\t_data = mounts[m];", "\t\t_type = " + H + "MountLike(m);\n\t\t_data = mounts[m];"),
+		("Mount.cs", 1, "\t\tFinalizeMountData(m, mountedPlayer);", "\t\tFinalizeMountData(_type, mountedPlayer);"),
+		("Mount.cs", 1, "\t\tif (m == 56 && (mountingPlayer.wet", "\t\tif (" + H + "MountLike(m) == 56 && (mountingPlayer.wet"),
+		("Player.cs", 2, "HeldItem.mountType != mount.Type", "HeldItem.mountType != " + H + "MountNumber(mount)"),
+		("NetMessage.cs", 1, "(ushort)player7.mount.Type", "(ushort)" + H + "MountNumber(player7.mount)"),
 	};
 	static string Around(string call) => "{ " + H + "EnterProjectile(this); " + call + "; " + H + "LeaveProjectile(this); } ";
 }

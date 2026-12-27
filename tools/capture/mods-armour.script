@@ -1,0 +1,68 @@
+# The sample mod's armour, set, prefix, kind of damage and mount (plan 82, 14c-3b), in the arena. Items: 6203 helmet, 6204 mail, 6205 greaves, 6206 saddle, 6198 staff.
+# Prefix 98 is Smoldering, 99 Warm. Needs the sample mod in the capture's `Mods`.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 400 400 200 200
+101 give 0 6198 1
+102 give 1 6203 1
+103 give 2 6204 1
+104 give 3 6205 1
+105 give 4 6206 1
+106 give 5 53 1
+107 prefix 0 98
+107 prefix 5 99
+108 key 1 down
+110 key 1 up
+112 aim 60 0
+116 grab before
+120 key escape down
+122 key escape up
+130 move 90 40
+132 mouse right down
+134 mouse right up
+140 move 145 40
+142 mouse right down
+144 mouse right up
+150 move 200 40
+152 mouse right down
+154 mouse right up
+160 move 40 40
+168 grab staff
+169 move 275 40
+171 grab accessory
+172 move 1866 460
+180 grab setpiece
+186 key escape down
+188 key escape up
+192 aim 60 0
+200 grab worn
+204 mouse left down
+214 grab casting
+218 mouse left up
+222 key d down
+230 grab run1
+234 grab run2
+238 grab run3
+242 grab run4
+246 key d up
+250 key space down
+258 grab jump
+262 key space up
+290 key 5 down
+292 key 5 up
+296 mouse left down
+300 mouse left up
+330 grab mount
+334 key a down
+350 grab ride
+354 key space down
+366 grab leap
+370 key space up
+374 key a up
+420 grab stands
+424 key escape down
+426 key escape up
+436 grab inventory
+440 end

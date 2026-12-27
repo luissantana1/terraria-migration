@@ -95,7 +95,7 @@ pub fn line_env(snap: &Snapshot, item: &ItemRecord, held_crit: i32, held_type: i
         loadout,
         chest_blocked: false,
         player: PlayerLineStats {
-            weapon_damage_multiplier: weapon_damage_multiplier(snap, item),
+            weapon_damage_multiplier: weapon_damage_multiplier(snap, item) + terraria_rs::item::modded::bonus(item.type_).0,
             rapid_attack_bonus: u.rapid_attack_bonus,
             melee_crit: u.melee_crit,
             ranged_crit: u.ranged_crit,

@@ -192,13 +192,18 @@ pub(crate) fn prefix_lines(b: &mut Buf, it: &ItemRecord, env: &LineEnv, text: &d
     if let Some((sign, tip)) = prefix_own_line(it.prefix) {
         b.add_colored(format!("{sign}{}", text.tip(tip)), GAIN);
     }
+    if let Some(own) = terraria_rs::item::modded::prefix(it.prefix.into()) {
+        own.tooltip.split('\n').filter(|l| !l.is_empty()).for_each(|l| b.add_colored(l.to_string(), GAIN));
+    }
     Ok(())
 }
 
 /// The armour set bonus block (Main.cs 21491-21535, `if (true)`): a set piece shows the set's tooltip in grey; worn, the set's
 /// tooltip is green when complete. The text is the caller's (`LineEnv::armor_set_text`); a set piece without it is a port stop.
 pub(crate) fn armor_set_line(b: &mut Buf, it: &ItemRecord, env: &LineEnv) -> Result<(), MouseTextError> {
-    if !in_armor_set(it.type_) {
+    // A mod's set is known by its text only.
+    let mods = env.armor_set_text.as_ref().is_some_and(|s| !s.text.is_empty());
+    if !in_armor_set(it.type_) && !mods {
         return Ok(());
     }
     let Some(s) = env.armor_set_text.as_ref() else {
