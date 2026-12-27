@@ -2,3 +2,15 @@
 [[change]]
 projectile = "WoodenArrowFriendly"
 penetrate = 3
+
+# A new one behaves like `like` but for its values here and its code. Images/ember_bolt.png has its frames one below the other.
+[[projectile]]
+name = "ember_bolt"
+like = "WoodenArrowFriendly"
+title = "Ember"
+frames = 4
+frame_time = 5
+glow = true
+width = 14
+height = 14
+time_left = 240

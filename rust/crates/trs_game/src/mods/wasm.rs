@@ -1,47 +1,38 @@
-//! 14-0: a mod's module in WASM. It sees only what is linked here.
+//! Plan 82, 14c-1: a mod's code, `mod.wasm`. It sees only what is linked here (`reach`), and the game finds its functions by their names (`FUNCTIONS`;
+//! `rust/mods/api` is what they are written with).
 //!
-//! The game may call a module that is waiting for the game (a mod's AI hits an NPC, whose hook is the same mod's): `Shared::inside` is the way in then,
-//! since the store itself is lent out. A module that fails or does not come back is switched off, the game goes on with vanilla's code.
+//! The game may call a module that is waiting for the game (its projectile hits an NPC, whose hook is the same mod's): `Shared::inside` is the way in
+//! then, since the store itself is lent out. A module that fails or does not come back is switched off, the game goes on with vanilla's code.
 
-use super::trial::{ai, Direct, Tiles};
-use super::NpcHooks;
+use super::hooks::{Hooks, Item, Npc, Of, Player, Projectile, Shot};
+use super::load::What;
+use super::reach::{self, numbers::names};
 use crate::game::Game;
-use crate::state::npc;
-use ai::{Npc, World};
+use crate::state::{buff_id, item_id, npcid, projectile_id};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::OnceLock;
 use std::time::Duration;
-use trs_worldgen::rt::Ref;
-use wasmtime::{AsContext as _, AsContextMut, Caller, Config, Engine, Instance, Linker, Memory, Store, TypedFunc};
+use trs_worldgen::vals::Vector2;
+use wasmtime::{AsContextMut, Caller, Config, Engine, ExternType, Instance, Linker, Store, TypedFunc, ValType, WasmParams, WasmResults};
 
-/// The clock that ends a call which does not come back.
+/// The clock that ends a call which does not come back: after a second.
 const BEAT: Duration = Duration::from_millis(10);
 const LONGEST_BEATS: u64 = 100;
 
-struct Shared {
-    /// The module's call that waits for the game now.
-    inside: Cell<*mut Caller<'static, Now>>,
-    off: Cell<bool>,
-}
-
-/// What the module's calls are about.
-struct Now {
-    game: *const Game,
-    npc: Ref<npc::Object>,
-    shared: Rc<Shared>,
-}
-
-impl Now {
-    fn game(&self) -> &Game {
-        // Set by `Ai::call` from a reference that lives as long as the call; the module can only ask during it.
-        unsafe { &*self.game }
-    }
-}
-
-pub struct Module {
-    store: Rc<RefCell<Store<Now>>>,
-    instance: Instance,
-    shared: Rc<Shared>,
+/// One for all mods, with its clock; both start with the first mod that has code.
+fn engine() -> Result<&'static Engine, String> {
+    static ENGINE: OnceLock<Result<Engine, String>> = OnceLock::new();
+    let e = ENGINE.get_or_init(|| {
+        let engine = Engine::new(Config::new().epoch_interruption(true)).map_err(said)?;
+        let beat = engine.clone();
+        std::thread::Builder::new().name("mods' clock".into()).spawn(move || loop {
+            std::thread::sleep(BEAT);
+            beat.increment_epoch();
+        }).map_err(|e| e.to_string())?;
+        Ok(engine)
+    });
+    e.as_ref().map_err(String::clone)
 }
 
 /// The cause, without the list of the module's calls.
@@ -49,126 +40,320 @@ fn said(e: wasmtime::Error) -> String {
     e.root_cause().to_string()
 }
 
+/// The module as it was read. Every game makes its own copy of it (`start`).
+#[derive(Clone)]
+pub struct Code(wasmtime::Module);
+
+impl std::fmt::Debug for Code {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("Code")
+    }
+}
+
+/// A function of the module: what it is called, and what it listens to (`None`: all of that kind).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Export {
+    name: String,
+    of: Of,
+    kind: Option<i32>,
+    end: &'static str,
+}
+
+struct Shared {
+    /// The module's call that waits for the game now.
+    inside: Cell<*mut Caller<'static, Now>>,
+    off: Cell<bool>,
+}
+
+struct Now {
+    /// Null while no hook runs.
+    game: *const Game,
+    /// The mod's name.
+    of: String,
+    shared: Rc<Shared>,
+}
+
+impl Now {
+    fn game(&self) -> Result<&Game, wasmtime::Error> {
+        // SAFETY: set by `Module::call` from a reference that lives as long as the call; the module can only ask during it.
+        unsafe { self.game.as_ref() }.ok_or_else(|| wasmtime::Error::msg("asked for the game before there is one"))
+    }
+}
+
 /// Runs a part of the game that may call the module again.
-fn waiting<R>(mut c: Caller<'_, Now>, f: impl FnOnce(&Game) -> R) -> R {
+fn waiting<R>(mut c: Caller<'_, Now>, f: impl FnOnce(&Game) -> Result<R, String>) -> Result<R, wasmtime::Error> {
     struct Back(Rc<Shared>, *mut Caller<'static, Now>);
     impl Drop for Back {
         fn drop(&mut self) {
             self.0.inside.set(self.1);
         }
     }
-    let (shared, game) = (c.data().shared.clone(), c.data().game);
+    let (shared, game) = (c.data().shared.clone(), c.data().game()? as *const Game);
     let _back = Back(shared.clone(), shared.inside.replace((&raw mut c).cast()));
-    // As in `Now::game`. `c` is not used here until `_back` has put the old way in back.
-    f(unsafe { &*game })
+    // SAFETY: as in `Now::game`. `c` is not used here until `_back` has put the old way in back.
+    f(unsafe { &*game }).map_err(wasmtime::Error::msg)
+}
+
+/// A text in the module's memory.
+fn text(c: &mut Caller<'_, Now>, at: i32, len: i32) -> Result<String, wasmtime::Error> {
+    let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+    let at = at as u32 as usize;
+    let b = memory.data(&*c).get(at..at.saturating_add(len.clamp(0, 4096) as usize)).ok_or_else(|| wasmtime::Error::msg("a text outside the memory"))?;
+    Ok(String::from_utf8_lossy(b).into_owned())
+}
+
+/// The number of a thing by its name, the mod's own first.
+fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
+    let kind = match what {
+        names::ITEM => What::Item,
+        names::PROJECTILE => What::Projectile,
+        names::BUFF => What::Buff,
+        names::SOUND => What::Sound,
+        names::NPC => return npcid::search_id(name).ok_or(format!("vanilla has no NPC {name:?}")),
+        _ => return Err(format!("no kind of names has the number {what}")),
+    };
+    let l = &g.mods.loaded;
+    let own = l.number(kind, &format!("{of}:{name}")).or_else(|| l.number(kind, name));
+    let vanilla = || match kind {
+        What::Item => item_id::search_id(name),
+        What::Projectile => projectile_id::search_id(name),
+        What::Buff => buff_id::search_id(name),
+        What::Sound => crate::given::sound_number(g, name),
+    };
+    own.or_else(vanilla).ok_or(format!("nobody knows {name:?}"))
+}
+
+/// Everything a module can ask for.
+fn linker() -> Result<Linker<Now>, wasmtime::Error> {
+    let mut l: Linker<Now> = Linker::new(engine().map_err(wasmtime::Error::msg)?);
+    let no = wasmtime::Error::msg::<String>;
+    macro_rules! links {
+        ($($name:ident |$c:ident $(, $a:ident: $t:ty)*| $e:expr;)*) => { $(l.func_wrap("game", stringify!($name), move |#[allow(unused_mut)] mut $c: Caller<'_, Now>, $($a: $t),*| $e)?;)* };
+    }
+    links! {
+        get |c, what: i32, slot: i32, field: i32| reach::value(c.data().game()?, what, slot, field, None).map_err(no);
+        set |c, what: i32, slot: i32, field: i32, v: f64| reach::value(c.data().game()?, what, slot, field, Some(v)).map(drop).map_err(no);
+        solid |c, x: i32, y: i32| wasmtime::Result::Ok(reach::solid(c.data().game()?, x, y) as i32);
+        clear_line |c, x: f32, y: f32, to_x: f32, to_y: f32| wasmtime::Result::Ok(reach::clear_line(c.data().game()?, x, y, to_x, to_y) as i32);
+        random |c, below: i32| wasmtime::Result::Ok(reach::random(c.data().game()?, below));
+        shoot |c, owner: i32, x: f32, y: f32, speed_x: f32, speed_y: f32, kind: i32, damage: i32, knock_back: f32, ai0: f32, ai1: f32| waiting(c, |g| reach::shoot(g, owner, x, y, speed_x, speed_y, kind, damage, knock_back, ai0, ai1));
+        kill |c, p: i32| waiting(c, |g| reach::kill(g, p));
+        hurt_npc |c, player: i32, npc: i32, damage: i32, knock_back: f32, direction: i32, crit: i32| waiting(c, |g| reach::hurt_npc(g, player, npc, damage, knock_back, direction, crit != 0));
+        heal |c, player: i32, life: i32| waiting(c, |g| reach::heal(g, player, life));
+        add_buff |c, what: i32, slot: i32, buff: i32, ticks: i32| waiting(c, |g| reach::add_buff(g, what, slot, buff, ticks));
+        dust |c, x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32, floats: i32| {
+            reach::dust(c.data().game()?, x, y, width, height, kind, speed_x, speed_y, alpha, scale, floats != 0);
+            wasmtime::Result::Ok(())
+        };
+        light |c, x: f32, y: f32, red: f32, green: f32, blue: f32| wasmtime::Result::Ok(reach::light(c.data().game()?, x, y, red, green, blue));
+        sound |c, sound: i32, x: f32, y: f32, volume: f32, pitch: f32| reach::sound(c.data().game()?, sound, x, y, volume, pitch).map_err(no);
+        drop_item |c, x: f32, y: f32, item: i32, stack: i32| waiting(c, |g| reach::drop_item(g, x, y, item, stack));
+        number |c, what: i32, at: i32, len: i32| {
+            let name = text(&mut c, at, len)?;
+            number(c.data().game()?, &c.data().of, what, &name).map_err(no)
+        };
+        say |c, at: i32, len: i32| {
+            let t = text(&mut c, at, len)?;
+            println!("[MODS] {}: {t}", c.data().of);
+            wasmtime::Result::Ok(())
+        };
+    }
+    Ok(l)
+}
+
+/// The functions a module may have: its place in `Calls`, of what, how the name ends, what it is called with and whether it answers (`i`: a whole number,
+/// `f`: a part one, after `>` the answer).
+macro_rules! functions {
+    ($($field:ident $of:ident $end:literal $form:literal ($($p:ty),*) $r:ty;)*) => {
+        #[derive(Default)]
+        struct Calls { $($field: Option<TypedFunc<($($p,)*), $r>>,)* }
+        const FUNCTIONS: &[(Of, &str, &str)] = &[$((Of::$of, $end, $form)),*];
+        impl Calls {
+            fn put(&mut self, i: &Instance, s: &mut Store<Now>, e: &Export) -> Result<(), wasmtime::Error> {
+                $(if e.of == Of::$of && e.end == $end {
+                    self.$field = Some(i.get_typed_func(s, &e.name)?);
+                    return Ok(());
+                })*
+                Ok(())
+            }
+        }
+    };
+}
+functions! {
+    can_use Item "can_use" "i>i" (i32) i32;
+    use_item Item "use" "i>" (i32) ();
+    hold Item "hold" "i>" (i32) ();
+    shoot Item "shoot" "iffffiif>i" (i32, f32, f32, f32, f32, i32, i32, f32) i32;
+    item_hit_npc Item "hit_npc" "iiifi>" (i32, i32, i32, f32, i32) ();
+    projectile_pre_ai Projectile "pre_ai" "i>i" (i32) i32;
+    projectile_ai Projectile "ai" "i>" (i32) ();
+    projectile_post_ai Projectile "post_ai" "i>" (i32) ();
+    kill Projectile "kill" "i>i" (i32) i32;
+    collide Projectile "collide" "iff>i" (i32, f32, f32) i32;
+    projectile_hit_npc Projectile "hit_npc" "iiifi>" (i32, i32, i32, f32, i32) ();
+    projectile_hit_player Projectile "hit_player" "ii>" (i32, i32) ();
+    player_buff Buff "player" "ii>" (i32, i32) ();
+    npc_buff Buff "npc" "ii>" (i32, i32) ();
+    pre_ai Npc "pre_ai" "i>i" (i32) i32;
+    ai Npc "ai" "i>" (i32) ();
+    post_ai Npc "post_ai" "i>" (i32) ();
+}
+
+impl Code {
+    /// Compiles a module; whether it asks for something the game has not is said here.
+    pub fn read(bytes: &[u8]) -> Result<Code, String> {
+        let m = wasmtime::Module::new(engine()?, bytes).map_err(said)?;
+        linker().and_then(|l| l.instantiate_pre(&m)).map_err(said)?;
+        Ok(Code(m))
+    }
+
+    /// Finds what each function listens to. `own`: the numbers of the mod's things by their names.
+    pub fn exports(&self, own: &dyn Fn(What, &str) -> Option<i32>) -> Result<Vec<Export>, String> {
+        let mut all = vec![];
+        for e in self.0.exports() {
+            let ExternType::Func(f) = e.ty() else { continue };
+            let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc)];
+            let Some((rest, of)) = starts.iter().find_map(|(s, of)| Some((e.name().strip_prefix(s)?, *of))) else { continue };
+            // The longest end that fits: `x_post_ai` is no `ai` of `x_post`.
+            let fits = FUNCTIONS.iter().filter(|f| f.0 == of).filter_map(|f| Some((rest.strip_suffix(f.1)?.strip_suffix('_')?, f)));
+            let (thing, &(_, end, form)) = fits.max_by_key(|f| f.1 .1.len()).ok_or(format!("the function {}: nothing ends so (see rust/mods/api)", e.name()))?;
+            let letter = |t: ValType| match t {
+                ValType::I32 => 'i',
+                ValType::F32 => 'f',
+                _ => '?',
+            };
+            let found = f.params().map(letter).chain(['>']).chain(f.results().map(letter)).collect::<String>();
+            if found != form {
+                return Err(format!("the function {}: it is {found} and must be {form} (i: i32, f: f32, after > the answer)", e.name()));
+            }
+            let kind = match (thing, of) {
+                ("all", _) => None,
+                (n, Of::Item) => own(What::Item, n).or_else(|| item_id::search_id(n)),
+                (n, Of::Projectile) => own(What::Projectile, n).or_else(|| projectile_id::search_id(n)),
+                (n, Of::Buff) => own(What::Buff, n).or_else(|| buff_id::search_id(n)),
+                (n, Of::Npc) => npcid::search_id(n),
+            };
+            if thing != "all" && kind.is_none_or(|k| k <= 0) {
+                return Err(format!("the function {}: nothing is called {thing}", e.name()));
+            }
+            all.push(Export { name: e.name().to_string(), of, kind, end });
+        }
+        Ok(all)
+    }
+
+    /// The module for one game, and who listens to what in it.
+    pub fn start(&self, of: &str, exports: &[Export]) -> Result<Vec<(Of, Option<i32>, Rc<dyn Hooks>)>, String> {
+        let shared = Rc::new(Shared { inside: Cell::new(std::ptr::null_mut()), off: Cell::new(false) });
+        let mut store = Store::new(engine()?, Now { game: std::ptr::null(), of: of.to_string(), shared: shared.clone() });
+        store.set_epoch_deadline(LONGEST_BEATS);
+        let instance = linker().and_then(|l| l.instantiate(&mut store, &self.0)).map_err(said)?;
+        // What a library of Rust has to do first, if anything.
+        if let Ok(f) = instance.get_typed_func::<(), ()>(&mut store, "_initialize") {
+            f.call(&mut store, ()).map_err(said)?;
+        }
+        let mut things: Vec<(Of, Option<i32>, Calls)> = vec![];
+        for e in exports {
+            let n = things.iter().position(|t| (t.0, t.1) == (e.of, e.kind)).unwrap_or_else(|| {
+                things.push((e.of, e.kind, Calls::default()));
+                things.len() - 1
+            });
+            things[n].2.put(&instance, &mut store, e).map_err(said)?;
+        }
+        let store = Rc::new(RefCell::new(store));
+        Ok(things.into_iter().map(|(of_, kind, calls)| (of_, kind, Rc::new(Module { store: store.clone(), shared: shared.clone(), of: of.to_string(), calls }) as Rc<dyn Hooks>)).collect())
+    }
+}
+
+/// What a module does with one kind of thing.
+struct Module {
+    store: Rc<RefCell<Store<Now>>>,
+    shared: Rc<Shared>,
+    of: String,
+    calls: Calls,
 }
 
 impl Module {
-    pub fn load(bytes: &[u8]) -> Result<Module, String> {
-        let engine = Engine::new(Config::new().epoch_interruption(true)).map_err(said)?;
-        let beat = engine.weak();
-        std::thread::spawn(move || {
-            while let Some(e) = beat.upgrade() {
-                e.increment_epoch();
-                drop(e);
-                std::thread::sleep(BEAT);
-            }
-        });
-        let module = wasmtime::Module::new(&engine, bytes).map_err(said)?;
-        let mut l: Linker<Now> = Linker::new(&engine);
-        let field = |f: i32| if (0..ai::FIELDS as i32).contains(&f) { Ok(f as usize) } else { Err(wasmtime::Error::msg(format!("an NPC has no field {f}"))) };
-        l.func_wrap("game", "get", move |c: Caller<'_, Now>, f: i32| Ok(Direct(c.data().game(), &c.data().npc).get(field(f)?))).map_err(said)?;
-        l.func_wrap("game", "set", move |c: Caller<'_, Now>, f: i32, v: f32| Ok(Direct(c.data().game(), &c.data().npc).set(field(f)?, v))).map_err(said)?;
-        l.func_wrap("game", "solid", |c: Caller<'_, Now>, x: i32, y: i32| Tiles(c.data().game()).solid(x, y) as i32).map_err(said)?;
-        l.func_wrap("game", "random", |c: Caller<'_, Now>, below: i32| Tiles(c.data().game()).random(below.max(0))).map_err(said)?;
-        l.func_wrap("game", "shoot", |c: Caller<'_, Now>, x: f32, y: f32, speed_x: f32, speed_y: f32| waiting(c, |g| Tiles(g).shoot(x, y, speed_x, speed_y))).map_err(said)?;
-        l.func_wrap("game", "run_ai", |c: Caller<'_, Now>, i: i32| {
-            waiting(c, |g| super::pre_ai(g, g.main.npc.get().at(i.clamp(0, 199) as usize).get()) as i32)
-        })
-        .map_err(said)?;
-        let shared = Rc::new(Shared { inside: Cell::new(std::ptr::null_mut()), off: Cell::new(false) });
-        let mut store = Store::new(&engine, Now { game: std::ptr::null(), npc: Ref::default(), shared: shared.clone() });
-        store.set_epoch_deadline(LONGEST_BEATS);
-        let instance = l.instantiate(&mut store, &module).map_err(said)?;
-        Ok(Module { store: Rc::new(RefCell::new(store)), instance, shared })
-    }
-
-    /// The AI in one of the module's functions. `copied`: the NPC's numbers lie in the module's memory during the call.
-    pub fn ai(&self, function: &str, copied: bool) -> Result<Ai, String> {
-        let mut s = self.store.borrow_mut();
-        let run = self.instance.get_typed_func::<(), ()>(&mut *s, function).map_err(said)?;
-        let copy = if copied {
-            let memory = self.instance.get_memory(&mut *s, "memory").ok_or("the module has no memory")?;
-            let at = self.instance.get_typed_func::<(), i32>(&mut *s, "copy_at").and_then(|f| f.call(&mut *s, ())).map_err(said)?;
-            Some((memory, at as u32 as usize))
-        } else {
-            None
-        };
-        Ok(Ai { store: self.store.clone(), shared: self.shared.clone(), run, copy, name: function.to_string() })
-    }
-}
-
-pub struct Ai {
-    store: Rc<RefCell<Store<Now>>>,
-    shared: Rc<Shared>,
-    run: TypedFunc<(), ()>,
-    copy: Option<(Memory, usize)>,
-    name: String,
-}
-
-type Copy = [u8; ai::FIELDS * 4];
-
-impl Ai {
-    fn call(&self, mut c: impl AsContextMut<Data = Now>, g: &Game, n: &Ref<npc::Object>) -> Result<(), wasmtime::Error> {
-        c.as_context_mut().set_epoch_deadline(LONGEST_BEATS);
-        let (game, npc) = {
-            let mut s = c.as_context_mut();
-            let now = s.data_mut();
-            (std::mem::replace(&mut now.game, g), std::mem::replace(&mut now.npc, n.clone()))
-        };
-        let mut direct = Direct(g, n);
-        let mut held: Copy = [0; ai::FIELDS * 4];
-        let mut went = Ok(());
-        if let Some((m, at)) = &self.copy {
-            // A call around this one has its own copy at the same place.
-            went = went.and(m.read(c.as_context(), *at, &mut held).map_err(Into::into));
-            let mut b: Copy = [0; ai::FIELDS * 4];
-            (0..ai::FIELDS).for_each(|f| b[f * 4..f * 4 + 4].copy_from_slice(&direct.get(f).to_le_bytes()));
-            went = went.and(m.write(c.as_context_mut(), *at, &b).map_err(Into::into));
-        }
-        went = went.and_then(|_| self.run.call(c.as_context_mut(), ()));
-        if let Some((m, at)) = &self.copy {
-            let mut b: Copy = [0; ai::FIELDS * 4];
-            if went.is_ok() {
-                went = m.read(c.as_context(), *at, &mut b).map_err(Into::into);
-                ai::CHANGED.iter().for_each(|f| direct.set(*f, f32::from_le_bytes(b[f * 4..f * 4 + 4].try_into().unwrap())));
-            }
-            let _ = m.write(c.as_context_mut(), *at, &held);
-        }
-        let mut s = c.as_context_mut();
-        let now = s.data_mut();
-        (now.game, now.npc) = (game, npc);
-        went
-    }
-}
-
-impl NpcHooks for Ai {
-    fn pre_ai(&self, g: &Game, n: &Ref<npc::Object>) -> bool {
+    fn call<P: WasmParams, R: WasmResults>(&self, g: &Game, f: &Option<TypedFunc<P, R>>, with: P) -> Option<R> {
+        let f = f.as_ref()?;
         if self.shared.off.get() {
-            return true;
+            return None;
+        }
+        fn run<P: WasmParams, R: WasmResults>(mut c: impl AsContextMut<Data = Now>, g: &Game, f: &TypedFunc<P, R>, with: P) -> Result<R, wasmtime::Error> {
+            c.as_context_mut().set_epoch_deadline(LONGEST_BEATS);
+            let before = std::mem::replace(&mut c.as_context_mut().data_mut().game, g);
+            let r = f.call(c.as_context_mut(), with);
+            c.as_context_mut().data_mut().game = before;
+            r
         }
         let inside = self.shared.inside.get();
         let went = if inside.is_null() {
-            self.call(&mut *self.store.borrow_mut(), g, n)
+            run(&mut *self.store.borrow_mut(), g, f, with)
         } else {
-            // Set by `waiting`, which holds the caller for as long as this is set and does not touch it meanwhile.
-            self.call(unsafe { &mut *inside }, g, n)
+            // SAFETY: set by `waiting`, which holds the caller for as long as this is set and does not touch it meanwhile.
+            run(unsafe { &mut *inside }, g, f, with)
         };
-        if let Err(e) = went {
-            eprintln!("[MODS] {} failed and is switched off: {}", self.name, said(e));
-            self.shared.off.set(true);
-            return true;
-        }
-        false
+        went.map_err(|e| {
+            // A call inside another one of the same mod may have failed first.
+            if !self.shared.off.replace(true) {
+                super::tell(g, format!("The mod {} failed and is switched off until the next start: {}", self.of, said(e)));
+            }
+        })
+        .ok()
+    }
+    /// A question whose answer 0 is no; without an answer vanilla goes on.
+    fn asks<P: WasmParams>(&self, g: &Game, f: &Option<TypedFunc<P, i32>>, with: P) -> bool {
+        self.call(g, f, with) != Some(0)
+    }
+    /// `pre_ai` and, in vanilla's place, `ai`.
+    fn moves(&self, g: &Game, pre: &Option<TypedFunc<(i32,), i32>>, ai: &Option<TypedFunc<(i32,), ()>>, who: i32) -> bool {
+        self.asks(g, pre, (who,)) && self.call(g, ai, (who,)).is_none()
+    }
+}
+
+impl Hooks for Module {
+    fn pre_ai(&self, g: &Game, n: &Npc) -> bool {
+        self.moves(g, &self.calls.pre_ai, &self.calls.ai, n.who_am_i.get())
+    }
+    fn post_ai(&self, g: &Game, n: &Npc) {
+        self.call(g, &self.calls.post_ai, (n.who_am_i.get(),));
+    }
+    fn can_use(&self, g: &Game, p: &Player, _: &Item) -> bool {
+        self.asks(g, &self.calls.can_use, (p.who_am_i.get(),))
+    }
+    fn use_item(&self, g: &Game, p: &Player, _: &Item) {
+        self.call(g, &self.calls.use_item, (p.who_am_i.get(),));
+    }
+    fn hold(&self, g: &Game, p: &Player, _: &Item) {
+        self.call(g, &self.calls.hold, (p.who_am_i.get(),));
+    }
+    fn shoot(&self, g: &Game, p: &Player, _: &Item, s: Shot) -> bool {
+        self.asks(g, &self.calls.shoot, (p.who_am_i.get(), s.at.x, s.at.y, s.speed.x, s.speed.y, s.kind, s.damage, s.knock_back))
+    }
+    fn item_hit_npc(&self, g: &Game, p: &Player, _: &Item, n: &Npc, damage: i32, knock_back: f32, crit: bool) {
+        self.call(g, &self.calls.item_hit_npc, (p.who_am_i.get(), n.who_am_i.get(), damage, knock_back, crit as i32));
+    }
+    fn projectile_pre_ai(&self, g: &Game, p: &Projectile) -> bool {
+        self.moves(g, &self.calls.projectile_pre_ai, &self.calls.projectile_ai, p.who_am_i.get())
+    }
+    fn projectile_post_ai(&self, g: &Game, p: &Projectile) {
+        self.call(g, &self.calls.projectile_post_ai, (p.who_am_i.get(),));
+    }
+    fn kill(&self, g: &Game, p: &Projectile) -> bool {
+        self.asks(g, &self.calls.kill, (p.who_am_i.get(),))
+    }
+    fn collide(&self, g: &Game, p: &Projectile, before: Vector2) -> bool {
+        self.asks(g, &self.calls.collide, (p.who_am_i.get(), before.x, before.y))
+    }
+    fn projectile_hit_npc(&self, g: &Game, p: &Projectile, n: &Npc, damage: i32, knock_back: f32, crit: bool) {
+        self.call(g, &self.calls.projectile_hit_npc, (p.who_am_i.get(), n.who_am_i.get(), damage, knock_back, crit as i32));
+    }
+    fn projectile_hit_player(&self, g: &Game, p: &Projectile, who: &Player) {
+        self.call(g, &self.calls.projectile_hit_player, (p.who_am_i.get(), who.who_am_i.get()));
+    }
+    fn player_buff(&self, g: &Game, p: &Player, slot: i32) {
+        self.call(g, &self.calls.player_buff, (p.who_am_i.get(), slot));
+    }
+    fn npc_buff(&self, g: &Game, n: &Npc, slot: i32) {
+        self.call(g, &self.calls.npc_buff, (n.who_am_i.get(), slot));
     }
 }

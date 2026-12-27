@@ -1,0 +1,279 @@
+//! Plan 82, 14c-1: what mods do with items, projectiles, buffs and NPCs, and the functions the translated code calls for it (ModSource.cs).
+
+use crate::game::Game;
+use crate::state::{item, net_message, npc, player, projectile, projectile_key};
+use std::cell::RefCell;
+use std::rc::Rc;
+use terraria_rs::projectile::PROJECTILE_TYPES;
+use trs_worldgen::rt::Ref;
+use trs_worldgen::vals::Vector2;
+
+pub type Npc = Ref<npc::Object>;
+pub type Player = Ref<player::Object>;
+pub type Projectile = Ref<projectile::Object>;
+pub type Item = Ref<item::Object>;
+
+/// A shot that is about to be made.
+#[derive(Clone, Copy, Debug)]
+pub struct Shot {
+    pub at: Vector2,
+    pub speed: Vector2,
+    pub kind: i32,
+    pub damage: i32,
+    pub knock_back: f32,
+}
+
+/// What a mod does with a kind of thing. A `bool` says whether vanilla's own code runs too.
+#[allow(unused_variables)]
+pub trait Hooks {
+    fn pre_ai(&self, g: &Game, n: &Npc) -> bool {
+        true
+    }
+    fn post_ai(&self, g: &Game, n: &Npc) {}
+
+    fn can_use(&self, g: &Game, p: &Player, i: &Item) -> bool {
+        true
+    }
+    fn use_item(&self, g: &Game, p: &Player, i: &Item) {}
+    fn hold(&self, g: &Game, p: &Player, i: &Item) {}
+    fn shoot(&self, g: &Game, p: &Player, i: &Item, s: Shot) -> bool {
+        true
+    }
+    fn item_hit_npc(&self, g: &Game, p: &Player, i: &Item, n: &Npc, damage: i32, knock_back: f32, crit: bool) {}
+
+    fn projectile_pre_ai(&self, g: &Game, p: &Projectile) -> bool {
+        true
+    }
+    fn projectile_post_ai(&self, g: &Game, p: &Projectile) {}
+    fn kill(&self, g: &Game, p: &Projectile) -> bool {
+        true
+    }
+    /// It met a tile; `before` is the speed it had. False: it goes on.
+    fn collide(&self, g: &Game, p: &Projectile, before: Vector2) -> bool {
+        true
+    }
+    fn projectile_hit_npc(&self, g: &Game, p: &Projectile, n: &Npc, damage: i32, knock_back: f32, crit: bool) {}
+    fn projectile_hit_player(&self, g: &Game, p: &Projectile, who: &Player) {}
+
+    fn player_buff(&self, g: &Game, p: &Player, slot: i32) {}
+    fn npc_buff(&self, g: &Game, n: &Npc, slot: i32) {}
+}
+
+/// Which things a hook listens to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Of {
+    Item,
+    Projectile,
+    Npc,
+    Buff,
+}
+
+type List = Vec<Vec<Rc<dyn Hooks>>>;
+
+/// Who listens, by the kind of the thing.
+#[derive(Default)]
+pub struct Table {
+    items: List,
+    projectiles: List,
+    npcs: List,
+    buffs: List,
+}
+
+impl Table {
+    /// From who listens to which kind (`None`: all), in the order of loading.
+    pub fn new(g: &Game, all: Vec<(Of, Option<i32>, Rc<dyn Hooks>)>) -> Table {
+        let make = |of: Of, count: i32| {
+            let mut l: List = vec![];
+            for (_, kind, h) in all.iter().filter(|a| a.0 == of) {
+                l.resize_with(l.len().max(count as usize), Vec::new);
+                match kind {
+                    Some(k) => l[*k as usize].push(h.clone()),
+                    None => l.iter_mut().for_each(|v| v.push(h.clone())),
+                }
+            }
+            l
+        };
+        Table { items: make(Of::Item, g.item_id.count.get() as i32), projectiles: make(Of::Projectile, g.projectile_id.count.get() as i32), npcs: make(Of::Npc, g.npcid.count.get() as i32), buffs: make(Of::Buff, g.buff_id.count.get()) }
+    }
+    fn list(&self, of: Of) -> &List {
+        match of {
+            Of::Item => &self.items,
+            Of::Projectile => &self.projectiles,
+            Of::Npc => &self.npcs,
+            Of::Buff => &self.buffs,
+        }
+    }
+}
+
+impl super::Mods {
+    #[inline]
+    fn who(&self, of: Of, kind: i32) -> &[Rc<dyn Hooks>] {
+        self.hooks.get().and_then(|t| t.list(of).get(kind as usize)).map_or(&[], |v| v)
+    }
+}
+
+/// Every mod is asked, also after one has said no (as in tModLoader).
+fn ask(all: &[Rc<dyn Hooks>], f: impl Fn(&dyn Hooks) -> bool) -> bool {
+    all.iter().fold(true, |vanilla, m| f(&**m) && vanilla)
+}
+
+// ---- NPCs
+
+#[inline]
+pub fn pre_ai(g: &Game, n: Npc) -> bool {
+    ask(g.mods.who(Of::Npc, n.type_.get()), |m| m.pre_ai(g, &n))
+}
+#[inline]
+pub fn post_ai(g: &Game, n: Npc) {
+    g.mods.who(Of::Npc, n.type_.get()).iter().for_each(|m| m.post_ai(g, &n));
+}
+
+// ---- Items
+
+#[inline]
+pub fn can_use_item(g: &Game, p: Player, i: Item) -> bool {
+    ask(g.mods.who(Of::Item, i.type_.get()), |m| m.can_use(g, &p, &i))
+}
+#[inline]
+pub fn use_item(g: &Game, p: Player, i: Item) {
+    g.mods.who(Of::Item, i.type_.get()).iter().for_each(|m| m.use_item(g, &p, &i));
+}
+#[inline]
+pub fn hold_item(g: &Game, p: Player, i: Item) {
+    g.mods.who(Of::Item, i.type_.get()).iter().for_each(|m| m.hold(g, &p, &i));
+}
+#[inline]
+#[allow(clippy::too_many_arguments)]
+pub fn shoot(g: &Game, p: Player, i: Item, at: Vector2, x: f32, y: f32, kind: i32, damage: i32, knock_back: f32) -> bool {
+    ask(g.mods.who(Of::Item, i.type_.get()), |m| m.shoot(g, &p, &i, Shot { at, speed: Vector2::new_f32_f32(x, y), kind, damage, knock_back }))
+}
+#[inline]
+pub fn item_hit_npc(g: &Game, p: Player, i: Item, n: Npc, damage: i32, knock_back: f32, crit: bool) {
+    g.mods.who(Of::Item, i.type_.get()).iter().for_each(|m| m.item_hit_npc(g, &p, &i, &n, damage, knock_back, crit));
+}
+
+// ---- Buffs
+
+#[inline]
+pub fn player_buff(g: &Game, p: Player, slot: i32) {
+    if g.mods.hooks.get().is_some() {
+        g.mods.who(Of::Buff, p.buff_type.get().at(slot as usize).get()).iter().for_each(|m| m.player_buff(g, &p, slot));
+    }
+}
+#[inline]
+pub fn npc_buff(g: &Game, n: Npc, slot: i32) {
+    if g.mods.hooks.get().is_some() {
+        g.mods.who(Of::Buff, n.buff_type.get().at(slot as usize).get()).iter().for_each(|m| m.npc_buff(g, &n, slot));
+    }
+}
+
+// ---- Projectiles
+
+/// A mod's projectile while vanilla's code sees the number of the one it is like.
+struct Worn {
+    who: Projectile,
+    /// Its own number, 0 when there is nothing to put back.
+    own: i32,
+    like: i32,
+}
+
+/// Those that wear another's number now, the innermost last.
+#[derive(Default)]
+pub struct Wearing(RefCell<Vec<Worn>>);
+
+/// `Projectile.SetDefaults`: which kind vanilla makes it as. What is made anew wears nothing any more.
+#[inline]
+pub fn projectile_like(g: &Game, p: Projectile, kind: i32) -> i32 {
+    if g.mods.loaded.projectiles.is_empty() {
+        return kind;
+    }
+    g.mods.wearing.0.borrow_mut().iter_mut().filter(|w| w.who.same(&p)).for_each(|w| w.own = 0);
+    g.mods.loaded.projectile(kind).map_or(kind, |m| m.like)
+}
+#[inline]
+pub fn enter_projectile(g: &Game, p: Projectile) {
+    if !g.mods.loaded.projectiles.is_empty() {
+        let own = p.type_.get();
+        let like = g.mods.loaded.projectile(own).map_or(own, |m| m.like);
+        p.type_.set(like);
+        g.mods.wearing.0.borrow_mut().push(Worn { who: p, own: if own == like { 0 } else { own }, like });
+    }
+}
+#[inline]
+pub fn leave_projectile(g: &Game, p: Projectile) {
+    if g.mods.loaded.projectiles.is_empty() {
+        return;
+    }
+    // An exception may have left some behind.
+    while let Some(w) = g.mods.wearing.0.borrow_mut().pop() {
+        // Vanilla's code may have made it into another kind.
+        if w.own != 0 && w.who.type_.get() == w.like {
+            w.who.type_.set(w.own);
+        }
+        if w.who.same(&p) {
+            break;
+        }
+    }
+}
+
+/// Asks the mods about a projectile, which has its own number meanwhile.
+fn own<R>(g: &Game, p: &Projectile, none: R, f: impl FnOnce(&[Rc<dyn Hooks>]) -> R) -> R {
+    if g.mods.hooks.get().is_none_or(|t| t.projectiles.is_empty()) {
+        return none;
+    }
+    let now = p.type_.get();
+    let own = if now >= PROJECTILE_TYPES as i32 { now } else { g.mods.wearing.0.borrow().iter().rev().find(|w| w.own != 0 && w.like == now && w.who.same(p)).map_or(now, |w| w.own) };
+    let all = g.mods.who(Of::Projectile, own);
+    if all.is_empty() {
+        return none;
+    }
+    p.type_.set(own);
+    let r = f(all);
+    if p.type_.get() == own {
+        p.type_.set(now);
+    }
+    r
+}
+
+#[inline]
+pub fn pre_projectile_ai(g: &Game, p: Projectile) -> bool {
+    own(g, &p, true, |all| ask(all, |m| m.projectile_pre_ai(g, &p)))
+}
+#[inline]
+pub fn post_projectile_ai(g: &Game, p: Projectile) {
+    own(g, &p, (), |all| all.iter().for_each(|m| m.projectile_post_ai(g, &p)));
+    if let Some(m) = g.mods.loaded.projectile(p.type_.get()).filter(|m| m.frame_time > 0) {
+        let n = p.frame_counter.get() + 1;
+        p.frame_counter.set(n % m.frame_time);
+        if n >= m.frame_time {
+            p.frame.set((p.frame.get() + 1) % m.frames.max(1));
+        }
+    }
+}
+/// It ends. Without vanilla's code it only goes away, and the others are told.
+pub fn pre_kill(g: &Game, p: Projectile) -> bool {
+    let vanilla = own(g, &p, true, |all| ask(all, |m| m.kill(g, &p)));
+    // The mod itself may have ended it.
+    if !vanilla && p.active.get() {
+        p.time_left.set(0);
+        if p.owner.get() == g.main.my_player.get() {
+            player::try_cancel_channel(g, &g.main.player.get().at(p.owner.get() as usize).get(), p.clone());
+            let at = p.position.get();
+            net_message::send_data(g, 29, -1, -1, Default::default(), projectile_key::op_implicit_to_i32_projectile_key(g, p.key.get()), at.x, at.y, 0.0, 0, 0, 0);
+        }
+        p.active.set(false);
+    }
+    vanilla && p.active.get()
+}
+#[inline]
+pub fn tile_collide(g: &Game, p: Projectile, before: Vector2) -> bool {
+    own(g, &p, true, |all| ask(all, |m| m.collide(g, &p, before)))
+}
+#[inline]
+pub fn projectile_hit_npc(g: &Game, p: Projectile, n: Npc, damage: i32, knock_back: f32, crit: bool) {
+    own(g, &p, (), |all| all.iter().for_each(|m| m.projectile_hit_npc(g, &p, &n, damage, knock_back, crit)));
+}
+#[inline]
+pub fn projectile_hit_player(g: &Game, p: Projectile, who: Player) {
+    own(g, &p, (), |all| all.iter().for_each(|m| m.projectile_hit_player(g, &p, &who)));
+}

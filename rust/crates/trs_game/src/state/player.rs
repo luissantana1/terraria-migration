@@ -19576,6 +19576,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
     player::item_check_handle_mount(g, this);
     let mut weapon_damage: i32 = player::get_weapon_damage(g, this, item.clone());
     player::item_check_auto_reuse_logic(g, this, item.clone());
+    crate::mods::hold_item(g, this.clone(), item.clone());
     player::item_check_hack_hold_styles(g, this, item.clone());
     if (this.item_animation.get() < 0i32) {
         this.item_animation.set(0i32);
@@ -19719,6 +19720,7 @@ pub fn item_check<'a>(g: &'a Gen, this: &Ref<player::Object>) {
         }
         if (!flag4 & flag2) {
             player::item_check_start_actual_use(g, this, item.clone());
+            crate::mods::use_item(g, this.clone(), item.clone());
         }
     }
     let mut flag5: bool = this.control_use_item.get();
@@ -22353,7 +22355,7 @@ pub fn item_check_auto_reuse_logic<'a>(g: &'a Gen, this: &Ref<player::Object>, m
 /// `Player.ItemCheck_CanUse` (Player.cs:52746).
 #[inline]
 pub fn item_check_can_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut ignore_cursed: bool) -> bool {
-    return player::item_check_check_can_use_inner(g, this, s_item.clone(), ignore_cursed);
+    return (player::item_check_check_can_use_inner(g, this, s_item.clone(), ignore_cursed) && crate::mods::can_use_item(g, this.clone(), s_item.clone()));
 }
 
 /// `Player.ItemCheck_CatchCritters` (Player.cs:45174).
@@ -26563,6 +26565,9 @@ pub fn item_check_shoot<'a>(
         );
         net_message::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         net_message::send_data(g, 41i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if !crate::mods::shoot(g, this.clone(), s_item.clone(), point_position, num4, num5, proj_to_shoot, damage_v2, knock_back) {
+        return;
     }
     if (proj_to_shoot == 17i32) {
         point_position.x = ((g.main.mouse_x.get() as f32) + g.main.screen_position.get().x);
@@ -31011,7 +31016,8 @@ pub fn item_check_try_destroying_drones<'a>(g: &'a Gen, this: &Ref<player::Objec
 /// `Player.ItemCheck_TryStartUse` (Player.cs:52751).
 #[inline]
 pub fn item_check_try_start_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut s_item: Ref<item::Object>, mut ignore_cursed: bool) -> bool {
-    let mut flag: bool = player::item_check_check_can_use_inner(g, this, s_item.clone(), ignore_cursed);
+    let mut flag: bool =
+        (player::item_check_check_can_use_inner(g, this, s_item.clone(), ignore_cursed) && crate::mods::can_use_item(g, this.clone(), s_item.clone()));
     if flag {
         if !player::item_check_actually_pay_mana(g, this, s_item.clone()) {
             flag = false;
@@ -43622,6 +43628,7 @@ pub fn process_hit_against_npc<'a>(
         npc_damage_tracker::set_source_for_next_hit(g, n_pc.clone(), player_npc_hit_source::from_item(g, s_item.type_.get()));
         let mut num4: i32 = npc::strike_npc(g, &n_pc, num3, knock_back, this.direction.get(), crit, false, this.who_am_i.get());
         player::apply_npc_on_hit_effects(g, this, s_item.clone(), item_rectangle, damage, knock_back, n_pc.clone(), num3, num4);
+        crate::mods::item_hit_npc(g, this.clone(), s_item.clone(), n_pc.clone(), num4, knock_back, crit);
         let mut num5: i32 = banner_system::np_cto_banner(g, npc::banner_id(g, &n_pc));
         if (num5 >= 0i32) {
             this.last_creature_hit.set(num5);
@@ -60347,6 +60354,7 @@ pub fn update_buffs<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
                         v_.set(t_);
                     }
                 }
+                crate::mods::player_buff(g, this.clone(), j);
                 if (unsafe { this.buff_type.r() }.at((j) as usize).get() == 1i32) {
                     this.lava_immune.set(true);
                     this.fire_walk.set(true);

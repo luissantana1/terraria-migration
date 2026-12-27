@@ -221,6 +221,21 @@ impl Lang {
         self.item_tooltip_keys[id] = if tooltip.is_empty() { String::new() } else { tip };
     }
 
+    pub fn add_projectile(&mut self, mgr: &mut LanguageManager, id: i32, key: &str, title: &str) {
+        let name = format!("ProjectileName.{key}");
+        mgr.set_text(&name, title);
+        self.projectile.resize(self.projectile.len().max(id as usize + 1), String::new());
+        self.projectile[id as usize] = name;
+    }
+    pub fn add_buff(&mut self, mgr: &mut LanguageManager, id: i32, key: &str, title: &str, tooltip: &str) {
+        for (list, kind, text) in [(&mut self.buff, "BuffName", title), (&mut self.buff_description, "BuffDescription", tooltip)] {
+            let name = format!("{kind}.{key}");
+            mgr.set_text(&name, text);
+            list.resize(list.len().max(id as usize + 1), String::new());
+            list[id as usize] = name;
+        }
+    }
+
     /// Another name or tooltip for an item that is there.
     pub fn rename_item(&mut self, mgr: &mut LanguageManager, id: i32, title: Option<&str>, tooltip: Option<&str>) {
         let Some(key) = self.item.get(id as usize).cloned() else { return };

@@ -12,3 +12,8 @@ groups = ["Wood"]
 
 [[remove]]
 result = "WoodenArrow"
+
+[[recipe]]
+result = "sample:ember_staff"
+ingredients = [["Wood", 12], ["Torch", 10], ["Gel", 5]]
+station = "WorkBench"

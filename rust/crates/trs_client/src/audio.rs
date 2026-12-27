@@ -27,7 +27,7 @@ use trs_audio::engine::SoundEngineState;
 use trs_audio::env::{AudioIo, FrameEnv, TrackerWorld, Volumes};
 use trs_audio::focus::{self, FocusEnv};
 use trs_audio::ids::SoundRegistry;
-use trs_audio::legacy_player::{LegacyEnv, LegacySoundPlayer, SoundRequest};
+use trs_audio::legacy_player::{MOD_SOUND, LegacyEnv, LegacySoundPlayer, SoundRequest};
 use trs_audio::mixer::{Mixer, Sample, StartOutcome, VoiceId, VoiceParams};
 use trs_audio::music_cue::SharedMusicBackend;
 use trs_audio::music_scene::MusicScene;
@@ -141,7 +141,8 @@ pub fn xnb_loader(root: Arc<AssetRoot>) -> SampleLoader {
                 return None;
             }
         };
-        match Sound::from_xnb(&bytes) {
+        // A mod's is a wave file.
+        match if bytes.starts_with(b"RIFF") { Sound::from_wav(&bytes) } else { Sound::from_xnb(&bytes) } {
             Ok(s) => Some(sample_of(s)),
             Err(e) => {
                 eprintln!("[audio] {key}: {e}");
@@ -192,7 +193,8 @@ impl MixerBackend {
 
     fn sample(&mut self, h: SoundHandle) -> Option<Sample> {
         if !self.cache.contains_key(&h.0) {
-            let s = self.names.get(h.0 as usize).cloned().and_then(|n| (self.loader)(&n));
+            let name = if h.0 & MOD_SOUND != 0 { Some(crate::mod_items::sound_key(h.0 & !MOD_SOUND)) } else { self.names.get(h.0 as usize).cloned() };
+            let s = name.and_then(|n| (self.loader)(&n));
             if s.is_some() {
                 self.loaded += 1;
             }

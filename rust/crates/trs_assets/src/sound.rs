@@ -47,6 +47,44 @@ impl Sound {
         let _duration_ms = r.i32()?;
         Ok(Self { sample_rate, channels, samples, loop_start, loop_length })
     }
+
+    /// A `.wav` of a mod: 16-bit PCM.
+    pub fn from_wav(file: &[u8]) -> Result<Self, AssetError> {
+        let mut r = Reader::new(file);
+        if r.bytes(4)? != b"RIFF" || r.u32().is_err() || r.bytes(4)? != b"WAVE" {
+            return Err(AssetError::Unsupported("no wave file (.wav)".into()));
+        }
+        let mut form = None;
+        loop {
+            let (name, n) = (r.bytes(4)?, r.u32()? as usize);
+            let part = r.bytes(n)?;
+            // Parts of an odd length have a byte more.
+            if n % 2 == 1 {
+                let _ = r.bytes(1);
+            }
+            match (name, form) {
+                (b"fmt ", _) => {
+                    let mut f = Reader::new(part);
+                    let (tag, channels, sample_rate) = (f.u16()?, f.u16()?, f.u32()?);
+                    let (_, _, bits) = (f.u32()?, f.u16()?, f.u16()?);
+                    // 0xFFFE: the kind stands further back, as many programs write it.
+                    let tag = if tag == 0xFFFE { f.bytes(8).and_then(|_| f.u16())? } else { tag };
+                    if tag != WAVE_FORMAT_PCM || bits != 16 {
+                        return Err(AssetError::Unsupported(format!("sound format {tag}, {bits} bits: it must be 16-bit PCM")));
+                    }
+                    if !(1..=2).contains(&channels) || !(8000..=192_000).contains(&sample_rate) {
+                        return Err(AssetError::Unsupported(format!("{channels} channels, {sample_rate} a second")));
+                    }
+                    form = Some((channels, sample_rate));
+                }
+                (b"data", Some((channels, sample_rate))) => {
+                    let samples: Vec<i16> = part.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+                    return Ok(Self { sample_rate, channels, loop_start: 0, loop_length: (samples.len() / channels as usize) as i32, samples });
+                }
+                _ => {}
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -74,6 +112,19 @@ mod tests {
             o.extend_from_slice(&v.to_le_bytes());
         }
         build_uncompressed(&["SoundEffectReader"], &o)
+    }
+
+    #[test]
+    fn a_wav() {
+        let mut f = b"RIFF\0\0\0\0WAVELIST\x03\0\0\0abc\0fmt \x10\0\0\0\x01\0\x02\0".to_vec();
+        f.extend(22050u32.to_le_bytes());
+        f.extend(88200u32.to_le_bytes());
+        f.extend([4, 0, 16, 0]);
+        f.extend(b"data\x08\0\0\0\x01\0\xfe\xff\x03\0\x04\0");
+        let s = Sound::from_wav(&f).unwrap();
+        assert_eq!((s.sample_rate, s.channels, s.loop_length), (22050, 2, 2));
+        assert_eq!(s.samples, [1, -2, 3, 4]);
+        assert!((0..f.len()).all(|n| Sound::from_wav(&f[..n]).is_err()));
     }
 
     #[test]

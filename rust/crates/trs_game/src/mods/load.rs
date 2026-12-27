@@ -4,7 +4,11 @@
 //! Mods/<any folder>/mod.toml        name = "test", version = "1.0", needs = ["other"]
 //!                  /items.toml      [[item]] name = "blade", like = "CopperShortsword", title = "…", tooltip = "…", damage = 40, …
 //!                  /….toml          what it changes in vanilla (14b): see `content`
-//!                  /Images/blade.png
+//!                  /projectiles.toml, /buffs.toml     [[projectile]] and [[buff]] (14c-1): see `read_projectile`, `read_buff`
+//!                  /Images/blade.png                 the picture of its item, projectile or buff of that name
+//!                  /Sounds/zap.wav                   a sound (16-bit PCM), for `use_sound` and its code
+//!                  /Replace/Images/Item_1.png, /Replace/Sounds/Item_1.wav     in the place of vanilla's file of that name
+//!                  /mod.wasm                         its code: see `wasm`
 //! Mods/disabled.txt                 the names of mods that stay out, one a line
 //! Mods/last-load.txt                written at each start: what was loaded, and why something was not
 //! ```
@@ -12,13 +16,14 @@
 //! A mod with a mistake stays out whole, with the reason; the game goes on. The numbers of the items follow vanilla's, in the order of loading, so they
 //! are no name: what is saved is called `mod:item`.
 
-use super::content::Content;
-use crate::state::item_id;
+use super::content::{projectile_field, Content, Reader, Values};
+use crate::state::{buff_id, item_id, projectile, projectile_id};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use terraria_rs::item::defaults_table::VANILLA_ITEM_COUNT;
 use terraria_rs::item_record::ItemRecord;
+use terraria_rs::projectile::PROJECTILE_TYPES;
 use toml::{Table, Value};
 
 #[derive(Debug)]
@@ -31,9 +36,52 @@ pub struct Item {
     /// Its own picture, one still frame, and its size.
     pub image: Option<(PathBuf, (i32, i32))>,
     changes: Vec<(String, Value)>,
-    /// `groups`, `sets` and `research`: read when it has a number.
+    /// `groups`, `sets` and `research`, and the names of projectiles, buffs and sounds: read when it has a number.
     lists: Table,
 }
+
+/// A mod's projectile. It is made as `like` and behaves like it, but for its own values and code.
+#[derive(Debug)]
+pub struct Projectile {
+    pub key: String,
+    pub like: i32,
+    pub title: String,
+    pub image: Option<(PathBuf, (i32, i32))>,
+    /// Its picture has so many, one below the other. `frame_time`: ticks for each; 0: they do not go by themselves.
+    pub frames: i32,
+    pub frame_time: i32,
+    /// Drawn as bright as it is, also in the dark.
+    pub glow: bool,
+    pub changes: Values,
+}
+
+/// A mod's buff. What it does is its code's (`buff_NAME_player`, `buff_NAME_npc`).
+#[derive(Debug)]
+pub struct Buff {
+    pub key: String,
+    /// The one whose lists it stands in and whose picture it has without an own one.
+    pub like: i32,
+    pub title: String,
+    pub tooltip: String,
+    pub image: Option<(PathBuf, (i32, i32))>,
+    /// A debuff cannot be clicked away.
+    pub debuff: Option<bool>,
+    /// Gone when the player leaves the world.
+    pub no_save: Option<bool>,
+    pub no_time: Option<bool>,
+}
+
+/// What a name is the name of: an item and a projectile may have the same one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum What {
+    Item,
+    Projectile,
+    Buff,
+    Sound,
+}
+
+/// The mods' sounds are kinds of `SoundID` of their own, from this number on.
+pub use terraria_rs::item::modded::{FIRST_SOUND, VANILLA_BUFFS};
 
 impl Item {
     /// Makes the values of `like` its own.
@@ -50,6 +98,14 @@ pub struct Mod {
     pub version: String,
     needs: Vec<String>,
     items: Vec<Item>,
+    projectiles: Vec<Projectile>,
+    buffs: Vec<Buff>,
+    /// `mod:name` and the file.
+    sounds: Vec<(String, PathBuf)>,
+    /// The name of a file of vanilla, and what stands in its place.
+    replaced: Vec<(String, PathBuf)>,
+    #[cfg(feature = "wasm")]
+    pub code: Option<(super::wasm::Code, Vec<super::wasm::Export>)>,
     folder: PathBuf,
 }
 
@@ -59,7 +115,12 @@ pub struct Loaded {
     pub mods: Vec<Mod>,
     /// Item `VANILLA_ITEM_COUNT + n` is item `.1` of mod `.0`.
     items: Vec<(usize, usize)>,
-    ids: HashMap<String, i32>,
+    /// The same from `PROJECTILE_TYPES` and from `VANILLA_BUFFS` on.
+    pub(super) projectiles: Vec<(usize, usize)>,
+    buffs: Vec<(usize, usize)>,
+    /// From `FIRST_SOUND` on.
+    pub sounds: Vec<PathBuf>,
+    ids: HashMap<(What, String), i32>,
     /// What they change (14b).
     pub content: Content,
     /// The lines of `last-load.txt`.
@@ -74,8 +135,30 @@ impl Loaded {
         let n = usize::try_from(id.checked_sub(VANILLA_ITEM_COUNT)?).ok()?;
         self.items.get(n).map(|&(m, i)| &self.mods[m].items[i])
     }
+    pub fn projectile(&self, id: i32) -> Option<&Projectile> {
+        let n = usize::try_from(id.checked_sub(PROJECTILE_TYPES as i32)?).ok()?;
+        self.projectiles.get(n).map(|&(m, i)| &self.mods[m].projectiles[i])
+    }
+    pub fn buff(&self, id: i32) -> Option<&Buff> {
+        let n = usize::try_from(id.checked_sub(VANILLA_BUFFS)?).ok()?;
+        self.buffs.get(n).map(|&(m, i)| &self.mods[m].buffs[i])
+    }
+    /// The number of an item.
     pub fn id(&self, key: &str) -> Option<i32> {
-        self.ids.get(key).copied()
+        self.number(What::Item, key)
+    }
+    pub fn number(&self, what: What, key: &str) -> Option<i32> {
+        self.ids.get(&(what, key.to_string())).copied()
+    }
+    pub fn projectiles(&self) -> impl Iterator<Item = (i32, &Projectile)> {
+        (PROJECTILE_TYPES as i32..).zip(self.projectiles.iter().map(|&(m, i)| &self.mods[m].projectiles[i]))
+    }
+    pub fn buffs(&self) -> impl Iterator<Item = (i32, &Buff)> {
+        (VANILLA_BUFFS..).zip(self.buffs.iter().map(|&(m, i)| &self.mods[m].buffs[i]))
+    }
+    /// What stands in the place of vanilla's files, by their names (`Images/Item_1`, `Sounds/Item_1`); a later mod wins.
+    pub fn replaced(&self) -> impl Iterator<Item = &(String, PathBuf)> {
+        self.mods.iter().flat_map(|m| &m.replaced)
     }
     /// The mods' items by their numbers.
     pub fn items(&self) -> impl Iterator<Item = (i32, &Item)> {
@@ -85,6 +168,8 @@ impl Loaded {
         for (id, i) in self.items() {
             texts.lang.add_item(&mut texts.manager, id, &i.key, &i.title, &i.tooltip);
         }
+        self.projectiles().for_each(|(id, p)| texts.lang.add_projectile(&mut texts.manager, id, &p.key, &p.title));
+        self.buffs().for_each(|(id, b)| texts.lang.add_buff(&mut texts.manager, id, &b.key, &b.title, &b.tooltip));
         for (what, s) in &self.content.titles {
             use super::content::Titled::*;
             match *what {
@@ -157,22 +242,44 @@ pub fn read(folder: &Path) -> Loaded {
     loop {
         let loaded: HashSet<&str> = l.mods.iter().map(|m| m.name.as_str()).collect();
         let Some(next) = found.values().find(|m| m.needs.iter().all(|n| loaded.contains(n.as_str()))).map(|m| m.name.clone()) else { break };
-        let m = found.remove(&next).unwrap();
-        if l.items.len() + m.items.len() > MOST {
-            l.report.push(format!("{next} {}: NOT LOADED: more than {MOST} new items in all", m.version));
+        #[allow(unused_mut)]
+        let mut m = found.remove(&next).unwrap();
+        let most = MOST - (PROJECTILE_TYPES - 1);
+        if l.items.len() + m.items.len() > MOST || l.projectiles.len() + m.projectiles.len() > most {
+            l.report.push(format!("{next} {}: NOT LOADED: more than {MOST} new items or {most} projectiles in all", m.version));
             continue;
         }
         let first = VANILLA_ITEM_COUNT + l.items.len() as i32;
-        let id = |key: &str| l.id(key).or_else(|| (first..).zip(&m.items).find(|(_, i)| i.key == key).map(|(id, _)| id));
+        let mut own: HashMap<(What, String), i32> = HashMap::new();
+        own.extend((first..).zip(&m.items).map(|(n, i)| ((What::Item, i.key.clone()), n)));
+        own.extend((PROJECTILE_TYPES as i32 + l.projectiles.len() as i32..).zip(&m.projectiles).map(|(n, i)| ((What::Projectile, i.key.clone()), n)));
+        own.extend((VANILLA_BUFFS + l.buffs.len() as i32..).zip(&m.buffs).map(|(n, i)| ((What::Buff, i.key.clone()), n)));
+        own.extend((FIRST_SOUND + l.sounds.len() as i32..).zip(&m.sounds).map(|(n, i)| ((What::Sound, i.0.clone()), n)));
+        let id = |what: What, key: &str| l.number(what, key).or_else(|| own.get(&(what, key.to_string())).copied());
         let content = Content::read(&m.folder, &id).and_then(|mut c| {
-            for (id, i) in (first..).zip(&m.items) {
-                c.lists(id, &mut i.lists.clone()).map_err(|e| format!("items.toml, {}: {e}", i.key))?;
+            // Before what the new items name is added to it.
+            let counts = c.counts();
+            for (id_, i) in (first..).zip(&m.items) {
+                c.lists(id_, &mut i.lists.clone(), &Reader { id: &id }).map_err(|e| format!("items.toml, {}: {e}", i.key))?;
+            }
+            Ok((c, counts))
+        });
+        #[cfg(feature = "wasm")]
+        let content = content.and_then(|c| {
+            if let Some((code, exports)) = &mut m.code {
+                *exports = code.exports(&|what, name| own.get(&(what, format!("{next}:{name}"))).copied()).map_err(|e| format!("mod.wasm: {e}"))?;
             }
             Ok(c)
         });
         match content {
-            Ok(c) => {
-                l.report.push(format!("{next} {}: loaded, {} items{}", m.version, m.items.len(), c.counts()));
+            Ok((c, counts)) => {
+                #[cfg(feature = "wasm")]
+                let functions = m.code.as_ref().map_or(0, |c| c.1.len());
+                #[cfg(not(feature = "wasm"))]
+                let functions = 0;
+                let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.sounds.len(), "sounds"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
+                let more: String = more.iter().filter(|a| a.0 > 0).map(|a| format!(", {} {}", a.0, a.1)).collect();
+                l.report.push(format!("{next} {}: loaded, {} items{more}{}", m.version, m.items.len(), counts));
                 l.content.add(c);
             }
             Err(e) => {
@@ -180,10 +287,12 @@ pub fn read(folder: &Path) -> Loaded {
                 continue;
             }
         }
-        for (n, i) in m.items.iter().enumerate() {
-            l.ids.insert(i.key.clone(), VANILLA_ITEM_COUNT + l.items.len() as i32);
-            l.items.push((l.mods.len(), n));
-        }
+        let me = l.mods.len();
+        l.ids.extend(own);
+        l.items.extend((0..m.items.len()).map(|n| (me, n)));
+        l.projectiles.extend((0..m.projectiles.len()).map(|n| (me, n)));
+        l.buffs.extend((0..m.buffs.len()).map(|n| (me, n)));
+        l.sounds.extend(m.sounds.iter().map(|s| s.1.clone()));
         l.mods.push(m);
     }
     for m in found.values() {
@@ -232,20 +341,131 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
         Some(v) => v.try_into().map_err(|_| "mod.toml: needs is not a list of names")?,
     };
     nothing_left(&t).map_err(in_file)?;
-    let mut items: Vec<Item> = vec![];
-    if folder.join("items.toml").is_file() {
-        let mut t = table(&folder.join("items.toml"))?;
-        // The rest of the file is read by `Content::read`.
-        let rows: Vec<Table> = t.remove("item").map_or(Ok(vec![]), |v| v.try_into().map_err(|_| "items.toml: the items are not [[item]]"))?;
+    let items = rows(folder, "items.toml", "item", |t| read_item(folder, &name, t), |i| &i.key)?;
+    let projectiles = rows(folder, "projectiles.toml", "projectile", |t| read_projectile(folder, &name, t), |i| &i.key)?;
+    let buffs = rows(folder, "buffs.toml", "buff", |t| read_buff(folder, &name, t), |i| &i.key)?;
+    let mut sounds = vec![];
+    for (n, file) in files(&folder.join("Sounds"), "wav")? {
+        let mut t = Table::from_iter([("name".to_string(), Value::String(n))]);
+        sounds.push((format!("{name}:{}", good_name(&mut t).map_err(|e| format!("Sounds: {e}"))?), sound_file(&file)?));
+    }
+    let mut replaced = vec![];
+    for (n, file) in files(&folder.join("Replace/Images"), "png")? {
+        picture_size(&file, 4096).map_err(|e| format!("Replace/Images/{n}.png: {e}"))?;
+        replaced.push((format!("Images/{n}"), file));
+    }
+    for (n, file) in files(&folder.join("Replace/Sounds"), "wav")? {
+        replaced.push((format!("Sounds/{n}"), sound_file(&file)?));
+    }
+    let code = std::fs::read(folder.join("mod.wasm")).ok();
+    #[cfg(not(feature = "wasm"))]
+    if code.is_some() {
+        return Err("it has code (mod.wasm), and this program is built without `wasm`".into());
+    }
+    #[cfg(feature = "wasm")]
+    let code = code.map(|b| super::wasm::Code::read(&b).map(|c| (c, vec![]))).transpose().map_err(|e| format!("mod.wasm: {e}"))?;
+    Ok(Mod {
+        name,
+        version,
+        needs,
+        items,
+        projectiles,
+        buffs,
+        sounds,
+        replaced,
+        #[cfg(feature = "wasm")]
+        code,
+        folder: folder.to_path_buf(),
+    })
+}
+
+/// The new things of a file. Its other rows are read by `Content::read`.
+fn rows<T>(folder: &Path, file: &str, kind: &str, read: impl Fn(Table) -> Result<T, String>, key: impl Fn(&T) -> &String) -> Result<Vec<T>, String> {
+    let mut all: Vec<T> = vec![];
+    if folder.join(file).is_file() {
+        let mut t = table(&folder.join(file))?;
+        let rows: Vec<Table> = t.remove(kind).map_or(Ok(vec![]), |v| v.try_into().map_err(|_| format!("{file}: {kind} is not [[{kind}]]")))?;
         for (n, row) in rows.into_iter().enumerate() {
-            let i = read_item(folder, &name, row).map_err(|e| format!("items.toml, item {}: {e}", n + 1))?;
-            if items.iter().any(|o| o.key == i.key) {
-                return Err(format!("items.toml: {} is there twice", i.key));
+            let i = read(row).map_err(|e| format!("{file}, {kind} {}: {e}", n + 1))?;
+            if all.iter().any(|o| key(o) == key(&i)) {
+                return Err(format!("{file}: {} is there twice", key(&i)));
             }
-            items.push(i);
+            all.push(i);
         }
     }
-    Ok(Mod { name, version, needs, items, folder: folder.to_path_buf() })
+    Ok(all)
+}
+
+/// The files of a folder and of those in it with this ending, by their names without it.
+fn files(folder: &Path, end: &str) -> Result<Vec<(String, PathBuf)>, String> {
+    let mut all = vec![];
+    let Ok(entries) = std::fs::read_dir(folder) else { return Ok(all) };
+    for e in entries.flatten() {
+        let (path, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
+        if path.is_dir() {
+            all.extend(files(&path, end)?.into_iter().map(|(n, f)| (format!("{name}/{n}"), f)));
+        } else if let Some(n) = name.strip_suffix(end).and_then(|n| n.strip_suffix('.')) {
+            all.push((n.to_string(), std::fs::canonicalize(&path).map_err(|e| format!("{}: {e}", path.display()))?));
+        }
+    }
+    all.sort();
+    Ok(all)
+}
+
+/// Reads a sound whole, so that a broken one is said here.
+fn sound_file(file: &Path) -> Result<PathBuf, String> {
+    let name = || file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let b = std::fs::read(file).map_err(|e| format!("{}: {e}", name()))?;
+    trs_assets::sound::Sound::from_wav(&b).map_err(|e| format!("{}: {e}", name()))?;
+    Ok(file.to_path_buf())
+}
+
+/// `Images/NAME.png`, if it is there.
+fn picture(folder: &Path, name: &str) -> Result<Option<(PathBuf, (i32, i32))>, String> {
+    let file = folder.join("Images").join(format!("{name}.png"));
+    if !file.is_file() {
+        return Ok(None);
+    }
+    let file = std::fs::canonicalize(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let size = picture_size(&file, 1024).map_err(|e| format!("Images/{name}.png: {e}"))?;
+    Ok(Some((file, size)))
+}
+
+fn maybe(t: &mut Table, key: &str) -> Result<Option<bool>, String> {
+    t.remove(key).map(|v| flag(&v)).transpose().map(|v| v.map(|b| b != 0)).map_err(|e| format!("{key} {e}"))
+}
+
+/// `[[projectile]] name = "bolt", like = "WoodenArrowFriendly", title = "…", frames = 4, frame_time = 5, glow = true, penetrate = 3, …`: the values of
+/// `content::projectile_field`.
+fn read_projectile(folder: &Path, owner: &str, mut t: Table) -> Result<Projectile, String> {
+    let name = good_name(&mut t)?;
+    let like = text(&mut t, "like")?.ok_or(format!("{name}: no like, the projectile of vanilla it behaves like"))?;
+    let like = projectile_id::search_id(&like).filter(|id| *id > 0).ok_or(format!("{name}: vanilla has no projectile {like:?}"))?;
+    let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
+    let number = |t: &mut Table, key: &str, low: i64, none: i32| t.remove(key).map_or(Ok(none), |v| whole(&v, low, 1000)).map_err(|e| format!("{name}: {key} {e}"));
+    let (frames, frame_time) = (number(&mut t, "frames", 1, 1)?, number(&mut t, "frame_time", 0, 0)?);
+    let glow = maybe(&mut t, "glow")?.unwrap_or(false);
+    let image = picture(folder, &name)?;
+    match &image {
+        None if frames > 1 || frame_time > 0 => return Err(format!("{name}: frames without a picture Images/{name}.png")),
+        Some((_, (_, high))) if high % frames != 0 => return Err(format!("{name}: its picture is {high} high, which is no {frames} equal frames")),
+        _ => {}
+    }
+    let changes: Values = t.into_iter().collect();
+    changes.iter().try_for_each(|(n, v)| projectile_field(&projectile::Object::default(), n, v).map_err(|e| format!("{name}: {n} {e}")))?;
+    Ok(Projectile { key: format!("{owner}:{name}"), like, title, image, frames, frame_time, glow, changes })
+}
+
+/// `[[buff]] name = "burning", like = "OnFire", title = "…", tooltip = "…", debuff = true, no_save = true, no_time = true`; the last three as `like` has them.
+fn read_buff(folder: &Path, owner: &str, mut t: Table) -> Result<Buff, String> {
+    let name = good_name(&mut t)?;
+    let like = text(&mut t, "like")?.ok_or(format!("{name}: no like, the buff of vanilla whose lists and picture it has"))?;
+    let like = buff_id::search_id(&like).filter(|id| *id > 0).ok_or(format!("{name}: vanilla has no buff {like:?}"))?;
+    let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
+    let tooltip = text(&mut t, "tooltip")?.unwrap_or_default();
+    let b = Buff { key: format!("{owner}:{name}"), like, title, tooltip, image: picture(folder, &name)?, debuff: maybe(&mut t, "debuff")?, no_save: maybe(&mut t, "no_save")?, no_time: maybe(&mut t, "no_time")? };
+    nothing_left(&t).map_err(|e| format!("{name}: {e}"))?;
+    Ok(b)
 }
 
 fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
@@ -254,31 +474,26 @@ fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
     let like = item_id::search_id(&like).filter(|id| (1..VANILLA_ITEM_COUNT).contains(id)).ok_or(format!("{name}: vanilla has no item {like:?}"))?;
     let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
     let tooltip = text(&mut t, "tooltip")?.unwrap_or_default();
-    let lists: Table = ["groups", "sets", "research"].iter().filter_map(|k| Some((k.to_string(), t.remove(*k)?))).collect();
+    let mut lists: Table = ["groups", "sets", "research", "buff", "use_sound"].iter().filter_map(|k| Some((k.to_string(), t.remove(*k)?))).collect();
+    if t.get("shoot").is_some_and(Value::is_str) {
+        lists.extend(t.remove("shoot").map(|v| ("shoot".to_string(), v)));
+    }
     let changes: Vec<(String, Value)> = t.into_iter().collect();
     let mut r = ItemRecord::new_item();
     for (n, v) in &changes {
-        field(&mut r, n, v).map_err(|e| format!("{name}: {n} {e}"))?;
+        written(&mut r, n, v).map_err(|e| format!("{name}: {n} {e}"))?;
     }
-    let file = folder.join("Images").join(format!("{name}.png"));
-    let image = match file.is_file() {
-        false => None,
-        true => {
-            let file = std::fs::canonicalize(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-            let size = picture_size(&file).map_err(|e| format!("Images/{name}.png: {e}"))?;
-            Some((file, size))
-        }
-    };
+    let image = picture(folder, &name)?;
     Ok(Item { key: format!("{owner}:{name}"), like, title, tooltip, image, changes, lists })
 }
 
 /// Reads the whole picture, so that a broken one is said here and not only by the window.
-fn picture_size(file: &Path) -> Result<(i32, i32), String> {
+fn picture_size(file: &Path, most: u32) -> Result<(i32, i32), String> {
     let bytes = std::fs::read(file).map_err(|e| e.to_string())?;
     let mut r = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().map_err(|e| e.to_string())?;
     let (w, h) = (r.info().width, r.info().height);
-    if w > 1024 || h > 1024 {
-        return Err(format!("{w} x {h}: larger than 1024"));
+    if w > most || h > most {
+        return Err(format!("{w} x {h}: larger than {most}"));
     }
     let mut all = vec![0; r.output_buffer_size().ok_or("too large")?];
     r.next_frame(&mut all).map_err(|e| e.to_string())?;
@@ -297,6 +512,16 @@ pub(super) fn flag(v: &Value) -> Result<u8, String> {
     v.as_bool().map(u8::from).ok_or("is not true or false".to_string())
 }
 
+/// Sets a value as it is written in a file: numbers there are those of vanilla's kinds.
+pub(super) fn written(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), String> {
+    match name {
+        "shoot" => whole(v, 0, PROJECTILE_TYPES as i64 - 1).map(drop)?,
+        "buff_type" => whole(v, 0, VANILLA_BUFFS as i64 - 1).map(drop)?,
+        _ => {}
+    }
+    field(r, name, v)
+}
+
 /// Sets a value of an item by its name.
 pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), String> {
     let within = |low: i64, high: i64| whole(v, low, high);
@@ -310,7 +535,8 @@ pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), Str
                 "max_stack" => r.max_stack = within(1, 9999)?,
                 "use_time" => r.use_time = within(1, 100_000)?,
                 "use_animation" => r.use_animation = within(1, 100_000)?,
-                "shoot" => r.shoot = within(0, terraria_rs::projectile::PROJECTILE_TYPES as i64 - 1)?,
+                "shoot" => r.shoot = within(0, i16::MAX.into())?,
+                "buff_type" => r.buff_type = within(0, i16::MAX.into())?,
                 "rare" => r.rare = within(-13, 11)?,
                 _ => return Err("is not known".into()),
             }

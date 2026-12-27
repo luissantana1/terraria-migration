@@ -555,6 +555,7 @@ impl Host {
         if plays && self.paused && joined.is_none() {
             self.guarded("the pause", |h| h.stand_still());
         } else if plays {
+            self.guarded("what mods say", |h| crate::mods::tick(&h.g));
             self.play(ticks);
         }
         if let Some(j) = &mut joined {
@@ -936,21 +937,14 @@ fn crowd(g: &Game, p: &Ref<player::Object>, npcs: usize, shots: usize) {
     }
 }
 
-/// `crowd`: so many NPCs and shots all the time. `trial`: the crowd's AI is the test mod's, of this kind (`mods::trial`).
-fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, shots]: [usize; 2], trial: Option<String>) -> i32 {
+/// `crowd`: so many NPCs and shots all the time.
+fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, shots]: [usize; 2]) -> i32 {
     let mut h = match Host::start(world, saves) {
         Ok(h) => h,
         Err(e) => {
             eprintln!("[HOST] {e}");
             return 7;
         }
-    };
-    let spent = match trial.map(|how| crate::mods::trial::load(&h.g, &how, &KINDS)) {
-        Some(Err(e)) => {
-            eprintln!("[HOST] the test mod: {e}");
-            return 7;
-        }
-        s => s.and_then(Result::ok),
     };
     let mut up = link::Up { input: [0; 80], actions: vec![] };
     if let Some(c) = character {
@@ -998,9 +992,6 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     println!("{}", h.times.line());
     h.times.parts.borrow().all.iter().for_each(|(what, v)| println!("[PART] {what:20} {}", of(v)));
     println!("[PRINT] {print:016x}");
-    if let Some(s) = spent {
-        println!("[MOD] {} calls of the AI, {:.0} ns each, {:.3} ms a tick", s.calls.get(), s.seconds.get() * 1e9 / s.calls.get().max(1) as f64, s.seconds.get() * 1e3 / n as f64);
-    }
     let p = h.me();
     println!("{} stands at {:?}, life {}", path(&p.name.get()), p.position.get(), p.stat_life.get());
     (bad > 0 || !h.complained.is_empty()) as i32
@@ -1028,7 +1019,7 @@ pub fn main() -> i32 {
         let mut crowd = after("--crowd").unwrap_or_default().split(',').map(|v| v.parse().unwrap_or(0)).collect::<Vec<_>>();
         crowd.resize(2, 0);
         given::FIXED.store(1, std::sync::atomic::Ordering::Relaxed);
-        return alone(&world, &saves, after("--character"), n, [crowd[0], crowd[1]], after("--mod-trial"));
+        return alone(&world, &saves, after("--character"), n, [crowd[0], crowd[1]]);
     }
     let Some(port) = number("TRS_HOST_PORT").and_then(|p| u16::try_from(p).ok()) else {
         eprintln!("[HOST] TRS_HOST_PORT does not name a port");

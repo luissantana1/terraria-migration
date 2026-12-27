@@ -2,7 +2,8 @@
 //!
 //! ```text
 //! items.toml        [[item]] and [[change]] item = "CopperShortsword": the values of `load::field`, title, tooltip, research = 5,
-//!                   groups = ["Wood"] (`RecipeGroups`), sets = { Torches = true } (`ItemID.Sets`)
+//!                   groups = ["Wood"] (`RecipeGroups`), sets = { Torches = true } (`ItemID.Sets`),
+//!                   shoot = "test:bolt", buff = "test:glow" (with buff_time), use_sound = "test:zap" (or vanilla's names: `SoundID`)
 //! npcs.toml         [[change]] npc = "BlueSlime", title, life_max = 40, damage = 9, …
 //! projectiles.toml  [[change]] projectile = "WoodenArrowFriendly", title, penetrate = 3, …
 //! recipes.toml      [[recipe]] result = "test:blade", stack = 1, ingredients = [["Wood", 10]], groups = ["Wood"], station = "WorkBench", near = ["water"]
@@ -15,8 +16,8 @@
 //!
 //! Names are those of vanilla's code; a mod's item is `mod:name`.
 
-use super::load::{flag, nothing_left, part, table, text, whole};
-use crate::state::{i_item_drop_rule_condition as condition, item_id, item_id_sets, npc, npcid, projectile, projectile_id, recipe_group, recipe_groups};
+use super::load::{flag, nothing_left, part, table, text, whole, What};
+use crate::state::{buff_id, i_item_drop_rule_condition as condition, item_id, item_id_sets, npc, npcid, projectile, projectile_id, recipe_group, recipe_groups};
 use std::collections::HashMap;
 use std::path::Path;
 use terraria_rs::item::defaults_table::VANILLA_ITEM_COUNT;
@@ -36,6 +37,8 @@ pub struct Content {
     pub sets: Vec<(i32, String, Value)>,
     pub groups: Vec<(i32, String)>,
     pub research: Vec<(i32, i32)>,
+    /// The sound of an item's use.
+    pub sounds: HashMap<i32, i32>,
     pub recipes: Vec<Recipe>,
     pub no_recipes: Vec<(i32, Option<i32>)>,
     pub drops: Vec<Drop>,
@@ -103,12 +106,12 @@ const SHOPS: [(i32, i32); 24] = [
 
 impl Content {
     /// What a mod's files say. `id` knows the items of mods that are loaded, and the mod's own.
-    pub fn read(folder: &Path, id: &dyn Fn(&str) -> Option<i32>) -> Result<Content, String> {
+    pub fn read(folder: &Path, id: &dyn Fn(What, &str) -> Option<i32>) -> Result<Content, String> {
         let (mut c, r) = (Content::default(), Reader { id });
         r.file(folder, "items.toml", &["change"], |_, t| {
             let i = r.item(t, "item")?;
-            c.about_item(i, t)?;
-            let v = values(t, |n, v| super::load::field(&mut ItemRecord::new_item(), n, v))?;
+            c.about_item(i, t, &r)?;
+            let v = values(t, |n, v| super::load::written(&mut ItemRecord::new_item(), n, v))?;
             c.items.entry(i).or_default().extend(v);
             Ok(())
         })?;
@@ -172,14 +175,27 @@ impl Content {
     }
 
     /// What `[[item]]` and `[[change]]` have in common.
-    pub fn about_item(&mut self, i: i32, t: &mut Table) -> Result<(), String> {
+    fn about_item(&mut self, i: i32, t: &mut Table, r: &Reader) -> Result<(), String> {
         text(t, "title")?.into_iter().for_each(|s| self.titles.push((Titled::Item(i), s)));
         text(t, "tooltip")?.into_iter().for_each(|s| self.titles.push((Titled::Tooltip(i), s)));
-        self.lists(i, t)
+        self.lists(i, t, r)
     }
 
-    /// The lists an item is in.
-    pub fn lists(&mut self, i: i32, t: &mut Table) -> Result<(), String> {
+    /// The lists an item is in, and the things it names.
+    pub(super) fn lists(&mut self, i: i32, t: &mut Table, r: &Reader) -> Result<(), String> {
+        let mut named = vec![];
+        if t.get("shoot").is_some_and(Value::is_str) {
+            named.push(("shoot", r.known(What::Projectile, &needed(t, "shoot")?)?));
+        }
+        if let Some(name) = text(t, "buff")? {
+            named.push(("buff_type", r.known(What::Buff, &name)?));
+        }
+        for (field, n) in named {
+            self.items.entry(i).or_default().push((field.to_string(), Value::Integer(n as i64)));
+        }
+        if let Some(name) = text(t, "use_sound")? {
+            self.sounds.insert(i, r.known(What::Sound, &name)?);
+        }
         for name in names(t, "groups")? {
             group(&recipe_groups::Statics::default(), &name, |_| ()).ok_or(format!("vanilla has no recipe group {name:?}"))?;
             self.groups.push((i, name));
@@ -199,6 +215,7 @@ impl Content {
     pub fn add(&mut self, o: Content) {
         let all = |a: &mut HashMap<i32, Values>, b: HashMap<i32, Values>| b.into_iter().for_each(|(k, v)| a.entry(k).or_default().extend(v));
         all(&mut self.items, o.items);
+        self.sounds.extend(o.sounds);
         all(&mut self.npcs, o.npcs);
         all(&mut self.projectiles, o.projectiles);
         macro_rules! lists { ($($f:ident)*) => { $(self.$f.extend(o.$f);)* } }
@@ -215,8 +232,9 @@ impl Content {
     }
 }
 
-struct Reader<'a> {
-    id: &'a dyn Fn(&str) -> Option<i32>,
+/// `id` knows the things of mods that are loaded, and the mod's own.
+pub(super) struct Reader<'a> {
+    pub id: &'a dyn Fn(What, &str) -> Option<i32>,
 }
 
 impl Reader<'_> {
@@ -226,8 +244,11 @@ impl Reader<'_> {
             return Ok(());
         }
         let mut t = table(&folder.join(name))?;
-        if name == "items.toml" {
-            t.remove("item");
+        // The new things are read before (`load::rows`).
+        match name {
+            "items.toml" => drop(t.remove("item")),
+            "projectiles.toml" => drop(t.remove("projectile")),
+            _ => {}
         }
         for kind in kinds {
             let rows: Vec<Table> = t.remove(*kind).map_or(Ok(vec![]), |v| v.try_into().map_err(|_| format!("{name}: {kind} is not [[{kind}]]")))?;
@@ -238,14 +259,21 @@ impl Reader<'_> {
         nothing_left(&t).map_err(|e| format!("{name}: {e}"))
     }
 
-    fn known(&self, name: &str) -> Result<i32, String> {
+    fn known(&self, what: What, name: &str) -> Result<i32, String> {
+        let kind = format!("{what:?}").to_lowercase();
         if name.contains(':') {
-            return (self.id)(name).ok_or(format!("there is no item {name:?} (another mod's needs that mod in `needs`)"));
+            return (self.id)(what, name).ok_or(format!("there is no {kind} {name:?} (another mod's needs that mod in `needs`)"));
         }
-        item_id::search_id(name).filter(|i| (1..VANILLA_ITEM_COUNT).contains(i)).ok_or(format!("vanilla has no item {name:?}"))
+        let n = match what {
+            What::Item => item_id::search_id(name).filter(|i| (1..VANILLA_ITEM_COUNT).contains(i)),
+            What::Projectile => projectile_id::search_id(name).filter(|i| *i > 0),
+            What::Buff => buff_id::search_id(name).filter(|i| *i > 0),
+            What::Sound => crate::given::sound_number(&crate::game::Game::new(0, 0), name),
+        };
+        n.ok_or(format!("vanilla has no {kind} {name:?}"))
     }
     fn item(&self, t: &mut Table, key: &str) -> Result<i32, String> {
-        self.known(&needed(t, key)?)
+        self.known(What::Item, &needed(t, key)?)
     }
     fn npc(&self, t: &mut Table) -> Result<(String, i32), String> {
         let name = needed(t, "npc")?;
@@ -258,7 +286,7 @@ impl Reader<'_> {
         const FORM: &str = "ingredients is not [[\"Item\", number], …]";
         let rows: Vec<Value> = t.remove("ingredients").ok_or(FORM)?.try_into().map_err(|_| FORM)?;
         let ingredients: Vec<(i32, i32)> = rows.iter().map(|r| match r.as_array().map(Vec::as_slice) {
-            Some([Value::String(name), n]) => Ok((self.known(name)?, whole(n, 1, 9999).map_err(|e| format!("{name}: the number {e}"))?)),
+            Some([Value::String(name), n]) => Ok((self.known(What::Item, name)?, whole(n, 1, 9999).map_err(|e| format!("{name}: the number {e}"))?)),
             _ => Err(FORM.to_string()),
         }).collect::<Result<_, _>>()?;
         if !(1..MOST_INGREDIENTS).contains(&ingredients.len()) {
@@ -276,7 +304,7 @@ impl Reader<'_> {
             // No item puts it up.
             Some(s) if s == "DemonAltar" => 26,
             Some(s) => {
-                let tile = crate::given::tile_of_item(self.known(&s)?);
+                let tile = crate::given::tile_of_item(self.known(What::Item, &s)?);
                 // The window is told of these only.
                 tile.filter(|t| terraria_rs::sim::snapshot::STATION_TILES.contains(t)).ok_or(format!("nothing is made at {s}"))?
             }
@@ -373,11 +401,12 @@ pub fn put_in_set(all: &item_id_sets::Statics, name: &str, v: &Value, item: Opti
     done
 }
 
-/// A new item stands in vanilla's lists where the one it is like stands, but for what belongs to that one alone.
-pub fn same_sets(all: &item_id_sets::Statics, item: i32, like: i32) {
+/// A new item (projectile, buff) stands in vanilla's lists where the one it is like stands, but for what belongs to that one alone. `visit` goes over the
+/// lists.
+pub fn same_sets(visit: impl Fn(&mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)), item: i32, like: i32) {
     const ALONE: [&str; 6] = ["ShimmerTransformToItem", "ShimmerCountsAsItem", "ShimmerCountsAsItemForDecraft", "KillsToBanner", "Deprecated", "IsQuestFish"];
-    all.visit(&mut |n, f| {
-        let name = n.strip_prefix("Terraria.ID.ItemID+Sets.").unwrap_or(n);
+    visit(&mut |n, f| {
+        let name = n.split_once("+Sets.").map_or(n, |n| n.1);
         let Some(f) = f.any().filter(|_| !ALONE.contains(&name) && !NOT_FOR_MODS.contains(&name)) else { return };
         macro_rules! kinds {
             ($($t:ty)*) => { $(if let Some(a) = f.downcast_ref::<Var<Arr<$t>>>().map(|a| a.get()) {

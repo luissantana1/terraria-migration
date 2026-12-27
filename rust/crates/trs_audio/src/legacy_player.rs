@@ -143,6 +143,10 @@ pub enum Outcome {
     Skipped(Skip),
 }
 
+/// Kinds of sound from here on are the mods' (plan 82, 14c-1). Their handles have this bit; the rest is which one.
+pub const FIRST_MOD_SOUND: i32 = 1000;
+pub const MOD_SOUND: u32 = 1 << 30;
+
 /// One record per `PlaySound` call, for comparison with the 8a trace.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DecisionRecord {
@@ -680,7 +684,14 @@ impl LegacySoundPlayer {
     ) -> Result<(Played, f32, f32, f32), Skip> {
         let (num2, num3) = self.prologue(env, r)?;
         let mut c = PlayCtx { be, rng, env, ty: r.style_id, x: r.x, y: r.y, style: r.style, num: r.style, vol: num2, pan: num3 };
-        let arm = if (0..=20).contains(&c.ty) { self.arm_a(&mut c) } else { self.arm_b(&mut c) };
+        let arm = match c.ty {
+            0..=20 => self.arm_a(&mut c),
+            FIRST_MOD_SOUND.. => {
+                let vol = c.vol;
+                c.make(Some(SoundHandle((c.ty - FIRST_MOD_SOUND) as u32 | MOD_SOUND)), vol).map(Some)
+            }
+            _ => self.arm_b(&mut c),
+        };
         let Some(p) = arm? else { return Err(Skip::NoInstance) };
         // Lines 1422-1428.
         let pitch = (c.be.pitch(p.id) + r.pitch_offset).clamp(-1.0, 1.0);
@@ -1309,6 +1320,15 @@ mod tests {
         r.draws(&[10]);
         let id = r.play(SoundRequest { pitch_offset: -0.25, ..req(7, 1) }).unwrap();
         assert!(close(r.be.get(id).pitch, -0.15));
+    }
+
+    #[test]
+    fn the_sound_of_a_mod_plays_by_its_number() {
+        let mut r = Rig::new();
+        r.env.listener.camera_center = Vec2::new(1000.0, 500.0);
+        let id = r.play(SoundRequest { x: 2250, y: 500, volume_scale: 0.5, pitch_offset: 0.25, ..req(FIRST_MOD_SOUND + 3, 1) }).unwrap();
+        assert!(close(r.be.get(id).volume, 0.25) && close(r.be.get(id).pitch, 0.25));
+        assert_eq!(r.be.get(id).sound, SoundHandle(MOD_SOUND | 3));
     }
 
     #[test]

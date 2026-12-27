@@ -1,0 +1,182 @@
+//! Writing a mod's code. The mod is a library (`crate-type = ["cdylib"]`) whose functions the game finds by their names:
+//!
+//! ```text
+//! item_NAME_can_use(player: i32) -> i32              0: it cannot be used now
+//! item_NAME_use(player: i32)                         a use begins
+//! item_NAME_hold(player: i32)                        each tick it is in the hand
+//! item_NAME_shoot(player: i32, x: f32, y: f32, speed_x: f32, speed_y: f32, kind: i32, damage: i32, knock_back: f32) -> i32      0: vanilla's shot is not made
+//! item_NAME_hit_npc(player: i32, npc: i32, damage: i32, knock_back: f32, crit: i32)
+//! projectile_NAME_pre_ai(projectile: i32) -> i32     0: vanilla's code does not move it
+//! projectile_NAME_ai(projectile: i32)                in the place of vanilla's
+//! projectile_NAME_post_ai(projectile: i32)
+//! projectile_NAME_kill(projectile: i32) -> i32       it ends; 0: without what vanilla does then
+//! projectile_NAME_collide(projectile: i32, speed_x: f32, speed_y: f32) -> i32       it met a tile with this speed; 0: it goes on
+//! projectile_NAME_hit_npc(projectile: i32, npc: i32, damage: i32, knock_back: f32, crit: i32)
+//! projectile_NAME_hit_player(projectile: i32, player: i32)
+//! buff_NAME_player(player: i32, slot: i32)           each tick a player has it
+//! buff_NAME_npc(npc: i32, slot: i32)
+//! npc_NAME_pre_ai(npc: i32) -> i32, npc_NAME_ai(npc: i32), npc_NAME_post_ai(npc: i32)
+//! ```
+//!
+//! NAME is a thing of the mod (`ember_staff`), one of vanilla (`CopperShortsword`), or `all`. Each is written as
+//! `#[no_mangle] pub extern "C" fn …`. The numbers handed over are slots: `Projectile(slot)`, `Npc(slot)`, `Player(slot)`.
+
+pub mod numbers;
+pub use numbers::{names, npc, player, projectile, what};
+
+#[link(wasm_import_module = "game")]
+extern "C" {
+    fn get(what: i32, slot: i32, field: i32) -> f64;
+    fn set(what: i32, slot: i32, field: i32, v: f64);
+    fn solid(x: i32, y: i32) -> i32;
+    fn clear_line(x: f32, y: f32, to_x: f32, to_y: f32) -> i32;
+    fn random(below: i32) -> i32;
+    fn shoot(owner: i32, x: f32, y: f32, speed_x: f32, speed_y: f32, kind: i32, damage: i32, knock_back: f32, ai0: f32, ai1: f32) -> i32;
+    fn kill(projectile: i32);
+    fn hurt_npc(player: i32, npc: i32, damage: i32, knock_back: f32, direction: i32, crit: i32);
+    fn heal(player: i32, life: i32);
+    fn add_buff(what: i32, slot: i32, buff: i32, ticks: i32);
+    fn dust(x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32, floats: i32);
+    fn light(x: f32, y: f32, red: f32, green: f32, blue: f32);
+    fn sound(sound: i32, x: f32, y: f32, volume: f32, pitch: f32);
+    fn drop_item(x: f32, y: f32, item: i32, stack: i32) -> i32;
+    fn number(what: i32, name: *const u8, len: i32) -> i32;
+    fn say(text: *const u8, len: i32);
+}
+
+macro_rules! things {
+    ($($name:ident $what:ident;)*) => { $(
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct $name(pub i32);
+        impl $name {
+            /// A value by its number (`numbers`); true and false are 1 and 0.
+            pub fn get(self, field: i32) -> f32 {
+                unsafe { get(what::$what, self.0, field) as f32 }
+            }
+            pub fn whole(self, field: i32) -> i32 {
+                unsafe { get(what::$what, self.0, field) as i32 }
+            }
+            pub fn is(self, field: i32) -> bool {
+                self.whole(field) != 0
+            }
+            pub fn set(self, field: i32, v: f32) {
+                unsafe { set(what::$what, self.0, field, v as f64) }
+            }
+            /// For whole numbers of any size, and true or false.
+            pub fn put(self, field: i32, v: impl Into<i32>) {
+                unsafe { set(what::$what, self.0, field, v.into() as f64) }
+            }
+            pub fn add(self, field: i32, v: f32) {
+                self.set(field, self.get(field) + v)
+            }
+            pub fn active(self) -> bool {
+                self.is(projectile::ACTIVE)
+            }
+            pub fn kind(self) -> i32 {
+                self.whole(projectile::KIND)
+            }
+            /// Its middle.
+            pub fn centre(self) -> (f32, f32) {
+                (self.get(projectile::X) + self.get(projectile::WIDTH) * 0.5, self.get(projectile::Y) + self.get(projectile::HEIGHT) * 0.5)
+            }
+            pub fn speed(self) -> (f32, f32) {
+                (self.get(projectile::SPEED_X), self.get(projectile::SPEED_Y))
+            }
+            pub fn set_speed(self, (x, y): (f32, f32)) {
+                self.set(projectile::SPEED_X, x);
+                self.set(projectile::SPEED_Y, y);
+            }
+        }
+    )* };
+}
+things! { Projectile PROJECTILE; Npc NPC; Player PLAYER; }
+
+impl Projectile {
+    pub const SLOTS: i32 = 1000;
+    /// By `owner` (a player's slot); his damage and knock-back count.
+    pub fn new(owner: i32, at: (f32, f32), speed: (f32, f32), kind: i32, damage: i32, knock_back: f32, ai: [f32; 2]) -> Projectile {
+        Projectile(unsafe { shoot(owner, at.0, at.1, speed.0, speed.1, kind, damage, knock_back, ai[0], ai[1]) })
+    }
+    pub fn owner(self) -> Player {
+        Player(self.whole(projectile::OWNER))
+    }
+    pub fn kill(self) {
+        unsafe { kill(self.0) }
+    }
+}
+impl Npc {
+    pub const SLOTS: i32 = 200;
+    /// A hit by a player.
+    pub fn hurt(self, by: Player, damage: i32, knock_back: f32, direction: i32, crit: bool) {
+        unsafe { hurt_npc(by.0, self.0, damage, knock_back, direction, crit as i32) }
+    }
+    pub fn add_buff(self, buff: i32, ticks: i32) {
+        unsafe { add_buff(what::NPC, self.0, buff, ticks) }
+    }
+}
+impl Player {
+    pub fn heal(self, life: i32) {
+        unsafe { heal(self.0, life) }
+    }
+    pub fn add_buff(self, buff: i32, ticks: i32) {
+        unsafe { add_buff(what::PLAYER, self.0, buff, ticks) }
+    }
+    /// Where he points at in the world. Only known of the one who plays here.
+    pub fn cursor(self) -> (f32, f32) {
+        (self.get(player::CURSOR_X), self.get(player::CURSOR_Y))
+    }
+}
+
+/// Whether a tile (not a place in the world: that divided by 16) is solid.
+pub fn is_solid(x: i32, y: i32) -> bool {
+    unsafe { solid(x, y) != 0 }
+}
+/// Whether no tile stands between two places.
+pub fn sees(from: (f32, f32), to: (f32, f32)) -> bool {
+    unsafe { clear_line(from.0, from.1, to.0, to.1) != 0 }
+}
+/// 0 to below `below`, from the world's own random numbers.
+pub fn random_below(below: i32) -> i32 {
+    unsafe { random(below) }
+}
+/// `floats`: it does not fall. `kind`: the number of vanilla's `DustID`.
+pub fn make_dust(at: (f32, f32), size: (i32, i32), kind: i32, speed: (f32, f32), scale: f32, floats: bool) {
+    unsafe { dust(at.0, at.1, size.0, size.1, kind, speed.0, speed.1, 0, scale, floats as i32) }
+}
+pub fn add_light(at: (f32, f32), [red, green, blue]: [f32; 3]) {
+    unsafe { light(at.0, at.1, red, green, blue) }
+}
+/// Volume 1 and pitch 0 are the sound as it is.
+pub fn play(sound_number: i32, at: (f32, f32), volume: f32, pitch: f32) {
+    unsafe { sound(sound_number, at.0, at.1, volume, pitch) }
+}
+pub fn drop(at: (f32, f32), item: i32, stack: i32) -> i32 {
+    unsafe { drop_item(at.0, at.1, item, stack) }
+}
+/// The number of a thing by its name; `of` is one of `names`. A mod's own needs no `mod:` in front. A name nobody knows switches the mod off.
+/// It stays the same as long as the game runs: ask once.
+pub fn number_of(of: i32, name: &str) -> i32 {
+    unsafe { number(of, name.as_ptr(), name.len() as i32) }
+}
+/// A line on the game's console.
+pub fn tell(text: &str) {
+    unsafe { say(text.as_ptr(), text.len() as i32) }
+}
+
+/// A number that is asked for once: `static BOLT: Number = Number::new(names::PROJECTILE, "ember_bolt");`, then `BOLT.get()`.
+pub struct Number(i32, &'static str, std::sync::atomic::AtomicI32);
+impl Number {
+    pub const fn new(of: i32, name: &'static str) -> Number {
+        Number(of, name, std::sync::atomic::AtomicI32::new(i32::MIN))
+    }
+    pub fn get(&self) -> i32 {
+        use std::sync::atomic::Ordering::Relaxed;
+        let known = self.2.load(Relaxed);
+        if known != i32::MIN {
+            return known;
+        }
+        let n = number_of(self.0, self.1);
+        self.2.store(n, Relaxed);
+        n
+    }
+}

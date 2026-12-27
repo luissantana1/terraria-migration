@@ -5,6 +5,7 @@
 use crate::files::beside;
 use crate::game::Game;
 use crate::given;
+use super::load::What;
 use crate::state::{creative_ui, item, player, tile_entity};
 use std::path::{Path, PathBuf};
 use trs_input::preferences::{read_json, write_json, Value};
@@ -14,9 +15,9 @@ use trs_worldgen::vals::Color;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kept {
-    /// `inventory/5`, `chest/100,200/3`, `entity/100,200/frame/0`.
+    /// `inventory/5`, `chest/100,200/3`, `entity/100,200/frame/0`; `buff/2`, with its time as the stack.
     at: String,
-    /// `mod:item`.
+    /// `mod:item`, or `mod:buff`.
     item: String,
     stack: i32,
     prefix: u8,
@@ -37,6 +38,16 @@ enum Place {
     Item(Item),
     /// A leashed entity: it only knows the number of the item it was made with.
     Leash(Ref<tile_entity::Object>),
+    /// A buff of a character, by its slot. It goes back into the first free one.
+    Buff(Ref<player::Object>, usize),
+}
+
+fn is_buff(k: &Kept) -> bool {
+    k.at.starts_with("buff/")
+}
+/// Its number, if its mod is loaded.
+fn known(g: &Game, k: &Kept) -> Option<i32> {
+    g.mods.loaded.number(if is_buff(k) { What::Buff } else { What::Item }, &k.item)
 }
 
 fn all(at: &str, items: &Arr<Item>, f: &mut dyn FnMut(String, Place)) {
@@ -69,6 +80,7 @@ fn of_player(p: &Ref<player::Object>, f: &mut dyn FnMut(String, Place)) {
         all(&format!("loadout {} armor", n + 1), &l.armor.get(), f);
         all(&format!("loadout {} dye", n + 1), &l.dye.get(), f);
     }
+    (0..p.buff_type.get().len()).for_each(|n| f(format!("buff/{n}"), Place::Buff(p.clone(), n as usize)));
 }
 /// `Player.SaveTemporaryItemSlotContents`: the hand, the research window, the guide and the smith.
 fn in_hand(g: &Game, f: &mut dyn FnMut(String, Place)) {
@@ -101,10 +113,10 @@ fn of_world(g: &Game, f: &mut dyn FnMut(String, Place)) {
 /// Runs `write` while no place holds an item of a mod, and says what lay there.
 fn without<R>(g: &Game, places: impl Fn(&mut dyn FnMut(String, Place)), write: impl FnOnce() -> R) -> (Vec<Kept>, R) {
     let mods = &g.mods.loaded;
-    if mods.items().next().is_none() {
+    if mods.items().next().is_none() && mods.buffs().next().is_none() {
         return (vec![], write());
     }
-    let (mut kept, mut items, mut leashes) = (vec![], vec![], vec![]);
+    let (mut kept, mut items, mut leashes, mut buffs) = (vec![], vec![], vec![], vec![]);
     places(&mut |at, place| match place {
         Place::Item(i) => {
             let Some(m) = mods.item(i.type_.get()) else { return };
@@ -120,13 +132,27 @@ fn without<R>(g: &Game, places: impl Fn(&mut dyn FnMut(String, Place)), write: i
             kept.push(Kept { at, item: m.key.clone(), stack: 1, prefix: 0, favorite: false });
             leashes.push((e, kind, m.like));
         }
+        Place::Buff(p, n) => {
+            let was = (p.buff_type.get().at(n).get(), p.buff_time.get().at(n).get());
+            let Some(b) = mods.buff(was.0) else { return };
+            if was.1 > 0 && !g.main.buff_no_save.get().at(was.0 as usize).get() {
+                kept.push(Kept { at, item: b.key.clone(), stack: was.1, prefix: 0, favorite: false });
+            }
+            buffs.push((p.clone(), n, was));
+        }
     });
     let lay = |i: &Item, w: (i32, i32, u8, bool)| (i.type_.set(w.0), i.stack.set(w.1), i.prefix.set(w.2), i.favorited.set(w.3));
     items.iter().for_each(|(i, _)| drop(lay(i, (0, 0, 0, false))));
     leashes.iter().for_each(|(e, _, like)| e.te_leashed_entity_anchor_with_item_item_type.set(*like));
+    let wear = |(p, n, _): &(Ref<player::Object>, usize, (i32, i32)), w: (i32, i32)| {
+        p.buff_type.get().at(*n).set(w.0);
+        p.buff_time.get().at(*n).set(w.1);
+    };
+    buffs.iter().for_each(|b| wear(b, (0, 0)));
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(write));
     items.iter().for_each(|(i, was)| drop(lay(i, *was)));
     leashes.iter().for_each(|(e, kind, _)| e.te_leashed_entity_anchor_with_item_item_type.set(*kind));
+    buffs.iter().for_each(|b| wear(b, b.2));
     (kept, r.unwrap_or_else(|e| std::panic::resume_unwind(e)))
 }
 
@@ -214,7 +240,7 @@ fn put(g: &Game, mut kept: Vec<Kept>, places: impl Fn(&mut dyn FnMut(String, Pla
     }
     places(&mut |at, place| {
         let Some(n) = kept.iter().position(|k| k.at == at) else { return };
-        let Some(id) = g.mods.loaded.id(&kept[n].item) else { return };
+        let Some(id) = known(g, &kept[n]) else { return };
         match place {
             Place::Item(i) if i.type_.get() <= 0 || i.stack.get() <= 0 => lay(g, &i, id, &kept.remove(n)),
             Place::Leash(e) if g.mods.loaded.item(id).is_some_and(|m| m.like == e.te_leashed_entity_anchor_with_item_item_type.get()) => {
@@ -232,10 +258,19 @@ pub fn player_loaded(g: &Game, file: &Path, p: &Ref<player::Object>) {
     let kept = put(g, read(file), |f| of_player(p, f));
     let mut waiting = vec![];
     for k in kept {
-        let Some(id) = g.mods.loaded.id(&k.item) else {
+        let Some(id) = known(g, &k) else {
             waiting.push(k);
             continue;
         };
+        if is_buff(&k) {
+            let kinds = p.buff_type.get();
+            // Without a free slot it would only have run out later.
+            if let Some(n) = (0..kinds.len() as usize).find(|n| kinds.at(*n).get() == 0) {
+                kinds.at(n).set(id);
+                p.buff_time.get().at(n).set(k.stack);
+            }
+            continue;
+        }
         // From the hand it goes back into the hand. A place that is taken by now: any free one of the first fifty.
         let hand = k.at.strip_prefix("hand/").and_then(|n| n.parse::<usize>().ok()).filter(|n| *n < 4).map(|n| (p.temporary_item_slots.get(), n));
         let hand = hand.filter(|(a, n)| a.at(*n).get().is_null() || item::get_is_air(g, &a.at(*n).get()));
@@ -269,7 +304,7 @@ pub fn tell(g: &Game) {
     let me = g.main.active_player_file_data.get();
     let mine = w.players.iter().filter(|p| !me.is_null() && p.1.same(&me.player_file_data_player.get())).flat_map(|p| &p.2);
     for (whose, kept) in [("Your character", mine.collect::<Vec<_>>()), ("This world", w.world.iter().collect())] {
-        let (gone, full): (Vec<_>, Vec<_>) = kept.into_iter().partition(|k| g.mods.loaded.id(&k.item).is_none());
+        let (gone, full): (Vec<_>, Vec<_>) = kept.into_iter().partition(|k| known(g, k).is_none());
         let mut say = |t: String| {
             println!("[MODS] {t}");
             crate::sync::new_text_in(g, Str::new(&t), Color::new_i32_i32_i32(255, 240, 20));
@@ -278,7 +313,7 @@ pub fn tell(g: &Game) {
             let mut names: Vec<&str> = gone.iter().map(|k| k.item.split(':').next().unwrap_or("")).collect();
             names.sort();
             names.dedup();
-            say(format!("{whose} has {} item(s) of mods that are not loaded: {}. They are kept and come back with the mod.", gone.len(), names.join(", ")));
+            say(format!("{whose} has {} thing(s) of mods that are not loaded: {}. They are kept and come back with the mod.", gone.len(), names.join(", ")));
         }
         if !full.is_empty() {
             say(format!("{whose} has {} item(s) of mods without a free place. They are kept.", full.len()));

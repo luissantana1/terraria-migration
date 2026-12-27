@@ -1,0 +1,8 @@
+# What a mod's code is written with (plan 82, 14c-1). A mod names this folder in its Cargo.toml and builds for wasm32-unknown-unknown: tools/build-mod.sh.
+[package]
+name = "trs_mod"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]

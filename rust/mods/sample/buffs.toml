@@ -1,0 +1,12 @@
+# What a buff does is in the mod's code. `like` gives it that one's lists, and its picture where there is none of its own.
+[[buff]]
+name = "embers"
+like = "OnFire"
+title = "Embers"
+tooltip = "Losing life to the heat"
+
+[[buff]]
+name = "warmth"
+like = "Regeneration"
+title = "Warmth"
+tooltip = "The staff keeps you warm: life comes back"

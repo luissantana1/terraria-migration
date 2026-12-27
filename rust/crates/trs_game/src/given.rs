@@ -100,6 +100,7 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
         m.change(&mut r);
         change_item(g, &mut r, type_);
         item.set_record(&r);
+        change_sound(g, item, type_);
         return;
     }
     let (m, v) = (&g.main, &g.item_variants);
@@ -139,6 +140,7 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
     item.set_record(&r);
     item.variant.set(if done.variant == 0 { Ref::default() } else { known[done.variant as usize - 1].get() });
     item.use_sound.set(if done.sound_name.is_empty() { Ref::default() } else { sound_named(g, done.sound_name) });
+    change_sound(g, item, type_);
     // The fields outside the record that `ResetStats` clears.
     item.bestiary_notes.set(Str::default());
     item.shop_custom_price.set(None);
@@ -162,6 +164,12 @@ fn change_item(g: &Game, r: &mut terraria_rs::item_record::ItemRecord, type_: i3
     }
 }
 
+fn change_sound(g: &Game, item: &Ref<item::Object>, type_: i32) {
+    if let Some(s) = g.mods.loaded.content.sounds.get(&type_) {
+        item.use_sound.set(sound_of_number(g, *s).expect("found when it was read"));
+    }
+}
+
 /// The tile an item of vanilla puts up; there is no game yet.
 pub fn tile_of_item(type_: i32) -> Option<i32> {
     let mut r = terraria_rs::item_record::ItemRecord::new_item();
@@ -172,11 +180,31 @@ pub fn tile_of_item(type_: i32) -> Option<i32> {
 
 /// The sound `SoundID.NAME`.
 fn sound_named(g: &Game, name: &str) -> Ref<crate::state::sound_style::Object> {
-    thread_local!(static PLACES: RefCell<std::collections::HashMap<String, usize>> = RefCell::default());
-    type Sound = trs_worldgen::rt::Var<Ref<crate::state::sound_style::Object>>;
     let short = name.strip_prefix("SoundID.").unwrap_or(name);
+    sound_number(g, short).and_then(|n| sound_of_number(g, n)).unwrap_or_else(|| panic!("no sound {name}"))
+}
+
+type Sound = trs_worldgen::rt::Var<Ref<crate::state::sound_style::Object>>;
+
+/// What mods call a sound of `SoundID` by: below 0, its place in the group.
+pub fn sound_number(g: &Game, name: &str) -> Option<i32> {
+    sound_places(g, |all| all.get(name).map(|at| -1 - *at as i32))
+}
+/// The sound of such a number, or a mod's (`load::FIRST_SOUND` and up).
+pub fn sound_of_number(g: &Game, n: i32) -> Option<Ref<crate::state::sound_style::Object>> {
+    if n >= 0 {
+        let there = n >= crate::mods::load::FIRST_SOUND && n < crate::mods::load::FIRST_SOUND + g.mods.loaded.sounds.len() as i32;
+        return there.then(|| crate::state::legacy_sound_style::new_i32_i32_sound_type_i32(g, n, 1, 0, 0));
+    }
+    let (at, base) = ((-1 - n) as usize, &g.sound_id as *const _ as usize);
+    // SAFETY: the offset of a `Sound` in this very struct type, found by `sound_places`.
+    sound_places(g, |all| all.values().any(|v| *v == at)).then(|| unsafe { &*((base + at) as *const Sound) }.get()).filter(|s| !s.is_null())
+}
+
+/// Where each sound is in the group `SoundID`: the same in every game.
+fn sound_places<R>(g: &Game, f: impl FnOnce(&std::collections::HashMap<String, usize>) -> R) -> R {
+    thread_local!(static PLACES: RefCell<std::collections::HashMap<String, usize>> = RefCell::default());
     let base = &g.sound_id as *const _ as usize;
-    // Where each sound is in the group: the same in every game.
     PLACES.with_borrow_mut(|places| {
         if places.is_empty() {
             g.sound_id.visit(&mut |n, f| {
@@ -185,9 +213,7 @@ fn sound_named(g: &Game, name: &str) -> Ref<crate::state::sound_style::Object> {
                 }
             });
         }
-        let at = *places.get(short).unwrap_or_else(|| panic!("no sound {name}"));
-        // SAFETY: the offset of a `Sound` in this very struct type, found above.
-        unsafe { &*((base + at) as *const Sound) }.get()
+        f(places)
     })
 }
 

@@ -1,13 +1,18 @@
-//! The items mods add and what they change, as the client knows it (plan 82, 14a and 14b). The game sends them once (kind 0x9A, `frame`), before anything that names one; their numbers
+//! The things mods add and what they change, as the client knows it (plan 82, 14a to 14c). The game sends them once (kind 0x9A, `frame`), before anything that names one; their numbers
 //! follow vanilla's. Empty without mods.
 
 use super::defaults_table::VANILLA_ITEM_COUNT;
 use super::recipe::RecipeEntry;
 use super::recipe_table::{RecipeGroupDef, RECIPE_GROUPS};
 use crate::item_record::ItemRecord;
+use crate::projectile::PROJECTILE_TYPES;
 use std::sync::{Arc, RwLock};
 
 pub const KIND: u8 = 0x9A;
+/// `BuffID.Count`.
+pub const VANILLA_BUFFS: i32 = 401;
+/// The kinds of `SoundID` from here on are the mods' sounds.
+pub const FIRST_SOUND: i32 = 1000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModItem {
@@ -33,11 +38,40 @@ pub struct Changed {
     pub tooltip: Option<String>,
 }
 
+/// A mod's projectile (14c-1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModProjectile {
+    pub key: String,
+    /// The projectile of vanilla it behaves like; without a picture it is drawn as that one.
+    pub like: i32,
+    pub title: String,
+    pub image: String,
+    /// So many in the picture, one below the other.
+    pub frames: i32,
+    /// Drawn as bright as it is.
+    pub glow: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModBuff {
+    pub key: String,
+    /// The buff of vanilla whose picture it has without an own one.
+    pub like: i32,
+    pub title: String,
+    pub tooltip: String,
+    pub image: String,
+}
+
 /// All the window has to know of the mods.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Mods {
     /// The new items, from `VANILLA_ITEM_COUNT` on.
     pub items: Vec<ModItem>,
+    /// From `PROJECTILE_TYPES` and `VANILLA_BUFFS` on.
+    pub projectiles: Vec<ModProjectile>,
+    pub buffs: Vec<ModBuff>,
+    /// The files of the sounds from `FIRST_SOUND` on.
+    pub sounds: Vec<String>,
     pub changed: Vec<Changed>,
     /// `Main.recipe` whole, and the items of each recipe group; empty when they are vanilla's.
     pub recipes: Vec<RecipeEntry>,
@@ -80,6 +114,21 @@ pub fn get(id: i32) -> Option<ModItem> {
         return None;
     }
     all().1.items.get((id - VANILLA_ITEM_COUNT) as usize).cloned()
+}
+
+/// Whether a projectile is a mod's; `projectile` is the way to its values.
+pub fn is_projectile(id: i32) -> bool {
+    id >= PROJECTILE_TYPES as i32
+}
+pub fn projectile(id: i32) -> Option<ModProjectile> {
+    let n = usize::try_from(id - PROJECTILE_TYPES as i32).ok()?;
+    all().1.projectiles.get(n).cloned()
+}
+
+/// `Main.projFrames` of a mod's projectile.
+pub fn projectile_frames(id: i32) -> i32 {
+    let n = usize::try_from(id - PROJECTILE_TYPES as i32).ok();
+    n.and_then(|n| all().1.projectiles.get(n).map(|p| p.frames.max(1))).unwrap_or(1)
 }
 
 /// The values of an item that is a mod's or changed by one.
@@ -141,6 +190,18 @@ pub fn frame(all: &Mods) -> Vec<u8> {
         b.record(&i.record, i.color);
         [&i.key, &i.title, &i.tooltip, &i.image].into_iter().for_each(|s| b.text(s));
     }
+    b.number(all.projectiles.len() as i32);
+    for p in &all.projectiles {
+        [p.like, p.frames, p.glow as i32].into_iter().for_each(|n| b.number(n));
+        [&p.key, &p.title, &p.image].into_iter().for_each(|s| b.text(s));
+    }
+    b.number(all.buffs.len() as i32);
+    for p in &all.buffs {
+        b.number(p.like);
+        [&p.key, &p.title, &p.tooltip, &p.image].into_iter().for_each(|s| b.text(s));
+    }
+    b.number(all.sounds.len() as i32);
+    all.sounds.iter().for_each(|s| b.text(s));
     b.number(all.changed.len() as i32);
     for c in &all.changed {
         b.number(c.id);
@@ -205,6 +266,12 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
             let (record, color) = r.record()?;
             Ok(ModItem { like, record, color, key: r.text()?, title: r.text()?, tooltip: r.text()?, image: r.text()? })
         })?,
+        projectiles: r.list(|r| {
+            let (like, frames, glow) = (r.number()?, r.number()?, r.number()? != 0);
+            Ok(ModProjectile { like, frames, glow, key: r.text()?, title: r.text()?, image: r.text()? })
+        })?,
+        buffs: r.list(|r| Ok(ModBuff { like: r.number()?, key: r.text()?, title: r.text()?, tooltip: r.text()?, image: r.text()? }))?,
+        sounds: r.list(Rest::text)?,
         changed: r.list(|r| {
             let id = r.number()?;
             let (record, color) = r.record()?;
@@ -238,7 +305,9 @@ mod tests {
         let item = ModItem { key: "test:blade".into(), like: 4, record, color: [1, 2, 3, 4], title: "Klinge ü".into(), tooltip: "a\nb".into(), image: String::new() };
         let changed = Changed { id: 7, record, color: [9; 4], title: None, tooltip: Some(String::new()) };
         let recipe = RecipeEntry { result: (4, 2), ingredients: vec![(9, 10), (6196, 1)], groups: vec![1], station: 18, flags: 5, shimmer: vec![(3, 3)] };
-        let all = Mods { items: vec![item.clone(), item], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())] };
+        let shot = ModProjectile { key: "test:bolt".into(), like: 1, title: "Bolt".into(), image: "/a.png".into(), frames: 3, glow: true };
+        let buff = ModBuff { key: "test:glow".into(), like: 9, title: "G".into(), tooltip: String::new(), image: String::new() };
+        let all = Mods { items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())] };
         let b = frame(&all);
         assert_eq!(decode(&b), Ok(all));
         assert!((0..b.len()).all(|n| decode(&b[..n]).is_err()));

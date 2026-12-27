@@ -1,0 +1,34 @@
+# The sample mod's weapon (plan 82, 14c-1): its picture, shot, sound, buffs, and what its code does. Item 6198 is the Ember Staff.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 400 400 200 200
+104 give 0 6198 1
+105 give 5 5 9
+106 key 1 down
+108 key 1 up
+116 aim 20 -4
+120 grab hold
+126 npc 3 14 0 0
+128 npc 1 20 0 0
+130 mouse left down
+136 grab shot1
+142 grab shot2
+150 grab shot3
+160 grab shot4
+185 grab shot5
+215 grab shot6
+240 mouse left up
+244 aim -30 -6
+250 mouse left down
+262 grab wall1
+275 grab wall2
+290 mouse left up
+296 move 48 92
+300 grab buff
+306 key escape down
+308 key escape up
+312 move 44 48
+318 grab item
+322 end

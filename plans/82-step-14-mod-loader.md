@@ -69,7 +69,7 @@ Lines are rough. Each ends with a test mod that does what is written there, and 
 | **14-0** | **Trial.** A rule file for hooks; `PreAI`/`PostAI` of NPCs; one test AI baked and in WASM, with copies and with calls | 400-600 | done: see "14-0 result" |
 | **14a** | Registry, loading order, `mods/` with its list, load report, growing the content numbers (client's constants too), tables to the client, files beside the saves | 1,200-1,700 (was about 1,100) | done: see "14a result" |
 | **14b** | Data: numbers of items, NPCs, projectiles; recipes, drops, shops, sets, texts | 600-900 (was about 1,150 with tests) | done: see "14b result" |
-| **14c-1** | Items, projectiles, buffs with code; art and sounds by path, replacing vanilla's too | 1,000-1,400 | a new weapon with its own shot, buff and picture |
+| **14c-1** | Items, projectiles, buffs with code; art and sounds by path, replacing vanilla's too | 1,000-1,400 (was about 1,800 with the writers' library and tests) | done: see "14c-1 result" |
 | **14c-2** | NPCs: AI, drawing, hits, death, drops, spawning, shops, bestiary; bosses and events with their "beaten" marks | 900-1,300 | a new enemy, a boss and a townsperson; one vanilla AI replaced |
 | **14c-3** | Tiles, walls, furniture, tile entities, biomes; equipment, set bonuses, damage classes, prefixes, mounts, player data | 1,200-1,700 | a new ore from the generator to the armour set |
 | **14d** | Whole systems replaced: spawning, music, an interface layer, a draw layer, a generator pass; the engine's own interface for baked mods | 600-900 | a mod replaces each of the five |
@@ -96,6 +96,7 @@ sets (each mod alone against all together) and the translator come after this st
 
 ## 14-0 result (2026-12-27)
 
+(The trial's code, `tools/mod-trial.sh` and `rust/mods/walker`, was taken out in 14c-1: `wasm.rs` holds the chosen way now.)
 `tools/mod-trial.sh` (about a minute), i7-1255U, mean of three runs. The test AI (`rust/mods/walker/src/ai.rs`, one source for all kinds) looks at 24 tiles, draws a
 random number now and then, shoots. "AI" is the time in the mod for all 200 NPCs of a tick.
 
@@ -185,7 +186,42 @@ against a game without mods, and 14 mistakes. In the window (`tools/capture/mods
 the slime's name (the arena gives its NPCs 5,000 life, so the 60 is seen by the test only).
 
 **Left open:** the bestiary page shows vanilla's numbers and drops (its table is the client's; 14c-2). A drop that is one choice among several cannot be removed by itself (as with tModLoader's
-`RemoveWhere`). The client's own lists of kinds do not know `sets` (glow, floating: 14c-1).
+`RemoveWhere`). The client's own lists of kinds do not know `sets` (animated, pulsing, trap signs: 14c-3, with the drawing of items).
+
+## 14c-1 result (2026-12-27)
+
+**New things by files** (example of each: `rust/mods/sample`; the words: the head of `trs_game/src/mods/load.rs`)
+
+| File | What |
+|---|---|
+| `projectiles.toml` | `[[projectile]] name, like, title`, the values of `[[change]]`, `frames`, `frame_time` (the frames go by themselves), `glow` (as bright as it is, also in the dark) |
+| `buffs.toml` | `[[buff]] name, like` (its lists, and its picture without an own one), `title, tooltip, debuff, no_save, no_time` |
+| `items.toml` | also `shoot`, `buff` (with `buff_time`), `use_sound`: names of a mod's things (`mod:name`) or of vanilla's |
+| `Images/NAME.png`, `Sounds/NAME.wav` | the picture of the item, projectile or buff; a sound (16-bit PCM) |
+| `Replace/Images/KEY.png`, `Replace/Sounds/KEY.wav` | in the place of vanilla's file `KEY` (`Item_1`), from the menu on |
+| `mod.wasm` | the mod's code |
+
+**Code.** A mod's functions are found by their names: `item_NAME_shoot`, `projectile_NAME_ai`, `buff_NAME_npc`, `npc_NAME_pre_ai`; NAME is its own thing, one of vanilla's, or `all`. 17 of them, listed in
+`rust/mods/api/src/lib.rs`, the library mods are written with. `tools/build-mod.sh FOLDER` builds `FOLDER/code` into `FOLDER/mod.wasm` in about a second; the game is not built again.
+What a mod reaches of the game: `trs_game/src/mods/reach.rs` (values by number, tiles, random numbers, shots, hits, buffs, dust, light, sounds, drops).
+A name nobody knows, a function called with the wrong values, or a module that asks for what the game has not: the mod stays out, with the reason. Code that fails or hangs during play: that mod's code is off
+until the next start, and the chat says so. Baked mods use the same `Hooks` (`mods/baked.rs`, none yet).
+
+- **A new projectile is made as its `like` and behaves like it.** Vanilla's code asks for the number in thousands of places, so it sees the number of `like` while its AI, movement, end and effects on
+  those it hits run (`enter_projectile`, `leave_projectile`), and the mod's code always the own one. Between them it has its own number: counts of a player's shots, saves of places, messages.
+- **Hooks:** 23 places more in `ModSource.cs`. `Kill` and five others leave in many places, so vanilla's became `…OfVanilla` with a method of the old name around it.
+- **Buffs of mods and the saves:** they are taken out while the character is written and kept in `FILE.mods` by name with their time, as the items are.
+- **Link:** kind 0x9A grew by the projectiles, buffs and files of sounds; in 0x99 the kinds of sound from 1000 on are the mods'. **Kept by the client:** those. No new kind, no snapshot change.
+- **`wasm` is on by default.** Its clock starts with the first mod that has code.
+
+**Checked.** Without mods: 12,786 ticks of moving, items and NPCs recorded anew from the original, all the same; `tools/pair-check.sh` all equal. `tests/mods_wasm.rs`: new things with their numbers and
+lists; code of an item, a projectile and buffs in play; code that fails or hangs is switched off; wrong code stays out. `tests/mods_items.rs`: buffs through a save without and with the mod. In the window
+(`tools/capture/mods-weapon.script`): the Ember Staff in the hand with its own picture, its shots (one, every third time three), hits, the burning, the buff with picture and text, the tooltip, and vanilla's
+item 5 with a replaced picture. All suites of the client, drawing, sound and game pass. The Windows version compiles with WASM in it (checked only, not linked or started). **Not heard:** the sound of the staff
+(a test covers the player of sounds, no ear did). `trs_host` is 59 MB with WASM.
+
+**Left open:** a sound that goes on (`PlayTrackedSound`) cannot be a mod's; ogg files are not read. A projectile without an own picture is drawn whole as its `like`, one with a picture in vanilla's plain way
+(no trail, no afterimage). In multiplayer the other side does not know the numbers (14f). A replaced picture should have the size of vanilla's: parts are cut out of it where vanilla has them.
 
 ## Heavy mods
 
@@ -204,7 +240,7 @@ AI stays on one thread: it is not the cost (plan 77).
 
 ## Decided by the user (2026-12-27)
 
-1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b).
+1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b and 14c-1).
 2. **Missing mod:** the character or world opens with a warning; the mod's items are kept in a file beside the save and come back with the mod.
 
 ## To decide by the user

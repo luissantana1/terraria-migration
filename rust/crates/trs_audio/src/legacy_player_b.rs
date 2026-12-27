@@ -677,7 +677,7 @@ mod tests {
     #[test]
     fn unknown_types_play_nothing() {
         let mut r = Rig::new();
-        for ty in [-1, 70, 100, 1000] {
+        for ty in [-1, 70, 100, 999] {
             assert!(r.play(req(ty, 1)).is_none());
             assert!(r.be.log.is_empty());
             assert_eq!(r.last().outcome, Outcome::Skipped(Skip::NoInstance));

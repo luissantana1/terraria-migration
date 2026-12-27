@@ -22,12 +22,14 @@ trs_lang = { path = "../trs_lang" }
 trs_net = { path = "../trs_net" }
 # The parts of the world on their way to a player.
 flate2 = "1.1.10"
-# What a mod says of itself (plan 82).
-# Their pictures: only the size, and whether they are whole.
+# The pictures of mods (plan 82): only the size, and whether they are whole; their sounds the same.
 png = "0.18"
+trs_assets = { path = "../trs_assets" }
+# What a mod says of itself.
 toml = { version = "1.1", default-features = false, features = ["parse", "serde", "std"] }
-# Mods in WASM (plan 82). Not in the game yet: 14-0 only measures it.
+# The code of mods.
 wasmtime = { version = "=49.0.3", default-features = false, features = ["runtime", "cranelift", "std"], optional = true }
 
 [features]
+default = ["wasm"]
 wasm = ["dep:wasmtime"]

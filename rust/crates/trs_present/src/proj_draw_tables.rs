@@ -61,9 +61,9 @@ pub const PROJ_FRAMES: [u8; 1136] = [
     5, 1, 6, 1, 1, 1, 1, 1,
 ];
 
-/// `Main.projFrames[t]`, 1 outside the table.
+/// `Main.projFrames[t]`; what is outside the table is a mod's, or has 1.
 pub fn proj_frames(t: i32) -> i32 {
-    usize::try_from(t).ok().and_then(|i| PROJ_FRAMES.get(i)).map_or(1, |&f| f as i32)
+    usize::try_from(t).ok().and_then(|i| PROJ_FRAMES.get(i)).map_or_else(|| terraria_rs::item::modded::projectile_frames(t), |&f| f as i32)
 }
 
 /// `ProjectileID.Sets.IsAGolfBall`.

@@ -117,10 +117,13 @@ fn a_character_with_the_mod_without_and_with_it_again() {
     [&with, &again].iter().for_each(|d| {
         put(d, "Mods/m/mod.toml", "name = \"test\"");
         put(d, "Mods/m/items.toml", BLADE);
+        // A buff may have the name of an item.
+        put(d, "Mods/m/buffs.toml", "[[buff]]\nname = \"gem\"\nlike = \"Regeneration\"\n[[buff]]\nname = \"short\"\nlike = \"Swiftness\"\nno_save = true");
     });
     // Another mod before it: the numbers are others now.
     put(&again, "Mods/a/mod.toml", "name = \"aaa\"");
     put(&again, "Mods/a/items.toml", "[[item]]\nname = \"a\"\nlike = \"Wood\"");
+    put(&again, "Mods/a/buffs.toml", "[[buff]]\nname = \"a\"\nlike = \"OnFire\"");
     const FILES: [&str; 2] = ["Players/Ann.plr", "Players/Ann.plr.mods"];
     deep(move || {
         let g = game(&with);
@@ -140,7 +143,13 @@ fn a_character_with_the_mod_without_and_with_it_again() {
         make(&g, &p.bank2.get().item.get().at(7).get(), "test:gem", 50, 0);
         make(&g, &p.loadouts.get().at(1).get().dye.get().at(2).get(), "test:gem", 1, 0);
         make(&g, &g.main.mouse_item.get(), "test:gem", 4, 0);
+        let buffs = |p: &Ref<player::Object>| (0..4).map(|n| (p.buff_type.get().at(n).get(), p.buff_time.get().at(n).get())).collect::<Vec<_>>();
+        for (n, b) in [(402, 50), (401, 900), (3, 700)].into_iter().enumerate() {
+            p.buff_type.get().at(n).set(b.0);
+            p.buff_time.get().at(n).set(b.1);
+        }
         let f = files::create_player(&g, &p).unwrap();
+        assert_eq!(buffs(&p), [(402, 50), (401, 900), (3, 700), (0, 0)]);
         // What he carries is as it was; a second save leaves a backup.
         is(&g, &inv.at(3).get(), "test:blade", 1, 81);
         is(&g, &g.main.mouse_item.get(), "test:gem", 4, 0);
@@ -153,6 +162,7 @@ fn a_character_with_the_mod_without_and_with_it_again() {
         let f = files::get_player_file(&g, &at(&without));
         let p = f.player_file_data_player.get();
         assert_eq!(p.load_status.get(), g.status_id.ok.get());
+        assert_eq!(buffs(&p)[..2], [(3, 700), (0, 0)]);
         assert!([3, 9].iter().all(|n| item::get_is_air(&g, &p.inventory.get().at(*n).get())));
         // Something lies in the gem's place now.
         given::item_set_defaults(&g, &p.inventory.get().at(9).get(), 9, Default::default());
@@ -171,6 +181,7 @@ fn a_character_with_the_mod_without_and_with_it_again() {
         assert_eq!(g.mods.loaded.id("test:blade"), Some(FIRST + 1));
         is(&g, &inv.at(3).get(), "test:blade", 1, 81);
         assert!(inv.at(3).get().favorited.get());
+        assert_eq!(buffs(&p)[..3], [(3, 700), (402, 900), (0, 0)]);
         assert_eq!(inv.at(9).get().type_.get(), 9);
         is(&g, &inv.at(0).get(), "test:gem", 33, 0);
         is(&g, &p.bank2.get().item.get().at(7).get(), "test:gem", 50, 0);
@@ -238,7 +249,10 @@ fn a_mod_changes_vanilla_without_code() {
     use trs_game::state::{chest, npc};
     let d = fresh("changes");
     let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods/sample");
-    std::fs::read_dir(sample).unwrap().flatten().filter(|f| f.path().is_file()).for_each(|f| put(&d, &format!("Mods/s/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap()));
+    for part in ["", "Images", "Sounds"] {
+        let files = std::fs::read_dir(sample.join(part)).unwrap().flatten().filter(|f| f.path().is_file());
+        files.for_each(|f| put(&d, &format!("Mods/s/{part}/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap()));
+    }
     // A second one: another mod's item, a set, a condition, and a removal that finds nothing.
     put(&d, "Mods/t/mod.toml", "name = \"two\"\nneeds = [\"sample\"]");
     put(&d, "Mods/t/items.toml", "[[item]]\nname = \"lamp\"\nlike = \"Torch\"\nresearch = 0\n[[change]]\nitem = \"sample:ration\"\nheal_life = 61\nsets = { ItemNoGravity = true }");
@@ -250,7 +264,7 @@ fn a_mod_changes_vanilla_without_code() {
         let (g, v) = (game(&d), game(&plain));
         let text = g.mods.loaded.report.join("\n");
         println!("{text}");
-        let (blade, ration, lamp) = (FIRST, FIRST + 1, FIRST + 2);
+        let (blade, ration, lamp) = (FIRST, FIRST + 1, FIRST + 3);
         assert_eq!(g.mods.loaded.id("two:lamp"), Some(lamp), "{text}");
         let item = |g: &Game, id: i32| g.content_samples.items_by_type.get().get(&id);
         let shortsword = trs_game::state::item_id::search_id("CopperShortsword").unwrap();
@@ -278,7 +292,7 @@ fn a_mod_changes_vanilla_without_code() {
         assert_eq!(recipes(&g, ration)[0].create_item.get().stack.get(), 3);
         assert!(recipes(&g, 40).is_empty() && !recipes(&v, 40).is_empty());
         let gone = recipes(&v, 40).len() as i32;
-        assert_eq!(g.recipe.num_recipes.get(), v.recipe.num_recipes.get() + 2 - gone);
+        assert_eq!(g.recipe.num_recipes.get(), v.recipe.num_recipes.get() + 3 - gone);
         assert!(sets.is_a_material.get().at(ration as usize).get(), "a fruit");
 
         // Drops.
@@ -311,7 +325,7 @@ fn a_mod_changes_vanilla_without_code() {
         // What the window is told; its recipes are the game's.
         assert!(trs_game::mods::apply::frame(&v).is_none());
         let all = terraria_rs::item::modded::decode(&trs_game::mods::apply::frame(&g).unwrap()).unwrap();
-        assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (3, 2, g.recipe.num_recipes.get()));
+        assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (4, 1, g.recipe.num_recipes.get()));
         assert_eq!(all.changed[0].title.as_deref(), Some("Sharpened Shortsword"));
         [d, plain].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
     });

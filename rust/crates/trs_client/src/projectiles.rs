@@ -60,6 +60,7 @@ use terraria_rs::sim::snapshot::{
     SNAP_PROJECTILE, SNAP_STATUS_DEAD, SNAP_STATUS_PROJ_BOBBER, SNAP_STATUS_PROJ_OWNER_HIT_CHECK, SNAP_STATUS_PROJ_PREVIEW_DISPLAY_DOLL,
     SNAP_STATUS_PROJ_PREVIEW_DUMMY, SNAP_STATUS_PROJ_USES_OWNER_LIGHT,
 };
+use terraria_rs::item::modded;
 use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
@@ -109,7 +110,20 @@ pub enum Part {
 
 /// Whether the layer draws a row of this type: its draw is ported (the owner and the trail come from the snapshot).
 pub fn drawable(t: i32) -> bool {
-    is_ported(t) || trs_present::proj_draw_late::covers(t) || t == 1102 || SINCE_V3.contains(&t)
+    modded::is_projectile(t) || is_ported(t) || trs_present::proj_draw_late::covers(t) || t == 1102 || SINCE_V3.contains(&t)
+}
+
+/// A mod's projectile without a picture is drawn as the one it is like; one with a picture has its own frames and nothing laid over it.
+fn of_mod(mut r: EntitySnap) -> EntitySnap {
+    if let Some(m) = Some(r.type_).filter(|t| modded::is_projectile(*t)).and_then(modded::projectile) {
+        if m.image.is_empty() {
+            r.type_ = m.like;
+        } else {
+            r.glow_mask = -1;
+            r.frame = r.frame.rem_euclid(m.frames.max(1));
+        }
+    }
+    r
 }
 
 /// The owner state of slot `slot` from the snapshot's player row and player side-table row; a fresh `Player`
@@ -530,7 +544,7 @@ impl Projs {
     /// Plan 72, 10a.1: the linked client's per-tick feed. Replaces the snapshot's projectile and player rows, the owners,
     /// the trails and the world clocks with `snap`'s (as [`Projs::from_env`] reads them), keeping the layer's state.
     pub fn feed_snapshot(&mut self, snap: &terraria_rs::sim::snapshot::Snapshot) {
-        self.rows = snap.entities.iter().filter(|r| r.kind == SNAP_PROJECTILE).copied().collect();
+        self.rows = snap.entities.iter().filter(|r| r.kind == SNAP_PROJECTILE).copied().map(of_mod).collect();
         self.players = snap.entities.iter().filter(|r| r.kind == SNAP_PLAYER).copied().collect();
         self.player_table = snap.players.clone();
         self.trail_rows = snap.trail_rows.clone();
@@ -741,7 +755,7 @@ impl Projs {
                 }
                 None => [255, 255, 255, 255],
             };
-            let light = light_at(centre[0], centre[1]);
+            let light = if modded::is_projectile(ty) && modded::projectile(ty).is_some_and(|m| m.glow) { [255; 4] } else { light_at(centre[0], centre[1]) };
             // `Lighting.GetColor(x, y)` at a tile (the 7d3a cases).
             let light_tile = |x: i32, y: i32| match &nw {
                 Some(nw) => {

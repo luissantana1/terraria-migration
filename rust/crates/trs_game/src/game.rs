@@ -83,7 +83,7 @@ impl Game {
         g.mods.loaded = crate::mods::load::of(save_path);
         g.main.ded_serv.set(true);
         crate::state::starts::start(&g);
-        crate::mods::same_lists(&g);
+        crate::mods::start(&g);
         g
     }
 
@@ -144,9 +144,15 @@ impl Game {
             // A recipe for a wall or a platform makes a second one, back.
             self.recipe.max_recipes.set(self.recipe.max_recipes.get() + 2 * self.mods.loaded.content.recipes.len() as i32);
         }
-        // Every table of items is made after this, as long as the number says.
+        // Every table of items (projectiles, buffs) is made after this, as long as the number says.
         if name == "Terraria.ID.ItemID.Count" {
             self.item_id.count.set(self.item_id.count.get() + self.mods.loaded.items().count() as i16);
+        }
+        if name == "Terraria.ID.ProjectileID.Count" {
+            self.projectile_id.count.set(self.projectile_id.count.get() + self.mods.loaded.projectiles().count() as i16);
+        }
+        if name == "Terraria.ID.BuffID.Count" {
+            self.buff_id.count.set(self.buff_id.count.get() + self.mods.loaded.buffs().count() as i32);
         }
     }
 

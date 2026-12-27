@@ -1,36 +1,20 @@
-//! Mods' hooks (plans/82-step-14-mod-loader.md). The translated code calls them where `tools/worldgen-translate/ModSource.cs` says. So far 14-0, the trial:
-//! the AI of NPCs, filled only by the measurement (`trs_host --mod-trial`) and the tests.
-//!
-//! Since 14a `load` reads the mods' folder and `saves` keeps their items beside the saves. 14b: `content` is what they change without code, `apply` does it.
+//! Mods (plans/82-step-14-mod-loader.md). `load` reads their folder, `content` is what they change and add without code, `apply` does it, `saves` keeps
+//! their things beside the saves. Their code: `hooks` is what it can do and what the translated code calls (where `tools/worldgen-translate/ModSource.cs`
+//! says), `wasm` runs a mod's module, `reach` is what that reaches of the game, `baked` holds the mods that are built into the game.
 //!
 //! What mods registered does not change during play, so with none of them a hook is one question.
 
 use crate::game::Game;
-use crate::state::npc;
-use trs_worldgen::rt::Ref;
 
 pub mod apply;
+pub mod baked;
 pub mod content;
+pub mod hooks;
 pub mod load;
+pub mod reach;
 pub mod saves;
-pub mod trial;
 #[cfg(feature = "wasm")]
 pub mod wasm;
-
-/// What a mod does with an NPC.
-pub trait NpcHooks {
-    /// Whether vanilla's AI runs.
-    fn pre_ai(&self, _: &Game, _: &Ref<npc::Object>) -> bool {
-        true
-    }
-    fn post_ai(&self, _: &Game, _: &Ref<npc::Object>) {}
-}
-
-/// Who listens, by the NPC's kind.
-#[derive(Default)]
-pub struct Table {
-    pub npcs: Vec<Vec<std::rc::Rc<dyn NpcHooks>>>,
-}
 
 #[derive(Default)]
 pub struct Mods {
@@ -41,28 +25,28 @@ pub struct Mods {
     /// What was seen while the changes were made, for the report.
     pub notes: std::cell::RefCell<Vec<String>>,
     /// Empty until the hooks are known, then never changed.
-    hooks: std::cell::OnceCell<Table>,
+    hooks: std::cell::OnceCell<hooks::Table>,
+    wearing: hooks::Wearing,
+    /// Texts for the chat, said with the next tick.
+    said: std::cell::RefCell<Vec<String>>,
 }
 
 impl Mods {
-    pub fn freeze(&self, t: Table) {
+    pub fn freeze(&self, t: hooks::Table) {
         assert!(self.hooks.set(t).is_ok(), "the mods are loaded already");
     }
-    #[inline]
-    fn npc(&self, n: &Ref<npc::Object>) -> &[std::rc::Rc<dyn NpcHooks>] {
-        self.hooks.get().and_then(|t| t.npcs.get(n.type_.get() as usize)).map_or(&[], |v| v)
-    }
 }
 
-/// Every mod is asked, also after one has said no (as in tModLoader).
-#[inline]
-pub fn pre_ai(g: &Game, n: Ref<npc::Object>) -> bool {
-    g.mods.npc(&n).iter().fold(true, |vanilla, m| m.pre_ai(g, &n) && vanilla)
+/// Says something on the console and, with the next tick, in the chat.
+pub fn tell(g: &Game, text: String) {
+    println!("[MODS] {text}");
+    g.mods.said.borrow_mut().push(text);
 }
 
-#[inline]
-pub fn post_ai(g: &Game, n: Ref<npc::Object>) {
-    g.mods.npc(&n).iter().for_each(|m| m.post_ai(g, &n));
+/// Before each tick.
+pub fn tick(g: &Game) {
+    let said = std::mem::take(&mut *g.mods.said.borrow_mut());
+    said.iter().for_each(|t| crate::sync::new_text_in(g, trs_worldgen::rt::Str::new(t), trs_worldgen::vals::Color::new_i32_i32_i32(255, 240, 20)));
 }
 
 /// `ItemID.Search.GetName` of an item: a mod's is called `mod:name`.
@@ -74,13 +58,29 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
 }
 
 pub use apply::{drops, npc_numbers, projectile_numbers, recipes, shop};
+pub use hooks::*;
 
-/// Which words (prefixes) an item can have goes by lists of kinds: a mod's item stands where the one it is like stands.
-pub fn same_lists(g: &Game) {
+/// The classes have started: a mod's things stand in vanilla's lists where the ones they are like stand, and the mods' code listens from now on.
+pub fn start(g: &Game) {
     apply::sets(g);
+    // Which words (prefixes) an item can have goes by lists of kinds.
     let s = &g.prefix_legacy_item_sets;
     let lists = [&s.swords_hammers_axes_picks, &s.spears_maces_chainsaws_drills_punch_cannon, &s.guns_bows, &s.magic, &s.summon, &s.boomerangs_chakrams, &s.items_that_can_have_legendary2, &g.item_id_sets.can_get_prefixes];
     for (id, i) in g.mods.loaded.items() {
         lists.iter().map(|l| l.get()).for_each(|l| l.at(id as usize).set(l.at(i.like as usize).get()));
+    }
+    let mut all = vec![];
+    for m in &g.mods.loaded.mods {
+        all.extend(baked::of(&m.name));
+        #[cfg(feature = "wasm")]
+        if let Some((code, exports)) = &m.code {
+            match code.start(&m.name, exports) {
+                Ok(h) => all.extend(h),
+                Err(e) => g.mods.notes.borrow_mut().push(format!("{}: its code does not start: {e}", m.name)),
+            }
+        }
+    }
+    if !all.is_empty() {
+        g.mods.freeze(hooks::Table::new(g, all));
     }
 }

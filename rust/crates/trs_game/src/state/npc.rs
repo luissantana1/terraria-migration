@@ -135855,6 +135855,7 @@ pub fn update_npc_buff_set_flags<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut lo
                         t_ -= 1;
                         v_.set(t_);
                     }
+                    crate::mods::npc_buff(g, this.clone(), i);
                 }
                 if (unsafe { this.buff_type.r() }.at((i) as usize).get() == 20i32) {
                     this.poisoned.set(true);

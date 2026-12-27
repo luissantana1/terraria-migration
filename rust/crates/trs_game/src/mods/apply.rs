@@ -14,8 +14,18 @@ pub fn npc_numbers(g: &Game, n: Ref<npc::Object>, id: i32) {
     }
 }
 
-/// At the end of `Projectile.SetDefaults`.
-pub fn projectile_numbers(g: &Game, p: Ref<projectile::Object>) {
+/// At the end of `Projectile.SetDefaults`; `kind` is what was asked for. A mod's was made as the one it is like and gets its own number and values here.
+pub fn projectile_numbers(g: &Game, p: Ref<projectile::Object>, kind: i32) {
+    if let Some(m) = g.mods.loaded.projectile(kind) {
+        if p.type_.get() != m.like {
+            return;
+        }
+        if p.immunity_identity.get() == m.like {
+            p.immunity_identity.set(kind);
+        }
+        p.type_.set(kind);
+        m.changes.iter().for_each(|(name, v)| projectile_field(&p, name, v).expect("checked when it was read"));
+    }
     let all = &g.mods.loaded.content.projectiles;
     if !all.is_empty() {
         all.get(&p.type_.get()).into_iter().flatten().for_each(|(name, v)| projectile_field(&p, name, v).expect("checked when it was read"));
@@ -153,7 +163,10 @@ pub fn shop(g: &Game, shop: Ref<chest::Object>, kind: i32, mut num: i32) -> i32 
 
 /// The classes have started: the lists of kinds are there.
 pub fn sets(g: &Game) {
-    g.mods.loaded.items().for_each(|(id, i)| same_sets(&g.item_id_sets, id, i.like));
+    let l = &g.mods.loaded;
+    l.items().for_each(|(id, i)| same_sets(|f| g.item_id_sets.visit(f), id, i.like));
+    l.projectiles().for_each(|(id, i)| same_sets(|f| g.projectile_id_sets.visit(f), id, i.like));
+    l.buffs().for_each(|(id, i)| same_sets(|f| g.buff_id_sets.visit(f), id, i.like));
     for (item, name, v) in &g.mods.loaded.content.sets {
         put_in_set(&g.item_id_sets, name, v, Some(*item)).expect("checked when it was read");
     }
@@ -167,6 +180,20 @@ pub fn finish(g: &Game) {
         let mut n = 1;
         counts.try_get_value(&i.like, &mut n);
         counts.set(id, n.max(1));
+    }
+    // Vanilla fills these in `Main.Initialize`.
+    let m = &g.main;
+    for (id, p) in l.projectiles() {
+        [&m.proj_hostile, &m.proj_hook, &m.proj_pet].iter().map(|a| a.get()).for_each(|a| a.at(id as usize).set(a.at(p.like as usize).get()));
+        let frames = m.proj_frames.get();
+        frames.at(id as usize).set(if p.image.is_some() { p.frames } else { frames.at(p.like as usize).get() });
+    }
+    for (id, b) in l.buffs() {
+        let lists = [&m.pvp_buff, &m.persistent_buff, &m.vanity_pet, &m.light_pet, &m.melee_buff, &m.debuff, &m.buff_no_save, &m.buff_no_time_display, &m.buff_double_apply];
+        lists.iter().map(|a| a.get()).for_each(|a| a.at(id as usize).set(a.at(b.like as usize).get()));
+        for (list, own) in [(&m.debuff, b.debuff), (&m.buff_no_save, b.no_save), (&m.buff_no_time_display, b.no_time)] {
+            own.into_iter().for_each(|v| list.get().at(id as usize).set(v));
+        }
     }
     for &(id, n) in &l.content.research {
         if n == 0 { drop(counts.remove(&id)) } else { counts.set(id, n) }
@@ -225,14 +252,20 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
         let c = it.color.get();
         (it.record(), [c.r(), c.g(), c.b(), c.a()])
     };
+    let file = |i: &Option<(std::path::PathBuf, (i32, i32))>| i.as_ref().map_or(String::new(), |p| p.0.to_string_lossy().into_owned());
     let mut all = modded::Mods { texts: plain_texts(g), ..Default::default() };
+    all.projectiles = l.projectiles().map(|(_, p)| modded::ModProjectile { key: p.key.clone(), like: p.like, title: p.title.clone(), image: file(&p.image), frames: p.frames, glow: p.glow }).collect();
+    all.buffs = l.buffs().map(|(_, b)| modded::ModBuff { key: b.key.clone(), like: b.like, title: b.title.clone(), tooltip: b.tooltip.clone(), image: file(&b.image) }).collect();
+    all.sounds = l.sounds.iter().map(|s| s.to_string_lossy().into_owned()).collect();
     all.items = l.items().map(|(id, i)| {
         let (record, color) = look(id);
-        let image = i.image.as_ref().map_or(String::new(), |p| p.0.to_string_lossy().into_owned());
+        let image = file(&i.image);
         modded::ModItem { key: i.key.clone(), like: i.like, record, color, title: i.title.clone(), tooltip: i.tooltip.clone(), image }
     }).collect();
     let titled = c.titles.iter().filter_map(|t| match t.0 { Titled::Item(i) | Titled::Tooltip(i) => Some(i), _ => None });
-    let mut changed: Vec<i32> = c.items.keys().copied().chain(titled).collect();
+    // What a new item names is among its own values already.
+    let own = |i: &i32| l.item(*i).is_none();
+    let mut changed: Vec<i32> = c.items.keys().copied().filter(own).chain(titled).collect();
     changed.sort_unstable();
     changed.dedup();
     let last = |what: Titled| c.titles.iter().rev().find(|t| t.0 == what).map(|t| t.1.clone());

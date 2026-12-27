@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
-name = "walker"
+name = "test"
+version = "1.0.0"
+dependencies = [
+ "trs_mod",
+]
+
+[[package]]
+name = "trs_mod"
 version = "0.1.0"

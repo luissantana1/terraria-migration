@@ -340,6 +340,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if renderer.validation_on() { "on" } else { "off" }
     );
 
+    if let Some(saves) = trs_client::input_harness::profiles_dir_from(std::env::var_os("TRS_SAVE_DIR"), std::env::var_os("TRS_CONFIG")) {
+        trs_client::mod_items::replace(&saves);
+    }
     let mut content = Content::new();
     if let Some(spec) = env("TRS_LOAD") {
         content.request_groups(&spec);

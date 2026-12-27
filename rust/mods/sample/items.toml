@@ -31,3 +31,18 @@ item = "CopperShortsword"
 title = "Sharpened Shortsword"
 tooltip = "The sample mod was here"
 damage = 25
+
+# A weapon with its own shot, sound and buff (14c-1). What they do beyond these numbers is in code/src/lib.rs.
+[[item]]
+name = "ember_staff"
+like = "AmethystStaff"
+title = "Ember Staff"
+tooltip = "Its embers look for enemies and jump off the walls\nEvery third shot is three"
+damage = 22
+mana = 4
+use_time = 24
+use_animation = 24
+shoot = "sample:ember_bolt"
+shoot_speed = 8
+use_sound = "sample:zap"
+rare = 3

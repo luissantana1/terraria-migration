@@ -1264,6 +1264,7 @@ dependencies = [
  "png",
  "terraria_rs",
  "toml",
+ "trs_assets",
  "trs_input",
  "trs_lang",
  "trs_net",

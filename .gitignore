@@ -28,6 +28,10 @@
 # Rust build output.
 /rust/target/
 
+# The built code of mods (tools/build-mod.sh).
+/rust/mods/*/mod.wasm
+/rust/mods/*/code/target/
+
 # ---------------------------------------------------------------------------
 # What IS tracked: README.md, STEPS.md, LOG.md, .gitignore, plans/, tools/,
 # the Rust sources and reference/.

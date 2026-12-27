@@ -1,16 +1,47 @@
-//! Plan 82, 14a: the items of mods, which the game sends once (kind 0x9A, `terraria_rs::item::modded`): here come their pictures and texts.
+//! Plan 82: the things of mods, which the game sends once (kind 0x9A, `terraria_rs::item::modded`): here come their pictures, sounds and texts. What
+//! stands in the place of vanilla's files is read here at the start, so that it counts from the menu on.
 
+use std::collections::HashMap;
+use std::sync::OnceLock;
 use terraria_rs::item::{defaults_table::VANILLA_ITEM_COUNT, modded};
+use terraria_rs::projectile::PROJECTILE_TYPES;
 use trs_assets::root::{set_instead, Instead};
 use trs_lang::data::Localization;
 
+static REPLACED: OnceLock<HashMap<String, Instead>> = OnceLock::new();
+
+/// The files of mods in the place of vanilla's (`Replace/`), from the folder of the saves. Before anything is loaded.
+pub fn replace(saves: &str) {
+    let all = trs_game::mods::load::of(saves).replaced().map(|(k, f)| (k.clone(), Instead::File(f.clone()))).collect();
+    set_instead(REPLACED.get_or_init(|| all).clone());
+}
+
+/// What the sound of a mod is called among the files.
+pub fn sound_key(n: u32) -> String {
+    format!("Mods/Sounds/{n}")
+}
+
 pub fn take(payload: &[u8]) -> Result<(), String> {
     let all = modded::decode(payload)?;
-    let picture = |(id, i): (i32, &modded::ModItem)| {
-        let instead = if i.image.is_empty() { Instead::Key(format!("Images/Item_{}", i.like)) } else { Instead::File(i.image.clone().into()) };
-        (format!("Images/Item_{id}"), instead)
+    let picture = |kind: &str, id: i32, image: &String, like: i32| {
+        let instead = if image.is_empty() { Instead::Key(format!("Images/{kind}_{like}")) } else { Instead::File(image.clone().into()) };
+        (format!("Images/{kind}_{id}"), instead)
     };
-    set_instead((VANILLA_ITEM_COUNT..).zip(&all.items).map(picture).collect());
+    let mut files = REPLACED.get().cloned().unwrap_or_default();
+    files.extend((VANILLA_ITEM_COUNT..).zip(&all.items).map(|(id, i)| picture("Item", id, &i.image, i.like)));
+    files.extend((PROJECTILE_TYPES as i32..).zip(&all.projectiles).map(|(id, p)| picture("Projectile", id, &p.image, p.like)));
+    files.extend((modded::VANILLA_BUFFS..).zip(&all.buffs).map(|(id, b)| picture("Buff", id, &b.image, b.like)));
+    files.extend((0..).zip(&all.sounds).map(|(n, f)| (sound_key(n), Instead::File(f.into()))));
+    // One of vanilla's pictures that stands for a mod's thing may itself be replaced.
+    let own = REPLACED.get();
+    files.values_mut().for_each(|v| {
+        if let Instead::Key(k) = v {
+            if let Some(f) = own.and_then(|o| o.get(k)) {
+                *v = f.clone();
+            }
+        }
+    });
+    set_instead(files);
     modded::set(all);
     Ok(())
 }
@@ -22,6 +53,12 @@ pub fn name(texts: Option<&mut Localization>, seen: &mut u64) {
         *seen = now;
         for (id, i) in (VANILLA_ITEM_COUNT..).zip(all.items.iter()) {
             texts.lang.add_item(&mut texts.manager, id, &i.key, &i.title, &i.tooltip);
+        }
+        for (id, p) in (PROJECTILE_TYPES as i32..).zip(all.projectiles.iter()) {
+            texts.lang.add_projectile(&mut texts.manager, id, &p.key, &p.title);
+        }
+        for (id, b) in (modded::VANILLA_BUFFS..).zip(all.buffs.iter()) {
+            texts.lang.add_buff(&mut texts.manager, id, &b.key, &b.title, &b.tooltip);
         }
         for c in &all.changed {
             texts.lang.rename_item(&mut texts.manager, c.id, c.title.as_deref(), c.tooltip.as_deref());
