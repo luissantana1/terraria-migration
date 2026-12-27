@@ -26,8 +26,9 @@ use crate::widgets::{self, Panel, Widget};
 
 /// The load status of a saved file: `StatusID.Ok`, or the name of the failed status (`StatusID.Search.GetName`, resolved by the
 /// caller).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum LoadStatus {
+    #[default]
     Ok,
     Failed(String),
 }

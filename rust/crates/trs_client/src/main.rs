@@ -3,7 +3,7 @@
 //! install into the atlas; no game world yet.
 //!
 //! Environment (all optional):
-//! - `TRS_WINDOW=WxH`            window size in points (default 1280x720)
+//! - `TRS_WINDOW=WxH`            window size in pixels (default 1280x720)
 //! - `TRS_WINDOW_MODE=windowed|borderless|fullscreen`
 //! - `TRS_VSYNC=0|1`             (default 1)
 //! - `TRS_FPS_CAP=n`             frame cap, 0 = none (default 0: vsync paces)
@@ -220,6 +220,20 @@ fn main() {
 }
 
 /// Plan 72, 10a.12 close-out 2e: what a `config.json` save writes of the window now (see `WindowSave`).
+/// `Main.SetResolution`. A size is a window's: the full screen has the screen's own, and stays when that is what was asked for. Returns
+/// whether the full screen was left.
+fn set_resolution(platform: &mut Platform, [w, h]: [i32; 2]) -> bool {
+    let full = platform.mode() == trs_platform::WindowMode::Fullscreen;
+    if full && platform.drawable_size() == (w as u32, h as u32) {
+        return false;
+    }
+    let left = platform.mode() != trs_platform::WindowMode::Windowed && platform.set_mode(trs_platform::WindowMode::Windowed).is_ok();
+    if let Err(e) = platform.request_size(w as u32, h as u32) {
+        eprintln!("[client] window size: {e:?}");
+    }
+    left
+}
+
 fn window_save(platform: &Platform, persist_fullscreen: bool, initial_window: (u32, u32), config_window: Option<trs_client::config_file::WindowFacts>) -> trs_client::config_file::WindowSave {
     let full = platform.mode() == trs_platform::WindowMode::Fullscreen;
     let (ww, wh) = if full { config_window.map_or(initial_window, |c| (c.width, c.height)) } else { platform.drawable_size() };
@@ -538,6 +552,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut ach_feed = trs_client::achievements_client::AchievementFeed::default();
     let mut options_fullscreen = false;
     let mut resolution: Option<[i32; 2]> = None;
+    // `Main.PendingResolutionWidth`, `Height`: the size last asked for, or the window's own once it was resized by hand. A window that may not
+    // be as large as asked keeps the asked size here, so the next click goes on from it.
+    let mut window_seen = [0i32; 2];
+    let mut resolution_asked: Option<Instant> = None;
     let mut focused = true;
     // What the game was last told of the settings, and whether it stands still.
     let mut told_settings: Option<Vec<u8>> = None;
@@ -1934,6 +1952,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         } else {
             (dh as f32 / 900.0).max(1.0)
         };
+        if window_seen != [dw as i32, dh as i32] {
+            window_seen = [dw as i32, dh as i32];
+            if !resolution_asked.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
+                // On a scaled desktop a size of the list can come out a pixel larger or smaller.
+                let listed = platform.display_sizes().into_iter().find(|&(w, h)| w.abs_diff(dw) <= 1 && h.abs_diff(dh) <= 1);
+                let (w, h) = listed.unwrap_or((dw, dh));
+                (menu.state.pending_display.width, menu.state.pending_display.height) = (w as i32, h as i32);
+            }
+        }
         // The window's own pixels, for what is drawn with the world's zoom.
         let raw_screen = trs_client::hud_inputs::HudScreen {
             width: dw as i32,
@@ -2153,6 +2180,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 menu_facts.display_modes = platform.display_sizes().iter().map(|&(w, h)| (w as i32, h as i32)).collect();
                 options.display_modes = menu_facts.display_modes.iter().map(|&(w, h)| [w, h]).collect();
             }
+            menu_facts.window = window_seen;
             menu_facts.full_screen = platform.mode() == trs_platform::WindowMode::Fullscreen;
             let frame = menu.tick(loc, ui_bridge.assets(), fonts.as_deref(), [hud_screen.width, hud_screen.height], &menu_facts, mouse, lists_now);
             if menu.settings != settings_before {
@@ -2246,15 +2274,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if !menu.running() {
                 eprintln!("[menu] end: {:?} after {} frames; mode {}", menu.outcome, menu.frames, trs_client::menu_client::mode_label(&menu.state));
             }
-            if let Some([w, h]) = resolution.take() {
-                // `SetDisplayMode`: a size is a window's; the full screen has the screen's own.
-                if platform.mode() != trs_platform::WindowMode::Windowed {
-                    let _ = platform.set_mode(trs_platform::WindowMode::Windowed);
-                    fullscreen_toggled = true;
-                }
-                if let Err(e) = platform.request_size(w as u32, h as u32) {
-                    eprintln!("[client] window size: {e:?}");
-                }
+            if let Some(size) = resolution.take() {
+                (menu.state.pending_display.width, menu.state.pending_display.height) = (size[0], size[1]);
+                resolution_asked = Some(Instant::now());
+                fullscreen_toggled |= set_resolution(&mut platform, size);
             }
             if std::mem::take(&mut menu.save_settings_requested) {
                 if let Some(f) = &mut settings_file {
@@ -2828,7 +2851,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 extra_accessory_slots: 0,
                                 mh: main_mh,
                                 mouse_interface: false,
-                                window: [hud_screen.width, hud_screen.height],
+                                window: [menu.state.pending_display.width, menu.state.pending_display.height],
                                 full_screen: window_full,
                                 lookup: &lookup,
                                 fonts: &fonts,
@@ -2916,7 +2939,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             extra_accessory_slots: inventory_extra_slots,
                             mh: main_mh,
                             mouse_interface: frame_mouse_interface,
-                            window: [hud_screen.width, hud_screen.height],
+                            window: [menu.state.pending_display.width, menu.state.pending_display.height],
                             full_screen: window_full,
                             lookup: &lookup,
                             fonts: &fonts,
@@ -4304,15 +4327,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 menu.saving();
             }
         }
-        if let Some([w, h]) = resolution.take() {
-            // `SetDisplayMode`: a size is a window's; the full screen has the screen's own.
-            if platform.mode() != trs_platform::WindowMode::Windowed {
-                let _ = platform.set_mode(trs_platform::WindowMode::Windowed);
-                fullscreen_toggled = true;
-            }
-            if let Err(e) = platform.request_size(w as u32, h as u32) {
-                eprintln!("[client] window size: {e:?}");
-            }
+        if let Some(size) = resolution.take() {
+            (menu.state.pending_display.width, menu.state.pending_display.height) = (size[0], size[1]);
+            resolution_asked = Some(Instant::now());
+            fullscreen_toggled |= set_resolution(&mut platform, size);
         }
         if std::mem::take(&mut options_fullscreen) {
             fullscreen_toggled = true;

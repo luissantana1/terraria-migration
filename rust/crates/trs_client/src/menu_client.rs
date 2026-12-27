@@ -310,6 +310,8 @@ pub struct MenuFacts {
     pub display_modes: Vec<(i32, i32)>,
     /// `graphics.IsFullScreen`.
     pub full_screen: bool,
+    /// `graphics.PreferredBackBufferWidth` and `Height`: the window in pixels.
+    pub window: [i32; 2],
 }
 
 impl Default for MenuFacts {
@@ -322,6 +324,7 @@ impl Default for MenuFacts {
             settings_unlock_world_evil: false,
             world_backup_exists: false,
             display_modes: Vec::new(),
+            window: [1920, 1080],
             full_screen: false,
         }
     }
@@ -431,6 +434,8 @@ pub struct MenuClient {
     pub lists: HostMenuLists,
     /// The mouse of the last tick (the screens' draw reads it).
     pub last_mouse: TailMouse,
+    /// Characters and worlds deleted here that the host's lists may still have.
+    erased: Vec<String>,
     /// A screen the chain asked for (`OpenMenuUiScreen`), opened once the text fonts are ready (the screens build their text).
     pub want_screen: Option<&'static str>,
     /// The character creation screen while `Main.MenuUI` shows it (from the select screen's New button).
@@ -561,6 +566,7 @@ impl MenuClient {
             char_select: None,
             lists: HostMenuLists::default(),
             last_mouse: TailMouse::default(),
+            erased: Vec::new(),
             want_screen: None,
             creation: None,
             creation_kept: None,
@@ -863,7 +869,7 @@ impl MenuClient {
         let s = &self.settings;
         g.display.is_full_screen = facts.full_screen;
         g.display.modes = facts.display_modes.clone();
-        g.display.preferred_back_buffer = (screen[0], screen[1]);
+        g.display.preferred_back_buffer = (facts.window[0], facts.window[1]);
         (g.mouse_colour, g.mouse_border_colour) = (s.mouse_colour, s.mouse_border_colour);
         g.smart_cursor = crate::options_client::smart_cursor(s);
         MenuInput {
@@ -945,6 +951,11 @@ impl MenuClient {
         self.pulse.update();
         if let Some(l) = lists {
             self.lists = l.clone();
+            // What was just deleted is gone at once, also while the host still names it.
+            let lists = &mut self.lists;
+            self.erased.retain(|id| lists.players.iter().any(|p| p.id == *id) || lists.worlds.iter().any(|w| w.id == *id));
+            lists.players.retain(|p| !self.erased.contains(&p.id));
+            lists.worlds.retain(|w| !self.erased.contains(&w.id));
             for p in &self.made_characters {
                 if !self.lists.players.iter().any(|x| x.file_name == p.file_name) {
                     self.lists.players.push(p.clone());
@@ -1498,8 +1509,8 @@ impl MenuClient {
                 }
             }
             WorldItemOut::Reject { status_text } => {
-                let text = format!("world not joinable ({status_text}): the status line only, nothing is started");
-                self.note(&text);
+                self.state.status_text = status_text;
+                self.state.menu_mode = mode::CONNECT_STATUS;
             }
             WorldItemOut::ToggleFavorite { id, .. } => {
                 self.host_actions.push(crate::profile_actions::ProfileAction::FavoriteWorld(id));
@@ -1510,9 +1521,11 @@ impl MenuClient {
             }
             WorldItemOut::CopySeed { text } => self.clipboard_write = Some(text),
             WorldItemOut::Delete { id } => {
-                // The world's delete button opens the confirmation (mode 10 in vanilla); `MenuEvent::EraseWorld` is the yes.
-                let text = format!("world delete {id}: the confirmation's yes sends it");
-                self.note(&text);
+                // `DeleteButtonClick`: the confirmation; `MenuEvent::EraseWorld` is its yes.
+                if let Some(i) = self.lists.worlds.iter().position(|w| w.id == id) {
+                    self.state.selected_world = i as i32;
+                    self.state.menu_mode = mode::WORLD_DELETE;
+                }
             }
         }
     }
@@ -1658,12 +1671,14 @@ impl MenuClient {
                 MenuEvent::ErasePlayer(i) => {
                     if let Some(p) = self.lists.players.get(*i) {
                         self.made_characters.retain(|m| m.id != p.id);
+                        self.erased.push(p.id.clone());
                         self.host_actions.push(crate::profile_actions::ProfileAction::DeleteCharacter(p.id.clone()));
                     }
                 }
                 MenuEvent::EraseWorld(i) => {
                     if let Some(w) = self.lists.worlds.get(*i) {
                         self.made.retain(|m| m.id != w.id);
+                        self.erased.push(w.id.clone());
                         self.host_actions.push(crate::profile_actions::ProfileAction::DeleteWorld(w.id.clone()));
                     }
                 }
@@ -2167,6 +2182,18 @@ mod tests {
         c.apply_world_select_out(WorldSelectOut::Item(WorldItemOut::Play { id: "a.wld".into(), menu_mode: 10, play_world: true }));
         assert_eq!(c.world_record.selected_world.as_deref(), Some("a.wld"));
         assert!(matches!(c.outcome, Some(MenuOutcome::Play)), "Play: the world starts");
+    }
+
+    #[test]
+    fn a_refused_world_says_why_and_delete_asks_first() {
+        let mut c = MenuClient::new(1);
+        c.apply_world_select_out(WorldSelectOut::Item(WorldItemOut::Reject { status_text: "Journey only".into() }));
+        assert_eq!((c.state.menu_mode, c.state.status_text.as_str()), (mode::CONNECT_STATUS, "Journey only"));
+        c.lists.worlds = vec![trs_ui::world_list_item::WorldIn { id: "a.wld".into(), ..Default::default() }, trs_ui::world_list_item::WorldIn { id: "b.wld".into(), ..Default::default() }];
+        c.apply_world_select_out(WorldSelectOut::Item(WorldItemOut::Delete { id: "b.wld".into() }));
+        assert_eq!((c.state.menu_mode, c.state.selected_world), (mode::WORLD_DELETE, 1));
+        c.route_events(&[MenuEvent::EraseWorld(1)]);
+        assert_eq!((c.host_actions.last(), &c.erased), (Some(&crate::profile_actions::ProfileAction::DeleteWorld("b.wld".into())), &vec!["b.wld".to_string()]));
     }
 
     #[test]

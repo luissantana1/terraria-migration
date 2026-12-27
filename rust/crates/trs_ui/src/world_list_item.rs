@@ -47,7 +47,7 @@ pub struct WorldSeeds {
 }
 
 /// One saved world (`WorldFileData` as the UI reads it). Every value is the host's, read from the file.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct WorldIn {
     /// The file's path, an opaque key the out events carry back (decision 128).
     pub id: String,

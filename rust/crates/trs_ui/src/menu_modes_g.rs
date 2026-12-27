@@ -219,7 +219,7 @@ fn display(ctx: &mut FrameCtx) {
     ctx.item(row).text = Some(t);
     if sel == row as i32 {
         let p = ctx.state.pending_display;
-        if d.is_full_screen || p.borderless != d.screen_borderless || p.width != input.screen_width || p.height != input.screen_height {
+        if d.is_full_screen || p.borderless != d.screen_borderless || (p.width, p.height) != d.preferred_back_buffer {
             ctx.events.push(MenuEvent::ApplyDisplayMode { width: p.width, height: p.height, borderless: p.borderless });
         }
         ctx.sound(11);
@@ -551,7 +551,7 @@ mod tests {
     #[test]
     fn display_apply_only_writes_when_the_pending_values_differ() {
         let g = GInput {
-            display: DisplayInput { modes: vec![], borderless_available: false, is_full_screen: false, screen_borderless: false, preferred_back_buffer: (800, 600) },
+            display: DisplayInput { modes: vec![], borderless_available: false, is_full_screen: false, screen_borderless: false, preferred_back_buffer: (1920, 1080) },
             ..GInput::default()
         };
         let mut i = with_g(keyed(), g);

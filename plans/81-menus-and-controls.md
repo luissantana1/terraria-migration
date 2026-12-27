@@ -37,6 +37,11 @@ Looks-only additions to the link: the defense number (looks frame) and the order
   Edit/Save; the game takes it in `commands.rs` (`write_sign`, `name_chest`, `set_builder`, `hide_info`). Played in the arena: two lines on a sign, saved
   and read again, Escape keeps the old text; a chest named by Enter; a wire icon, the block swap and the clock line.
 
+- **Window size and world list** (user's report 2026-12-27): sizes are pixels everywhere (`trs_platform`, `follow_density`; before, a desktop scaled by
+  110 % made 1920x1080 into 2112x1188), and both settings pages share `pending_display`. A world that is refused (Journey and not Journey) says why
+  (page 1000000), and a world's Delete asks first (page 9). Real windows: `cargo run -p trs_platform --example window_sizes`; input scripts draw without a
+  window and cannot show such faults.
+
 ## Checked by scripted play (copies of the user's test saves, and the arena)
 
 Keys: rebinding, wheel, use in a world. Title: every settings page. In a world: settings pages, zoom, interface scale, background off, Save & Exit; the big

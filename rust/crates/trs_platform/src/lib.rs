@@ -91,6 +91,9 @@ pub struct Platform {
     // once.
     last_size: (u32, u32),
     minimized: bool,
+    // The size in pixels last asked for and when: the screen's scale can become known only after the window is there.
+    asked: Option<((u32, u32), std::time::Instant)>,
+    density: f32,
     // The gamepad slots (9b3); None when the SDL gamepad subsystem cannot start (the caller then reads no pads).
     pads: Option<gamepad::GamepadSlots>,
 }
@@ -134,7 +137,10 @@ impl Platform {
         sdl.mouse().show_cursor(false);
         let last_size = window.size_in_pixels();
         let pads = sdl.gamepad().ok().map(gamepad::GamepadSlots::new);
-        Ok(Self { _sdl: sdl, video, window, events, mode, last_size, minimized: false, pads })
+        let mut p = Self { _sdl: sdl, video, window, events, mode, last_size, minimized: false, asked: None, density: 1.0, pads };
+        p.asked = Some(((width, height), std::time::Instant::now()));
+        p.follow_density();
+        Ok(p)
     }
 
     /// The four gamepad slots now (9b3). `block_entirely` is `Main.SettingBlockGamepadsEntirely`; `pads_usable` is
@@ -149,6 +155,34 @@ impl Platform {
     /// Whether the window has input focus now (`SDL_WINDOW_INPUT_FOCUS`): the state itself, not the events that report changes of it.
     pub fn has_input_focus(&self) -> bool {
         self.window.has_input_focus()
+    }
+
+    /// Shows an empty picture without a renderer (`examples/window_sizes.rs`).
+    pub fn paint_plain(&self) {
+        if let Ok(s) = self.window.surface(&self.events) {
+            let _ = s.update_window();
+        }
+    }
+
+    /// SDL counts a window in the desktop's units, the game in pixels: on a desktop scaled by 110 % a size of 1920 by 1080 is 1745 by 982.
+    fn follow_density(&mut self) {
+        // SDL divides the window's two sizes, which are whole numbers; the desktop's own scale is a multiple of 1/120.
+        let now = (self.window.pixel_density() * 120.0).round() / 120.0;
+        if now <= 0.0 || now == self.density {
+            return;
+        }
+        self.density = now;
+        // Another scale later on (another screen) leaves the size to the desktop.
+        if let Some((size, _)) = self.asked.filter(|a| self.mode != WindowMode::Fullscreen && a.1.elapsed().as_secs() < 3) {
+            if let Err(e) = self.set_size_in_pixels(size) {
+                eprintln!("[platform] window size: {e:?}");
+            }
+        }
+    }
+
+    fn set_size_in_pixels(&mut self, (w, h): (u32, u32)) -> Result<()> {
+        let to = |v: u32| (v as f32 / self.density).round() as u32;
+        self.window.set_size(to(w), to(h)).map_err(err("set window size"))
     }
 
     /// The drawable size in pixels (HiDPI), which is what the swapchain needs.
@@ -180,15 +214,17 @@ impl Platform {
     pub fn display_sizes(&self) -> Vec<(u32, u32)> {
         let modes = self.window.get_display().and_then(|d| Ok((d.get_fullscreen_modes()?, d.get_mode()?)));
         let Ok((modes, now)) = modes else { return Vec::new() };
-        let mut all: Vec<_> = modes.iter().chain([&now]).map(|m| (m.w as u32, m.h as u32)).filter(|&(w, h)| w >= 800 && h >= 600).collect();
+        let mut all: Vec<_> = modes.iter().chain([&now]).map(|m| (m.w as f32 * m.pixel_density.max(1.0), m.h as f32 * m.pixel_density.max(1.0))).map(|(w, h)| (w.round() as u32, h.round() as u32)).filter(|&(w, h)| w >= 800 && h >= 600).collect();
         all.sort_unstable();
         all.dedup();
         all
     }
 
-    /// Asks the window system for a new size in points. The result arrives later as [`Event::Resized`].
+    /// Asks the window system for a new size in pixels. The result arrives later as [`Event::Resized`].
     pub fn request_size(&mut self, width: u32, height: u32) -> Result<()> {
-        self.window.set_size(width, height).map_err(err("set window size"))
+        self.asked = Some(((width, height), std::time::Instant::now()));
+        self.follow_density();
+        self.set_size_in_pixels((width, height))
     }
 
     pub fn minimize(&mut self) {
@@ -231,6 +267,7 @@ impl Platform {
     pub fn poll_events(&mut self, out: &mut Vec<Event>) {
         use sdl3::event::{Event as E, WindowEvent as W};
         let mut size_changed = false;
+        self.follow_density();
         // SDL reports the mouse in the window's units; the picture and everything in it are in pixels (a screen scale of 125 %).
         let ((pw, ph), (uw, uh)) = (self.window.size_in_pixels(), self.window.size());
         let scale = (pw as f32 / uw.max(1) as f32, ph as f32 / uh.max(1) as f32);
