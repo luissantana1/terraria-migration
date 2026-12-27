@@ -100,6 +100,10 @@ pub fn clicks(s: &Slot, keys: Keys, w: &Windows, b: Buttons, clocks: &mut StackS
             true => record(SLOT_KEYS, [s.context, s.slot, held | 1 << 4]),
             false => record(3, [s.context, s.slot, 3]),
         });
+        if s.context == 15 {
+            // A sale sets `Main.stackSplit` to 9999 (ItemSlot.cs 1211): the held button does not buy the item back.
+            clocks.stack_split = 9999;
+        }
     }
     let open = clocks.split_gate_open();
     if b.right && !b.left_press && !air(&s.item) && !matches!(s.context, 6 | 15) && (open || b.right_press) {
@@ -156,5 +160,16 @@ mod tests {
         assert_eq!(at(3, Keys { shift: true, ..Keys::default() }, &w), Some(8));
         assert_eq!(at(10, Keys { shift: true, ..Keys::default() }, &w), Some(7));
         assert_eq!(at(0, Keys { shift: true, ..Keys::default() }, &w), None);
+    }
+
+    #[test]
+    fn a_sale_holds_the_split_until_the_button_is_let_go() {
+        let mut c = StackSplitClocks::default();
+        let press = Buttons { left_press: true, ..Buttons::default() };
+        assert_eq!(clicks(&slot(15), Keys::default(), &Windows { npc_shop: 1, chest: -1, ..Windows::default() }, press, &mut c).len(), 1);
+        c.update_step(true, false, false);
+        assert!(!c.split_gate_open(), "the held button does not buy it back");
+        c.update_step(false, false, false);
+        assert!(c.split_gate_open());
     }
 }

@@ -382,6 +382,8 @@ pub struct MinimapFrameIn<'a> {
     pub mouse: [f32; 2],
     pub mouse_left: bool,
     pub mouse_left_release: bool,
+    /// The ticks of this frame: a held zoom button works 60 times a second, whatever the frame rate.
+    pub ticks: u32,
     /// The clock in seconds, for the pings.
     pub now: f64,
     pub ui_scale: f32,
@@ -429,7 +431,7 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
         // The frame name is the client's setting (owed: the default is not read yet).
         frame: &frame_key,
         control_torch: false,
-        mouse_left: f.mouse_left,
+        mouse_left: f.mouse_left && (f.ticks > 0 || f.mouse_left_release),
         mouse_left_release: f.mouse_left_release,
         ignore_mouse_interface: false,
         now: f.now,

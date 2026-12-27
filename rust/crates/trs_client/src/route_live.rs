@@ -148,9 +148,22 @@ pub struct LiveRoute {
     pub router: ClickRouter,
     pub queue: CommandQueue,
     pub stack_split: StackSplitClocks,
+    /// The chest and the shop of the last frame (`None` before the first).
+    windows: Option<(i32, i32)>,
 }
 
 impl LiveRoute {
+    /// A chest that opens or closes sets `Main.stackSplit` to 600 (Player.cs 33225-33563), a shop that opens to 9999 (`OpenShop`): the
+    /// button that did it takes or buys nothing until it is let go.
+    pub fn note_windows(&mut self, chest: i32, shop: i32) {
+        let (was_chest, was_shop) = self.windows.replace((chest, shop)).unwrap_or((chest, shop));
+        if shop != was_shop && shop != 0 {
+            self.stack_split.stack_split = 9999;
+        } else if chest != was_chest {
+            self.stack_split.stack_split = 600;
+        }
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -328,6 +341,23 @@ mod tests {
 
     fn slot_record(k: i32) -> terraria_rs::player::PlayerLocalCommand {
         crate::item_inputs::slot_left_record(0, k, 0)
+    }
+
+    #[test]
+    fn the_button_that_opens_a_chest_or_a_shop_waits_until_it_is_let_go() {
+        let mut r = LiveRoute::new();
+        r.note_windows(-1, 0);
+        assert!(r.stack_split.split_gate_open());
+        r.note_windows(12, 0);
+        assert_eq!(r.stack_split.stack_split, 600);
+        r.stack_split.update_step(false, false, false);
+        r.note_windows(12, 0);
+        assert!(r.stack_split.split_gate_open(), "let go: the next press works");
+        r.note_windows(-1, 4);
+        assert_eq!(r.stack_split.stack_split, 9999);
+        r.stack_split.update_step(false, false, false);
+        r.note_windows(-1, 0);
+        assert!(r.stack_split.split_gate_open(), "a shop that closes sets nothing");
     }
 
     #[test]

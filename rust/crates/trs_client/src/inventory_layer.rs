@@ -1356,6 +1356,7 @@ pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs:
     }
     if let Some((index, amount, clear_new)) = out.banner_claim {
         crate::click_router::route_banner_claim(index, amount, clear_new, &mut live.queue);
+        live.stack_split.refresh_cooldown();
     }
     if out.quick_stack.as_ref().is_some_and(|s| s.quick_stack_all_chests) {
         // The quick stack click (Main.cs 42741): kind 26; the click sound is the stack_to_chests output's.

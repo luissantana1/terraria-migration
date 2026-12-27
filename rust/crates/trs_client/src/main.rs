@@ -2025,7 +2025,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 ..Default::default()
             };
             let limit = trs_ui::chat_monitor::chat_line_width_limit(hud_screen.width, hud_screen.ui_scale);
-            for e in chat.type_frame(&events, gates, limit, &fonts, &|| platform.clipboard_text()) {
+            for e in chat.type_frame(ui_ticks, &events, gates, limit, &fonts, &|| platform.clipboard_text()) {
                 if let trs_ui::chat_input::ChatInputEvent::SendChat(t) = &e {
                     client_actions.push(trs_client::town_client::chat_action(&String::from_utf16_lossy(t)));
                 }
@@ -2804,6 +2804,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32],
                             mouse_left: hud_screen.mouse_left,
                             mouse_left_release: hud_screen.mouse_left_release,
+                            ticks: ui_ticks,
                             now: snap.world.global_time_wrapped_hourly as f64,
                             ui_scale: hud_screen.ui_scale,
                             max_tiles: [v.world.width as i32, v.world.height as i32],
@@ -3114,6 +3115,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             // bank; the shop is `npcShop`). The tile of the chest is read from the world.
                             let sec = &snap.container;
                             let chest = trs_client::inventory_layer::open_chest(snap.ui.chest);
+                            inv_route.note_windows(chest, sec.npc_shop);
                             let tile = match (world.as_ref(), sec.scalars.as_ref()) {
                                 (Some(v), Some(sc)) if sc.chest_x >= 0 && sc.chest_y >= 0 && sc.chest_x < v.world.width as i32 && sc.chest_y < v.world.height as i32 => {
                                     let t = v.world.tile(sc.chest_x, sc.chest_y);

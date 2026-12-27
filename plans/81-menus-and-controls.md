@@ -85,3 +85,15 @@ cooldown is over, faster and then more at a time (the clocks and the amount were
 - Checked: platforms after 2, 40, 70, 110 and 150 frames of holding: 2, 6, 20, 60, 232; vanilla's clocks calculated: 2, 6, 20, 62, 242 (the
   picture is a tick or two behind). 184 wood gave 368 platforms.
 - The game refuses a craft while an item is in use or items fly to the chests (`UsingOrReusingItem`, `IsStackingItems`).
+
+## The other held buttons (2026-12-27, user)
+
+Every place where vanilla reads a held mouse button in a window was compared. Right as they were: the slots' right button, the Journey grid,
+buying in a shop, the hotbar, all sliders and scroll bars, the secret seeds list, the map. Fixed:
+
+- Banners: a claim did not start the split cooldown, so a held button claimed on every frame (`RefreshStackSplitCooldown`).
+- A shop that opens sets `stackSplit` 9999 and a chest that opens or closes 600 (`LiveRoute::note_windows`), a sale 9999
+  (`slot_clicks::clicks`): the button that did it buys or takes nothing until it is let go. Before, a held sale bought the item back.
+- The minimap's zoom buttons and the chat's Up and Down worked once a frame; now 60 times a second, whatever the frame rate.
+- Checked live in the arena: a chest opened with the button held gives nothing, then 1, 3, 13, 50 after 2, 40, 80, 130 frames of a new hold;
+  the same in the Merchant's shop; a sale with the button held stays sold. Banners, the minimap and the chat were not tried live.

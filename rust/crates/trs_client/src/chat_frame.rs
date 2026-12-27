@@ -53,8 +53,9 @@ impl ChatFrame {
     }
 
     /// One frame of `DoUpdate_HandleChat` and `DoUpdate_Enter_ToggleChat` on the window's events. `clipboard` is read for Ctrl+V. Returns the
-    /// machine's events (the caller sends the text and plays the sounds; the monitor's scroll is applied here).
-    pub fn type_frame(&mut self, events: &[trs_platform::Event], gates: trs_ui::chat_input::ChatGates, limit: i32, fonts: &TextFonts, clipboard: &dyn Fn() -> String) -> Vec<trs_ui::chat_input::ChatInputEvent> {
+    /// machine's events (the caller sends the text and plays the sounds; the monitor's scroll is applied here,
+    /// a line for each of the frame's `ticks`).
+    pub fn type_frame(&mut self, ticks: u32, events: &[trs_platform::Event], gates: trs_ui::chat_input::ChatGates, limit: i32, fonts: &TextFonts, clipboard: &dyn Fn() -> String) -> Vec<trs_ui::chat_input::ChatInputEvent> {
         use trs_platform::Event;
         use trs_ui::chat_input::{ChatInputEvent, TextEdit};
         let edits: Vec<Event> = events.to_vec();
@@ -94,7 +95,7 @@ impl ChatFrame {
         self.drawing_player_chat = self.typing.drawing_player_chat;
         for e in &out {
             match e {
-                ChatInputEvent::ScrollMonitor(n) if *n != 0 => self.monitor.offset(*n),
+                ChatInputEvent::ScrollMonitor(n) if *n != 0 => self.monitor.offset(*n * ticks as i32),
                 ChatInputEvent::ResetMonitorScroll => self.monitor.reset_offset(),
                 _ => {}
             }
