@@ -963,6 +963,7 @@ impl AudioHarness {
 
     /// Copies the menu's settings to the driver (memory only; the config writer is 10a.12).
     pub fn set_volumes(&mut self, v: Volumes) {
+        crate::debug_eprintln!("[audio] volumes: music {:.2} sound {:.2} ambient {:.2}", v.music, v.sound, v.ambient);
         self.live.audio.volumes = v;
     }
 

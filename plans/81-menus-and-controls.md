@@ -65,3 +65,10 @@ Settings > General on the title menu has a seventh row, "Splash Screen On/Off" (
   (`ui_bridge.rs`, `behind` and `later`). With the splash on nothing changed.
 - Measured at 60 frames a second: menu after 11.7 s with the splash, 3.2 s without. What is left is the fonts' decoding (1.4 s) and
   the pictures' upload.
+
+## Volume sliders in the world (2026-12-27, user)
+
+The three sliders of the in-game settings window changed and saved the settings, but the sound driver and the title menu's page never got
+the values. `main.rs` now compares `OptionsClient::volumes()` with the sound's each frame and hands a change on. Checked by a scripted
+drag with the sound recorded (SDL's `disk` driver): the music's loudness follows the slider down and up, and the title page shows the same
+three values after leaving the world.

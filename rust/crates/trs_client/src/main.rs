@@ -604,7 +604,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // Plan 72, 10a.12: the title menu's pages read the options client's settings and the config's volumes.
         let s = options.settings();
         menu.settings = s.clone();
-        menu.volumes = trs_audio::env::Volumes { sound: s.sound_volume, ambient: s.ambient_volume, music: s.music_volume };
+        menu.volumes = options.volumes();
     }
     if let Some(a) = audio.as_ref() {
         menu.volumes = a.volumes();
@@ -1082,6 +1082,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         stages.lap("wait for the tick");
         let ui_ticks = sim.as_ref().map_or(1, |s| s.events().len() as u32);
         trs_client::look_settings::set(options.settings());
+        // The sliders of the window in the world write the settings only: the sound and the title menu's page follow them.
+        if menu.volumes != options.volumes() {
+            menu.volumes = options.volumes();
+            if let Some(a) = audio.as_mut() {
+                a.set_volumes(menu.volumes);
+            }
+        }
         // `Main.CanPauseGame`, and a window without the focus. The interface goes on.
         let paused = online.is_none() && in_world && linked && {
             let o = options.settings();

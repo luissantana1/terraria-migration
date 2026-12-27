@@ -324,6 +324,12 @@ impl OptionsClient {
         &self.settings
     }
 
+    /// The three volumes for the sound driver.
+    pub fn volumes(&self) -> trs_audio::env::Volumes {
+        let s = &self.settings;
+        trs_audio::env::Volumes { sound: s.sound_volume, ambient: s.ambient_volume, music: s.music_volume }
+    }
+
     /// Replaces the settings (the config load at the start, the title menu's writes).
     pub fn set_settings(&mut self, s: MenuSettings) {
         if s.mouse_colour != self.settings.mouse_colour || s.mouse_border_colour != self.settings.mouse_border_colour {
@@ -582,6 +588,14 @@ mod tests {
 
     fn sound(id: i32) -> FxSound {
         FxSound::Legacy(ui_sound(id))
+    }
+
+    #[test]
+    fn the_windows_sliders_reach_the_volumes_of_the_sound() {
+        let mut c = OptionsClient::default();
+        let set = [MenuOption::MusicVolume(0.25), MenuOption::SoundVolume(0.5), MenuOption::AmbientVolume(0.75)];
+        c.apply(set.map(E::SetOption).to_vec(), &mut OptionsOutcome::default());
+        assert_eq!(c.volumes(), trs_audio::env::Volumes { music: 0.25, sound: 0.5, ambient: 0.75 });
     }
 
     #[test]
