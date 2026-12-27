@@ -109,7 +109,7 @@ static class NetSource
 	{
 		string name = Path.GetFileName(file); bool dos = text.Contains("\r\n");
 		bool module = file.Contains("NetModules") || name is "BannerSystem.cs" or "CraftingRequests.cs";
-		bool ruled = false; foreach (var r in Rules) ruled |= r.file == name;
+		var rules = Rules.Concat(ModSource.Rules); bool ruled = false; foreach (var r in rules) ruled |= r.file == name;
 		// Which birds and clouds may come when: functions the state leaves out, and only the sky asks them.
 		if (state && name == "AmbienceServer.cs")
 		{
@@ -121,11 +121,11 @@ static class NetSource
 		if (dos) text = text.Replace("\r\n", "\n");
 		// The native game always has the server flag, for what it leaves to the client; who sends and who receives is the network mode's question.
 		if (module || name is "NetMessage.cs" or "MessageBuffer.cs") text = text.Replace("Main.dedServ", "(Main.netMode == 2)");
-		foreach (var r in Rules)
+		foreach (var r in rules)
 		{
 			if (r.file != name) continue;
 			int n = text.Split(r.from).Length - 1;
-			if (n != r.times) throw new Exception($"{name}: a rule of NetSource.cs fits {n} times, not {r.times}: {r.from.Trim()}");
+			if (n != r.times) throw new Exception($"{name}: a rule of NetSource.cs or ModSource.cs fits {n} times, not {r.times}: {r.from.Trim()}");
 			text = text.Replace(r.from, r.to);
 		}
 		return text;

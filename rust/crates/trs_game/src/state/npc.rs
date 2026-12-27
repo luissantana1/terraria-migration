@@ -134717,7 +134717,10 @@ pub fn update_npc<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut i: i32) {
     }
     npc::try_portal_jumping(g, this);
     npc::idle_sounds(g, this);
-    npc::ai(g, this);
+    if crate::mods::pre_ai(g, this.clone()) {
+        npc::ai(g, this);
+    }
+    crate::mods::post_ai(g, this.clone());
     npc::sub_ai_handle_temporary_catchable_npc_player_invulnerability(g, this);
     if ((g.main.net_mode.get() != 2i32) && (this.extra_value.get() > 0i32)) {
         let mut num7: i32 = 244i32;

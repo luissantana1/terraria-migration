@@ -19,6 +19,7 @@ pub mod host;
 pub mod input;
 pub mod link;
 pub mod looks;
+pub mod mods;
 pub mod net;
 pub mod state;
 pub mod scene;

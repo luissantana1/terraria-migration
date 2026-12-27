@@ -32,7 +32,7 @@ static class Program
 		var opt = new CSharpParseOptions(LanguageVersion.Latest);
 		// The game reads two more things: what the host tells the client (HostWrite.cs), and the fields of vanilla it looks at (`open FILE NAME...` in play.txt).
 		bool state = a.Length > 4 && a[3] == "state";
-		if (state) foreach (string own in new[] { "HostWrite.cs", "NetWire.cs" }) src.Add(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(a[1])), own));
+		if (state) foreach (string own in new[] { "HostWrite.cs", "NetWire.cs", "ModHooks.cs" }) src.Add(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(a[1])), own));
 		var opened = state ? File.ReadLines(a[4]).Where(l => l.StartsWith("open ")).Select(l => l.Split(' ')).ToDictionary(l => l[1], l => string.Join("|", l.Skip(2))) : new Dictionary<string, string>();
 		string Source(string p) => NetSource.Fit(p, Opened(p), state);
 		string Opened(string p) => opened.TryGetValue(Path.GetFileName(p), out string names) ? System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(p), @"\b(private|protected)(?=[^\n;=()]*\b(" + names + @")\b\s*($|[;=:(\r\n]))", "internal", System.Text.RegularExpressions.RegexOptions.Multiline) : File.ReadAllText(p);
@@ -2493,6 +2493,7 @@ sealed class Emit
 		if (name == "System.BitConverter.SingleToInt32Bits") return "((" + Expr(i.Arguments[0].Value) + ").to_bits() as i32)";
 		if (name == "System.BitConverter.DoubleToInt64Bits") return "((" + Expr(i.Arguments[0].Value) + ").to_bits() as i64)";
 		if (i.TargetMethod.IsExtern && i.TargetMethod.ContainingType.Name == "HostWrite") return "crate::tell::" + Translator.Snake(i.TargetMethod.Name) + "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2).Prepend("g")) + ")";
+		if (i.TargetMethod.IsExtern && i.TargetMethod.ContainingType.Name == "ModHooks") return "crate::mods::" + Translator.Snake(i.TargetMethod.Name) + "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2).Prepend("g")) + ")";
 		if (name == "System.Text.Encoding.GetBytes" && i.Instance is not IObjectCreationOperation && i.Arguments.Length == 1) return "crate::given::utf8(&" + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.ID.TorchID.TorchColor") return "crate::given::torch_color(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
 		// Things the window holds that only draw.

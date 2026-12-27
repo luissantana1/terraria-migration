@@ -1,4 +1,4 @@
-# Plan 82: step 14, the mod loader (written 2026-12-27, asked by the user; nothing built yet)
+# Plan 82: step 14, the mod loader (written 2026-12-27, asked by the user; 14-0 done the same day)
 
 Goal, unchanged: a mod can change the whole game, as with tModLoader (`PLATFORM_ARCHITECTURE.md` §10). tModLoader's own mods do not run; their
 translator is a separate project after this step (§13, decision 8). With no mods the game stays vanilla (`VALIDATION_RULES.md`).
@@ -47,7 +47,7 @@ recipes and drops; freeze. After that nothing changes during play.
 **Hooks.** Per hook a list by kind, made at the freeze. `pre` may say "not vanilla's", `post` runs after. With no mods a hook costs one question.
 Names and order as in tModLoader (`ModItem`, `GlobalNPC`, `PreAI`, `AI`, `PostAI`), so the later translator stays mechanical.
 
-**How a mod reaches the game (settled by 14-0's numbers).** §10 wants copies in, commands out. tModLoader's shape needs answers at once: `NewProjectile`
+**How a mod reaches the game (settled by 14-0: calls; see its result).** §10 wants copies in, commands out. tModLoader's shape needs answers at once: `NewProjectile`
 returns the slot, `Main.rand` is drawn in order, a tile is read in the middle of the AI. The state belongs to one thread, so a call back into the game is
 safe. Proposal: the NPC or projectile itself is copied in and out, the rest are calls. 14-0 measures both.
 
@@ -66,7 +66,7 @@ Lines are rough. Each ends with a test mod that does what is written there, and 
 
 | Step | What | Lines | Done when |
 |---|---|---|---|
-| **14-0** | **Trial.** A rule file for hooks; `PreAI`/`PostAI` of NPCs; one test AI baked and in WASM, with copies and with calls | 400-600 | the table below is filled and the way is chosen |
+| **14-0** | **Trial.** A rule file for hooks; `PreAI`/`PostAI` of NPCs; one test AI baked and in WASM, with copies and with calls | 400-600 | done: see "14-0 result" |
 | **14a** | Registry, loading order, `mods/` with its list, load report, growing the content numbers (client's constants too), tables to the client, files beside the saves | 1,200-1,700 | an empty mod changes nothing; a new item without code is seen, carried, saved, and survives a start without the mod |
 | **14b** | Data: numbers of items, NPCs, projectiles; recipes, drops, shops, sets, texts | 600-900 | a mod changes one of each without code |
 | **14c-1** | Items, projectiles, buffs with code; art and sounds by path, replacing vanilla's too | 1,000-1,400 | a new weapon with its own shot, buff and picture |
@@ -94,22 +94,41 @@ sets (each mod alone against all together) and the translator come after this st
 3. The same AI (a walker that reads tiles, draws random numbers and shoots) baked, in WASM with copies, in WASM with calls.
 4. Measure with the crowds of plan 77 (`trs_host --ticks 900 --crowd NPCS,SHOTS`), three runs each:
 
-| | 200 NPCs | 200 NPCs, 1,000 shots |
-|---|---|---|
-| Today (plan 77: 0.69 ms / 11.82 ms) | | |
-| Hooks in, no mods | | |
-| All 200 with the baked AI | | |
-| WASM, copies | | |
-| WASM, calls | | |
+## 14-0 result (2026-12-27)
 
-**Go on when** hooks without mods cost no more than the difference between two equal runs, and 200 NPCs in WASM stay under 2 ms a tick. **Otherwise** stop
-and choose with the user: fewer hooks, larger portions per call, or baked first.
+`tools/mod-trial.sh` (about a minute), i7-1255U, mean of three runs. The test AI (`rust/mods/walker/src/ai.rs`, one source for all kinds) looks at 24 tiles, draws a
+random number now and then, shoots. "AI" is the time in the mod for all 200 NPCs of a tick.
+
+| | 200 NPCs: tick / AI | 200 NPCs, 1,000 shots: tick / AI |
+|---|---|---|
+| Before the hooks | 0.58 ms | 3.10 ms |
+| Hooks in, no mods | 0.60 (six more runs each: 0.57 and 0.58) | 3.11 |
+| Baked | 0.60 / 0.036 | 2.98 / 0.047 |
+| WASM, copies | 0.64 / 0.067 | 3.01 / 0.079 |
+| WASM, calls | 0.65 / 0.074 | 3.02 / 0.087 |
+
+- **Go on:** hooks without mods cost nothing that can be measured; WASM is 25 times under the limit of 2 ms. All three kinds send the same bytes over the whole run.
+- **Chosen: calls.** Copies save 10 % and bring a fault: what the game changes on the NPC while the mod runs is overwritten by the old copy. A call and back costs about 6 ns.
+  Copies stay possible for a hook that reads very much.
+- **The test AI is small.** What a mod calculates itself, and how much slower that is in WASM, is not measured here; 14i does it with a heavy load.
+- **Hook in the translated code:** `ModSource.cs` (rules), `ModHooks.cs` (what they call), `trs_game/src/mods.rs`. One place of `npc.rs` changed. `NPC.AI` leaves in 143 places, so the hook stands
+  around its one caller, not inside. The same is to be checked for each new hook: how many callers, how many ways out.
+- **A mod called while it waits for the game** (its AI hits an NPC whose hook is its own) works, tested with calls and copies.
+- **A mod that fails or hangs** is switched off, vanilla's code goes on (`tests/mods_wasm.rs`). A hang is noticed after 1 second; for the game that is one long stop. 14g decides the time.
+- **Price of WASM:** the host grows from 40 to 55 MB; making a small module ready takes 17 ms at the start. Everything needed was in cargo's cache. It is a feature of `trs_game` (`wasm`), off until 14a.
+- **No mods, nothing changed:** the bytes sent over 900 ticks are those from before the hooks (quiet, 200 NPCs, and with 1,000 shots). A new recording of the original (NPCs, items, movement): all 12,786
+  ticks the same. `tools/pair-check.sh`: all equal. Ten older recordings: the same output with and without the hook, 285,000 ticks.
+- **Old recordings are out of date** (`~/.cache/trs-state/play`, 24 and 25 December: before the network's fields). Record anew for each group of hooks: `PARTS=npcs,items,move SIZE=3 tools/play-ticks.sh`, two
+  minutes. **Open:** the scene of clicks (`PARTS=clicks`) stops being equal at a click, also without the hook: since 0acd904f the client sends `Main.stackSplit` with the click and other
+  clicks set it to 0, the recorder still plays the old form. To be brought in line before 14a relies on that scene; whether it explains every difference there is not known yet.
+- **Building:** a change in `trs_game` costs 3.6 minutes, a new translator output as much again. So hooks are added in groups; tests go into `tests/`, which only links; what a mod's
+  module does needs no build of the game.
 
 ## Heavy mods
 
-The user's goal is speed with mods like Calamity. Today 200 NPCs with 1,000 shots take 11.8 ms for the tick and 5.1 ms for packing: 16.9 of the 16.7 ms there
-are, before any mod's code. So 14i measures that scene with modded kinds and names each mod's share. The two known costs, the search for hits and the packing, get
-their own step if the gate fails. AI stays on one thread: it is not the cost (plan 77).
+The user's goal is speed with mods like Calamity. Today 200 NPCs with 1,000 shots take 3.1 ms for the tick and 1.2 ms for packing, of the 16.7 ms there are (measured in 14-0; the
+11.8 and 5.1 ms of plan 77 are from before step 12's changes). So there is room for a mod's code. 14i measures that scene with modded kinds and names each mod's share.
+AI stays on one thread: it is not the cost (plan 77).
 
 ## Risks
 
