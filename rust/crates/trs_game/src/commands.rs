@@ -106,6 +106,10 @@ pub fn click(g: &Game, p: &Ref<player::Object>, kind: i32, [a, b, c]: [i32; 3]) 
     if kind == 11 && (a < 0 || a >= recipes.len() || !host_write::can_craft(g, p.clone(), recipes.at(a as usize).get(), c >> 27 & 1 != 0, c >> 16 & 1 != 0)) {
         return false;
     }
+    // `HoverOverCraftingItemButton` (Main.cs 43163): not while an item is in use or items fly to the chests. The gamepad's quick craft does not ask.
+    if kind == 11 && c >> 27 & 1 == 0 && (player::get_using_or_reusing_item(g, p) || player::is_stacking_items(g, p)) {
+        return false;
+    }
     run(g, p, kind, [a, b, c])
 }
 

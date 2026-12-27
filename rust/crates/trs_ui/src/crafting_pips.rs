@@ -18,7 +18,7 @@ use terraria_rs::item_record::ItemRecord;
 use trs_render::ui::{Dst, UiBatch};
 
 use crate::coin::CoinDrawState;
-use crate::crafting::MAX_REQUIREMENTS;
+use crate::crafting::{craft_click, CraftGate, MAX_REQUIREMENTS};
 use crate::draw::Assets;
 use crate::link_points::LinkPointOut;
 use crate::slot::{draw_pip_slot, SlotDraw, SlotDrawError, SlotFrame};
@@ -69,11 +69,32 @@ pub struct PipsState {
     pub fast_scroll: bool,
     /// `CraftingUI.availableRecipeY`: each entry's pixel offset from the focus (`Recipe.maxRecipes` entries; `65 * i` at the start).
     pub offsets: Vec<f32>,
+    /// The focused recipe (a book index) of the last frame: `Recipe.TryRefocusingRecipe` keeps the focus on it when the list changes.
+    pub recipe: Option<usize>,
+    /// The craft of a held button.
+    pub hold: CraftHold,
+}
+
+/// `Main._preventCraftingBecauseClickWasUsedToChangeFocusedRecipe` and `_currentRecipeBeingCrafted` (a book index): what the press of
+/// the held button was for. The list and the crafting window share it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CraftHold {
+    pub prevent: bool,
+    pub current: Option<usize>,
+}
+
+impl CraftHold {
+    /// The end of `HoverOverCraftingItemButton` (Main.cs 43198-43202): no button held.
+    pub fn note(&mut self, held: bool) {
+        if !held {
+            *self = CraftHold::default();
+        }
+    }
 }
 
 impl Default for PipsState {
     fn default() -> Self {
-        PipsState { focus: 0, rec_start: 0, fast_scroll: false, offsets: (0..MAX_RECIPES).map(|i| (STEP as i32 * i as i32) as f32).collect() }
+        PipsState { focus: 0, rec_start: 0, fast_scroll: false, offsets: (0..MAX_RECIPES).map(|i| (STEP as i32 * i as i32) as f32).collect(), recipe: None, hold: CraftHold::default() }
     }
 }
 
@@ -121,7 +142,7 @@ pub struct PipsOut {
     pub hovered_recipe: Option<usize>,
     /// The ingredient (position in the recipe) under the mouse: `SetRecipeMaterialDisplayName`'s item.
     pub hovered_material: Option<usize>,
-    /// A click on the focused recipe's icon: the craft (`CraftingRequests.CraftItem`, 8d6c). Not performed here.
+    /// A press or a held button on the focused recipe's icon: the craft (`CraftingRequests.CraftItem`, 8d6c). Not performed here.
     pub craft_click: Option<usize>,
     /// The focused recipe was drawn with the gold background (`DrawGoldBGForCraftingMaterial`).
     pub gold: bool,
@@ -157,6 +178,9 @@ pub struct PipsInput<'a> {
     pub book: &'a RecipeBook,
     /// `Main.availableRecipe` for this frame (`numAvailableRecipes` is its length).
     pub available: &'a [usize],
+    /// The craft's gate: the caller's facts (`guide_air`, `using_or_reusing`, `locked_from_crafting`, `stack_split`, and `allowed_to_craft`
+    /// for the focused recipe). The focus and the hold are the list's own.
+    pub craft: CraftGate,
     /// The item record of a (type, stack) recipe item (the caller builds it with `item::defaults`).
     pub record: &'a dyn Fn(i32, i32) -> Result<ItemRecord, SlotDrawError>,
 }
@@ -263,22 +287,43 @@ fn move_towards(current: f32, target: f32, max: f32) -> f32 {
     }
 }
 
-/// The focus click on the recipe at available index `i` (HoverOverCraftingItemButton 43149-43200, the part not in the craft). A
-/// click on a recipe that is not focused focuses it (`StackSplit15`, the sound); a click on the focused one is the craft's
-/// (returned as `craft_click`). `click` is the left or right press-release.
-pub fn focus_click(st: &mut PipsState, i: usize, click: bool, out: &mut PipsOut, book_index: usize) {
-    if st.focus == i {
-        if click {
+/// `HoverOverCraftingItemButton` (Main.cs 43144-43203) on the recipe at available index `i`. On the focused recipe a held button crafts
+/// each time the split cooldown is over (returned as `craft_click`), but not with the press that focused it, nor when the press was
+/// for another recipe. A click on another recipe focuses it (`StackSplit15`, the sound). `click` is the left or right press.
+pub fn focus_click(st: &mut PipsState, i: usize, click: bool, held: bool, gate: &CraftGate, max_one: bool, out: &mut PipsOut, book_index: usize) {
+    if st.focus == i && gate.guide_air {
+        let g = CraftGate { focus_recipe: Some(book_index), prevent: st.hold.prevent, current: st.hold.current, current_max_one: max_one, ..*gate };
+        if craft_click(book_index, held, true, &g).is_some() {
+            st.hold.current = Some(book_index);
             out.craft_click = Some(book_index);
         }
     } else if click {
         st.focus = i;
+        st.recipe = Some(book_index);
+        st.hold.prevent = true;
         out.events.push(PipsEvent::StackSplit15);
         out.events.push(PipsEvent::Sound12);
     }
+    st.hold.note(held);
 }
 
 impl PipsState {
+    /// `Recipe.TryRefocusingRecipe` (Recipe.cs 477-495) and `CraftingUI.VisuallyRepositionRecipes`: the focus stays on its recipe when
+    /// the list changed, at the same place on the screen; a recipe that left the list leaves the focus where it is, inside the list.
+    pub fn refocus(&mut self, available: &[usize]) {
+        let old = self.focus;
+        if available.get(old).copied() != self.recipe {
+            if let Some(i) = self.recipe.and_then(|r| available.iter().position(|&a| a == r)) {
+                self.focus = i;
+            }
+        }
+        self.focus = self.focus.min(available.len().saturating_sub(1));
+        if self.focus != old && old < self.offsets.len() && self.focus < self.offsets.len() {
+            self.offsets[self.focus] = self.offsets[old];
+        }
+        self.recipe = available.get(self.focus).copied().or(self.recipe);
+    }
+
     /// `DrawInterface_Resources_ClearBuffs`: `recStart` goes to 0 when the grid is not shown.
     pub fn clear_buffs(&mut self, pips_use_grid: bool) {
         if !pips_use_grid {
@@ -291,6 +336,7 @@ impl PipsState {
         let hi = n as i32 - 1;
         let f = (self.focus as i32 + wheel).min(hi).max(0);
         self.focus = f as usize;
+        self.recipe = None;
     }
 
     /// `CraftingUI.ScrollCraftingGrid(wheel, width)`: up moves `recStart` back by `width` (not below 0); down forward (sound 12), not
@@ -343,13 +389,18 @@ fn tex_size(assets: &Assets, name: &str) -> [f32; 2] {
 }
 
 /// The click handling of one hovered list entry: `HoverOverCraftingItemButton` (the mouse is taken, the tooltip and the focus click).
-fn hover_entry(st: &mut PipsState, inp: &PipsInput, i: usize, out: &mut PipsOut) {
+fn hover_entry(st: &mut PipsState, inp: &PipsInput, i: usize, out: &mut PipsOut) -> Result<(), SlotDrawError> {
     out.mouse_interface = true;
     out.craft_hide = true;
     let r = inp.available[i];
     out.hovered_recipe = Some(r);
     let click = (inp.mouse_left_release && inp.mouse_left) || (inp.mouse_right_release && inp.mouse_right);
-    focus_click(st, i, click, out, r);
+    let max_one = match st.hold.current.and_then(|c| inp.book.entries.get(c)) {
+        Some(e) => (inp.record)(e.result.0, e.result.1)?.max_stack == 1,
+        None => false,
+    };
+    focus_click(st, i, click, inp.mouse_left || inp.mouse_right, &inp.craft, max_one, out, r);
+    Ok(())
 }
 
 /// `CraftingUI.DrawRecipesList` (161-266): the description, the snap of the offsets, then each recipe near the middle (its icon in
@@ -383,7 +434,7 @@ pub fn draw_recipes_list(
         let Some(e) = list_entry(st.offsets[i], middle_y, back_a, adj_y, st.fast_scroll) else { continue };
         let size = [back[0] * e.scale, back[1] * e.scale];
         if !inp.creative_interface && within(inp.mouse, e.position, size) && !ignore {
-            hover_entry(st, inp, i, &mut out);
+            hover_entry(st, inp, i, &mut out)?;
         }
         // The focused entry: the gold background (CraftingUI.cs 209-212, consumed by its own draw).
         let gold = i == st.focus && inp.highlight_things_for_mouse;
@@ -519,6 +570,7 @@ pub fn draw_recipes_grid(
             let r = inp.available[i];
             if left_release && inp.mouse_left {
                 st.focus = i;
+                st.recipe = Some(r);
                 st.fast_scroll = true;
                 toggles.pips_use_grid = false;
                 out.events.push(PipsEvent::Sound12);
@@ -861,19 +913,54 @@ mod tests {
         assert!(!st.fast_scroll, "the focus was at 0, so the fast scroll ends");
     }
 
+    fn open() -> CraftGate {
+        CraftGate { guide_air: true, allowed_to_craft: true, ..CraftGate::default() }
+    }
+
     #[test]
-    fn a_click_on_another_recipe_focuses_it_and_a_click_on_the_focus_crafts() {
+    fn a_click_on_another_recipe_focuses_it_and_only_the_next_press_crafts() {
         let mut st = PipsState::default();
         let mut out = PipsOut::default();
-        focus_click(&mut st, 2, true, &mut out, 7);
-        assert_eq!(st.focus, 2);
+        focus_click(&mut st, 2, true, true, &open(), false, &mut out, 7);
+        assert_eq!((st.focus, st.recipe), (2, Some(7)));
         assert_eq!(out.events, vec![PipsEvent::StackSplit15, PipsEvent::Sound12]);
-        assert_eq!(out.craft_click, None);
-        focus_click(&mut st, 2, true, &mut out, 7);
-        assert_eq!(out.craft_click, Some(7), "the focused recipe's click is the craft (8d6c)");
+        focus_click(&mut st, 2, false, true, &open(), false, &mut out, 7);
+        assert_eq!(out.craft_click, None, "the press that focused it does not craft");
+        focus_click(&mut st, 2, false, false, &open(), false, &mut out, 7);
+        focus_click(&mut st, 2, true, true, &open(), false, &mut out, 7);
+        assert_eq!(out.craft_click, Some(7));
         let mut none = PipsOut::default();
-        focus_click(&mut st, 0, false, &mut none, 3);
+        focus_click(&mut st, 0, false, false, &open(), false, &mut none, 3);
         assert_eq!((st.focus, none.events.len(), none.craft_click), (2, 0, None), "a hover alone changes nothing");
+    }
+
+    #[test]
+    fn a_held_button_crafts_whenever_the_cooldown_is_over() {
+        let mut st = PipsState::default();
+        let crafts = |st: &mut PipsState, split: i32, max_one: bool, recipe: usize| {
+            let mut out = PipsOut::default();
+            focus_click(st, 0, false, true, &CraftGate { stack_split: split, ..open() }, max_one, &mut out, recipe);
+            out.craft_click.is_some()
+        };
+        assert!(crafts(&mut st, 0, false, 7));
+        assert!(!crafts(&mut st, 2, false, 7), "the cooldown runs");
+        assert!(crafts(&mut st, 1, false, 7), "held: again");
+        assert!(!crafts(&mut st, 1, true, 7), "an item that does not stack is made once a press");
+        assert!(!crafts(&mut st, 1, false, 8), "the press was for another recipe");
+    }
+
+    #[test]
+    fn the_focus_stays_on_its_recipe_when_the_list_changes() {
+        let mut st = PipsState { focus: 2, ..Default::default() };
+        st.offsets = vec![-130.0, -65.0, 0.0, 65.0];
+        st.refocus(&[4, 5, 9, 12]);
+        assert_eq!((st.focus, st.recipe), (2, Some(9)));
+        st.refocus(&[5, 9, 12]);
+        assert_eq!((st.focus, st.recipe, st.offsets[1]), (1, Some(9), 0.0));
+        st.refocus(&[5]);
+        assert_eq!((st.focus, st.recipe), (0, Some(5)), "the recipe is gone: the focus stays inside the list");
+        st.refocus(&[]);
+        assert_eq!(st.focus, 0);
     }
 
     #[test]

@@ -72,3 +72,16 @@ The three sliders of the in-game settings window changed and saved the settings,
 the values. `main.rs` now compares `OptionsClient::volumes()` with the sound's each frame and hands a change on. Checked by a scripted
 drag with the sound recorded (SDL's `disk` driver): the music's loudness follows the slider down and up, and the title page shows the same
 three values after leaving the world.
+
+## Crafting with a held button (2026-12-27, user)
+
+The recipe list crafted once a press. It now follows `HoverOverCraftingItemButton`: a held left or right button crafts each time the split
+cooldown is over, faster and then more at a time (the clocks and the amount were there already, `StackSplitClocks` and command kind 11).
+
+- The press that selects a recipe does not craft (`stackSplit` 15 and `CraftHold::prevent`); a hold crafts only the recipe it began with;
+  an item that does not stack is made once a press; nothing while an item is in use. The crafting window shares this, and its grid cell of
+  the selected recipe crafts too, as vanilla's `HandleCraftSlot`.
+- `PipsState::refocus`: the selection stays on its recipe when the list changes (`Recipe.TryRefocusingRecipe`); only the row was kept.
+- Checked: platforms after 2, 40, 70, 110 and 150 frames of holding: 2, 6, 20, 60, 232; vanilla's clocks calculated: 2, 6, 20, 62, 242 (the
+  picture is a tick or two behind). 184 wood gave 368 platforms.
+- The game refuses a craft while an item is in use or items fly to the chests (`UsingOrReusingItem`, `IsStackingItems`).

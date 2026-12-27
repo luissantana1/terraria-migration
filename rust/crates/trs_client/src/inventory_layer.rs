@@ -189,6 +189,8 @@ pub struct PlayerFacts {
     pub team: i32,
     /// The crafting zones `(ZoneSnow, ZoneGraveyard, unlockedBiomeTorches)` (the owner's status and flags).
     pub zones: (bool, bool, bool),
+    /// `UsingOrReusingItem` (without `reuseDelay` and `pendingItemReuse`, which the snapshot does not have: the game checks them).
+    pub using_item: bool,
 }
 
 /// The facts of the local player from the snapshot (`None` when there is no local player row).
@@ -209,6 +211,7 @@ pub fn player_facts(snap: &Snapshot) -> Option<PlayerFacts> {
             p.zone_graveyard != 0,
             p.unlocked_biome_torches != 0,
         ),
+        using_item: p.item_animation > 0 || p.channel != 0,
     })
 }
 
@@ -914,6 +917,9 @@ pub fn draw_inventory(
             Err(i) => out.recipe_error = Some(i),
         }
     }
+    if let Some(rf) = &rec_frame {
+        state.crafting_pips.refocus(&rf.available);
+    }
     scroll_lists(state, g, rec_frame.as_ref().map_or(0, |r| r.available.len()), &mut out.sounds);
     let mut release_right = g.mouse_right_release;
     if let (Some(c), Some(rf)) = (cr, rec_frame.as_ref()) {
@@ -939,16 +945,16 @@ pub fn draw_inventory(
             quick_craft: false,
         };
         let craft_fn = |ty: i32, st: i32| crate::craft_inputs::craft_record(ty, st);
+        let result_of = |r: Option<usize>| r.and_then(|r| c.book.entries.get(r)).and_then(|e| crate::craft_inputs::craft_record(e.result.0, e.result.1).ok());
+        // `TryAllowingToCraftRecipe` on the carried item.
+        let allowed = |r: Option<usize>| result_of(r).is_none_or(|made| try_allowing_to_craft(&t.carried.item, &ItemRecord::default(), &made, false, &mut PersonalFit::none()).allowed);
         let description = c.inter.get(25).map(|s| s.as_str()).unwrap_or("");
         let desc_units: Vec<u16> = description.encode_utf16().collect();
         if g.crafting_visible {
             // NewCraftingUI.DrawUI (the window is closed in the running client: `visible` is the client-kept value, 10a.11).
             let sel = state.crafting_ui.selected;
-            let create = sel.and_then(|r| c.book.entries.get(r)).map(|e| e.result);
-            let allowed = match create.and_then(|(ty, st)| crate::craft_inputs::craft_record(ty, st).ok()) {
-                Some(create_rec) => try_allowing_to_craft(&t.carried.item, &ItemRecord::default(), &create_rec, false, &mut PersonalFit::none()).allowed,
-                None => true,
-            };
+            let allowed = allowed(sel);
+            let max_one = |r: Option<usize>| result_of(r).is_some_and(|i| i.max_stack == 1);
             let cpi = CraftingPanelInput {
                 visible: true,
                 mouse: g.mouse,
@@ -971,12 +977,12 @@ pub fn draw_inventory(
                 record: &craft_fn,
                 craft: CraftGate {
                     focus_recipe: sel,
-                    guide_air: g.guide_air,
-                    using_or_reusing: false,
+                    guide_air: g.guide_air && crate::crafting_frame::is_air(&g.guide_item),
+                    using_or_reusing: pf.using_item,
                     locked_from_crafting: false,
-                    prevent: false,
-                    current: None,
-                    current_max_one: false,
+                    prevent: state.crafting_pips.hold.prevent,
+                    current: state.crafting_pips.hold.current,
+                    current_max_one: max_one(state.crafting_pips.hold.current),
                     stack_split: g.stack_split,
                     hover_override_click: false,
                     allowed_to_craft: allowed,
@@ -985,8 +991,17 @@ pub fn draw_inventory(
             };
             let co = crafting_panel(batch, assets, fonts, text, f, &mut state.crafting_ui, &cpi)?;
             out.mouse_interface |= co.mouse_interface;
+            let hold = &mut state.crafting_pips.hold;
             if co.select_sound {
                 out.sounds.push(12);
+                out.pips_events.push(PipsEvent::StackSplit15);
+                hold.prevent = true;
+            }
+            if let Some(c) = co.craft {
+                hold.current = Some(c.recipe);
+            }
+            if co.hovered_craft {
+                hold.note(g.mouse_left || g.mouse_right);
             }
             if let Some(rec) = crate::senders::craft_from_out(&co, word) {
                 out.craft_records.push(rec);
@@ -1009,6 +1024,7 @@ pub fn draw_inventory(
                 inter: c.inter,
                 book: c.book,
                 available: &rf.available,
+                craft: CraftGate { guide_air: g.guide_air && crate::crafting_frame::is_air(&g.guide_item), using_or_reusing: pf.using_item, stack_split: g.stack_split, allowed_to_craft: allowed(rf.available.get(state.crafting_pips.focus).copied()), ..CraftGate::default() },
                 record: &craft_fn,
             };
             if gate.in_pip_crafting {
@@ -1155,6 +1171,8 @@ pub fn draw_inventory(
                 inter: c.inter,
                 book: c.book,
                 available: &rf.available,
+                // The grid only focuses.
+                craft: CraftGate::default(),
                 record: &craft_fn,
             };
             let po = draw_recipes_grid(batch, assets, fonts, text, f, &mut state.crafting_pips, &mut tg, &pin)?;
@@ -1343,6 +1361,9 @@ pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs:
         // The quick stack click (Main.cs 42741): kind 26; the click sound is the stack_to_chests output's.
         crate::click_router::route_quick_stack(&mut live.queue);
     }
+    if out.pips_events.contains(&PipsEvent::StackSplit15) {
+        live.stack_split.stack_split = 15;
+    }
     for rec in &out.craft_records {
         live.queue.push(*rec);
         live.stack_split.refresh_cooldown();
@@ -1363,7 +1384,10 @@ pub fn apply_visible_events(state: &mut InventoryState, events: &[trs_ui::crafti
     for ev in events {
         match ev {
             trs_ui::crafting_pips::PipsEvent::CloseNewCrafting => state.crafting_visible = false,
-            trs_ui::crafting_pips::PipsEvent::ToggleNewCrafting => state.crafting_visible = !state.crafting_visible,
+            trs_ui::crafting_pips::PipsEvent::ToggleNewCrafting => {
+                state.crafting_visible = !state.crafting_visible;
+                state.crafting_pips.hold.prevent |= state.crafting_visible;
+            }
             _ => {}
         }
     }

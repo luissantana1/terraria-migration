@@ -226,6 +226,8 @@ pub struct CraftingPanelOut {
     /// The craft click of the shown recipe (plan 71 9e2): `CraftingRequests.CraftItem(recipe, num2)` is called for it. Set only
     /// when the mouse is on the result slot and [`craft_click`] accepts the click.
     pub craft: Option<CraftClick>,
+    /// The mouse is on a slot that crafts (`HoverOverCraftingItemButton` ran).
+    pub hovered_craft: bool,
 }
 
 /// The craft click of one recipe: the book index and the button (0 left, 1 right; `CraftItem` takes no button, the kind 11
@@ -363,6 +365,10 @@ pub fn crafting_panel(
             if click && state.selected != Some(r) {
                 state.selected = Some(r);
                 out.select_sound = true;
+            } else if avail && state.selected == Some(r) {
+                // `HandleCraftSlot` is the grid's too: the selected recipe is made from its cell.
+                out.hovered_craft = true;
+                out.craft = craft_click(r, input.mouse_left || input.mouse_right, input.mouse_left, &input.craft);
             }
         }
         let rec = (input.record)(entry.result.0, entry.result.1)?;
@@ -421,7 +427,10 @@ pub fn crafting_panel(
         if hit(input.mouse, layout.result, [back.size[0] as f32, back.size[1] as f32]) {
             out.hovered_result = true;
             let held = input.mouse_left || input.mouse_right;
-            out.craft = craft_click(r, held, input.mouse_left, &input.craft);
+            if avail && state.selected == Some(r) {
+                out.hovered_craft = true;
+                out.craft = craft_click(r, held, input.mouse_left, &input.craft);
+            }
         }
         let arrow = assets.get("Images/UI/Craft");
         batch.draw(arrow.id, arrow.size, None, Dst::Pos(layout.craft_arrow), WHITE, 0.0, [0.0, 0.0], [CRAFT_ARROW_SCALE, CRAFT_ARROW_SCALE], 0, 0.0)?;
