@@ -113720,6 +113720,7 @@ pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut type_: i
     }
     this.width.set(i32_f64((((this.width.get() as f32) * this.scale.get()) as f64)));
     this.height.set(i32_f64((((this.height.get() as f32) * this.scale.get()) as f64)));
+    crate::mods::projectile_numbers(g, this.clone());
     this.max_penetrate.set(this.penetrate.get());
 }
 

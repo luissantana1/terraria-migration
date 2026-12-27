@@ -9,5 +9,12 @@ static class ModSource
 		("NPC.cs", 1, "\t\tAI();\n", "\t\tif (" + H + "PreAI(this)) AI(); " + H + "PostAI(this);\n"),
 		// A mod's item has no field in `ItemID`: its name is `mod:name`.
 		("ContentSamples.cs", 1, "ItemID.Search.GetName(item.type)", H + "ItemKey(item.type)"),
+		// 14b: numbers, before vanilla fits them to the world's difficulty.
+		("NPC.cs", 1, "\t\tlife = lifeMax;\n\t\tdefDamage = damage;", "\t\t" + H + "NpcNumbers(this, type); life = lifeMax;\n\t\tdefDamage = damage;"),
+		("NPC.cs", 1, "\t\tnetID = id;\n\t\tlifeMax = life;", "\t\tnetID = id;\n\t\tlifeMax = life; " + H + "NpcNumbers(this, id);"),
+		("Projectile.cs", 1, "\t\tmaxPenetrate = penetrate;", "\t\t" + H + "ProjectileNumbers(this); maxPenetrate = penetrate;"),
+		("Recipe.cs", 1, "\t\tCreateReverseWallRecipes();", "\t\t" + H + "Recipes(); CreateReverseWallRecipes();"),
+		("ItemDropDatabase.cs", 1, "\t\tTrimDuplicateRulesForNegativeIDs();", "\t\tTrimDuplicateRulesForNegativeIDs(); " + H + "Drops(this);"),
+		("Chest.cs", 1, "\t\tfor (int num14 = 0; num14 < num; num14++)", "\t\tnum = " + H + "Shop(this, type, num); for (int num14 = 0; num14 < num; num14++)"),
 	};
 }

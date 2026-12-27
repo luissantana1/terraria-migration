@@ -1,0 +1,9 @@
+# The price is in copper coins; without one it is the item's own.
+[[sell]]
+npc = "Merchant"
+item = "sample:ration"
+price = 500
+
+[[remove]]
+npc = "Merchant"
+item = "Torch"

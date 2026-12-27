@@ -1,0 +1,48 @@
+# The sample mod's changes (plan 82, 14b), second part: the ration made by hand, the merchant's shop, the slime's name.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 400 400 20 20
+104 give 5 9 200
+105 give 6 5 50
+107 give 50 74 5
+112 townnpc 17 3
+116 aim 48 5
+119 mouse right down
+122 mouse right up
+125 aim 60 5
+128 mouse right down
+131 mouse right up
+134 aim 72 5
+137 mouse right down
+140 mouse right up
+146 grab talk
+148 move 764 178
+151 mouse left down
+154 mouse left up
+160 grab shop
+162 move 420 600
+170 grab shop2
+174 key escape down
+176 key escape up
+182 key escape down
+184 key escape up
+190 move 44 805
+196 mouse left down
+199 mouse left up
+204 move 44 670
+214 mouse left down
+217 mouse left up
+224 grab made
+228 key escape down
+230 key escape up
+236 npc 1 60 -6 0
+239 aim 54 -10
+241 grab slime1
+243 aim 46 2
+246 grab slime2
+249 aim 38 8
+252 grab slime3
+256 grab slime4
+258 end

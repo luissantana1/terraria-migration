@@ -1,0 +1,14 @@
+# station: the item that puts it up. groups: any item of the group will do. near: water, honey, lava, snow, graveyard.
+[[recipe]]
+result = "sample:ember_blade"
+ingredients = [["CopperBroadsword", 1], ["Torch", 10]]
+station = "IronAnvil"
+
+[[recipe]]
+result = "sample:ration"
+stack = 3
+ingredients = [["Wood", 5], ["Mushroom", 1]]
+groups = ["Wood"]
+
+[[remove]]
+result = "WoodenArrow"

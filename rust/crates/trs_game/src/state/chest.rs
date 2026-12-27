@@ -6053,6 +6053,7 @@ pub fn setup_shop<'a>(g: &'a Gen, this: &Ref<chest::Object>, mut type_: i32) {
             );
         }
     }
+    num = crate::mods::shop(g, this.clone(), type_, num);
     {
         let mut num14: i32 = 0i32;
         while (num14 < num) {

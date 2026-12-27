@@ -1,0 +1,4 @@
+# A projectile's damage and speed are the weapon's; here is what it does by itself.
+[[change]]
+projectile = "WoodenArrowFriendly"
+penetrate = 3

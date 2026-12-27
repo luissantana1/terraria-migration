@@ -672,7 +672,7 @@ impl Host {
             l.to_vec()
         };
         let rows = |all: &[u8]| if all.is_empty() { Arr::default() } else { Arr::from_vec(all.to_vec()) };
-        if let Some(b) = if first { crate::mods::item_frame(g) } else { None } {
+        if let Some(b) = if first { crate::mods::apply::frame(g) } else { None } {
             frame(&b);
         }
         self.times.lap("what happened");

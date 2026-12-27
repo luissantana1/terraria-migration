@@ -1019,6 +1019,7 @@ sealed class Translator
 	/// `IdDictionary.Create(typeof(X), typeof(id))`: the constants of the id's type below `Count`, by name.
 	public string Names(INamedTypeSymbol ids, SyntaxNode at) => string.Concat(IdNames(ids, at).Select(f => "\"" + f.name + "\" => " + f.id + "i32,\n"));
 	public INamedTypeSymbol NpcIds => _c.GetTypeByMetadataName("Terraria.ID.NPCID");
+	public INamedTypeSymbol ProjectileIds => _c.GetTypeByMetadataName("Terraria.ID.ProjectileID");
 	public INamedTypeSymbol ItemIds => _c.GetTypeByMetadataName("Terraria.ID.ItemID");
 	/// `X.Search.GetName(id)`: a function beside the class.
 	public string NameOf(INamedTypeSymbol ids, SyntaxNode at)
@@ -2493,6 +2494,8 @@ sealed class Emit
 		if (name == "System.BitConverter.SingleToInt32Bits") return "((" + Expr(i.Arguments[0].Value) + ").to_bits() as i32)";
 		if (name == "System.BitConverter.DoubleToInt64Bits") return "((" + Expr(i.Arguments[0].Value) + ").to_bits() as i64)";
 		if (i.TargetMethod.IsExtern && i.TargetMethod.ContainingType.Name == "HostWrite") return "crate::tell::" + Translator.Snake(i.TargetMethod.Name) + "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2).Prepend("g")) + ")";
+		// Mods name projectiles; vanilla's own code never does.
+		if (i.TargetMethod.IsExtern && i.TargetMethod.ContainingType.Name == "ModHooks" && i.TargetMethod.Name == "ProjectileNumbers") _t.NameOf(_t.ProjectileIds, i.Syntax);
 		if (i.TargetMethod.IsExtern && i.TargetMethod.ContainingType.Name == "ModHooks") return "crate::mods::" + Translator.Snake(i.TargetMethod.Name) + "(" + string.Join(", ", Args(i.Arguments).Select(a => a.Item2).Prepend("g")) + ")";
 		if (name == "System.Text.Encoding.GetBytes" && i.Instance is not IObjectCreationOperation && i.Arguments.Length == 1) return "crate::given::utf8(&" + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.ID.TorchID.TorchColor") return "crate::given::torch_color(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";

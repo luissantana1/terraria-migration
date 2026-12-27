@@ -1,0 +1,10 @@
+# chance = [1, 4]: one in four (or just 4). when: hardmode, before_hardmode, expert, not_expert, master, after_plantera.
+[[drop]]
+npc = "BlueSlime"
+item = "sample:ration"
+chance = [1, 2]
+stack = [1, 3]
+
+[[remove]]
+npc = "Zombie"
+item = "Shackle"

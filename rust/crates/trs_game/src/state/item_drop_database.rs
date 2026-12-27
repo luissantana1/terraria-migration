@@ -60,6 +60,7 @@ pub fn populate<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
     item_drop_database::register_eclipse(g, this);
     item_drop_database::register_blood_moon_fishing(g, this);
     item_drop_database::trim_duplicate_rules_for_negative_i_ds(g, this);
+    crate::mods::drops(g, this.clone());
 }
 
 /// `GameContent.ItemDropRules.ItemDropDatabase.PrepareNPCNetIDsByTypeDictionary` (ItemDropDatabase.cs:17).

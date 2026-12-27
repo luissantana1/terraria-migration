@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use terraria_rs::item::recipe::RecipeBook;
 use terraria_rs::item::recipe_avail::{owned_for_player, recipe_chests, update_recipe_list, Environment, RecipeChest};
+#[cfg(test)]
 use terraria_rs::item::recipe_table::RECIPE_GROUPS;
 use terraria_rs::sim::snapshot::{StationsSection, STATION_FLAG_LAVA, STATION_FLAG_HONEY, STATION_FLAG_MECHDUSA, STATION_FLAG_WATER, STATION_TILES};
 
@@ -29,7 +30,10 @@ pub fn craft_record(t: i32, stack: i32) -> Result<ItemRecord, SlotDrawError> {
         return Err(SlotDrawError::Defaults("the item registry count is not set".into()));
     }
     let mut rec = ItemRecord::new_item();
-    apply_defaults(&mut rec, t, &RecipeEnv).map_err(|e| SlotDrawError::Defaults(format!("{e:?}")))?;
+    match terraria_rs::item::modded::record(t) {
+        Some(m) => rec = m.0,
+        None => drop(apply_defaults(&mut rec, t, &RecipeEnv).map_err(|e| SlotDrawError::Defaults(format!("{e:?}")))?),
+    }
     rec.stack = stack;
     Ok(rec)
 }
@@ -72,7 +76,7 @@ pub fn craft_environment(st: &StationsSection, zone_snow: bool, zone_graveyard: 
 /// list (`recipe_chests`), built by the caller with the open container, the void bag and the nearby chests (`craft_from_nearby`).
 pub fn craft_owned(inventory: &[SlotInput], chests: &[RecipeChest<'_>]) -> Result<HashMap<i32, i32>, usize> {
     let inv = pairs(inventory);
-    owned_for_player(&inv, chests, RECIPE_GROUPS)
+    owned_for_player(&inv, chests, terraria_rs::item::modded::groups())
 }
 
 /// The recipe list of the window for this frame (`Recipe.UpdateRecipeList`, no filter): the book indices, in book order.

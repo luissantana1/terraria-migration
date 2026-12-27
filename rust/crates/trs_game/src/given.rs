@@ -96,7 +96,9 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
         item_set_defaults(g, item, m.like, variant);
         let mut r = item.record();
         r.type_ = type_;
+        r.material = g.item_id_sets.is_a_material.get().at(type_ as usize).get() as _;
         m.change(&mut r);
+        change_item(g, &mut r, type_);
         item.set_record(&r);
         return;
     }
@@ -133,6 +135,7 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
         }
     }
     let done = result.unwrap_or_else(|| throw("Item.SetDefaults: a third dye"));
+    change_item(g, &mut r, type_);
     item.set_record(&r);
     item.variant.set(if done.variant == 0 { Ref::default() } else { known[done.variant as usize - 1].get() });
     item.use_sound.set(if done.sound_name.is_empty() { Ref::default() } else { sound_named(g, done.sound_name) });
@@ -149,6 +152,22 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
         ColorValue::Player(ColorSource::Shirt) => me().shirt_color.get(),
         ColorValue::Player(ColorSource::Skin) => me().skin_color.get(),
     });
+}
+
+/// What mods change in an item (plan 82, 14b).
+fn change_item(g: &Game, r: &mut terraria_rs::item_record::ItemRecord, type_: i32) {
+    let all = &g.mods.loaded.content.items;
+    if !all.is_empty() {
+        all.get(&type_).into_iter().flatten().for_each(|(name, v)| crate::mods::load::field(r, name, v).expect("checked when it was read"));
+    }
+}
+
+/// The tile an item of vanilla puts up; there is no game yet.
+pub fn tile_of_item(type_: i32) -> Option<i32> {
+    let mut r = terraria_rs::item_record::ItemRecord::new_item();
+    let inputs = Inputs { item_count: VANILLA_ITEM_COUNT, proj_hook: &[0; 2048], is_a_material: &[0; VANILLA_ITEM_COUNT as usize], conditions: 0, infected_seed: false, dye_types: [type_; 2], dye: [(0, 0); 2] };
+    run_defaults(&inputs, &mut r, type_, None).0.ok()?;
+    Some(r.create_tile).filter(|t| *t >= 0)
 }
 
 /// The sound `SoundID.NAME`.

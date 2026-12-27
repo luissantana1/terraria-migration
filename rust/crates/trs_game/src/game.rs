@@ -125,6 +125,7 @@ impl Game {
         self.player_input.current_profile.set(profile);
         (0..100).for_each(|i| self.shop.get().at(i).set(chest::create_shop(self)));
         self.starting("Terraria.Main.Initialize", || crate::state::main::initialize(self, &trs_worldgen::rt::Cut));
+        crate::mods::apply::finish(self);
     }
 
     /// Whether a class is used for the first time.
@@ -138,6 +139,10 @@ impl Game {
             let why = e.downcast_ref::<trs_worldgen::rt::NotPorted>().map(|n| n.0.to_string());
             let why = why.or_else(|| e.downcast_ref::<String>().cloned()).or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
             self.unstarted.borrow_mut().push((name, why.unwrap_or_else(|| "an exception".into())));
+        }
+        if name == "Terraria.Recipe.maxRecipes" {
+            // A recipe for a wall or a platform makes a second one, back.
+            self.recipe.max_recipes.set(self.recipe.max_recipes.get() + 2 * self.mods.loaded.content.recipes.len() as i32);
         }
         // Every table of items is made after this, as long as the number says.
         if name == "Terraria.ID.ItemID.Count" {

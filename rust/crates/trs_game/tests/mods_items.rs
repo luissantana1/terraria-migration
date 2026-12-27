@@ -1,4 +1,4 @@
-//! Plan 82, 14a: the mods' folder, and their items through a save with the mod, without it, and with it again.
+//! Plan 82, 14a and 14b: the mods' folder, what they change without code, and their items through a save with the mod, without it, and with it again.
 //! TRS_MOD_WORLD=a copy of any world: the world's part too (it is only read; the test works on its own copy).
 
 use std::path::{Path, PathBuf};
@@ -88,7 +88,7 @@ fn a_mod_without_content_changes_no_number() {
     deep(move || {
         let g = game(&d);
         assert_eq!((g.mods.loaded.mods.len(), g.item_id.count.get() as i32), (1, FIRST));
-        assert!(trs_game::mods::item_frame(&g).is_none());
+        assert!(trs_game::mods::apply::frame(&g).is_none());
         std::fs::remove_dir_all(d).unwrap();
     });
 }
@@ -230,4 +230,120 @@ fn a_world_with_the_mod_without_and_with_it_again() {
         is(&g, &g.main.chest.get().at(place).get().item.get().at(5).get(), "test:gem", 21, 0);
         [with, without, again].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
     });
+}
+
+/// 14b: the sample mod changes one of each.
+#[test]
+fn a_mod_changes_vanilla_without_code() {
+    use trs_game::state::{chest, npc};
+    let d = fresh("changes");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods/sample");
+    std::fs::read_dir(sample).unwrap().flatten().filter(|f| f.path().is_file()).for_each(|f| put(&d, &format!("Mods/s/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap()));
+    // A second one: another mod's item, a set, a condition, and a removal that finds nothing.
+    put(&d, "Mods/t/mod.toml", "name = \"two\"\nneeds = [\"sample\"]");
+    put(&d, "Mods/t/items.toml", "[[item]]\nname = \"lamp\"\nlike = \"Torch\"\nresearch = 0\n[[change]]\nitem = \"sample:ration\"\nheal_life = 61\nsets = { ItemNoGravity = true }");
+    put(&d, "Mods/t/npcs.toml", "[[change]]\nnpc = \"GreenSlime\"\nlife_max = 33");
+    put(&d, "Mods/t/shops.toml", "[[sell]]\nnpc = \"Merchant\"\nitem = \"Meowmere\"\nwhen = \"hardmode\"");
+    put(&d, "Mods/t/drops.toml", "[[drop]]\nnpc = \"all\"\nitem = \"two:lamp\"\n[[remove]]\nnpc = \"BlueSlime\"\nitem = \"Zenith\"");
+    let plain = fresh("plain");
+    deep(move || {
+        let (g, v) = (game(&d), game(&plain));
+        let text = g.mods.loaded.report.join("\n");
+        println!("{text}");
+        let (blade, ration, lamp) = (FIRST, FIRST + 1, FIRST + 2);
+        assert_eq!(g.mods.loaded.id("two:lamp"), Some(lamp), "{text}");
+        let item = |g: &Game, id: i32| g.content_samples.items_by_type.get().get(&id);
+        let shortsword = trs_game::state::item_id::search_id("CopperShortsword").unwrap();
+        assert_eq!((item(&g, shortsword).damage.get(), item(&g, shortsword).use_time.get()), (25, item(&v, shortsword).use_time.get()));
+        assert_eq!(item(&g, ration).heal_life.get(), 61);
+        let sets = &g.item_id_sets;
+        assert!(sets.item_no_gravity.get().at(ration as usize).get() && !sets.item_no_gravity.get().at(blade as usize).get());
+        assert!(sets.torches.get().at(lamp as usize).get(), "as the torch it is like");
+
+        // NPCs and projectiles; the other slimes are kinds of their own.
+        let life = |g: &Game, id: i32| {
+            let n = npc::new(g);
+            npc::set_defaults(g, &n, id, Default::default());
+            (n.life.get(), n.life_max.get(), n.damage.get())
+        };
+        assert_eq!((life(&g, 1), life(&g, -3).0), ((60, 60, 12), 33));
+        assert_eq!((life(&g, 3), life(&g, -4)), (life(&v, 3), life(&v, -4)));
+        let arrow = |g: &Game| g.content_samples.projectiles_by_type.get().get(&1).penetrate.get();
+        assert_eq!((arrow(&g), g.content_samples.projectiles_by_type.get().get(&1).max_penetrate.get()), (3, 3));
+        assert_eq!(arrow(&v), 1);
+
+        // Recipes: made, removed, and what follows from them.
+        let recipes = |g: &Game, of: i32| (0..g.recipe.num_recipes.get() as usize).map(|i| g.main.recipe.get().at(i).get()).filter(|r| r.create_item.get().type_.get() == of).collect::<Vec<_>>();
+        assert_eq!((recipes(&g, blade).len(), recipes(&g, blade)[0].required_tile.get()), (1, 16));
+        assert_eq!(recipes(&g, ration)[0].create_item.get().stack.get(), 3);
+        assert!(recipes(&g, 40).is_empty() && !recipes(&v, 40).is_empty());
+        let gone = recipes(&v, 40).len() as i32;
+        assert_eq!(g.recipe.num_recipes.get(), v.recipe.num_recipes.get() + 2 - gone);
+        assert!(sets.is_a_material.get().at(ration as usize).get(), "a fruit");
+
+        // Drops.
+        let has = |g: &Game, npc: i32, item: i32| g.main.item_drops_db.get().entries_by_npc_net_id.get().get(&npc).to_vec().iter().any(|r| r.common_drop_item_id.get() == item);
+        assert!(has(&g, 1, ration) && !has(&g, 3, 216) && has(&v, 3, 216));
+        assert!(g.main.item_drops_db.get().global_entries.get().to_vec().iter().any(|r| r.common_drop_item_id.get() == lamp));
+        let notes = g.mods.notes.borrow().join("\n");
+        assert_eq!(notes, "drops.toml: BlueSlime has no rule for Zenith alone: nothing removed");
+        assert!(std::fs::read_to_string(d.join("Mods/last-load.txt")).unwrap().contains(&notes));
+
+        // The shop.
+        let shop = |g: &Game| {
+            let c = chest::create_shop(g);
+            chest::setup_shop(g, &c, 1);
+            c.item.get().to_list().to_vec().iter().filter(|i| i.type_.get() > 0).map(|i| { assert!(i.is_a_shop_item.get()); (i.type_.get(), i.shop_custom_price.get()) }).collect::<Vec<_>>()
+        };
+        let mut wanted = shop(&v);
+        wanted.retain(|i| i.0 != 8);
+        wanted.push((ration, Some(500)));
+        assert_eq!(shop(&g), wanted);
+        g.main.hard_mode.set(true);
+        assert_eq!(shop(&g).last(), Some(&(3063, None)));
+        g.main.hard_mode.set(false);
+
+        // Journey.
+        let need = |id: i32| g.creative_item_sacrifices_catalog.instance.get().sacrifice_count_needed_by_item_id.get().get(&id);
+        assert_eq!((need(ration), need(blade)), (3, need(3508)));
+        assert!(!g.creative_item_sacrifices_catalog.instance.get().sacrifice_count_needed_by_item_id.get().contains_key(&lamp));
+
+        // What the window is told; its recipes are the game's.
+        assert!(trs_game::mods::apply::frame(&v).is_none());
+        let all = terraria_rs::item::modded::decode(&trs_game::mods::apply::frame(&g).unwrap()).unwrap();
+        assert_eq!((all.items.len(), all.changed.len(), all.recipes.len() as i32), (3, 2, g.recipe.num_recipes.get()));
+        assert_eq!(all.changed[0].title.as_deref(), Some("Sharpened Shortsword"));
+        [d, plain].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
+    });
+}
+
+#[test]
+fn a_change_with_a_mistake_keeps_the_mod_out() {
+    let d = fresh("mistakes");
+    let files = [
+        ("npcs", "[[change]]\nnpc = \"BlueSlme\"\nlife_max = 1", "vanilla has no NPC \"BlueSlme\""),
+        ("npcs", "[[change]]\nnpc = \"BigHornetLeafy\"\nlife_max = 1", "only another size"),
+        ("npcs", "[[change]]\nnpc = \"BlueSlime\"\nlife_max = 0", "life_max is not between"),
+        ("projectiles", "[[change]]\nprojectile = \"WoodenArrowFriendly\"\ndamage = 3", "damage is not known"),
+        ("recipes", "[[recipe]]\nresult = \"Wood\"\ningredients = [\"Gel\"]", "ingredients is not"),
+        ("recipes", "[[recipe]]\nresult = \"other:x\"\ningredients = [[\"Gel\", 1]]", "there is no item \"other:x\""),
+        ("recipes", "[[recipe]]\nresult = \"Wood\"\ningredients = [[\"Gel\", 1]]\nstation = \"Wood\"", "nothing is made at Wood"),
+        ("drops", "[[drop]]\nnpc = \"Zombie\"\nitem = \"Gel\"\nchance = [3, 2]", "3 is more than 2"),
+        ("shops", "[[sell]]\nnpc = \"Zombie\"\nitem = \"Gel\"", "Zombie has no shop"),
+        ("shops", "[[sell]]\nnpc = \"Merchant\"\nitem = \"Gel\"\nwhen = \"later\"", "when: \"later\""),
+        ("items", "[[change]]\nitem = \"Wood\"\nsets = { IsAMaterial = true }", "IsAMaterial is not known"),
+        ("items", "[[change]]\nitem = \"Wood\"\ngroups = [\"Metal\"]", "no recipe group \"Metal\""),
+        ("items", "[[chnge]]\nitem = \"Wood\"", "chnge is not known"),
+        ("texts", "a.b = \"c\"", "a is not a text"),
+    ];
+    for (n, (file, text, _)) in files.iter().enumerate() {
+        put(&d, &format!("{n:02}/mod.toml"), format!("name = \"m{n}\""));
+        put(&d, &format!("{n:02}/{file}.toml"), text);
+    }
+    let l = load::read(&d);
+    assert!(l.mods.is_empty(), "{:?}", l.report);
+    for (n, (file, _, why)) in files.iter().enumerate() {
+        assert!(l.report.iter().any(|r| r.contains(&format!("m{n} 0: NOT LOADED: {file}.toml")) && r.contains(why)), "{why}: {:#?}", l.report);
+    }
+    std::fs::remove_dir_all(d).unwrap();
 }

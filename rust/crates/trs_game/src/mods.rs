@@ -1,7 +1,7 @@
 //! Mods' hooks (plans/82-step-14-mod-loader.md). The translated code calls them where `tools/worldgen-translate/ModSource.cs` says. So far 14-0, the trial:
 //! the AI of NPCs, filled only by the measurement (`trs_host --mod-trial`) and the tests.
 //!
-//! Since 14a `load` reads the mods' folder and `saves` keeps their items beside the saves.
+//! Since 14a `load` reads the mods' folder and `saves` keeps their items beside the saves. 14b: `content` is what they change without code, `apply` does it.
 //!
 //! What mods registered does not change during play, so with none of them a hook is one question.
 
@@ -9,6 +9,8 @@ use crate::game::Game;
 use crate::state::npc;
 use trs_worldgen::rt::Ref;
 
+pub mod apply;
+pub mod content;
 pub mod load;
 pub mod saves;
 pub mod trial;
@@ -36,6 +38,8 @@ pub struct Mods {
     pub loaded: std::sync::Arc<load::Loaded>,
     /// Items that found no place in the saves that were read.
     pub waiting: std::cell::RefCell<saves::Waiting>,
+    /// What was seen while the changes were made, for the report.
+    pub notes: std::cell::RefCell<Vec<String>>,
     /// Empty until the hooks are known, then never changed.
     hooks: std::cell::OnceCell<Table>,
 }
@@ -69,21 +73,11 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
     }
 }
 
-/// What the window must know of the mods' items (kind 0x9A); nothing without them.
-pub fn item_frame(g: &Game) -> Option<Vec<u8>> {
-    use terraria_rs::item::modded::{frame, ModItem};
-    let rows: Vec<ModItem> = g.mods.loaded.items().map(|(id, i)| {
-        let it = crate::state::item::new(g);
-        crate::given::item_set_defaults(g, &it, id, Default::default());
-        let c = it.color.get();
-        let image = i.image.as_ref().map_or(String::new(), |p| p.0.to_string_lossy().into_owned());
-        ModItem { key: i.key.clone(), like: i.like, record: it.record(), color: [c.r(), c.g(), c.b(), c.a()], title: i.title.clone(), tooltip: i.tooltip.clone(), image }
-    }).collect();
-    (!rows.is_empty()).then(|| frame(&rows))
-}
+pub use apply::{drops, npc_numbers, projectile_numbers, recipes, shop};
 
 /// Which words (prefixes) an item can have goes by lists of kinds: a mod's item stands where the one it is like stands.
 pub fn same_lists(g: &Game) {
+    apply::sets(g);
     let s = &g.prefix_legacy_item_sets;
     let lists = [&s.swords_hammers_axes_picks, &s.spears_maces_chainsaws_drills_punch_cannon, &s.guns_bows, &s.magic, &s.summon, &s.boomerangs_chakrams, &s.items_that_can_have_legendary2, &g.item_id_sets.can_get_prefixes];
     for (id, i) in g.mods.loaded.items() {

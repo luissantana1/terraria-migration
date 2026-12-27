@@ -3,6 +3,7 @@
 //! ```text
 //! Mods/<any folder>/mod.toml        name = "test", version = "1.0", needs = ["other"]
 //!                  /items.toml      [[item]] name = "blade", like = "CopperShortsword", title = "…", tooltip = "…", damage = 40, …
+//!                  /….toml          what it changes in vanilla (14b): see `content`
 //!                  /Images/blade.png
 //! Mods/disabled.txt                 the names of mods that stay out, one a line
 //! Mods/last-load.txt                written at each start: what was loaded, and why something was not
@@ -11,6 +12,7 @@
 //! A mod with a mistake stays out whole, with the reason; the game goes on. The numbers of the items follow vanilla's, in the order of loading, so they
 //! are no name: what is saved is called `mod:item`.
 
+use super::content::Content;
 use crate::state::item_id;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -29,13 +31,13 @@ pub struct Item {
     /// Its own picture, one still frame, and its size.
     pub image: Option<(PathBuf, (i32, i32))>,
     changes: Vec<(String, Value)>,
+    /// `groups`, `sets` and `research`: read when it has a number.
+    lists: Table,
 }
 
 impl Item {
     /// Makes the values of `like` its own.
     pub fn change(&self, r: &mut ItemRecord) {
-        // No recipe of vanilla asks for it.
-        r.material = 0;
         for (name, v) in &self.changes {
             field(r, name, v).expect("checked when it was read");
         }
@@ -48,6 +50,7 @@ pub struct Mod {
     pub version: String,
     needs: Vec<String>,
     items: Vec<Item>,
+    folder: PathBuf,
 }
 
 /// Everything that was loaded; empty without mods.
@@ -57,6 +60,8 @@ pub struct Loaded {
     /// Item `VANILLA_ITEM_COUNT + n` is item `.1` of mod `.0`.
     items: Vec<(usize, usize)>,
     ids: HashMap<String, i32>,
+    /// What they change (14b).
+    pub content: Content,
     /// The lines of `last-load.txt`.
     pub report: Vec<String>,
 }
@@ -80,13 +85,37 @@ impl Loaded {
         for (id, i) in self.items() {
             texts.lang.add_item(&mut texts.manager, id, &i.key, &i.title, &i.tooltip);
         }
+        for (what, s) in &self.content.titles {
+            use super::content::Titled::*;
+            match *what {
+                Item(i) => texts.lang.rename_item(&mut texts.manager, i, Some(s), None),
+                Tooltip(i) => texts.lang.rename_item(&mut texts.manager, i, None, Some(s)),
+                Npc(i) => {
+                    let key = texts.lang.npc_name(&texts.manager, i).key().to_string();
+                    texts.manager.set_text(&key, s);
+                }
+                Projectile(i) => {
+                    let key = texts.lang.projectile_name(&texts.manager, i).key().to_string();
+                    texts.manager.set_text(&key, s);
+                }
+            }
+        }
+        self.content.texts.iter().for_each(|(k, s)| texts.manager.set_text(k, s));
     }
     /// For the player: on the console and in the file. Nothing when there is no folder.
     pub fn tell(&self, saves: &str) {
         self.report.iter().for_each(|l| println!("[MODS] {l}"));
-        if !self.report.is_empty() {
+        self.write(saves, &[]);
+    }
+    /// What was only seen when the changes were made.
+    pub fn tell_with(&self, saves: &str, notes: &[String]) {
+        notes.iter().for_each(|l| println!("[MODS] {l}"));
+        self.write(saves, notes);
+    }
+    fn write(&self, saves: &str, notes: &[String]) {
+        if !self.report.is_empty() && !saves.is_empty() {
             let file = folder(saves).join("last-load.txt");
-            if let Err(e) = trs_saveguard::write(&file, self.report.join("\n") + "\n") {
+            if let Err(e) = trs_saveguard::write(&file, [&self.report, notes].concat().join("\n") + "\n") {
                 println!("[MODS] {} not written: {e}", file.display());
             }
         }
@@ -133,7 +162,24 @@ pub fn read(folder: &Path) -> Loaded {
             l.report.push(format!("{next} {}: NOT LOADED: more than {MOST} new items in all", m.version));
             continue;
         }
-        l.report.push(format!("{next} {}: loaded, {} items", m.version, m.items.len()));
+        let first = VANILLA_ITEM_COUNT + l.items.len() as i32;
+        let id = |key: &str| l.id(key).or_else(|| (first..).zip(&m.items).find(|(_, i)| i.key == key).map(|(id, _)| id));
+        let content = Content::read(&m.folder, &id).and_then(|mut c| {
+            for (id, i) in (first..).zip(&m.items) {
+                c.lists(id, &mut i.lists.clone()).map_err(|e| format!("items.toml, {}: {e}", i.key))?;
+            }
+            Ok(c)
+        });
+        match content {
+            Ok(c) => {
+                l.report.push(format!("{next} {}: loaded, {} items{}", m.version, m.items.len(), c.counts()));
+                l.content.add(c);
+            }
+            Err(e) => {
+                l.report.push(format!("{next} {}: NOT LOADED: {e}", m.version));
+                continue;
+            }
+        }
         for (n, i) in m.items.iter().enumerate() {
             l.ids.insert(i.key.clone(), VANILLA_ITEM_COUNT + l.items.len() as i32);
             l.items.push((l.mods.len(), n));
@@ -148,13 +194,13 @@ pub fn read(folder: &Path) -> Loaded {
     l
 }
 
-fn table(file: &Path) -> Result<Table, String> {
+pub(super) fn table(file: &Path) -> Result<Table, String> {
     let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
     let text = std::fs::read_to_string(file).map_err(|e| format!("{name}: {e}"))?;
     text.parse().map_err(|e: toml::de::Error| format!("{name}: {}", e.to_string().trim_end()))
 }
 
-fn text(t: &mut Table, key: &str) -> Result<Option<String>, String> {
+pub(super) fn text(t: &mut Table, key: &str) -> Result<Option<String>, String> {
     match t.remove(key) {
         None => Ok(None),
         Some(Value::String(s)) => Ok(Some(s)),
@@ -172,7 +218,7 @@ fn good_name(t: &mut Table) -> Result<String, String> {
 }
 
 /// A word nobody knows is mostly a mistyped one.
-fn nothing_left(t: &Table) -> Result<(), String> {
+pub(super) fn nothing_left(t: &Table) -> Result<(), String> {
     t.keys().next().map_or(Ok(()), |k| Err(format!("{k} is not known")))
 }
 
@@ -189,8 +235,8 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
     let mut items: Vec<Item> = vec![];
     if folder.join("items.toml").is_file() {
         let mut t = table(&folder.join("items.toml"))?;
+        // The rest of the file is read by `Content::read`.
         let rows: Vec<Table> = t.remove("item").map_or(Ok(vec![]), |v| v.try_into().map_err(|_| "items.toml: the items are not [[item]]"))?;
-        nothing_left(&t).map_err(|e| format!("items.toml: {e}"))?;
         for (n, row) in rows.into_iter().enumerate() {
             let i = read_item(folder, &name, row).map_err(|e| format!("items.toml, item {}: {e}", n + 1))?;
             if items.iter().any(|o| o.key == i.key) {
@@ -199,7 +245,7 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
             items.push(i);
         }
     }
-    Ok(Mod { name, version, needs, items })
+    Ok(Mod { name, version, needs, items, folder: folder.to_path_buf() })
 }
 
 fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
@@ -208,6 +254,7 @@ fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
     let like = item_id::search_id(&like).filter(|id| (1..VANILLA_ITEM_COUNT).contains(id)).ok_or(format!("{name}: vanilla has no item {like:?}"))?;
     let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
     let tooltip = text(&mut t, "tooltip")?.unwrap_or_default();
+    let lists: Table = ["groups", "sets", "research"].iter().filter_map(|k| Some((k.to_string(), t.remove(*k)?))).collect();
     let changes: Vec<(String, Value)> = t.into_iter().collect();
     let mut r = ItemRecord::new_item();
     for (n, v) in &changes {
@@ -222,7 +269,7 @@ fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
             Some((file, size))
         }
     };
-    Ok(Item { key: format!("{owner}:{name}"), like, title, tooltip, image, changes })
+    Ok(Item { key: format!("{owner}:{name}"), like, title, tooltip, image, changes, lists })
 }
 
 /// Reads the whole picture, so that a broken one is said here and not only by the window.
@@ -238,20 +285,24 @@ fn picture_size(file: &Path) -> Result<(i32, i32), String> {
     Ok((w as i32, h as i32))
 }
 
+pub(super) fn whole(v: &Value, low: i64, high: i64) -> Result<i32, String> {
+    let n = v.as_integer().ok_or("is not a whole number")?;
+    if (low..=high).contains(&n) { Ok(n as i32) } else { Err(format!("is not between {low} and {high}")) }
+}
+pub(super) fn part(v: &Value) -> Result<f32, String> {
+    let n = v.as_float().or(v.as_integer().map(|n| n as f64)).ok_or("is not a number")?;
+    if n.abs() <= 1e6 { Ok(n as f32) } else { Err("is too large".to_string()) }
+}
+pub(super) fn flag(v: &Value) -> Result<u8, String> {
+    v.as_bool().map(u8::from).ok_or("is not true or false".to_string())
+}
+
 /// Sets a value of an item by its name.
-fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), String> {
-    const WHOLE: &str = "is not a whole number";
-    let within = |low: i64, high: i64| {
-        let n = v.as_integer().ok_or(WHOLE)?;
-        if (low..=high).contains(&n) { Ok(n as i32) } else { Err(format!("is not between {low} and {high}")) }
-    };
+pub(crate) fn field(r: &mut ItemRecord, name: &str, v: &Value) -> Result<(), String> {
+    let within = |low: i64, high: i64| whole(v, low, high);
     let any = || within(-1_000_000_000, 1_000_000_000);
     let count = || within(0, 1_000_000_000);
-    let part = || {
-        let n = v.as_float().or(v.as_integer().map(|n| n as f64)).ok_or("is not a number")?;
-        if n.abs() <= 1e6 { Ok(n as f32) } else { Err("is too large".to_string()) }
-    };
-    let flag = || v.as_bool().map(u8::from).ok_or("is not true or false".to_string());
+    let (part, flag) = (|| part(v), || flag(v));
     macro_rules! one_of {
         ($($get:ident: $($f:ident)*;)*) => {
             match name {

@@ -17324,6 +17324,7 @@ pub fn setup_recipes<'a>(g: &'a Gen) {
         crate::given::item_set_defaults(g, &unsafe { g.recipe.current_recipe.get().required_item.r() }.at((0i32) as usize).get(), 73i32, Default::default());
         unsafe { g.recipe.current_recipe.get().required_item.r() }.at((0i32) as usize).get().stack.set(100i32);
         recipe::add_recipe(g);
+        crate::mods::recipes(g);
         recipe::create_reverse_wall_recipes(g);
         recipe::create_reverse_platform_recipes(g);
         recipe::create_required_item_quick_lookups(g);

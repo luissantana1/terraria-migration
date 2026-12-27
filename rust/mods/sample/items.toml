@@ -21,3 +21,13 @@ title = "Travel Ration"
 tooltip = "Tastes of nothing"
 heal_life = 60
 max_stack = 99
+# Rations count as fruit in recipes; Journey wants three of them.
+groups = ["Fruit"]
+research = 3
+
+# An item of vanilla is changed the same way; what is not written stays.
+[[change]]
+item = "CopperShortsword"
+title = "Sharpened Shortsword"
+tooltip = "The sample mod was here"
+damage = 25

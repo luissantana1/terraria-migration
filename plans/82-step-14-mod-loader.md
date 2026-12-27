@@ -68,7 +68,7 @@ Lines are rough. Each ends with a test mod that does what is written there, and 
 |---|---|---|---|
 | **14-0** | **Trial.** A rule file for hooks; `PreAI`/`PostAI` of NPCs; one test AI baked and in WASM, with copies and with calls | 400-600 | done: see "14-0 result" |
 | **14a** | Registry, loading order, `mods/` with its list, load report, growing the content numbers (client's constants too), tables to the client, files beside the saves | 1,200-1,700 (was about 1,100) | done: see "14a result" |
-| **14b** | Data: numbers of items, NPCs, projectiles; recipes, drops, shops, sets, texts | 600-900 | a mod changes one of each without code |
+| **14b** | Data: numbers of items, NPCs, projectiles; recipes, drops, shops, sets, texts | 600-900 (was about 1,150 with tests) | done: see "14b result" |
 | **14c-1** | Items, projectiles, buffs with code; art and sounds by path, replacing vanilla's too | 1,000-1,400 | a new weapon with its own shot, buff and picture |
 | **14c-2** | NPCs: AI, drawing, hits, death, drops, spawning, shops, bestiary; bosses and events with their "beaten" marks | 900-1,300 | a new enemy, a boss and a townsperson; one vanilla AI replaced |
 | **14c-3** | Tiles, walls, furniture, tile entities, biomes; equipment, set bonuses, damage classes, prefixes, mounts, player data | 1,200-1,700 | a new ore from the generator to the armour set |
@@ -157,7 +157,35 @@ In the window (`tools/capture/mods.script` with `TRS_CAPTURE_MODS`): held, swung
 **Places that go over all items** (the risk below): nothing draws at random from all of them by number. What goes over all: samples, the lists of sorting and research, emergency stacking of the world's items.
 The item a slime or a statue's mimic carries is accepted up to the new count.
 
-**Left open:** in multiplayer a mod's item becomes nothing on a server without the mod (14f compares the lists). Journey's research does not know mods' items (14b).
+**Left open:** in multiplayer a mod's item becomes nothing on a server without the mod (14f compares the lists). Journey's research did not know mods' items (14b: now it does).
+
+## 14b result (2026-12-27)
+
+A mod's folder can hold these files too; every row is checked when the mod is read, and a mistake keeps the whole mod out with file, row and reason. Names are those of vanilla's code, a mod's
+item is `mod:name` (its own, or that of a mod in `needs`). Example of each: `rust/mods/sample`. The words in full: the head of `trs_game/src/mods/content.rs`.
+
+| File | Rows |
+|---|---|
+| `items.toml` | `[[change]] item`: any value of `[[item]]`, title, tooltip. For both: `groups` (recipe groups), `sets = { Torches = true }` (`ItemID.Sets`), `research` (Journey; 0: never) |
+| `npcs.toml` | `[[change]] npc`: title and 11 values, put in before the world's difficulty. The slimes with a number of their own can be changed; those that are only a size of another kind not |
+| `projectiles.toml` | `[[change]] projectile`: title and 13 values; damage and speed are the weapon's |
+| `recipes.toml` | `[[recipe]]`, `[[remove]]` (all of a result, or those `with` an ingredient). Station: the item that puts it up, or `DemonAltar`; only the 35 tiles vanilla crafts at |
+| `drops.toml` | `[[drop]]`, `[[remove]]`; `npc = "all"`; `when` = hardmode, before_hardmode, expert, not_expert, master, after_plantera |
+| `shops.toml` | `[[sell]]`, `[[remove]]`; price in copper; `PainterDecor` is the painter's second shop |
+| `texts.toml` | any text by its key |
+
+- **Hooks:** 6 places (`ModSource.cs`): the numbers of NPCs (twice) and projectiles, recipes, drops, a shop. The rest is in `Game::start`, `initialize` and `given::item_set_defaults`.
+- **A new item stands in vanilla's lists** where the one it is `like` stands, but for shimmer, banners, quest fish and what is made from recipes. Its research count is that one's too, else 1.
+- **Link:** kind 0x9A grew: changed items, all recipes and recipe groups (only when a mod touches them), texts. **Kept by the client:** those. No new kind, no snapshot change.
+- **Room for recipes** grows with the mods (vanilla's is 3,700).
+- **A removal that finds nothing** is told in `last-load.txt`; the mod still loads.
+
+**Checked.** Without mods: 21,828 ticks of moving, items, gear and NPCs recorded anew from the original, all the same; `tools/pair-check.sh` all equal. `tests/mods_items.rs`: one change of each kind
+against a game without mods, and 14 mistakes. In the window (`tools/capture/mods-changes.script`): the changed sword and its tooltip, the ration made by hand, the merchant without torches and with rations,
+the slime's name (the arena gives its NPCs 5,000 life, so the 60 is seen by the test only).
+
+**Left open:** the bestiary page shows vanilla's numbers and drops (its table is the client's; 14c-2). A drop that is one choice among several cannot be removed by itself (as with tModLoader's
+`RemoveWhere`). The client's own lists of kinds do not know `sets` (glow, floating: 14c-1).
 
 ## Heavy mods
 
@@ -176,7 +204,7 @@ AI stays on one thread: it is not the cost (plan 77).
 
 ## Decided by the user (2026-12-27)
 
-1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a).
+1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b).
 2. **Missing mod:** the character or world opens with a warning; the mod's items are kept in a file beside the save and come back with the mod.
 
 ## To decide by the user

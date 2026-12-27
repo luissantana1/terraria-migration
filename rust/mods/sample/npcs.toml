@@ -1,0 +1,6 @@
+# Numbers of vanilla's NPCs, before the world's difficulty is counted in.
+[[change]]
+npc = "BlueSlime"
+title = "Sturdy Slime"
+life_max = 60
+damage = 12

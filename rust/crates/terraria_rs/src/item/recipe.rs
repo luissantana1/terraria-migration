@@ -211,6 +211,11 @@ impl RecipeBook {
         // Tests run without the bridge: they take the vanilla count (the test-only constant, as in defaults_table).
         #[cfg(test)]
         let _ = super::registry::set_item_count(super::defaults_table::VANILLA_ITEM_COUNT);
+        let mods = super::modded::all().1;
+        if !mods.recipes.is_empty() {
+            // The game's own list: the reverse recipes are in it.
+            return Ok(Self::of(mods.recipes.clone(), super::modded::groups(), 0));
+        }
         Self::build_from(RECIPE_ROWS, RECIPE_GROUPS)
     }
 
@@ -220,6 +225,10 @@ impl RecipeBook {
         if entries.len() > MAX_RECIPES {
             return Err(RecipeError::Shape(entries.len()));
         }
+        Ok(Self::of(entries, groups, reverse_added))
+    }
+
+    fn of(entries: Vec<RecipeEntry>, groups: &[RecipeGroupDef], reverse_added: usize) -> Self {
         let lookups: Vec<Vec<Lookup>> = entries.iter().map(|e| quick_lookups(e, groups)).collect();
 
         // UpdateWhichItemsAreMaterials: a group that some recipe accepts makes all its members materials.
@@ -260,7 +269,7 @@ impl RecipeBook {
         let post_skeletron = lookups.iter().map(|lk| contains(lk, 154)).collect();
         let post_golem = lookups.iter().map(|lk| contains(lk, 1101)).collect();
 
-        Ok(RecipeBook {
+        RecipeBook {
             entries,
             lookups,
             crafted,
@@ -270,7 +279,7 @@ impl RecipeBook {
             post_skeletron,
             post_golem,
             reverse_added,
-        })
+        }
     }
 }
 

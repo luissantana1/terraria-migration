@@ -221,6 +221,21 @@ impl Lang {
         self.item_tooltip_keys[id] = if tooltip.is_empty() { String::new() } else { tip };
     }
 
+    /// Another name or tooltip for an item that is there.
+    pub fn rename_item(&mut self, mgr: &mut LanguageManager, id: i32, title: Option<&str>, tooltip: Option<&str>) {
+        let Some(key) = self.item.get(id as usize).cloned() else { return };
+        if let Some(t) = title {
+            mgr.set_text(&key, t);
+        }
+        if let Some(t) = tooltip {
+            let own = &mut self.item_tooltip_keys[id as usize];
+            if own.is_empty() {
+                *own = format!("ItemTooltip.{}", key.trim_start_matches("ItemName."));
+            }
+            mgr.set_text(own, t);
+        }
+    }
+
     fn cache_text<'m>(&self, mgr: &'m LanguageManager, key: &str) -> Option<&'m LocalizedText> {
         mgr.find(key)
     }

@@ -1,0 +1,438 @@
+//! Plan 82, 14b: what a mod changes without code. Read when the mod is let in, so every name is known or the whole mod stays out.
+//!
+//! ```text
+//! items.toml        [[item]] and [[change]] item = "CopperShortsword": the values of `load::field`, title, tooltip, research = 5,
+//!                   groups = ["Wood"] (`RecipeGroups`), sets = { Torches = true } (`ItemID.Sets`)
+//! npcs.toml         [[change]] npc = "BlueSlime", title, life_max = 40, damage = 9, …
+//! projectiles.toml  [[change]] projectile = "WoodenArrowFriendly", title, penetrate = 3, …
+//! recipes.toml      [[recipe]] result = "test:blade", stack = 1, ingredients = [["Wood", 10]], groups = ["Wood"], station = "WorkBench", near = ["water"]
+//!                   [[remove]] result = "Torch", with = "Gel"
+//! drops.toml        [[drop]] npc = "BlueSlime" (or "all"), item, chance = [1, 20], stack = [1, 3], when = "hardmode"
+//!                   [[remove]] npc, item
+//! shops.toml        [[sell]] npc = "Merchant", item, price = 500, when;  [[remove]] npc, item
+//! texts.toml        "Key.Of.The.Text" = "…"
+//! ```
+//!
+//! Names are those of vanilla's code; a mod's item is `mod:name`.
+
+use super::load::{flag, nothing_left, part, table, text, whole};
+use crate::state::{i_item_drop_rule_condition as condition, item_id, item_id_sets, npc, npcid, projectile, projectile_id, recipe_group, recipe_groups};
+use std::collections::HashMap;
+use std::path::Path;
+use terraria_rs::item::defaults_table::VANILLA_ITEM_COUNT;
+use terraria_rs::item_record::ItemRecord;
+use toml::{Table, Value};
+use trs_worldgen::rt::{Arr, Ref, Var};
+
+pub type Values = Vec<(String, Value)>;
+
+/// All mods' changes, in the order of loading: a later one wins.
+#[derive(Debug, Default)]
+pub struct Content {
+    pub items: HashMap<i32, Values>,
+    pub npcs: HashMap<i32, Values>,
+    pub projectiles: HashMap<i32, Values>,
+    pub titles: Vec<(Titled, String)>,
+    pub sets: Vec<(i32, String, Value)>,
+    pub groups: Vec<(i32, String)>,
+    pub research: Vec<(i32, i32)>,
+    pub recipes: Vec<Recipe>,
+    pub no_recipes: Vec<(i32, Option<i32>)>,
+    pub drops: Vec<Drop>,
+    /// NPC (0: all), item.
+    pub no_drops: Vec<(i32, i32)>,
+    pub sales: Vec<Sale>,
+    /// Shop, item.
+    pub no_sales: Vec<(i32, i32)>,
+    pub texts: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Titled {
+    Item(i32),
+    Tooltip(i32),
+    Npc(i32),
+    Projectile(i32),
+}
+
+#[derive(Debug)]
+pub struct Recipe {
+    pub result: (i32, i32),
+    pub ingredients: Vec<(i32, i32)>,
+    pub groups: Vec<String>,
+    /// The tile, or -1.
+    pub station: i32,
+    pub near: Vec<Near>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Near {
+    Water,
+    Honey,
+    Lava,
+    Snow,
+    Graveyard,
+}
+
+#[derive(Debug)]
+pub struct Drop {
+    /// 0: all.
+    pub npc: i32,
+    pub item: i32,
+    pub chance: (i32, i32),
+    pub stack: (i32, i32),
+    pub when: Option<u16>,
+}
+
+#[derive(Debug)]
+pub struct Sale {
+    pub shop: i32,
+    pub item: i32,
+    pub price: Option<i32>,
+    pub when: Option<u16>,
+}
+
+/// `Recipe.maxRequirements`.
+const MOST_INGREDIENTS: usize = 15;
+
+/// `NPCInteractions`: who opens which shop.
+const SHOPS: [(i32, i32); 24] = [
+    (17, 1), (19, 2), (20, 3), (38, 4), (54, 5), (107, 6), (108, 7), (124, 8), (142, 9), (160, 10), (178, 11), (207, 12), (208, 13), (209, 14), (227, 15), (228, 16),
+    (229, 17), (353, 18), (368, 19), (453, 20), (550, 21), (588, 22), (633, 23), (663, 24),
+];
+
+impl Content {
+    /// What a mod's files say. `id` knows the items of mods that are loaded, and the mod's own.
+    pub fn read(folder: &Path, id: &dyn Fn(&str) -> Option<i32>) -> Result<Content, String> {
+        let (mut c, r) = (Content::default(), Reader { id });
+        r.file(folder, "items.toml", &["change"], |_, t| {
+            let i = r.item(t, "item")?;
+            c.about_item(i, t)?;
+            let v = values(t, |n, v| super::load::field(&mut ItemRecord::new_item(), n, v))?;
+            c.items.entry(i).or_default().extend(v);
+            Ok(())
+        })?;
+        r.file(folder, "npcs.toml", &["change"], |_, t| {
+            let (name, i) = r.npc(t)?;
+            if i < -10 {
+                return Err(format!("{name} is only another size of its kind: change that one"));
+            }
+            text(t, "title")?.into_iter().for_each(|s| c.titles.push((Titled::Npc(i), s)));
+            let v = values(t, |n, v| npc_field(&npc::Object::default(), n, v))?;
+            c.npcs.entry(i).or_default().extend(v);
+            Ok(())
+        })?;
+        r.file(folder, "projectiles.toml", &["change"], |_, t| {
+            let name = needed(t, "projectile")?;
+            let i = projectile_id::search_id(&name).filter(|i| *i > 0).ok_or(format!("vanilla has no projectile {name:?}"))?;
+            text(t, "title")?.into_iter().for_each(|s| c.titles.push((Titled::Projectile(i), s)));
+            let v = values(t, |n, v| projectile_field(&projectile::Object::default(), n, v))?;
+            c.projectiles.entry(i).or_default().extend(v);
+            Ok(())
+        })?;
+        r.file(folder, "recipes.toml", &["recipe", "remove"], |kind, t| {
+            let result = r.item(t, "result")?;
+            match kind {
+                "remove" => c.no_recipes.push((result, if t.contains_key("with") { Some(r.item(t, "with")?) } else { None })),
+                _ => c.recipes.push(r.recipe(result, t)?),
+            }
+            Ok(())
+        })?;
+        r.file(folder, "drops.toml", &["drop", "remove"], |kind, t| {
+            let npc = if t.get("npc").and_then(Value::as_str) == Some("all") { t.remove("npc").map_or(0, |_| 0) } else { r.npc(t)?.1 };
+            let item = r.item(t, "item")?;
+            match kind {
+                "remove" => c.no_drops.push((npc, item)),
+                _ => c.drops.push(Drop { npc, item, chance: pair(t, "chance", |n| (1, n))?, stack: pair(t, "stack", |n| (n, n))?, when: when(t)? }),
+            }
+            Ok(())
+        })?;
+        r.file(folder, "shops.toml", &["sell", "remove"], |kind, t| {
+            // The painter has a second shop.
+            let shop = if t.get("npc").and_then(Value::as_str) == Some("PainterDecor") {
+                t.remove("npc");
+                25
+            } else {
+                let (name, npc) = r.npc(t)?;
+                SHOPS.iter().find(|s| s.0 == npc).ok_or(format!("{name} has no shop"))?.1
+            };
+            let item = r.item(t, "item")?;
+            match kind {
+                "remove" => c.no_sales.push((shop, item)),
+                _ => c.sales.push(Sale { shop, item, price: t.remove("price").map(|v| whole(&v, 1, 1_000_000_000)).transpose().map_err(|e| format!("price {e}"))?, when: when(t)? }),
+            }
+            Ok(())
+        })?;
+        if folder.join("texts.toml").is_file() {
+            for (k, v) in table(&folder.join("texts.toml"))? {
+                c.texts.push((k.clone(), v.as_str().ok_or(format!("texts.toml: {k} is not a text (a key with dots stands in quotes)"))?.to_string()));
+            }
+        }
+        Ok(c)
+    }
+
+    /// What `[[item]]` and `[[change]]` have in common.
+    pub fn about_item(&mut self, i: i32, t: &mut Table) -> Result<(), String> {
+        text(t, "title")?.into_iter().for_each(|s| self.titles.push((Titled::Item(i), s)));
+        text(t, "tooltip")?.into_iter().for_each(|s| self.titles.push((Titled::Tooltip(i), s)));
+        self.lists(i, t)
+    }
+
+    /// The lists an item is in.
+    pub fn lists(&mut self, i: i32, t: &mut Table) -> Result<(), String> {
+        for name in names(t, "groups")? {
+            group(&recipe_groups::Statics::default(), &name, |_| ()).ok_or(format!("vanilla has no recipe group {name:?}"))?;
+            self.groups.push((i, name));
+        }
+        if let Some(v) = t.remove("sets") {
+            for (name, v) in v.try_into::<Table>().map_err(|_| "sets is not { Name = value }")? {
+                put_in_set(&item_id_sets::Statics::default(), &name, &v, None).map_err(|e| format!("sets: {name} {e}"))?;
+                self.sets.push((i, name, v));
+            }
+        }
+        if let Some(v) = t.remove("research") {
+            self.research.push((i, whole(&v, 0, 9999).map_err(|e| format!("research {e}"))?));
+        }
+        Ok(())
+    }
+
+    pub fn add(&mut self, o: Content) {
+        let all = |a: &mut HashMap<i32, Values>, b: HashMap<i32, Values>| b.into_iter().for_each(|(k, v)| a.entry(k).or_default().extend(v));
+        all(&mut self.items, o.items);
+        all(&mut self.npcs, o.npcs);
+        all(&mut self.projectiles, o.projectiles);
+        macro_rules! lists { ($($f:ident)*) => { $(self.$f.extend(o.$f);)* } }
+        lists!(titles sets groups research recipes no_recipes drops no_drops sales no_sales texts);
+    }
+
+    /// For the report.
+    pub fn counts(&self) -> String {
+        let all = [
+            (self.items.len(), "items changed"), (self.npcs.len(), "NPCs"), (self.projectiles.len(), "projectiles"), (self.recipes.len(), "recipes"),
+            (self.drops.len(), "drops"), (self.sales.len(), "in shops"), (self.no_recipes.len() + self.no_drops.len() + self.no_sales.len(), "removals"), (self.texts.len(), "texts"),
+        ];
+        all.iter().filter(|a| a.0 > 0).map(|a| format!(", {} {}", a.0, a.1)).collect()
+    }
+}
+
+struct Reader<'a> {
+    id: &'a dyn Fn(&str) -> Option<i32>,
+}
+
+impl Reader<'_> {
+    /// Goes over the rows of a file, one kind after the other. A word that is left over is an error.
+    fn file(&self, folder: &Path, name: &str, kinds: &[&str], mut row: impl FnMut(&str, &mut Table) -> Result<(), String>) -> Result<(), String> {
+        if !folder.join(name).is_file() {
+            return Ok(());
+        }
+        let mut t = table(&folder.join(name))?;
+        if name == "items.toml" {
+            t.remove("item");
+        }
+        for kind in kinds {
+            let rows: Vec<Table> = t.remove(*kind).map_or(Ok(vec![]), |v| v.try_into().map_err(|_| format!("{name}: {kind} is not [[{kind}]]")))?;
+            for (n, mut r) in rows.into_iter().enumerate() {
+                row(kind, &mut r).and_then(|_| nothing_left(&r)).map_err(|e| format!("{name}, {kind} {}: {e}", n + 1))?;
+            }
+        }
+        nothing_left(&t).map_err(|e| format!("{name}: {e}"))
+    }
+
+    fn known(&self, name: &str) -> Result<i32, String> {
+        if name.contains(':') {
+            return (self.id)(name).ok_or(format!("there is no item {name:?} (another mod's needs that mod in `needs`)"));
+        }
+        item_id::search_id(name).filter(|i| (1..VANILLA_ITEM_COUNT).contains(i)).ok_or(format!("vanilla has no item {name:?}"))
+    }
+    fn item(&self, t: &mut Table, key: &str) -> Result<i32, String> {
+        self.known(&needed(t, key)?)
+    }
+    fn npc(&self, t: &mut Table) -> Result<(String, i32), String> {
+        let name = needed(t, "npc")?;
+        let i = npcid::search_id(&name).filter(|i| *i != 0 && *i > -66).ok_or(format!("vanilla has no NPC {name:?}"))?;
+        Ok((name, i))
+    }
+
+    fn recipe(&self, result: i32, t: &mut Table) -> Result<Recipe, String> {
+        let stack = t.remove("stack").map_or(Ok(1), |v| whole(&v, 1, 9999)).map_err(|e| format!("stack {e}"))?;
+        const FORM: &str = "ingredients is not [[\"Item\", number], …]";
+        let rows: Vec<Value> = t.remove("ingredients").ok_or(FORM)?.try_into().map_err(|_| FORM)?;
+        let ingredients: Vec<(i32, i32)> = rows.iter().map(|r| match r.as_array().map(Vec::as_slice) {
+            Some([Value::String(name), n]) => Ok((self.known(name)?, whole(n, 1, 9999).map_err(|e| format!("{name}: the number {e}"))?)),
+            _ => Err(FORM.to_string()),
+        }).collect::<Result<_, _>>()?;
+        if !(1..MOST_INGREDIENTS).contains(&ingredients.len()) {
+            return Err(format!("a recipe has 1 to {} ingredients", MOST_INGREDIENTS - 1));
+        }
+        let groups = names(t, "groups")?;
+        for g in &groups {
+            group(&recipe_groups::Statics::default(), g, |_| ()).ok_or(format!("vanilla has no recipe group {g:?}"))?;
+        }
+        if groups.len() > MOST_INGREDIENTS {
+            return Err("too many groups".into());
+        }
+        let station = match text(t, "station")? {
+            None => -1,
+            // No item puts it up.
+            Some(s) if s == "DemonAltar" => 26,
+            Some(s) => {
+                let tile = crate::given::tile_of_item(self.known(&s)?);
+                // The window is told of these only.
+                tile.filter(|t| terraria_rs::sim::snapshot::STATION_TILES.contains(t)).ok_or(format!("nothing is made at {s}"))?
+            }
+        };
+        let near = names(t, "near")?.iter().map(|n| Ok(match n.as_str() {
+            "water" => Near::Water,
+            "honey" => Near::Honey,
+            "lava" => Near::Lava,
+            "snow" => Near::Snow,
+            "graveyard" => Near::Graveyard,
+            _ => return Err(format!("near: {n:?} is not water, honey, lava, snow or graveyard")),
+        })).collect::<Result<_, String>>()?;
+        Ok(Recipe { result: (result, stack), ingredients, groups, station, near })
+    }
+}
+
+fn needed(t: &mut Table, key: &str) -> Result<String, String> {
+    text(t, key)?.ok_or(format!("no {key}"))
+}
+
+fn names(t: &mut Table, key: &str) -> Result<Vec<String>, String> {
+    t.remove(key).map_or(Ok(vec![]), |v| v.try_into().map_err(|_| format!("{key} is not a list of names")))
+}
+
+/// Two numbers, or one that stands for two; without the word 1 and 1.
+fn pair(t: &mut Table, key: &str, one: impl Fn(i32) -> (i32, i32)) -> Result<(i32, i32), String> {
+    let number = |v: &Value| whole(v, 1, 1_000_000).map_err(|e| format!("{key} {e}"));
+    let (a, b) = match t.remove(key) {
+        None => (1, 1),
+        Some(Value::Array(v)) if v.len() == 2 => (number(&v[0])?, number(&v[1])?),
+        Some(v) => one(number(&v)?),
+    };
+    if a > b { Err(format!("{key}: {a} is more than {b}")) } else { Ok((a, b)) }
+}
+
+/// A condition by its kind among the conditions of drops.
+fn when(t: &mut Table) -> Result<Option<u16>, String> {
+    let Some(w) = text(t, "when")? else { return Ok(None) };
+    Ok(Some(match w.as_str() {
+        "hardmode" => condition::KIND_CONDITIONS_IS_HARDMODE,
+        "before_hardmode" => condition::KIND_CONDITIONS_EASYMODE,
+        "expert" => condition::KIND_CONDITIONS_IS_EXPERT,
+        "not_expert" => condition::KIND_CONDITIONS_NOT_EXPERT,
+        "master" => condition::KIND_CONDITIONS_IS_MASTER_MODE,
+        "after_plantera" => condition::KIND_CONDITIONS_DOWNED_PLANTERA,
+        _ => return Err(format!("when: {w:?} is not hardmode, before_hardmode, expert, not_expert, master or after_plantera")),
+    }))
+}
+
+/// Takes the rest of a row as values, each tried once.
+fn values(t: &mut Table, mut set: impl FnMut(&str, &Value) -> Result<(), String>) -> Result<Values, String> {
+    let all: Values = std::mem::take(t).into_iter().collect();
+    all.iter().try_for_each(|(n, v)| set(n, v).map_err(|e| format!("{n} {e}")))?;
+    Ok(all)
+}
+
+/// Finds one of `RecipeGroups` by its name.
+pub fn group<T>(all: &recipe_groups::Statics, name: &str, f: impl FnOnce(Ref<recipe_group::Object>) -> T) -> Option<T> {
+    let mut found = None;
+    all.visit(&mut |n, v| {
+        if n.strip_prefix("Terraria.ID.RecipeGroups.") == Some(name) {
+            found = v.any().and_then(|v| v.downcast_ref::<Var<Ref<recipe_group::Object>>>()).map(|v| v.get());
+        }
+    });
+    found.map(f)
+}
+
+/// Lists that are made from other things, or that belong to one item.
+const NOT_FOR_MODS: [&str; 5] = ["IsAMaterial", "IsCrafted", "IsCraftedCrimson", "IsCraftedCorruption", "TextureCopyLoad"];
+
+/// Puts an item into one of `ItemID.Sets`; without an item only says whether it could.
+pub fn put_in_set(all: &item_id_sets::Statics, name: &str, v: &Value, item: Option<i32>) -> Result<(), String> {
+    let mut done = Err("is not known".to_string());
+    all.visit(&mut |n, f| {
+        if n.strip_prefix("Terraria.ID.ItemID+Sets.") != Some(name) || NOT_FOR_MODS.contains(&name) {
+            return;
+        }
+        let Some(f) = f.any() else { return };
+        macro_rules! kinds {
+            ($($t:ty: $e:expr;)*) => { $(if let Some(a) = f.downcast_ref::<Var<Arr<$t>>>() {
+                done = $e.map(|x: $t| if let Some(i) = item { a.get().at(i as usize).set(x) });
+                return;
+            })* };
+        }
+        kinds! {
+            bool: flag(v).map(|b| b != 0);
+            Option<bool>: flag(v).map(|b| Some(b != 0));
+            i32: whole(v, -1_000_000_000, 1_000_000_000);
+            i16: whole(v, i16::MIN.into(), i16::MAX.into()).map(|n| n as i16);
+            f32: part(v);
+            Option<f32>: part(v).map(Some);
+        }
+    });
+    done
+}
+
+/// A new item stands in vanilla's lists where the one it is like stands, but for what belongs to that one alone.
+pub fn same_sets(all: &item_id_sets::Statics, item: i32, like: i32) {
+    const ALONE: [&str; 6] = ["ShimmerTransformToItem", "ShimmerCountsAsItem", "ShimmerCountsAsItemForDecraft", "KillsToBanner", "Deprecated", "IsQuestFish"];
+    all.visit(&mut |n, f| {
+        let name = n.strip_prefix("Terraria.ID.ItemID+Sets.").unwrap_or(n);
+        let Some(f) = f.any().filter(|_| !ALONE.contains(&name) && !NOT_FOR_MODS.contains(&name)) else { return };
+        macro_rules! kinds {
+            ($($t:ty)*) => { $(if let Some(a) = f.downcast_ref::<Var<Arr<$t>>>().map(|a| a.get()) {
+                if !a.is_null() && a.len() > item {
+                    a.at(item as usize).set(a.at(like as usize).get());
+                }
+            })* };
+        }
+        kinds!(bool Option<bool> i32 i16 f32 Option<f32>);
+    });
+}
+
+macro_rules! fields {
+    ($o:ident, $name:ident, $v:ident, $($f:ident = $e:expr;)*) => {
+        match $name {
+            $(stringify!($f) => $o.$f.set($e?),)*
+            _ => return Err("is not known".into()),
+        }
+    };
+}
+
+/// Sets a value of an NPC by its name, before vanilla fits it to the world's difficulty.
+pub fn npc_field(o: &npc::Object, name: &str, v: &Value) -> Result<(), String> {
+    fields! { o, name, v,
+        life_max = whole(v, 1, 1_000_000_000);
+        damage = whole(v, 0, 1_000_000);
+        defense = whole(v, -1000, 1_000_000);
+        knock_back_resist = part(v);
+        value = part(v);
+        npc_slots = part(v);
+        rarity = whole(v, 0, 5);
+        lava_immune = flag(v).map(|b| b != 0);
+        no_gravity = flag(v).map(|b| b != 0);
+        no_tile_collide = flag(v).map(|b| b != 0);
+        dont_take_damage = flag(v).map(|b| b != 0);
+    }
+    Ok(())
+}
+
+/// Sets a value of a projectile by its name. Its damage and speed are the weapon's (`damage`, `shoot_speed`).
+pub fn projectile_field(o: &projectile::Object, name: &str, v: &Value) -> Result<(), String> {
+    fields! { o, name, v,
+        penetrate = whole(v, -1, 1_000_000).and_then(|n| if n == 0 { Err("is 0: -1 is for no end".to_string()) } else { Ok(n) });
+        time_left = whole(v, 1, 1_000_000);
+        extra_updates = whole(v, 0, 100);
+        armor_penetration = whole(v, 0, 1_000_000);
+        width = whole(v, 1, 1000);
+        height = whole(v, 1, 1000);
+        light = part(v);
+        tile_collide = flag(v).map(|b| b != 0);
+        ignore_water = flag(v).map(|b| b != 0);
+        friendly = flag(v).map(|b| b != 0);
+        hostile = flag(v).map(|b| b != 0);
+        uses_local_npc_immunity = flag(v).map(|b| b != 0);
+        local_npc_hit_cooldown = whole(v, -2, 100_000);
+    }
+    Ok(())
+}

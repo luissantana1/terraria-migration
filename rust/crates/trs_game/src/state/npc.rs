@@ -131030,6 +131030,7 @@ pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut type_: i32, mut
         this.width.set(i32_f64((((this.width.get() as f32) * this.scale.get()) as f64)));
         this.height.set(i32_f64((((this.height.get() as f32) * this.scale.get()) as f64)));
     }
+    crate::mods::npc_numbers(g, this.clone(), this.type_.get());
     this.life.set(this.life_max.get());
     this.def_damage.set(this.damage.get());
     this.def_defense.set(this.defense.get());
@@ -131751,6 +131752,7 @@ pub fn set_defaults_from_net_id<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut id:
     }
     this.net_id.set(id);
     this.life_max.set(this.life.get());
+    crate::mods::npc_numbers(g, this.clone(), id);
     this.def_damage.set(this.damage.get());
     this.def_defense.set(this.defense.get());
     this.def_life_max.set(this.life_max.get());

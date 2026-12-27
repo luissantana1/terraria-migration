@@ -357,6 +357,10 @@ impl PipsState {
     /// fast scroll), the others follow at `65` a step from it; the sound 12 when the snap crosses a step; the fast scroll ends when
     /// the focus was at 0. `n` is the list length.
     pub fn adjust_offsets(&mut self, n: usize, out: &mut PipsOut) {
+        // Mods can have more recipes than vanilla has room for.
+        for i in self.offsets.len()..n {
+            self.offsets.push((STEP as i32 * i as i32) as f32);
+        }
         if self.focus >= self.offsets.len() {
             return;
         }
@@ -430,7 +434,7 @@ pub fn draw_recipes_list(
     let back_a = inp.inventory_back[3];
     let mut lf = *f;
     let ignore = inp.ignore_mouse_interface;
-    for i in 0..n.min(MAX_RECIPES) {
+    for i in 0..n.min(st.offsets.len()) {
         let Some(e) = list_entry(st.offsets[i], middle_y, back_a, adj_y, st.fast_scroll) else { continue };
         let size = [back[0] * e.scale, back[1] * e.scale];
         if !inp.creative_interface && within(inp.mouse, e.position, size) && !ignore {
