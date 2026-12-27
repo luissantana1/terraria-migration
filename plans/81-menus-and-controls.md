@@ -166,3 +166,5 @@ no hammer with an empty slot; "Reforge" and the sound when pointing at it; the h
 Equipment: the calculations were compared with vanilla in the 10b gate (all 170 armour sets, random gear; plan 75). Modifiers on worn
 accessories were not in those recordings (the recorder wears everything plain); that code was only read side by side. Seen in the window now: defence 0, 5, 4
 while pieces are swapped, the tooltips, an accessory by right click.
+
+**2026-12-27, found by the user:** a new world's name was `World N`; it is random from the start now, as in vanilla (`UIWorldCreation.SetDefaultOptions`, `AssignRandomWorldName`).

@@ -332,7 +332,7 @@ Values of code are known only in the game of the one who plays; the others onlin
 - **Main menu, Mods:** *Play* (characters, then worlds, both titled "(Modded)", then the game), *Manage Mods* (each mod with its state; turn on or off, details, delete, all on, all off, open the folder), *Back*.
 - **Folders:** vanilla's stay `Saves/Players` and `Saves/Worlds`. With mods: `Saves/Modded/Players` and `Saves/Modded/Worlds`, with their own achievements. The mods: `Saves/Mods`.
   **The name decides:** the game part reads mods only if its save folder is called `Modded`, and takes them from `Mods` beside it (`mods/manage.rs`, `mods_of`). `trs_server` follows the same rule.
-- **Copy, never move:** a button under each list copies a character or a world of vanilla. Vanilla's own is not touched.
+- **Copy, never move:** a button under each list copies a character or a world of vanilla. Vanilla's own is not touched. After a copy the list is back, with the new row (asked by the user).
 - **Delete** moves the mod to `Mods/removed`.
 - **Changes count at the next Play.** The window stays open: another game part is started, and pictures, sounds, names and texts of the mods are dropped on the way back.
 - **A mod that cannot be loaded:** Play names it with the reason, and offers to play without it.

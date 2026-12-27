@@ -164,6 +164,29 @@ pub struct RandomWorldNames {
     pub the_constant: String,
 }
 
+impl RandomWorldNames {
+    /// `AssignRandomWorldName` (1004-1026): a composition filled with an adjective, a location and a noun (each `Language.SelectRandom`:
+    /// `Next(count)`), a 1 in 10000 chance of the constant, again while longer than 27. The loop stops after 10000 tries (vanilla would not).
+    pub fn pick(&self, rng: &mut dyn CreationRandom) -> Option<String> {
+        if self.compositions.is_empty() || self.adjectives.is_empty() || self.locations.is_empty() || self.nouns.is_empty() {
+            return None;
+        }
+        let one = |rng: &mut dyn CreationRandom, of: &[String]| of[rng.next_max(of.len() as i32) as usize].clone();
+        let mut name = String::new();
+        for _ in 0..10000 {
+            let (c, a, lo, no) = (one(rng, &self.compositions), one(rng, &self.adjectives), one(rng, &self.locations), one(rng, &self.nouns));
+            name = c.replace("{Adjective}", &a).replace("{Location}", &lo).replace("{Noun}", &no);
+            if rng.next_max(10000) == 0 {
+                name = self.the_constant.clone();
+            }
+            if crate::world_creation_events::units(&name) <= MAX_NAME_LENGTH as usize {
+                break;
+            }
+        }
+        Some(name)
+    }
+}
+
 /// What the seed handlers ask the host (reads of `WorldFileData`, `WorldGenerationOptions` and `WorldGen.SecretSeed`; the writes
 /// are out events).
 pub trait WorldSeedHost {

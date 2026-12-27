@@ -46,9 +46,6 @@
 650 mouse left down
 652 mouse left up
 682 grab 11-copied
-684 move 640 650
-692 mouse left down
-694 mouse left up
 724 grab 12-list
 726 move 348 310
 734 mouse left down
@@ -60,9 +57,6 @@
 808 move 365 310
 816 mouse left down
 818 mouse left up
-848 move 640 650
-856 mouse left down
-858 mouse left up
 888 grab 14-worlds
 890 move 348 310
 898 mouse left down

@@ -1363,8 +1363,6 @@ impl MenuClient {
         }
     }
 
-    /// The world creation screen (`UIWorldCreation`, from the world select's New button). The name starts as
-    /// `Lang.gen[57] + " " + (WorldList.Count + 1)`; the random name lists are owed (the screen keeps the default name).
     /// The Controls screen on the title: the client's profile (memory only, `controls_client`) and the menu's texts.
     fn open_controls(&mut self, assets: &Assets, screen: [i32; 2]) {
         let texts = controls_client::texts(&|i: usize| self.key_menu(i), &|k: &str| self.key(k));
@@ -1492,6 +1490,8 @@ impl MenuClient {
         }
     }
 
+    /// The world creation screen (`UIWorldCreation`, from the world select's New button), with a random name (`SetDefaultOptions`); without the
+    /// lists of names it is `Lang.gen[57] + " " + (WorldList.Count + 1)`.
     fn open_world_creation(&mut self, assets: &Assets, screen: [i32; 2]) {
         let player_creative = self.lists.players.get(self.state.selected_player).map(|p| p.difficulty == 3).unwrap_or(false);
         let input = WorldCreationInput {
@@ -1501,7 +1501,7 @@ impl MenuClient {
             colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: CREATIVE_COLOUR },
             active_player_creative: player_creative,
             game_mode: 0,
-            initial_name: self.pending_world_name.clone(),
+            initial_name: self.random_names.pick(&mut self.creation_rng).unwrap_or_else(|| self.pending_world_name.clone()),
             assets: assets.clone(),
         };
         let mut c = WorldCreationScreen::new(input);
@@ -2418,7 +2418,19 @@ mod tests {
         a.set_fonts(fonts.clone());
 
         let mut c = MenuClient::new(1);
+        c.pending_world_name = "World 3".into();
         c.open_world_creation(&a, [1280, 720]);
+        assert_eq!(c.world_creation.as_ref().unwrap().state.name, "World 3", "without the lists");
+        let one = |s: &str| vec![s.to_string()];
+        c.random_names = RandomWorldNames {
+            compositions: one("{Adjective} {Location} of {Noun}"),
+            adjectives: one("Dry"),
+            locations: one("Lake"),
+            nouns: one("Rust"),
+            the_constant: "The Constant".into(),
+        };
+        c.open_world_creation(&a, [1280, 720]);
+        assert_eq!(c.world_creation.as_ref().unwrap().state.name, "Dry Lake of Rust");
         c.open_advanced(&a, [1280, 720]);
         assert!(c.advanced.is_some(), "the advanced screen is built over the creation screen");
         // The real Mouse_Text font measures the text: a longer string is wider, and both are positive.

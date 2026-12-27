@@ -18,7 +18,7 @@ use crate::widgets::{self, Widget};
 use crate::world_creation::*;
 
 /// UTF-16 length (`string.Length`).
-fn units(s: &str) -> usize {
+pub(crate) fn units(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
@@ -192,25 +192,10 @@ impl WorldCreationScreen {
         }));
     }
 
-    /// `AssignRandomWorldName` (1004-1026): a composition filled with an adjective, a location and a noun (each
-    /// `Language.SelectRandom`: `Next(count)`), a 1 in 10000 chance of the constant, again while longer than 27. An empty list
-    /// leaves the name as it is (vanilla would fault). The loop stops after 10000 tries (vanilla would not).
+    /// `AssignRandomWorldName` (1004-1026) with the lists; empty ones leave the name as it is (vanilla would fault).
     pub(crate) fn assign_random_world_name(&mut self, rng: &mut dyn CreationRandom, names: &RandomWorldNames) {
-        if names.compositions.is_empty() || names.adjectives.is_empty() || names.locations.is_empty() || names.nouns.is_empty() {
-            return;
-        }
-        for _ in 0..10000 {
-            let c = &names.compositions[rng.next_max(names.compositions.len() as i32) as usize];
-            let a = &names.adjectives[rng.next_max(names.adjectives.len() as i32) as usize];
-            let lo = &names.locations[rng.next_max(names.locations.len() as i32) as usize];
-            let no = &names.nouns[rng.next_max(names.nouns.len() as i32) as usize];
-            self.state.name = c.replace("{Adjective}", a).replace("{Location}", lo).replace("{Noun}", no);
-            if rng.next_max(10000) == 0 {
-                self.state.name = names.the_constant.clone();
-            }
-            if units(&self.state.name) <= MAX_NAME_LENGTH as usize {
-                break;
-            }
+        if let Some(name) = names.pick(rng) {
+            self.state.name = name;
         }
     }
 

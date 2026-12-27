@@ -21,7 +21,7 @@ enum Act {
 enum Shown {
     Manage(Vec<Seen>),
     /// The files of vanilla that can be copied.
-    Copy { worlds: bool, files: Vec<String>, done: Vec<bool> },
+    Copy { worlds: bool, files: Vec<String> },
     Question(Vec<Act>),
 }
 
@@ -310,29 +310,15 @@ impl MenuClient {
         } else {
             o.players.iter().map(|p| (p.id.clone(), p.name.clone(), p.file_name.clone())).collect()
         };
-        let done = vec![false; files.len()];
-        self.show_copies(worlds, files, done, 0.0);
-    }
-
-    fn show_copies(&mut self, worlds: bool, files: Vec<(String, String, String)>, done: Vec<bool>, at: f32) {
-        let mut cards: Vec<Card> = files
-            .iter()
-            .zip(&done)
-            .map(|((_, name, file), done)| Card {
-                title: name.clone(),
-                state: if *done { line("Copied", GREEN) } else { Default::default() },
-                lines: vec![line(file.as_str(), GREY)],
-                buttons: vec![if *done { "Copy again" } else { "Copy" }.into()],
-            })
-            .collect();
+        let mut cards: Vec<Card> =
+            files.iter().map(|(_, name, file)| Card { title: name.clone(), lines: vec![line(file.as_str(), GREY)], buttons: vec!["Copy".into()], ..Card::default() }).collect();
         let kind = if worlds { "worlds" } else { "characters" };
         if cards.is_empty() {
             cards.push(Card { lines: vec![line(format!("There are no {kind} in the game without mods."), WHITE)], ..Card::default() });
         }
         let page = Page { title: format!("Copy {kind}"), cards, buttons: vec!["Back".into()] };
-        let shown = Shown::Copy { worlds, files: files.into_iter().map(|f| f.0).collect(), done };
+        let shown = Shown::Copy { worlds, files: files.into_iter().map(|f| f.0).collect() };
         self.show(page, shown, From::List(if worlds { "world_select" } else { "character_select" }));
-        self.mods.want.as_mut().expect("just set").3 = at;
     }
 
     fn copy_one(&mut self, worlds: bool, id: &str) -> Result<(), String> {
@@ -444,22 +430,14 @@ impl MenuClient {
                     self.switch_mods(&mods, &names, n == 2);
                 }
             },
-            (Shown::Copy { worlds, files, mut done }, CardsOut::Card(i, _)) => {
+            (Shown::Copy { worlds, files }, CardsOut::Card(i, _)) => {
                 let Some(id) = files.get(i) else { return };
                 self.sounds.push(12);
                 match self.copy_one(worlds, id) {
+                    // To the list, where it is now.
                     Ok(()) => {
-                        done[i] = true;
-                        let o = &self.mods.other.lists;
-                        let row = |id: &String| {
-                            if worlds {
-                                o.worlds.iter().find(|w| w.id == *id).map(|w| (w.id.clone(), w.name.clone(), w.file_name.clone()))
-                            } else {
-                                o.players.iter().find(|p| p.id == *id).map(|p| (p.id.clone(), p.name.clone(), p.file_name.clone()))
-                            }
-                        };
-                        let rows = files.iter().filter_map(row).collect();
-                        self.show_copies(worlds, rows, done, at);
+                        self.mods.page = None;
+                        self.want_screen = Some(if worlds { "world_select" } else { "character_select" });
                     }
                     Err(e) => {
                         eprintln!("[client] {id} was not copied: {e}");
