@@ -57,12 +57,14 @@ pub struct WindowSave {
     pub write_size: bool,
     /// Write `Fullscreen` (the run started from the config's value with `TRS_WINDOW_MODE=config`, or the player toggled it).
     pub write_fullscreen: bool,
+    /// The size picked for the full screen (None: the screen's own).
+    pub full_size: Option<(u32, u32)>,
 }
 
 impl WindowSave {
     /// Both keys, as the tests and a plain save write them.
     pub fn all(facts: WindowFacts) -> WindowSave {
-        WindowSave { facts, write_size: true, write_fullscreen: true }
+        WindowSave { facts, write_size: true, write_fullscreen: true, full_size: None }
     }
 }
 
@@ -70,6 +72,8 @@ impl WindowSave {
 const MARK: &str = "TerrariaPortSettings";
 /// No splash at the start (not one of vanilla's keys).
 const SKIP_SPLASH: &str = "SkipSplash";
+/// The size picked for the full screen. The original has one size for both; the port keeps the window's apart (not vanilla's keys).
+const FULL_SIZE: [&str; 2] = ["FullscreenWidth", "FullscreenHeight"];
 
 /// The settings file of one run.
 pub struct SettingsFile {
@@ -150,6 +154,12 @@ impl SettingsFile {
     /// `Fullscreen`, when the file has it.
     pub fn fullscreen(&self) -> Option<bool> {
         self.prefs.contains("Fullscreen").then(|| self.prefs.get_bool("Fullscreen", false))
+    }
+
+    /// The size picked for the full screen.
+    pub fn full_size(&self) -> Option<(u32, u32)> {
+        let [w, h] = FULL_SIZE.map(|k| self.prefs.get_i32(k, 0));
+        (w >= 800 && h >= 600).then_some((w as u32, h as u32))
     }
 
     /// The window values, when the file holds them.
@@ -322,6 +332,11 @@ impl SettingsFile {
             let w = ws.facts;
             if ws.write_fullscreen {
                 put_b(p, "Fullscreen", w.fullscreen);
+            }
+            if ws.write_fullscreen {
+                let (fw, fh) = ws.full_size.unwrap_or((0, 0));
+                put_i(p, FULL_SIZE[0], fw as i64);
+                put_i(p, FULL_SIZE[1], fh as i64);
             }
             if ws.write_size && !w.fullscreen {
                 put_i(p, "DisplayWidth", w.width as i64);
@@ -524,18 +539,20 @@ mod tests {
         let mut f = SettingsFile::open(&p, true);
         let facts = WindowFacts { width: 1000, height: 700, fullscreen: false };
         // A preview run (TRS_WINDOW and windowed by env): neither key is written, the file keeps the user's 1920x1080 fullscreen.
-        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts, write_size: false, write_fullscreen: false })));
+        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts, write_size: false, write_fullscreen: false, full_size: None })));
         let g = SettingsFile::open(&p, true);
         assert_eq!(g.window(), Some(WindowFacts { width: 1920, height: 1080, fullscreen: true }));
         // A resize writes the size only.
-        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts, write_size: true, write_fullscreen: false })));
+        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts, write_size: true, write_fullscreen: false, full_size: None })));
         assert_eq!(SettingsFile::open(&p, true).window(), Some(WindowFacts { width: 1000, height: 700, fullscreen: true }));
         // A toggle to fullscreen writes the flag and keeps the windowed size.
         let full = WindowFacts { width: 2560, height: 1440, fullscreen: true };
-        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts: full, write_size: true, write_fullscreen: true })));
+        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts: full, write_size: true, write_fullscreen: true, full_size: Some((1280, 720)) })));
+        assert_eq!(SettingsFile::open(&p, true).full_size(), Some((1280, 720)));
         assert_eq!(SettingsFile::open(&p, true).window(), Some(WindowFacts { width: 1000, height: 700, fullscreen: true }));
         // Toggling back writes false.
-        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts, write_size: false, write_fullscreen: true })));
+        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts, write_size: false, write_fullscreen: true, full_size: None })));
+        assert_eq!(SettingsFile::open(&p, true).full_size(), None);
         assert!(!SettingsFile::open(&p, true).window().unwrap().fullscreen);
     }
 

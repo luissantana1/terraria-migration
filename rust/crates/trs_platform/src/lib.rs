@@ -34,6 +34,23 @@ fn err<E: std::fmt::Display>(what: &str) -> impl FnOnce(E) -> Error + '_ {
     move |e| Error(format!("{what}: {e}"))
 }
 
+/// The size of a screen mode in pixels.
+fn pixels(m: &sdl3::video::DisplayMode) -> (u32, u32) {
+    let to = |v: i32| (v as f32 * m.pixel_density.max(1.0)).round() as u32;
+    (to(m.w), to(m.h))
+}
+
+/// The same size, but for the rounding of a scaled desktop.
+fn near(a: (u32, u32), b: (u32, u32)) -> bool {
+    a.0.abs_diff(b.0) <= 1 && a.1.abs_diff(b.1) <= 1
+}
+
+/// `size` made no larger than `room` less the window's `frame`.
+fn fit(size: (u32, u32), room: (u32, u32), frame: (u32, u32)) -> (u32, u32) {
+    let one = |v: u32, room: u32, frame: u32| if room > frame { v.min(room - frame) } else { v };
+    (one(size.0, room.0, frame.0), one(size.1, room.1, frame.1))
+}
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,6 +111,8 @@ pub struct Platform {
     // The size in pixels last asked for and when: the screen's scale can become known only after the window is there.
     asked: Option<((u32, u32), std::time::Instant)>,
     density: f32,
+    // The size picked for the full screen; None is the screen's own.
+    full_size: Option<(u32, u32)>,
     // The gamepad slots (9b3); None when the SDL gamepad subsystem cannot start (the caller then reads no pads).
     pads: Option<gamepad::GamepadSlots>,
 }
@@ -137,9 +156,12 @@ impl Platform {
         sdl.mouse().show_cursor(false);
         let last_size = window.size_in_pixels();
         let pads = sdl.gamepad().ok().map(gamepad::GamepadSlots::new);
-        let mut p = Self { _sdl: sdl, video, window, events, mode, last_size, minimized: false, asked: None, density: 1.0, pads };
+        let mut p = Self { _sdl: sdl, video, window, events, mode, last_size, minimized: false, asked: None, density: 1.0, full_size: None, pads };
         p.asked = Some(((width, height), std::time::Instant::now()));
         p.follow_density();
+        if mode == WindowMode::Windowed && p.fitting((width, height)) != p.window.size() {
+            p.set_size_in_pixels((width, height))?;
+        }
         Ok(p)
     }
 
@@ -181,8 +203,38 @@ impl Platform {
     }
 
     fn set_size_in_pixels(&mut self, (w, h): (u32, u32)) -> Result<()> {
+        let (w, h) = self.fitting((w, h));
+        self.window.set_size(w, h).map_err(err("set window size"))?;
+        // A window grows from its top left corner, so its other end could leave the screen (Wayland places windows itself).
+        let middle = sdl3::video::WindowPos::Centered;
+        self.window.set_position(middle, middle);
+        Ok(())
+    }
+
+    /// A size in pixels in the desktop's units, no larger than the screen has room for with the window's frame and the desktop's bars.
+    fn fitting(&self, (w, h): (u32, u32)) -> (u32, u32) {
         let to = |v: u32| (v as f32 / self.density).round() as u32;
-        self.window.set_size(to(w), to(h)).map_err(err("set window size"))
+        let Ok(room) = self.window.get_display().and_then(|d| d.get_usable_bounds()) else { return (to(w), to(h)) };
+        // Wayland does not say how thick the frame is.
+        let (top, left, bottom, right) = self.window.border_size().ok().filter(|b| b.0 > 0).unwrap_or((40, 0, 0, 0));
+        fit((to(w), to(h)), (room.width(), room.height()), (u32::from(left + right), u32::from(top + bottom)))
+    }
+
+    /// The size of the picture in full screen: one of [`Self::display_sizes`], stretched over the screen, or the screen's own.
+    pub fn set_full_size(&mut self, size: Option<(u32, u32)>) -> Result<()> {
+        let mode = match (size, self.window.get_display()) {
+            (Some(size), Ok(d)) if d.get_mode().map_or(true, |m| !near(pixels(&m), size)) => {
+                d.get_fullscreen_modes().map_err(err("full screen sizes"))?.into_iter().find(|m| near(pixels(m), size))
+            }
+            _ => None,
+        };
+        self.full_size = size.filter(|_| mode.is_some());
+        self.window.set_display_mode(mode).map_err(err("full screen size"))
+    }
+
+    /// What was picked for the full screen; None is the screen's own size.
+    pub fn full_size(&self) -> Option<(u32, u32)> {
+        self.full_size
     }
 
     /// The drawable size in pixels (HiDPI), which is what the swapchain needs.
@@ -214,7 +266,7 @@ impl Platform {
     pub fn display_sizes(&self) -> Vec<(u32, u32)> {
         let modes = self.window.get_display().and_then(|d| Ok((d.get_fullscreen_modes()?, d.get_mode()?)));
         let Ok((modes, now)) = modes else { return Vec::new() };
-        let mut all: Vec<_> = modes.iter().chain([&now]).map(|m| (m.w as f32 * m.pixel_density.max(1.0), m.h as f32 * m.pixel_density.max(1.0))).map(|(w, h)| (w.round() as u32, h.round() as u32)).filter(|&(w, h)| w >= 800 && h >= 600).collect();
+        let mut all: Vec<_> = modes.iter().chain([&now]).map(pixels).filter(|&(w, h)| w >= 800 && h >= 600).collect();
         all.sort_unstable();
         all.dedup();
         all
@@ -504,5 +556,12 @@ mod tests {
         let mut out = Vec::new();
         p.poll_events(&mut out);
         assert!(out.contains(&Event::Key { scancode: 58, keycode: 0x4000_003A, pressed: true, repeat: false }), "{out:?}");
+    }
+
+    #[test]
+    fn a_window_fits_on_the_screen() {
+        assert_eq!(fit((1280, 720), (1920, 1040), (0, 36)), (1280, 720));
+        assert_eq!(fit((1920, 1080), (1920, 1040), (2, 36)), (1918, 1004));
+        assert!(near((1919, 1080), (1920, 1080)) && !near((1918, 1080), (1920, 1080)));
     }
 }

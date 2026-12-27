@@ -219,21 +219,19 @@ fn main() {
     }
 }
 
-/// Plan 72, 10a.12 close-out 2e: what a `config.json` save writes of the window now (see `WindowSave`).
-/// `Main.SetResolution`. A size is a window's: the full screen has the screen's own, and stays when that is what was asked for. Returns
-/// whether the full screen was left.
-fn set_resolution(platform: &mut Platform, [w, h]: [i32; 2]) -> bool {
-    let full = platform.mode() == trs_platform::WindowMode::Fullscreen;
-    if full && platform.drawable_size() == (w as u32, h as u32) {
-        return false;
+/// `Main.SetResolution`: in full screen the picture's size, else the window's.
+fn set_resolution(platform: &mut Platform, [w, h]: [i32; 2]) {
+    let size = (w as u32, h as u32);
+    let done = match platform.mode() {
+        trs_platform::WindowMode::Fullscreen => platform.set_full_size(Some(size)),
+        _ => platform.request_size(size.0, size.1),
+    };
+    if let Err(e) = done {
+        eprintln!("[client] resolution: {e:?}");
     }
-    let left = platform.mode() != trs_platform::WindowMode::Windowed && platform.set_mode(trs_platform::WindowMode::Windowed).is_ok();
-    if let Err(e) = platform.request_size(w as u32, h as u32) {
-        eprintln!("[client] window size: {e:?}");
-    }
-    left
 }
 
+/// Plan 72, 10a.12 close-out 2e: what a `config.json` save writes of the window now (see `WindowSave`).
 fn window_save(platform: &Platform, persist_fullscreen: bool, initial_window: (u32, u32), config_window: Option<trs_client::config_file::WindowFacts>) -> trs_client::config_file::WindowSave {
     let full = platform.mode() == trs_platform::WindowMode::Fullscreen;
     let (ww, wh) = if full { config_window.map_or(initial_window, |c| (c.width, c.height)) } else { platform.drawable_size() };
@@ -241,6 +239,7 @@ fn window_save(platform: &Platform, persist_fullscreen: bool, initial_window: (u
         facts: trs_client::config_file::WindowFacts { width: ww, height: wh, fullscreen: full },
         write_size: !full && (ww, wh) != initial_window,
         write_fullscreen: persist_fullscreen,
+        full_size: platform.full_size(),
     }
 }
 
@@ -260,6 +259,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         Some("config") if settings_file.as_ref().and_then(|f| f.fullscreen()).unwrap_or(true) => WindowMode::Fullscreen,
         _ => WindowMode::Windowed,
     };
+    let mode_from_config = env("TRS_WINDOW_MODE").as_deref() == Some("config");
     let options = Options {
         validation: env_flag("TRS_VALIDATION", cfg!(debug_assertions)),
         vsync: env_flag("TRS_VSYNC", true),
@@ -287,6 +287,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         std::env::set_var("SDL_VIDEODRIVER", "dummy");
     }
     let mut platform = if grab_mode { Platform::new_without_vulkan("Terraria", w, h, mode)? } else { Platform::new("Terraria", w, h, mode)? };
+    if let Some(size) = settings_file.as_ref().filter(|_| mode_from_config && mode == WindowMode::Fullscreen).and_then(|f| f.full_size()) {
+        if let Err(e) = platform.set_full_size(Some(size)) {
+            eprintln!("[client] resolution: {e:?}");
+        }
+    }
     let mut renderer = if grab_mode {
         let (gw, gh) = (w, h);
         VulkanRenderer::new_headless(gw, gh, options)?
@@ -562,7 +567,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut map_button_pressed = false;
     // Plan 72, 10a.12 close-out 2e: `Fullscreen` is written only when the config's value was applied (`TRS_WINDOW_MODE=config`) or the player
     // toggled it. A language chosen in the title menu is written with that frame's SaveSettings.
-    let mode_from_config = env("TRS_WINDOW_MODE").as_deref() == Some("config");
     let mut fullscreen_toggled = false;
     // Plan 72, 10a.9f decision 10: the window's "Save and Quit" (`MenuClient::return_to_title`, after the draw).
     let mut options_save_quit = false;
@@ -2286,7 +2290,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(size) = resolution.take() {
                 (menu.state.pending_display.width, menu.state.pending_display.height) = (size[0], size[1]);
                 resolution_asked = Some(Instant::now());
-                fullscreen_toggled |= set_resolution(&mut platform, size);
+                fullscreen_toggled |= platform.mode() == trs_platform::WindowMode::Fullscreen;
+                set_resolution(&mut platform, size);
             }
             if std::mem::take(&mut menu.save_settings_requested) {
                 if let Some(f) = &mut settings_file {
@@ -4341,7 +4346,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if let Some(size) = resolution.take() {
             (menu.state.pending_display.width, menu.state.pending_display.height) = (size[0], size[1]);
             resolution_asked = Some(Instant::now());
-            fullscreen_toggled |= set_resolution(&mut platform, size);
+            fullscreen_toggled |= platform.mode() == trs_platform::WindowMode::Fullscreen;
+                set_resolution(&mut platform, size);
         }
         if std::mem::take(&mut options_fullscreen) {
             fullscreen_toggled = true;
@@ -4616,15 +4622,18 @@ impl ResizeScript {
     }
 
     fn step(&mut self, p: &mut Platform, t: Duration) {
-        const STEPS: [(f32, Action); 8] = [
+        const STEPS: [(f32, Action); 11] = [
             (1.0, Action::Size(1600, 900)),
             (2.0, Action::Size(640, 360)),
-            (3.0, Action::Minimize),
-            (4.0, Action::Restore),
-            (5.0, Action::Size(1280, 720)),
-            (6.0, Action::Size(800, 800)),
-            (7.0, Action::Mode(WindowMode::Fullscreen)),
-            (9.0, Action::Mode(WindowMode::Windowed)),
+            (3.0, Action::Size(800, 800)),
+            (4.0, Action::Size(1920, 1080)),
+            (5.0, Action::Mode(WindowMode::Fullscreen)),
+            (6.0, Action::Full(1280, 720)),
+            (7.0, Action::Full(1920, 1080)),
+            (8.0, Action::Mode(WindowMode::Windowed)),
+            (9.0, Action::Size(1280, 720)),
+            (10.0, Action::Minimize),
+            (11.0, Action::Restore),
         ];
         while let Some(&(at, action)) = STEPS.get(self.next) {
             if t.as_secs_f32() < at {
@@ -4633,6 +4642,11 @@ impl ResizeScript {
             self.next += 1;
             eprintln!("[client] test: {action:?}");
             match action {
+                Action::Full(w, h) => {
+                    if let Err(e) = p.set_full_size(Some((w, h))) {
+                        eprintln!("[client] test: {e}");
+                    }
+                }
                 Action::Size(w, h) => {
                     if let Err(e) = p.request_size(w, h) {
                         eprintln!("[client] test: {e}");
@@ -4653,6 +4667,8 @@ impl ResizeScript {
 #[derive(Clone, Copy, Debug)]
 enum Action {
     Size(u32, u32),
+    /// The picture's size in full screen.
+    Full(u32, u32),
     Mode(WindowMode),
     Minimize,
     Restore,
