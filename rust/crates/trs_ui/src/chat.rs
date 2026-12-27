@@ -363,7 +363,7 @@ fn parse_tag(h: Handler, text: &[u16], base: Rgba, options: &[u16]) -> Result<Sn
         // inputs). A negative id goes through Item.netDefaults, which is not ported.
         Handler::Item => match cs_int(text) {
             Some(v) if v < 0 => Err(ChatError::Blocked("[i:n] with a negative id (Item.netDefaults, not ported)")),
-            Some(v) if v > 0 && v < ITEM_COUNT => {
+            Some(v) if v > 0 && v < terraria_rs::item::modded::count() => {
                 let mut s = Snippet::text(&[], WHITE);
                 s.kind = Kind::Item { id: v };
                 s.item = Some(parse_item_options(options));

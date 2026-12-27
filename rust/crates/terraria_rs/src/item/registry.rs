@@ -20,11 +20,11 @@ pub fn set_item_count(count: i32) -> Result<(), i32> {
     }
 }
 
-/// The registry's count, or `ERR_ENV_NOT_SET` before the bridge set it.
+/// The registry's count with the items of mods, or `ERR_ENV_NOT_SET` before the bridge set it.
 pub fn item_count() -> Result<i32, i32> {
     match ITEM_COUNT.load(Ordering::SeqCst) {
         0 => Err(ERR_ENV_NOT_SET),
-        n => Ok(n),
+        n => Ok(n + super::modded::count() - super::defaults_table::VANILLA_ITEM_COUNT),
     }
 }
 

@@ -43,8 +43,7 @@ use crate::proj_draw_cases_c::net_i32;
 use crate::proj_draw_tables::{is_a_golf_ball, proj_frames, trail_cache_length, trailing_mode};
 use crate::proj_trail_readers::dev_name;
 
-/// `ItemID.Count` (pristine ID/ItemID.cs): `TextureAssets.Item.IndexInRange`.
-const ITEM_COUNT: i32 = 6196;
+use terraria_rs::item::modded::count as item_count;
 
 /// The extra sheets a type's case here draws with (besides `Images/Projectile_<type>`), by asset name.
 pub fn textures_of(t: i32) -> &'static [&'static str] {
@@ -580,7 +579,7 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
             num162 = -PI / 4f32 * p.sprite_direction as f32;
         } else {
             let num163 = p.ai[1] as i32;
-            if (0..ITEM_COUNT).contains(&num163) {
+            if (0..item_count()).contains(&num163) {
                 let (tex, size) = need!(&format!("Images/Item_{num163}"));
                 value15 = tex;
                 rectangle4 = [0, 0, size.0, size.1];

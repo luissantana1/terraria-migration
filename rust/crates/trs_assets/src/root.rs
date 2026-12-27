@@ -2,9 +2,23 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, RwLock};
 
 use crate::AssetError;
+
+/// What a mod shows in a key's place: a file of its own, or another key.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Instead {
+    File(PathBuf),
+    Key(String),
+}
+
+static INSTEAD: RwLock<Option<HashMap<String, Instead>>> = RwLock::new(None);
+
+/// The pictures of mods, by the key the game asks for. Replaces the ones before.
+pub fn set_instead(all: HashMap<String, Instead>) {
+    *INSTEAD.write().unwrap_or_else(|e| e.into_inner()) = Some(all).filter(|a| !a.is_empty());
+}
 
 /// `Content/` of the user's install. Keys are content paths without the extension, `/`-separated:
 /// `Images/Tiles_1`, `Fonts/Mouse_Text`.
@@ -63,6 +77,12 @@ impl AssetRoot {
     /// The file for `key` (`.xnb` added). Exact case first; then a case-insensitive match per path component, as the
     /// game's own code names files in mixed case and Linux file systems are case-sensitive.
     pub fn resolve(&self, key: &str) -> Result<PathBuf, AssetError> {
+        let instead = INSTEAD.read().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|a| a.get(key).cloned());
+        let key = match &instead {
+            Some(Instead::File(f)) => return Ok(f.clone()),
+            Some(Instead::Key(k)) => k.as_str(),
+            None => key,
+        };
         let parts: Vec<&str> = key.split(['/', '\\']).collect();
         if key.is_empty() || parts.iter().any(|p| p.is_empty() || *p == "." || *p == "..") || key.contains(':') {
             return Err(AssetError::BadKey(key.to_string()));

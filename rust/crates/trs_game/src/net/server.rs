@@ -37,7 +37,9 @@ pub(super) fn guarded(what: &str, log: &mut Vec<String>, f: impl FnOnce()) {
 
 /// The English texts of this computer.
 pub(super) fn texts(g: &Game) -> Result<(), String> {
-    *g.language.borrow_mut() = Some(trs_lang::data::load_english(&trs_lang::data::english_folder())?);
+    let mut texts = trs_lang::data::load_english(&trs_lang::data::english_folder())?;
+    g.mods.loaded.name(&mut texts);
+    *g.language.borrow_mut() = Some(texts);
     Ok(())
 }
 
@@ -51,6 +53,7 @@ impl Server {
     /// The game before it has a world: the settings can be made and the worlds listed.
     pub fn prepare(saves: &str, random: Rand) -> Result<Game, String> {
         let g = Game::start(saves);
+        g.mods.loaded.tell(saves);
         texts(&g)?;
         g.initialize(random);
         g.main.my_player.set(255);

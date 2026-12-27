@@ -20,6 +20,8 @@ for f in "$MT/rust/target/release/trs_client" "$MT/rust/target/release/trs_host"
 done
 mkdir -p "$OUT" && rm -f "$OUT"/*.png "$OUT/ticks.csv" || exit 2
 rm -rf "$SLOT_SB" && mkdir -p /home/luis/.cache/ref-sandbox-slots && cp -a /home/luis/.cache/ref-sandbox-1 "$SLOT_SB" || exit 2
+if [ -n "${TRS_CAPTURE_MODS:-}" ]; then mkdir -p "$SLOT_SB/Mods" && cp -a "$TRS_CAPTURE_MODS"/. "$SLOT_SB/Mods/" || exit 2; fi   # a folder of mods (plan 82)
+if [ -n "${TRS_CAPTURE_SAVES:-}" ]; then cp -a "$TRS_CAPTURE_SAVES"/. "$SLOT_SB/" || exit 2; fi   # saves of our own over the copy
 mkdir -p "$SLOT_RT" || exit 2
 TP=""; STRIKE=""; KILL=""; EVENTS=""
 if [ "$SCENE" = arena ]; then EVENTS="$SCRIPT"; fi   # the census arena: the script's events run on the host (plan 72 round 8)

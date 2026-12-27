@@ -5,4 +5,5 @@ public static class ModHooks
 {
 	public static extern bool PreAI(NPC npc);
 	public static extern void PostAI(NPC npc);
+	public static extern string ItemKey(int type);
 }

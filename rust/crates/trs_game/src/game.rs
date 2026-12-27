@@ -80,8 +80,10 @@ impl Game {
     pub fn start(save_path: &str) -> Game {
         let mut g = Game::new(0, 0);
         g.save_path = save_path.to_string();
+        g.mods.loaded = crate::mods::load::of(save_path);
         g.main.ded_serv.set(true);
         crate::state::starts::start(&g);
+        crate::mods::same_lists(&g);
         g
     }
 
@@ -136,6 +138,10 @@ impl Game {
             let why = e.downcast_ref::<trs_worldgen::rt::NotPorted>().map(|n| n.0.to_string());
             let why = why.or_else(|| e.downcast_ref::<String>().cloned()).or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
             self.unstarted.borrow_mut().push((name, why.unwrap_or_else(|| "an exception".into())));
+        }
+        // Every table of items is made after this, as long as the number says.
+        if name == "Terraria.ID.ItemID.Count" {
+            self.item_id.count.set(self.item_id.count.get() + self.mods.loaded.items().count() as i16);
         }
     }
 

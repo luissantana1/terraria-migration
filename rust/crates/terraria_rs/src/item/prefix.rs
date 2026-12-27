@@ -43,7 +43,7 @@ pub fn rollable_prefixes(item_type: i32, accessory: bool, vanity: bool) -> Optio
 
 /// `Item.CanHavePrefixes`.
 pub fn can_have_prefixes(item_type: i32, accessory: bool, vanity: bool) -> bool {
-    rollable_prefixes(item_type, accessory, vanity).is_some()
+    rollable_prefixes(super::modded::like(item_type), accessory, vanity).is_some()
 }
 
 /// `Item.RollAPrefix(random, ref rolledPrefix)`: one `Next(length)` draw from the type's list. `None` when the type has

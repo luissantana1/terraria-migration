@@ -90,8 +90,16 @@ pub fn tile_entity_by_id(g: &Game, id: i32, result: &mut Ref<tile_entity::Object
     !result.is_null()
 }
 
-/// `Item.SetDefaults(type, variant)`: the native version, on the item's record.
+/// `Item.SetDefaults(type, variant)`: the native version, on the item's record. An item of a mod is the one of vanilla it is like, with its own changes.
 pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant: Ref<item_variant::Object>) {
+    if let Some(m) = g.mods.loaded.item(type_) {
+        item_set_defaults(g, item, m.like, variant);
+        let mut r = item.record();
+        r.type_ = type_;
+        m.change(&mut r);
+        item.set_record(&r);
+        return;
+    }
     let (m, v) = (&g.main, &g.item_variants);
     let known = [&v.stronger_variant, &v.weaker_variant, &v.rebalanced_variant, &v.enabled_variant, &v.disabled_boss_summon_variant];
     let wanted = if variant.is_null() { None } else { Some(known.iter().position(|k| k.get().same(&variant)).unwrap_or_else(|| throw("an item variant nobody knows")) as u8 + 1) };
@@ -168,7 +176,11 @@ fn sound_named(g: &Game, name: &str) -> Ref<crate::state::sound_style::Object> {
 pub fn item_prefix_i32_ref_bool(g: &Game, item: &Ref<item::Object>, want: i32, top: &mut bool) -> bool {
     let mut r = item.record();
     let (accessory, vanity) = (r.accessory != 0, r.vanity != 0);
+    // Which words fit goes by lists of vanilla's kinds: a mod's item gets those of the one it is like.
+    let kind = r.type_;
+    r.type_ = g.mods.loaded.item(kind).map_or(kind, |m| m.like);
     let done = g.rand().with(|s| prefix_item(&mut r, want, s, accessory, vanity)).unwrap_or_else(|_| throw("ArgumentOutOfRangeException: Next(max)"));
+    r.type_ = kind;
     item.set_record(&r);
     *top = done.unwrap_or(false);
     done.is_some()
@@ -1018,6 +1030,7 @@ pub fn text_if(g: &Game, key: &Str) -> (bool, Str) {
 /// `Item.GetDrawHitbox` and `Player.GetItemDrawFrame`: the picture of an item within its sheet, whose size is in item_sizes.txt (`trs_assets --example item_sizes`).
 /// Nothing on a dedicated server.
 pub fn item_frame(g: &Game, kind: i32) -> Rectangle {
+    let own = g.mods.loaded.item(kind);
     static SIZES: std::sync::OnceLock<HashMap<i32, (i32, i32)>> = std::sync::OnceLock::new();
     if g.main.ded_serv.get() {
         return Rectangle::empty();
@@ -1028,7 +1041,11 @@ pub fn item_frame(g: &Game, kind: i32) -> Rectangle {
             Some((*v.first()?, (*v.get(1)?, *v.get(2)?)))
         }).collect()
     });
-    let Some(&(width, height)) = sizes.get(&kind) else { return Rectangle::empty() };
+    if let Some((_, (width, height))) = own.and_then(|i| i.image.as_ref()) {
+        return Rectangle { x: 0, y: 0, width: *width, height: *height };
+    }
+    let Some(&(width, height)) = sizes.get(&own.map_or(kind, |i| i.like)) else { return Rectangle::empty() };
+    let kind = own.map_or(kind, |i| i.like);
     let moving = g.main.item_animations.get().at(kind as usize).get();
     // The frames of `DrawAnimationVertical` lie two pixels apart; there and back again with PingPong.
     if !moving.is_null() && !matches!(kind, 75) && !g.item_id_sets.is_food.get().at(kind as usize).get() && !matches!(kind, 520 | 521 | 547..=549 | 575 | 3453..=3455 | 3580 | 3581 | 4068..=4070) {

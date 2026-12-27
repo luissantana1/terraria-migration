@@ -52,8 +52,7 @@ use crate::proj_draw_cases_a::{add, center, color_f, length, mul, put, remap, ro
 use crate::proj_draw_cases_b::light_times;
 use crate::proj_draw_tables::proj_frames;
 
-/// `ItemID.Count` (pristine ID/ItemID.cs).
-const ITEM_COUNT: i32 = 6196;
+use terraria_rs::item::modded::count as item_count;
 
 /// The extra sheets a type's case here draws with (besides `Images/Projectile_<type>` and its glow mask), by asset name.
 pub fn textures_of(t: i32) -> &'static [&'static str] {
@@ -614,7 +613,7 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, sheets: &Sheets, out: &mut Vec<Sprite>) -
     // 35512-35647: the bobber (7d5a: `polePosX` / `polePosY` from the fishing line, `Ctx::pole_pos`), or the body.
     let mut alpha_after = p.alpha;
     if p.bobber {
-        if p.ai[1] > 0f32 && p.ai[1] < ITEM_COUNT as f32 && p.ai[0] == 1f32 {
+        if p.ai[1] > 0f32 && p.ai[1] < item_count() as f32 && p.ai[0] == 1f32 {
             let num531 = p.ai[1] as i32;
             let center8 = center(p);
             let vector135 = center8;

@@ -41,12 +41,14 @@ internal static class StateClicks
 				int context = kind == 10 ? 15 : a, slot = kind == 10 ? a : b; bool right = kind == 10 ? b == 1 : kind is 4 or 6;
 				Item[] inv = Slots(p, context);
 				if (inv == null || slot < 0 || slot >= inv.Length) return;
+				if (context is >= 8 and <= 12 && !p.IsItemSlotUnlockedAndUsable(slot) && !Main.mouseItem.IsAir) return;
 				if (kind == 10 && (c >> 16 & 1) != 0) return; // the item goes into the chat line: the client's
 				bool l = Main.mouseLeft, lr = Main.mouseLeftRelease, r = Main.mouseRight, rr = Main.mouseRightRelease;
 				bool on = kind == 10 || (c & 1) != 0, fresh = kind == 10 ? (c & 0xff) <= 1 : (c & 2) != 0;
 				if (right) { Main.mouseRight = on; Main.mouseRightRelease = fresh; } else { Main.mouseLeft = on; Main.mouseLeftRelease = fresh; }
 				if (kind == 4) { Main.superFastStack = c >> 8 & 0xff; Main.stackDelay = c >> 16 & 0xff; Main.stackSplit = c >> 24 & 0xff; }
-				if (kind == 10) { Main.stackSplit = c & 0xff; Main.superFastStack = c >> 8 & 0xff; }
+				else if (kind == 10) { Main.stackSplit = c & 0xff; Main.superFastStack = c >> 8 & 0xff; }
+				else Main.stackSplit = 0;
 				Main.cursorOverride = kind == 2 ? 3 : kind == 5 ? 6 : -1;
 				if (right) ItemSlot.RightClick(inv, context, slot); else ItemSlot.LeftClick(inv, context, slot);
 				Main.cursorOverride = -1;

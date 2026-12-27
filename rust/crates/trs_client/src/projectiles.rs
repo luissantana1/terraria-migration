@@ -571,10 +571,10 @@ impl Projs {
             v.push("Images/FishingLine".to_string());
         }
         // 7g4 s4: the Zenith and its clone draw the sword `ai[1]` names (`Item_<ai[1]>`; the display doll's sheets are in `textures_of_d`).
-        if (t == 933 || t == 1100) && r.ai[1] >= 0.0 && r.ai[1] < 6196.0 {
+        if (t == 933 || t == 1100) && r.ai[1] >= 0.0 && r.ai[1] < terraria_rs::item::modded::count() as f32 {
             v.push(format!("Images/Item_{}", r.ai[1] as i32));
         }
-        if r.status & SNAP_STATUS_PROJ_BOBBER != 0 && r.ai[0] == 1.0 && r.ai[1] > 0.0 && r.ai[1] < 6196.0 {
+        if r.status & SNAP_STATUS_PROJ_BOBBER != 0 && r.ai[0] == 1.0 && r.ai[1] > 0.0 && r.ai[1] < terraria_rs::item::modded::count() as f32 {
             v.push(format!("Images/Item_{}", r.ai[1] as i32));
         }
         v

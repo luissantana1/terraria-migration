@@ -207,6 +207,20 @@ impl Lang {
         Ok(lang)
     }
 
+    /// The name and the tooltip of a mod's item, `key` being `mod:name`.
+    pub fn add_item(&mut self, mgr: &mut LanguageManager, id: i32, key: &str, title: &str, tooltip: &str) {
+        let (name, tip) = (format!("ItemName.{key}"), format!("ItemTooltip.{key}"));
+        mgr.set_text(&name, title);
+        if !tooltip.is_empty() {
+            mgr.set_text(&tip, tooltip);
+        }
+        let id = id as usize;
+        self.item.resize(self.item.len().max(id + 1), String::new());
+        self.item_tooltip_keys.resize(self.item_tooltip_keys.len().max(id + 1), String::new());
+        self.item[id] = name;
+        self.item_tooltip_keys[id] = if tooltip.is_empty() { String::new() } else { tip };
+    }
+
     fn cache_text<'m>(&self, mgr: &'m LanguageManager, key: &str) -> Option<&'m LocalizedText> {
         mgr.find(key)
     }

@@ -1,0 +1,4 @@
+# A mod without code (plan 82, 14a). Copy this folder into `Mods` in the folder of the saves.
+name = "sample"
+version = "1.0"
+needs = []

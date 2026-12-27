@@ -1,0 +1,23 @@
+# Each item starts as one of vanilla (`like`: its name in the game's code) and changes what is written here.
+# The picture is Images/NAME.png; without one it looks like the item it is like.
+[[item]]
+name = "ember_blade"
+like = "CopperBroadsword"
+title = "Ember Blade"
+tooltip = "Still warm from the forge\nMade by the sample mod"
+damage = 40
+use_time = 18
+use_animation = 18
+knock_back = 6.5
+crit = 10
+rare = 3
+value = 25000
+auto_reuse = true
+
+[[item]]
+name = "ration"
+like = "Mushroom"
+title = "Travel Ration"
+tooltip = "Tastes of nothing"
+heal_life = 60
+max_stack = 99

@@ -193,6 +193,13 @@ impl LanguageManager {
         i
     }
 
+    /// A text that is no part of vanilla's tables (a mod's).
+    pub fn set_text(&mut self, key: &str, value: &str) {
+        if !self.update_text_value(key, value) {
+            self.insert(LocalizedText::new(key, value));
+        }
+    }
+
     /// The table in insertion order (vanilla's `_localizedTexts`).
     pub fn entries(&self) -> &[LocalizedText] {
         &self.entries

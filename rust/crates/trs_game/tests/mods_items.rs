@@ -1,0 +1,233 @@
+//! Plan 82, 14a: the mods' folder, and their items through a save with the mod, without it, and with it again.
+//! TRS_MOD_WORLD=a copy of any world: the world's part too (it is only read; the test works on its own copy).
+
+use std::path::{Path, PathBuf};
+use trs_game::game::Game;
+use trs_game::state::{item, player, tile_entity, world_file};
+use trs_game::{files, given, mods::load};
+use trs_worldgen::rt::{Rand, Ref, Str};
+
+const FIRST: i32 = 6196;
+
+fn put(folder: &Path, name: &str, text: impl AsRef<[u8]>) {
+    let f = folder.join(name);
+    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    std::fs::write(f, text).unwrap();
+}
+fn fresh(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("trs-mods-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+fn deep(f: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new().stack_size(1 << 28).spawn(f).unwrap().join().unwrap();
+}
+fn game(saves: &Path) -> Game {
+    let g = Game::start(saves.to_str().unwrap());
+    g.initialize(Rand::new(1));
+    // Three values of later steps are always missing.
+    assert!(g.unstarted.borrow().iter().all(|u| u.1.starts_with("later: ")), "{:?}", g.unstarted.borrow());
+    g
+}
+
+const BLADE: &str = r#"
+[[item]]
+name = "blade"
+like = "CopperShortsword"
+title = "Test Blade"
+tooltip = "One line\nand another"
+damage = 77
+knock_back = 9
+auto_reuse = true
+[[item]]
+name = "gem"
+like = "Ruby"
+max_stack = 50
+"#;
+
+#[test]
+fn order_and_reasons() {
+    let d = fresh("order");
+    put(&d, "zz/mod.toml", "name = \"alpha\"\nversion = \"1.2\"\nneeds = [\"zeta\"]");
+    put(&d, "zz/items.toml", BLADE);
+    put(&d, "yy/mod.toml", "name = \"zeta\"");
+    put(&d, "yy/items.toml", "[[item]]\nname = \"a\"\nlike = \"Wood\"");
+    put(&d, "a/mod.toml", "name = \"off\"");
+    put(&d, "b/mod.toml", "name = \"alone\"\nneeds = [\"nobody\"]");
+    put(&d, "c/mod.toml", "name = \"ring_a\"\nneeds = [\"ring_b\"]");
+    put(&d, "d/mod.toml", "name = \"ring_b\"\nneeds = [\"ring_a\"]");
+    put(&d, "e/mod.toml", "name = \"Upper\"");
+    put(&d, "f/mod.toml", "name = \"typo\"");
+    put(&d, "f/items.toml", "[[item]]\nname = \"x\"\nlike = \"Wood\"\ndamge = 4");
+    put(&d, "g/mod.toml", "name = \"typo2\"");
+    put(&d, "g/items.toml", "[[item]]\nname = \"x\"\nlike = \"Wod\"");
+    put(&d, "h/mod.toml", "name = \"picture\"");
+    put(&d, "h/items.toml", "[[item]]\nname = \"x\"\nlike = \"Wood\"");
+    put(&d, "h/Images/x.png", "no picture");
+    put(&d, "zy/mod.toml", "name = \"zeta\"");
+    put(&d, "no mod/readme", "");
+    put(&d, "disabled.txt", "off\n");
+    let l = load::read(&d);
+    let text = l.report.join("\n");
+    println!("{text}");
+    assert_eq!(l.mods.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["zeta", "alpha"]);
+    assert_eq!([l.id("zeta:a"), l.id("alpha:blade"), l.id("alpha:gem"), l.id("off:x")], [Some(FIRST), Some(FIRST + 1), Some(FIRST + 2), None]);
+    assert!(l.item(FIRST - 1).is_none() && l.item(-5).is_none() && l.item(FIRST + 3).is_none());
+    for part in ["off 0: switched off", "alone 0: NOT LOADED: it needs nobody", "ring_a 0: NOT LOADED: it needs ring_b", "folder e: NOT LOADED: mod.toml: the name", "damge is not known", "vanilla has no item \"Wod\"", "Images/x.png", "another mod called zeta", "alpha 1.2: loaded, 2 items"] {
+        assert!(text.contains(part), "{part}");
+    }
+    assert!(load::read(&d.join("nowhere")).report.is_empty());
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn a_mod_without_content_changes_no_number() {
+    let d = fresh("empty");
+    put(&d, "Mods/nothing/mod.toml", "name = \"nothing\"");
+    deep(move || {
+        let g = game(&d);
+        assert_eq!((g.mods.loaded.mods.len(), g.item_id.count.get() as i32), (1, FIRST));
+        assert!(trs_game::mods::item_frame(&g).is_none());
+        std::fs::remove_dir_all(d).unwrap();
+    });
+}
+
+type Item = Ref<item::Object>;
+fn make(g: &Game, i: &Item, key: &str, stack: i32, prefix: i32) {
+    given::item_set_defaults(g, i, g.mods.loaded.id(key).unwrap(), Default::default());
+    i.stack.set(stack);
+    given::item_prefix_i32(g, i, prefix);
+}
+fn is(g: &Game, i: &Item, key: &str, stack: i32, prefix: u8) {
+    assert_eq!((g.mods.loaded.item(i.type_.get()).map(|m| m.key.as_str()), i.stack.get(), i.prefix.get()), (Some(key), stack, prefix));
+}
+
+/// Two folders of saves with the same files: the mods of one are read once per program.
+fn moved(from: &Path, to: &Path, names: &[&str]) {
+    for n in names {
+        std::fs::create_dir_all(to.join(n).parent().unwrap()).unwrap();
+        std::fs::copy(from.join(n), to.join(n)).unwrap_or_else(|e| panic!("{n}: {e}"));
+    }
+}
+
+#[test]
+fn a_character_with_the_mod_without_and_with_it_again() {
+    let (with, without, again) = (fresh("p1"), fresh("p2"), fresh("p3"));
+    [&with, &again].iter().for_each(|d| {
+        put(d, "Mods/m/mod.toml", "name = \"test\"");
+        put(d, "Mods/m/items.toml", BLADE);
+    });
+    // Another mod before it: the numbers are others now.
+    put(&again, "Mods/a/mod.toml", "name = \"aaa\"");
+    put(&again, "Mods/a/items.toml", "[[item]]\nname = \"a\"\nlike = \"Wood\"");
+    const FILES: [&str; 2] = ["Players/Ann.plr", "Players/Ann.plr.mods"];
+    deep(move || {
+        let g = game(&with);
+        assert_eq!(g.item_id.count.get() as i32, FIRST + 2);
+        assert_eq!(g.content_samples.items_by_type.get().get(&FIRST).damage.get(), 77);
+        assert_eq!(g.content_samples.item_persistent_ids_by_net_ids.get().get(&FIRST), Str::new("test:blade"));
+        let blade = item::new(&g);
+        make(&g, &blade, "test:blade", 1, -1);
+        assert!(item::can_have_prefixes(&g, &blade) && !item::can_have_prefixes(&g, &g.content_samples.items_by_type.get().get(&(FIRST + 1))));
+        let p = player::new(&g);
+        p.name.set(Str::new("Ann"));
+        let inv = p.inventory.get();
+        make(&g, &inv.at(3).get(), "test:blade", 1, 81);
+        inv.at(3).get().favorited.set(true);
+        assert!(inv.at(3).get().damage.get() > 77 && inv.at(3).get().auto_reuse.get(), "the word makes it better");
+        make(&g, &inv.at(9).get(), "test:gem", 33, 0);
+        make(&g, &p.bank2.get().item.get().at(7).get(), "test:gem", 50, 0);
+        make(&g, &p.loadouts.get().at(1).get().dye.get().at(2).get(), "test:gem", 1, 0);
+        make(&g, &g.main.mouse_item.get(), "test:gem", 4, 0);
+        let f = files::create_player(&g, &p).unwrap();
+        // What he carries is as it was; a second save leaves a backup.
+        is(&g, &inv.at(3).get(), "test:blade", 1, 81);
+        is(&g, &g.main.mouse_item.get(), "test:gem", 4, 0);
+        files::save_player(&g, &f).unwrap();
+        assert!(with.join("Players/Ann.plr.mods.bak").is_file());
+
+        moved(&with, &without, &FILES);
+        let g = game(&without);
+        let at = |d: &Path| Str::new(d.join(FILES[0]).to_str().unwrap());
+        let f = files::get_player_file(&g, &at(&without));
+        let p = f.player_file_data_player.get();
+        assert_eq!(p.load_status.get(), g.status_id.ok.get());
+        assert!([3, 9].iter().all(|n| item::get_is_air(&g, &p.inventory.get().at(*n).get())));
+        // Something lies in the gem's place now.
+        given::item_set_defaults(&g, &p.inventory.get().at(9).get(), 9, Default::default());
+        files::save_player(&g, &f).unwrap();
+        // The list of characters is read again while he plays, and he is saved again.
+        g.main.active_player_file_data.set(f.clone());
+        files::players(&g);
+        files::players(&g);
+        files::save_player(&g, &f).unwrap();
+
+        moved(&without, &again, &FILES);
+        let g = game(&again);
+        let f = files::get_player_file(&g, &at(&again));
+        let p = f.player_file_data_player.get();
+        let inv = p.inventory.get();
+        assert_eq!(g.mods.loaded.id("test:blade"), Some(FIRST + 1));
+        is(&g, &inv.at(3).get(), "test:blade", 1, 81);
+        assert!(inv.at(3).get().favorited.get());
+        assert_eq!(inv.at(9).get().type_.get(), 9);
+        is(&g, &inv.at(0).get(), "test:gem", 33, 0);
+        is(&g, &p.bank2.get().item.get().at(7).get(), "test:gem", 50, 0);
+        is(&g, &p.loadouts.get().at(1).get().dye.get().at(2).get(), "test:gem", 1, 0);
+        is(&g, &p.temporary_item_slots.get().at(0).get(), "test:gem", 4, 0);
+        files::erase_player(&at(&again)).unwrap();
+        assert_eq!(std::fs::read_dir(again.join("Players")).unwrap().count(), 0);
+        [with, without, again].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
+    });
+}
+
+#[test]
+fn a_world_with_the_mod_without_and_with_it_again() {
+    let Ok(world) = std::env::var("TRS_MOD_WORLD") else { return println!("no TRS_MOD_WORLD: not run") };
+    let (with, without, again) = (fresh("w1"), fresh("w2"), fresh("w3"));
+    [&with, &again].iter().for_each(|d| {
+        put(d, "Mods/m/mod.toml", "name = \"test\"");
+        put(d, "Mods/m/items.toml", BLADE);
+    });
+    const FILES: [&str; 2] = ["Worlds/w.wld", "Worlds/w.wld.mods"];
+    std::fs::create_dir_all(with.join("Worlds")).unwrap();
+    std::fs::copy(world, with.join(FILES[0])).unwrap();
+    fn open(d: &Path) -> Game {
+        let mut g = game(d);
+        g.main.active_world_file_data.set(world_file::get_all_metadata(&g, Str::new(d.join(FILES[0]).to_str().unwrap()), false));
+        files::load_world_or_backup(&mut g).unwrap();
+        g
+    }
+    deep(move || {
+        let g = open(&with);
+        let chests = g.main.chest.get();
+        let place = (0..chests.len() as usize).find(|n| !chests.at(*n).get().is_null()).expect("a world with a chest");
+        make(&g, &chests.at(place).get().item.get().at(5).get(), "test:gem", 21, 0);
+        // A frame stands somewhere: the world needs no tile for it to be saved.
+        let frame: Ref<tile_entity::Object> = trs_game::state::te_item_frame::new(&g);
+        frame.position.set(trs_game::state::point16::Struct { x: 300, y: 300 });
+        frame.id.set(9000);
+        frame.type_.set(1);
+        make(&g, &frame.te_item_frame_item.get(), "test:blade", 1, 0);
+        g.tile_entity.by_id.get().set(9000, frame.clone());
+        g.tile_entity.by_position.get().set(frame.position.get(), frame);
+        files::save_world(&g, false, false).unwrap();
+        let text = std::fs::read_to_string(with.join(FILES[1])).unwrap();
+        assert!(text.contains("test:gem") && text.contains("entity/300,300/frame/0"), "{text}");
+        is(&g, &chests.at(place).get().item.get().at(5).get(), "test:gem", 21, 0);
+        drop(g);
+
+        moved(&with, &without, &FILES);
+        let g = open(&without);
+        assert!(item::get_is_air(&g, &g.main.chest.get().at(place).get().item.get().at(5).get()));
+        files::save_world(&g, false, false).unwrap();
+        files::save_world(&g, false, false).unwrap();
+        drop(g);
+
+        moved(&without, &again, &FILES);
+        let g = open(&again);
+        is(&g, &g.main.chest.get().at(place).get().item.get().at(5).get(), "test:gem", 21, 0);
+        [with, without, again].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
+    });
+}

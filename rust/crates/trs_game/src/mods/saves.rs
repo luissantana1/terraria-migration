@@ -1,0 +1,300 @@
+//! Plan 82, 14a: the items of mods beside the saves. The `.plr` and the `.wld` stay files of vanilla: while one is written, the places with an item of a
+//! mod are empty, and what lay there goes by name into `FILE.mods`. Read again, everything goes back to its place; what no loaded mod knows, or finds no
+//! place, waits and is written again (the user, 2026-12-27: the save opens and nothing is lost).
+
+use crate::files::beside;
+use crate::game::Game;
+use crate::given;
+use crate::state::{creative_ui, item, player, tile_entity};
+use std::path::{Path, PathBuf};
+use trs_input::preferences::{read_json, write_json, Value};
+use trs_input::triggers::OrderedMap;
+use trs_worldgen::rt::{Arr, Ref, Str};
+use trs_worldgen::vals::Color;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kept {
+    /// `inventory/5`, `chest/100,200/3`, `entity/100,200/frame/0`.
+    at: String,
+    /// `mod:item`.
+    item: String,
+    stack: i32,
+    prefix: u8,
+    favorite: bool,
+}
+
+/// What found no place, by who holds it.
+#[derive(Default)]
+pub struct Waiting {
+    players: Vec<(PathBuf, Ref<player::Object>, Vec<Kept>)>,
+    world: Vec<Kept>,
+}
+
+type Item = Ref<item::Object>;
+
+/// A place an item can lie in.
+enum Place {
+    Item(Item),
+    /// A leashed entity: it only knows the number of the item it was made with.
+    Leash(Ref<tile_entity::Object>),
+}
+
+fn all(at: &str, items: &Arr<Item>, f: &mut dyn FnMut(String, Place)) {
+    if items.is_null() {
+        return;
+    }
+    for i in 0..items.len() {
+        one(format!("{at}/{i}"), items.at(i as usize).get(), f);
+    }
+}
+fn one(at: String, i: Item, f: &mut dyn FnMut(String, Place)) {
+    if !i.is_null() {
+        f(at, Place::Item(i));
+    }
+}
+
+/// What a character's file holds, without what he has in his hand and in windows.
+fn of_player(p: &Ref<player::Object>, f: &mut dyn FnMut(String, Place)) {
+    all("inventory", &p.inventory.get(), f);
+    all("armor", &p.armor.get(), f);
+    all("dye", &p.dye.get(), f);
+    all("equipment", &p.misc_equips.get(), f);
+    all("equipment dye", &p.misc_dyes.get(), f);
+    for (n, b) in [&p.bank, &p.bank2, &p.bank3, &p.bank4].into_iter().enumerate() {
+        all(&format!("bank {}", n + 1), &b.get().item.get(), f);
+    }
+    let loadouts = p.loadouts.get();
+    for n in 0..loadouts.len() {
+        let l = loadouts.at(n as usize).get();
+        all(&format!("loadout {} armor", n + 1), &l.armor.get(), f);
+        all(&format!("loadout {} dye", n + 1), &l.dye.get(), f);
+    }
+}
+/// `Player.SaveTemporaryItemSlotContents`: the hand, the research window, the guide and the smith.
+fn in_hand(g: &Game, f: &mut dyn FnMut(String, Place)) {
+    let m = &g.main;
+    let held = [m.mouse_item.get(), creative_ui::get_item_by_index(g, &m.creative_menu.get(), 0), m.guide_item.get(), m.reforge_item.get()];
+    held.into_iter().enumerate().for_each(|(n, i)| one(format!("hand/{n}"), i, f));
+}
+
+fn of_world(g: &Game, f: &mut dyn FnMut(String, Place)) {
+    let chests = g.main.chest.get();
+    for n in 0..chests.len() {
+        let c = chests.at(n as usize).get();
+        if !c.is_null() {
+            all(&format!("chest/{},{}", c.x.get(), c.y.get()), &c.item.get(), f);
+        }
+    }
+    for e in g.tile_entity.by_position.get().to_list().to_vec() {
+        let (p, e) = (e.key, e.value);
+        let at = |what: &str| format!("entity/{},{}/{what}", p.x, p.y);
+        for (what, i) in [("frame", &e.te_item_frame_item), ("rack", &e.te_weapons_rack_item), ("platter", &e.te_food_platter_item), ("jar", &e.te_dead_cells_display_jar_item)] {
+            one(at(&format!("{what}/0")), i.get(), f);
+        }
+        for (what, i) in [("doll", &e.te_display_doll_equip), ("doll dye", &e.te_display_doll_dyes), ("doll hand", &e.te_display_doll_misc), ("hats", &e.te_hat_rack_items), ("hat dyes", &e.te_hat_rack_dyes)] {
+            all(&at(what), &i.get(), f);
+        }
+        f(at("leash/0"), Place::Leash(e.clone()));
+    }
+}
+
+/// Runs `write` while no place holds an item of a mod, and says what lay there.
+fn without<R>(g: &Game, places: impl Fn(&mut dyn FnMut(String, Place)), write: impl FnOnce() -> R) -> (Vec<Kept>, R) {
+    let mods = &g.mods.loaded;
+    if mods.items().next().is_none() {
+        return (vec![], write());
+    }
+    let (mut kept, mut items, mut leashes) = (vec![], vec![], vec![]);
+    places(&mut |at, place| match place {
+        Place::Item(i) => {
+            let Some(m) = mods.item(i.type_.get()) else { return };
+            let was = (i.type_.get(), i.stack.get(), i.prefix.get(), i.favorited.get());
+            if was.1 > 0 {
+                kept.push(Kept { at, item: m.key.clone(), stack: was.1, prefix: was.2, favorite: was.3 });
+            }
+            items.push((i, was));
+        }
+        Place::Leash(e) => {
+            let kind = e.te_leashed_entity_anchor_with_item_item_type.get();
+            let Some(m) = mods.item(kind) else { return };
+            kept.push(Kept { at, item: m.key.clone(), stack: 1, prefix: 0, favorite: false });
+            leashes.push((e, kind, m.like));
+        }
+    });
+    let lay = |i: &Item, w: (i32, i32, u8, bool)| (i.type_.set(w.0), i.stack.set(w.1), i.prefix.set(w.2), i.favorited.set(w.3));
+    items.iter().for_each(|(i, _)| drop(lay(i, (0, 0, 0, false))));
+    leashes.iter().for_each(|(e, _, like)| e.te_leashed_entity_anchor_with_item_item_type.set(*like));
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(write));
+    items.iter().for_each(|(i, was)| drop(lay(i, *was)));
+    leashes.iter().for_each(|(e, kind, _)| e.te_leashed_entity_anchor_with_item_item_type.set(*kind));
+    (kept, r.unwrap_or_else(|e| std::panic::resume_unwind(e)))
+}
+
+/// Runs `write`, which makes the bytes of a character's file; the text for beside it, if there is any.
+pub fn player_without<R>(g: &Game, file: &Path, p: &Ref<player::Object>, write: impl FnOnce() -> R) -> (Option<String>, R) {
+    let places = |f: &mut dyn FnMut(String, Place)| {
+        of_player(p, f);
+        in_hand(g, f);
+    };
+    let (mut kept, r) = without(g, places, write);
+    let waiting = g.mods.waiting.borrow();
+    kept.extend(waiting.players.iter().filter(|w| w.0 == file && w.1.same(p)).flat_map(|w| w.2.clone()));
+    (to_text(kept), r)
+}
+/// The same for the world.
+pub fn world_without<R>(g: &Game, write: impl FnOnce() -> R) -> (Option<String>, R) {
+    let (mut kept, r) = without(g, |f| of_world(g, f), write);
+    kept.extend(g.mods.waiting.borrow().world.clone());
+    (to_text(kept), r)
+}
+
+fn to_text(kept: Vec<Kept>) -> Option<String> {
+    if kept.is_empty() {
+        return None;
+    }
+    let rows = kept.into_iter().map(|k| {
+        let mut o = OrderedMap::new();
+        o.set("at", Value::Str(k.at));
+        o.set("item", Value::Str(k.item));
+        o.set("stack", Value::Int(k.stack as i64));
+        o.set("prefix", Value::Int(k.prefix as i64));
+        o.set("favorite", Value::Bool(k.favorite));
+        Value::Object(o)
+    });
+    let mut o = OrderedMap::new();
+    o.set("version", Value::Int(1));
+    o.set("items", Value::Array(rows.collect()));
+    Some(write_json(&Value::Object(o)))
+}
+
+fn from_text(text: &str) -> Result<Vec<Kept>, String> {
+    let Value::Object(o) = read_json(text).map_err(|e| e.to_string())? else { return Err("no object".into()) };
+    if !matches!(o.get("version"), Some(Value::Int(1))) {
+        return Err("a version this game does not know".into());
+    }
+    let Some(Value::Array(rows)) = o.get("items") else { return Err("no items".into()) };
+    let row = |v: &Value| {
+        let Value::Object(o) = v else { return None };
+        let text = |k: &str| if let Some(Value::Str(s)) = o.get(k) { Some(s.clone()) } else { None };
+        let number = |k: &str| if let Some(Value::Int(n)) = o.get(k) { Some(*n) } else { None };
+        Some(Kept { at: text("at")?, item: text("item")?, stack: number("stack")?.try_into().ok()?, prefix: number("prefix")?.try_into().ok()?, favorite: matches!(o.get("favorite"), Some(Value::Bool(true))) })
+    };
+    rows.iter().map(row).collect::<Option<_>>().ok_or("an item that is not whole".into())
+}
+
+pub fn beside_of(save: &Path) -> PathBuf {
+    beside(save, ".mods")
+}
+
+/// What lies beside a save. A file that cannot be read is put aside: the next save would write over it.
+fn read(save: &Path) -> Vec<Kept> {
+    let file = beside_of(save);
+    let Ok(bytes) = std::fs::read(&file) else { return vec![] };
+    String::from_utf8(bytes).map_err(|e| e.to_string()).and_then(|t| from_text(&t)).unwrap_or_else(|e| {
+        let aside = (1..).map(|n| beside(&file, &format!(".bad{n}"))).find(|f| !f.exists()).unwrap();
+        println!("[MODS] {} cannot be read ({e}): it is now {}", file.display(), aside.display());
+        if let Err(e) = trs_saveguard::rename(&file, &aside) {
+            println!("[MODS] {e}");
+        }
+        vec![]
+    })
+}
+
+fn lay(g: &Game, i: &Item, id: i32, k: &Kept) {
+    given::item_set_defaults(g, i, id, Default::default());
+    i.stack.set(k.stack);
+    given::item_prefix_i32(g, i, k.prefix as i32);
+    i.favorited.set(k.favorite);
+}
+
+/// Puts the items back; what remains is returned.
+fn put(g: &Game, mut kept: Vec<Kept>, places: impl Fn(&mut dyn FnMut(String, Place))) -> Vec<Kept> {
+    if kept.is_empty() {
+        return kept;
+    }
+    places(&mut |at, place| {
+        let Some(n) = kept.iter().position(|k| k.at == at) else { return };
+        let Some(id) = g.mods.loaded.id(&kept[n].item) else { return };
+        match place {
+            Place::Item(i) if i.type_.get() <= 0 || i.stack.get() <= 0 => lay(g, &i, id, &kept.remove(n)),
+            Place::Leash(e) if g.mods.loaded.item(id).is_some_and(|m| m.like == e.te_leashed_entity_anchor_with_item_item_type.get()) => {
+                kept.remove(n);
+                e.te_leashed_entity_anchor_with_item_item_type.set(id);
+            }
+            _ => {}
+        }
+    });
+    kept
+}
+
+/// A character was read from `file`.
+pub fn player_loaded(g: &Game, file: &Path, p: &Ref<player::Object>) {
+    let kept = put(g, read(file), |f| of_player(p, f));
+    let mut waiting = vec![];
+    for k in kept {
+        let Some(id) = g.mods.loaded.id(&k.item) else {
+            waiting.push(k);
+            continue;
+        };
+        // From the hand it goes back into the hand. A place that is taken by now: any free one of the first fifty.
+        let hand = k.at.strip_prefix("hand/").and_then(|n| n.parse::<usize>().ok()).filter(|n| *n < 4).map(|n| (p.temporary_item_slots.get(), n));
+        let hand = hand.filter(|(a, n)| a.at(*n).get().is_null() || item::get_is_air(g, &a.at(*n).get()));
+        if let Some((a, n)) = hand {
+            a.at(n).set(item::new(g));
+            lay(g, &a.at(n).get(), id, &k);
+            continue;
+        }
+        match (0..50).map(|n| p.inventory.get().at(n).get()).find(|i| item::get_is_air(g, i)) {
+            Some(i) => lay(g, &i, id, &k),
+            None => waiting.push(k),
+        }
+    }
+    // The list of characters is read again during play: what the one who plays has waiting stays.
+    let playing = g.main.active_player_file_data.get();
+    let now = &mut g.mods.waiting.borrow_mut().players;
+    now.retain(|w| w.0 != file || (!playing.is_null() && playing.player_file_data_player.get().same(&w.1)));
+    if !waiting.is_empty() {
+        now.push((file.to_path_buf(), p.clone(), waiting));
+    }
+}
+/// The world was read from `file`.
+pub fn world_loaded(g: &Game, file: &Path) {
+    let rest = put(g, read(file), |f| of_world(g, f));
+    g.mods.waiting.borrow_mut().world = rest;
+}
+
+/// Tells the player who comes into the world what is kept and not there.
+pub fn tell(g: &Game) {
+    let w = g.mods.waiting.borrow();
+    let me = g.main.active_player_file_data.get();
+    let mine = w.players.iter().filter(|p| !me.is_null() && p.1.same(&me.player_file_data_player.get())).flat_map(|p| &p.2);
+    for (whose, kept) in [("Your character", mine.collect::<Vec<_>>()), ("This world", w.world.iter().collect())] {
+        let (gone, full): (Vec<_>, Vec<_>) = kept.into_iter().partition(|k| g.mods.loaded.id(&k.item).is_none());
+        let mut say = |t: String| {
+            println!("[MODS] {t}");
+            crate::sync::new_text_in(g, Str::new(&t), Color::new_i32_i32_i32(255, 240, 20));
+        };
+        if !gone.is_empty() {
+            let mut names: Vec<&str> = gone.iter().map(|k| k.item.split(':').next().unwrap_or("")).collect();
+            names.sort();
+            names.dedup();
+            say(format!("{whose} has {} item(s) of mods that are not loaded: {}. They are kept and come back with the mod.", gone.len(), names.join(", ")));
+        }
+        if !full.is_empty() {
+            say(format!("{whose} has {} item(s) of mods without a free place. They are kept.", full.len()));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_is_read_back() {
+        let k = Kept { at: "chest/10,20/3".into(), item: "test:blade".into(), stack: 7, prefix: 81, favorite: true };
+        assert_eq!(from_text(&to_text(vec![k.clone(), k.clone()]).unwrap()), Ok(vec![k.clone(), k]));
+        assert_eq!(to_text(vec![]), None);
+        assert!(from_text("{}").is_err() && from_text("x").is_err() && from_text(r#"{"version":1,"items":[{"at":"a"}]}"#).is_err());
+    }
+}

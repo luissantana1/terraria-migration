@@ -36,6 +36,9 @@ fn with_color(ty: i32) -> Option<(ItemRecord, [u8; 4])> {
         terraria_rs::item::defaults::ColorValue::Literal(r, g, b, a) => [r, g, b, a].map(|v| v.clamp(0, 255) as u8),
         _ => [0; 4],
     };
+    if let Some(i) = terraria_rs::item::modded::get(ty) {
+        return Some((i.record, i.color));
+    }
     if ty <= 0 || ty >= VANILLA_ITEM_COUNT {
         return None;
     }

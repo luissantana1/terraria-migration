@@ -626,19 +626,19 @@ const ITEM_IS_FOOD: [i32; 86] = [353, 357, 1787, 1911, 1912, 1919, 1920, 2266, 2
 
 /// `ItemID.Sets.IsFood[item]`.
 pub fn is_food(item: i32) -> bool {
-    ITEM_IS_FOOD.contains(&item)
+    ITEM_IS_FOOD.contains(&terraria_rs::item::modded::look(item))
 }
 
 /// The item's draw animation (`Main.InitializeItemAnimations`, Main.cs 3732-3776) as (ticks per frame, frame count, ping-pong,
 /// not actually animating). `None` for items drawn whole. 5644 (`DrawAnimationScryingOrb`, driven by `Main.rand`) is not here.
 pub fn item_animation(item: i32) -> Option<(i32, i32, bool, bool)> {
-    match item {
+    match terraria_rs::item::modded::look(item) {
         3581 => Some((4, 4, false, false)),
         3580 => Some((6, 4, false, false)),
         75 => Some((5, 8, true, false)),
         575 | 547 | 520 | 548 | 521 | 549 | 3453 | 3454 | 3455 => Some((6, 4, false, false)),
         4068..=4070 => Some((6, 4, false, true)),
-        _ if ITEM_IS_FOOD.contains(&item) => Some((i32::MAX, 3, false, false)),
+        look if ITEM_IS_FOOD.contains(&look) => Some((i32::MAX, 3, false, false)),
         _ => None,
     }
 }

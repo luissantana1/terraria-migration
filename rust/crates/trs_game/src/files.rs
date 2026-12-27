@@ -25,7 +25,7 @@ fn ok<T>(r: std::io::Result<T>) -> T {
 }
 
 /// `path + more`.
-fn beside(p: &Path, more: &str) -> PathBuf {
+pub(crate) fn beside(p: &Path, more: &str) -> PathBuf {
     let mut s = p.as_os_str().to_owned();
     s.push(more);
     s.into()
@@ -163,6 +163,7 @@ fn read_world(g: &Game, data: &Ref<file_data::Object>, file: &Str, s: Stream, _:
     if status != g.status_id.ok.get() {
         std::panic::panic_any(Exception(format!("LoadWorld failed with status: {status}")));
     }
+    crate::mods::saves::world_loaded(g, path(file));
     world_file::check_saved_ore_tiers(g);
     world_file::convert_old_tile_entities(g);
     world_file::clear_temp_tiles(g);
@@ -208,20 +209,48 @@ pub fn save_world(g: &Game, reset_time: bool, use_temps: bool) -> Result<(), Str
             return;
         }
         let s = Stream::new();
-        world_file::save_world_version2(g, s.clone());
+        let (mods, _) = crate::mods::saves::world_without(g, || world_file::save_world_version2(g, s.clone()));
         let file = path(&file);
         let old = std::fs::read(file).ok();
         write(file, &s.to_vec());
         // What was written must read back; if not, the old world takes its place again.
         let good = !g.main.validate_saves.get() || world_file::validate_world(g, Stream::from_vec(ok(std::fs::read(file))));
-        let Some(old) = old else { return };
+        let Some(old) = old else { return keep_mods(file, mods, 0) };
         if good {
+            keep_mods(file, mods, g.main.world_rolling_backups_count_to_keep.get());
             rolling_backups(file, g.main.world_rolling_backups_count_to_keep.get());
             write(&beside(file, ".bak"), &old);
         } else {
             write(file, &old);
         }
     })
+}
+
+/// Writes what mods have in a save (`mods::saves`) beside it. The backups go with the save's own.
+fn keep_mods(save: &Path, now: Option<String>, backups: i32) {
+    let file = crate::mods::saves::beside_of(save);
+    let bak = beside(&file, ".bak");
+    let old = std::fs::read(&file).ok();
+    if old.is_none() && now.is_none() && !bak.is_file() {
+        return;
+    }
+    rolling_backups(&file, backups);
+    match old {
+        Some(o) => write(&bak, &o),
+        None => remove(&bak),
+    }
+    match now {
+        Some(t) => write(&file, t.as_bytes()),
+        None => remove(&file),
+    }
+}
+/// The backup of a save takes its place: so does that of what is beside it.
+fn restore_mods(save: &Path) {
+    let file = crate::mods::saves::beside_of(save);
+    let bak = beside(&file, ".bak");
+    if bak.is_file() {
+        rename(&bak, &file);
+    }
 }
 
 /// `DoRollingBackups`: `.bak` becomes `.bak2`, that one `.bak3`, up to the number to keep (at most 9). For a world that was not there before vanilla
@@ -249,8 +278,10 @@ pub fn save_player(g: &Game, data: &Ref<file_data::Object>) -> Result<(), String
         let s = Stream::new();
         s.write_i32(VERSION);
         file_metadata::write(g, &data.metadata.get(), s.clone());
-        player::serialize(g, data.clone(), data.player_file_data_player.get(), s.clone());
+        let p = data.player_file_data_player.get();
+        let (mods, _) = crate::mods::saves::player_without(g, path(&file), &p, || player::serialize(g, data.clone(), p.clone(), s.clone()));
         let file = path(&file);
+        keep_mods(file, mods, 0);
         if file.is_file() {
             ok(trs_saveguard::copy(file, &beside(file, ".bak")));
         }
@@ -425,6 +456,9 @@ pub fn load_player(g: &Game, file: &Str) -> Ref<file_data::Object> {
         p.load_status.set(g.status_id.ok.get());
     });
     if r.is_ok() {
+        if p.load_status.get() == g.status_id.ok.get() {
+            crate::mods::saves::player_loaded(g, path(file), &p);
+        }
         set_player(&data, &p);
         return data;
     }
@@ -450,6 +484,7 @@ pub fn get_player_file(g: &Game, file: &Str) -> Ref<file_data::Object> {
     let bak = beside(path(file), ".bak");
     if bak.is_file() {
         rename(&bak, path(file));
+        restore_mods(path(file));
     }
     load_player(g, file)
 }
@@ -788,12 +823,19 @@ fn remove(p: &Path) {
         ok(trs_saveguard::remove_file(p));
     }
 }
+fn erase_mods(save: &Path) {
+    let file = crate::mods::saves::beside_of(save);
+    remove(&file);
+    remove(&beside(&file, ".bak"));
+    (2..=9).for_each(|n| remove(&beside(&file, &format!(".bak{n}"))));
+}
 /// `Main.ErasePlayer`: the character, the backup and the folder with the maps.
 pub fn erase_player(file: &Str) -> Result<(), String> {
     caught(|| {
         let p = path(file);
         remove(p);
         remove(&beside(p, ".bak"));
+        erase_mods(p);
         let maps = p.with_extension("");
         if maps != p && maps.is_dir() {
             ok(trs_saveguard::remove_dir_all(&maps));
@@ -807,6 +849,7 @@ pub fn erase_world(file: &Str) -> Result<(), String> {
         remove(p);
         remove(&beside(p, ".bak"));
         (2..=9).for_each(|n| remove(&beside(p, &format!(".bak{n}"))));
+        erase_mods(p);
     })
 }
 /// `WorldGen.serverLoadWorldCallBack`: a world that does not load is tried again, then its backup takes its place.
@@ -816,6 +859,7 @@ pub fn load_world_or_backup(g: &mut Game) -> Result<(), String> {
     for from_backup in [false, false, true, true] {
         if from_backup && bak.is_file() {
             trs_saveguard::rename(&bak, path(&file)).map_err(|e| e.to_string())?;
+            caught(|| restore_mods(path(&file)))?;
         }
         g.world_gen.load_failed.set(false);
         load_world(g);

@@ -159,7 +159,10 @@ impl Host {
     /// The game without a world.
     fn begin(saves: &str) -> Result<Host, String> {
         let mut g = Game::start(saves);
-        *g.language.borrow_mut() = Some(trs_lang::data::load_english(&trs_lang::data::english_folder())?);
+        g.mods.loaded.tell(saves);
+        let mut texts = trs_lang::data::load_english(&trs_lang::data::english_folder())?;
+        g.mods.loaded.name(&mut texts);
+        *g.language.borrow_mut() = Some(texts);
         g.initialize(given::clock_random());
         g.main.my_player.set(0);
         g.main.net_mode.set(0);
@@ -442,6 +445,7 @@ impl Host {
             g.main.angler_quest_finished.set(true);
         }
         self.adopted = true;
+        crate::mods::saves::tell(g);
         println!("[PROFILE] character selected: {} ({})", path(&d.name.get()), path(&d.path.get()));
     }
 
@@ -668,6 +672,9 @@ impl Host {
             l.to_vec()
         };
         let rows = |all: &[u8]| if all.is_empty() { Arr::default() } else { Arr::from_vec(all.to_vec()) };
+        if let Some(b) = if first { crate::mods::item_frame(g) } else { None } {
+            frame(&b);
+        }
         self.times.lap("what happened");
         // The bestiary changes with a kill or a meeting: a look every eighth tick is soon enough for its page.
         let bestiary = if first || self.ticks % 8 == 0 { bytes(&|b| host_write::bestiary(g, b)) } else { vec![] };

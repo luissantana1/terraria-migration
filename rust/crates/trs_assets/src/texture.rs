@@ -19,13 +19,39 @@ pub struct Texture {
 }
 
 impl Texture {
+    /// A mod's picture may be a PNG instead.
     pub fn from_xnb(file: &[u8]) -> Result<Self, AssetError> {
+        if file.starts_with(b"\x89PNG") {
+            return Self::from_png(file);
+        }
         let x = Xnb::parse(file)?;
         let (name, mut r) = x.primary()?;
         if name != "Texture2DReader" {
             return Err(AssetError::WrongType { expected: "Texture2DReader", found: name.to_string() });
         }
         Self::read(&mut r)
+    }
+
+    /// The colours are multiplied with their alpha, as the content's are.
+    fn from_png(file: &[u8]) -> Result<Self, AssetError> {
+        let bad = |e: png::DecodingError| AssetError::Corrupt(format!("PNG: {e}"));
+        let mut d = png::Decoder::new(std::io::Cursor::new(file));
+        d.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+        let mut r = d.read_info().map_err(bad)?;
+        let size = r.output_buffer_size().filter(|_| r.info().width <= 16384 && r.info().height <= 16384).ok_or_else(|| AssetError::Corrupt("a PNG that is too large".into()))?;
+        let mut b = vec![0; size];
+        let info = r.next_frame(&mut b).map_err(bad)?;
+        b.truncate(info.buffer_size());
+        let mut rgba = match info.color_type {
+            png::ColorType::Rgba => b,
+            png::ColorType::GrayscaleAlpha => b.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect(),
+            c => return Err(AssetError::Unsupported(format!("PNG colours {c:?}"))),
+        };
+        for p in rgba.chunks_exact_mut(4) {
+            let a = p[3] as u32;
+            p[..3].iter_mut().for_each(|c| *c = ((*c as u32 * a + 127) / 255) as u8);
+        }
+        Ok(Self { width: info.width, height: info.height, rgba })
     }
 
     /// The object data after the reader index (also used inside a `SpriteFont`).

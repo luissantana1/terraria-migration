@@ -1,0 +1,31 @@
+# The sample mod's items (plan 82, 14a): held, swung, on the ground, eaten, in the inventory with the tooltip. Run through tools/capture-port.sh arena with an absolute
+# SCRIPT_OVERRIDE and TRS_CAPTURE_MODS=<folder that holds the folder of rust/mods/sample>. 6196 and 6197 are its two items when it is the only mod.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 100 400 20 20
+100 give 0 6196 1
+101 give 1 6197 5
+102 give 12 6196 1
+110 drop 160 -20 6196 1
+112 drop 200 -20 6197 3
+118 npc 21 110 -10 0
+130 aim 90 -3
+150 grab held
+160 mouse left down
+166 grab swing1
+172 grab swing2
+205 mouse left up
+230 key 2 down
+231 key 2 up
+240 mouse left down
+244 mouse left up
+246 grab eaten
+270 key escape down
+271 key escape up
+285 move 45 48
+300 grab tooltip
+310 move 100 48
+325 grab tooltip2
+330 end

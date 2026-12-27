@@ -67,7 +67,7 @@ Lines are rough. Each ends with a test mod that does what is written there, and 
 | Step | What | Lines | Done when |
 |---|---|---|---|
 | **14-0** | **Trial.** A rule file for hooks; `PreAI`/`PostAI` of NPCs; one test AI baked and in WASM, with copies and with calls | 400-600 | done: see "14-0 result" |
-| **14a** | Registry, loading order, `mods/` with its list, load report, growing the content numbers (client's constants too), tables to the client, files beside the saves | 1,200-1,700 | an empty mod changes nothing; a new item without code is seen, carried, saved, and survives a start without the mod |
+| **14a** | Registry, loading order, `mods/` with its list, load report, growing the content numbers (client's constants too), tables to the client, files beside the saves | 1,200-1,700 (was about 1,100) | done: see "14a result" |
 | **14b** | Data: numbers of items, NPCs, projectiles; recipes, drops, shops, sets, texts | 600-900 | a mod changes one of each without code |
 | **14c-1** | Items, projectiles, buffs with code; art and sounds by path, replacing vanilla's too | 1,000-1,400 | a new weapon with its own shot, buff and picture |
 | **14c-2** | NPCs: AI, drawing, hits, death, drops, spawning, shops, bestiary; bosses and events with their "beaten" marks | 900-1,300 | a new enemy, a boss and a townsperson; one vanilla AI replaced |
@@ -115,14 +115,49 @@ random number now and then, shoots. "AI" is the time in the mod for all 200 NPCs
   around its one caller, not inside. The same is to be checked for each new hook: how many callers, how many ways out.
 - **A mod called while it waits for the game** (its AI hits an NPC whose hook is its own) works, tested with calls and copies.
 - **A mod that fails or hangs** is switched off, vanilla's code goes on (`tests/mods_wasm.rs`). A hang is noticed after 1 second; for the game that is one long stop. 14g decides the time.
-- **Price of WASM:** the host grows from 40 to 55 MB; making a small module ready takes 17 ms at the start. Everything needed was in cargo's cache. It is a feature of `trs_game` (`wasm`), off until 14a.
+- **Price of WASM:** the host grows from 40 to 55 MB; making a small module ready takes 17 ms at the start. Everything needed was in cargo's cache. It is a feature of `trs_game` (`wasm`), off until a mod can bring code (14c-1).
 - **No mods, nothing changed:** the bytes sent over 900 ticks are those from before the hooks (quiet, 200 NPCs, and with 1,000 shots). A new recording of the original (NPCs, items, movement): all 12,786
   ticks the same. `tools/pair-check.sh`: all equal. Ten older recordings: the same output with and without the hook, 285,000 ticks.
 - **Old recordings are out of date** (`~/.cache/trs-state/play`, 24 and 25 December: before the network's fields). Record anew for each group of hooks: `PARTS=npcs,items,move SIZE=3 tools/play-ticks.sh`, two
   minutes. **Open:** the scene of clicks (`PARTS=clicks`) stops being equal at a click, also without the hook: since 0acd904f the client sends `Main.stackSplit` with the click and other
-  clicks set it to 0, the recorder still plays the old form. To be brought in line before 14a relies on that scene; whether it explains every difference there is not known yet.
+  clicks set it to 0, the recorder still played the old form. **Settled in 14a:** the recorder follows; recorded anew, all 555 ticks are the same, so nothing else was behind it.
 - **Building:** a change in `trs_game` costs 3.6 minutes, a new translator output as much again. So hooks are added in groups; tests go into `tests/`, which only links; what a mod's
   module does needs no build of the game.
+
+## 14a result (2026-12-27)
+
+**The folder.** `Mods` in the folder of the saves (in the beta: `Terraria-port-data/Saves/Mods`). Example: `rust/mods/sample`, to be copied there.
+
+| File | What |
+|---|---|
+| `Mods/<any folder>/mod.toml` | `name`, `version`, `needs = [names]` |
+| `.../items.toml` | `[[item]]`: `name`, `like` (an item of vanilla by its name in the code), `title`, `tooltip`, and any of 42 values (`field` in `mods/load.rs`) |
+| `.../Images/NAME.png` | its picture, one still frame, at most 1,024 wide and high; without one it looks like the item it is like |
+| `Mods/disabled.txt` | names of mods that stay out, one a line (14e writes it from the menu) |
+| `Mods/last-load.txt` | written at each start: what was loaded, and why something was not |
+
+- **A mistake keeps the whole mod out**, with the reason, and the game goes on: a bad file, a word nobody knows, a missing need, needs in a circle, a name taken.
+- **The folder is read once per program.** Changes count from the next start on.
+- **Numbers** start at 6196, in the order of loading (needs first, then by name). They are never saved: the name is `mod:item`. Only items grow so far; the other kinds grow with their content (14c).
+- **An item starts as the one it is `like`** (`item_set_defaults`), and stands in the same lists for prefixes. In vanilla's other lists (`ItemID.Sets`), and wherever the code asks for one number, it is
+  nobody: 14b (sets) and 14c-1 (code).
+- **Saves** (`mods/saves.rs`): the `.plr` and `.wld` stay files of vanilla. While one is written, the places with a mod's item are empty; name, place, stack, prefix and favourite go into `FILE.mods`
+  beside it, with backups like the save's own. Covered: everything a character carries, wears or stores, the hand and the windows, chests, frames, racks, mannequins, hat racks, platters, jars, leashed critters.
+- **Without the mod** a yellow line in the chat says what is kept. It is written again with every save and comes back with the mod: to its place, for a character else to a free one, else it waits.
+  A `.mods` file that cannot be read is put aside (`.bad1`), not overwritten.
+- **Link:** down kind **0x9A** (`terraria_rs/src/item/modded.rs`): records, names, tooltips, picture files. Sent once, first of all, and only when there are items. **Kept by the client:** that list,
+  with the pictures (`trs_assets::root::set_instead`) and texts. No snapshot change.
+- **Rule for the translator:** `ContentSamples` takes an item's name from `mods::item_key`.
+- **New dependencies:** `toml`, `png` (both were in cargo's cache).
+
+**Checked.** No mods, and a mod without content: the same bytes sent as before 14a (900 ticks, 200 NPCs, 1,000 shots). Against the original: 12,786 ticks of NPCs, items and movement and 555 of clicks, all the
+same; `tools/pair-check.sh` all equal. `trs_game/tests/mods_items.rs` (`TRS_MOD_WORLD=` a copy of a world for its last part): a character and a world with the mod, without it, and with it again among other mods.
+In the window (`tools/capture/mods.script` with `TRS_CAPTURE_MODS`): held, swung, on the ground, eaten, tooltip; and through the menus with a character whose mod is missing, then back.
+
+**Places that go over all items** (the risk below): nothing draws at random from all of them by number. What goes over all: samples, the lists of sorting and research, emergency stacking of the world's items.
+The item a slime or a statue's mimic carries is accepted up to the new count.
+
+**Left open:** in multiplayer a mod's item becomes nothing on a server without the mod (14f compares the lists). Journey's research does not know mods' items (14b).
 
 ## Heavy mods
 
@@ -139,8 +174,11 @@ AI stays on one thread: it is not the cost (plan 77).
 - **The client's pictures by kind** (`trs_present`, 72,000 lines) know vanilla's cases only. A new kind gets vanilla's general way, or its own hook.
 - **New translator output** touches every rule. Hooks are added in groups, one build and one comparison for each group.
 
+## Decided by the user (2026-12-27)
+
+1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a).
+2. **Missing mod:** the character or world opens with a warning; the mod's items are kept in a file beside the save and come back with the mod.
+
 ## To decide by the user
 
-1. **Numbers of the link.** Step 14 needs new message kinds, a larger snapshot and new values kept by the client. Proposal: one yes for the whole step, each listed here.
-2. **Missing mod.** Proposal: the world opens after a warning, the mod's things are kept beside the save and come back with the mod.
-3. **Patches to the engine (level 4)** need the source and a build of one's own. Proposal: leave it at that, no tool for it now.
+1. **Patches to the engine (level 4)** need the source and a build of one's own. Proposal: leave it at that, no tool for it now.

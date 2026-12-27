@@ -395,7 +395,7 @@ pub fn initialize<'a>(g: &'a Gen) {
             let mut item: Ref<item::Object> = item::new(g);
             crate::given::item_set_defaults(g, &item, k, Default::default());
             g.content_samples.items_by_type.get().set(k, item.clone());
-            let mut name2: Str = item_id::search_name(item.type_.get());
+            let mut name2: Str = crate::mods::item_key(g, item.type_.get());
             g.content_samples.item_persistent_ids_by_net_ids.get().set(k, name2.clone());
             g.content_samples.item_net_ids_by_persistent_ids.get().set(name2.clone(), k);
             k += 1;

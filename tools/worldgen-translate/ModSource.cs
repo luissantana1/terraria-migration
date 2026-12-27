@@ -7,5 +7,7 @@ static class ModSource
 	{
 		// `NPC.AI` has one caller and leaves in 143 places, so the hooks stand around the call.
 		("NPC.cs", 1, "\t\tAI();\n", "\t\tif (" + H + "PreAI(this)) AI(); " + H + "PostAI(this);\n"),
+		// A mod's item has no field in `ItemID`: its name is `mod:name`.
+		("ContentSamples.cs", 1, "ItemID.Search.GetName(item.type)", H + "ItemKey(item.type)"),
 	};
 }

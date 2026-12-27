@@ -9,6 +9,8 @@ publish.workspace = true
 # packer. No Vulkan and no SDL here.
 [dependencies]
 lzxd = "0.2.7"
+# The pictures of mods (plan 82).
+png = "0.18"
 # Workspace-internal: the XWB music source implements `trs_audio::music_stream::TrackSource` (trs_audio has no
 # dependencies, so there is no cycle).
 trs_audio = { path = "../trs_audio" }

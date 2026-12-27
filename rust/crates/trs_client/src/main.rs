@@ -639,13 +639,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.6 item 1: the inventory layer's client-kept state (coin slots, sort hover); the open path waits for 10a.11.
     let mut inv_state = trs_client::inventory_layer::InventoryState::new();
     // Plan 72 10b-11: the item registry's count (the C# bridge sets the host's). Without it every item's defaults are refused here, and the
-    // recipe list and the cursor item did not draw. Vanilla's content only; mods (step 14) must send the host's count.
+    // recipe list and the cursor item did not draw. The items of mods count on top of it (`modded`).
     if let Err(e) = terraria_rs::item::registry::set_item_count(terraria_rs::item::defaults_table::VANILLA_ITEM_COUNT) {
         eprintln!("[client] item registry count: {e}");
     }
     // Plan 72, 10a.6 item 4: the recipe book (built once) and the English `Lang.inter` table (loaded with the HUD labels).
     let craft_book: Option<terraria_rs::item::recipe::RecipeBook> = terraria_rs::item::recipe::RecipeBook::build().ok();
     let mut craft_inter: Option<Vec<String>> = None;
+    let mut mod_names = 0;
     // The live route of the inventory's records (kinds 8-10 and the kind 23 hover); the queue is read by the host from 10a.11 on.
     let mut inv_route = trs_client::route_live::LiveRoute::new();
     // A loadout's button is its key for a tick.
@@ -1904,6 +1905,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         // Plan 72, 10a.2: the layer chain of this frame (UI scale 1.0 until the settings are read; the draws are wired at 10a.5-10a.9).
         // The frame's values for the HUD: the mouse and buttons (the release edges), the camera and zoom, the cursor pulse per tick.
+        trs_client::mod_items::name(loader.as_mut().and_then(|l| l.localization.as_mut()), &mut mod_names);
         if !hud_labels_tried {
             if let Some(loc) = loader.as_ref().and_then(|l| l.localization.as_ref()) {
                 hud_labels_tried = true;
