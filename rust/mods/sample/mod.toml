@@ -1,5 +1,9 @@
 # A mod that shows one of each (plan 82): new things and changes without code, and a weapon with code. Copy this folder into `Mods` in the folder of the
-# saves; its code is built by tools/build-mod.sh (mod.wasm), without it the weapon is a plain one.
+# saves and play it by Mods, Play in the main menu; its code is built by tools/build-mod.sh (mod.wasm), without it the weapon is a plain one.
 name = "sample"
 version = "1.0"
+# For the Mods menu.
+title = "Sample Mod"
+author = "The port"
+description = "Shows one of each thing a mod can bring: weapons, an armour with a set, a mount, creatures, blocks, recipes and shops."
 needs = []

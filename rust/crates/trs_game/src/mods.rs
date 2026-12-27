@@ -12,6 +12,7 @@ pub mod content;
 pub mod gear;
 pub mod hooks;
 pub mod load;
+pub mod manage;
 pub mod npcs;
 pub mod reach;
 pub mod saves;

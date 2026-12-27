@@ -6,10 +6,8 @@
 //! [`crate::menu::MenuState`]); the random draws of the randomize button come from the caller's [`MenuRandom`].
 //!
 //! Vanilla differences (listed in the plan 70 status):
-//! - The Workshop button (`SocialAPI.Workshop != null`) and the resource packs button (its `else` branch) are HIDDEN (decision
-//!   130). The row keeps its vanilla number (3: its text is `None`, which the tail skips like vanilla's null, so it is neither
-//!   drawn nor hit), the row count stays 7 and `selectedMenu` of Settings, Credits and Exit stays 4, 5 and 6; the three rows
-//!   below it are drawn one spacing (52) up with `y_offset` -52, so the visible menu has no hole (user decision 2026-12-16).
+//! - In the place of the Workshop button (`SocialAPI.Workshop != null`) and the resource packs button (its `else` branch), row 3, stands
+//!   the port's own Mods (user, 2026-12-27; plan 82, 14e-1). The other rows are vanilla's.
 //! - The Workshop hub (`UIWorkshopHub`) is not built (decision 130).
 
 use crate::menu::{mode, FrameCtx, MenuDraw, MenuEvent, MenuHook, MenuRandom, PendingAppearance, Rgba};
@@ -30,6 +28,8 @@ pub(crate) fn run(ctx: &mut FrameCtx) -> bool {
         connect_wait(ctx, false);
     } else if m == mode::MAIN {
         main_buttons(ctx);
+    } else if m == mode::MODS {
+        mods_page(ctx);
     } else if m == mode::CHARACTER_SELECT {
         character_select(ctx);
     } else if m == mode::CHARACTER_OPTIONS {
@@ -60,8 +60,8 @@ fn main_row(ctx: &mut FrameCtx, row: usize, text: String) -> bool {
     ctx.state.selected_menu == row as i32
 }
 
-/// `Main.cs` 50007-50090: mode 0, the main buttons. The session resets (50027-50035) come first. The Workshop and resource
-/// pack row (3) is hidden (decision 130) but keeps its number: the rows after it keep vanilla's 4, 5 and 6.
+/// `Main.cs` 50007-50090: mode 0, the main buttons. The session resets (50027-50035) come first. Row 3 is
+/// the port's own.
 fn main_buttons(ctx: &mut FrameCtx) {
     ctx.events.push(MenuEvent::ResetMainMenuSession);
     ctx.set_net_mode(0);
@@ -89,9 +89,9 @@ fn main_buttons(ctx: &mut FrameCtx) {
         ctx.set_mode(mode::MENU_UI_STATE);
         ctx.events.push(MenuEvent::OpenMenuUiScreen("achievements"));
     }
-    // Row 3 is the hidden Workshop or resource packs row: no text, no draw, no hit; the rows below move up one spacing.
-    for row in 4..7 {
-        ctx.item(row).y_offset = -52;
+    if main_row(ctx, 3, "Mods".into()) {
+        ctx.sound(10);
+        ctx.set_mode(mode::MODS);
     }
     // Settings (the language list's back target is 11, the options screen is 8g1f).
     let text = ctx.menu(14);
@@ -110,6 +110,26 @@ fn main_buttons(ctx: &mut FrameCtx) {
     let text = ctx.menu(15);
     if main_row(ctx, 6, text) {
         ctx.events.push(MenuEvent::QuitGame);
+    }
+}
+
+/// The Mods menu: Play, with the characters and worlds of games with mods; Manage Mods; Back.
+fn mods_page(ctx: &mut FrameCtx) {
+    ctx.items.y_start = 220;
+    ctx.items.spacing = 52;
+    ctx.items.count = 3;
+    for (row, (text, screen)) in [("Play", "mods_play"), ("Manage Mods", "mods_manage")].into_iter().enumerate() {
+        if main_row(ctx, row, text.into()) {
+            ctx.sound(10);
+            ctx.set_mode(mode::MENU_UI_STATE);
+            ctx.events.push(MenuEvent::OpenMenuUiScreen(screen));
+        }
+    }
+    let back = ctx.menu(5);
+    ctx.item(2).text = Some(back);
+    if hit(ctx, 2) {
+        ctx.sound(11);
+        ctx.set_mode(mode::MAIN);
     }
 }
 
@@ -331,18 +351,21 @@ mod tests {
     }
 
     #[test]
-    fn main_buttons_hide_the_workshop_and_resource_packs_row_but_keep_vanillas_numbers() {
+    fn main_buttons_have_mods_in_the_place_of_the_workshop() {
         let mut s = MenuState::default();
         let f = run_at(&mut s, &input(), mode::MAIN, -1, false);
         assert_eq!(f.items.count, 7, "vanilla's num5");
         let texts: Vec<Option<&str>> = f.items.items[..7].iter().map(|r| r.text.as_deref()).collect();
-        assert_eq!(texts, [Some("Single Player"), Some("Multiplayer"), Some("Achievements"), None, Some("Settings"), Some("Credits"), Some("Exit")]);
+        assert_eq!(texts, [Some("Single Player"), Some("Multiplayer"), Some("Achievements"), Some("Mods"), Some("Settings"), Some("Credits"), Some("Exit")]);
         let offsets: Vec<i32> = f.items.items[..7].iter().map(|r| r.y_offset).collect();
-        assert_eq!(offsets, [0, 0, 0, 0, -52, -52, -52], "the rows below the hidden one close the gap");
-        // Clicking the hidden row's number does nothing.
+        assert_eq!(offsets, [0; 7]);
         let mut s2 = MenuState::default();
         let f2 = run_at(&mut s2, &input(), mode::MAIN, 3, false);
-        assert!(!f2.events.iter().any(|e| matches!(e, MenuEvent::SetMenuMode(_) | MenuEvent::QuitGame)));
+        assert!(f2.events.contains(&MenuEvent::SetMenuMode(mode::MODS)));
+        // And its page.
+        let mut page = |row, back| run_at(&mut MenuState::default(), &input(), mode::MODS, row, back).events;
+        assert!(page(0, false).contains(&MenuEvent::OpenMenuUiScreen("mods_play")) && page(1, false).contains(&MenuEvent::OpenMenuUiScreen("mods_manage")));
+        assert!(page(2, false).contains(&MenuEvent::SetMenuMode(mode::MAIN)) && page(-1, true).contains(&MenuEvent::SetMenuMode(mode::MAIN)));
         assert!(f.events.contains(&MenuEvent::ResetMainMenuSession));
         assert!(f.events.contains(&MenuEvent::SetNetMode(0)));
         assert_eq!(f.items.y_start, 220);
@@ -369,7 +392,7 @@ mod tests {
         assert!(f.events.contains(&MenuEvent::SetMenuMode(888)));
         assert!(f.events.contains(&MenuEvent::OpenMenuUiScreen("achievements")));
 
-        // Row 4 (Settings; row 3 is the hidden one): mode 11.
+        // Row 4 (Settings; row 3 is Mods): mode 11.
         let mut s = MenuState::default();
         let f = run_at(&mut s, &input(), mode::MAIN, 4, false);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(11)));

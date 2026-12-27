@@ -1,7 +1,7 @@
-//! Plan 82, 14a: the mods in the folder `Mods` of the saves, read once when the program starts.
+//! Plan 82, 14a: the mods in the folder `Mods`, read once when a game with mods starts (`manage`: which games are that).
 //!
 //! ```text
-//! Mods/<any folder>/mod.toml        name = "test", version = "1.0", needs = ["other"]
+//! Mods/<any folder>/mod.toml        name = "test", version = "1.0", needs = ["other"]; for the menu: title, author, description
 //!                  /items.toml      [[item]] name = "blade", like = "CopperShortsword", title = "…", tooltip = "…", damage = 40, …
 //!                  /….toml          what it changes in vanilla (14b): see `content`
 //!                  /projectiles.toml, /buffs.toml, /npcs.toml     [[projectile]], [[buff]] and [[npc]]: see `read_projectile`, `read_buff`, `read_npc`
@@ -20,6 +20,7 @@
 
 use super::content::{npc_field, projectile_field, when_of, Content, Reader, Values, When};
 use crate::state::{buff_id, item_id, npc, npcid, projectile, projectile_id, tile_id, wall_id};
+use super::manage::{self, Seen, State};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -229,6 +230,8 @@ pub struct Loaded {
     pub content: Content,
     /// The lines of `last-load.txt`.
     pub report: Vec<String>,
+    /// Every mod of the folder, for the menu.
+    pub seen: Vec<Seen>,
     /// The tiles of mods something is made at.
     pub stations: Vec<i32>,
 }
@@ -320,6 +323,15 @@ impl Loaded {
         }
         self.content.texts.iter().for_each(|(k, s)| texts.manager.set_text(k, s));
     }
+    fn say(&mut self, m: &Mod, state: State) {
+        if let Some(s) = self.seen.iter_mut().find(|s| s.folder == m.folder) {
+            s.state = state;
+        }
+    }
+    fn out(&mut self, m: &Mod, why: String) {
+        self.report.push(format!("{} {}: NOT LOADED: {why}", m.name, m.version));
+        self.say(m, State::Broken(why));
+    }
     /// For the player: on the console and in the file. Nothing when there is no folder.
     pub fn tell(&self, saves: &str) {
         self.report.iter().for_each(|l| println!("[MODS] {l}"));
@@ -332,7 +344,7 @@ impl Loaded {
     }
     fn write(&self, saves: &str, notes: &[String]) {
         if !self.report.is_empty() && !saves.is_empty() {
-            let file = folder(saves).join("last-load.txt");
+            let Some(file) = manage::mods_of(Path::new(saves)).map(|m| m.join("last-load.txt")) else { return };
             if let Err(e) = trs_saveguard::write(&file, [&self.report, notes].concat().join("\n") + "\n") {
                 println!("[MODS] {} not written: {e}", file.display());
             }
@@ -340,18 +352,17 @@ impl Loaded {
     }
 }
 
-fn folder(saves: &str) -> PathBuf {
-    Path::new(saves).join("Mods")
-}
+static KNOWN: Mutex<BTreeMap<String, Arc<Loaded>>> = Mutex::new(BTreeMap::new());
 
 /// The mods of this save folder. What changes in the folder counts from the next start of the program on: the numbers must stay what they are.
 pub fn of(saves: &str) -> Arc<Loaded> {
-    static KNOWN: Mutex<BTreeMap<String, Arc<Loaded>>> = Mutex::new(BTreeMap::new());
-    if saves.is_empty() {
-        return Default::default();
-    }
+    let Some(folder) = manage::mods_of(Path::new(saves)) else { return Default::default() };
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    known.entry(saves.to_string()).or_insert_with(|| Arc::new(read(&folder(saves)))).clone()
+    known.entry(saves.to_string()).or_insert_with(|| Arc::new(read(&folder))).clone()
+}
+/// The next `of` reads the folders anew. Only for a program that has no game running with them (the window: its games are other programs).
+pub fn forget() {
+    KNOWN.lock().unwrap_or_else(|e| e.into_inner()).clear();
 }
 
 pub fn read(folder: &Path) -> Loaded {
@@ -364,12 +375,29 @@ pub fn read(folder: &Path) -> Loaded {
     let mut found: BTreeMap<String, Mod> = BTreeMap::new();
     for f in &folders {
         let place = f.file_name().unwrap_or_default().to_string_lossy();
-        match read_mod(f) {
-            Ok(m) if off.contains(m.name.as_str()) => l.report.push(format!("{} {}: switched off", m.name, m.version)),
-            Ok(m) if found.contains_key(&m.name) => l.report.push(format!("folder {place}: NOT LOADED: there is another mod called {}", m.name)),
-            Ok(m) => drop(found.insert(m.name.clone(), m)),
-            Err(e) => l.report.push(format!("folder {place}: NOT LOADED: {e}")),
+        let card = read_card(f);
+        let mut seen = card.as_ref().map_or_else(
+            |_| Seen { folder: f.clone(), name: place.to_string(), known: false, title: place.to_string(), version: String::new(), author: String::new(), description: String::new(), needs: vec![], state: State::Off },
+            Seen::clone,
+        );
+        // One that is off may have mistakes.
+        if seen.known && off.contains(seen.name.as_str()) {
+            l.report.push(format!("{} {}: switched off", seen.name, seen.version));
+            l.seen.push(seen);
+            continue;
         }
+        let why = match card.and_then(|c| read_mod(f, &c)) {
+            Ok(m) if found.contains_key(&m.name) => format!("there is another mod called {}", m.name),
+            Ok(m) => {
+                found.insert(m.name.clone(), m);
+                l.seen.push(seen);
+                continue;
+            }
+            Err(e) => e,
+        };
+        l.report.push(format!("folder {place}: NOT LOADED: {why}"));
+        seen.state = State::Broken(why);
+        l.seen.push(seen);
     }
     // First what the others need, else by name.
     loop {
@@ -379,7 +407,7 @@ pub fn read(folder: &Path) -> Loaded {
         let mut m = found.remove(&next).unwrap();
         let most = MOST - (PROJECTILE_TYPES - 1);
         if l.items.len() + m.items.len() > MOST || l.projectiles.len() + m.projectiles.len() > most || l.npcs.len() + m.npcs.len() > most {
-            l.report.push(format!("{next} {}: NOT LOADED: more than {MOST} new items, {most} projectiles or {most} NPCs in all", m.version));
+            l.out(&m, format!("more than {MOST} new items, {most} projectiles or {most} NPCs in all"));
             continue;
         }
         let first = VANILLA_ITEM_COUNT + l.items.len() as i32;
@@ -426,11 +454,13 @@ pub fn read(folder: &Path) -> Loaded {
                 let functions = 0;
                 let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.npcs.len(), "new NPCs"), (m.tiles.len(), "tiles"), (m.walls.len(), "walls"), (m.gear.sets.len(), "sets"), (m.gear.classes.len(), "kinds of damage"), (m.gear.prefixes.len(), "prefixes"), (m.gear.mounts.len(), "mounts"), (m.sounds.len(), "sounds"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
                 let more: String = more.iter().filter(|a| a.0 > 0).map(|a| format!(", {} {}", a.0, a.1)).collect();
-                l.report.push(format!("{next} {}: loaded, {} items{more}{}", m.version, m.items.len(), counts));
+                let what = format!("{} items{more}{counts}", m.items.len());
+                l.report.push(format!("{next} {}: loaded, {what}", m.version));
+                l.say(&m, State::On(what));
                 l.content.add(c);
             }
             Err(e) => {
-                l.report.push(format!("{next} {}: NOT LOADED: {e}", m.version));
+                l.out(&m, e);
                 continue;
             }
         }
@@ -455,7 +485,7 @@ pub fn read(folder: &Path) -> Loaded {
     for m in found.values() {
         let missing: Vec<&str> = m.needs.iter().map(String::as_str).filter(|n| !l.mods.iter().any(|m| m.name == *n)).collect();
         let circle = if missing.iter().all(|n| found.contains_key(*n)) { " (they wait for each other, or for one that is not there)" } else { "" };
-        l.report.push(format!("{} {}: NOT LOADED: it needs {}{circle}", m.name, m.version, missing.join(", ")));
+        l.out(m, format!("it needs {}{circle}", missing.join(", ")));
     }
     l
 }
@@ -488,7 +518,8 @@ pub(super) fn nothing_left(t: &Table) -> Result<(), String> {
     t.keys().next().map_or(Ok(()), |k| Err(format!("{k} is not known")))
 }
 
-fn read_mod(folder: &Path) -> Result<Mod, String> {
+/// `mod.toml`: what a mod says of itself.
+fn read_card(folder: &Path) -> Result<Seen, String> {
     let mut t = table(&folder.join("mod.toml"))?;
     let in_file = |e: String| format!("mod.toml: {e}");
     let name = good_name(&mut t).map_err(in_file)?;
@@ -497,7 +528,15 @@ fn read_mod(folder: &Path) -> Result<Mod, String> {
         None => vec![],
         Some(v) => v.try_into().map_err(|_| "mod.toml: needs is not a list of names")?,
     };
+    let mut word = |k: &str| text(&mut t, k).map_err(in_file).map(Option::unwrap_or_default);
+    let (title, author, description) = (word("title")?, word("author")?, word("description")?);
     nothing_left(&t).map_err(in_file)?;
+    let title = if title.is_empty() { name.clone() } else { title };
+    Ok(Seen { folder: folder.to_path_buf(), name, known: true, title, version, author, description, needs, state: State::Off })
+}
+
+fn read_mod(folder: &Path, card: &Seen) -> Result<Mod, String> {
+    let (name, version, needs) = (card.name.clone(), card.version.clone(), card.needs.clone());
     let items = rows(folder, "items.toml", "item", |t| read_item(folder, &name, t), |i| &i.key)?;
     let projectiles = rows(folder, "projectiles.toml", "projectile", |t| read_projectile(folder, &name, t), |i| &i.key)?;
     let buffs = rows(folder, "buffs.toml", "buff", |t| read_buff(folder, &name, t), |i| &i.key)?;

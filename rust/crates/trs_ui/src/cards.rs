@@ -1,0 +1,305 @@
+//! Plan 82, 14e-1: the pages of the Mods menu, which vanilla does not have: a title, a list of cards with a text and buttons each, and buttons under the
+//! list. They look like vanilla's lists of characters and worlds (`world_select`). A question or a message is one card.
+
+use crate::bestiary_info::FANCY_MOUSE_OVER;
+use crate::bestiary_screen::set_panel_colors;
+use crate::draw::{color_mul, draw_tree, Assets, DrawInput};
+use crate::input::MouseKind;
+use crate::list;
+use crate::style::StyleDimension as SD;
+use crate::text;
+use crate::textdraw::TextFonts;
+use crate::tree::{ElementTree, NodeId, KIND_ELEMENT};
+use crate::user_interface::{FrameInput, UserInterface};
+use crate::widgets::{self, Widget};
+use trs_render::ui::{UiBatch, UiError};
+
+pub const WHITE: [u8; 4] = [255; 4];
+pub const GREY: [u8; 4] = [170, 170, 180, 255];
+pub const GREEN: [u8; 4] = [120, 220, 120, 255];
+pub const RED: [u8; 4] = [255, 120, 110, 255];
+const LINE: f32 = 22.0;
+const TEXT: f32 = 0.9;
+const BUTTON: f32 = 32.0;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Card {
+    pub title: String,
+    /// At the right of the title.
+    pub state: (String, [u8; 4]),
+    pub lines: Vec<(String, [u8; 4])>,
+    pub buttons: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Page {
+    pub title: String,
+    pub cards: Vec<Card>,
+    /// One or two in a row; the first row is as large as vanilla's Back and New, a second one is small.
+    pub buttons: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardsOut {
+    /// The button of a card: the card, and which of its buttons.
+    Card(usize, usize),
+    Button(usize),
+}
+
+pub struct CardsScreen {
+    pub ui: UserInterface,
+    root: NodeId,
+    list: NodeId,
+    scrollbar: NodeId,
+    buttons: Vec<(NodeId, CardsOut)>,
+}
+
+fn at_rest() -> ([u8; 4], [u8; 4]) {
+    (color_mul([63, 82, 151, 255], 0.7), [0, 0, 0, 255])
+}
+
+/// The text in lines of at most `width`; a word that is longer is cut.
+fn wrap(fonts: &TextFonts, s: &str, width: f32) -> Vec<String> {
+    let fits = |t: &str| text::measure_small(fonts, t, TEXT)[0] <= width;
+    let mut all = vec![];
+    for part in s.lines() {
+        let mut line = String::new();
+        for word in part.split_whitespace() {
+            let longer = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
+            if fits(&longer) {
+                line = longer;
+                continue;
+            }
+            if !line.is_empty() {
+                all.push(std::mem::take(&mut line));
+            }
+            for c in word.chars() {
+                line.push(c);
+                if !fits(&line) && line.chars().count() > 1 {
+                    line.pop();
+                    all.push(std::mem::replace(&mut line, c.to_string()));
+                }
+            }
+        }
+        all.push(line);
+    }
+    all
+}
+
+fn button(tree: &mut ElementTree, assets: &Assets, words: &str, scale: f32, large: bool) -> NodeId {
+    let b = text::new_text_panel(tree, assets, words, scale, large);
+    tree.get_mut(b).listens |= [MouseKind::MouseOver, MouseKind::MouseOut, MouseKind::LeftClick].iter().fold(0, |n, k| n | k.bit());
+    b
+}
+
+fn words(tree: &mut ElementTree, assets: &Assets, words: &str, scale: f32, color: [u8; 4]) -> NodeId {
+    let t = text::new_ui_text(tree, assets, words, scale, false);
+    if let Widget::Text(w) = &mut tree.get_mut(t).widget {
+        w.color = color;
+    }
+    t
+}
+
+/// The button under the two of a list of vanilla ("Copy one from vanilla").
+pub fn button_below(tree: &mut ElementTree, assets: &Assets, outer: NodeId, label: &str) -> NodeId {
+    let b = button(tree, assets, label, 0.45, true);
+    let e = tree.get_mut(b);
+    (e.width, e.height, e.v_align) = (SD::new(0.0, 1.0), SD::from_pixels(38.0), 1.0);
+    // Its text lies in the middle of the lower height.
+    (e.padding[1], e.padding[3]) = (8.0, 8.0);
+    tree.append(outer, b);
+    b
+}
+
+/// The look of a button under the mouse, with vanilla's sound.
+pub fn hover(tree: &mut ElementTree, b: NodeId, kind: MouseKind) {
+    match kind {
+        MouseKind::MouseOver => {
+            tree.sounds.push(widgets::SOUND_UI_HOVER);
+            set_panel_colors(tree, b, [73, 94, 171, 255], FANCY_MOUSE_OVER);
+        }
+        MouseKind::MouseOut => {
+            let (back, border) = at_rest();
+            set_panel_colors(tree, b, back, border);
+        }
+        _ => {}
+    }
+}
+
+impl CardsScreen {
+    pub fn new(screen: [f32; 2], assets: &Assets, page: &Page, input: &FrameInput) -> Self {
+        let fonts = assets.fonts();
+        let mut tree = ElementTree::new(screen, 1.0);
+        let root = tree.new_state("UIMods");
+        let outer = tree.new_element("UIElement", KIND_ELEMENT);
+        let e = tree.get_mut(outer);
+        (e.width, e.max_width, e.h_align) = (SD::new(0.0, 0.8), SD::from_pixels(650.0), 0.5);
+        (e.top, e.height) = (SD::from_pixels(220.0), SD::new(-220.0, 1.0));
+        tree.append(root, outer);
+        let container = widgets::new_panel(&mut tree, assets, None);
+        let e = tree.get_mut(container);
+        (e.width, e.height) = (SD::new(0.0, 1.0), SD::new(-110.0, 1.0));
+        set_panel_colors(&mut tree, container, color_mul([33, 43, 79, 255], 0.8), [0, 0, 0, 255]);
+        tree.append(outer, container);
+        let list = list::new_list(&mut tree, "UIList");
+        let e = tree.get_mut(list);
+        (e.width, e.height) = (SD::new(-25.0, 1.0), SD::new(0.0, 1.0));
+        list::configure(&mut tree, list, 5.0, true);
+        tree.append(container, list);
+        let scrollbar = widgets::new_scrollbar(&mut tree, assets, false);
+        let e = tree.get_mut(scrollbar);
+        (e.height, e.h_align) = (SD::new(0.0, 1.0), 1.0);
+        list::set_scrollbar(&mut tree, list, scrollbar);
+        tree.append(container, scrollbar);
+
+        let title = text::new_text_panel(&mut tree, assets, &page.title, 0.8, true);
+        let e = tree.get_mut(title);
+        (e.h_align, e.top) = (0.5, SD::from_pixels(-40.0));
+        tree.set_padding(title, 15.0);
+        set_panel_colors(&mut tree, title, [73, 94, 171, 255], [0, 0, 0, 255]);
+        tree.append(outer, title);
+
+        let mut buttons = vec![];
+        for (row, two) in page.buttons.chunks(2).enumerate() {
+            for (n, label) in two.iter().enumerate() {
+                let b = button(&mut tree, assets, label, if row == 0 { 0.7 } else { 0.45 }, true);
+                let e = tree.get_mut(b);
+                e.width = if two.len() == 1 { SD::new(0.0, 1.0) } else { SD::new(-10.0, 0.5) };
+                (e.v_align, e.h_align) = (1.0, n as f32);
+                if row == 0 {
+                    (e.height, e.top) = (SD::from_pixels(50.0), SD::from_pixels(-45.0));
+                } else {
+                    e.height = SD::from_pixels(38.0);
+                    (e.padding[1], e.padding[3]) = (8.0, 8.0);
+                }
+                tree.append(outer, b);
+                buttons.push((b, CardsOut::Button(row * 2 + n)));
+            }
+        }
+
+        tree.recalculate(root);
+        // The list has the room for the scroll bar kept free, so the width does not depend on it.
+        let width = tree.inner_dimensions(container).width - 25.0 - 20.0;
+        for (i, c) in page.cards.iter().enumerate() {
+            let card = widgets::new_panel(&mut tree, assets, None);
+            tree.set_padding(card, 10.0);
+            let mut y = 0.0;
+            if !c.title.is_empty() {
+                let t = words(&mut tree, assets, &c.title, 1.1, WHITE);
+                tree.append(card, t);
+                let s = words(&mut tree, assets, &c.state.0, 1.0, c.state.1);
+                tree.get_mut(s).h_align = 1.0;
+                tree.append(card, s);
+                y += 28.0;
+            }
+            for (line, color) in c.lines.iter().flat_map(|(l, color)| wrap(&fonts, l, width).into_iter().map(move |l| (l, *color))) {
+                let t = words(&mut tree, assets, &line, TEXT, color);
+                tree.get_mut(t).top = SD::from_pixels(y);
+                tree.append(card, t);
+                y += LINE;
+            }
+            if !c.buttons.is_empty() {
+                y += 4.0;
+                let mut x = 0.0;
+                for (n, label) in c.buttons.iter().enumerate() {
+                    let b = button(&mut tree, assets, label, 0.9, false);
+                    let wide = text::measure_small(&fonts, label, 0.9)[0] + 28.0;
+                    let e = tree.get_mut(b);
+                    (e.left, e.top) = (SD::from_pixels(x), SD::from_pixels(y));
+                    (e.width, e.height) = (SD::from_pixels(wide), SD::from_pixels(BUTTON));
+                    (e.padding[1], e.padding[3]) = (7.0, 5.0);
+                    tree.append(card, b);
+                    buttons.push((b, CardsOut::Card(i, n)));
+                    x += wide + 8.0;
+                }
+                y += BUTTON;
+            }
+            let e = tree.get_mut(card);
+            (e.width, e.height) = (SD::new(0.0, 1.0), SD::from_pixels(y + 20.0));
+            list::add(&mut tree, list, card);
+        }
+        tree.recalculate(root);
+        let mut ui = UserInterface::new(tree);
+        ui.is_visible = true;
+        ui.set_state(Some(root), input);
+        CardsScreen { ui, root, list, scrollbar, buttons }
+    }
+
+    /// How far down the list is, for a page that is built anew.
+    pub fn scrolled(&self) -> f32 {
+        match &self.ui.tree.get(self.scrollbar).widget {
+            Widget::Scrollbar(s) => s.view_position,
+            _ => 0.0,
+        }
+    }
+    pub fn scroll_to(&mut self, at: f32) {
+        list::update_scrollbar(&mut self.ui.tree, self.list);
+        if let Widget::Scrollbar(s) = &mut self.ui.tree.get_mut(self.scrollbar).widget {
+            s.set_view_position(at);
+        }
+    }
+
+    /// The first button pressed in this frame. The caller plays the click's sound, which depends on what it does.
+    pub fn update(&mut self, input: &FrameInput) -> Option<CardsOut> {
+        self.ui.events.clear();
+        self.ui.update(input);
+        let mut out = None;
+        for ev in std::mem::take(&mut self.ui.events) {
+            let Some(&(b, what)) = self.buttons.iter().find(|b| b.0 == ev.listening) else { continue };
+            hover(&mut self.ui.tree, b, ev.kind);
+            if ev.kind == MouseKind::LeftClick {
+                out = out.or(Some(what));
+            }
+        }
+        out
+    }
+
+    pub fn draw(&mut self, input: DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
+        draw_tree(&mut self.ui.tree, self.root, input, batch)
+    }
+
+    /// The middle of a button, for tests and for scripts.
+    pub fn place(&self, what: CardsOut) -> Option<[f32; 2]> {
+        let d = self.ui.tree.dimensions(self.buttons.iter().find(|b| b.1 == what)?.0);
+        Some([d.x + d.width / 2.0, d.y + d.height / 2.0])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rest(mouse: [f32; 2], left: bool) -> FrameInput {
+        FrameInput { mouse, left, right: false, scroll: 0, total_ms: 0.0, elapsed_ms: 16.0, game_menu: true, ignore_mouse_interface: false }
+    }
+    fn screen(cards: usize) -> CardsScreen {
+        let card = Card { title: "One".into(), state: ("On".into(), GREEN), lines: vec![("a text".into(), WHITE), ("two\nlines".into(), GREY)], buttons: vec!["Turn off".into(), "Delete".into()] };
+        let page = Page { title: "Mods".into(), cards: vec![card; cards], buttons: ["Back", "Open", "All on", "All off"].map(String::from).to_vec() };
+        CardsScreen::new([1280.0, 720.0], &crate::world_list_item::test_support::world_assets(), &page, &rest([0.0; 2], false))
+    }
+
+    #[test]
+    fn every_button_says_which_it_is() {
+        let mut s = screen(2);
+        // A page takes no click at first.
+        s.update(&FrameInput { elapsed_ms: 500.0, ..rest([0.0; 2], false) });
+        for what in [CardsOut::Card(0, 0), CardsOut::Card(0, 1), CardsOut::Card(1, 1), CardsOut::Button(0), CardsOut::Button(1), CardsOut::Button(3)] {
+            let at = s.place(what).unwrap();
+            let said: Vec<_> = [false, true, false].iter().filter_map(|l| s.update(&rest(at, *l))).collect();
+            assert_eq!(said, [what], "at {at:?}");
+        }
+        // Three lines, the title and the buttons.
+        let items = s.ui.tree.get(s.list).list.as_ref().unwrap().items.clone();
+        assert_eq!(s.ui.tree.dimensions(items[0]).height, 20.0 + 28.0 + 3.0 * LINE + 4.0 + BUTTON);
+    }
+
+    #[test]
+    fn a_list_built_anew_stays_where_it_was() {
+        let mut s = screen(20);
+        s.scroll_to(300.0);
+        assert_eq!(s.scrolled(), 300.0);
+        let mut again = screen(20);
+        again.scroll_to(s.scrolled());
+        assert_eq!(again.scrolled(), 300.0);
+    }
+}

@@ -76,6 +76,11 @@ impl Assets {
         tex
     }
 
+    /// The name is free again: it can be added with another picture. What has the old texture keeps it.
+    pub fn forget(&mut self, name: &str) {
+        self.by_name.remove(name);
+    }
+
     /// The number of textures in the set.
     pub fn len(&self) -> usize {
         self.textures.len()

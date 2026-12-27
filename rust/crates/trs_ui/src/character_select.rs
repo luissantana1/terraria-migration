@@ -65,6 +65,8 @@ pub struct CharSelectInput {
 /// The out events of the screen (the host performs them).
 #[derive(Clone, Debug, PartialEq)]
 pub enum CharSelectOut {
+    /// The button of `add_button` (the port's own).
+    Extra,
     LoadPlayers,
     Back,
     NewCharacter,
@@ -90,6 +92,7 @@ pub struct CharSelectScreen {
     scrollbar: NodeId,
     back: NodeId,
     new: NodeId,
+    extra: Option<NodeId>,
     /// `_isScrollbarAttached`.
     scroll_attached: bool,
     /// The saved files (the host's list, with the favourite toggles the screen applied since).
@@ -260,6 +263,7 @@ impl CharSelectScreen {
             scrollbar,
             back,
             new,
+            extra: None,
             scroll_attached: false,
             players,
             state: CharSelectState::default(),
@@ -273,6 +277,14 @@ impl CharSelectScreen {
     /// The screen's tree (the layout and the draws read it).
     pub fn tree(&self) -> &ElementTree {
         &self.ui.tree
+    }
+
+    /// The port's own button, under Back and New (plan 82, 14e-1).
+    pub fn add_button(&mut self, label: &str) {
+        let tree = &mut self.ui.tree;
+        let outer = tree.get(self.container).parent.expect("the page holds the list");
+        self.extra = Some(crate::cards::button_below(tree, &self.assets, outer, label));
+        tree.recalculate(self.root);
     }
 
     /// The number of list items.
@@ -409,6 +421,14 @@ impl CharSelectScreen {
 
     fn handle(&mut self, ev: &MouseEvent, out: &mut Vec<CharSelectOut>) {
         let (k, l, t) = (ev.kind, ev.listening, ev.target);
+        if Some(l) == self.extra {
+            crate::cards::hover(&mut self.ui.tree, l, k);
+            if k == MouseKind::LeftClick {
+                self.ui.tree.sounds.push(10);
+                out.push(CharSelectOut::Extra);
+            }
+            return;
+        }
         // `Click_GoBack` and `NewCharacterClick`, and the faded hover of the two text buttons (`FadedMouseOver` and `Out`).
         if l == self.back || l == self.new {
             match k {

@@ -153,6 +153,8 @@ pub mod mode {
 
     /// `1000001`: the rejection page of a connection (8g1h).
     pub const CONNECT_REJECTED: i32 = 1000001;
+    /// The Mods menu (plan 82, 14e-1). Not one of vanilla's.
+    pub const MODS: i32 = 10000;
 }
 
 /// The registry: the mode value and its name. Used by the routing tests and by a mod that refers to a screen by name.
@@ -212,6 +214,7 @@ pub const MODE_NAMES: &[(i32, &str)] = &[
     (mode::WORLD_SIZE, "world_size"),
     (mode::CONNECT_STATUS, "connect_status"),
     (mode::CONNECT_REJECTED, "connect_rejected"),
+    (mode::MODS, "mods"),
 ];
 
 /// A colour as vanilla's `Color` (R, G, B, A bytes).

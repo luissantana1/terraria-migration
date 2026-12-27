@@ -65,6 +65,8 @@ pub struct WorldSelectInput {
 /// The out events of the screen (the host performs them).
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorldSelectOut {
+    /// The button of `add_button` (the port's own).
+    Extra,
     LoadWorlds,
     /// `Main.menuMode = menu_mode` (12 for multiplayer, else 1).
     Back { menu_mode: i32 },
@@ -90,6 +92,7 @@ pub struct WorldSelectScreen {
     scrollbar: NodeId,
     back: NodeId,
     new: NodeId,
+    extra: Option<NodeId>,
     scroll_attached: bool,
     /// The saved worlds (the host's list, with the favourite toggles the screen applied since).
     pub worlds: Vec<WorldIn>,
@@ -234,6 +237,7 @@ impl WorldSelectScreen {
             scrollbar,
             back,
             new,
+            extra: None,
             scroll_attached: false,
             worlds,
             state: WorldSelectState { favorites_cache: Vec::new(), newly_generated },
@@ -245,6 +249,14 @@ impl WorldSelectScreen {
 
     pub fn tree(&self) -> &ElementTree {
         &self.ui.tree
+    }
+
+    /// The port's own button, under Back and New (plan 82, 14e-1).
+    pub fn add_button(&mut self, label: &str) {
+        let tree = &mut self.ui.tree;
+        let outer = tree.get(self.container).parent.expect("the page holds the list");
+        self.extra = Some(crate::cards::button_below(tree, &self.assets, outer, label));
+        tree.recalculate(self.root);
     }
 
     pub fn item_count(&self) -> usize {
@@ -372,6 +384,14 @@ impl WorldSelectScreen {
 
     fn handle(&mut self, ev: &MouseEvent, out: &mut Vec<WorldSelectOut>) {
         let (k, l, t) = (ev.kind, ev.listening, ev.target);
+        if Some(l) == self.extra {
+            crate::cards::hover(&mut self.ui.tree, l, k);
+            if k == MouseKind::LeftClick {
+                self.ui.tree.sounds.push(10);
+                out.push(WorldSelectOut::Extra);
+            }
+            return;
+        }
         if l == self.back || l == self.new {
             match k {
                 MouseKind::LeftClick if l == self.back => {

@@ -171,6 +171,12 @@ impl UiBridge {
         tex
     }
 
+    /// See [`Content::forget`].
+    pub fn forget(&mut self, key: &str) {
+        self.assets.forget(key);
+        self.dynamic_failed.remove(key);
+    }
+
     /// The fonts (`None` until the bridge is ready).
     pub fn fonts(&self) -> Option<Rc<TextFonts>> {
         self.fonts.clone()

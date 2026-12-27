@@ -82,6 +82,7 @@ const MODE_MODULES: &[(i32, &str)] = &[
     (mode::CONNECT, "menu_modes_c"),
     (mode::CONNECT_WAIT, "menu_modes_c"),
     (mode::MAIN, "menu_modes_c"),
+    (mode::MODS, "menu_modes_c"),
     (mode::CHARACTER_SELECT, "menu_modes_c"),
     (mode::CHARACTER_OPTIONS, "menu_modes_c"),
     (mode::DIFFICULTY, "menu_modes_d"),
@@ -145,6 +146,9 @@ const UI_SCREENS: &[(&str, ScreenKind, &str, &str)] = &[
     ("world_load", ScreenKind::MenuUiState, "world_load", ""),
     ("achievements", ScreenKind::MenuUiState, "achievements_menu", ""),
     ("manage_controls", ScreenKind::MenuUiState, "controls_screen", ""),
+    // The port's own (plan 82, 14e-1).
+    ("mods_manage", ScreenKind::MenuUiState, "cards", ""),
+    ("mods_play", ScreenKind::MenuUiState, "cards", ""),
     ("bestiary", ScreenKind::IngameUiState, "bestiary_screen", ""),
     ("emotes", ScreenKind::IngameUiState, "emote_menu", ""),
     ("creative_powers", ScreenKind::IngameUiState, "creative_powers_menu", ""),
@@ -370,7 +374,7 @@ mod tests {
             }
         }
         let want: BTreeSet<String> =
-            ["achievements", "character_backup_confirmation", "character_select", "manage_controls", "world_select"].iter().map(|s| s.to_string()).collect();
+            ["achievements", "character_backup_confirmation", "character_select", "manage_controls", "mods_manage", "mods_play", "world_select"].iter().map(|s| s.to_string()).collect();
         assert_eq!(seen, want, "the strings the built code sends");
     }
 
@@ -476,7 +480,7 @@ mod tests {
         // And the registry has no mode the chain does not know.
         for e in r.entries() {
             if let ScreenKind::MenuMode(v) = e.kind {
-                assert!(found.contains(&v), "{} ({v}) is not in vanilla's chain", e.name);
+                assert!(found.contains(&v) || v == mode::MODS, "{} ({v}) is not in vanilla's chain", e.name);
             }
         }
     }

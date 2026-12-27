@@ -1036,6 +1036,10 @@ pub fn main() -> i32 {
         Ok(h) => h,
         Err(e) => {
             eprintln!("[HOST] {e}");
+            // For the window that started it.
+            if let Some(f) = std::env::var_os("TRS_HOST_WHY") {
+                let _ = std::fs::write(f, &e);
+            }
             return 7;
         }
     };

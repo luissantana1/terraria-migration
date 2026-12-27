@@ -1,0 +1,97 @@
+# The Mods menu (plan 82, 14e-1), with MODS=<folder with `sample` and one mod before it that cannot be loaded> tools/new-world-check.sh (1280x720): Manage
+# Mods, details, off and on, the broken one deleted; Play, a character and a world copied, the world, Save & Quit to the Mods menu; the title, and vanilla's.
+12 move 640 404
+20 mouse left down
+22 mouse left up
+52 grab 01-mods
+54 move 640 300
+62 mouse left down
+64 mouse left up
+94 grab 02-manage
+96 move 472 333
+104 mouse left down
+106 mouse left up
+136 grab 03-details
+138 move 640 650
+146 mouse left down
+148 mouse left up
+178 move 381 466
+186 mouse left down
+188 mouse left up
+218 grab 04-off
+220 move 381 466
+228 mouse left down
+230 mouse left up
+260 move 552 333
+268 mouse left down
+270 mouse left up
+300 grab 05-delete
+302 move 806 650
+310 mouse left down
+312 mouse left up
+342 grab 06-deleted
+344 key escape down
+346 key escape up
+376 grab 07-back
+378 move 640 248
+386 mouse left down
+388 mouse left up
+398 grab 08-loading
+598 grab 09-characters
+600 move 640 700
+608 mouse left down
+610 mouse left up
+640 grab 10-copy
+642 move 365 310
+650 mouse left down
+652 mouse left up
+682 grab 11-copied
+684 move 640 650
+692 mouse left down
+694 mouse left up
+724 grab 12-list
+726 move 348 310
+734 mouse left down
+736 mouse left up
+766 grab 13-worlds
+768 move 640 700
+776 mouse left down
+778 mouse left up
+808 move 365 310
+816 mouse left down
+818 mouse left up
+848 move 640 650
+856 mouse left down
+858 mouse left up
+888 grab 14-worlds
+890 move 348 310
+898 mouse left down
+900 mouse left up
+1300 grab 15-world
+1302 key escape down
+1304 key escape up
+1334 move 1030 650
+1342 mouse left down
+1344 mouse left up
+1374 move 458 563
+1382 mouse left down
+1384 mouse left up
+1584 grab 16-home
+1594 move 640 352
+1602 mouse left down
+1604 mouse left up
+1614 grab 17-title
+1616 move 640 248
+1624 mouse left down
+1626 mouse left up
+1656 grab 18-vanilla-at-once
+1806 grab 19-vanilla
+1808 move 348 310
+1816 mouse left down
+1818 mouse left up
+1848 grab 20-vanilla-worlds
+1850 move 348 310
+1858 mouse left down
+1860 mouse left up
+2260 grab 21-vanilla-world
+2262 end

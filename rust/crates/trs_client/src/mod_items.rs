@@ -1,19 +1,45 @@
 //! Plan 82: the things of mods, which the game sends once (kind 0x9A, `terraria_rs::item::modded`): here come their pictures, sounds and texts. What
-//! stands in the place of vanilla's files is read here at the start, so that it counts from the menu on.
+//! stands in the place of vanilla's files is read here when the menu turns to the games with mods, and all of it goes when it turns back (14e-1).
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, RwLock};
 use terraria_rs::item::{defaults_table::VANILLA_ITEM_COUNT, modded};
 use terraria_rs::projectile::PROJECTILE_TYPES;
 use trs_assets::root::{set_instead, Instead};
 use trs_lang::data::Localization;
 
-static REPLACED: OnceLock<HashMap<String, Instead>> = OnceLock::new();
+static REPLACED: RwLock<Option<HashMap<String, Instead>>> = RwLock::new(None);
+/// What was said last, and the keys that stand for something else since the last [`changed`].
+static SHOWN: Mutex<(Option<HashMap<String, Instead>>, Vec<String>)> = Mutex::new((None, Vec::new()));
+/// Goes up when a file changes: the sounds that were read before count no longer.
+static TIMES: AtomicU64 = AtomicU64::new(0);
 
-/// The files of mods in the place of vanilla's (`Replace/`), from the folder of the saves. Before anything is loaded.
+fn show(files: HashMap<String, Instead>) {
+    let mut s = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+    let before = s.0.take().unwrap_or_default();
+    s.1.extend(before.keys().chain(files.keys().filter(|k| !before.contains_key(*k))).filter(|k| before.get(*k) != files.get(*k)).cloned());
+    set_instead(files.clone());
+    s.0 = Some(files);
+    TIMES.fetch_add(1, Ordering::SeqCst);
+}
+
+/// The keys whose file is another one now; what was made from the old ones has to go.
+pub fn changed() -> Vec<String> {
+    std::mem::take(&mut SHOWN.lock().unwrap_or_else(|e| e.into_inner()).1)
+}
+pub fn times() -> u64 {
+    TIMES.load(Ordering::SeqCst)
+}
+
+/// For the games of this folder of saves: only the files of its mods in the place of vanilla's (`Replace/`), and nothing of mods from before. The mods
+/// are read anew.
 pub fn replace(saves: &str) {
-    let all = trs_game::mods::load::of(saves).replaced().map(|(k, f)| (k.clone(), Instead::File(f.clone()))).collect();
-    set_instead(REPLACED.get_or_init(|| all).clone());
+    trs_game::mods::load::forget();
+    let all: HashMap<_, _> = trs_game::mods::load::of(saves).replaced().map(|(k, f)| (k.clone(), Instead::File(f.clone()))).collect();
+    *REPLACED.write().unwrap_or_else(|e| e.into_inner()) = Some(all.clone());
+    show(all);
+    modded::set(Default::default());
 }
 
 /// What the sound of a mod is called among the files.
@@ -27,7 +53,8 @@ pub fn take(payload: &[u8]) -> Result<(), String> {
         let instead = if image.is_empty() { Instead::Key(format!("Images/{kind}_{like}")) } else { Instead::File(image.clone().into()) };
         (format!("Images/{kind}_{id}"), instead)
     };
-    let mut files = REPLACED.get().cloned().unwrap_or_default();
+    let own = REPLACED.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default();
+    let mut files = own.clone();
     files.extend((VANILLA_ITEM_COUNT..).zip(&all.items).map(|(id, i)| picture("Item", id, &i.image, i.like)));
     files.extend((PROJECTILE_TYPES as i32..).zip(&all.projectiles).map(|(id, p)| picture("Projectile", id, &p.image, p.like)));
     files.extend((modded::VANILLA_BUFFS..).zip(&all.buffs).map(|(id, b)| picture("Buff", id, &b.image, b.like)));
@@ -46,15 +73,14 @@ pub fn take(payload: &[u8]) -> Result<(), String> {
     }
     files.extend((0..).zip(&all.sounds).map(|(n, f)| (sound_key(n), Instead::File(f.into()))));
     // One of vanilla's pictures that stands for a mod's thing may itself be replaced.
-    let own = REPLACED.get();
     files.values_mut().for_each(|v| {
         if let Instead::Key(k) = v {
-            if let Some(f) = own.and_then(|o| o.get(k)) {
+            if let Some(f) = own.get(k) {
                 *v = f.clone();
             }
         }
     });
-    set_instead(files);
+    show(files);
     modded::set(all);
     Ok(())
 }

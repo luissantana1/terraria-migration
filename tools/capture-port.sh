@@ -22,11 +22,12 @@ mkdir -p "$OUT" && rm -f "$OUT"/*.png "$OUT/ticks.csv" || exit 2
 rm -rf "$SLOT_SB" && mkdir -p /home/luis/.cache/ref-sandbox-slots && cp -a /home/luis/.cache/ref-sandbox-1 "$SLOT_SB" || exit 2
 if [ -n "${TRS_CAPTURE_MODS:-}" ]; then mkdir -p "$SLOT_SB/Mods" && cp -a "$TRS_CAPTURE_MODS"/. "$SLOT_SB/Mods/" || exit 2; fi   # a folder of mods (plan 82)
 if [ -n "${TRS_CAPTURE_SAVES:-}" ]; then cp -a "$TRS_CAPTURE_SAVES"/. "$SLOT_SB/" || exit 2; fi   # saves of our own over the copy
+GAME=$SLOT_SB; if [ -n "${TRS_CAPTURE_MODS:-}" ]; then GAME=$SLOT_SB/Modded; mkdir -p "$GAME" && mv "$SLOT_SB/Players" "$SLOT_SB/Worlds" "$GAME/" || exit 2; fi   # mods are read for the saves in Modded only
 mkdir -p "$SLOT_RT" || exit 2
 TP=""; STRIKE=""; KILL=""; EVENTS=""
 if [ "$SCENE" = arena ]; then EVENTS="$SCRIPT"; fi   # the census arena: the script's events run on the host (plan 72 round 8)
 if [ "$SCENE" = arena ]; then :; elif [ "$SCENE" = census ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; KILL=471; elif [ "$SCENE" = death ]; then TP=1400,238; KILL=11; elif [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; else STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; fi
-HOST_CMD="${TRS_HOST_BIN:-$MT/rust/target/release/trs_host} -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB"
+HOST_CMD="${TRS_HOST_BIN:-$MT/rust/target/release/trs_host} -world $GAME/Worlds/$WORLD -savedirectory $GAME"
 CLOCK=(TRS_TIME=12:00 TRS_LINKED_NOON=1); [ "${CAP_CLOCK:-}" = free ] && CLOCK=(-u TRS_TIME)   # free: the clock runs (daynight.script)
 cd "$SLOT_RT" || exit 2
 env "${CLOCK[@]}" TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" \

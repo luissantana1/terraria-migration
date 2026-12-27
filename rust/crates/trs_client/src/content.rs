@@ -191,6 +191,16 @@ impl Content {
         }
     }
 
+    /// A file has changed (a mod's stands in its place, or no longer): the next one who asks gets the new one. The old picture stays for who has it.
+    pub fn forget(&mut self, key: &str) {
+        self.by_key.remove(key);
+        self.dims.remove(key);
+        self.dye_images.remove(key);
+        self.misc_images.remove(key);
+        let prefix = format!("{key}: ");
+        self.failed.retain(|f| !f.starts_with(&prefix));
+    }
+
     /// The dye image for `key` (`Images/Misc/noise`, `Images/Extra_156`; plan 69, 7g3 e), read from the content on the first
     /// call and held by the renderer as a dye image (not an atlas placement). `None` when there is no content or no such image.
     pub fn dye_image(&mut self, key: &str, renderer: &mut dyn Renderer) -> Option<DyeImageId> {

@@ -25,7 +25,7 @@ fn deep(f: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new().stack_size(1 << 28).spawn(f).unwrap().join().unwrap();
 }
 fn game(saves: &Path) -> Game {
-    let g = Game::start(saves.to_str().unwrap());
+    let g = Game::start(saves.join("Modded").to_str().unwrap());
     g.initialize(Rand::new(1));
     // Three values of later steps are always missing.
     assert!(g.unstarted.borrow().iter().all(|u| u.1.starts_with("later: ")), "{:?}", g.unstarted.borrow());
@@ -135,7 +135,7 @@ fn a_character_with_the_mod_without_and_with_it_again() {
     put(&again, "Mods/a/mod.toml", "name = \"aaa\"");
     put(&again, "Mods/a/items.toml", "[[item]]\nname = \"a\"\nlike = \"Wood\"");
     put(&again, "Mods/a/buffs.toml", "[[buff]]\nname = \"a\"\nlike = \"OnFire\"");
-    const FILES: [&str; 2] = ["Players/Ann.plr", "Players/Ann.plr.mods"];
+    const FILES: [&str; 2] = ["Modded/Players/Ann.plr", "Modded/Players/Ann.plr.mods"];
     deep(move || {
         let g = game(&with);
         assert_eq!(g.item_id.count.get() as i32, FIRST + 2);
@@ -165,7 +165,7 @@ fn a_character_with_the_mod_without_and_with_it_again() {
         is(&g, &inv.at(3).get(), "test:blade", 1, 81);
         is(&g, &g.main.mouse_item.get(), "test:gem", 4, 0);
         files::save_player(&g, &f).unwrap();
-        assert!(with.join("Players/Ann.plr.mods.bak").is_file());
+        assert!(with.join("Modded/Players/Ann.plr.mods.bak").is_file());
 
         moved(&with, &without, &FILES);
         let g = game(&without);
@@ -199,7 +199,7 @@ fn a_character_with_the_mod_without_and_with_it_again() {
         is(&g, &p.loadouts.get().at(1).get().dye.get().at(2).get(), "test:gem", 1, 0);
         is(&g, &p.temporary_item_slots.get().at(0).get(), "test:gem", 4, 0);
         files::erase_player(&at(&again)).unwrap();
-        assert_eq!(std::fs::read_dir(again.join("Players")).unwrap().count(), 0);
+        assert_eq!(std::fs::read_dir(again.join("Modded/Players")).unwrap().count(), 0);
         [with, without, again].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
     });
 }
@@ -217,8 +217,8 @@ fn a_world_with_the_mod_without_and_with_it_again() {
     put(&again, "Mods/a/mod.toml", "name = \"aaa\"");
     put(&again, "Mods/a/npcs.toml", "[[npc]]\nname = \"a\"\nlike = \"Zombie\"");
     put(&again, "Mods/a/tiles.toml", "[[tile]]\nname = \"a\"\nlike = \"Stone\"\n[[wall]]\nname = \"a\"\nlike = \"Stone\"");
-    const FILES: [&str; 2] = ["Worlds/w.wld", "Worlds/w.wld.mods"];
-    std::fs::create_dir_all(with.join("Worlds")).unwrap();
+    const FILES: [&str; 2] = ["Modded/Worlds/w.wld", "Modded/Worlds/w.wld.mods"];
+    std::fs::create_dir_all(with.join("Modded/Worlds")).unwrap();
     std::fs::copy(world, with.join(FILES[0])).unwrap();
     fn open(d: &Path) -> Game {
         let mut g = game(d);
@@ -307,8 +307,8 @@ fn ore_for_new_worlds() {
         let (d, world) = (fresh(name), world.clone());
         put(&d, "Mods/m/mod.toml", "name = \"test\"");
         put(&d, "Mods/m/tiles.toml", ROCK.replace("old_worlds = true", "old_worlds = false"));
-        let file = d.join("Worlds/w.wld");
-        std::fs::create_dir_all(d.join("Worlds")).unwrap();
+        let file = d.join("Modded/Worlds/w.wld");
+        std::fs::create_dir_all(d.join("Modded/Worlds")).unwrap();
         std::fs::copy(world, &file).unwrap();
         if made_now {
             mods::saves::new_world(&file);

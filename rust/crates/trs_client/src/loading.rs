@@ -268,6 +268,16 @@ impl Loader {
         }
     }
 
+    /// The texts once more as the game has them, without what mods made of them.
+    pub fn read_texts(&mut self) {
+        let dir = trs_assets::root::data_dir().map(|d| d.join("lang").join("en-US"));
+        match dir.map(|d| trs_lang::data::load_english(&d)) {
+            Some(Ok(l)) => self.localization = Some(l),
+            Some(Err(e)) => eprintln!("[client] the texts were not read again: {e}"),
+            None => {}
+        }
+    }
+
     /// Runs one step; `true` when it is done. A failed step is reported and counts as done (vanilla's `OnceFailedLoadingAnAsset`).
     fn run_step(&mut self, step: Step, content: &mut Content, renderer: &mut dyn Renderer) -> bool {
         match step {

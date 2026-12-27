@@ -175,6 +175,8 @@ pub struct MixerBackend {
     names: Vec<String>,
     loader: SampleLoader,
     cache: HashMap<u32, Option<Sample>>,
+    /// `mod_items::times` when these were read.
+    read_at: u64,
     inst: HashMap<u32, Inst>,
     next: u32,
     starts: u32,
@@ -184,7 +186,7 @@ pub struct MixerBackend {
 
 impl MixerBackend {
     pub fn new(mixer: Arc<Mutex<Mixer>>, loader: SampleLoader) -> MixerBackend {
-        MixerBackend { mixer, names: Vec::new(), loader, cache: HashMap::new(), inst: HashMap::new(), next: 0, starts: 0, loaded: 0 }
+        MixerBackend { mixer, names: Vec::new(), loader, cache: HashMap::new(), read_at: crate::mod_items::times(), inst: HashMap::new(), next: 0, starts: 0, loaded: 0 }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Mixer> {
@@ -212,6 +214,11 @@ impl SoundDevice for MixerBackend {
     fn begin_tick(&mut self, _tick: u64) {
         // Finished voices release their sample here, outside the render path.
         self.lock().reap();
+        let now = crate::mod_items::times();
+        if now != self.read_at {
+            self.read_at = now;
+            self.cache.clear();
+        }
     }
 
     fn set_asset_names(&mut self, names: &[String]) {

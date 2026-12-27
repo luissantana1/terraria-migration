@@ -75,7 +75,8 @@ Lines are rough. Each ends with a test mod that does what is written there, and 
 | **14c-3b** | Equipment with its looks, set bonuses, damage classes, prefixes, mounts, player data | about 1,000 | done: see "14c-3b result" |
 | **14c-3c** | Chests, signs, doors, block entities, banners, biomes | 500-800 | a chest of a mod keeps its things without the mod |
 | **14d** | Whole systems replaced: spawning, music, an interface layer, a draw layer, a generator pass; the engine's own interface for baked mods | 600-900 | a mod replaces each of the five |
-| **14e** | Settings, keys, chat commands, own windows, skies and shaders; the mods page in the menu | 1,000-1,500 | a mod with a settings page, a key and a sky shader |
+| **14e-1** | The Mods menu, and saves of their own for games with mods (asked by the user, before 14c-3c) | 1509 | done: see "14e-1 result" |
+| **14e** | Settings, keys, chat commands, own windows, skies and shaders | 1,000-1,500 | a mod with a settings page, a key and a sky shader |
 | **14f** | Multiplayer: compare lists, agree on numbers by name, a mod's own messages and data | 500-800 | two games with the mods play together; a player with another list is told what is missing |
 | **14g** | WASM finished: limits, cache, a template to start a mod; the check of a set of mods without a window (quick part) | 700-1,000 | baked and WASM give the same ticks; a broken set is reported before the game opens |
 | **14i** | Gate: a heavy load, the comparisons, both packages, the guide for mod writers | 300-500 | see below |
@@ -129,14 +130,14 @@ random number now and then, shoots. "AI" is the time in the mod for all 200 NPCs
 
 ## 14a result (2026-12-27)
 
-**The folder.** `Mods` in the folder of the saves (in the beta: `Terraria-port-data/Saves/Mods`). Example: `rust/mods/sample`, to be copied there.
+**The folder.** `Mods` in the folder of the saves (in the beta: `Terraria-port-data/Saves/Mods`). Example: `rust/mods/sample`, to be copied there. Since 14e-1 it is read only for games started from the Mods menu.
 
 | File | What |
 |---|---|
 | `Mods/<any folder>/mod.toml` | `name`, `version`, `needs = [names]` |
 | `.../items.toml` | `[[item]]`: `name`, `like` (an item of vanilla by its name in the code), `title`, `tooltip`, and any of 42 values (`field` in `mods/load.rs`) |
 | `.../Images/NAME.png` | its picture, one still frame, at most 1,024 wide and high; without one it looks like the item it is like |
-| `Mods/disabled.txt` | names of mods that stay out, one a line (14e writes it from the menu) |
+| `Mods/disabled.txt` | names of mods that stay out, one a line (Manage Mods writes it) |
 | `Mods/last-load.txt` | written at each start: what was loaded, and why something was not |
 
 - **A mistake keeps the whole mod out**, with the reason, and the game goes on: a bad file, a word nobody knows, a missing need, needs in a circle, a name taken.
@@ -323,6 +324,27 @@ smith, the fifth blow in smoke, wings and accessories with a picture of their ow
 
 **Left open:** what vanilla draws or does for one piece by its number (a robe's skirt, a glow, wings that move in their own way) comes from `like` in the window only. A mount has the size and the frames of `like`.
 Values of code are known only in the game of the one who plays; the others online see what comes of them. A mod's prefix has no list of its own at the smith. Hair, hair dyes and dyes of mods are not there.
+
+## 14e-1 result (2026-12-27): the Mods menu and separate saves
+
+**The user's idea:** worlds and characters with mods are reached from the Mods menu, so nothing has to be switched and the two never mix. Single Player and Multiplayer are always vanilla.
+
+- **Main menu, Mods:** *Play* (characters, then worlds, both titled "(Modded)", then the game), *Manage Mods* (each mod with its state; turn on or off, details, delete, all on, all off, open the folder), *Back*.
+- **Folders:** vanilla's stay `Saves/Players` and `Saves/Worlds`. With mods: `Saves/Modded/Players` and `Saves/Modded/Worlds`, with their own achievements. The mods: `Saves/Mods`.
+  **The name decides:** the game part reads mods only if its save folder is called `Modded`, and takes them from `Mods` beside it (`mods/manage.rs`, `mods_of`). `trs_server` follows the same rule.
+- **Copy, never move:** a button under each list copies a character or a world of vanilla. Vanilla's own is not touched.
+- **Delete** moves the mod to `Mods/removed`.
+- **Changes count at the next Play.** The window stays open: another game part is started, and pictures, sounds, names and texts of the mods are dropped on the way back.
+- **A mod that cannot be loaded:** Play names it with the reason, and offers to play without it.
+- **The game part ends by itself:** the window goes to the Mods menu with the reason and the mods that were on. What was played since the last save is lost.
+- **Other mods than the last time** (`Modded/played-with.txt`): a warning before the world opens when one is off, gone or of another version. One more mod is no question.
+- `mod.toml` can also have `title`, `author` and `description`.
+- **Link:** no new number, no snapshot change.
+
+**Checked.** All 3,985 tests, the Windows check. Without mods nothing changed: `tools/play-ticks.sh` 12,786 ticks the same as vanilla's, `tools/pair-check.sh` all equal, `tools/join-check.sh` (joining and hosting by the menu) as before. In the window (`tools/capture/mods-menu.script`): every page; off, on, delete; a character and a world copied; the world with a replaced picture and name, and vanilla's world after it in the same window without
+them; the game part killed on purpose in a world and behind the menu, the page with the reason, and playing again; one mod off, the warning, and playing on.
+
+**Left open:** multiplayer with mods has no menu entry (14f). Not seen: Open Folder.
 
 ## Heavy mods
 

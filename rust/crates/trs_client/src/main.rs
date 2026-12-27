@@ -149,7 +149,7 @@ type HostThread = std::thread::JoinHandle<Result<trs_client::host_link::HostLink
 
 /// Starts a host with `world` on a thread, after the one that runs (or still starts) has ended and written its files. With `saved` the game of
 /// the old one is saved first, and `saved` is set when it is written.
-fn open_host(port: u16, world: String, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>, online: Option<Arc<Online>>, saved: Option<Arc<AtomicBool>>) -> HostThread {
+fn open_host(port: u16, world: String, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>, online: Option<Arc<Online>>, saved: Option<Arc<AtomicBool>>, modded: bool) -> HostThread {
     std::thread::spawn(move || {
         let mut old = old;
         if let (Some(s), Some(_)) = (&mut old, &saved) {
@@ -164,7 +164,7 @@ fn open_host(port: u16, world: String, old: Option<SimLink<trs_client::host_link
         if let Some(o) = online {
             o.close();
         }
-        trs_client::host_link::HostLink::spawn_world(port, &world)
+        trs_client::host_link::HostLink::spawn_world(port, &world, modded)
     })
 }
 
@@ -340,8 +340,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if renderer.validation_on() { "on" } else { "off" }
     );
 
-    if let Some(saves) = trs_client::input_harness::profiles_dir_from(std::env::var_os("TRS_SAVE_DIR"), std::env::var_os("TRS_CONFIG")) {
-        trs_client::mod_items::replace(&saves);
+    // Nothing of mods, unless the host starts at once with the saves of games with mods.
+    if let Some(saves) = env(trs_client::host_link::ENV_HOST_CMD).as_deref().and_then(|c| trs_client::host_link::cmd_value(c, "-savedirectory")) {
+        trs_client::mod_items::replace(saves);
     }
     let mut content = Content::new();
     if let Some(spec) = env("TRS_LOAD") {
@@ -383,6 +384,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Save and Quit: set once the game is written.
     let mut saving: Option<Arc<AtomicBool>> = None;
     // A game is being played (not the title menu), and Save and Quit was pressed.
+    // `leave_world` because a game with mods ended by itself: there is nothing to save.
+    let mut crashed = false;
     let (mut in_world, mut leave_world) = (!env_flag("TRS_MENU", false), false);
     let mut map_save: Option<trs_client::map_save::MapSave> = None;
     let mut world = match env("TRS_WORLD") {
@@ -589,7 +592,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         s.advance(platform.drawable_size(), Default::default(), false, true, true);
         s.draw(&mut content, &renderer, &|id| renderer.texture_size(id), &mut Vec::new());
     }
-    menu.worlds_folder = trs_client::host_link::cmd_value(&host_cmd, "-savedirectory").map(|d| std::path::Path::new(d).join("Worlds"));
+    menu.set_saves(trs_client::host_link::cmd_value(&host_cmd, "-savedirectory").map(Into::into));
     // The achievements of the save folder, for the page of the title; a running world tells its own.
     let mut stored_achievements = menu.worlds_folder.as_ref().and_then(|w| w.parent()).filter(|_| menu_on).and_then(|d| {
         let folder = d.to_string_lossy().into_owned();
@@ -1060,6 +1063,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         menu.connection_ended(JoinEnd::Because(e.strip_prefix(trs_client::online::ENDED).unwrap_or("Lost connection").to_string()));
                     }
                 }
+                // One with mods: to the Mods menu, with the reason.
+                Err(e) if menu.mods.modded && menu_on => {
+                    (leave_world, crashed) = (true, true);
+                    menu.return_to_title();
+                    menu.mods_ended("The game with mods has ended by itself. What was played since the last save is lost.", &e);
+                }
                 Err(e) => return Err(format!("host link: {e}").into()),
                 Ok(_) => {
                     if let (Some(v), Some(f)) = (world.as_mut(), tile_feed.as_mut()) {
@@ -1399,6 +1408,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             furniture.feed(sim.as_ref().and_then(|s| s.looks()), &snap.world);
         }
 
+        for key in trs_client::mod_items::changed() {
+            content.forget(&key);
+            ui_bridge.forget(&key);
+        }
         content.pump(&mut renderer);
         stages.lap("world inputs");
         let (dw, dh) = view_size(&platform, &renderer);
@@ -2341,14 +2354,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 if let (Some(mc), Some(f)) = (&map_client, &mut map_save) {
                     f.save(&mc.store);
                 }
-                let old = sim.take();
+                let old = sim.take().filter(|_| !crashed);
                 let done = Arc::new(AtomicBool::new(false));
-                saving = Some(done.clone());
+                saving = Some(done.clone()).filter(|_| !crashed);
                 if let (Some(v), Some(b)) = (&world, bg.take()) {
                     menu_scene = Some(trs_client::menu_scene::MenuScene::after_world(v, b, menu_seed));
                 }
                 (world, tile_feed, effects, map_client) = (None, None, None, None);
-                opening = Some((open_host(link_port, menu_world.clone(), old, None, online.take(), Some(done)), None));
+                // After a crash the menu turns to the games without mods (below), with a host of its own.
+                if !std::mem::take(&mut crashed) {
+                    opening = Some((open_host(link_port, menu_world.clone(), old, None, online.take(), Some(done), menu.mods.modded), None));
+                }
             }
             if saving.as_ref().is_some_and(|s| s.load(std::sync::atomic::Ordering::SeqCst)) {
                 saving = None;
@@ -2364,6 +2380,22 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             } else if opening.is_none() {
                 menu.host_actions.clear();
+            }
+            // Plan 82, 14e-1: the menu turns to the games with mods, or back: the host behind it is started with their saves, and what the window has of
+            // mods is read anew.
+            if menu.take_side_changed() {
+                let saves = menu.saves_now().unwrap_or_default();
+                trs_client::mod_items::replace(&saves.to_string_lossy());
+                if let Some(l) = &mut loader {
+                    l.read_texts();
+                }
+                (mod_names, hud_labels_tried) = (0, false);
+                bestiary_pictures = Some(trs_client::bestiary_pictures::BestiaryPictures::new(saves.clone()));
+                menu_figures = Some(trs_client::menu_figures::Figures::new(&saves));
+                (items, furniture, wof, player_fx) = Default::default();
+                // One that is starting already is for the other side.
+                let (old, before) = (sim.take(), opening.take().map(|(t, _)| t));
+                opening = Some((open_host(link_port, menu_world.clone(), old, before, online.take(), None, menu.mods.modded), None));
             }
             // Plan 76, 13-5: the network pages. Joining runs on a thread like opening a world; giving up ends it (below, with its result).
             match menu.net.order.take() {
@@ -2398,7 +2430,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let (old, before) = (sim.take(), opening.take().map(|(t, _)| t));
                 (world, tile_feed, effects) = (None, None, None);
                 eprintln!("[client] the host opens {path}");
-                opening = Some((open_host(link_port, path.clone(), old, before, online.take(), None), Some(path)));
+                opening = Some((open_host(link_port, path.clone(), old, before, online.take(), None, menu.mods.modded), Some(path)));
             }
             if opening.as_ref().is_some_and(|(t, p)| t.is_finished() && p.is_none()) {
                 let (thread, _) = opening.take().expect("just seen");
@@ -2408,6 +2440,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         s.set_smooth(smooth && tick_clock);
                         sim = Some(s);
                     }
+                    Err(e) if menu.mods.modded => menu.mods_ended("The game with mods did not start.", &e),
                     Err(e) => eprintln!("[client] no host behind the menu: {e}"),
                 }
             }
@@ -2478,6 +2511,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             menu.connection_ended(o.take_end().unwrap_or(JoinEnd::Because(e.clone())));
                         }
                     }
+                    (Err(e), None) if menu.mods.modded => menu.mods_ended("The world did not open.", e),
                     _ => {
                         menu.net.status = None;
                         menu.world_opened(opened.is_ok());
@@ -2486,7 +2520,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 match opened {
                     Err(e) => {
                         eprintln!("[client] {path} did not open: {e}");
-                        opening = Some((open_host(link_port, menu_world.clone(), None, None, online.take(), None), None));
+                        opening = Some((open_host(link_port, menu_world.clone(), None, None, online.take(), None, menu.mods.modded), None));
                     }
                     Ok((mut s, v, feed)) => {
                         s.say_again();

@@ -453,7 +453,7 @@ mod tests {
         assert!(r.events.contains(&MenuEvent::SetMenuMode(mode::MAIN)));
         assert_eq!(r.mode_after_chain, mode::MAIN);
 
-        // 4. Main menu row 5 (Credits; row 3 is hidden) to 3000.
+        // 4. Main menu row 5 (Credits; row 3 is the port's Mods) to 3000.
         let items = stable(&mut state).items;
         click(&mut state, &base, &items, 5);
         let r = stable(&mut state);
@@ -468,15 +468,15 @@ mod tests {
         assert!(r.events.contains(&MenuEvent::SetMenuMode(mode::MAIN)));
         assert_eq!(r.mode_after_chain, mode::MAIN);
 
-        // 6. Main menu row 3 (Settings) to 11.
+        // 6. Main menu row 4 (Settings) to 11.
         let items = stable(&mut state).items;
-        click(&mut state, &base, &items, 3);
+        click(&mut state, &base, &items, 4);
         let r = stable(&mut state);
         assert!(r.events.contains(&MenuEvent::SetMenuMode(mode::SETTINGS)));
         assert_eq!(r.mode_after_chain, mode::SETTINGS);
     }
 
-    /// The main menu's six rows draw five passes each (four shadows and the row's own colour): 30 text draws.
+    /// The main menu's seven rows (vanilla's six and Mods) draw five passes each (four shadows and the row's own colour): 35 text draws.
     #[test]
     fn main_menu_rows_draw_five_passes_each() {
         let base = input();
@@ -484,7 +484,7 @@ mod tests {
         let f = frame(&mut state, &base, TailMouse::default());
         // The DeathText rows only: the footer's five MouseText version passes come after them (see the footer test).
         let texts = f.draws.iter().filter(|d| matches!(d, MenuDraw::Text(t) if t.font == crate::textdraw::FontId::DeathText)).count();
-        assert_eq!(texts, 30);
+        assert_eq!(texts, 35);
         // The shadows are black (the alpha follows the row's scale, not checked here).
         assert!(f.draws.iter().any(|d| matches!(d, MenuDraw::Text(t) if t.color[0] == 0 && t.color[1] == 0 && t.color[2] == 0)));
     }

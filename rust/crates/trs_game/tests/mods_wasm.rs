@@ -87,7 +87,7 @@ wing_time = 77");
 fn game(name: &str, f: impl FnOnce(&Game) + Send + 'static) {
     let d = fresh(name);
     let run = move || {
-        let mut g = Game::start(d.to_str().unwrap());
+        let mut g = Game::start(d.join("Modded").to_str().unwrap());
         g.initialize(Rand::new(1));
         assert!(g.unstarted.borrow().iter().all(|u| u.1.starts_with("later: ")), "{:?}", g.unstarted.borrow());
         println!("{}", g.mods.loaded.report.join("\n"));

@@ -1760,6 +1760,13 @@ fn with_world(cmd: &str, world: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
+/// The words with the folder of the saves of games with mods (plan 82, 14e-1) in the place of vanilla's.
+fn with_mods(mut words: Vec<String>) -> Result<Vec<String>, String> {
+    let at = words.iter().position(|w| w == "-savedirectory").filter(|i| i + 1 < words.len()).ok_or(format!("{ENV_HOST_CMD} names no -savedirectory"))?;
+    words[at + 1] = std::path::Path::new(&words[at + 1]).join(trs_game::mods::manage::MODDED).to_string_lossy().into_owned();
+    Ok(words)
+}
+
 /// The host command's words with a server and a character in place of `-world`.
 fn with_join(cmd: &str, address: &str, character: &str) -> Result<Vec<String>, String> {
     let mut words = with_world(cmd, "")?;
@@ -1816,12 +1823,13 @@ impl HostLink {
         Self::spawn_with(&cmd, port)
     }
 
-    /// Plan 74, 15-9b: starts the host of `TRS_HOST_CMD` with another world.
-    pub fn spawn_world(port: u16, world: &str) -> Result<Self, String> {
+    /// Plan 74, 15-9b: starts the host of `TRS_HOST_CMD` with another world; `modded`: as a game with mods.
+    pub fn spawn_world(port: u16, world: &str, modded: bool) -> Result<Self, String> {
         let cmd = std::env::var(ENV_HOST_CMD).map_err(|_| format!("{ENV_HOST_CMD} is not set (the host command, on a scratch copy)"))?;
         guard_scratch(world)?;
         guard_scratch(&cmd)?;
-        Self::spawn_args(with_world(&cmd, world)?.into_iter(), port, "")
+        let words = with_world(&cmd, world)?;
+        Self::spawn_args(if modded { with_mods(words)? } else { words }.into_iter(), port, "")
     }
 
     /// Plan 76, 13-5: a host that joins the server at `address`; returns when its world is there.
@@ -1850,8 +1858,11 @@ impl HostLink {
 
     fn spawn_args(mut parts: impl Iterator<Item = String>, port: u16, password: &str) -> Result<Self, String> {
         let program = parts.next().ok_or_else(|| format!("{ENV_HOST_CMD} is empty"))?;
+        let why = std::env::temp_dir().join(format!("trs-host-{}-{port}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&why);
         let mut child = quiet(&program)
             .args(parts)
+            .env("TRS_HOST_WHY", &why)
             .env(ENV_HOST_PORT, port.to_string())
             .env("SIM_INTERFACE", "1")
             .env("TRS_JOIN_PASSWORD", password)
@@ -1863,7 +1874,10 @@ impl HostLink {
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                Err(e)
+                // Why it did not start, in its own words.
+                let said = std::fs::read_to_string(&why).unwrap_or_default();
+                let _ = std::fs::remove_file(&why);
+                Err(if said.is_empty() { e } else { said })
             }
         }
     }

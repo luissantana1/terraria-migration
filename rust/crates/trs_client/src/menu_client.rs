@@ -13,6 +13,8 @@
 //!
 //! Environment: `TRS_MENU=1` (the title menu runs before the world; see `main.rs`), `TRS_MENU_SEED=n`.
 
+pub mod mods;
+
 use crate::online::{JoinEnd, NetOrder};
 use terraria_rs::unified_random::UnifiedRandom;
 use trs_lang::data::Localization;
@@ -194,6 +196,13 @@ pub trait MenuScreen {
 impl MenuScreen for CharSelectScreen {
     fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
         Ok(self.draw(input, batch)?.len())
+    }
+}
+
+impl MenuScreen for trs_ui::cards::CardsScreen {
+    fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
+        self.draw(*input, batch)?;
+        Ok(0)
     }
 }
 
@@ -432,6 +441,8 @@ pub struct MenuClient {
     pub char_select: Option<CharSelectScreen>,
     /// The host's saved characters and worlds, as the last frame had them (`menu_lists`).
     pub lists: HostMenuLists,
+    /// Plan 82, 14e-1.
+    pub mods: mods::ModsMenu,
     /// The mouse of the last tick (the screens' draw reads it).
     pub last_mouse: TailMouse,
     /// Characters and worlds deleted here that the host's lists may still have.
@@ -581,6 +592,7 @@ impl MenuClient {
             seed_options: SeedOptions::default(),
             seed_options_on: SeedOptions::default().keys(),
             worlds_folder: None,
+            mods: Default::default(),
             want_make: None,
             making: None,
             made: Vec::new(),
@@ -967,6 +979,7 @@ impl MenuClient {
                 }
             }
         }
+        self.step_mods(lists.is_some());
         if self.opening.is_some() {
             self.state.menu_mode = mode::CONNECT;
         }
@@ -990,6 +1003,9 @@ impl MenuClient {
         if naming {
             self.update_naming(assets, mouse);
         }
+        // So do they while a page of the Mods menu is open.
+        let naming = naming || self.mods.is_open();
+        self.update_mods_page(mouse);
         let mut outs = Vec::new();
         if let Some(s) = self.char_select.as_mut().filter(|_| !naming) {
             outs = s.update(&frame_input(mouse, self.frame_time));
@@ -1072,6 +1088,8 @@ impl MenuClient {
         }
         // After the screens: an Escape that ends a page must not end the one that comes after it too.
         self.back = std::mem::take(&mut self.escape) && !self.screen_back();
+        // A page over the lists: the chain's page is not under it.
+        self.back &= !naming;
         self.credits.tick(self.state.menu_mode == mode::CREDITS);
         let input = self.input(screen, facts, mouse, assets, fonts);
         (self.net.typed, self.net.enter) = (None, false);
@@ -1101,6 +1119,10 @@ impl MenuClient {
             });
         }
         self.fx.extend(self.achievements.take_fx());
+        self.leave_mods_at_title();
+        if fonts.is_some() {
+            self.build_mods_page(assets, screen);
+        }
         if let (Some(name), Some(_)) = (self.want_screen, fonts) {
             self.want_screen = None;
             match name {
@@ -1110,6 +1132,8 @@ impl MenuClient {
                 "world_creation" => self.open_world_creation(assets, screen),
                 "achievements" => self.open_achievements(assets, screen),
                 "manage_controls" => self.open_controls(assets, screen),
+                "mods_play" => self.play_with_mods(),
+                "mods_manage" => self.manage_mods(),
                 _ => {}
             }
         }
@@ -1120,6 +1144,9 @@ impl MenuClient {
     fn screen_back(&mut self) -> bool {
         let mut sound = true;
         if self.making.is_some() {
+            return true;
+        } else if self.mods.is_open() {
+            self.close_mods_page();
             return true;
         } else if self.controls.is_open() {
             self.controls.close();
@@ -1162,10 +1189,11 @@ impl MenuClient {
     /// The character select screen: vanilla's `UICharacterSelect` built with the host's list (`LoadPlayers` is answered by the
     /// list the host sent, before the screen opens: `set_players` then `open`).
     fn open_char_select(&mut self, assets: &Assets, screen: [i32; 2]) {
+        let modded = if self.mods.modded { " (Modded)" } else { "" };
         let input = CharSelectInput {
             screen: [screen[0] as f32, screen[1] as f32],
             ui_scale: 1.0,
-            texts: CharSelectTexts { select_player: self.key("UI.SelectPlayer"), back: self.key("UI.Back"), new: self.key("UI.New") },
+            texts: CharSelectTexts { select_player: self.key("UI.SelectPlayer") + modded, back: self.key("UI.Back"), new: self.key("UI.New") },
             item_texts: ItemTexts {
                 play: self.key("UI.Play"),
                 favorite: self.key("UI.Favorite"),
@@ -1188,6 +1216,9 @@ impl MenuClient {
             assets: assets.clone(),
         };
         let mut s = CharSelectScreen::new(input);
+        if self.mods.modded {
+            s.add_button("Copy a character from the game without mods");
+        }
         s.set_players(self.lists.players.clone());
         let _ = s.open(&frame_input(self.last_mouse, self.frame_time));
         self.char_select = Some(s);
@@ -1279,11 +1310,12 @@ impl MenuClient {
     /// the legendary colour is `Main.legendaryModeColor`, LimeGreen).
     fn open_world_select(&mut self, assets: &Assets, screen: [i32; 2]) {
         let player_creative = self.lists.players.get(self.state.selected_player).map(|p| p.difficulty == 3).unwrap_or(false);
+        let modded = if self.mods.modded { " (Modded)" } else { "" };
         let input = WorldSelectInput {
             screen: [screen[0] as f32, screen[1] as f32],
             ui_scale: 1.0,
             texts: WorldSelectTexts {
-                select_world: self.key("UI.SelectWorld"),
+                select_world: self.key("UI.SelectWorld") + modded,
                 back: self.key("UI.Back"),
                 new: self.key("UI.New"),
                 new_world_name: self.new_world_prefix.clone(),
@@ -1321,6 +1353,9 @@ impl MenuClient {
             assets: assets.clone(),
         };
         let mut w = WorldSelectScreen::new(input);
+        if self.mods.modded {
+            w.add_button("Copy a world from the game without mods");
+        }
         let outs = w.open(&frame_input(self.last_mouse, self.frame_time));
         self.world_select = Some(w);
         for o in outs {
@@ -1433,6 +1468,7 @@ impl MenuClient {
     pub fn world_opened(&mut self, ok: bool) {
         self.opening = None;
         if ok {
+            self.played_with_mods();
             self.newly_generated = None;
             self.outcome = Some(MenuOutcome::Play);
         } else {
@@ -1481,6 +1517,7 @@ impl MenuClient {
     /// names the world (`Lang.gen[57]` + count) and opens the creation; Play sets the picked world and the play (single player).
     fn apply_world_select_out(&mut self, o: WorldSelectOut) {
         match o {
+            WorldSelectOut::Extra => self.copy_page(true),
             WorldSelectOut::LoadWorlds => self.note("world list (the host reads it once at its start; reload owed to 10a.12)"),
             WorldSelectOut::Back { menu_mode } => {
                 self.world_select = None;
@@ -1500,6 +1537,12 @@ impl MenuClient {
     /// The item actions. Play picks the world and starts it (single player; the existing play path). The favourite, rename,
     /// seed copy and delete are host writes or OS-level input, named and not done here.
     fn apply_world_item(&mut self, item: WorldItemOut) {
+        if !self.other_mods(&item) {
+            self.play_world(item);
+        }
+    }
+
+    fn play_world(&mut self, item: WorldItemOut) {
         match item {
             WorldItemOut::Play { id, menu_mode, play_world } => {
                 self.world_record.selected_world = Some(id);
@@ -1595,7 +1638,8 @@ impl MenuClient {
     fn apply_select_out(&mut self, o: CharSelectOut) {
         match o {
             // `GoBackClick`: `Main.menuMode = 0` (sound 11 is the screen's, pushed to its tree).
-            CharSelectOut::Back => self.state.menu_mode = mode::MAIN,
+            CharSelectOut::Back => self.state.menu_mode = self.home(),
+            CharSelectOut::Extra => self.copy_page(false),
             // `Main.SelectPlayer` (single player, no pending callback): the character is the active one, `menuMode = 6`.
             CharSelectOut::Play { id } => {
                 if let Some(i) = self.lists.players.iter().position(|p| p.id == id) {
@@ -1712,6 +1756,8 @@ impl MenuClient {
                     "world_select" => self.want_screen = Some("world_select"),
                     "achievements" => self.want_screen = Some("achievements"),
                     "manage_controls" => self.want_screen = Some("manage_controls"),
+                    "mods_play" => self.want_screen = Some("mods_play"),
+                    "mods_manage" => self.want_screen = Some("mods_manage"),
                     other => {
                         let text = format!("MenuUI screen {other} (not wired yet)");
                         self.note(&text);
@@ -1765,6 +1811,8 @@ impl MenuClient {
         }
         let mut making = self.making.as_mut().map(|m| MakingScreen { making: m, rng: &mut self.rng, fonts, screen: self.box_screen });
         let mut ui: Option<(&mut dyn MenuScreen, DrawInput)> = if let Some(p) = self.box_panel.as_mut() {
+            Some((p as &mut dyn MenuScreen, din))
+        } else if let Some(p) = self.mods.screen() {
             Some((p as &mut dyn MenuScreen, din))
         } else if let Some(m) = making.as_mut() {
             Some((m as &mut dyn MenuScreen, din))
@@ -1828,6 +1876,9 @@ impl MenuClient {
     /// outcome go back to their start values; the host's lists and hair unlocks stay.
     pub fn return_to_title(&mut self) {
         self.state = MenuState::default();
+        if self.mods.modded {
+            self.state.menu_mode = mode::MODS;
+        }
         self.outcome = None;
         self.char_select = None;
         self.creation = None;
@@ -1851,7 +1902,7 @@ impl MenuClient {
     pub fn saved(&mut self) {
         self.opening = None;
         self.sounds.push(10);
-        self.state.menu_mode = mode::MAIN;
+        self.state.menu_mode = self.home();
     }
 }
 
