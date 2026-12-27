@@ -747,6 +747,8 @@ pub struct MenuSettings {
     pub auto_pause: bool,
     pub map_enabled: bool,
     pub play_when_unfocused: bool,
+    /// Ours, not vanilla's (user, 2026-12-27): no splash at the start, the menu comes as soon as the content is there.
+    pub skip_splash: bool,
     /// `showItemText` (interface row 0), `invasionProgressMode` (row 1: 0 to 2), `placementPreview` (row 2),
     /// `ItemSlot.Options.HighlightNewItems` (row 3), `MouseShowBuildingGrid` (row 4), `GamepadDisableInstructionsDisplay` (row 5).
     pub show_item_text: bool,
@@ -837,6 +839,8 @@ pub enum MenuOption {
     MapEnabled(bool),
     HidePassword(bool),
     PlayWhenUnfocused(bool),
+    /// Ours: [`MenuSettings::skip_splash`].
+    SkipSplash(bool),
     ShowItemText(bool),
     InvasionProgressMode(i32),
     PlacementPreview(bool),

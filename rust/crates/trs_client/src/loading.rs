@@ -60,6 +60,8 @@ pub const SHADER_KEYS: [&str; 3] = ["PixelShader", "TileShader", "ScreenShader"]
 /// Vanilla's splash timings in frames (`DrawSplash`): fade in from `n3` to `n4`, full to `n5`, fade out over the last `n6`.
 const NORMAL: Timings = Timings { n3: 90, n4: 410, n5: 620, n6: 60 };
 const QUICK: Timings = Timings { n3: 0, n4: 75, n5: 200, n6: 75 };
+/// No splash (our setting, not vanilla's): only the flower while the content loads.
+const SKIP: Timings = Timings { n3: 0, n4: 0, n5: 0, n6: 0 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timings {
     pub n3: i32,
@@ -142,15 +144,20 @@ fn seed_now() -> i32 {
 
 impl Loader {
     /// The loading state from the environment, or `None` when `TRS_CONTENT=0` (or `off`) turns it off.
-    pub fn from_env(content: &Content) -> Option<Loader> {
+    /// `skip`: the player's setting; `TRS_SPLASH` goes over it.
+    pub fn from_env(content: &Content, skip: bool) -> Option<Loader> {
         let setting = std::env::var("TRS_CONTENT").unwrap_or_default();
         if matches!(setting.as_str(), "0" | "off") {
             return None;
         }
-        let quick = std::env::var("TRS_SPLASH").is_ok_and(|v| v == "quick");
+        let timings = match std::env::var("TRS_SPLASH").as_deref() {
+            Ok("quick") => QUICK,
+            _ if skip => SKIP,
+            _ => NORMAL,
+        };
         let forced = std::env::var("TRS_SPLASH_SET").ok();
         let set = splash_set(forced.as_deref(), seed_now());
-        Some(Loader::new(content.installed(), if quick { QUICK } else { NORMAL }, set))
+        Some(Loader::new(content.installed(), timings, set))
     }
 
     /// The loading state for a content that is (or is not) installed.
@@ -182,12 +189,17 @@ impl Loader {
 
     /// `num7`: the frames in which the splash's black lifts from the menu.
     pub fn fade_frames(&self) -> i32 {
-        if self.no_content { 0 } else if self.timings.n5 == 200 { 75 } else { 120 }
+        if self.no_content || self.timings == SKIP { 0 } else if self.timings.n5 == 200 { 75 } else { 120 }
     }
 
     /// The splash is drawn this frame (the state has not finished).
     pub fn active(&self) -> bool {
         !self.finished
+    }
+
+    /// The run shows the splash (the player did not turn it off).
+    pub fn shows_splash(&self) -> bool {
+        self.timings != SKIP
     }
 
     pub fn finished(&self) -> bool {
@@ -197,6 +209,11 @@ impl Loader {
     /// The wall time of each finished step (the frame's own work is not measured: see the status note).
     pub fn step_times(&self) -> &[(Step, Duration)] {
         &self.step_times
+    }
+
+    /// Which of [`Loader::splash_keys`] this run uses: only the flower without a splash.
+    fn uses(&self, i: usize) -> bool {
+        self.shows_splash() || i == 3
     }
 
     /// The splash textures this state draws, in draw order.
@@ -225,9 +242,9 @@ impl Loader {
         self.counter += 1;
         self.flower_count = (self.flower_count + 1) % 70;
         let keys = self.splash_keys();
-        let ids: [Option<TextureId>; 4] = std::array::from_fn(|i| content.texture(&keys[i], &*renderer));
+        let ids: [Option<TextureId>; 4] = std::array::from_fn(|i| self.uses(i).then(|| content.texture(&keys[i], &*renderer)).flatten());
         let dims: [Option<(u32, u32)>; 4] = std::array::from_fn(|i| content.texture_dims(&keys[i]));
-        let splash_ready = (0..4).all(|i| ids[i].is_some() || content.failed_key(&keys[i]));
+        let splash_ready = (0..4).all(|i| !self.uses(i) || ids[i].is_some() || content.failed_key(&keys[i]));
         let loaded = self.next >= self.steps.len() && content.loading_done(&*renderer) && content.fonts_done() && ui_ready;
         self.loaded |= loaded && splash_ready;
         self.draw(&ids, &dims, size, out, loaded && splash_ready);
@@ -265,7 +282,7 @@ impl Loader {
             }
             Step::Splash => {
                 let keys = self.splash_keys();
-                keys.iter().all(|k| content.texture(k, &*renderer).is_some() || content.failed_key(k))
+                keys.iter().enumerate().filter(|(i, _)| self.uses(*i)).all(|(_, k)| content.texture(k, &*renderer).is_some() || content.failed_key(k))
             }
             Step::Music => true,
             Step::Fonts => {
@@ -396,6 +413,15 @@ mod tests {
         assert_eq!(splash_alpha(75, q), 255);
         assert_eq!(splash_alpha(137, q), 214); // (75 - 12) / 75 * 255
         assert_eq!(splash_alpha(200, q), 0);
+    }
+
+    #[test]
+    fn without_a_splash_nothing_shows_and_the_menu_does_not_fade_in() {
+        assert!((0..700).all(|n| splash_alpha(n, SKIP) == 0));
+        let l = Loader::new(true, SKIP, 1);
+        assert_eq!(l.fade_frames(), 0);
+        assert_eq!((0..4).filter(|i| l.uses(*i)).collect::<Vec<_>>(), [3], "only the flower is read");
+        assert_eq!(Loader::new(true, NORMAL, 1).fade_frames(), 120);
     }
 
     #[test]

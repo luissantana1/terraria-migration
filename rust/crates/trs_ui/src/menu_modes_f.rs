@@ -68,13 +68,14 @@ fn settings(ctx: &mut FrameCtx) {
 }
 
 /// `Main.cs` 50891-50960: mode 112, the gameplay settings: auto save, auto pause, the map, the password's hiding, play when
-/// unfocused. Row 5 (back) returns to 11 with sound 11.
+/// unfocused. Row 5 is ours (the splash at the start, user 2026-12-27); vanilla's back row is one lower, 6, and returns to 11 with
+/// sound 11.
 fn gameplay(ctx: &mut FrameCtx) {
     ctx.items.y_start = 250;
     ctx.items.spacing = 52;
-    ctx.items.count = 6;
-    ctx.item(5).y_offset = 18;
-    for i in 0..6 {
+    ctx.items.count = 7;
+    ctx.item(6).y_offset = 18;
+    for i in 0..7 {
         ctx.item(i).scale = 0.78;
     }
     let s = ctx.input.settings.clone();
@@ -117,9 +118,16 @@ fn gameplay(ctx: &mut FrameCtx) {
         ctx.events.push(MenuEvent::SetOption(MenuOption::PlayWhenUnfocused(!s.play_when_unfocused)));
     }
 
+    // Not in vanilla's language files: English only.
+    ctx.item(5).text = Some(if s.skip_splash { "Splash Screen Off" } else { "Splash Screen On" }.to_string());
+    if sel == 5 {
+        ctx.sound(12);
+        ctx.events.push(MenuEvent::SetOption(MenuOption::SkipSplash(!s.skip_splash)));
+    }
+
     let t = ctx.menu(5);
-    ctx.item(5).text = Some(t);
-    if hit(ctx, 5) {
+    ctx.item(6).text = Some(t);
+    if hit(ctx, 6) {
         ctx.set_mode(mode::SETTINGS);
         ctx.sound(11);
     }
@@ -427,8 +435,13 @@ mod tests {
 
         let mut s = MenuState::default();
         let f = run_at(&mut s, &keyed(), mode::SETTINGS_GAMEPLAY, 5, false);
+        assert!(f.events.contains(&MenuEvent::SetOption(MenuOption::SkipSplash(true))));
+        assert_eq!(f.items.items[5].text.as_deref(), Some("Splash Screen On"));
+
+        let mut s = MenuState::default();
+        let f = run_at(&mut s, &keyed(), mode::SETTINGS_GAMEPLAY, 6, false);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(11)));
-        assert_eq!(f.items.items[5].y_offset, 18);
+        assert_eq!(f.items.items[6].y_offset, 18);
     }
 
     #[test]

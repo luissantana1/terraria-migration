@@ -68,6 +68,8 @@ impl WindowSave {
 
 /// The key that says the port wrote the file with the right defaults.
 const MARK: &str = "TerrariaPortSettings";
+/// No splash at the start (not one of vanilla's keys).
+const SKIP_SPLASH: &str = "SkipSplash";
 
 /// The settings file of one run.
 pub struct SettingsFile {
@@ -174,6 +176,11 @@ impl SettingsFile {
         self.prefs.get_bool(crate::smooth::CONFIG_KEY, false)
     }
 
+    /// The splash is left out at the start; false when the file does not say so.
+    pub fn skip_splash(&self) -> bool {
+        self.prefs.get_bool(SKIP_SPLASH, false)
+    }
+
     /// `configuration.Put("Language", Language.ActiveCulture.Name)`: the new culture goes into the object; the next save writes it.
     pub fn set_language(&mut self, culture: &str) {
         self.prefs.put("Language", Value::Str(culture.to_string()));
@@ -209,6 +216,7 @@ impl SettingsFile {
         b("AutoPause", &mut s.auto_pause);
         b("MapEnabled", &mut s.map_enabled);
         b("PlayWhenUnfocused", &mut s.play_when_unfocused);
+        b(SKIP_SPLASH, &mut s.skip_splash);
         b("ShowItemText", &mut s.show_item_text);
         i("InvasionBarMode", &mut s.invasion_progress_mode);
         s.team_name_plate_distance = p.contains("TeamNameplateDistance").then(|| p.get_i32("TeamNameplateDistance", 2000));
@@ -363,6 +371,7 @@ impl SettingsFile {
         put_b(p, "FlashyEffectsWorld", s.flashy_effects_world);
         put_b(p, "FlashyEffectsInterface", s.flashy_effects_interface);
         put_b(p, "PlayWhenUnfocused", s.play_when_unfocused);
+        put_b(p, SKIP_SPLASH, s.skip_splash);
         put_b(p, "UseScreenShake", s.use_screen_shake);
         put_i(p, "PortraitPreference", portrait_to_vanilla(s.portrait_preference));
         if !s.minimap_frame_key.is_empty() {
@@ -414,6 +423,21 @@ mod tests {
         assert_eq!(s.mouse_colour, [1, 2, 3, 255]);
         assert_eq!((s.ui_scale_wanted, s.ui_scale), (1.12, 1.12));
         assert_eq!(f.window(), Some(WindowFacts { width: 1920, height: 1080, fullscreen: true }));
+    }
+
+    #[test]
+    fn the_splash_shows_until_the_player_turns_it_off() {
+        let p = scratch("splash", FILE);
+        let mut f = SettingsFile::open(&p, true);
+        assert!(!f.skip_splash());
+        let mut s = MenuSettings::default();
+        f.apply_to(&mut s);
+        s.skip_splash = true;
+        assert!(f.save(&s, None));
+        let f = SettingsFile::open(&p, true);
+        let mut s = MenuSettings::default();
+        f.apply_to(&mut s);
+        assert!(f.skip_splash() && s.skip_splash);
     }
 
     #[test]

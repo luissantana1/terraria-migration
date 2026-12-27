@@ -339,7 +339,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         content.request_groups(&spec);
     }
     // Plan 72, 10a.3: the content loading state (on by default; TRS_CONTENT=0 turns it off).
-    let mut loader = trs_client::loading::Loader::from_env(&content);
+    let mut loader = trs_client::loading::Loader::from_env(&content, settings_file.as_ref().is_some_and(|f| f.skip_splash()));
     // Plan 72, 10a.1: the host link (TRS_HOST_PORT / TRS_HOST_CMD); none when neither is set, and the frame is as before.
     // Plan 72, round 9: with vsync on a real window and no explicit `TRS_LINK_FPS`, the tick rate starts unpaced (vsync paces) and the pace
     // probe (`pace.rs`) turns the 60 Hz software limiter on only for a display faster than 60 Hz.
@@ -1388,7 +1388,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // Plan 72, 10a.3: while the loading state runs, the frame is the splash only (vanilla's DrawSplash, one step per frame).
         if let Some(l) = loader.as_mut().filter(|l| l.active()) {
             let mut splash: Vec<trs_render::Sprite> = Vec::new();
-            let ui_ready = ui_bridge.warm(&mut content, &mut renderer);
+            let ui_ready = ui_bridge.warm(l.shows_splash(), &mut content, &mut renderer);
             l.frame(&mut content, &mut renderer, (dw, dh), ui_ready, &mut splash);
             menu_fade = if l.finished() { l.fade_frames() } else { 0 };
             if let (true, Some(s)) = (l.finished(), sim.as_mut()) {

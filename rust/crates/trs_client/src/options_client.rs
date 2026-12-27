@@ -225,6 +225,7 @@ pub fn apply_option(s: &mut MenuSettings, o: &MenuOption) -> bool {
         MenuOption::AutoPause(v) => s.auto_pause = v,
         MenuOption::MapEnabled(v) => s.map_enabled = v,
         MenuOption::PlayWhenUnfocused(v) => s.play_when_unfocused = v,
+        MenuOption::SkipSplash(v) => s.skip_splash = v,
         MenuOption::ShowItemText(v) => s.show_item_text = v,
         MenuOption::InvasionProgressMode(v) => s.invasion_progress_mode = v,
         MenuOption::PlacementPreview(v) => s.placement_preview = v,

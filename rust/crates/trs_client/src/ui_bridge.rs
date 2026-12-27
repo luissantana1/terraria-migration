@@ -44,6 +44,14 @@ pub fn font_page_name(key: &str, page: usize) -> String {
 }
 
 const FONT_PAGES_A_FRAME: u32 = 4;
+/// Without a splash the menu opens with the pages of [`first_letter`] and the rest follow behind it, this many a frame: about half of what
+/// the renderer uploads in a frame, so the menu's own pictures do not wait.
+const FONT_PAGES_BEHIND: u32 = 2;
+
+/// Latin, Greek, Cyrillic and the general punctuation. Most of the 797 pages hold Chinese, Japanese and Korean.
+fn first_letter(c: char) -> bool {
+    matches!(c as u32, 0..=0x52f | 0x2000..=0x206f)
+}
 
 /// The font key and page of a font page name, `None` for any other name.
 pub fn parse_font_page(name: &str) -> Option<(&str, usize)> {
@@ -96,6 +104,10 @@ pub struct UiBridge {
     warned: BTreeSet<String>,
     /// The font pages that this frame may still prepare: under the splash a few, all of them at once hold a frame up.
     pages_left: u32,
+    /// No splash: the pages of the first letters come first, the others behind the menu.
+    behind: bool,
+    /// The set's ids of the font pages that can come later.
+    later: BTreeSet<usize>,
 }
 
 impl Default for UiBridge {
@@ -119,15 +131,19 @@ impl UiBridge {
             dynamic_ready: 0,
             warned: BTreeSet::new(),
             pages_left: 0,
+            behind: false,
+            later: BTreeSet::new(),
         }
     }
 
     /// Under the splash: the same work as a drawn frame, so that the first page comes up at once. True when nothing is left.
-    pub fn warm(&mut self, content: &mut Content, renderer: &mut dyn Renderer) -> bool {
+    /// `splash` false: the menu opens as soon as the first letters are there, the other pages follow in [`UiBridge::finish`].
+    pub fn warm(&mut self, splash: bool, content: &mut Content, renderer: &mut dyn Renderer) -> bool {
         self.begin_frame(content, renderer);
+        self.behind = !splash;
         self.pages_left = FONT_PAGES_A_FRAME;
         self.resolve(content, renderer);
-        self.fonts_failed || self.ready() && self.resolved.iter().all(|t| t.is_some_and(|t| renderer.texture_ready(t)))
+        self.fonts_failed || self.ready() && self.resolved.iter().enumerate().all(|(id, t)| self.behind && self.later.contains(&id) || t.is_some_and(|t| renderer.texture_ready(t)))
     }
 
     /// The layers can draw: the static sheets are settled and the fonts are built.
@@ -221,8 +237,12 @@ impl UiBridge {
                 return;
             };
             let mut pages = Vec::with_capacity(font.pages.len());
+            let first: BTreeSet<u32> = font.glyphs.iter().filter(|(c, _)| first_letter(**c)).map(|(_, g)| g.page).collect();
             for (p, page) in font.pages.iter().enumerate() {
                 let tex = self.assets.add(&font_page_name(key, p), page.width, page.height);
+                if !first.contains(&(p as u32)) {
+                    self.later.insert(tex.id.0 as usize);
+                }
                 pages.push((tex.id, [page.width, page.height]));
             }
             entries.push(FontEntry { font: font.clone(), pages });
@@ -264,7 +284,7 @@ impl UiBridge {
     /// The end of a frame: maps the set's ids to the renderer's textures (once ready), takes the batch's sprites and remaps them.
     /// A sprite whose texture is missing or not ready is dropped (its draw shows nothing).
     pub fn finish(&mut self, batch: &mut UiBatch, content: &mut Content, renderer: &mut dyn Renderer) -> Vec<Sprite> {
-        self.pages_left = u32::MAX;
+        self.pages_left = if self.behind { FONT_PAGES_BEHIND } else { u32::MAX };
         self.resolve(content, renderer);
         let (mut sprites, _calls) = batch.take();
         self.remap(&mut sprites);
@@ -277,8 +297,10 @@ impl UiBridge {
         if self.resolved.len() < count {
             self.resolved.resize(count, None);
         }
+        // The later pages only once all the others are there.
+        let hold = self.behind && self.resolved.iter().enumerate().any(|(id, t)| t.is_none() && !self.later.contains(&id));
         for id in 0..count {
-            if self.resolved[id].is_some() {
+            if self.resolved[id].is_some() || hold && self.later.contains(&id) {
                 continue;
             }
             let Some(name) = self.assets.find_name(TextureId(id as u32)).map(str::to_string) else { continue };
