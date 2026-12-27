@@ -811,6 +811,12 @@ pub fn draw_inventory(
     // so the panel draws nothing and runs only its close test. The reforge text and the item slot are owed (STEPS).
     let rf = reforge_panel(batch, assets, &mut state.reforge, &g.reforge)?;
     out.mouse_interface |= rf.hovered;
+    if rf.hover_sound {
+        out.sounds.push(trs_ui::reforge_panel::HOVER_SOUND);
+    }
+    if let (true, Some(c)) = (rf.hover_text, cr) {
+        out.icon_text = c.inter.get(19).cloned().or(out.icon_text.take());
+    }
     out.drawn.push(STEPS[15].0);
     out.reforge = Some(rf);
     // The reforge text, the savings line and the item slot (Main.cs 42527-42528, 42559, 42564-42583). The savings and the price text

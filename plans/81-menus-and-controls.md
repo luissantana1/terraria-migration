@@ -156,3 +156,12 @@ the nearest texel (`SpriteSampler::Point`), so icons shrunk to 85 % had uneven p
 LinearClamp (`GameInterfaceLayer.Draw`): they are `Linear` now. Sharp in vanilla too, so kept: breath, buffs (inventory closed), the map's picture, the minimap's frame,
 the coins at a revenge marker. `UiBatch::set_sampler` changes it within a batch. The scale rules (`UIScaleMax`, the first start's
 height / 1080 * 1.1) were already vanilla's. Not compared side by side with vanilla; the full-screen map was not pictured.
+
+## Reforging and equipment (2026-12-27, user's question)
+
+Played in the arena at the Goblin Tinkerer: item in, price, hammer, 30 rolls, coins taken, floating names, tooltip, item back. Changed to vanilla's:
+no hammer with an empty slot; "Reforge" and the sound when pointing at it; the hammer starts at 0.8 and grows; after a best modifier it rests for 60 ticks
+(`Main.reforgeCooldown`, cleared when the pointer leaves), set from the popup's context 6, no new message. Best modifier seen: rainbow name, sparks. Not listened to.
+
+Equipment: the calculations were compared with vanilla in the 10b gate (all 170 armour sets, random gear; plan 75). Seen in the window now: defence 0, 5, 4
+while pieces are swapped, the tooltips, an accessory by right click.

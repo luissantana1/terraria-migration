@@ -46,7 +46,8 @@ pub struct ReforgeState {
 
 impl Default for ReforgeState {
     fn default() -> Self {
-        Self { scale: 1.0, mouse_reforge: false, cooldown: 0 }
+        // `Main.reforgeScale` starts at 0.8 (Main.cs 68093).
+        Self { scale: 0.8, mouse_reforge: false, cooldown: 0 }
     }
 }
 
@@ -233,6 +234,9 @@ pub fn reforge_panel(batch: &mut UiBatch, assets: &Assets, state: &mut ReforgeSt
         } else {
             state.mouse_reforge = false;
         }
+    } else {
+        // No item: no hammer (Main.cs 42472).
+        return Ok(out);
     }
     out.button_frame = out.hovered as u8;
     // The button sprite, drawn at its centre with `reforgeScale` (origin at the middle of the 30 by 30 texture).
@@ -305,6 +309,27 @@ mod tests {
         // At the UI scales 1.0, 1.5 and 2.0 the navigator stores the position times the scale (link_points.rs).
         assert_eq!(p.stored(1.5), [191.25, 476.25]);
         assert_eq!(p.stored(2.0), [255.0, 635.0]);
+    }
+
+    #[test]
+    fn an_empty_slot_has_no_hammer_and_a_best_roll_holds_the_click() {
+        let mut assets = Assets::new();
+        assets.add("Images/UI/Reforge_0", 30, 30);
+        assets.add("Images/UI/Reforge_1", 30, 30);
+        let mut s = ReforgeState::default();
+        let mut run = |s: &mut ReforgeState, item_type: i32| {
+            let mut b = UiBatch::new();
+            b.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, None).unwrap();
+            let i = ReforgeInput { in_menu: true, mouse: [120, 310], mouse_left: true, mouse_left_release: true, item_type, item_value: 300, item_stack: 1, price_adjustment: 1.0, buy_affordable: true, ..ReforgeInput::default() };
+            let out = reforge_panel(&mut b, &assets, s, &i).unwrap();
+            (out.click, b.sprites().len())
+        };
+        assert_eq!(run(&mut s, 0), (false, 0));
+        assert_eq!(run(&mut s, 53), (true, 1));
+        s.cooldown = 60;
+        assert_eq!(run(&mut s, 53), (false, 1));
+        s.cooldown = 0;
+        assert_eq!(run(&mut s, 53), (true, 1));
     }
 
     #[test]

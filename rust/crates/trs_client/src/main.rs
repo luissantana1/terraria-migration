@@ -2560,6 +2560,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             for ev in tick_events {
                 if let Some(feed) = &ev.popups {
                     trs_client::item_popup_feed::apply_feed(&mut item_popups, feed, &pf, &measure);
+                    // The best modifier: the hammer rests for a second, so that the next click does not lose it (`ReforgeItemInReforgeSlot`).
+                    let best = trs_ui::item_popup::Context::ItemReforgeBest as i32;
+                    if feed.records.iter().any(|r| matches!(r, trs_client::host_link::HostPopupRecord::Item { context, .. } if *context == best)) {
+                        inv_state.reforge.cooldown = 60;
+                    }
                 }
                 item_popups.update_item_text(&pf, &measure);
             // `EmitFancyFlashDust` (the tick's requests): the fire dust on the effects' dust pool, when the view has its light.
@@ -2675,6 +2680,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // `Main.teamCooldown`.
         (0..frame_ticks.min(60)).for_each(|_| inv_state.crafting_glow.update());
         inv_state.pvp.team_cooldown = (inv_state.pvp.team_cooldown - frame_ticks as i32).max(0);
+        // `Main.reforgeCooldown`.
+        inv_state.reforge.cooldown = (inv_state.reforge.cooldown - frame_ticks as i32).max(0);
         let full_map = map_client.as_ref().is_some_and(|m| m.view.fullscreen);
         // `DrawInterface_12_IngameFancyUI` returns false: with a page open only the bars, the mouse over, its text and the cursor come after it.
         let mut page_covers = false;
