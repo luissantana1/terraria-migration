@@ -357,7 +357,8 @@ pub fn run(data: &Path, programs: &Path, program: &Path) -> Result<bool, String>
             match n {
                 News::Step(at, step) => page = Page::Working { at, step },
                 News::One(m) => made.push(m),
-                News::End => (page, news) = (Page::Done { scroll: 0 }, None),
+                // The pictures of a check are counted from here.
+                News::End => (page, news, frame) = (Page::Done { scroll: 0 }, None, 0),
             }
         }
         draw(&mut w, &page, &l, &made, &mods, chosen);

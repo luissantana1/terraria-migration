@@ -14,7 +14,7 @@ pub const FLAG_JOURNEY: u8 = 1;
 pub const FLAG_SACRIFICE: u8 = 2;
 /// The power count of the writer (`PowerCount`), the research row cap (`SacrificeCap`).
 pub const POWER_COUNT: usize = 15;
-pub const SACRIFICE_CAP: usize = 8192;
+pub const SACRIFICE_CAP: usize = 1 << 15;
 /// Power record flag bits.
 pub const POWER_ON: u8 = 1;
 pub const POWER_UNLOCKED: u8 = 2;
