@@ -65,6 +65,8 @@ NAME can be a thing of the mod, one of vanilla, or `all`. What replaces a whole 
 | A layer of the interface | `hide("Resource Bars")` (vanilla's layer names) and `text`, `panel`, `picture` in its place |
 | What is drawn in the world | the same with `place::WORLD` or `place::BEHIND`; `color_sky`, `run_shader` |
 | World generation | `no_passes` and `world_generate` |
+| What a tile does when it is struck | `tile_NAME_struck` (it can only crack, or leave nothing); `Tile::at(x, y)` reads and changes one, then `frame_tile`, and `tell_tiles` for the others |
+| Items | `Item::of(player, place)` in a player's things, `Player::held`, `item_NAME_tick` for those that lie in the world |
 
 Everything drawn, played or hidden is said again each tick in `player_draw`; what is no longer said is gone.
 
@@ -72,7 +74,7 @@ Everything drawn, played or hidden is said again each tick in `player_draw`; wha
 numbers from the code) and, over the screen, `scene(at)`.
 
 **Loops.** A call into the game costs about 30 billionths of a second, so a hundred thousand in a tick are 3 ms. Do not look at all NPCs from every shot:
-`Npc::nearest` does it in one call.
+`Npc::nearest` does it in one call. `tile_all_near` is called for some five thousand tiles each tick: name the tile (`tile_Campfire_near`) instead.
 
 **With others.** Everyone needs the same mods with the same files; who has not is told what is missing. NPCs, tiles and items are sent by the game. A mod
 sends its own things with `send_to` (to the server or, from it, to players) and reads them in `player_message` with `heard`. The server's value counts

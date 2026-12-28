@@ -8,12 +8,12 @@ macro_rules! numbered {
 
 /// Which of the game's lists a slot is in.
 pub mod what {
-    numbered! { PROJECTILE NPC PLAYER WORLD DUST }
+    numbered! { PROJECTILE NPC PLAYER WORLD DUST ITEM TILE }
 }
 
 /// What a name is the name of.
 pub mod names {
-    numbered! { ITEM PROJECTILE NPC BUFF SOUND TILE WALL CLASS PREFIX SET MOUNT MUSIC }
+    numbered! { ITEM PROJECTILE NPC BUFF SOUND TILE WALL CLASS PREFIX SET MOUNT MUSIC PLAYER }
 }
 
 pub mod projectile {
@@ -41,7 +41,8 @@ pub mod dust {
 
 /// Only to be read.
 pub mod world {
-    numbered! { DAY TIME HARD_MODE BLOOD_MOON ECLIPSE RAIN EXPERT MASTER MOON_PHASE WIDTH HEIGHT SURFACE ROCK SIDE ME }
+    numbered! { DAY TIME HARD_MODE BLOOD_MOON ECLIPSE RAIN EXPERT MASTER MOON_PHASE WIDTH HEIGHT SURFACE ROCK SIDE ME
+        TICKS SCREEN_WIDTH SCREEN_HEIGHT SCREEN_X SCREEN_Y COPPER IRON SILVER GOLD CRIMSON }
     /// What `SIDE` says: alone, at the computer of one who has joined, at the server (whose world it is).
     pub const ALONE: i32 = 0;
     pub const JOINED: i32 = 1;
@@ -54,7 +55,22 @@ pub mod player {
         LIFE LIFE_MAX MANA MANA_MAX DEAD DEFENSE LIFE_REGEN MOVE_SPEED MELEE_SPEED MELEE_DAMAGE RANGED_DAMAGE MAGIC_DAMAGE MINION_DAMAGE
         CURSOR_X CURSOR_Y ITEM_TIME ITEM_ANIMATION ITEM_ROTATION GRAVITY USING CHANNEL ALT_USE JUMP_SPEED RUN_SPEED NO_FALL_DAMAGE WING_TIME
         MELEE_CRIT RANGED_CRIT MAGIC_CRIT MANA_COST MINIONS MINIONS_MAX ARMOR_PENETRATION ENDURANCE THORNS LIFE_REGEN_TIME
+        HELD USING_TILE MOUSE_RIGHT MOUSE_RIGHT_FRESH MOUSE_LEFT MOUSE_LEFT_FRESH MOUNTED TILE_X TILE_Y RESPAWN PICK_SPEED
     }
+}
+
+/// An item: in the world by its slot there (0 to 399), a player's by `1000 + 100 * player + place`: 0 to 58 what he carries, 60 to 79 what he wears.
+pub mod item {
+    numbered! {
+        X Y SPEED_X SPEED_Y WIDTH HEIGHT ACTIVE KIND DIRECTION
+        STACK STACK_MOST PICK AXE HAMMER DAMAGE DEFENSE CRIT KNOCK_BACK USE_TIME USE_ANIMATION USE_STYLE SHOOT SHOOT_SPEED RARE VALUE BUFF BUFF_TIME FISHING
+        TILE WALL ACCESSORY CONSUMABLE HEAL_LIFE HEAL_MANA MANA PREFIX FAVORITE AMMO USE_AMMO AUTO_USE HEAD BODY LEGS MELEE RANGED MAGIC SUMMON SCALE SHOE WING
+    }
+}
+
+/// A tile, by `x * 65536 + y`. `KIND` is its number also where `HAS` says that no tile is there.
+pub mod tile {
+    numbered! { HAS KIND WALL SLOPE HALF FRAME_X FRAME_Y ACTUATED ACTUATOR COLOR LIQUID LIQUID_KIND RED_WIRE BLUE_WIRE GREEN_WIRE YELLOW_WIRE }
 }
 
 /// Where something is drawn: `BEHIND` (the tiles) and `WORLD` are places in the world, in pixels as everything there; the others count from a corner of

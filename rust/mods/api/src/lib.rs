@@ -25,9 +25,14 @@
 //! tile_NAME_tick(x: i32, y: i32)                      its turn has come, as grass has it to grow (each tile about every few minutes)
 //! tile_NAME_use(player: i32, x: i32, y: i32) -> i32   the right button; 1: vanilla does nothing more
 //! tile_NAME_break(x: i32, y: i32)                     it is gone (of a larger object: once, with its upper left tile)
+//! tile_NAME_struck(x: i32, y: i32, how: i32) -> i32    before anything happens to it; how, and how it goes on: 1 it only cracks, 2 only dust and sound, 4 it leaves nothing
+//! tile_NAME_near(x: i32, y: i32, seen: i32)           each tick, of the one who plays here: it is around him (85 and 62 tiles far); seen: once more, on his screen
+//! item_NAME_tick(item: i32)                           each tick it lies in the world: `Item(item)`
 //! item_NAME_equip(player: i32)                        each tick it is worn and works
 //! set_NAME_equip(player: i32)                         each tick all parts of the set are worn
 //! player_tick(player: i32)                            each tick, for each player, when what he wears has counted
+//! player_start(player: i32)                           the start of each tick, also of one who is dead
+//! player_enter(player: i32)                           the one who plays here has come into a world
 //! player_hurt(player: i32, damage: i32, direction: i32) -> i32       the one who plays here is about to be hurt (before defense): the damage; 0: none
 //! player_die(player: i32) -> i32                      the same one dies; 0: he does not, with at least 1 life
 //! player_spawn_rate(player: i32) -> f32               so many times as often as vanilla something appears around him; `player_spawn_most`: so many times as many
@@ -45,7 +50,7 @@
 //! `#[no_mangle] pub extern "C" fn …`. The numbers handed over are slots: `Projectile(slot)`, `Npc(slot)`, `Player(slot)`.
 
 pub mod numbers;
-pub use numbers::{dust, names, npc, place, player, projectile, what, world};
+pub use numbers::{dust, item, names, npc, place, player, projectile, tile, what, world};
 
 #[link(wasm_import_module = "game")]
 extern "C" {
@@ -98,12 +103,32 @@ extern "C" {
     fn sky(red: f32, green: f32, blue: f32, much: f32);
     fn shader(name: *const u8, len: i32, strength: f32, a: f32, b: f32, c: f32);
     fn in_biome(player: i32, name: *const u8, len: i32) -> i32;
+    #[link_name = "frame_tile"]
+    fn square_frame(x: i32, y: i32);
+    #[link_name = "tell_tiles"]
+    fn tell_square(x: i32, y: i32, size: i32, broken: i32);
+    #[link_name = "dig_vein"]
+    fn run_tiles(x: i32, y: i32, strength: f64, steps: i32, kind: i32);
+    #[link_name = "tell_all"]
+    fn say_to_all(text: *const u8, len: i32, color: i32);
+    fn go_home(player: i32, how: i32);
+    #[link_name = "teleport"]
+    fn put_player(player: i32, x: f32, y: f32, style: i32);
+    fn kills(npc: i32) -> i32;
+    fn marked_so(kind: i32, list: *const u8, len: i32) -> i32;
+    fn called(what: i32, kind: i32, inner: i32, to: *mut u8, most: i32) -> i32;
 }
 
 macro_rules! things {
     ($($name:ident $what:ident;)*) => { $(
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct $name(pub i32);
+        /// None of them: its values cannot be asked for.
+        impl Default for $name {
+            fn default() -> $name {
+                $name(-1)
+            }
+        }
         impl $name {
             /// A value by its number (`numbers`); true and false are 1 and 0.
             pub fn get(self, field: i32) -> f32 {
@@ -145,7 +170,7 @@ macro_rules! things {
         }
     )* };
 }
-things! { Projectile PROJECTILE; Npc NPC; Player PLAYER; Dust DUST; }
+things! { Projectile PROJECTILE; Npc NPC; Player PLAYER; Dust DUST; Item ITEM; Tile TILE; }
 
 impl Projectile {
     pub const SLOTS: i32 = 1000;
@@ -187,6 +212,21 @@ impl Npc {
         unsafe { add_buff(what::NPC, self.0, buff, ticks) }
     }
 }
+impl Item {
+    /// What he carries at this place (0 to 58; 0 to 9 the row at the top, 58 at the pointer), or from 60 on what he wears.
+    pub fn of(by: Player, place: i32) -> Item {
+        Item(1000 + by.0 * 100 + place)
+    }
+}
+impl Tile {
+    /// Its values: `numbers::tile`. Outside the world all are 0.
+    pub fn at(x: i32, y: i32) -> Tile {
+        Tile(if (0..32768).contains(&x) && (0..65536).contains(&y) { x << 16 | y } else { -1 })
+    }
+    pub fn place(self) -> (i32, i32) {
+        (self.0 >> 16, self.0 & 0xffff)
+    }
+}
 impl Dust {
     /// One that can be changed afterwards (`dust::SCALE`); `make_dust` is for the others.
     pub fn new(at: (f32, f32), size: (i32, i32), kind: i32, speed: (f32, f32), alpha: i32, scale: f32) -> Dust {
@@ -210,6 +250,16 @@ impl Player {
     }
     pub fn set_value(self, name: &str, v: i32) {
         unsafe { set_player_value(self.0, name.as_ptr(), name.len() as i32, v) }
+    }
+    pub fn held(self) -> Item {
+        Item(self.whole(player::HELD))
+    }
+    /// 0: to his bed or the world's start, 1: to the far sea, 2: to the underworld.
+    pub fn go_home(self, how: i32) {
+        unsafe { go_home(self.0, how) }
+    }
+    pub fn teleport(self, to: (f32, f32), style: i32) {
+        unsafe { put_player(self.0, to.0, to.1, style) }
     }
     /// Where he points at in the world. Only known of the one who plays here.
     pub fn cursor(self) -> (f32, f32) {
@@ -239,6 +289,36 @@ pub fn put_wall(x: i32, y: i32, kind: i32) -> bool {
 /// `leave`: with its item.
 pub fn remove_tile(x: i32, y: i32, leave: bool) {
     unsafe { break_tile(x, y, leave as i32) }
+}
+/// After a change by `Tile::put`: how it and those around it lie against each other is found anew.
+pub fn frame_tile(x: i32, y: i32) {
+    unsafe { square_frame(x, y) }
+}
+/// Tells the others about a square of tiles with its middle here; `broken`: that this one was broken.
+pub fn tell_tiles(x: i32, y: i32, size: i32, broken: bool) {
+    unsafe { tell_square(x, y, size, broken as i32) }
+}
+/// A vein as vanilla makes those of hard worlds (`OreRunner`), in the place of stone and earth.
+pub fn dig_vein(x: i32, y: i32, strength: f64, steps: i32, kind: i32) {
+    unsafe { run_tiles(x, y, strength, steps, kind) }
+}
+/// A line in everybody's chat, 0xRRGGBBAA; only where the world is.
+pub fn tell_all(text: &str, color: u32) {
+    unsafe { say_to_all(text.as_ptr(), text.len() as i32, color as i32) }
+}
+/// How many of its kind were killed in this world, as the bestiary counts them.
+pub fn kills_of(n: Npc) -> i32 {
+    unsafe { kills(n.0) }
+}
+/// Whether a list of vanilla has this number: `is_so("Main.tileSolid", 1)`, `is_so("TileID.Sets.Ore", 7)`.
+pub fn is_so(list: &str, kind: i32) -> bool {
+    unsafe { marked_so(kind, list.as_ptr(), list.len() as i32) != 0 }
+}
+/// What a kind of `names` (ITEM, NPC, PROJECTILE, TILE) is called: as players see it, or (`inner`) as `number_of` knows it. PLAYER: the one in this slot.
+pub fn name_of(of: i32, kind: i32, inner: bool) -> String {
+    let mut b = vec![0; unsafe { called(of, kind, inner as i32, std::ptr::null_mut(), 0) } as usize];
+    unsafe { called(of, kind, inner as i32, b.as_mut_ptr(), b.len() as i32) };
+    String::from_utf8_lossy(&b).into_owned()
 }
 /// Whether no tile stands between two places.
 pub fn sees(from: (f32, f32), to: (f32, f32)) -> bool {

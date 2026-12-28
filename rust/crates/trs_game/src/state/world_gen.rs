@@ -27562,6 +27562,10 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
     if (num == 2i32) {
         return;
     }
+    let mut mod_how: i32 = crate::mods::hit_tile(g, i, j, fail, effect_only, no_item);
+    fail = ((mod_how & 1i32) != 0i32);
+    effect_only = ((mod_how & 2i32) != 0i32);
+    no_item = ((mod_how & 4i32) != 0i32);
     if g.world_gen.is_generating_or_loading_world.get() {
         no_item = true;
     }

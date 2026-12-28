@@ -628,6 +628,27 @@ pub fn equip_prefix(g: &Game, p: Player, i: Item) {
 pub fn player_tick(g: &Game, p: Player) {
     g.mods.who(Of::Player, 0).iter().for_each(|m| m.player_tick(g, &p));
 }
+/// The start of his tick, also when he is dead.
+#[inline]
+pub fn player_start(g: &Game, p: Player) {
+    let all = g.mods.who(Of::Player, 0);
+    let me = p.who_am_i.get() == g.main.my_player.get() && g.main.net_mode.get() != 2;
+    if me && g.mods.hooks.get().is_some() {
+        // A character that comes into a world is made anew.
+        if !g.mods.entered.borrow().same(&p) {
+            g.mods.entered.replace(p.clone());
+            all.iter().for_each(|m| m.player_enter(g, &p));
+        }
+        super::tiles::near(g, &p);
+    }
+    all.iter().for_each(|m| m.player_start(g, &p));
+}
+#[inline]
+pub fn item_tick(g: &Game, i: Ref<crate::state::world_item::Object>) {
+    if g.mods.hooks.get().is_some() {
+        g.mods.who(Of::Item, i.inner.get().type_.get()).iter().for_each(|m| m.item_tick(g, i.who_am_i.get()));
+    }
+}
 /// Only the game of the one who is hurt asks; the others are told what came of it.
 pub fn player_hurt(g: &Game, p: Player, damage: i32, direction: i32, quiet: bool) -> i32 {
     let all = g.mods.who(Of::Player, 0);

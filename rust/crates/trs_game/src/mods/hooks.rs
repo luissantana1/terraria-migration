@@ -115,12 +115,29 @@ pub trait Hooks {
     /// It is gone (of a larger object: once, with its upper left tile).
     fn tile_break(&self, g: &Game, x: i32, y: i32) {}
 
+    /// It is struck, before anything happens. `how` and the answer: 1 it only cracks, 2 only dust and sound, 4 it leaves nothing.
+    fn tile_hit(&self, g: &Game, x: i32, y: i32, how: i32) -> i32 {
+        how
+    }
+    /// Whether `tile_near` is to be called.
+    fn sees_tiles(&self) -> bool {
+        false
+    }
+    /// Each tick, of the one who plays here: it is around him; `seen`: on his screen.
+    fn tile_near(&self, g: &Game, x: i32, y: i32, seen: bool) {}
+    /// Each tick it lies in the world; its slot there.
+    fn item_tick(&self, g: &Game, slot: i32) {}
+
     /// It is worn and works.
     fn item_equip(&self, g: &Game, p: &Player) {}
     /// All parts of the set are worn.
     fn set_equip(&self, g: &Game, p: &Player) {}
     /// Each tick, when all that is worn has counted.
     fn player_tick(&self, g: &Game, p: &Player) {}
+    /// The start of each tick, also of one who is dead.
+    fn player_start(&self, g: &Game, p: &Player) {}
+    /// The one who plays here has come into a world.
+    fn player_enter(&self, g: &Game, p: &Player) {}
     /// The own player is about to be hurt: the damage before defense. What is returned is in its place; 0: not hurt.
     fn player_hurt(&self, g: &Game, p: &Player, damage: i32, direction: i32) -> i32 {
         damage

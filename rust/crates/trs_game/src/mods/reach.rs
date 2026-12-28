@@ -155,6 +155,16 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 numbers::world::ROCK => m.rock_layer.get(),
                 numbers::world::SIDE => m.net_mode.get().out(),
                 numbers::world::ME => m.my_player.get().out(),
+                numbers::world::TICKS => m.game_update_count.get() as f64,
+                numbers::world::SCREEN_WIDTH => m.screen_width.get().out(),
+                numbers::world::SCREEN_HEIGHT => m.screen_height.get().out(),
+                numbers::world::SCREEN_X => m.screen_position.get().x.out(),
+                numbers::world::SCREEN_Y => m.screen_position.get().y.out(),
+                numbers::world::COPPER => g.world_gen_saved_ore_tiers.copper.get().out(),
+                numbers::world::IRON => g.world_gen_saved_ore_tiers.iron.get().out(),
+                numbers::world::SILVER => g.world_gen_saved_ore_tiers.silver.get().out(),
+                numbers::world::GOLD => g.world_gen_saved_ore_tiers.gold.get().out(),
+                numbers::world::CRIMSON => g.world_gen.crimson.get().out(),
                 n => return Err(format!("the world has no value {n}")),
             }
         }
@@ -167,6 +177,7 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 ALT_USE alt_function_use; JUMP_SPEED jump_speed_boost; RUN_SPEED max_run_speed; NO_FALL_DAMAGE no_fall_dmg; WING_TIME wing_time;
                 MELEE_CRIT melee_crit; RANGED_CRIT ranged_crit; MAGIC_CRIT magic_crit; MANA_COST mana_cost; MINIONS num_minions; MINIONS_MAX max_minions;
                 ARMOR_PENETRATION armor_penetration; ENDURANCE endurance; THORNS thorns; LIFE_REGEN_TIME life_regen_time;
+                USING_TILE control_use_tile; RESPAWN respawn_timer; PICK_SPEED pick_speed;
                 {}
                 numbers::player::ACTIVE => {
                     fixed("whether a player is there")?;
@@ -177,6 +188,31 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                     o.dead.get().out()
                 }
                 numbers::player::KIND => 0.0,
+                numbers::player::HELD => {
+                    fixed("which item is in the hand")?;
+                    (1000 + slot * 100 + player::get_selected_item(g, &o)) as f64
+                }
+                numbers::player::MOUNTED => {
+                    fixed("whether a player rides")?;
+                    let m = o.mount.get();
+                    (!m.is_null() && m.active.get()).out()
+                }
+                // What the one who plays here points at and presses; of others it is 0.
+                numbers::player::MOUSE_RIGHT | numbers::player::MOUSE_RIGHT_FRESH | numbers::player::MOUSE_LEFT | numbers::player::MOUSE_LEFT_FRESH | numbers::player::TILE_X | numbers::player::TILE_Y => {
+                    fixed("the mouse")?;
+                    let m = &g.main;
+                    if slot != m.my_player.get() || m.net_mode.get() == 2 {
+                        return Ok(0.0);
+                    }
+                    match field {
+                        numbers::player::MOUSE_RIGHT => m.mouse_right.get().out(),
+                        numbers::player::MOUSE_RIGHT_FRESH => m.mouse_right_release.get().out(),
+                        numbers::player::MOUSE_LEFT => m.mouse_left.get().out(),
+                        numbers::player::MOUSE_LEFT_FRESH => m.mouse_left_release.get().out(),
+                        numbers::player::TILE_X => g.player.tile_target_x.get().out(),
+                        _ => g.player.tile_target_y.get().out(),
+                    }
+                }
                 numbers::player::CURSOR_X => {
                     fixed("the pointer")?;
                     (g.main.mouse_x.get() as f32 + g.main.screen_position.get().x) as f64
@@ -187,6 +223,8 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 }
             }
         }
+        what::ITEM => return item_value(g, slot, field, new),
+        what::TILE => return tile_value(g, slot >> 16, slot & 0xffff, field, new),
         _ => return Err(format!("nothing is called by the number {kind}")),
     })
 }
@@ -360,4 +398,228 @@ pub fn target(g: &Game, npc: i32, turn: bool) -> Result<i32, String> {
 }
 pub fn message(g: &Game, text: &str, red: i32, green: i32, blue: i32) {
     crate::sync::new_text_in(g, Str::new(text), Color::new_i32_i32_i32(red, green, blue));
+}
+
+// ---- What mods that are only code need
+
+/// The numbers of `numbers::item`.
+fn an_item(g: &Game, slot: i32) -> Result<(Ref<item::Object>, Option<Ref<world_item::Object>>), String> {
+    let none = || format!("there is no item {slot}");
+    if (0..400).contains(&slot) {
+        let w = g.main.item.get().at(slot as usize).get();
+        return Ok((w.inner.get(), Some(w)));
+    }
+    let p = a_player(g, (slot - 1000).div_euclid(100))?;
+    let i = match (slot - 1000).rem_euclid(100) {
+        n @ 0..=58 => p.inventory.get().at(n as usize).get(),
+        n @ 60..=79 => p.armor.get().at(n as usize - 60).get(),
+        _ => return Err(none()),
+    };
+    if i.is_null() { Err(none()) } else { Ok((i, None)) }
+}
+fn item_value(g: &Game, slot: i32, field: i32, new: Option<f64>) -> Result<f64, String> {
+    use numbers::item as n;
+    let (i, w) = an_item(g, slot)?;
+    if let Some(w) = &w {
+        let part = |v: &trs_worldgen::rt::Var<Vector2>, y: bool| {
+            let mut now = v.get();
+            let at = if y { &mut now.y } else { &mut now.x };
+            if let Some(new) = new {
+                *at = new as f32;
+            }
+            let r = *at as f64;
+            v.set(now);
+            r
+        };
+        match field {
+            n::X | n::Y => return Ok(part(&w.position, field == n::Y)),
+            n::SPEED_X | n::SPEED_Y => return Ok(part(&w.velocity, field == n::SPEED_Y)),
+            n::WIDTH => return Ok(w.width.get().out()),
+            n::HEIGHT => return Ok(w.height.get().out()),
+            _ => {}
+        }
+    }
+    macro_rules! of {
+        ($($n:ident $f:ident;)* | $($r:ident $q:ident;)*) => {
+            match field {
+                $(n::$n => {
+                    new.into_iter().for_each(|v| i.$f.set(Number::into_it(v)));
+                    i.$f.get().out()
+                })*
+                // What a player has must stay the item it is.
+                $(n::$r if new.is_none() => i.$q.get() as i32 as f64,)*
+                n::X | n::Y | n::SPEED_X | n::SPEED_Y | n::DIRECTION if new.is_none() => 0.0,
+                n::ACTIVE if new.is_none() => (i.type_.get() > 0 && i.stack.get() > 0).out(),
+                _ if new.is_some() => return Err(format!("the value {field} of an item cannot be changed")),
+                _ => return Err(format!("an item has no value {field}")),
+            }
+        };
+    }
+    let r = of! {
+        STACK stack; DAMAGE damage; DEFENSE defense; CRIT crit; KNOCK_BACK knock_back; USE_TIME use_time; USE_ANIMATION use_animation; SHOOT_SPEED shoot_speed; VALUE value; SCALE scale;
+        PICK pick; AXE axe; HAMMER hammer; AUTO_USE auto_reuse; FAVORITE favorited; RARE rare; STACK_MOST max_stack; SHOOT shoot; MANA mana; HEAL_LIFE heal_life; HEAL_MANA heal_mana; |
+        KIND type_; WIDTH width; HEIGHT height; USE_STYLE use_style; BUFF buff_type; BUFF_TIME buff_time; FISHING fishing_pole; TILE create_tile; WALL create_wall;
+        ACCESSORY accessory; CONSUMABLE consumable; PREFIX prefix; AMMO ammo; USE_AMMO use_ammo; HEAD head_slot; BODY body_slot; LEGS leg_slot; MELEE melee; RANGED ranged; MAGIC magic; SUMMON summon;
+        SHOE shoe_slot; WING wing_slot;
+    };
+    // The last one of a stack was taken.
+    if field == n::STACK && new.is_some() && i.stack.get() <= 0 {
+        item::turn_to_air(g, &i);
+    }
+    Ok(r)
+}
+
+/// The numbers of `numbers::tile`. Outside the world nothing is there, and nothing changes.
+fn tile_value(g: &Game, x: i32, y: i32, field: i32, new: Option<f64>) -> Result<f64, String> {
+    use numbers::tile as n;
+    let Some(t) = tile_at(g, x, y) else { return Ok(0.0) };
+    let count = |v: f64, most: i32, name: &str| if (0..most).contains(&(v as i32)) { Ok(v as i32) } else { Err(format!("there is no {name} {v}")) };
+    if let Some(v) = new {
+        match field {
+            n::HAS => tile::active_bool(g, t, v != 0.0),
+            n::KIND => t.type_.set(count(v, g.tile_id.count.get() as i32, "tile")? as u16),
+            n::WALL => t.wall.set(count(v, g.wall_id.count.get() as i32, "wall")? as u16),
+            n::SLOPE => tile::slope_u8(g, t, count(v, 5, "slope")? as u8),
+            n::HALF => tile::half_brick_bool(g, t, v != 0.0),
+            n::FRAME_X => t.frame_x.set(v as i16),
+            n::FRAME_Y => t.frame_y.set(v as i16),
+            n::ACTUATED => tile::in_active_bool(g, t, v != 0.0),
+            n::ACTUATOR => tile::actuator_bool(g, t, v != 0.0),
+            n::COLOR => tile::color_u8(g, t, count(v, 32, "color")? as u8),
+            n::LIQUID => t.liquid.set(v as u8),
+            n::LIQUID_KIND => tile::liquid_type_i32(g, t, count(v, 4, "liquid")?),
+            n::RED_WIRE => tile::wire_bool(g, t, v != 0.0),
+            n::BLUE_WIRE => tile::wire2_bool(g, t, v != 0.0),
+            n::GREEN_WIRE => tile::wire3_bool(g, t, v != 0.0),
+            n::YELLOW_WIRE => tile::wire4_bool(g, t, v != 0.0),
+            _ => return Err(format!("a tile has no value {field}")),
+        }
+    }
+    Ok(match field {
+        n::HAS => tile::active(g, t) as i32,
+        n::KIND => t.type_.get() as i32,
+        n::WALL => t.wall.get() as i32,
+        n::SLOPE => tile::slope(g, t) as i32,
+        n::HALF => tile::half_brick(g, t) as i32,
+        n::FRAME_X => t.frame_x.get() as i32,
+        n::FRAME_Y => t.frame_y.get() as i32,
+        n::ACTUATED => tile::in_active(g, t) as i32,
+        n::ACTUATOR => tile::actuator(g, t) as i32,
+        n::COLOR => tile::color(g, t) as i32,
+        n::LIQUID => t.liquid.get() as i32,
+        n::LIQUID_KIND => tile::liquid_type(g, t) as i32,
+        n::RED_WIRE => tile::wire(g, t) as i32,
+        n::BLUE_WIRE => tile::wire2(g, t) as i32,
+        n::GREEN_WIRE => tile::wire3(g, t) as i32,
+        n::YELLOW_WIRE => tile::wire4(g, t) as i32,
+        _ => return Err(format!("a tile has no value {field}")),
+    } as f64)
+}
+/// How it and those around it lie against each other is found anew.
+pub fn frame_tile(g: &Game, x: i32, y: i32) -> Result<(), String> {
+    if world_gen::in_world_i32_i32_i32(g, x, y, 2) {
+        world_gen::square_tile_frame(g, x, y, true);
+    }
+    Ok(())
+}
+/// Tells the others about a square of tiles, or that one was broken. Alone nothing happens.
+pub fn tell_tiles(g: &Game, x: i32, y: i32, size: i32, broken: bool) -> Result<(), String> {
+    let size = size.clamp(1, 100);
+    let from = (size - 1) / 2;
+    if g.main.net_mode.get() == 0 || !world_gen::in_world_i32_i32_i32(g, x, y, size) {
+    } else if broken {
+        net_message::send_data(g, 17, -1, -1, Default::default(), 0, x as f32, y as f32, 0.0, 0, 0, 0);
+    } else {
+        net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, -1, x - from, y - from, size, size, 0);
+    }
+    Ok(())
+}
+/// `WorldGen.OreRunner`: in the place of stone and earth, as the ores of hard worlds come.
+pub fn dig_vein(g: &Game, x: i32, y: i32, strength: f64, steps: i32, kind: i32) -> Result<(), String> {
+    if !(0..g.tile_id.count.get() as i32).contains(&kind) {
+        return Err(format!("there is no kind {kind} of tile"));
+    }
+    if world_gen::in_world_i32_i32_i32(g, x, y, 0) {
+        world_gen::ore_runner(g, x, y, strength.clamp(0.0, 1000.0), steps.min(10_000), kind, -1, None, -1, -1);
+    }
+    Ok(())
+}
+/// 0: to his bed or the world's start, 1: to the far sea, 2: to the underworld.
+pub fn go_home(g: &Game, player: i32, how: i32) -> Result<(), String> {
+    let p = a_player(g, player)?;
+    match how {
+        1 => player::magic_conch(g, &p),
+        2 => player::demon_conch(g, &p),
+        _ => player::spawn(g, &p, 2),
+    }
+    Ok(())
+}
+pub fn teleport(g: &Game, player: i32, x: f32, y: f32, style: i32) -> Result<(), String> {
+    if !(x.is_finite() && y.is_finite()) {
+        return Err("a place that is no number".into());
+    }
+    player::teleport(g, &a_player(g, player)?, at(x, y), style, 0);
+    Ok(())
+}
+/// How many of its kind were killed in this world, as the bestiary counts them.
+pub fn kills(g: &Game, npc: i32) -> Result<i32, String> {
+    let n = an_npc(g, npc)?;
+    let t = g.main.bestiary_tracker.get();
+    Ok(if t.is_null() { 0 } else { npc_kills_tracker::get_kill_count_npc(g, &t.kills.get(), n) })
+}
+/// Whether one of vanilla's lists (`Main.tileSolid`, `TileID.Sets.Ore`) has this number.
+pub fn marked_so(g: &Game, list: &str, kind: i32) -> Result<i32, String> {
+    use trs_worldgen::check::Field;
+    use trs_worldgen::rt::{Arr, Var};
+    if let Some(a) = g.mods.lists.borrow().get(list) {
+        return Ok(((0..a.len()).contains(&kind) && a.at(kind as usize).get()) as i32);
+    }
+    let name = match list.split_once(".Sets.") {
+        Some((of, n)) => format!("Terraria.ID.{of}+Sets.{n}"),
+        None => format!("Terraria.{list}"),
+    };
+    let mut found: Option<Arr<bool>> = None;
+    let mut look = |n: &str, v: &dyn Field| {
+        if n == name {
+            found = v.any().and_then(|v| v.downcast_ref::<Var<Arr<bool>>>()).map(|a| a.get()).filter(|a| !a.is_null());
+        }
+    };
+    match list.split('.').next().unwrap_or_default() {
+        "Main" => g.main.visit(&mut look),
+        "TileID" => g.tile_id_sets.visit(&mut look),
+        "WallID" => g.wall_id_sets.visit(&mut look),
+        "ItemID" => g.item_id_sets.visit(&mut look),
+        "NPCID" => g.npcid_sets.visit(&mut look),
+        "ProjectileID" => g.projectile_id_sets.visit(&mut look),
+        "BuffID" => g.buff_id_sets.visit(&mut look),
+        _ => {}
+    }
+    g.mods.lists.borrow_mut().insert(list.to_string(), found.ok_or(format!("there is no list {list}"))?);
+    marked_so(g, list, kind)
+}
+/// What a kind is called, as players see it or (`inner`) as code does.
+pub fn called(g: &Game, what: i32, kind: i32, inner: bool) -> Result<String, String> {
+    use numbers::names;
+    let of = |s: Str| s.0.as_deref().unwrap_or_default().to_string();
+    Ok(match (what, inner) {
+        (names::ITEM, false) => of(crate::given::item_name(g, kind)),
+        (names::PLAYER, false) => of(a_player(g, kind)?.name.get()),
+        (names::ITEM, true) => of(super::item_key(g, kind)),
+        (names::NPC, false) => of(crate::given::npc_name(g, kind)),
+        (names::NPC, true) => of(super::npc_key(g, kind)),
+        (names::PROJECTILE, false) => of(crate::given::projectile_name(g, kind)),
+        (names::TILE, false) => trs_lang::map_legend::built_in().and_then(|l| l.name(kind, 0)).unwrap_or_default().to_string(),
+        (names::TILE, true) => g.mods.loaded.tile(kind).map(|t| t.key.clone()).unwrap_or_else(|| of(tile_id::search_name(kind))),
+        _ => return Err(format!("no names of the kind {what}")),
+    })
+}
+/// A line in everybody's chat. Alone, in his own; one who has joined says nothing by himself.
+pub fn tell_all(g: &Game, text: &str, color: u32) -> Result<(), String> {
+    let [r, gr, b, _] = color.to_be_bytes().map(i32::from);
+    match g.main.net_mode.get() {
+        2 => crate::sync::broadcast_chat_message(g, Str::new(text), Color::new_i32_i32_i32(r, gr, b), -1),
+        0 => message(g, text, r, gr, b),
+        _ => {}
+    }
+    Ok(())
 }

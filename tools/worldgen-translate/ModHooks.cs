@@ -58,6 +58,9 @@ public static class ModHooks
 	public static extern int TileDrop(Tile tile, bool whole);
 	public static extern int WallDrop(Tile tile);
 	public static extern void TileBroken(int x, int y, int kind);
+	/// How it goes on: 1 it only cracks, 2 only dust and sound, 4 it leaves nothing.
+	public static extern int HitTile(int x, int y, bool fail, bool effectOnly, bool noItem);
+	public static extern void ItemTick(WorldItem item);
 	/// A mod's piece of furniture falls when it cannot stand any more. False: not a mod's.
 	public static extern bool FrameTile(int x, int y, int kind);
 	public static extern void TileTick(int x, int y);
@@ -70,6 +73,7 @@ public static class ModHooks
 	public static extern float ClassDamage(Player player, Item item, float damage);
 	public static extern int ProjectileCrit(Projectile projectile);
 	public static extern void PlayerTick(Player player);
+	public static extern void PlayerStart(Player player);
 	/// `int.MinValue`: he is not hurt.
 	public static extern int PlayerHurt(Player player, int damage, int direction, bool quiet);
 	public static extern bool PlayerDies(Player player);

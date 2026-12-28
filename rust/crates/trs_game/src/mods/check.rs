@@ -67,7 +67,11 @@ fn look(own: &Path) -> (Vec<String>, usize) {
     let mut one = |what: &str, key: &str, f: &dyn Fn() -> Result<(), String>| {
         let r = catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|e| Err(why(e)));
         // The mod's own code has failed meanwhile: the words are those for the chat.
-        let said: Vec<String> = std::mem::take(&mut *g.mods.said.borrow_mut()).into_iter().filter(|_| !g.mods.failed.borrow().is_empty()).collect();
+        let mut said: Vec<String> = std::mem::take(&mut *g.mods.said.borrow_mut()).into_iter().filter(|_| !g.mods.failed.borrow().is_empty()).collect();
+        if said.is_empty() {
+            // A tick has shown them already.
+            said = g.mods.failed.borrow().iter().map(|m| format!("the mod {m} failed, its reason stands above")).collect();
+        }
         g.mods.failed.borrow_mut().clear();
         bad.extend(r.err().into_iter().chain(said).map(|e| format!("{what} {key}: {e}")));
     };
@@ -130,9 +134,14 @@ fn look(own: &Path) -> (Vec<String>, usize) {
         for _ in 0..240 {
             g.main.game_update_count.set(g.main.game_update_count.get() + 1);
             super::tick(g);
+            super::player_start(g, p.clone());
+            super::item_tick(g, g.main.item.get().at(0).get());
             player::update_equips(g, &p, 0);
             super::player_tick(g, p.clone());
             super::after(g);
+        }
+        for x in 200..240 {
+            world_gen::kill_tile(g, x, 100, x % 2 == 0, false, false);
         }
         g.mods.each_world(|m| m.world_generate(g));
         Ok(())

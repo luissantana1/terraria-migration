@@ -55145,6 +55145,7 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<player::Object>, mut i: i32) {
     player_intention_guesser::update(g, &this.intention_guesser.get(), this.clone());
     player::update_hair_dye_dust(g, this);
     player::update_misc_counter(g, this);
+    crate::mods::player_start(g, this.clone());
     this.inferno_counter.set(this.inferno_counter.get() + 1);
     if (this.inferno_counter.get() >= 180i32) {
         this.inferno_counter.set(0i32);

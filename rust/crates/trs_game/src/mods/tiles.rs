@@ -129,6 +129,40 @@ pub fn tile_broken(g: &Game, x: i32, y: i32, kind: i32) {
     }
 }
 
+/// It is struck. While a world is made nobody is asked.
+#[inline]
+pub fn hit_tile(g: &Game, x: i32, y: i32, fail: bool, effect_only: bool, no_item: bool) -> i32 {
+    let how = fail as i32 | (effect_only as i32) << 1 | (no_item as i32) << 2;
+    if g.mods.hooks.get().is_none() || g.world_gen.is_generating_or_loading_world.get() {
+        return how;
+    }
+    g.mods.who(Of::Tile, g.grid.at(x, y).type_.get() as i32).iter().fold(how, |how, m| m.tile_hit(g, x, y, how))
+}
+/// Tells the mods that ask for it which tiles are around the one who plays here: on his screen, and as far as vanilla looks for biomes (85 and 62 tiles).
+pub fn near(g: &Game, p: &Player) {
+    let any = |k: i32| g.mods.who(Of::Tile, k).iter().any(|m| m.sees_tiles());
+    let kinds: Vec<bool> = (0..g.tile_id.count.get() as i32).map(any).collect();
+    if !kinds.contains(&true) {
+        return;
+    }
+    let (at, s) = (p.position.get(), g.main.screen_position.get());
+    let middle = ((at.x / 16.0) as i32, (at.y / 16.0) as i32);
+    let (left, top) = ((s.x / 16.0) as i32, (s.y / 16.0) as i32);
+    let (right, low) = (left + g.main.screen_width.get() / 16 + 1, top + g.main.screen_height.get() / 16 + 1);
+    let mut go = |x: std::ops::Range<i32>, y: std::ops::Range<i32>, seen: bool| {
+        for x in x.start.max(0)..x.end.min(g.main.max_tiles_x.get()) {
+            for y in y.start.max(0)..y.end.min(g.main.max_tiles_y.get()) {
+                let t = g.grid.at(x, y);
+                if active(t) && kinds.get(t.type_.get() as usize) == Some(&true) {
+                    g.mods.who(Of::Tile, t.type_.get() as i32).iter().filter(|m| m.sees_tiles()).for_each(|m| m.tile_near(g, x, y, seen));
+                }
+            }
+        }
+    };
+    go(middle.0 - 85..middle.0 + 85, middle.1 - 62..middle.1 + 62, false);
+    go(left..right, top..low, true);
+}
+
 // ---- Furniture
 
 /// `WorldGen.TileFrameImportant` of a mod's tile: the object it is a part of falls when a part is missing or it could not be put there any more.

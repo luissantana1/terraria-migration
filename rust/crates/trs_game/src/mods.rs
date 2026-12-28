@@ -38,6 +38,10 @@ pub struct Mods {
     /// Empty until the hooks are known, then never changed.
     hooks: std::cell::OnceCell<hooks::Table>,
     wearing: hooks::Wearing,
+    /// Vanilla's lists mods have asked for (`reach::marked_so`).
+    lists: std::cell::RefCell<std::collections::HashMap<String, trs_worldgen::rt::Arr<bool>>>,
+    /// Who came into a world last, of those who play here.
+    entered: std::cell::RefCell<hooks::Player>,
     npcs: npcs::Npcs,
     pub tiles: tiles::Tiles,
     pub gear: gear::State,
@@ -89,7 +93,7 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
 }
 
 pub use apply::{drops, projectile_numbers, recipes, shop};
-pub use gear::{class_crit, class_damage, equip, equip_prefix, mount_like, mount_number, player_dies, player_hurt, player_tick, prefix_count, prefix_part, projectile_crit, reset_player};
+pub use gear::{class_crit, class_damage, equip, equip_prefix, item_tick, mount_like, mount_number, player_dies, player_hurt, player_start, player_tick, prefix_count, prefix_part, projectile_crit, reset_player};
 pub use hooks::*;
 pub use npcs::*;
 pub use biomes::{banner_item, banner_kill, banner_kills, banner_near, banner_npc, npc_banner};
@@ -97,7 +101,7 @@ pub use settings::{talk_do, talk_has, talk_text, talks};
 pub use wire::{send_break, send_container};
 pub use objects::{enter_object, leave_object, point_at, tile_like};
 pub use tiles::{
-    enter_tile, enter_tile_at, enter_wall, frame_tile, leave_tile, leave_tile_at, leave_wall, pick_damage, tile_broken, tile_drop, tile_tick, use_tile, wall_drop,
+    enter_tile, enter_tile_at, enter_wall, frame_tile, hit_tile, leave_tile, leave_tile_at, leave_wall, pick_damage, tile_broken, tile_drop, tile_tick, use_tile, wall_drop,
 };
 
 /// After each tick, where somebody plays.

@@ -1,0 +1,40 @@
+# Mods made of code only, translated (plan 82, 2026-12-28): ore put by hand; one block mined without the key, the rest at once with it (Vein Miner);
+# then the mirror that works at once (Instant Mirror). Needs both mods in TRS_CAPTURE_MODS.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 400 400 200 200
+101 give 0 12 99
+102 give 1 3509 1
+103 give 2 50 1
+110 aim 56 14
+114 mouse left down
+124 aim 72 14
+134 aim 88 14
+144 aim 88 -2
+154 aim 72 -2
+164 aim 56 -2
+174 aim 56 -18
+184 aim 72 -18
+194 mouse left up
+200 key 2 down
+202 key 2 up
+204 aim 56 14
+220 grab placed
+230 mouse left down
+262 mouse left up
+290 grab without
+296 key grave down
+300 aim 72 14
+310 mouse left down
+420 mouse left up
+430 key grave up
+450 grab mined
+460 key 3 down
+462 key 3 up
+464 aim -200 0
+470 mouse left down
+474 mouse left up
+500 grab mirror
+510 end

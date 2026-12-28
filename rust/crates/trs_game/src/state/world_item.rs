@@ -2078,6 +2078,7 @@ pub fn update_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut i: i32) {
         gravity = 0.08f32;
         max_fall_speed = 5.0f32;
     }
+    crate::mods::item_tick(g, this.clone());
     if !this.being_grabbed.get() {
         if (world_item::get_type(g, this) == 205i32) {
             world_item::try_fill_bucket(g, this);

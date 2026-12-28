@@ -66,6 +66,7 @@ pub fn key_codes(name: &str) -> Option<(u32, u32)> {
         "down" => return sdl(81),
         "up" => return sdl(82),
         "minus" => return Some((45, 0x2D)),
+        "grave" => return Some((53, 0x60)),
         "equals" => return Some((46, 0x3D)),
         _ => {}
     }

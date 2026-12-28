@@ -269,6 +269,26 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let t = text(&mut c, at, len)?;
             super::show::shader(c.data().game()?, &c.data().of, &t, [strength, a, b, d]).map_err(no)
         };
+        frame_tile |c, x: i32, y: i32| waiting(c, |g| reach::frame_tile(g, x, y));
+        tell_tiles |c, x: i32, y: i32, size: i32, broken: i32| waiting(c, |g| reach::tell_tiles(g, x, y, size, broken != 0));
+        dig_vein |c, x: i32, y: i32, strength: f64, steps: i32, kind: i32| waiting(c, |g| reach::dig_vein(g, x, y, strength, steps, kind));
+        go_home |c, player: i32, how: i32| waiting(c, |g| reach::go_home(g, player, how));
+        teleport |c, player: i32, x: f32, y: f32, style: i32| waiting(c, |g| reach::teleport(g, player, x, y, style));
+        tell_all |c, at: i32, len: i32, color: i32| {
+            let t = text(&mut c, at, len)?;
+            waiting(c, |g| reach::tell_all(g, &t, color as u32))
+        };
+        kills |c, npc: i32| waiting(c, |g| reach::kills(g, npc));
+        marked_so |c, kind: i32, at: i32, len: i32| {
+            let name = text(&mut c, at, len)?;
+            reach::marked_so(c.data().game()?, &name, kind).map_err(no)
+        };
+        called |c, what: i32, kind: i32, inner: i32, at: i32, most: i32| {
+            let name = reach::called(c.data().game()?, what, kind, inner != 0).map_err(no)?;
+            let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+            memory.write(&mut c, at as u32 as usize, &name.as_bytes()[..name.len().min(most.max(0) as usize)]).map_err(|_| wasmtime::Error::msg("a text outside the memory"))?;
+            wasmtime::Result::Ok(name.len() as i32)
+        };
         in_biome |c, player: i32, at: i32, len: i32| {
             let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
             let g = c.data().game()?;
@@ -348,9 +368,14 @@ functions! {
     tile_tick Tile "tick" "ii>" (i32, i32) ();
     tile_use Tile "use" "iii>i" (i32, i32, i32) i32;
     tile_break Tile "break" "ii>" (i32, i32) ();
+    tile_hit Tile "struck" "iii>i" (i32, i32, i32) i32;
+    tile_near Tile "near" "iii>" (i32, i32, i32) ();
+    item_tick Item "tick" "i>" (i32) ();
     item_equip Item "equip" "i>" (i32) ();
     set_equip Set "equip" "i>" (i32) ();
     player_tick Player "tick" "i>" (i32) ();
+    player_start Player "start" "i>" (i32) ();
+    player_enter Player "enter" "i>" (i32) ();
     player_hurt Player "hurt" "iii>i" (i32, i32, i32) i32;
     player_dies Player "die" "i>i" (i32) i32;
 }
@@ -587,6 +612,24 @@ impl Hooks for Module {
     }
     fn tile_break(&self, g: &Game, x: i32, y: i32) {
         self.call(g, &self.calls.tile_break, (x, y));
+    }
+    fn tile_hit(&self, g: &Game, x: i32, y: i32, how: i32) -> i32 {
+        self.call(g, &self.calls.tile_hit, (x, y, how)).unwrap_or(how)
+    }
+    fn sees_tiles(&self) -> bool {
+        self.calls.tile_near.is_some()
+    }
+    fn tile_near(&self, g: &Game, x: i32, y: i32, seen: bool) {
+        self.call(g, &self.calls.tile_near, (x, y, seen as i32));
+    }
+    fn item_tick(&self, g: &Game, slot: i32) {
+        self.call(g, &self.calls.item_tick, (slot,));
+    }
+    fn player_start(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.player_start, (p.who_am_i.get(),));
+    }
+    fn player_enter(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.player_enter, (p.who_am_i.get(),));
     }
     fn item_equip(&self, g: &Game, p: &Player) {
         self.call(g, &self.calls.item_equip, (p.who_am_i.get(),));
