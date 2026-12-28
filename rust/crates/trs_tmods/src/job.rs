@@ -66,7 +66,10 @@ fn result(code: Option<i32>, lines: &[String]) -> (bool, String) {
             let left = line("not taken over:").and_then(|l| l.split(',').next().map(String::from)).unwrap_or_default();
             (true, format!("{}. Left out: {left} things, see report.md in its folder.", line("taken over:").unwrap_or_default()))
         }
-        Some(3) => (false, "Nothing in this mod can be translated yet.".into()),
+        Some(3) => {
+            let kinds = line("made of:").map(|k| format!(" It is made of code the translator does not know: {k}.")).unwrap_or_default();
+            (false, format!("Nothing in this mod can be translated yet, so it is not in Manage Mods.{kinds}"))
+        }
         _ => (false, format!("Failed: {}", lines.iter().rev().find(|l| !l.trim().is_empty()).map_or("the translator did not start", |l| l.trim()))),
     }
 }
@@ -163,6 +166,7 @@ mod tests {
         let l = |t: &[&str]| t.iter().map(|t| t.to_string()).collect::<Vec<_>>();
         assert_eq!(result(Some(0), &l(&["taken over: 3 items", "not taken over: 5, a little different: 2", "/x"])), (true, "3 items. Left out: 5 things, see report.md in its folder.".into()));
         assert!(!result(Some(3), &[]).0);
+        assert!(result(Some(3), &l(&["made of: GlobalTile, ModSystem", "nothing"])).1.ends_with("does not know: GlobalTile, ModSystem."));
         assert_eq!(result(Some(1), &l(&["why", ""])), (false, "Failed: why".into()));
     }
 

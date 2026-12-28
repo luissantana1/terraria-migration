@@ -883,7 +883,13 @@ impl MenuClient {
         let Some(j) = &self.mods.job else { return };
         let mut cards = vec![];
         if j.done {
-            cards.push(Card { lines: vec![line("Done. The new mods are on: Back shows them.", WHITE)], ..Card::default() });
+            let well = j.made.iter().filter(|m| m.well).count();
+            let says = match (well, j.made.len() - well) {
+                (0, _) => "Done. No mod was translated, so there is nothing new in Manage Mods.",
+                (_, 0) => "Done. The new mods are on: Back shows them.",
+                _ => "Done. The translated ones are on: Back shows them. The others are not in the game.",
+            };
+            cards.push(Card { lines: vec![line(says, WHITE)], ..Card::default() });
         } else {
             let lines = vec![line(format!("{}...", j.step), WHITE), line("A small mod takes some seconds, a big one minutes. It goes on when you leave this page, until the game is closed.", GREY)];
             cards.push(Card { title: trs_tmods::short(&j.titles[j.at], 34), state: line(format!("Mod {} of {}", j.at + 1, j.titles.len()), WHITE), lines, buttons: vec![] });
