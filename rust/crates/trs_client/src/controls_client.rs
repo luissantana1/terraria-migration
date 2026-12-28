@@ -144,6 +144,9 @@ pub struct ControlsClient {
     pub screen: Option<ControlsScreen>,
     /// `PlayerInput.ListeningTrigger`: the bind the next key sets, and the mode it is set in.
     pub listening: Option<(String, InputMode)>,
+    /// The keys of mods (`MenuClient::mod_keys`), and the one that waits for a key. They are saved with the settings of the mods, not in the profile.
+    pub mod_keys: Vec<[String; 3]>,
+    pub mod_listening: Option<String>,
     /// The screen's clock: one vanilla tick (1000/60 ms) per update (the real frame clock is owed).
     clock_ms: f64,
     /// Plan 72, 10a.12 close-out 2d: vanilla's profile file (`Main.InputProfiles`), when a profiles folder was attached.
@@ -200,6 +203,8 @@ impl ControlsClient {
             dash_control: DashPreference::AllowDoubleTap,
             screen: None,
             listening: None,
+            mod_keys: vec![],
+            mod_listening: None,
             clock_ms: 0.0,
             file: None,
             edited: true,
@@ -278,8 +283,9 @@ impl ControlsClient {
             pan_keyboard: ui_pan(p.pan_control_keyboard),
             pan_gamepad: ui_pan(p.pan_control_gamepad),
             thumbstick_invert: [p.left_thumbstick_invert_x, p.left_thumbstick_invert_y, p.right_thumbstick_invert_x, p.right_thumbstick_invert_y],
-            listening_trigger: self.listening.as_ref().map(|(b, _)| b.clone()),
+            listening_trigger: self.listening.as_ref().map(|(b, _)| b.clone()).or_else(|| self.mod_listening.clone()),
             bindings: ControlsBindings { by_mode },
+            mods: self.mod_keys.clone(),
             sliders: trs_ui::controls_items::SliderValues {
                 triggers_deadzone: p.triggers_deadzone,
                 interface_deadzone_x: p.interface_deadzone_x,
@@ -310,12 +316,25 @@ impl ControlsClient {
         page.open(&at, game_menu);
         self.screen = Some(page);
         self.listening = None;
+        self.mod_listening = None;
     }
 
     /// Closes the screen and ends any capture (`IngameFancyUI.Close` for the controls, Escape's fancy branch).
     pub fn close(&mut self) {
         self.screen = None;
         self.listening = None;
+        self.mod_listening = None;
+    }
+    /// The keys of the mods as they are set now.
+    pub fn set_mod_keys(&mut self, all: Vec<[String; 3]>) {
+        self.mod_keys = all;
+        self.refresh_values();
+    }
+    /// Escape while a mod's key is waited for: it stays what it was.
+    pub fn no_mod_key(&mut self) -> bool {
+        let waited = self.mod_listening.take().is_some();
+        self.refresh_values();
+        waited
     }
 
     /// One frame of the screen: its update (the clicks), the outs of the update and of the draw, applied in order. Returns the
@@ -389,7 +408,9 @@ impl ControlsClient {
                 }
                 ControlsOut::BeginRebind { bind_name, input_mode } => {
                     if let Some(b) = bind_name {
-                        self.listening = Some((b, input_mode));
+                        // `mod:key`: no bind of the game is called so.
+                        (self.listening, self.mod_listening) = if b.contains(':') { (None, Some(b)) } else { (Some((b, input_mode)), None) };
+                        self.refresh_values();
                     }
                 }
                 ControlsOut::SwitchProfile { name } => {

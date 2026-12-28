@@ -511,6 +511,7 @@ pub fn read(folder: &Path) -> Loaded {
                 }
             }
             m.talks.iter().try_for_each(|t| super::settings::known(t, &Reader { id: &id }))?;
+            m.settings.iter().try_for_each(|s| super::settings::known_list(s, &Reader { id: &id }))?;
             c.biomes = m.biomes.iter().map(|b| super::biomes::known(b, &Reader { id: &id })).collect::<Result<_, _>>()?;
             Ok((c, counts))
         });

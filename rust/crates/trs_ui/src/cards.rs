@@ -31,6 +31,10 @@ pub struct Card {
     pub state: (String, [u8; 4]),
     pub lines: Vec<(String, [u8; 4])>,
     pub buttons: Vec<String>,
+    /// A bar to drag beside the buttons, from 0 to 1.
+    pub slider: Option<f32>,
+    /// The state is being written: the blinking line stands behind it.
+    pub writes: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -41,14 +45,29 @@ pub struct Page {
     pub buttons: Vec<String>,
     /// The text of a search field over the list; the caller has the keys and builds the page anew.
     pub search: Option<String>,
+    /// Over a world: there is no title picture above it.
+    pub in_game: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CardsOut {
     /// The button of a card: the card, and which of its buttons.
     Card(usize, usize),
     Button(usize),
+    /// The bar of a card is where, and whether it was let go there.
+    Slide(usize, f32, bool),
 }
+
+/// The bar, what is moved on it, and the text it changes.
+struct Slider {
+    card: usize,
+    bar: NodeId,
+    knob: NodeId,
+    says: NodeId,
+    at: f32,
+}
+/// Vanilla's bar has its ends this far in.
+const ENDS: f32 = 5.0;
 
 pub struct CardsScreen {
     pub ui: UserInterface,
@@ -57,6 +76,10 @@ pub struct CardsScreen {
     scrollbar: NodeId,
     buttons: Vec<(NodeId, CardsOut)>,
     caret: Option<Caret>,
+    sliders: Vec<Slider>,
+    /// The one that is held, and whether the button was down before.
+    held: Option<usize>,
+    down: bool,
 }
 
 /// The line in the search field. It has the keys as long as the page is open, so the line always blinks.
@@ -161,16 +184,17 @@ pub fn hover(tree: &mut ElementTree, b: NodeId, kind: MouseKind) {
 }
 
 impl CardsScreen {
-    pub fn new(screen: [f32; 2], assets: &Assets, page: &Page, input: &FrameInput) -> Self {
+    pub fn new(screen: [f32; 2], ui_scale: f32, assets: &Assets, page: &Page, input: &FrameInput) -> Self {
         let fonts = assets.fonts();
-        let mut tree = ElementTree::new(screen, 1.0);
+        let mut tree = ElementTree::new(screen, ui_scale);
         let root = tree.new_state("UIMods");
         // Rows of buttons; there is room for two.
         let rows = page.buttons.len().div_ceil(2).max(2);
         let outer = tree.new_element("UIElement", KIND_ELEMENT);
         let e = tree.get_mut(outer);
         (e.width, e.max_width, e.h_align) = (SD::new(0.0, 0.8), SD::from_pixels(650.0), 0.5);
-        (e.top, e.height) = (SD::from_pixels(220.0), SD::new(-220.0, 1.0));
+        let top = if page.in_game { 120.0 } else { 220.0 };
+        (e.top, e.height) = (SD::from_pixels(top), SD::new(-top, 1.0));
         tree.append(root, outer);
         let container = widgets::new_panel(&mut tree, assets, None);
         let e = tree.get_mut(container);
@@ -227,6 +251,7 @@ impl CardsScreen {
         tree.recalculate(root);
         // The list has the room for the scroll bar kept free, so the width does not depend on it.
         let width = tree.inner_dimensions(container).width - 25.0 - 20.0;
+        let mut sliders = vec![];
         for (i, c) in page.cards.iter().enumerate() {
             let card = widgets::new_panel(&mut tree, assets, None);
             tree.set_padding(card, 10.0);
@@ -237,6 +262,19 @@ impl CardsScreen {
                 let s = words(&mut tree, assets, &c.state.0, 1.0, c.state.1);
                 tree.get_mut(s).h_align = 1.0;
                 tree.append(card, s);
+                if c.writes {
+                    tree.get_mut(s).margin[2] = 8.0;
+                    let line = words(&mut tree, assets, "|", 1.0, c.state.1);
+                    let e = tree.get_mut(line);
+                    (e.h_align, e.width) = (1.0, SD::from_pixels(6.0));
+                    tree.append(card, line);
+                    caret = Some(Caret { field: card, line, ms: 0.0 });
+                }
+                if let Some(at) = c.slider {
+                    let bar = widgets::new_image(&mut tree, assets, "Images/ColorBar");
+                    let knob = widgets::new_image(&mut tree, assets, "Images/ColorSlider");
+                    sliders.push(Slider { card: i, bar, knob, says: s, at });
+                }
                 y += 28.0;
             }
             for (line, color) in c.lines.iter().flat_map(|(l, color)| wrap(&fonts, l, width).into_iter().map(move |l| (l, *color))) {
@@ -259,6 +297,24 @@ impl CardsScreen {
                     buttons.push((b, CardsOut::Card(i, n)));
                     x += wide + 8.0;
                 }
+                if let Some(s) = sliders.last().filter(|s| s.card == i) {
+                    let e = tree.get_mut(s.bar);
+                    let (w, h) = (e.width.pixels, e.height.pixels);
+                    (e.left, e.top) = (SD::from_pixels(x + 14.0), SD::from_pixels(y + (BUTTON - h) / 2.0));
+                    tree.append(card, s.bar);
+                    let e = tree.get_mut(s.knob);
+                    let (kw, kh) = (e.width.pixels, e.height.pixels);
+                    (e.left, e.top) = (SD::from_pixels(ENDS + (w - 2.0 * ENDS) * s.at - kw / 2.0), SD::from_pixels((h - kh) / 2.0));
+                    // From black to white, as vanilla's bars (`DrawValueBar`).
+                    let shade = tree.new_element("Shade", KIND_ELEMENT);
+                    let blip = assets.get("Images/ColorBlip");
+                    let mut fill = trs_render::Sprite::image(blip.id, 5.0, 4.0, blip.size[0] as f32, blip.size[1] as f32);
+                    fill.dst[2] = w - 11.0;
+                    fill.corners = Some([[0.0, 0.0, 0.0, 1.0], [1.0; 4], [0.0, 0.0, 0.0, 1.0], [1.0; 4]]);
+                    tree.get_mut(shade).widget = Widget::Pictures(vec![fill]);
+                    tree.append(s.bar, shade);
+                    tree.append(s.bar, s.knob);
+                }
                 y += BUTTON;
             }
             let e = tree.get_mut(card);
@@ -269,7 +325,7 @@ impl CardsScreen {
         let mut ui = UserInterface::new(tree);
         ui.is_visible = true;
         ui.set_state(Some(root), input);
-        CardsScreen { ui, root, list, scrollbar, buttons, caret }
+        CardsScreen { ui, root, list, scrollbar, buttons, caret, sliders, held: None, down: input.left }
     }
 
     /// How far down the list is, for a page that is built anew.
@@ -300,7 +356,7 @@ impl CardsScreen {
             c.ms = if on_it { 0.0 } else { (c.ms + input.elapsed_ms) % (2.0 * BLINK) };
             text::ui_text_set_text(&mut self.ui.tree, c.line, if c.ms < BLINK { "|" } else { "" });
         }
-        let mut out = None;
+        let mut out = self.slide(input);
         for ev in std::mem::take(&mut self.ui.events) {
             let Some(&(b, what)) = self.buttons.iter().find(|b| b.0 == ev.listening) else { continue };
             hover(&mut self.ui.tree, b, ev.kind);
@@ -309,6 +365,38 @@ impl CardsScreen {
             }
         }
         out
+    }
+
+    /// The bar that is held goes with the mouse, wherever that is.
+    fn slide(&mut self, input: &FrameInput) -> Option<CardsOut> {
+        let fresh = !std::mem::replace(&mut self.down, input.left) && input.left;
+        let tree = &mut self.ui.tree;
+        let l = tree.dimensions(self.list);
+        let on = |d: crate::style::CalculatedStyle, by: f32| (d.x - by..d.x + d.width + by).contains(&input.mouse[0]) && (d.y - by..d.y + d.height + by).contains(&input.mouse[1]);
+        if fresh && on(l, 0.0) {
+            self.held = self.sliders.iter().position(|s| on(tree.dimensions(s.bar), 4.0));
+        }
+        let s = &mut self.sliders[self.held?];
+        let (d, half) = (tree.dimensions(s.bar), tree.get(s.knob).width.pixels / 2.0);
+        if !input.left {
+            self.held = None;
+            return Some(CardsOut::Slide(s.card, s.at, true));
+        }
+        let at = ((input.mouse[0] - d.x - ENDS) / (d.width - 2.0 * ENDS)).clamp(0.0, 1.0);
+        if at == s.at && !fresh {
+            return None;
+        }
+        s.at = at;
+        tree.get_mut(s.knob).left = SD::from_pixels(ENDS + (d.width - 2.0 * ENDS) * at - half);
+        tree.recalculate(s.bar);
+        Some(CardsOut::Slide(s.card, at, false))
+    }
+    /// What a card with a bar says while that is dragged.
+    pub fn say(&mut self, card: usize, words: &str) {
+        if let Some(s) = self.sliders.iter().find(|s| s.card == card) {
+            text::ui_text_set_text(&mut self.ui.tree, s.says, words);
+            self.ui.tree.recalculate(s.says);
+        }
     }
 
     pub fn draw(&mut self, input: DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
@@ -330,9 +418,9 @@ mod tests {
         FrameInput { mouse, left, right: false, scroll: 0, total_ms: 0.0, elapsed_ms: 16.0, game_menu: true, ignore_mouse_interface: false }
     }
     fn screen(cards: usize) -> CardsScreen {
-        let card = Card { title: "One".into(), state: ("On".into(), GREEN), lines: vec![("a text".into(), WHITE), ("two\nlines".into(), GREY)], buttons: vec!["Turn off".into(), "Delete".into()] };
-        let page = Page { title: "Mods".into(), cards: vec![card; cards], buttons: ["Back", "Open", "All on", "All off"].map(String::from).to_vec(), search: None };
-        CardsScreen::new([1280.0, 720.0], &crate::world_list_item::test_support::world_assets(), &page, &rest([0.0; 2], false))
+        let card = Card { title: "One".into(), state: ("On".into(), GREEN), lines: vec![("a text".into(), WHITE), ("two\nlines".into(), GREY)], buttons: vec!["Turn off".into(), "Delete".into()], ..Card::default() };
+        let page = Page { title: "Mods".into(), cards: vec![card; cards], buttons: ["Back", "Open", "All on", "All off"].map(String::from).to_vec(), ..Page::default() };
+        CardsScreen::new([1280.0, 720.0], 1.0, &crate::world_list_item::test_support::world_assets(), &page, &rest([0.0; 2], false))
     }
 
     #[test]
@@ -353,7 +441,7 @@ mod tests {
     #[test]
     fn the_line_of_the_search_blinks_and_a_click_shows_it() {
         let page = Page { search: Some("cala".into()), ..Page::default() };
-        let mut s = CardsScreen::new([1280.0, 720.0], &crate::world_list_item::test_support::world_assets(), &page, &rest([0.0; 2], false));
+        let mut s = CardsScreen::new([1280.0, 720.0], 1.0, &crate::world_list_item::test_support::world_assets(), &page, &rest([0.0; 2], false));
         let d = s.ui.tree.dimensions(s.caret.as_ref().unwrap().field);
         let mut there = |ms: f64, mouse: [f32; 2], left: bool| {
             s.update(&FrameInput { elapsed_ms: ms, ..rest(mouse, left) });
@@ -361,6 +449,28 @@ mod tests {
         };
         assert_eq!([100.0, 500.0, 500.0].map(|ms| there(ms, [0.0; 2], false)), [true, false, true]);
         assert!(!there(500.0, [0.0; 2], false) && there(16.0, [d.x + 20.0, d.y + 10.0], true));
+    }
+
+    #[test]
+    fn a_bar_is_dragged_and_let_go() {
+        let card = Card { title: "Speed".into(), state: ("5".into(), WHITE), buttons: vec!["Less".into()], slider: Some(0.5), ..Card::default() };
+        let page = Page { cards: vec![card], in_game: true, ..Page::default() };
+        let mut assets = crate::world_list_item::test_support::world_assets();
+        assets.add("Images/ColorBar", 178, 16);
+        assets.add("Images/ColorSlider", 11, 25);
+        assets.add("Images/ColorBlip", 2, 8);
+        let mut s = CardsScreen::new([1280.0, 720.0], 1.0, &assets, &page, &rest([0.0; 2], false));
+        s.update(&FrameInput { elapsed_ms: 500.0, ..rest([0.0; 2], false) });
+        let d = s.ui.tree.dimensions(s.sliders[0].bar);
+        let (left, y) = (d.x + ENDS, d.y + d.height / 2.0);
+        // Pressed elsewhere and then moved over it is no drag.
+        assert_eq!([rest([0.0; 2], true), rest([left, y], true), rest([left, y], false)].map(|i| s.update(&i)), [None; 3]);
+        assert_eq!(s.update(&rest([left, y], true)), Some(CardsOut::Slide(0, 0.0, false)));
+        assert_eq!(s.update(&rest([left, y], true)), None);
+        s.say(0, "10");
+        assert_eq!(s.update(&rest([left + 5000.0, 0.0], true)), Some(CardsOut::Slide(0, 1.0, false)));
+        assert_eq!(s.update(&rest([left + 5000.0, 0.0], false)), Some(CardsOut::Slide(0, 1.0, true)));
+        assert_eq!(s.update(&rest([left, y], false)), None);
     }
 
     #[test]

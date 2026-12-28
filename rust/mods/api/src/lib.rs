@@ -91,6 +91,10 @@ extern "C" {
     fn talk(text: *const u8, len: i32);
     fn say(text: *const u8, len: i32);
     fn setting(name: *const u8, len: i32) -> f64;
+    #[link_name = "list_setting"]
+    fn list_into(name: *const u8, len: i32, to: *mut i32, most: i32) -> i32;
+    #[link_name = "set_list_setting"]
+    fn list_from(name: *const u8, len: i32, from: *const i32, count: i32);
     fn key(player: i32, name: *const u8, len: i32) -> i32;
     #[link_name = "heard"]
     fn heard_into(to: *mut u8, most: i32) -> i32;
@@ -382,6 +386,22 @@ pub fn tell(text: &str) {
 /// What the player has set (`settings.toml`): 1 or 0 of a switch, the place in the list of a choice.
 pub fn set_to(name: &str) -> f32 {
     unsafe { setting(name.as_ptr(), name.len() as i32) as f32 }
+}
+/// What is in a setting that is a list (`of = "tiles"`): the numbers of the things that are there.
+pub fn set_list(name: &str) -> Vec<i32> {
+    let ask = |to: &mut Vec<i32>| unsafe { list_into(name.as_ptr(), name.len() as i32, to.as_mut_ptr(), to.len() as i32) } as usize;
+    let mut all = vec![0; 64];
+    let n = ask(&mut all);
+    let more = n > all.len();
+    all.resize(n, 0);
+    if more {
+        ask(&mut all);
+    }
+    all
+}
+/// Changes such a list. It is saved as if the player had done it.
+pub fn change_list(name: &str, all: &[i32]) {
+    unsafe { list_from(name.as_ptr(), name.len() as i32, all.as_ptr(), all.len() as i32) }
 }
 /// A key of the mod (`settings.toml`): is it down, and has it just gone down. Only of the one who plays here; what others must see too is sent (`send_to`).
 pub fn key_down(player: Player, name: &str) -> bool {

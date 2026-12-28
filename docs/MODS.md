@@ -28,7 +28,7 @@ characters and worlds. The folder is read again each time one of its rows is ope
 | `tiles.toml` | `[[tile]]` blocks, ores, furniture, chests, doors, signs, banners; `[[wall]]` |
 | `biomes.toml` | a biome: which `tiles` and how many (`count`), or `where`; its `music` |
 | `equipment.toml`, `mounts.toml` | kinds of damage, prefixes, sets; mounts |
-| `settings.toml` | `[[setting]]` a switch, number or choice and `[[key]]`; shown under *Mods*, *Mod Settings* |
+| `settings.toml` | `[[setting]]` a switch, number, choice or list of things and `[[key]]`; shown under *Mods*, *Mod Settings*, and in a world in the settings window; the keys also in vanilla's Controls |
 | `talks.toml` | a button of the mod when somebody talks to an NPC |
 | `world.toml` | `no_passes = ["Pots"]`: parts of vanilla's world generator to leave out |
 | `texts.toml` | any text of the game by its key |
@@ -70,6 +70,10 @@ NAME can be a thing of the mod, one of vanilla, or `all`. What replaces a whole 
 
 Everything drawn, played or hidden is said again each tick in `player_draw`; what is no longer said is gone.
 
+**Lists.** A setting with `of = "tiles"` (or `items`, `npcs`, `projectiles`, `buffs`) and `default = ["Copper", "mymod:ore"]` is a list the player edits.
+The code reads it with `set_list(name)` (numbers) and changes it with `change_list(name, &all)`, which saves it as if the player had done it. What
+belongs to a mod that is off stays in the file and is not given to the code.
+
 **Shaders** are GLSL with one function, `vec4 shade(vec2 at)`; `at` goes from 0 to 1. They know `size`, `camera`, `time`, `strength`, `own` (three
 numbers from the code) and, over the screen, `scene(at)`.
 
@@ -78,7 +82,8 @@ numbers from the code) and, over the screen, `scene(at)`.
 
 **With others.** Everyone needs the same mods with the same files; who has not is told what is missing. NPCs, tiles and items are sent by the game. A mod
 sends its own things with `send_to` (to the server or, from it, to players) and reads them in `player_message` with `heard`. The server's value counts
-for a setting with `shared = true`. `world_tick` runs only where the world is, `player_draw` only for the one who plays there.
+for a setting with `shared = true`.
+A change in *Mod Settings* counts at the next tick, except for what the server says. `world_tick` runs only where the world is, `player_draw` only for the one who plays there.
 
 **Limits.** A call may take one second (`world_generate`: a minute), a mod may use 256 MB. Code that fails or takes longer is switched off until the
 next start, the game goes on, and the chat says so. Code reaches the game only through the API: no files, no network.

@@ -280,7 +280,7 @@ impl ControlsScreen {
             "sp22" => out.push(toggle(ControlsOption::PanControl { gamepad: true, value: cycle_pan(self.values.pan_gamepad) })),
             bind if spec.class == crate::controls_screen::ItemClass::Keybinding => {
                 if self.values.listening_trigger.as_deref() != Some(bind) {
-                    out.push(ControlsOut::BeginRebind { bind_name: if allow { Some(bind.to_string()) } else { None }, input_mode: spec.input_mode });
+                    out.push(ControlsOut::BeginRebind { bind_name: if allow || bind.contains(':') { Some(bind.to_string()) } else { None }, input_mode: spec.input_mode });
                 }
             }
             _ => {}

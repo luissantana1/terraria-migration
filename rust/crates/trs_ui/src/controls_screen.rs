@@ -237,6 +237,8 @@ pub struct ControlsValues {
     pub bindings: ControlsBindings,
     /// 8g4g: the slider values of the profile (`sp3`-`sp8`, `sp18`, `sp19`).
     pub sliders: crate::controls_items::SliderValues,
+    /// The keys of mods: `mod:key`, what is read there, and the key. A group of their own under vanilla's, when there are some.
+    pub mods: Vec<[String; 3]>,
 }
 
 impl Default for ControlsValues {
@@ -255,6 +257,7 @@ impl Default for ControlsValues {
             listening_trigger: None,
             bindings: ControlsBindings::default(),
             sliders: Default::default(),
+            mods: vec![],
         }
     }
 }
@@ -561,6 +564,11 @@ impl ControlsScreen {
         let g = |s: &mut Self, i: i32, b: &[&str], m: InputMode| s.create_binding_group(i, b, m);
         let m = InputMode::Keyboard;
         self.binds_keyboard = vec![g(self, 0, &keyboard, m), g(self, 1, &map, m), g(self, 2, &hotbar, m)];
+        let mods: Vec<String> = self.values.mods.iter().map(|k| k[0].clone()).collect();
+        if !mods.is_empty() {
+            let group = g(self, 5, &mods.iter().map(String::as_str).collect::<Vec<_>>(), m);
+            self.binds_keyboard.push(group);
+        }
         let m = InputMode::XBoxGamepad;
         self.binds_gamepad = vec![g(self, 0, &gamepad, m), g(self, 1, &map, m), g(self, 2, &hotbar, m), g(self, 3, &radial, m), g(self, 4, &advanced, m)];
         let m = InputMode::KeyboardUI;
@@ -610,6 +618,8 @@ impl ControlsScreen {
             2 => Some([255, 105, 180, 255]),
             3 => Some([75, 0, 130, 255]),
             4 => Some([64, 224, 208, 255]),
+            // Not vanilla's: the keys of mods.
+            5 => Some([255, 140, 0, 255]),
             _ => None,
         };
         let color = tint.map(|t| color_lerp(base, t, 0.18)).unwrap_or(base);
@@ -623,6 +633,7 @@ impl ControlsScreen {
             2 => self.texts.menu_166.clone(),
             3 => self.texts.menu_167.clone(),
             4 => self.texts.menu_198.clone(),
+            5 => "Mod Controls".into(),
             _ => String::new(),
         };
         let tree = &mut self.ui.tree;
@@ -656,7 +667,7 @@ impl ControlsScreen {
                 i += 1;
                 continue;
             }
-            if BINDINGS_FULL_LINE.contains(&bind) {
+            if BINDINGS_FULL_LINE.contains(&bind) || bind.contains(':') {
                 let item = self.create_panel(bind, mode, color);
                 self.place(item, 0.0, 1.0, 0.0, "Wide");
                 self.ui.tree.append(row, item);

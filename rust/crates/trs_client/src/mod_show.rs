@@ -43,6 +43,13 @@ impl ModShow {
         self.now.hidden.iter().any(|h| h == layer)
     }
 
+    /// The player has set them anew while the game runs.
+    pub fn set_keys(&mut self, names: Vec<String>) {
+        if names.len() == self.keys.1.len() {
+            (self.keys.1, self.down) = (names, 0);
+        }
+    }
+
     /// The keys that changed, for the game. While something is written none is down.
     pub fn keys(&mut self, events: &[Event], writing: bool) -> Option<Vec<u8>> {
         let (times, all) = modded::all();

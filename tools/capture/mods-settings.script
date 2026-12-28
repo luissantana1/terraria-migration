@@ -1,0 +1,84 @@
+# The settings of mods in a world (2026-12-28): MODDED=1 MODS=<folder with a translated Vein Miner> tools/new-world-check.sh tools/capture/mods-settings.script OUT
+# (1280x720; the sandbox has UI Scale 112%): the settings window, Mod Settings, a number typed, the bar dragged, the list with one taken out and one found and
+# added, back out with Escape; then the Controls page and a mod's key set there. Mods/settings.txt of the slot says what became of it.
+12 move 640 404
+18 mouse left down
+20 mouse left up
+50 move 640 248
+56 mouse left down
+58 mouse left up
+308 move 348 310
+314 mouse left down
+316 mouse left up
+346 move 348 310
+352 mouse left down
+354 mouse left up
+754 key escape down
+757 key escape up
+784 move 1030 650
+790 mouse left down
+792 mouse left up
+822 move 472 423
+828 mouse left down
+830 mouse left up
+860 move 334 237
+866 mouse left down
+868 mouse left up
+898 grab 01-settings
+900 move 490 236
+906 mouse left down
+908 mouse left up
+938 text 33
+958 key enter down
+961 key enter up
+988 move 610 361
+992 mouse left down
+998 move 680 365
+1004 mouse left up
+1028 grab 02-typed-and-dragged
+1030 move 640 400
+1032 wheel -60
+1060 move 333 297
+1066 mouse left down
+1068 mouse left up
+1098 grab 03-list
+1100 move 345 259
+1106 mouse left down
+1108 mouse left up
+1138 grab 04-out
+1140 move 808 640
+1146 mouse left down
+1148 mouse left up
+1178 text Cloud
+1198 move 330 259
+1204 mouse left down
+1206 mouse left up
+1236 grab 05-in
+1238 key escape down
+1241 key escape up
+1268 grab 06-escape
+1270 key escape down
+1273 key escape up
+1300 key escape down
+1303 key escape up
+1330 key escape down
+1333 key escape up
+1360 key escape down
+1363 key escape up
+1390 grab 07-out
+1392 move 1030 650
+1398 mouse left down
+1400 mouse left up
+1430 move 472 381
+1436 mouse left down
+1438 mouse left up
+1468 move 640 400
+1470 wheel -60
+1498 move 634 482
+1504 mouse left down
+1506 mouse left up
+1536 grab 08-waits
+1538 key h down
+1541 key h up
+1568 grab 09-set
+1570 end

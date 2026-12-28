@@ -39,6 +39,8 @@ pub struct OptionsOutcome {
     pub open_achievements: bool,
     /// `IngameFancyUI.OpenKeybinds` from the window: the window closes and the Controls screen opens (10a.9 item 4).
     pub open_keybinds: bool,
+    /// Plan 82: the settings of the mods.
+    pub open_mod_settings: bool,
     /// `Main.ToggleFullScreen()` (`SetFullScreen(!graphics.IsFullScreen)`).
     pub toggle_fullscreen: bool,
     /// The window's "Save and Quit" (IngameOptions.cs 312-316): the frame loop returns to the title menu (decision 10).
@@ -91,6 +93,8 @@ pub struct OptionsClient {
     window_open: bool,
     /// The statics of `IngameOptions` (the scales, the hovers, the lock, the category).
     state: IngameOptionsState,
+    /// The game that runs has mods: a row for their settings.
+    pub mods: bool,
     /// The settings values (`Main.SettingsEnabled_*`, `Main.musicVolume`, `Player.Settings`, the UI scale ...).
     settings: MenuSettings,
     /// `Main.mouseColorSlider` and `mouseBorderColorSlider`: they keep the hue of a grey.
@@ -158,6 +162,7 @@ impl Default for OptionsClient {
         Self {
             window_open: false,
             state: IngameOptionsState::default(),
+            mods: false,
             sliders: [sliders_of(settings.mouse_colour, 1.0), sliders_of(settings.mouse_border_colour, 64.0 / 255.0)],
             display_modes: Vec::new(),
             settings,
@@ -386,6 +391,7 @@ impl OptionsClient {
     fn base_input(&self) -> IngameOptionsInput {
         IngameOptionsInput {
             set_key: -1,
+            mods: self.mods,
             settings: self.settings.clone(),
             color_bar_size: COLOR_BAR_SIZE,
             color_slider_size: COLOR_SLIDER_SIZE,
@@ -444,6 +450,7 @@ impl OptionsClient {
                     self.note("chat and edit state at the window's open and close (owed: the chat frame's close, 10a.7)")
                 }
                 E::OpenKeybinds => out.open_keybinds = true,
+                E::OpenModSettings => out.open_mod_settings = true,
                 E::OpenAchievements => {
                     // `OpenUIState` -> `IngameUIWindows.CloseAll(quiet: true)`: the window closes without sound 11 first.
                     self.window_open = false;

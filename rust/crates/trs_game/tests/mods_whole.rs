@@ -228,6 +228,54 @@ fn settings_keys_and_messages() {
     });
 }
 
+/// Lists of things: what the mod says, what the player and the code made of it, and what the server says.
+#[test]
+fn settings_that_are_lists() {
+    use load::What;
+    deep(|| {
+        let d = fresh("list", true);
+        let (mods, file) = (d.join("Mods"), d.join("Mods/hearth/settings.toml"));
+        let own = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, own + "\n[[setting]]\nname = \"ores\"\nof = \"tiles\"\ndefault = [\"Copper\", \"Tin\"]\nshared = true\n[[setting]]\nname = \"foes\"\nof = \"npcs\"\ndefault = []\n").unwrap();
+        let g = start(&d);
+        let g = &g;
+        let l = g.mods.loaded.clone();
+        assert!(l.settings().any(|s| s.key == "hearth:ores"), "{:?}", l.report);
+        assert_eq!((settings::list(g, "hearth:ores"), settings::list(g, "hearth:foes")), (Ok(vec![7, 166]), Ok(vec![])));
+        // Every name in the menu is one that can be read again.
+        for (what, least) in [(What::Item, 5000), (What::Tile, 700), (What::Npc, 700), (What::Projectile, 1000), (What::Buff, 380)] {
+            let all = settings::things(&l, what);
+            assert!(all.len() > least && all.iter().all(|t| !t.0.contains(',') && !t.1.is_empty()), "{what:?}: {}", all.len());
+        }
+        assert_eq!(["CopperOre", "TNTBarrel", "Statue2x3", "Mouse4"].map(settings::spaced), ["Copper Ore", "TNT Barrel", "Statue 2x3", "Mouse 4"]);
+        assert_eq!(["OemTilde", "D4", "F11", "LeftShift", "G"].map(settings::key_title), ["~", "4", "F11", "Left Shift", "G"]);
+        // The player changes it while the game runs; one of a mod that is off stays in the file.
+        settings::save(&mods, "hearth:ores", Some("Copper,gone:ore,Iron".into())).unwrap();
+        mods::after(g);
+        assert_eq!(settings::list(g, "hearth:ores"), Ok(vec![7, 6]));
+        // The code changes it.
+        settings::set_list(g, "hearth:ores", &[7, 6, 8]).unwrap();
+        assert_eq!(settings::saved(&mods)["hearth:ores"], "gone:ore,Copper,Iron,Gold");
+        mods::after(g);
+        assert_eq!(settings::list(g, "hearth:ores"), Ok(vec![7, 6, 8]));
+        assert!(settings::set_list(g, "hearth:ores", &[-3]).is_err() && settings::set_list(g, "hearth:crowd", &[]).is_err());
+        // Empty is not as the mod says it.
+        settings::set_list(g, "hearth:ores", &[]).unwrap();
+        settings::save(&mods, "hearth:ores", Some(String::new())).unwrap();
+        mods::after(g);
+        assert_eq!(settings::list(g, "hearth:ores"), Ok(vec![]));
+        // In someone else's game: his list, and nothing of it in the own file.
+        g.main.net_mode.set(1);
+        settings::take_shared(g, b"hearth:ores\tCopper\n");
+        settings::set_list(g, "hearth:ores", &[7, 9]).unwrap();
+        settings::save(&mods, "hearth:foes", Some("BlueSlime".into())).unwrap();
+        mods::after(g);
+        assert_eq!((settings::list(g, "hearth:ores"), settings::list(g, "hearth:foes")), (Ok(vec![7, 9]), Ok(vec![1])));
+        assert_eq!(settings::saved(&mods)["hearth:ores"], "");
+        std::fs::remove_dir_all(d).unwrap();
+    });
+}
+
 #[test]
 fn vanillas_generator_without_a_pass_and_with_the_mods_own() {
     deep(|| {

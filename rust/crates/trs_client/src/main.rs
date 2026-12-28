@@ -815,7 +815,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         let capturing = menu.controls.listening.is_some();
         // A box of the game takes the keys (the bestiary's search, a chest's name, a sign).
-        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign();
+        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && menu.mods.is_open();
         if let Some(h) = &mut input {
             for e in &events {
                 h.event(e);
@@ -840,8 +840,35 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             trs_client::wheel::set(h.wheel());
         }
         mod_show.frame();
+        // A key of a mod is being set, on its own page or on the Controls page.
+        if menu.mods.is_listening() || menu.controls.mod_listening.is_some() {
+            let pressed = events.iter().filter_map(trs_client::controls_client::press_name).find(|k| k.1 && !k.2 && !matches!(k.0, "Escape" | "Mouse1" | "Mouse2"));
+            if let Some((name, ..)) = pressed {
+                menu.heard_key(name);
+                // The page that reads what is typed must not have it too.
+                key_was_captured = !in_world || menu.mods.is_open();
+            }
+        }
+        if let Some(names) = menu.mods.keys_set.take().filter(|_| in_world && menu.plays_with_mods()) {
+            mod_show.set_keys(names);
+        }
+        if in_world && menu.mods.is_open() {
+            let (mut typed, mut keys, mut wheel) = (String::new(), vec![], 0.0);
+            for e in &events {
+                match e {
+                    Event::Text { utf8 } => typed.push_str(utf8),
+                    Event::MouseWheel { dy, .. } => wheel += dy * 120.0,
+                    Event::Key { keycode, pressed: true, repeat, .. } if !repeat || *keycode == 8 => keys.push(*keycode),
+                    _ => {}
+                }
+            }
+            trs_client::wheel::set_fine(wheel);
+            if !std::mem::take(&mut key_was_captured) {
+                menu.search_mods(&typed, &keys);
+            }
+        }
         if in_world {
-            let writing = capturing || chat.drawing_player_chat || other_writing || options.window_open() || menu.controls.is_open();
+            let writing = capturing || chat.drawing_player_chat || other_writing || options.window_open() || menu.page_over_world();
             client_actions.extend(mod_show.keys(&events, writing));
         }
         if let Some(h) = &input {
@@ -892,6 +919,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 // The awaited key of the Controls page does nothing else.
                 _ if capturing && press.is_some() => {}
+                // So do the keys on a page of the mods, and the awaited one of a mod.
+                _ if in_world && !escape && press.is_some() && (menu.mods.is_open() || menu.controls.mod_listening.is_some()) => {}
                 // Escape ends what is being written (`game_text`), and the game must not take the key still down.
                 _ if escape && pressed && (inv_state.chest.rename.active || game_text.on_sign()) => map_key_shut = true,
                 // The Inventory key (Escape, unless the player set another). Plan 72, 10a.9 decision 4: its press runs
@@ -903,7 +932,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         chat_open: chat.drawing_player_chat,
                         map_fullscreen: map_client.as_ref().is_some_and(|m| m.view.fullscreen),
                         options_open: options.window_open(),
-                        fancy_open: bestiary.is_open() || emote.is_open() || achievements.is_open() || menu.controls.is_open(),
+                        fancy_open: bestiary.is_open() || emote.is_open() || achievements.is_open() || menu.page_over_world(),
                     };
                     match trs_client::escape_rule::target(facts) {
                         trs_client::escape_rule::EscapeTarget::Map => {
@@ -921,7 +950,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let _ = options.toggle_from_key();
                         }
                         trs_client::escape_rule::EscapeTarget::Fancy => {
-                            if menu.controls.is_open() {
+                            if menu.mods.is_open() {
+                                menu.mods_escape();
+                                map_key_shut = true;
+                            } else if menu.controls.is_open() && menu.controls.no_mod_key() {
+                                map_key_shut = true;
+                            } else if menu.controls.is_open() {
                                 menu.controls.close();
                                 options_save_settings = true;
                                 if let Some(a) = &mut audio {
@@ -1031,7 +1065,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     let facts = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities).map(|(p, _)| (p.selected_item, p.hb_locked != 0)));
                     let (selected, hb_locked) = facts.unwrap_or((0, false));
                     let selected = hotbar_sent.filter(|_| s.on_clock()).map_or(selected, |(slot, _)| slot);
-                    let f = trs_client::input_send::HotbarFacts { selected, hb_locked, inventory_open: inventory.open(), page_open: map_client.as_ref().is_some_and(|m| m.view.fullscreen) || options.window_open() || menu.controls.is_open() || bestiary.is_open() || emote.is_open() || achievements.is_open() };
+                    let f = trs_client::input_send::HotbarFacts { selected, hb_locked, inventory_open: inventory.open(), page_open: map_client.as_ref().is_some_and(|m| m.view.fullscreen) || options.window_open() || menu.page_over_world() || bestiary.is_open() || emote.is_open() || achievements.is_open() };
                     trs_client::input_send::hotbar_choice(h.hotbar(), f, &mut hotbar_prev_key)
                 });
                 let hb_locked = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).is_some_and(|(p, _)| p.hb_locked != 0);
@@ -1134,7 +1168,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             let o = options.settings();
             let page = bestiary.is_open() || emote.is_open();
             let reads_sign = sim.as_ref().and_then(|s| s.snapshot()).is_some_and(|s| s.ui.sign_index >= 0);
-            options.window_open() || menu.controls.is_open() || achievements.is_open() || (o.auto_pause && (inventory.open() || page || reads_sign)) || !(focused || o.play_when_unfocused)
+            options.window_open() || menu.page_over_world() || achievements.is_open() || (o.auto_pause && (inventory.open() || page || reads_sign)) || !(focused || o.play_when_unfocused)
         };
         let told = trs_client::town_client::settings_action(options.settings(), paused);
         if in_world && told_settings.as_ref() != Some(&told) {
@@ -1486,7 +1520,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if in_world {
                 // `UpdateViewZoomKeys`, and `ForcedMinimumZoom` for a window larger than the world is shown.
                 let mut s = options.settings().clone();
-                let fancy = bestiary.is_open() || emote.is_open() || achievements.is_open() || menu.controls.is_open();
+                let fancy = bestiary.is_open() || emote.is_open() || achievements.is_open() || menu.page_over_world();
                 if !fancy && zoom_keys[0] != zoom_keys[1] {
                     s.game_zoom_target = (s.game_zoom_target + if zoom_keys[0] { 0.02 } else { -0.02 } * ui_ticks as f32).clamp(1.0, 2.0);
                     options.set_settings(s.clone());
@@ -2098,7 +2132,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 edit_chest: naming,
                 edit_sign: on_sign,
                 ingame_options_window: options.window_open(),
-                in_fancy_ui: bestiary.is_open() || emote.is_open() || achievements.is_open(),
+                in_fancy_ui: bestiary.is_open() || emote.is_open() || achievements.is_open() || menu.page_over_world(),
                 ..Default::default()
             };
             let limit = trs_ui::chat_monitor::chat_line_width_limit(hud_screen.width, hud_screen.ui_scale);
@@ -2236,7 +2270,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Event::MouseWheel { dy, .. } => wheel += dy * 120.0,
                     Event::Key { keycode, pressed: true, repeat: false, .. } => keys.push(*keycode),
                     // Held, it goes on taking letters away.
-                    Event::Key { keycode: 8, pressed: true, .. } if menu.mods.searching() => keys.push(8),
+                    Event::Key { keycode: 8, pressed: true, .. } if menu.mods.writes() => keys.push(8),
                     _ => {}
                 }
             }
@@ -2252,12 +2286,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         menu.achievements_list = ach_feed.list(&|k| loc.manager.get_text_value(k).ok().unwrap_or_default());
                     }
                     _ => eprintln!("[client] the achievements of the save folder could not be read"),
-                }
-            }
-            if menu.mods.is_listening() {
-                let pressed = events.iter().filter_map(trs_client::controls_client::press_name).find(|k| k.1 && !k.2 && !matches!(k.0, "Escape" | "Mouse1" | "Mouse2"));
-                if let Some((name, ..)) = pressed {
-                    menu.heard_key(name);
                 }
             }
             menu.feed_text(&typed, &keys);
@@ -2999,6 +3027,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     // false (the chain stops, as vanilla). Its hooks: the settings button (at the tail of `Draw`), the cursor after the
                     // window (the Cursor layer is later and does not run), the achievements page and the fullscreen toggle (outcomes).
                     let open = options.window_open();
+                    options.mods = menu.plays_with_mods();
                     if open {
                         if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
                             let lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
@@ -3033,11 +3062,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     }
                                     if w.outcome.open_keybinds {
                                         let t = trs_client::controls_client::texts(&|i| options.menu_text(i), &lookup);
-                                        menu.controls.open(ui_bridge.assets(), [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, t, false);
+                                        menu.controls.mod_keys = if options.mods { menu.mod_keys(true) } else { vec![] };
+                                        menu.controls.open(ui_bridge.assets(), [raw_screen.width as f32, raw_screen.height as f32], hud_screen.ui_scale, t, false);
+                                    }
+                                    if w.outcome.open_mod_settings {
+                                        menu.open_mod_settings();
                                     }
                                     if w.outcome.open_achievements {
                                         let texts = trs_client::achievements_client::texts(&lookup);
-                                        achievements.open_in_game([hud_screen.width, hud_screen.height], hud_screen.ui_scale, ui_bridge.assets(), texts, ach_feed.list(&lookup));
+                                        achievements.open_in_game([raw_screen.width, raw_screen.height], hud_screen.ui_scale, ui_bridge.assets(), texts, ach_feed.list(&lookup));
                                         inventory.fancy_opened();
                                     }
                                     if w.outcome.toggle_fullscreen {
@@ -3059,6 +3092,32 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 Err(e) => trs_client::debug_eprintln!("[client] ingame options: {e:?}"),
                             }
                         }
+                    }
+                    // The settings of the mods, as the Controls screen below.
+                    if menu.mods.is_open() {
+                        frame_mouse_interface = true;
+                        let mouse = trs_ui::menu_tail_a::TailMouse {
+                            x: hud_screen.mouse[0],
+                            y: hud_screen.mouse[1],
+                            left: hud_screen.mouse_left,
+                            left_release: hud_screen.mouse_left_release,
+                            right: hud_screen.mouse_right,
+                            right_release: hud_screen.mouse_right_release,
+                        };
+                        menu.mods_frame(ui_bridge.assets(), [raw_screen.width, raw_screen.height], hud_screen.ui_scale, mouse, ui_ticks as f64 * 1000.0 / 60.0);
+                        let drawn = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).and_then(|_| {
+                            let r = menu.draw_mods(&mut ui_batch);
+                            ui_batch.end().and(r)
+                        });
+                        if let Err(e) = drawn {
+                            trs_client::debug_eprintln!("[client] settings of mods: {e:?}");
+                        }
+                        if let Some(snap) = snap_now {
+                            if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
+                                trs_client::debug_eprintln!("[client] cursor: {e:?}");
+                            }
+                        }
+                        return false;
                     }
                     // The Controls screen (10a.9 item 4) is drawn after the window and stops the chain like the window does.
                     if menu.controls.is_open() {
@@ -3551,7 +3610,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         let lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
                                         let texts = trs_client::bestiary_client::texts(&lookup);
                                         let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
-                                        bestiary.open_from_button(mouse, [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &texts, &lookup);
+                                        bestiary.open_from_button(mouse, [raw_screen.width as f32, raw_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &texts, &lookup);
                                         inventory.fancy_opened();
                                     }
                                     // Plan 72, 10a.9c: the emote button (`DrawEmoteBubblesButton`): the menu opens with the lists of the snapshot's flags.
@@ -3560,7 +3619,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     let sheet = ui_bridge.assets().get(trs_client::emote_client::EMOTE_SHEET);
                                     if out.open_emotes && ui_bridge.ready() && sheet.size[0] > 0 {
                                         let unlocks = snap_now.map_or(trs_ui::emote_menu::EmoteUnlocks::default(), |s| trs_client::emote_client::unlocks_from_flags(s.world.event_flags, &sim.as_ref().and_then(|s| s.looks()).map_or(Default::default(), |l| l.own)));
-                                        emote.open_from_button([hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &unlocks, [sheet.size[0] as i32, sheet.size[1] as i32], &|k| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default());
+                                        emote.open_from_button([raw_screen.width as f32, raw_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &unlocks, [sheet.size[0] as i32, sheet.size[1] as i32], &|k| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default());
                                         inventory.fancy_opened();
                                     }
                                 }
@@ -3596,7 +3655,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             }
                         }
                         if toggle {
-                            let screen = [hud_screen.width as f32, hud_screen.height as f32];
+                            let screen = [raw_screen.width as f32, raw_screen.height as f32];
                             creative.learn(&|k| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default());
                             if creative.materials.is_empty() {
                                 creative.materials = craft_book.as_ref().map(|b| b.materials.clone()).unwrap_or_default();
@@ -4478,9 +4537,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         // Plan 72, 10a.9f: the options window's sounds (open 10, close 11, the button's 12) and the achievements page's.
         let options_fx = options.take_fx();
+        let mods_fx = if in_world { menu.take_fx() } else { vec![] };
         let achievements_fx = achievements.take_fx();
         if let Some(a) = audio.as_mut() {
             a.queue_fx(options_fx);
+            a.queue_fx(mods_fx);
             a.queue_fx(achievements_fx);
         }
         // Plan 72, 10a.9f: `Main.ToggleFullScreen()` from the window (windowed and fullscreen; the borderless mode is not used).
@@ -4510,7 +4571,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             (fullscreen_toggled, window_tell) = (true, Some(Instant::now()));
             toggle_fullscreen(&mut platform);
         }
-        if (bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign()) != bestiary_text_on {
+        if (bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && menu.mods.writes()) != bestiary_text_on {
             bestiary_text_on = !bestiary_text_on;
             if bestiary_text_on {
                 platform.start_text_input();

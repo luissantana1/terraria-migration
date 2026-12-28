@@ -233,6 +233,20 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
             super::settings::setting(c.data().game()?, &name).map_err(no)
         };
+        list_setting |c, at: i32, len: i32, to: i32, most: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            let all = super::settings::list(c.data().game()?, &name).map_err(no)?;
+            let b: Vec<u8> = all.iter().take(most.max(0) as usize).flat_map(|n| n.to_le_bytes()).collect();
+            let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+            memory.write(&mut c, to as u32 as usize, &b).map_err(|_| wasmtime::Error::msg("a list outside the memory"))?;
+            wasmtime::Result::Ok(all.len() as i32)
+        };
+        set_list_setting |c, at: i32, len: i32, from: i32, count: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            let b = bytes(&mut c, from, count.saturating_mul(4))?;
+            let all: Vec<i32> = b.chunks_exact(4).map(|n| i32::from_le_bytes([n[0], n[1], n[2], n[3]])).collect();
+            super::settings::set_list(c.data().game()?, &name, &all).map_err(no)
+        };
         key |c, player: i32, at: i32, len: i32| {
             let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
             let g = c.data().game()?;

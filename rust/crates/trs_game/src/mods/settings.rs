@@ -3,6 +3,7 @@
 //! ```text
 //! settings.toml     [[setting]] name = "embers", title = "…", tooltip = "…", default = true
 //!                               default = 5, min = 1, max = 10, step = 1            default = "warm", choices = ["cold", "warm"]
+//!                               of = "tiles", default = ["Copper", "mod:ore"]       a list of items, tiles, npcs, projectiles or buffs
 //!                               shared = true: with others the server's counts
 //!                   [[key]] name = "dash", title = "…", default = "G"
 //! talks.toml        [[talk]] name = "story", npc = "Guide" (or "mod:npc"), text = "Tell me more", when = "hardmode"
@@ -15,8 +16,12 @@ use super::load::{good_name, maybe, nothing_left, part, text, Loaded, What};
 use crate::game::Game;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use crate::state::{buff_id, item_id, npcid, projectile_id, tile_id};
 use std::path::Path;
+use std::sync::Mutex;
 use toml::{Table, Value};
+use terraria_rs::item::defaults_table::VANILLA_ITEM_COUNT;
+use terraria_rs::item::modded::{VANILLA_BUFFS, VANILLA_NPCS, VANILLA_TILES};
 use trs_worldgen::rt::Str;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -24,6 +29,8 @@ pub enum Kind {
     Switch,
     Number { min: f64, max: f64, step: f64 },
     Choice(Vec<String>),
+    /// The names of things; what is in it at first.
+    List(What, Vec<String>),
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Setting {
@@ -31,7 +38,7 @@ pub struct Setting {
     pub title: String,
     pub tooltip: String,
     pub kind: Kind,
-    /// 1 or 0 of a switch, the place in the list of a choice.
+    /// 1 or 0 of a switch, the place in the list of a choice, 0 of a list.
     pub default: f64,
     pub shared: bool,
 }
@@ -54,6 +61,10 @@ pub struct Talk {
 #[derive(Default)]
 pub struct State {
     values: RefCell<BTreeMap<String, f64>>,
+    /// The settings that are lists: the names, and the numbers of those that are there.
+    lists: RefCell<BTreeMap<String, (Vec<String>, Vec<i32>)>>,
+    /// How many times something had been saved when they were read.
+    seen: Cell<u64>,
     /// The bits of the keys now, and those that have just gone down.
     down: Cell<u64>,
     fresh: Cell<u64>,
@@ -67,6 +78,12 @@ pub(super) fn read_setting(owner: &str, mut t: Table) -> Result<Setting, String>
     let shared = maybe(&mut t, "shared").map_err(said)?.unwrap_or(false);
     let (kind, default) = match t.remove("default").ok_or(format!("{name}: no default"))? {
         Value::Boolean(b) => (Kind::Switch, b as i32 as f64),
+        Value::Array(all) => {
+            let of = needed(&mut t, "of").map_err(said)?;
+            let what = LISTS.iter().find(|l| l.0 == of).ok_or(format!("{name}: of: {of:?} is not items, tiles, npcs, projectiles or buffs"))?.1;
+            let all = all.into_iter().map(|v| v.try_into::<String>().map_err(|_| format!("{name}: default is not a list of names"))).collect::<Result<_, _>>()?;
+            (Kind::List(what, all), 0.0)
+        }
         Value::String(s) => {
             let all = names(&mut t, "choices").map_err(said)?;
             let n = all.iter().position(|c| *c == s).ok_or(format!("{name}: {s:?} is none of its choices"))?;
@@ -104,6 +121,80 @@ pub(super) fn known(t: &Talk, id: &super::content::Reader) -> Result<(), String>
     id.known(What::Npc, &t.npc).map(drop).map_err(|e| format!("talks.toml, {}: {e}", t.key))
 }
 
+/// What is in the lists at first is there.
+pub(super) fn known_list(s: &Setting, id: &super::content::Reader) -> Result<(), String> {
+    let Kind::List(what, all) = &s.kind else { return Ok(()) };
+    all.iter().try_for_each(|n| id.known(*what, n).map(drop)).map_err(|e| format!("settings.toml, {}: {e}", s.key))
+}
+
+/// What a list can be of, as `settings.toml` calls it.
+const LISTS: [(&str, What); 5] = [("items", What::Item), ("tiles", What::Tile), ("npcs", What::Npc), ("projectiles", What::Projectile), ("buffs", What::Buff)];
+
+/// The things of a kind that mods have, by number and name, with their title.
+fn of_mods(l: &Loaded, what: What) -> Vec<(i32, String, String)> {
+    macro_rules! all { ($f:ident) => { l.$f().map(|(n, t)| (n, t.key.clone(), t.title.clone())).collect() }; }
+    match what {
+        What::Item => all!(items),
+        What::Tile => all!(tiles),
+        What::Npc => all!(npcs),
+        What::Projectile => all!(projectiles),
+        What::Buff => all!(buffs),
+        _ => vec![],
+    }
+}
+/// The numbers of vanilla's things of a kind.
+fn of_vanilla(what: What) -> std::ops::Range<i32> {
+    match what {
+        What::Item => 1..VANILLA_ITEM_COUNT,
+        What::Tile => 0..VANILLA_TILES,
+        What::Npc => -65..VANILLA_NPCS,
+        What::Projectile => 1..terraria_rs::projectile::PROJECTILE_TYPES as i32,
+        What::Buff => 1..VANILLA_BUFFS,
+        _ => 0..0,
+    }
+}
+/// Vanilla's name of a number, as the mods' files have it; empty: there is none.
+fn vanilla_name(what: What, n: i32) -> String {
+    if !of_vanilla(what).contains(&n) || what == What::Npc && n == 0 {
+        return String::new();
+    }
+    let name = match what {
+        What::Item => item_id::search_name(n),
+        What::Tile => tile_id::search_name(n),
+        What::Npc => npcid::search_name(n),
+        What::Projectile => projectile_id::search_name(n),
+        _ => buff_id::search_name(n),
+    };
+    name.0.as_deref().unwrap_or_default().to_string()
+}
+/// `CopperOre`: Copper Ore.
+pub fn spaced(name: &str) -> String {
+    let c: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    for (i, &k) in c.iter().enumerate() {
+        // `2x3` is one word.
+        let size = k.is_ascii_digit() && i > 1 && c[i - 2].is_ascii_digit();
+        let after = |p: char| !size && (p.is_lowercase() || k.is_ascii_digit() && p.is_alphabetic()) || k.is_uppercase() && (p.is_ascii_digit() || c.get(i + 1).is_some_and(|n| n.is_lowercase()));
+        if i > 0 && (k.is_uppercase() || k.is_ascii_digit()) && !c[i - 1].is_whitespace() && after(c[i - 1]) {
+            out.push(' ');
+        }
+        out.push(if k == '_' { ' ' } else { k });
+    }
+    out
+}
+/// All a list can have: the name, and what the player reads.
+pub fn things(l: &Loaded, what: What) -> Vec<(String, String)> {
+    let mut all: Vec<(String, String)> = of_vanilla(what).map(|n| vanilla_name(what, n)).filter(|n| !n.is_empty() && n != "None").map(|n| (n.clone(), spaced(&n))).collect();
+    all.extend(of_mods(l, what).into_iter().map(|(_, k, t)| (k, t)));
+    all
+}
+/// The numbers of those that are there: what a mod that is off has is not.
+fn numbers(l: &Loaded, what: What, names: &[String]) -> Vec<i32> {
+    let mods = if names.iter().any(|n| n.contains(':')) { of_mods(l, what) } else { vec![] };
+    let id = |_: What, name: &str| mods.iter().find(|m| m.1 == name).map(|m| m.0);
+    names.iter().filter_map(|n| super::content::Reader { id: &id }.known(what, n).ok()).collect()
+}
+
 impl Setting {
     /// What is written in the file.
     pub fn written(&self, v: f64) -> String {
@@ -111,6 +202,7 @@ impl Setting {
             Kind::Switch => (v != 0.0).to_string(),
             Kind::Number { .. } => v.to_string(),
             Kind::Choice(all) => all.get(v as usize).cloned().unwrap_or_default(),
+            Kind::List(..) => String::new(),
         }
     }
     /// `None`: it cannot be that.
@@ -119,6 +211,15 @@ impl Setting {
             Kind::Switch => s.parse::<bool>().ok().map(|b| b as i32 as f64),
             Kind::Number { min, max, .. } => s.parse().ok().filter(|v| (*min..=*max).contains(v)),
             Kind::Choice(all) => all.iter().position(|c| c == s).map(|n| n as f64),
+            Kind::List(..) => Some(0.0),
+        }
+    }
+    /// What is in a list, with what was saved: the names with commas between.
+    pub fn names(&self, saved: Option<&str>) -> Vec<String> {
+        match (&self.kind, saved) {
+            (Kind::List(..), Some(s)) => s.split(',').filter(|n| !n.is_empty()).map(String::from).collect(),
+            (Kind::List(_, all), None) => all.clone(),
+            _ => vec![],
         }
     }
 }
@@ -130,8 +231,13 @@ pub fn saved(mods: &Path) -> BTreeMap<String, String> {
     let text = std::fs::read_to_string(mods.join(FILE)).unwrap_or_default();
     text.lines().filter_map(|l| l.split_once('\t')).map(|(k, v)| (k.to_string(), v.to_string())).collect()
 }
+/// How many times something was saved: a game that runs reads it anew then. The menu and a mod's code write from threads of their own.
+static SAVED: Mutex<u64> = Mutex::new(0);
+
 /// `None`: as the mod says it. What belongs to a mod that is off stays.
 pub fn save(mods: &Path, key: &str, v: Option<String>) -> std::io::Result<()> {
+    let mut times = SAVED.lock().unwrap_or_else(|e| e.into_inner());
+    *times += 1;
     let mut all = saved(mods);
     match v {
         Some(v) => drop(all.insert(key.to_string(), v)),
@@ -157,21 +263,79 @@ pub fn now(g: &Game) -> Vec<(String, String)> {
 }
 /// The game starts.
 pub fn start(g: &Game) {
-    g.mods.settings.values.replace(values(&g.mods.loaded, &of_file(g)));
+    read(g, false);
+}
+/// `joined`: what the server's counts for stays as it said it.
+fn read(g: &Game, joined: bool) {
+    let (l, s) = (&g.mods.loaded, &g.mods.settings);
+    s.seen.set(*SAVED.lock().unwrap_or_else(|e| e.into_inner()));
+    let file = of_file(g);
+    let mut new = values(l, &file);
+    for i in l.settings().filter(|i| !(joined && i.shared)) {
+        if let Kind::List(what, _) = &i.kind {
+            let names = i.names(file.get(&i.key).map(String::as_str));
+            let there = numbers(l, *what, &names);
+            s.lists.borrow_mut().insert(i.key.clone(), (names, there));
+        }
+    }
+    for i in l.settings().filter(|i| joined && i.shared) {
+        new.insert(i.key.clone(), s.values.borrow().get(&i.key).copied().unwrap_or(i.default));
+    }
+    s.values.replace(new);
+}
+/// The numbers in a setting that is a list.
+pub fn list(g: &Game, key: &str) -> Result<Vec<i32>, String> {
+    g.mods.settings.lists.borrow().get(key).map(|l| l.1.clone()).ok_or(format!("there is no setting {key} that is a list"))
+}
+/// The mod's code changes one: it is saved as if the player had done it. In someone else's game what the server's counts for is only changed there.
+pub fn set_list(g: &Game, key: &str, all: &[i32]) -> Result<(), String> {
+    let (l, s) = (&g.mods.loaded, &g.mods.settings);
+    let i = l.settings().find(|i| i.key == key).ok_or(format!("there is no setting {key}"))?;
+    let Kind::List(what, first) = &i.kind else { return Err(format!("{key} is no list")) };
+    let mods = of_mods(l, *what);
+    // Those of mods that are off now are not lost.
+    let mut names: Vec<String> = s.lists.borrow().get(key).map(|o| o.0.clone()).unwrap_or_default().into_iter().filter(|n| numbers(l, *what, std::slice::from_ref(n)).is_empty()).collect();
+    for n in all {
+        let name = mods.iter().find(|m| m.0 == *n).map_or_else(|| vanilla_name(*what, *n), |m| m.1.clone());
+        if name.is_empty() {
+            return Err(format!("{key}: there is no number {n}"));
+        }
+        names.push(name);
+    }
+    if s.lists.borrow().get(key).is_some_and(|o| o.0 == names) {
+        return Ok(());
+    }
+    s.lists.borrow_mut().insert(key.to_string(), (names.clone(), all.to_vec()));
+    if i.shared && g.main.net_mode.get() == 1 {
+        return Ok(());
+    }
+    let saves = g.save_path();
+    if let Some(mods) = super::manage::mods_of(Path::new(saves.0.as_deref().unwrap_or_default())) {
+        if let Err(e) = save(&mods, key, (names != *first).then(|| names.join(","))) {
+            eprintln!("[MODS] the setting {key} was not saved: {e}");
+        }
+    }
+    Ok(())
 }
 pub fn setting(g: &Game, key: &str) -> Result<f64, String> {
     g.mods.settings.values.borrow().get(key).copied().ok_or(format!("there is no setting {key}"))
 }
 /// What a server says to the one who joins, and he takes.
 pub fn shared(g: &Game) -> Vec<u8> {
-    let all = g.mods.settings.values.borrow();
-    g.mods.loaded.settings().filter(|s| s.shared).map(|s| format!("{}\t{}\n", s.key, s.written(all[&s.key]))).collect::<String>().into_bytes()
+    let (all, lists) = (g.mods.settings.values.borrow(), g.mods.settings.lists.borrow());
+    let of = |s: &Setting| lists.get(&s.key).map_or_else(|| s.written(all[&s.key]), |l| l.0.join(","));
+    g.mods.loaded.settings().filter(|s| s.shared).map(|s| format!("{}\t{}\n", s.key, of(s))).collect::<String>().into_bytes()
 }
 pub fn take_shared(g: &Game, b: &[u8]) {
     let text = String::from_utf8_lossy(b);
     let theirs: BTreeMap<&str, &str> = text.lines().filter_map(|l| l.split_once('\t')).collect();
     let mut all = g.mods.settings.values.borrow_mut();
     for s in g.mods.loaded.settings().filter(|s| s.shared) {
+        if let (Kind::List(what, _), Some(v)) = (&s.kind, theirs.get(s.key.as_str())) {
+            let names = s.names(Some(v));
+            let there = numbers(&g.mods.loaded, *what, &names);
+            g.mods.settings.lists.borrow_mut().insert(s.key.clone(), (names, there));
+        }
         if let Some(v) = theirs.get(s.key.as_str()).and_then(|v| s.read(v)) {
             all.insert(s.key.clone(), v);
         }
@@ -180,14 +344,40 @@ pub fn take_shared(g: &Game, b: &[u8]) {
 
 // ---- Keys
 
+/// What the player reads for a key's name (`OemTilde`).
+pub fn key_title(name: &str) -> String {
+    match name {
+        "OemTilde" => "~",
+        "OemMinus" => "-",
+        "OemPlus" => "=",
+        "OemOpenBrackets" => "[",
+        "OemCloseBrackets" => "]",
+        "OemPipe" => "\\",
+        "OemSemicolon" => ";",
+        "OemQuotes" => "'",
+        "OemComma" => ",",
+        "OemPeriod" => ".",
+        "OemQuestion" => "/",
+        "Mouse3" => "Middle Mouse",
+        n if n.len() == 2 && n.starts_with('D') && n.as_bytes()[1].is_ascii_digit() => &n[1..],
+        // F1 to F24 are names already.
+        n if n.starts_with('F') && n[1..].parse::<u8>().is_ok() => n,
+        n => return spaced(n),
+    }
+    .to_string()
+}
+
 /// The window says which are down, by their place among `Loaded::keys`.
 pub fn pressed(g: &Game, down: u64) {
     let s = &g.mods.settings;
     s.fresh.set(s.fresh.get() | down & !s.down.get());
     s.down.set(down);
 }
-/// After a tick: what was new is not any more.
+/// After a tick: what was new is not any more, and what the player has set meanwhile counts.
 pub fn tick(g: &Game) {
+    if g.mods.settings.seen.get() != *SAVED.lock().unwrap_or_else(|e| e.into_inner()) {
+        read(g, g.main.net_mode.get() == 1);
+    }
     g.mods.settings.fresh.set(0);
 }
 /// 0: up, 1: down, 3: it has gone down since the last tick. Only of the one who plays here.

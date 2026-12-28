@@ -646,7 +646,12 @@ impl MenuClient {
 
     /// True while a text box is open (the window starts the OS text input then).
     pub fn text_input_wanted(&self) -> bool {
-        self.entry.is_some() || self.mods.searching() || self.running() && self.net.text(self.state.menu_mode).is_some()
+        self.entry.is_some() || self.mods.writes() || self.running() && self.net.text(self.state.menu_mode).is_some()
+    }
+
+    /// The Controls page or one of the mods' lies over the world.
+    pub fn page_over_world(&self) -> bool {
+        self.controls.is_open() || self.mods.is_open()
     }
 
     /// The text to copy to the clipboard this frame, if the menu copied one (taken: once).
@@ -660,7 +665,7 @@ impl MenuClient {
         // `PlayerInput.Triggers.Current.Inventory` of the menus: Escape.
         self.escape = self.entry.is_none() && keys.contains(&27);
         self.net.enter = false;
-        if self.entry.is_none() && self.mods.searching() {
+        if self.entry.is_none() && self.mods.writes() {
             return self.search_mods(typed, keys);
         }
         if self.entry.is_none() {
@@ -956,6 +961,7 @@ impl MenuClient {
     /// measured with them; before that the fixture measure is used). `lists` is the host's list of this tick (`None` when no
     /// host is linked: the lists stay as they were). Runs the open screen's input, the frame, and the events.
     pub fn tick(&mut self, loc: Option<&Localization>, assets: &Assets, fonts: Option<&TextFonts>, screen: [i32; 2], facts: &MenuFacts, mouse: TailMouse, lists: Option<&HostMenuLists>) -> MenuFrame {
+        self.leave_mod_settings();
         self.box_screen = screen;
         self.tile_red = facts.tile_color_r;
         self.held_over &= mouse.left;
@@ -1125,7 +1131,7 @@ impl MenuClient {
         self.fx.extend(self.achievements.take_fx());
         self.leave_mods_at_title(page_before);
         if fonts.is_some() {
-            self.build_mods_page(assets, screen);
+            self.build_mods_page(assets, screen, 1.0);
         }
         if let (Some(name), Some(_)) = (self.want_screen, fonts) {
             self.want_screen = None;
@@ -1155,6 +1161,8 @@ impl MenuClient {
             if !self.no_key() && !self.no_search() {
                 self.close_mods_page();
             }
+            return true;
+        } else if self.controls.is_open() && self.controls.no_mod_key() {
             return true;
         } else if self.controls.is_open() {
             self.controls.close();
@@ -1374,6 +1382,7 @@ impl MenuClient {
     /// The Controls screen on the title: the client's profile (memory only, `controls_client`) and the menu's texts.
     fn open_controls(&mut self, assets: &Assets, screen: [i32; 2]) {
         let texts = controls_client::texts(&|i: usize| self.key_menu(i), &|k: &str| self.key(k));
+        self.controls.mod_keys = self.mod_keys(true);
         self.controls.open(assets, [screen[0] as f32, screen[1] as f32], 1.0, texts, true);
     }
 

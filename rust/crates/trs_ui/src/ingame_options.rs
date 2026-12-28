@@ -73,6 +73,8 @@ pub struct IngameOptionsInput {
     pub culture: Culture,
     /// `SocialAPI.Network != null && CanInvite()` (false in 1.0, decision 130).
     pub can_invite_social: bool,
+    /// Not vanilla's: the game has mods, and a row for their settings.
+    pub mods: bool,
     /// `Main.setKey` (a key rebind is waiting: `Close` does nothing).
     pub set_key: i32,
     /// The settings values (shared with the main menu's settings pages).
@@ -199,6 +201,8 @@ pub enum IngameOptionsEvent {
     /// `IngameFancyUI.OpenKeybinds()`, `OpenAchievements()`, `SocialAPI.Network.OpenInviteInterface()`.
     OpenKeybinds,
     OpenAchievements,
+    /// The settings of the mods.
+    OpenModSettings,
     OpenInviteInterface,
     /// `Main.menuMode = 10; Main.gameMenu = true; WorldGen.SaveAndQuit()`.
     SaveAndQuit,
