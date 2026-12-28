@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 
 use trs_assets::root;
 
+mod job;
+pub use job::{translated, translator, Job, Made, NO_TRANSLATOR};
+
 /// tModLoader's number at Steam.
 const APP: &str = "1281930";
 
@@ -91,6 +94,16 @@ fn number(r: &mut impl Read) -> Result<usize, String> {
     let mut b = [0; 4];
     r.read_exact(&mut b).map_err(|e| e.to_string())?;
     usize::try_from(i32::from_le_bytes(b)).map_err(|e| e.to_string())
+}
+
+/// At most `n` letters.
+pub fn short(text: &str, n: usize) -> String {
+    if text.chars().count() <= n { text.into() } else { text.chars().take(n - 3).collect::<String>() + "..." }
+}
+
+pub fn size(bytes: u64) -> String {
+    let mb = bytes as f64 / 1e6;
+    if mb < 10.0 { format!("{mb:.1} MB") } else { format!("{mb:.0} MB") }
 }
 
 /// Reads only the head of the file and what the mod says about itself.

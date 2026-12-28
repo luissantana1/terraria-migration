@@ -2,12 +2,7 @@
 //! player names; the player marks one or more, and the mod translator (a project of its own, `mod-translator/translate.sh`) makes each a folder in
 //! `Saves/Mods`. The game's Mods menu shows them then.
 
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
-use std::sync::mpsc::{channel, Receiver};
-use std::sync::Arc;
 use std::time::Duration;
 
 use trs_platform::simple::{SimpleWindow, LETTER};
@@ -15,7 +10,7 @@ use trs_platform::{Event, MouseButton};
 
 use crate::prepare;
 use crate::screen::{button, wrap, GOLD, H, LEFT, PANEL, RED, SKY, SOFT, W, WHITE};
-use crate::tmods::{self, Tmod};
+use trs_tmods::{short, size, translated, Job, Made, Tmod};
 
 const ROWS: usize = 10;
 const TOP: f32 = 132.0;
@@ -29,24 +24,10 @@ enum Do {
     More,
 }
 
-/// What became of one mod.
-#[derive(Clone, Debug, PartialEq)]
-struct Made {
-    title: String,
-    well: bool,
-    said: String,
-}
-
 enum Page {
     Choose,
     Working { at: usize, step: String },
     Done { scroll: usize },
-}
-
-enum News {
-    Step(usize, String),
-    One(Made),
-    End,
 }
 
 struct Listed {
@@ -61,7 +42,7 @@ struct Listed {
 
 impl Listed {
     fn new(folders: &[PathBuf], mods: &Path) -> Listed {
-        let all: Vec<_> = tmods::find(folders).into_iter().map(|m| (m, false)).collect();
+        let all: Vec<_> = trs_tmods::find(folders).into_iter().map(|m| (m, false)).collect();
         let problem = all.is_empty().then(|| if folders.is_empty() { "No mods of tModLoader were found in Steam. Subscribe to some in its Workshop, or choose a folder with .tmod files." } else { "There are no .tmod files in this folder. Choose another." }.to_string());
         let from = folders.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join(", ");
         Listed { all, there: translated(mods), from, cursor: 0, top: 0, problem }
@@ -89,92 +70,6 @@ impl Listed {
             self.go(i as isize);
         }
     }
-}
-
-/// The translator writes into each `mod.toml` what it was made from.
-fn translated(mods: &Path) -> Vec<(String, String)> {
-    let value = |text: &str, key: &str| text.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(" = \"")?.strip_suffix('"').map(String::from));
-    let folders = std::fs::read_dir(mods).into_iter().flatten().flatten();
-    folders
-        .filter_map(|e| {
-            let t = std::fs::read_to_string(e.path().join("mod.toml")).ok()?;
-            let name = value(&t, "description")?.strip_prefix("Translated from tModLoader's ")?.strip_suffix(" by the mod translator.")?.to_string();
-            Some((name, value(&t, "version").unwrap_or_default()))
-        })
-        .collect()
-}
-
-/// `TRS_TRANSLATOR`, or `mod-translator` beside the program or in a folder above it.
-fn translator(program: &Path) -> Option<PathBuf> {
-    let named = std::env::var_os("TRS_TRANSLATOR").filter(|p| !p.is_empty()).map(PathBuf::from);
-    named.into_iter().chain(program.ancestors().map(|a| a.join("mod-translator"))).map(|p| p.join("translate.sh")).find(|p| p.is_file())
-}
-
-fn short(text: &str, n: usize) -> String {
-    if text.chars().count() <= n { text.into() } else { text.chars().take(n - 3).collect::<String>() + "..." }
-}
-
-fn size(bytes: u64) -> String {
-    let mb = bytes as f64 / 1e6;
-    if mb < 10.0 { format!("{mb:.1} MB") } else { format!("{mb:.0} MB") }
-}
-
-/// What the translator said last, for the player.
-fn result(code: Option<i32>, lines: &[String]) -> (bool, String) {
-    let line = |start: &str| lines.iter().rev().find_map(|l| l.strip_prefix(start)).map(|l| l.trim().to_string());
-    match code {
-        Some(0) => {
-            let left = line("not taken over:").and_then(|l| l.split(',').next().map(String::from)).unwrap_or_default();
-            (true, format!("{}. Left out: {left} things, see report.md in its folder.", line("taken over:").unwrap_or_default()))
-        }
-        Some(3) => (false, "Nothing in this mod can be translated yet.".into()),
-        _ => (false, format!("Failed: {}", lines.iter().rev().find(|l| !l.trim().is_empty()).map_or("the translator did not start", |l| l.trim()))),
-    }
-}
-
-/// Translates one mod after the other. `child`: the program that runs, so that it can be stopped.
-fn start(script: PathBuf, marked: Vec<Tmod>, mods: PathBuf, data: &Path, programs: &Path, child: Arc<AtomicU32>) -> Receiver<News> {
-    let (tell, news) = channel();
-    let (ids, host, loader) = (data.join("lang/en-US/idfields.tsv"), programs.join("trs_host"), tmods::loader());
-    std::thread::spawn(move || {
-        for (i, m) in marked.iter().enumerate() {
-            let _ = tell.send(News::Step(i, "starting".into()));
-            let mut c = Command::new("bash");
-            c.arg("-c").arg("exec \"$0\" \"$@\" 2>&1").arg(&script).arg(&m.file).arg(&mods).env("TRS_HOST", &host).stdin(Stdio::null()).stdout(Stdio::piped());
-            if ids.is_file() {
-                c.env("TRS_IDS", &ids);
-            }
-            if let Some(l) = &loader {
-                c.env("TRS_TML", l);
-            }
-            // Its own group, with all it starts.
-            #[cfg(unix)]
-            std::os::unix::process::CommandExt::process_group(&mut c, 0);
-            let (mut lines, mut code) = (vec![], None);
-            match c.spawn() {
-                Ok(mut p) => {
-                    child.store(p.id(), Relaxed);
-                    for l in BufReader::new(p.stdout.take().expect("piped")).split(b'\n').map_while(Result::ok) {
-                        let l = String::from_utf8_lossy(&l).into_owned();
-                        match l.strip_prefix("step: ") {
-                            Some(s) => drop(tell.send(News::Step(i, s.into()))),
-                            None => lines.push(l),
-                        }
-                    }
-                    code = p.wait().ok().and_then(|e| e.code());
-                    child.store(0, Relaxed);
-                }
-                Err(e) => lines.push(e.to_string()),
-            }
-            let (well, said) = result(code, &lines);
-            // Nobody listens any more: the window is closed.
-            if tell.send(News::One(Made { title: m.title.clone(), well, said })).is_err() {
-                return;
-            }
-        }
-        let _ = tell.send(News::End);
-    });
-    news
 }
 
 fn buttons(page: &Page, marked: usize) -> Vec<(Do, String, [f32; 4])> {
@@ -254,26 +149,18 @@ fn draw(w: &mut SimpleWindow, page: &Page, l: &Listed, made: &[Made], mods: &Pat
     }
 }
 
-/// Stops the translator and all it started.
-fn stop(child: &AtomicU32) {
-    let id = child.swap(0, Relaxed);
-    if id != 0 {
-        let _ = Command::new("kill").arg("--").arg(format!("-{id}")).status();
-    }
-}
-
 /// Shows the page until the player goes on to the game (true) or closes the window (false).
 /// `TRS_TRANSLATE_SHOTS=folder` with `TRS_TRANSLATE_PICK=name,name` (a check without a player): marks those, translates them and writes a picture of each page.
 pub fn run(data: &Path, programs: &Path, program: &Path) -> Result<bool, String> {
     let mods = prepare::saves(data).join("Mods");
-    let Some(script) = translator(program) else {
-        return Err("The mod translator is not on this computer.\n\nIt is a project of its own (mod-translator) and needs its folder beside the port's, with the .NET SDK and Rust. Another place: TRS_TRANSLATOR=folder.".into());
+    let Some(script) = trs_tmods::translator(program) else {
+        return Err(trs_tmods::NO_TRANSLATOR.into());
     };
     let mut w = SimpleWindow::new("Terraria port", W as u32, H as u32).map_err(|e| e.0)?;
-    let mut folders = tmods::folders();
+    let mut folders = trs_tmods::folders();
     let mut l = Listed::new(&folders, &mods);
     let (mut page, mut made, mut chosen, mut waiting) = (Page::Choose, Vec::<Made>::new(), None::<usize>, false);
-    let (mut news, child) = (None::<Receiver<News>>, Arc::new(AtomicU32::new(0)));
+    let mut job = None::<Job>;
     let shots = std::env::var_os("TRS_TRANSLATE_SHOTS").map(PathBuf::from);
     if let Ok(pick) = std::env::var("TRS_TRANSLATE_PICK") {
         l.all.iter_mut().for_each(|m| m.1 = pick.split(',').any(|p| p == m.0.name));
@@ -287,10 +174,7 @@ pub fn run(data: &Path, programs: &Path, program: &Path) -> Result<bool, String>
         let over = |x: f32, y: f32| bs.iter().position(|(_, _, r)| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]);
         for e in events {
             match (e, &mut page) {
-                (Event::Quit, _) => {
-                    stop(&child);
-                    return Ok(false);
-                }
+                (Event::Quit, _) => return Ok(false),
                 (Event::MouseMove { x, y, .. }, _) => chosen = over(x, y),
                 (Event::MouseButton { button: MouseButton::Left, pressed: true, x, y }, page) => match over(x, y) {
                     Some(i) => todo = Some(bs[i].0),
@@ -329,7 +213,7 @@ pub fn run(data: &Path, programs: &Path, program: &Path) -> Result<bool, String>
             Some(Do::Translate) => match trs_saveguard::create_dir_all(&mods) {
                 Ok(()) => {
                     made.clear();
-                    news = Some(start(script.clone(), l.marked(), mods.clone(), data, programs, child.clone()));
+                    job = Some(Job::start(script.clone(), l.marked(), mods.clone(), data, programs));
                     page = Page::Working { at: 0, step: String::new() };
                 }
                 Err(e) => l.problem = Some(format!("{}: {e}", mods.display())),
@@ -353,12 +237,13 @@ pub fn run(data: &Path, programs: &Path, program: &Path) -> Result<bool, String>
                 Err(e) => l.problem = Some(format!("The folder dialog did not open: {e}")),
             }
         }
-        for n in news.iter().flat_map(|n| n.try_iter()).collect::<Vec<_>>() {
-            match n {
-                News::Step(at, step) => page = Page::Working { at, step },
-                News::One(m) => made.push(m),
+        let news = job.as_mut().is_some_and(|j| j.poll());
+        if let Some(j) = job.as_mut().filter(|_| news) {
+            page = Page::Working { at: j.at, step: j.step.clone() };
+            if j.done {
                 // The pictures of a check are counted from here.
-                News::End => (page, news, frame) = (Page::Done { scroll: 0 }, None, 0),
+                (page, frame, made) = (Page::Done { scroll: 0 }, 0, std::mem::take(&mut j.made));
+                job = None;
             }
         }
         draw(&mut w, &page, &l, &made, &mods, chosen);
@@ -379,14 +264,6 @@ pub fn run(data: &Path, programs: &Path, program: &Path) -> Result<bool, String>
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn results_are_said_in_words() {
-        let l = |t: &[&str]| t.iter().map(|t| t.to_string()).collect::<Vec<_>>();
-        assert_eq!(result(Some(0), &l(&["taken over: 3 items", "not taken over: 5, a little different: 2", "/x"])), (true, "3 items. Left out: 5 things, see report.md in its folder.".into()));
-        assert!(!result(Some(3), &[]).0);
-        assert_eq!(result(Some(1), &l(&["why", ""])), (false, "Failed: why".into()));
-    }
 
     #[test]
     fn the_list_goes_with_its_cursor() {

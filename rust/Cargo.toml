@@ -31,6 +31,7 @@ members = [
     "crates/trs_saveguard",
     # What a player starts: the first-start window, the copy of the game's content, then the client (plan 78).
     "crates/trs_setup",
+    "crates/trs_tmods",
 ]
 # A plain `cargo build` makes the game: the client, the host and the server.
 default-members = ["crates/trs_client", "crates/trs_game", "crates/trs_setup"]

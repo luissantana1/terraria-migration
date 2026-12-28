@@ -115,6 +115,7 @@ pub struct Platform {
     full_size: Option<(u32, u32)>,
     // The gamepad slots (9b3); None when the SDL gamepad subsystem cannot start (the caller then reads no pads).
     pads: Option<gamepad::GamepadSlots>,
+    picked: simple::Answer,
 }
 
 impl Platform {
@@ -156,7 +157,7 @@ impl Platform {
         sdl.mouse().show_cursor(false);
         let last_size = window.size_in_pixels();
         let pads = sdl.gamepad().ok().map(gamepad::GamepadSlots::new);
-        let mut p = Self { _sdl: sdl, video, window, events, mode, last_size, minimized: false, asked: None, density: 1.0, full_size: None, pads };
+        let mut p = Self { _sdl: sdl, video, window, events, mode, last_size, minimized: false, asked: None, density: 1.0, full_size: None, pads, picked: Default::default() };
         p.asked = Some(((width, height), std::time::Instant::now()));
         p.follow_density();
         if mode == WindowMode::Windowed && p.fitting((width, height)) != p.window.size() {
@@ -240,6 +241,15 @@ impl Platform {
     /// The drawable size in pixels (HiDPI), which is what the swapchain needs.
     pub fn drawable_size(&self) -> (u32, u32) {
         self.window.size_in_pixels()
+    }
+
+    /// Opens the system's folder dialog; the answer comes later, in [`Self::picked`].
+    pub fn pick_folder(&mut self) {
+        simple::folder_dialog(&self.picked, &self.window);
+    }
+
+    pub fn picked(&mut self) -> Option<simple::Picked> {
+        simple::answer(&self.picked)
     }
 
     /// What the window system made of the last wishes, for the log.

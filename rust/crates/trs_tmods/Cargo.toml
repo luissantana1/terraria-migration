@@ -1,0 +1,10 @@
+[package]
+name = "trs_tmods"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# The mods of tModLoader on this computer and the program that translates them (`mod-translator`), for the launcher's page and the game's.
+[dependencies]
+trs_assets = { path = "../trs_assets" }
+flate2 = "1.1.10"

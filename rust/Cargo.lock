@@ -1252,6 +1252,7 @@ dependencies = [
  "trs_render_vk",
  "trs_saveguard",
  "trs_shader",
+ "trs_tmods",
  "trs_ui",
  "trs_world",
  "trs_worldgen",
@@ -1341,10 +1342,10 @@ version = "0.1.0"
 name = "trs_setup"
 version = "0.1.0"
 dependencies = [
- "flate2",
  "trs_assets",
  "trs_platform",
  "trs_saveguard",
+ "trs_tmods",
  "trs_worldgen",
 ]
 
@@ -1353,6 +1354,14 @@ name = "trs_shader"
 version = "0.1.0"
 dependencies = [
  "naga",
+]
+
+[[package]]
+name = "trs_tmods"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "trs_assets",
 ]
 
 [[package]]

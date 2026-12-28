@@ -339,9 +339,6 @@ impl Default for MenuFacts {
     }
 }
 
-/// How the client ends for [`MenuOutcome::Translate`]; the launcher (`trs_setup`) knows the same number.
-pub const TRANSLATE_EXIT: i32 = 77;
-
 /// What the menu hands to the rest of the client when it ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuOutcome {
@@ -349,8 +346,6 @@ pub enum MenuOutcome {
     Play,
     /// `GameAskedToQuit` (Exit).
     Quit,
-    /// The launcher shall show its page that translates mods, then start the game again.
-    Translate,
 }
 
 /// The multiplayer pages' texts (`Main.getIP`, `getPort`, `Netplay.ServerPassword`) and what the player wants of the network.

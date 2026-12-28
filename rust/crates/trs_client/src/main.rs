@@ -207,12 +207,8 @@ fn save_game(s: &mut SimLink<trs_client::host_link::HostLink>) {
     }
 }
 
-/// The player leaves for the launcher's page that translates mods.
-static TRANSLATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 fn main() {
     match run() {
-        Ok(_) if TRANSLATE.load(std::sync::atomic::Ordering::Relaxed) => std::process::exit(trs_client::menu_client::TRANSLATE_EXIT),
         Ok((stats, load)) => {
             let clean = stats.validation_errors == 0 && stats.validation_warnings == 0;
             std::process::exit(if clean && stats.frames > 0 && load.over == 0 { 0 } else { 1 });
@@ -2268,6 +2264,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if menu.creation.is_some() || menu.world_creation.is_some() || menu.world_select.is_some() {
                 menu.clipboard = platform.clipboard_text();
             }
+            if std::mem::take(&mut menu.mods.want_folder) {
+                platform.pick_folder();
+            }
+            if let Some(p) = platform.picked() {
+                menu.tmods_from(p);
+            }
             let settings_before = options.settings().clone();
             menu.settings = settings_before.clone();
             if menu_facts.display_modes.is_empty() {
@@ -2626,10 +2628,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             last_frame = Some(Instant::now());
             limiter.wait();
-            if menu.outcome == Some(trs_client::menu_client::MenuOutcome::Translate) {
-                TRANSLATE.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
-            if matches!(menu.outcome, Some(trs_client::menu_client::MenuOutcome::Quit | trs_client::menu_client::MenuOutcome::Translate)) {
+            if menu.outcome == Some(trs_client::menu_client::MenuOutcome::Quit) {
                 break 'main;
             }
             continue;

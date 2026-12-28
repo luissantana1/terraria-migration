@@ -16,8 +16,21 @@ pub type Picked = std::result::Result<Option<PathBuf>, String>;
 pub struct SimpleWindow {
     canvas: sdl3::render::WindowCanvas,
     events: sdl3::EventPump,
-    picked: Arc<Mutex<Option<Picked>>>,
+    picked: Answer,
     _sdl: sdl3::Sdl,
+}
+
+/// Where the answer of a folder dialog arrives.
+pub(crate) type Answer = Arc<Mutex<Option<Picked>>>;
+
+pub(crate) fn folder_dialog(answer: &Answer, window: &sdl3::video::Window) {
+    let to = Arc::into_raw(answer.clone()) as *mut c_void;
+    // SAFETY: `chosen` takes the `Arc` back; the window lives while events are polled.
+    unsafe { sdl3::sys::dialog::SDL_ShowOpenFolderDialog(Some(chosen), to, window.raw(), std::ptr::null(), false) };
+}
+
+pub(crate) fn answer(from: &Answer) -> Option<Picked> {
+    from.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 
 unsafe extern "C" fn chosen(userdata: *mut c_void, files: *const *const c_char, _filter: c_int) {
@@ -88,13 +101,11 @@ impl SimpleWindow {
 
     /// Opens the system's folder dialog; the answer comes later, in [`Self::picked`].
     pub fn pick_folder(&mut self) {
-        let to = Arc::into_raw(self.picked.clone()) as *mut c_void;
-        // SAFETY: `chosen` takes the `Arc` back; the window lives while events are polled.
-        unsafe { sdl3::sys::dialog::SDL_ShowOpenFolderDialog(Some(chosen), to, self.canvas.window().raw(), std::ptr::null(), false) };
+        folder_dialog(&self.picked, self.canvas.window());
     }
 
     pub fn picked(&mut self) -> Option<Picked> {
-        self.picked.lock().unwrap_or_else(|e| e.into_inner()).take()
+        answer(&self.picked)
     }
 }
 

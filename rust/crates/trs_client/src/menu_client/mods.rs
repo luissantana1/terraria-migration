@@ -3,6 +3,7 @@
 
 use super::*;
 use std::path::{Path, PathBuf};
+use trs_tmods::{Job, Tmod};
 use trs_game::mods::manage::{self, Seen, State};
 use trs_game::mods::settings::{self, Kind};
 use trs_ui::cards::{Card, CardsOut, CardsScreen, Page, GREEN, GREY, RED, WHITE};
@@ -30,6 +31,10 @@ enum Shown {
     /// The files of vanilla that can be copied.
     Copy { worlds: bool, files: Vec<String> },
     Question(Vec<Act>),
+    /// The mods of tModLoader; the first card is a text.
+    Tmods,
+    /// Those that are being translated, and what became of them.
+    Job,
 }
 
 /// What a page goes back to.
@@ -53,6 +58,13 @@ struct Lists {
     erased: Vec<String>,
 }
 
+/// The mods of tModLoader to choose from.
+struct Tmods {
+    folders: Vec<PathBuf>,
+    all: Vec<(Tmod, bool)>,
+    problem: Option<String>,
+}
+
 #[derive(Default)]
 pub struct ModsMenu {
     /// Vanilla's folder of saves; the mods and the saves with mods lie in it.
@@ -70,6 +82,11 @@ pub struct ModsMenu {
     other: Lists,
     want: Option<(Page, Shown, From, f32)>,
     page: Option<(CardsScreen, Shown, From)>,
+    tmods: Option<Tmods>,
+    /// It goes on whatever the menu shows, also in a world.
+    job: Option<Job>,
+    /// The system's folder dialog is wanted; the answer goes to [`MenuClient::tmods_from`].
+    pub want_folder: bool,
     /// `NAME VERSION` of what the host was started with.
     on: Vec<String>,
 }
@@ -102,6 +119,20 @@ fn open_folder(folder: &Path) {
         Ok(mut c) => drop(std::thread::spawn(move || c.wait())),
         Err(e) => eprintln!("[client] {program}: {e}"),
     }
+}
+
+fn tmods_in(folders: Vec<PathBuf>) -> Tmods {
+    Tmods { all: trs_tmods::find(&folders).into_iter().map(|m| (m, false)).collect(), folders, problem: None }
+}
+
+/// The folder with the host's program.
+fn programs() -> PathBuf {
+    std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default()
+}
+
+/// The launcher says where the player keeps the game: in an AppImage the programs themselves lie elsewhere.
+fn translator() -> Option<PathBuf> {
+    trs_tmods::translator(&std::env::var_os("TRS_LAUNCHER").map(PathBuf::from).unwrap_or_else(programs))
 }
 
 impl MenuClient {
@@ -184,6 +215,14 @@ impl MenuClient {
 
     /// At each tick, before the pages: whether what Play waits for is there.
     pub(super) fn step_mods(&mut self, lists: bool) {
+        if self.mods.job.as_mut().is_some_and(|j| j.poll()) {
+            match self.mods.page.as_ref().map(|p| &p.1) {
+                Some(Shown::Job) => self.job_page(),
+                // A new one may be there.
+                Some(Shown::Manage(_)) => self.manage_mods(),
+                _ => {}
+            }
+        }
         if let (Some(others), true, false) = (self.mods.waiting, lists, self.mods.changed) {
             self.mods.waiting = None;
             self.opening = None;
@@ -298,10 +337,11 @@ impl MenuClient {
             cards.push(Card { lines: vec![line("There are no mods yet.", WHITE), line(format!("Each mod is a folder in {}", mods.display()), GREY)], ..Card::default() });
         }
         let mut buttons = if all.is_empty() { vec!["Back", "Open Folder"] } else { vec!["Back", "Open Folder", "Turn all on", "Turn all off"] };
-        // Only the launcher has the page for it.
-        if std::env::var_os("TRS_LAUNCHER").is_some() {
-            buttons.push(TRANSLATE);
-        }
+        buttons.push(match &self.mods.job {
+            None => TRANSLATE,
+            Some(j) if j.done => "Translated Mods: the result",
+            Some(_) => "Translating Mods...",
+        });
         let page = Page { title: "Manage Mods".into(), cards, buttons: buttons.into_iter().map(String::from).collect() };
         self.show(page, Shown::Manage(all), From::Menu(mode::MODS));
         self.mods.want.as_mut().expect("just set").3 = at;
@@ -494,7 +534,13 @@ impl MenuClient {
 
     /// Back and Escape.
     pub(super) fn close_mods_page(&mut self) {
-        let Some((_, _, from)) = self.mods.page.take() else { return };
+        let Some((_, shown, from)) = self.mods.page.take() else { return };
+        match shown {
+            Shown::Tmods => self.mods.tmods = None,
+            // The result has been seen.
+            Shown::Job => drop(self.mods.job.take_if(|j| j.done)),
+            _ => {}
+        }
         self.sounds.push(11);
         match from {
             From::Menu(m) => self.state.menu_mode = m,
@@ -573,7 +619,7 @@ impl MenuClient {
             (Shown::Manage(all), CardsOut::Button(n)) => match n {
                 n if n == if all.is_empty() { 2 } else { 4 } => {
                     self.sounds.push(10);
-                    self.outcome = Some(MenuOutcome::Translate);
+                    self.tmods_page();
                 }
                 0 => self.close_mods_page(),
                 1 => {
@@ -604,9 +650,128 @@ impl MenuClient {
                     }
                 }
             }
+            (Shown::Tmods, CardsOut::Card(i, _)) => {
+                self.sounds.push(12);
+                if let Some(m) = self.mods.tmods.as_mut().and_then(|t| t.all.get_mut(i.wrapping_sub(1))) {
+                    m.1 = !m.1;
+                }
+                self.tmods_page();
+            }
+            (Shown::Tmods, CardsOut::Button(1)) => {
+                self.sounds.push(10);
+                self.translate(&mods);
+            }
+            (Shown::Tmods, CardsOut::Button(2)) => {
+                self.sounds.push(10);
+                self.mods.want_folder = true;
+            }
+            (Shown::Job, CardsOut::Button(1)) => {
+                self.sounds.push(11);
+                self.mods.job = None;
+                self.mods.tmods = None;
+                self.tmods_page();
+            }
             (_, CardsOut::Button(_)) => self.close_mods_page(),
             _ => {}
         }
+    }
+
+    /// What the folder dialog gave.
+    pub fn tmods_from(&mut self, picked: Result<Option<PathBuf>, String>) {
+        // The page may be closed meanwhile.
+        if !matches!(self.mods.page, Some((_, Shown::Tmods, _))) {
+            return;
+        }
+        let problem = match picked {
+            Ok(None) => return,
+            Ok(Some(f)) => {
+                self.mods.tmods = Some(tmods_in(vec![f]));
+                None
+            }
+            Err(e) => Some(format!("The folder dialog did not open: {e}")),
+        };
+        if let (Some(t), Some(p)) = (&mut self.mods.tmods, problem) {
+            t.problem = Some(p);
+        }
+        self.tmods_page();
+    }
+
+    /// The mods of tModLoader on this computer, or what is being translated.
+    fn tmods_page(&mut self) {
+        if self.mods.job.is_some() {
+            return self.job_page();
+        }
+        let Some(mods) = self.mods_folder() else { return };
+        if translator().is_none() {
+            return self.show(question("Translate", vec![line(trs_tmods::NO_TRANSLATOR, WHITE)], &["Back"]), Shown::Question(vec![Act::Back]), From::Manage);
+        }
+        let at = match &self.mods.page {
+            Some((s, Shown::Tmods, _)) => s.scrolled(),
+            _ => 0.0,
+        };
+        let t = self.mods.tmods.get_or_insert_with(|| tmods_in(trs_tmods::folders()));
+        let there = trs_tmods::translated(&mods);
+        let from = t.folders.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join(", ");
+        let mut lines = vec![];
+        if !t.all.is_empty() {
+            lines.extend([line(format!("{} mods. Mark the ones you want, then press Translate.", t.all.len()), WHITE), line(from, GREY)]);
+        } else if t.folders.is_empty() {
+            lines.push(line("No mods of tModLoader were found in Steam. Subscribe to some in its Workshop, or choose a folder with .tmod files.", RED));
+        } else {
+            lines.extend([line("There are no .tmod files in this folder:", RED), line(from, GREY)]);
+        }
+        lines.extend(t.problem.take().map(|p| line(p, RED)));
+        let cards = t.all.iter().map(|(m, on)| {
+            let old = match there.iter().find(|h| h.0 == m.name) {
+                None => "",
+                Some(h) if h.1 == m.version => ", translated",
+                Some(_) => ", older one translated",
+            };
+            let state = if *on { ("Marked".to_string(), GREEN) } else { (format!("{}, {}{old}", m.version, trs_tmods::size(m.bytes)), GREY) };
+            Card { title: trs_tmods::short(&m.title, 34), state, lines: vec![], buttons: vec![if *on { "Unmark" } else { "Mark" }.into()] }
+        });
+        let cards = std::iter::once(Card { lines, ..Card::default() }).chain(cards).collect();
+        let marked = t.all.iter().filter(|m| m.1).count();
+        let buttons = vec!["Back".into(), if marked > 0 { format!("Translate {marked}") } else { "Translate".into() }, "Other Folder".into()];
+        self.show(Page { title: "tModLoader Mods".into(), cards, buttons }, Shown::Tmods, From::Manage);
+        self.mods.want.as_mut().expect("just set").3 = at;
+    }
+
+    fn translate(&mut self, mods: &Path) {
+        let marked: Vec<Tmod> = self.mods.tmods.iter().flat_map(|t| &t.all).filter(|m| m.1).map(|m| m.0.clone()).collect();
+        let (false, Some(script)) = (marked.is_empty(), translator()) else { return };
+        if let Err(e) = trs_saveguard::create_dir_all(mods) {
+            return self.say("The folder of the mods cannot be made.", &e.to_string());
+        }
+        // The port's own folder holds the saves.
+        let data = std::env::var_os("TRS_DATA").map(PathBuf::from).or(self.mods.saves.as_ref().and_then(|s| s.parent()).map(Path::to_path_buf)).unwrap_or_default();
+        self.mods.job = Some(Job::start(script, marked, mods.to_path_buf(), &data, &programs()));
+        self.mods.tmods = None;
+        self.job_page();
+    }
+
+    fn job_page(&mut self) {
+        let at = match &self.mods.page {
+            Some((s, Shown::Job, _)) => s.scrolled(),
+            _ => 0.0,
+        };
+        let Some(j) = &self.mods.job else { return };
+        let mut cards = vec![];
+        if j.done {
+            cards.push(Card { lines: vec![line("Done. The new mods are on: Back shows them.", WHITE)], ..Card::default() });
+        } else {
+            let lines = vec![line(format!("{}...", j.step), WHITE), line("A small mod takes some seconds, a big one minutes. It goes on when you leave this page, until the game is closed.", GREY)];
+            cards.push(Card { title: trs_tmods::short(&j.titles[j.at], 34), state: line(format!("Mod {} of {}", j.at + 1, j.titles.len()), WHITE), lines, buttons: vec![] });
+        }
+        cards.extend(j.made.iter().rev().map(|m| Card {
+            title: trs_tmods::short(&m.title, 34),
+            state: if m.well { line("Translated", GREEN) } else { line("Not translated", RED) },
+            lines: vec![line(m.said.as_str(), WHITE)],
+            buttons: vec![],
+        }));
+        let buttons = vec!["Back".into(), if j.done { "More Mods" } else { "Stop" }.into()];
+        self.show(Page { title: "Translate Mods".into(), cards, buttons }, Shown::Job, From::Manage);
+        self.mods.want.as_mut().expect("just set").3 = at;
     }
 
     fn switch_mods(&mut self, mods: &Path, names: &[String], on: bool) {
