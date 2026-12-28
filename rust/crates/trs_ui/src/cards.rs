@@ -56,7 +56,18 @@ pub struct CardsScreen {
     list: NodeId,
     scrollbar: NodeId,
     buttons: Vec<(NodeId, CardsOut)>,
+    caret: Option<Caret>,
 }
+
+/// The line in the search field. It has the keys as long as the page is open, so the line always blinks.
+struct Caret {
+    field: NodeId,
+    line: NodeId,
+    ms: f64,
+}
+
+/// The time it is there, and then not; from the last key or click on.
+const BLINK: f64 = 530.0;
 
 fn at_rest() -> ([u8; 4], [u8; 4]) {
     (color_mul([63, 82, 151, 255], 0.7), [0, 0, 0, 255])
@@ -104,22 +115,23 @@ fn words(tree: &mut ElementTree, assets: &Assets, words: &str, scale: f32, color
     t
 }
 
-fn search_field(tree: &mut ElementTree, assets: &Assets, search: &str) -> NodeId {
-    let f = text::new_text_box(tree, assets, "", 0.9, false);
-    if let Widget::TextBox(b) = &mut tree.get_mut(f).widget {
-        (b.max_length, b.panel.text_h_align) = (60, 0.0);
-        (b.panel.panel.background_color, b.panel.panel.border_color) = at_rest();
-        b.show_input_ticker = !search.is_empty();
-        b.panel.color = if search.is_empty() { GREY } else { WHITE };
-    }
-    text::text_box_set_text(tree, f, if search.is_empty() { "Type to search" } else { search });
-    if let Widget::TextBox(b) = &mut tree.get_mut(f).widget {
-        b.cursor = search.encode_utf16().count();
-    }
-    let e = tree.get_mut(f);
+/// The field, and the line where the next letter goes.
+fn search_field(tree: &mut ElementTree, assets: &Assets, search: &str) -> (NodeId, NodeId) {
+    let field = widgets::new_panel(tree, assets, None);
+    let e = tree.get_mut(field);
     (e.width, e.height) = (SD::new(0.0, 1.0), SD::from_pixels(SEARCH - 6.0));
-    (e.padding[1], e.padding[3]) = (9.0, 5.0);
-    f
+    e.padding = [10.0, 9.0, 10.0, 5.0];
+    set_panel_colors(tree, field, color_mul([63, 82, 151, 255], 0.7), [150, 165, 215, 255]);
+    let (says, color) = if search.is_empty() { ("Type to search", GREY) } else { (search, WHITE) };
+    let t = words(tree, assets, says, TEXT, color);
+    // The hint begins behind the line.
+    tree.get_mut(t).left = SD::from_pixels(if search.is_empty() { 5.0 } else { 0.0 });
+    tree.append(field, t);
+    let line = words(tree, assets, "|", TEXT, WHITE);
+    let after = if search.is_empty() { -2.0 } else { text::measure_small(&assets.fonts(), search, TEXT)[0] };
+    tree.get_mut(line).left = SD::from_pixels(after);
+    tree.append(field, line);
+    (field, line)
 }
 
 /// The button under the two of a list of vanilla ("Copy one from vanilla").
@@ -169,8 +181,10 @@ impl CardsScreen {
         let e = tree.get_mut(list);
         (e.width, e.height) = (SD::new(-25.0, 1.0), SD::new(0.0, 1.0));
         list::configure(&mut tree, list, 5.0, true);
+        let mut caret = None;
         if let Some(search) = &page.search {
-            let field = search_field(&mut tree, assets, search);
+            let (field, line) = search_field(&mut tree, assets, search);
+            caret = Some(Caret { field, line, ms: 0.0 });
             tree.append(container, field);
             let e = tree.get_mut(list);
             (e.top, e.height) = (SD::from_pixels(SEARCH), SD::new(-SEARCH, 1.0));
@@ -255,7 +269,7 @@ impl CardsScreen {
         let mut ui = UserInterface::new(tree);
         ui.is_visible = true;
         ui.set_state(Some(root), input);
-        CardsScreen { ui, root, list, scrollbar, buttons }
+        CardsScreen { ui, root, list, scrollbar, buttons, caret }
     }
 
     /// How far down the list is, for a page that is built anew.
@@ -280,6 +294,12 @@ impl CardsScreen {
             list::scroll_wheel_own(&mut self.ui.tree, self.list, input.scroll);
         }
         self.ui.update(&FrameInput { scroll: 0, ..*input });
+        if let Some(c) = &mut self.caret {
+            let d = self.ui.tree.dimensions(c.field);
+            let on_it = input.left && (d.x..d.x + d.width).contains(&input.mouse[0]) && (d.y..d.y + d.height).contains(&input.mouse[1]);
+            c.ms = if on_it { 0.0 } else { (c.ms + input.elapsed_ms) % (2.0 * BLINK) };
+            text::ui_text_set_text(&mut self.ui.tree, c.line, if c.ms < BLINK { "|" } else { "" });
+        }
         let mut out = None;
         for ev in std::mem::take(&mut self.ui.events) {
             let Some(&(b, what)) = self.buttons.iter().find(|b| b.0 == ev.listening) else { continue };
@@ -328,6 +348,19 @@ mod tests {
         // Three lines, the title and the buttons.
         let items = s.ui.tree.get(s.list).list.as_ref().unwrap().items.clone();
         assert_eq!(s.ui.tree.dimensions(items[0]).height, 20.0 + 28.0 + 3.0 * LINE + 4.0 + BUTTON);
+    }
+
+    #[test]
+    fn the_line_of_the_search_blinks_and_a_click_shows_it() {
+        let page = Page { search: Some("cala".into()), ..Page::default() };
+        let mut s = CardsScreen::new([1280.0, 720.0], &crate::world_list_item::test_support::world_assets(), &page, &rest([0.0; 2], false));
+        let d = s.ui.tree.dimensions(s.caret.as_ref().unwrap().field);
+        let mut there = |ms: f64, mouse: [f32; 2], left: bool| {
+            s.update(&FrameInput { elapsed_ms: ms, ..rest(mouse, left) });
+            matches!(&s.ui.tree.get(s.caret.as_ref().unwrap().line).widget, Widget::Text(t) if t.text == "|")
+        };
+        assert_eq!([100.0, 500.0, 500.0].map(|ms| there(ms, [0.0; 2], false)), [true, false, true]);
+        assert!(!there(500.0, [0.0; 2], false) && there(16.0, [d.x + 20.0, d.y + 10.0], true));
     }
 
     #[test]

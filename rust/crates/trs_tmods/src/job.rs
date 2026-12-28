@@ -173,7 +173,7 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("t.sh"), "#!/bin/bash\necho \"step: at it\"\n[ \"$1\" = /slow ] && { sleep 2; touch \"$2/late\"; }\necho \"taken over: 1 items\"\n").unwrap();
         std::fs::set_permissions(d.join("t.sh"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        let m = |f: &str| Tmod { file: f.into(), name: f.into(), title: f.into(), version: "1".into(), bytes: 0 };
+        let m = |f: &str| Tmod { file: f.into(), name: f.into(), title: f.into(), version: "1".into(), bytes: 0, about: String::new() };
         let wait = |j: &mut Job, until: &dyn Fn(&Job) -> bool| (0..400).any(|_| { j.poll(); std::thread::sleep(std::time::Duration::from_millis(5)); until(j) });
         let mut j = Job::start(d.join("t.sh"), vec![m("/a"), m("/b")], d.clone(), &d, &d);
         assert!(wait(&mut j, &|j| j.done) && j.made.len() == 2 && j.made[1].well, "{:?}", j.made);

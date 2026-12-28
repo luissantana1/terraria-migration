@@ -2235,6 +2235,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Event::Text { utf8 } => typed.push_str(utf8),
                     Event::MouseWheel { dy, .. } => wheel += dy * 120.0,
                     Event::Key { keycode, pressed: true, repeat: false, .. } => keys.push(*keycode),
+                    // Held, it goes on taking letters away.
+                    Event::Key { keycode: 8, pressed: true, .. } if menu.mods.searching() => keys.push(8),
                     _ => {}
                 }
             }

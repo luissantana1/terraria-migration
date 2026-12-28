@@ -47,6 +47,7 @@ enum From {
     Screen,
     Manage,
     Settings,
+    Tmods,
 }
 
 /// The characters and worlds of the side that is not shown.
@@ -64,6 +65,8 @@ struct Tmods {
     all: Vec<(Tmod, bool)>,
     /// What the player typed; the list shows the mods with all of its words.
     search: String,
+    /// How far down the list is, while the page about one mod is open.
+    at: f32,
     problem: Option<String>,
 }
 
@@ -85,6 +88,10 @@ pub struct ModsMenu {
     want: Option<(Page, Shown, From, f32)>,
     page: Option<(CardsScreen, Shown, From)>,
     tmods: Option<Tmods>,
+    /// The mods in the folder as Manage Mods read them, its search, and how far down its list is while another page is over it.
+    seen: Vec<Seen>,
+    search: String,
+    at: f32,
     /// It goes on whatever the menu shows, also in a world.
     job: Option<Job>,
     /// The system's folder dialog is wanted; the answer goes to [`MenuClient::tmods_from`].
@@ -101,10 +108,20 @@ impl ModsMenu {
     pub fn is_listening(&self) -> bool {
         self.listening.is_some()
     }
-    /// The list of tModLoader's mods is open: what is typed goes to its search.
+    /// A list with a search is open: what is typed goes there.
     pub fn searching(&self) -> bool {
         let shown = self.want.as_ref().map(|w| &w.1).or(self.page.as_ref().map(|p| &p.1));
-        matches!(shown, Some(Shown::Tmods)) && self.tmods.is_some()
+        match shown {
+            Some(Shown::Tmods) => self.tmods.as_ref().is_some_and(|t| !t.all.is_empty()),
+            Some(Shown::Manage(_)) => !self.seen.is_empty(),
+            _ => false,
+        }
+    }
+    fn search(&mut self) -> &mut String {
+        match &mut self.tmods {
+            Some(t) => &mut t.search,
+            None => &mut self.search,
+        }
     }
     pub fn screen(&mut self) -> Option<&mut CardsScreen> {
         self.page.as_mut().map(|p| &mut p.0)
@@ -129,18 +146,42 @@ fn open_folder(folder: &Path) {
 }
 
 fn tmods_in(folders: Vec<PathBuf>) -> Tmods {
-    Tmods { all: trs_tmods::find(&folders).into_iter().map(|m| (m, false)).collect(), folders, search: String::new(), problem: None }
+    Tmods { all: trs_tmods::find(&folders).into_iter().map(|m| (m, false)).collect(), folders, search: String::new(), at: 0.0, problem: None }
 }
 
-/// Which mods have all the words of the search in their title or name.
-fn found(all: &[(Tmod, bool)], search: &str) -> Vec<usize> {
+/// Which ones have all the words of the search: first those that have them in their names, then those with some in their description.
+fn found<'a>(all: impl Iterator<Item = [&'a str; 3]>, search: &str) -> Vec<usize> {
     let words: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
-    let has = |m: &Tmod| {
-        let names = format!("{} {}", m.title, m.name).to_lowercase();
-        words.iter().all(|w| names.contains(w))
-    };
-    (0..all.len()).filter(|i| has(&all[*i].0)).collect()
+    let (mut named, mut about) = (vec![], vec![]);
+    for (i, [title, name, says]) in all.enumerate() {
+        let has = |t: String| words.iter().all(|w| t.contains(w));
+        if has(format!("{title} {name}").to_lowercase()) {
+            named.push(i);
+        } else if has(format!("{title} {name} {says}").to_lowercase()) {
+            about.push(i);
+        }
+    }
+    named.append(&mut about);
+    named
 }
+
+fn found_tmods(t: &Tmods) -> Vec<usize> {
+    found(t.all.iter().map(|(m, _)| [m.title.as_str(), &m.name, &m.about]), &t.search)
+}
+
+/// The beginning of a description, in one line.
+fn beginning(about: &str) -> String {
+    let all = about.split_whitespace().collect::<Vec<_>>().join(" ");
+    if all.chars().count() <= 150 {
+        return all;
+    }
+    let cut: String = all.chars().take(150).collect();
+    // At a word, where the language has spaces.
+    let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |c| c.0);
+    format!("{}...", cut.trim_end_matches(['.', ',', ' ']))
+}
+
+const NONE_FOUND: &str = "No mod has this in its name or description. Escape empties the search.";
 
 /// The folder with the host's program.
 fn programs() -> PathBuf {
@@ -331,11 +372,20 @@ impl MenuClient {
             self.state.menu_mode = mode::MODS;
             return;
         };
-        let at = match &self.mods.page {
-            Some((s, Shown::Manage(_), _)) => s.scrolled(),
-            _ => 0.0,
-        };
-        let all = manage::list(&mods);
+        self.mods.seen = manage::list(&mods);
+        self.manage_page();
+    }
+
+    /// The mods as they were read last.
+    fn manage_page(&mut self) {
+        let Some(mods) = self.mods_folder() else { return };
+        if let Some((s, Shown::Manage(_), _)) = &self.mods.page {
+            self.mods.at = s.scrolled();
+        }
+        let at = std::mem::take(&mut self.mods.at);
+        let seen = &self.mods.seen;
+        let all: Vec<Seen> = found(seen.iter().map(|m| [m.title.as_str(), &m.name, &m.description]), &self.mods.search).into_iter().map(|i| seen[i].clone()).collect();
+        let searched = !self.mods.search.trim().is_empty();
         let cards = all.iter().map(|m| {
             let (state, note) = match &m.state {
                 State::On(_) => (("On".to_string(), GREEN), None),
@@ -350,16 +400,19 @@ impl MenuClient {
             Card { title: format!("{} {}", m.title, m.version), state, lines: what.into_iter().chain(note).collect(), buttons }
         });
         let mut cards: Vec<Card> = cards.collect();
-        if cards.is_empty() {
+        if cards.is_empty() && !seen.is_empty() {
+            cards.push(Card { lines: vec![line(NONE_FOUND, WHITE)], ..Card::default() });
+        } else if cards.is_empty() {
             cards.push(Card { lines: vec![line("There are no mods yet.", WHITE), line(format!("Each mod is a folder in {}", mods.display()), GREY)], ..Card::default() });
         }
-        let mut buttons = if all.is_empty() { vec!["Back", "Open Folder"] } else { vec!["Back", "Open Folder", "Turn all on", "Turn all off"] };
+        let mut buttons = if all.is_empty() { vec!["Back", "Open Folder"] } else { vec!["Back", "Open Folder", if searched { "Turn these on" } else { "Turn all on" }, if searched { "Turn these off" } else { "Turn all off" }] };
         buttons.push(match &self.mods.job {
             None => TRANSLATE,
             Some(j) if j.done => "Translated Mods: the result",
             Some(_) => "Translating Mods...",
         });
-        let page = Page { title: "Manage Mods".into(), cards, buttons: buttons.into_iter().map(String::from).collect(), ..Page::default() };
+        let search = (!seen.is_empty()).then(|| self.mods.search.clone());
+        let page = Page { title: "Manage Mods".into(), cards, buttons: buttons.into_iter().map(String::from).collect(), search };
         self.show(page, Shown::Manage(all), From::Menu(mode::MODS));
         self.mods.want.as_mut().expect("just set").3 = at;
     }
@@ -474,7 +527,7 @@ impl MenuClient {
     /// Escape while a key is waited for: it stays what it was.
     /// Escape empties the search first.
     pub(super) fn no_search(&mut self) -> bool {
-        let there = self.mods.searching() && self.mods.tmods.as_ref().is_some_and(|t| !t.search.is_empty());
+        let there = self.mods.searching() && !self.mods.search().is_empty();
         if there {
             self.search_for(String::new());
         }
@@ -482,16 +535,22 @@ impl MenuClient {
     }
 
     fn search_for(&mut self, search: String) {
-        let Some(t) = self.mods.tmods.as_mut().filter(|t| t.search != search) else { return };
-        t.search = search;
-        self.tmods_page();
+        if *self.mods.search() == search {
+            return;
+        }
+        *self.mods.search() = search;
+        if self.mods.tmods.is_some() {
+            self.tmods_page();
+        } else {
+            self.manage_page();
+        }
         if let Some(w) = &mut self.mods.want {
             w.3 = 0.0;
         }
     }
 
-    pub(super) fn search_tmods(&mut self, typed: &str, keys: &[u32]) {
-        let Some(mut s) = self.mods.tmods.as_ref().map(|t| t.search.clone()) else { return };
+    pub(super) fn search_mods(&mut self, typed: &str, keys: &[u32]) {
+        let mut s = self.mods.search().clone();
         s.extend(typed.chars().filter(|c| !c.is_control()));
         for _ in keys.iter().filter(|k| **k == 8) {
             s.pop();
@@ -580,6 +639,7 @@ impl MenuClient {
     pub(super) fn close_mods_page(&mut self) {
         let Some((_, shown, from)) = self.mods.page.take() else { return };
         match shown {
+            Shown::Manage(_) => (self.mods.search, self.mods.at) = Default::default(),
             Shown::Tmods => self.mods.tmods = None,
             // The result has been seen.
             Shown::Job => drop(self.mods.job.take_if(|j| j.done)),
@@ -592,6 +652,7 @@ impl MenuClient {
             From::Screen => {}
             From::Manage => self.manage_mods(),
             From::Settings => self.mods_settings(),
+            From::Tmods => self.tmods_page(),
         }
     }
 
@@ -640,6 +701,7 @@ impl MenuClient {
             }
             (Shown::Manage(all), CardsOut::Card(i, b)) => {
                 let Some(m) = all.get(i) else { return };
+                self.mods.at = self.mods.page.as_ref().map_or(0.0, |p| p.0.scrolled());
                 // A mod whose name cannot be read has no switch.
                 match b + usize::from(!m.known) {
                     0 => {
@@ -695,12 +757,22 @@ impl MenuClient {
                     }
                 }
             }
-            (Shown::Tmods, CardsOut::Card(i, _)) => {
-                self.sounds.push(12);
-                if let Some(m) = self.mods.tmods.as_mut().and_then(|t| found(&t.all, &t.search).get(i.wrapping_sub(1)).map(|i| &mut t.all[*i])) {
-                    m.1 = !m.1;
+            (Shown::Tmods, CardsOut::Card(i, b)) => {
+                let at = self.mods.page.as_ref().map_or(0.0, |p| p.0.scrolled());
+                let Some(t) = &mut self.mods.tmods else { return };
+                let Some(&i) = found_tmods(t).get(i.wrapping_sub(1)) else { return };
+                t.at = at;
+                let (m, on) = &mut t.all[i];
+                if b == 0 {
+                    *on = !*on;
+                    self.sounds.push(12);
+                    return self.tmods_page();
                 }
-                self.tmods_page();
+                self.sounds.push(10);
+                let about = if m.about.is_empty() { "It says nothing about itself." } else { &m.about };
+                let lines = vec![line(format!("Version {}, {}", m.version, trs_tmods::size(m.bytes)), GREY), line("\n", GREY), line(about, WHITE)];
+                let page = question(&trs_tmods::short(&m.title, 30), lines, &["Back"]);
+                self.show(page, Shown::Question(vec![Act::Back]), From::Tmods);
             }
             (Shown::Tmods, CardsOut::Button(1)) => {
                 self.sounds.push(10);
@@ -750,20 +822,20 @@ impl MenuClient {
         if translator().is_none() {
             return self.show(question("Translate", vec![line(trs_tmods::NO_TRANSLATOR, WHITE)], &["Back"]), Shown::Question(vec![Act::Back]), From::Manage);
         }
-        let at = match &self.mods.page {
-            Some((s, Shown::Tmods, _)) => s.scrolled(),
-            _ => 0.0,
-        };
         let t = self.mods.tmods.get_or_insert_with(|| tmods_in(trs_tmods::folders()));
+        if let Some((s, Shown::Tmods, _)) = &self.mods.page {
+            t.at = s.scrolled();
+        }
+        let at = std::mem::take(&mut t.at);
         let there = trs_tmods::translated(&mods);
-        let found = found(&t.all, &t.search);
+        let found = found_tmods(t);
         let from = t.folders.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join(", ");
         let mut lines = vec![];
         if !t.all.is_empty() {
             lines.extend([line(if t.search.trim().is_empty() {
                 format!("{} mods. Mark the ones you want, then press Translate.", t.all.len())
             } else if found.is_empty() {
-                "No mod has this in its name. Escape empties the search.".into()
+                NONE_FOUND.into()
             } else {
                 format!("{} of {} mods. The marked ones stay marked when the search hides them.", found.len(), t.all.len())
             }, WHITE), line(from, GREY)]);
@@ -780,7 +852,7 @@ impl MenuClient {
                 Some(_) => ", older one translated",
             };
             let state = if *on { ("Marked".to_string(), GREEN) } else { (format!("{}, {}{old}", m.version, trs_tmods::size(m.bytes)), GREY) };
-            Card { title: trs_tmods::short(&m.title, 34), state, lines: vec![], buttons: vec![if *on { "Unmark" } else { "Mark" }.into()] }
+            Card { title: trs_tmods::short(&m.title, 34), state, lines: Some(beginning(&m.about)).filter(|a| !a.is_empty()).map(|a| line(a, WHITE)).into_iter().collect(), buttons: vec![if *on { "Unmark" } else { "Mark" }.into(), "About".into()] }
         });
         let cards = std::iter::once(Card { lines, ..Card::default() }).chain(cards).collect();
         let marked = t.all.iter().filter(|m| m.1).count();
@@ -841,12 +913,21 @@ mod tests {
 
     #[test]
     fn the_search_takes_all_words_in_any_case() {
-        let m = |title: &str, name: &str| (Tmod { file: "/x".into(), name: name.into(), title: title.into(), version: "1".into(), bytes: 0 }, false);
-        let all = [m("Calamity Mod", "CalamityMod"), m("Calamity Mod Music", "CalamityModMusic"), m("Boss Checklist", "BossChecklist")];
-        assert_eq!(found(&all, " "), [0, 1, 2]);
-        assert_eq!(found(&all, "CALA mus"), [1]);
-        assert_eq!(found(&all, "bosschecklist"), [2]);
-        assert!(found(&all, "thorium").is_empty());
+        let all = [["Boss Checklist", "BossChecklist", "Works with Calamity"], ["Calamity Mod", "CalamityMod", "New bosses"], ["Calamity Mod Music", "CalamityModMusic", ""]];
+        let find = |s: &str| found(all.into_iter(), s);
+        assert_eq!(find(" "), [0, 1, 2]);
+        assert_eq!(find("CALA mus"), [2]);
+        assert_eq!(find("bosschecklist"), [0]);
+        // The names go before the descriptions.
+        assert_eq!(find("calamity"), [1, 2, 0]);
+        assert!(find("thorium").is_empty());
+    }
+
+    #[test]
+    fn a_long_description_is_cut_at_a_word() {
+        assert_eq!(beginning("Adds\r\n\r\n- bows"), "Adds - bows");
+        let b = beginning(&"word ".repeat(60));
+        assert!(b.ends_with("word...") && b.len() <= 153, "{b}");
     }
     use trs_ui::character_list_item::PlayerIn;
     use trs_ui::world_list_item::WorldIn;

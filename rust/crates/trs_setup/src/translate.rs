@@ -267,7 +267,7 @@ mod tests {
 
     #[test]
     fn the_list_goes_with_its_cursor() {
-        let m = |t: &str| (Tmod { file: "/x".into(), name: t.into(), title: t.into(), version: "1".into(), bytes: 0 }, false);
+        let m = |t: &str| (Tmod { file: "/x".into(), name: t.into(), title: t.into(), version: "1".into(), bytes: 0, about: String::new() }, false);
         let mut l = Listed { all: (0..30).map(|i| m(&format!("{}{i}", if i < 20 { "a" } else { "b" }))).collect(), there: vec![], from: String::new(), cursor: 0, top: 0, problem: None };
         l.go(12);
         assert_eq!((l.cursor, l.top), (12, 3));

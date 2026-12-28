@@ -19,6 +19,8 @@ pub struct Tmod {
     pub title: String,
     pub version: String,
     pub bytes: u64,
+    /// Its description, in lines.
+    pub about: String,
 }
 
 /// Steam's folder of subscribed mods, and tModLoader's own.
@@ -128,7 +130,7 @@ pub fn read(file: &Path) -> Result<Tmod, String> {
         }
         at += packed as u64;
     }
-    let mut title = name.clone();
+    let (mut title, mut about) = (name.clone(), String::new());
     if let Some((at, full, packed)) = info.filter(|i| i.2 < 1 << 20) {
         r.seek(SeekFrom::Current(at as i64)).map_err(|e| e.to_string())?;
         let mut b = vec![0; packed];
@@ -138,12 +140,14 @@ pub fn read(file: &Path) -> Result<Tmod, String> {
             flate2::read::DeflateDecoder::new(&b[..]).take(1 << 20).read_to_end(&mut all).map_err(|e| e.to_string())?;
             b = all;
         }
-        let key = b"\x0bdisplayName";
-        if let Some(i) = b.windows(key.len()).position(|w| w == key) {
-            title = text(&mut &b[i + key.len()..]).map(|t| plain(&t)).ok().filter(|t| !t.is_empty()).unwrap_or(title);
-        }
+        let value = |key: &[u8]| {
+            let i = b.windows(key.len()).position(|w| w == key)?;
+            text(&mut &b[i + key.len()..]).map(|t| plain(&t)).ok().filter(|t| !t.is_empty())
+        };
+        title = value(b"\x0bdisplayName").unwrap_or(title);
+        about = value(b"\x0bdescription").unwrap_or_default();
     }
-    Ok(Tmod { file: file.into(), name, title, version, bytes })
+    Ok(Tmod { file: file.into(), name, title, version, bytes, about })
 }
 
 /// Without the game's marks for colors and pictures: `[c/FF0000:Red]`, `[i:23]`.
@@ -169,7 +173,7 @@ mod tests {
 
     fn a_mod(name: &str, title: &str) -> Vec<u8> {
         let s = |t: &str| [&[t.len() as u8], t.as_bytes()].concat();
-        let info = [s("displayName"), s(title), s("")].concat();
+        let info = [s("displayName"), s(title), s("description"), s("Adds [c/00FF00:bows].\r\nMore."), s("")].concat();
         let n = |v: usize| (v as i32).to_le_bytes().to_vec();
         [b"TMOD".to_vec(), s("2025.1"), vec![0; 280], s(name), s("1.2"), n(2), s("a.dll"), n(3), n(3), s("Info"), n(info.len()), n(info.len()), vec![7; 3], info].concat()
     }
@@ -186,5 +190,6 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
         assert_eq!(all.len(), 1);
         assert_eq!((all[0].title.as_str(), all[0].version.as_str(), all[0].name.as_str()), ("New mod", "1.2", "Foo"));
+        assert_eq!(all[0].about, "Adds bows.\r\nMore.");
     }
 }

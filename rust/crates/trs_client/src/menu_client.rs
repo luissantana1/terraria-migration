@@ -661,7 +661,7 @@ impl MenuClient {
         self.escape = self.entry.is_none() && keys.contains(&27);
         self.net.enter = false;
         if self.entry.is_none() && self.mods.searching() {
-            return self.search_tmods(typed, keys);
+            return self.search_mods(typed, keys);
         }
         if self.entry.is_none() {
             self.net.feed(self.state.menu_mode, typed, keys);
