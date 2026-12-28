@@ -1094,8 +1094,7 @@ impl MenuClient {
                 self.sounds.append(&mut s.ui.tree.sounds);
             }
             if matches!(end, ControlsEffect::Closed) {
-                self.save_settings_requested = true;
-                self.state.menu_mode = mode::SETTINGS_CONTROLS;
+                self.controls_closed(mode::SETTINGS_CONTROLS);
             }
             mouse.left = false;
         }
@@ -1144,7 +1143,8 @@ impl MenuClient {
                 "world_select" => self.open_world_select(assets, screen),
                 "world_creation" => self.open_world_creation(assets, screen),
                 "achievements" => self.open_achievements(assets, screen),
-                "manage_controls" => self.open_controls(assets, screen),
+                "manage_controls" => self.open_controls(assets, screen, false),
+                "mods_controls" => self.open_controls(assets, screen, true),
                 "mods_play" => self.play_with_mods(false),
                 "mods_multiplayer" => self.play_with_mods(true),
                 "mods_settings" => self.mods_settings(),
@@ -1169,8 +1169,7 @@ impl MenuClient {
             return true;
         } else if self.controls.is_open() {
             self.controls.close();
-            self.save_settings_requested = true;
-            self.state.menu_mode = mode::SETTINGS;
+            self.controls_closed(mode::SETTINGS);
         } else if self.achievements.is_open() {
             // Its close has the sound.
             self.achievements.escape_close();
@@ -1383,10 +1382,23 @@ impl MenuClient {
     }
 
     /// The Controls screen on the title: the client's profile (memory only, `controls_client`) and the menu's texts.
-    fn open_controls(&mut self, assets: &Assets, screen: [i32; 2]) {
-        let texts = controls_client::texts(&|i: usize| self.key_menu(i), &|k: &str| self.key(k));
-        self.controls.mod_keys = self.mod_keys(true);
+    /// `modded`: those of games with mods, from the Mods menu; the keys of the mods are only there.
+    fn open_controls(&mut self, assets: &Assets, screen: [i32; 2], modded: bool) {
+        let mut texts = controls_client::texts(&|i: usize| self.key_menu(i), &|k: &str| self.key(k));
+        self.mods.controls = modded;
+        self.controls.use_side(modded);
+        let modded = modded || self.plays_with_mods();
+        if modded {
+            controls_client::name_modded(&mut texts);
+        }
+        self.controls.mod_keys = if modded { self.mod_keys(true) } else { vec![] };
         self.controls.open(assets, [screen[0] as f32, screen[1] as f32], 1.0, texts, true);
+    }
+
+    /// It is saved, and the page it was opened from is there again (`to` for the settings).
+    fn controls_closed(&mut self, to: i32) {
+        self.save_settings_requested = true;
+        self.state.menu_mode = if std::mem::take(&mut self.mods.controls) { mode::MODS } else { to };
     }
 
     /// The achievements page (`UIAchievementsMenu` on `Main.MenuUI`, `OnActivate` with the title's top 220), with the host's list.
@@ -1780,6 +1792,7 @@ impl MenuClient {
                     "mods_manage" => self.want_screen = Some("mods_manage"),
                     "mods_multiplayer" => self.want_screen = Some("mods_multiplayer"),
                     "mods_settings" => self.want_screen = Some("mods_settings"),
+                    "mods_controls" => self.want_screen = Some("mods_controls"),
                     other => {
                         let text = format!("MenuUI screen {other} (not wired yet)");
                         self.note(&text);

@@ -275,6 +275,13 @@ pub fn sky_gradient(sizes: &SheetSizes, screen_x: f32, screen_y: f32, px: (u32, 
     out
 }
 
+/// The pictures a sheet of an animated layer takes in turn: they are asked for together, else the layer is gone for some frames when the
+/// next one is first shown.
+pub fn turns(sheet: i32) -> &'static [i32] {
+    const ALL: [&[i32]; 3] = [&[93, 168, 169, 170], &[180, 181, 182, 183], &[251, 252, 253, 254]];
+    ALL.into_iter().find(|a| a.contains(&sheet)).unwrap_or_default()
+}
+
 fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) -> Vec<Sprite> {
     let mut sprites = Vec::new();
     for d in draws {
@@ -288,6 +295,9 @@ fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content
             Sheet::Ambient(p) => p.to_string(),
             Sheet::Event(p) => p.to_string(),
         };
+        if let Sheet::Background(i) = d.sheet {
+            turns(i).iter().filter(|t| **t != i).for_each(|t| drop(content.texture(&format!("Images/Background_{t}"), renderer)));
+        }
         // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
         let texture = match d.sheet {
             // The magic pixel is vanilla's 1x1 white texture (the fill's colour is the tint).

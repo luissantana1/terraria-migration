@@ -619,6 +619,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     if let Some(dir) = env("TRS_INPUT_PROFILES").filter(|d| !d.is_empty()).or_else(|| trs_client::input_harness::profiles_dir_from(std::env::var_os("TRS_SAVE_DIR"), std::env::var_os("TRS_CONFIG"))) {
         let read = menu.controls.attach_profile_file(std::path::Path::new(&dir));
         eprintln!("[client] controls profiles: {dir}/input profiles.json ({})", if read { "read" } else { "absent: the presets" });
+        // Games with mods have controls of their own, beside their characters and worlds.
+        if let Some(saves) = &menu.mods.saves {
+            menu.controls.attach_modded(&saves.join(trs_game::mods::manage::MODDED));
+        }
     }
     // Plan 72, 10a.10: the menu starts from the harness's volumes (the config's, when TRS_CONFIG is set).
     {
@@ -2368,6 +2372,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(f) = &mut menu_figures {
                 f.prepare(&mut content, &mut renderer, VulkanRenderer::texture_size);
+                if menu.waits_for_figures() && f.are_there(&menu.lists.players, &content) {
+                    menu.figures_are_there();
+                }
                 menu.show_figures(f);
             }
             if let Err(e) = menu.draw(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {
@@ -3069,7 +3076,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         }
                                     }
                                     if w.outcome.open_keybinds {
-                                        let t = trs_client::controls_client::texts(&|i| options.menu_text(i), &lookup);
+                                        let mut t = trs_client::controls_client::texts(&|i| options.menu_text(i), &lookup);
+                                        if options.mods {
+                                            trs_client::controls_client::name_modded(&mut t);
+                                        }
                                         menu.controls.mod_keys = if options.mods { menu.mod_keys(true) } else { vec![] };
                                         menu.controls.open(ui_bridge.assets(), [raw_screen.width as f32, raw_screen.height as f32], hud_screen.ui_scale, t, false);
                                     }

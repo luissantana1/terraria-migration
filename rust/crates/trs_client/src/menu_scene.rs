@@ -11,7 +11,7 @@ use trs_world::light::sky::{apply_color_of_the_skies_to_tiles, set_back_color};
 use trs_world::rng::UnifiedRandom;
 use trs_world::World;
 
-use crate::background::{world_ids, Background, BgMisc};
+use crate::background::{turns, world_ids, Background, BgMisc};
 use crate::content::Content;
 use crate::menu_client::MenuFacts;
 use crate::world_view::WorldView;
@@ -198,8 +198,15 @@ impl MenuScene {
     pub fn draw(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) -> Vec<BgMisc> {
         if !std::mem::replace(&mut self.asked, true) {
             let i = &self.ids;
-            for sheet in i.tree_mnt_bg_set[0].iter().chain(&i.tree_bg_set[0]).chain(&i.corrupt_bg).chain(&[22, 23, 251, 252, 253, 254]).filter(|s| **s >= 0) {
+            // 22 to 25: the hills of the corruption.
+            let hills = i.tree_mnt_bg_set[0].iter().chain(&i.tree_bg_set[0]).chain(&i.corrupt_bg).chain(&[22, 23, 24, 25]).filter(|s| **s >= 0);
+            for sheet in hills.flat_map(|s| std::iter::once(s).chain(turns(*s))) {
                 content.texture(&format!("Images/Background_{sheet}"), renderer);
+            }
+            // The sky of a whole day and night.
+            let sky = (0..42).map(|n| format!("Images/Cloud_{n}")).chain((0..5).map(|n| format!("Images/Star_{n}"))).chain([format!("Images/Moon_{}", self.bg.inputs.moon_type)]);
+            for key in sky.chain(trs_present::bg_horizon::sheets().map(String::from)) {
+                content.texture(&key, renderer);
             }
         }
         self.bg.draw(1.0, content, renderer, size_of, out);

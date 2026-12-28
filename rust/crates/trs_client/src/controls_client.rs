@@ -126,6 +126,19 @@ pub enum ControlsEffect {
     Closed,
 }
 
+/// The page says that it is the one of games with mods.
+pub fn name_modded(t: &mut ControlsTexts) {
+    t.keybindings += " (Modded)";
+}
+
+/// The profiles that are not in use: those of games with mods, or without.
+struct Side {
+    profile: PlayerInputProfile,
+    profiles: Vec<PlayerInputProfile>,
+    selected: usize,
+    file: Option<trs_input::player_input_profiles::InputProfiles>,
+}
+
 /// The client's Controls screen and the profile it edits (client-kept, memory only).
 pub struct ControlsClient {
     /// `PlayerInput.CurrentProfile` (the selected entry of `profiles`).
@@ -153,6 +166,11 @@ pub struct ControlsClient {
     file: Option<trs_input::player_input_profiles::InputProfiles>,
     /// The profile is not yet the input ticks'.
     edited: bool,
+    /// The profiles in use are those of games with mods.
+    modded: bool,
+    other: Option<Side>,
+    /// Where the profiles of games with mods lie. They begin as a copy of the others, when they are first used.
+    modded_folder: Option<std::path::PathBuf>,
 }
 
 impl Default for ControlsClient {
@@ -208,7 +226,34 @@ impl ControlsClient {
             clock_ms: 0.0,
             file: None,
             edited: true,
+            modded: false,
+            other: None,
+            modded_folder: None,
         }
+    }
+
+    /// The folder of the saves with mods: their controls are read, if there are some.
+    pub fn attach_modded(&mut self, dir: &std::path::Path) {
+        let mut c = ControlsClient::new();
+        if c.attach_profile_file(dir) {
+            self.other = Some(Side { profile: c.profile, profiles: c.profiles, selected: c.selected, file: c.file });
+        }
+        self.modded_folder = Some(dir.to_path_buf());
+    }
+
+    /// The controls of games with mods, or without. Nothing changes where there is no folder for the first.
+    pub fn use_side(&mut self, modded: bool) {
+        let Some(dir) = self.modded_folder.as_ref().filter(|_| self.modded != modded) else { return };
+        let mut o = self.other.take().unwrap_or_else(|| {
+            let mut file = trs_input::player_input_profiles::InputProfiles::new();
+            file.initialize(dir);
+            Side { profile: self.profile.clone(), profiles: self.profiles.clone(), selected: self.selected, file: Some(file) }
+        });
+        std::mem::swap(&mut self.profile, &mut o.profile);
+        std::mem::swap(&mut self.profiles, &mut o.profiles);
+        std::mem::swap(&mut self.selected, &mut o.selected);
+        std::mem::swap(&mut self.file, &mut o.file);
+        (self.other, self.modded, self.edited) = (Some(o), modded, true);
     }
 
     /// Plan 72, 10a.12 close-out 2d: names `dir/input profiles.json` as the profile file and reads it (`InputProfiles::initialize` then
@@ -246,6 +291,12 @@ impl ControlsClient {
             return false;
         }
         self.profiles[self.selected] = self.profile.clone();
+        // Those of games with mods are written once there is a folder for them.
+        if self.modded {
+            if let Err(e) = self.modded_folder.as_ref().map_or(Ok(()), |d| trs_saveguard::create_dir_all(d)) {
+                eprintln!("[client] the controls of games with mods cannot be written: {e}");
+            }
+        }
         let Some(ip) = self.file.as_mut() else { return false };
         for p in &self.profiles {
             ip.profiles.set(&p.name, p.clone());
@@ -571,6 +622,36 @@ mod tests {
         // Without a folder nothing is written.
         assert!(!ControlsClient::new().save_profile_file(true));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn games_with_mods_have_controls_of_their_own() {
+        let dir = std::env::temp_dir().join(format!("trs-controls-sides-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let modded = dir.join("Modded");
+        let mut c = ControlsClient::new();
+        c.attach_profile_file(&dir);
+        c.attach_modded(&modded);
+        c.profile.left_thumbstick_deadzone_x = 0.6;
+        assert!(c.save_profile_file(true) && !modded.exists());
+        // They begin as the others are.
+        c.take_edited();
+        c.use_side(true);
+        assert!(c.take_edited() && c.profile.left_thumbstick_deadzone_x == 0.6);
+        c.profile.left_thumbstick_deadzone_x = 0.3;
+        assert!(c.save_profile_file(true));
+        c.use_side(false);
+        assert_eq!(c.profile.left_thumbstick_deadzone_x, 0.6);
+        assert!(c.save_profile_file(true));
+        // And are read again.
+        let mut d = ControlsClient::new();
+        d.attach_profile_file(&dir);
+        d.attach_modded(&modded);
+        let one = d.profile.left_thumbstick_deadzone_x;
+        d.use_side(true);
+        assert_eq!((one, d.profile.left_thumbstick_deadzone_x), (0.6, 0.3));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A vanilla-written `input profiles.json` (a scratch copy of the sandbox's, `scratch-repro/profiles-test/`, when present): read and

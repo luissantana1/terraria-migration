@@ -1,0 +1,32 @@
+# Mods, Controls: Jump on H; then a world with mods: Space does nothing, H jumps. MODDED=1 MODS=FOLDER tools/new-world-check.sh
+12 move 640 404
+18 mouse left down
+20 mouse left up
+50 move 640 455
+56 mouse left down
+58 mouse left up
+100 grab a_controls
+110 move 477 477
+116 mouse left down
+118 mouse left up
+130 key h down
+133 key h up
+150 grab b_jump
+160 key escape down
+162 key escape up
+448 move 348 310
+454 mouse left down
+180 move 640 248
+186 mouse left down
+188 mouse left up
+456 mouse left up
+486 move 348 310
+492 mouse left down
+494 mouse left up
+900 key space down
+912 grab j_space
+915 key space up
+960 key h down
+972 grab j_h
+975 key h up
+1020 end

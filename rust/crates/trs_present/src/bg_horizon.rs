@@ -30,6 +30,10 @@ const GRADIENT: &str = "Images/Misc/Sunflare/colorgradient";
 const GRADIENT_DITHER: &str = "Images/Misc/Sunflare/colorgradientdither";
 pub const FLARE_1: &str = "Images/Misc/Sunflare/flare1";
 pub const FLARE_2: &str = "Images/Misc/Sunflare/flare2";
+/// All of them, to be asked for before the first evening.
+pub fn sheets() -> impl Iterator<Item = &'static str> {
+    SUNRISE.into_iter().chain(SUNSET).chain([GRADIENT, GRADIENT_DITHER, FLARE_1, FLARE_2])
+}
 /// The first colour of each of `SunGradients.Sunrises` and `Sunsets`.
 const SUNRISE_FIRST: [[u8; 4]; 4] = [[17, 35, 67, 255], [37, 42, 58, 255], [15, 18, 28, 255], [42, 85, 135, 255]];
 const SUNSET_FIRST: [[u8; 4]; 4] = [[67, 80, 117, 255], [16, 15, 33, 255], [72, 48, 93, 255], [27, 24, 39, 255]];

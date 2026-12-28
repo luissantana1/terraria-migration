@@ -19,6 +19,9 @@ use crate::content::Content;
 use crate::credits_stage::row;
 use crate::players::{HairWorld, PlayerLayer};
 
+/// More than the list shows at once.
+const SEEN: usize = 8;
+
 const NOWHERE: HairWorld = HairWorld { world_surface: 0.0, rock_layer: 0.0, max_tiles_y: 0, disco: [0; 3] };
 
 #[derive(Clone, Copy)]
@@ -33,6 +36,8 @@ pub struct Figures {
     ask: Option<(Sender<Who>, Receiver<(Who, Option<Figure>)>)>,
     /// `None`: asked, or not to be had.
     known: HashMap<Who, Option<Dressed>>,
+    /// Those asked for that have no answer yet.
+    waiting: usize,
     layer: PlayerLayer,
 }
 
@@ -64,7 +69,7 @@ fn looks(p: &mut PlayerSnap, c: &PendingCharacter, hair: i32) {
 
 impl Figures {
     pub fn new(save_folder: &Path) -> Self {
-        Figures { save_folder: save_folder.into(), ask: None, known: HashMap::new(), layer: PlayerLayer::for_stage() }
+        Figures { save_folder: save_folder.into(), ask: None, known: HashMap::new(), waiting: 0, layer: PlayerLayer::for_stage() }
     }
 
     fn hear(&mut self) {
@@ -74,6 +79,7 @@ impl Figures {
             if d.is_none() {
                 eprintln!("[menu] no figure of {who:?}");
             }
+            self.waiting = self.waiting.saturating_sub(1);
             self.known.insert(who, d);
         }
     }
@@ -91,7 +97,9 @@ impl Figures {
             std::thread::Builder::new().name("figures".into()).stack_size(1 << 28).spawn(move || serve(&folder, &asked, &tell)).ok()?;
             ask.send(who.clone()).ok()?;
             self.ask = Some((ask, made));
+            self.waiting = 0;
         }
+        self.waiting += 1;
         self.known.insert(who, None);
         None
     }
@@ -116,6 +124,16 @@ impl Figures {
         if let Some(d) = self.of(who) {
             self.body(&d, false, 0.0, 1.0);
         }
+    }
+
+    /// Whether the list can be shown with everybody in it: the first ones are asked for, and their sheets.
+    pub fn are_there(&mut self, players: &[PlayerIn], content: &Content) -> bool {
+        for p in players.iter().take(SEEN) {
+            if let Some(d) = self.of(Who::Saved(p.id.clone().into(), p.last_played)) {
+                self.body(&d, false, 0.0, 1.0);
+            }
+        }
+        self.waiting == 0 && self.layer.has_all(content)
     }
 
     /// The characters of the list.

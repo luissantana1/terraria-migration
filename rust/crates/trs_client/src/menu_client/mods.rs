@@ -90,8 +90,12 @@ pub struct ModsMenu {
     changed: bool,
     /// Single Player or (true) Multiplayer waits for it.
     waiting: Option<bool>,
+    /// The host is there; the list is not shown before the pictures of the characters are, unless they take long: the time it began.
+    dressing: Option<std::time::Instant>,
     /// Which of the two is asked for.
     others: bool,
+    /// The Controls page was opened from the Mods menu.
+    pub(super) controls: bool,
     /// The key of a mod that is being set.
     listening: Option<String>,
     /// The setting whose number is being written, and what is written.
@@ -241,6 +245,9 @@ const OLD: &str = "An older translator made this. Translate it again to get all 
 const NONE_FOUND: &str = "No mod has this in its name or description. Escape empties the search.";
 
 /// The folder with the host's program.
+/// As long as this, in seconds, the list of characters waits for their pictures.
+const DRESSING: f32 = 3.0;
+
 fn programs() -> PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default()
 }
@@ -285,6 +292,8 @@ impl MenuClient {
     fn side(&mut self, modded: bool) {
         let Some(saves) = self.mods.saves.clone() else { return };
         self.mods.changed = true;
+        self.mods.dressing = None;
+        self.controls.use_side(modded);
         if self.mods.modded != modded {
             self.mods.modded = modded;
             let o = &mut self.mods.other;
@@ -348,10 +357,27 @@ impl MenuClient {
             }
         }
         if let (Some(others), true, false) = (self.mods.waiting, lists, self.mods.changed) {
+            if self.mods.dressing.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f32() < DRESSING {
+                return;
+            }
             self.mods.waiting = None;
-            self.opening = None;
-            self.state.menu_mode = if others { mode::MULTIPLAYER_HUB } else { mode::CHARACTER_SELECT };
+            self.opened(others);
         }
+    }
+
+    /// The list of characters is shown as soon as [`MenuClient::figures_are_there`] is said.
+    pub fn waits_for_figures(&self) -> bool {
+        self.mods.dressing.is_some()
+    }
+    pub fn figures_are_there(&mut self) {
+        if let Some(others) = self.mods.waiting.take() {
+            self.opened(others);
+        }
+    }
+    fn opened(&mut self, others: bool) {
+        self.mods.dressing = None;
+        self.opening = None;
+        self.state.menu_mode = if others { mode::MULTIPLAYER_HUB } else { mode::CHARACTER_SELECT };
     }
 
     /// After the pages: the title page is vanilla's.
@@ -1393,7 +1419,10 @@ mod tests {
         tick(&mut c, None);
         assert_eq!((c.state.menu_mode, c.opening.as_deref()), (mode::CONNECT, Some("Loading mods...")));
         tick(&mut c, Some(&HostMenuLists::default()));
-        assert!(c.opening.is_none() && c.want_screen == Some("character_select"));
+        assert!(c.waits_for_figures() && c.opening.is_some(), "nobody is shown without his picture");
+        c.figures_are_there();
+        tick(&mut c, Some(&HostMenuLists::default()));
+        assert!(!c.waits_for_figures() && c.opening.is_none() && c.want_screen == Some("character_select"));
 
         // One of vanilla's is copied, never moved.
         let ann = vanilla.players[0].id.clone();

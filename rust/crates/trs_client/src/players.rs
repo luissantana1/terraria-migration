@@ -166,6 +166,11 @@ impl PlayerLayer {
         });
     }
 
+    /// Every sheet that was asked for is there, or cannot be had.
+    pub fn has_all(&self, content: &Content) -> bool {
+        self.body_asked.borrow().iter().all(|name| content.failed_key(name))
+    }
+
     /// The pictures of the passes, once a sheet that needs them was asked for.
     pub fn prepare_misc(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
         for (k, (sheet, _, others)) in PASSED.iter().enumerate() {
