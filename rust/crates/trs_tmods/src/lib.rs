@@ -21,6 +21,8 @@ pub struct Tmod {
     pub bytes: u64,
     /// Its description, in lines.
     pub about: String,
+    /// The names of the mods it does not work without.
+    pub needs: Vec<String>,
 }
 
 /// Steam's folder of subscribed mods, and tModLoader's own.
@@ -53,6 +55,23 @@ pub fn find(folders: &[PathBuf]) -> Vec<Tmod> {
     }
     all.sort_by_key(|m| (m.title.to_lowercase(), m.name.clone()));
     all
+}
+
+/// The names of the mods that this one, or one it needs, cannot do without and that are not in `all`.
+pub fn missing(m: &Tmod, all: &[Tmod]) -> Vec<String> {
+    let (mut todo, mut seen, mut missing) = (vec![m], vec![m.name.as_str()], vec![]);
+    while let Some(m) = todo.pop() {
+        for n in &m.needs {
+            if !seen.contains(&n.as_str()) {
+                seen.push(n);
+                match all.iter().find(|a| a.name == *n) {
+                    Some(a) => todo.push(a),
+                    None => missing.push(n.clone()),
+                }
+            }
+        }
+    }
+    missing
 }
 
 /// Steam keeps `ITEM/2025.10/NAME.tmod`.
@@ -130,7 +149,7 @@ pub fn read(file: &Path) -> Result<Tmod, String> {
         }
         at += packed as u64;
     }
-    let (mut title, mut about) = (name.clone(), String::new());
+    let (mut title, mut about, mut needs) = (name.clone(), String::new(), vec![]);
     if let Some((at, full, packed)) = info.filter(|i| i.2 < 1 << 20) {
         r.seek(SeekFrom::Current(at as i64)).map_err(|e| e.to_string())?;
         let mut b = vec![0; packed];
@@ -146,8 +165,16 @@ pub fn read(file: &Path) -> Result<Tmod, String> {
         };
         title = value(b"\x0bdisplayName").unwrap_or(title);
         about = value(b"\x0bdescription").unwrap_or_default();
+        // A list ends with an empty text; `NAME@1.2` asks for at least that version.
+        let key = b"\x0dmodReferences";
+        if let Some(i) = b.windows(key.len()).position(|w| w == key) {
+            let mut rest = &b[i + key.len()..];
+            while let Some(n) = text(&mut rest).ok().filter(|n| !n.is_empty()) {
+                needs.push(n.split('@').next().unwrap_or_default().to_string());
+            }
+        }
     }
-    Ok(Tmod { file: file.into(), name, title, version, bytes, about })
+    Ok(Tmod { file: file.into(), name, title, version, bytes, about, needs })
 }
 
 /// Without the game's marks for colors and pictures: `[c/FF0000:Red]`, `[i:23]`.
@@ -173,7 +200,7 @@ mod tests {
 
     fn a_mod(name: &str, title: &str) -> Vec<u8> {
         let s = |t: &str| [&[t.len() as u8], t.as_bytes()].concat();
-        let info = [s("displayName"), s(title), s("description"), s("Adds [c/00FF00:bows].\r\nMore."), s("")].concat();
+        let info = [s("displayName"), s(title), s("description"), s("Adds [c/00FF00:bows].\r\nMore."), s("modReferences"), s("Lib@1.0"), s("Other"), s(""), s("")].concat();
         let n = |v: usize| (v as i32).to_le_bytes().to_vec();
         [b"TMOD".to_vec(), s("2025.1"), vec![0; 280], s(name), s("1.2"), n(2), s("a.dll"), n(3), n(3), s("Info"), n(info.len()), n(info.len()), vec![7; 3], info].concat()
     }
@@ -191,5 +218,9 @@ mod tests {
         assert_eq!(all.len(), 1);
         assert_eq!((all[0].title.as_str(), all[0].version.as_str(), all[0].name.as_str()), ("New mod", "1.2", "Foo"));
         assert_eq!(all[0].about, "Adds bows.\r\nMore.");
+        assert_eq!(all[0].needs, ["Lib", "Other"]);
+        // What they need in turn counts too, and two that need each other are no trouble.
+        let lib = Tmod { name: "Lib".into(), needs: vec!["Foo".into(), "Deep".into()], ..all[0].clone() };
+        assert_eq!(missing(&all[0], &[all[0].clone(), lib]), ["Other", "Deep"]);
     }
 }

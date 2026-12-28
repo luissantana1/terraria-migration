@@ -87,6 +87,10 @@ fn result(code: Option<i32>, lines: &[String]) -> (bool, String) {
             let left = line("not taken over:").and_then(|l| l.split(',').next().map(String::from)).unwrap_or_default();
             (true, format!("{}. Left out: {left} things, see report.md in its folder.", line("taken over:").unwrap_or_default()))
         }
+        Some(4) => {
+            let missing = line("missing:").unwrap_or_default();
+            (false, format!("It cannot be translated: it needs {}, not among your mods of tModLoader. Subscribe to what is missing in its Workshop, then translate it again.", missing.replace("; ", " and ")))
+        }
         Some(3) => {
             let kinds = line("made of:").map(|k| format!(" It is made of code the translator does not know: {k}.")).unwrap_or_default();
             (false, format!("Nothing in this mod can be translated yet, so it is not in Manage Mods.{kinds}"))
@@ -111,10 +115,16 @@ impl Job {
         let job = Job { news, child: child.clone(), stopped: stopped.clone(), titles: marked.iter().map(|m| m.title.clone()).collect(), at: 0, step: "starting".into(), made: vec![], done: false };
         let (ids, host, loader) = (data.join("lang/en-US/idfields.tsv"), programs.join("trs_host"), crate::loader());
         std::thread::spawn(move || {
+            // Where the mods they need can be; the translator does those first.
+            let folders = crate::folders().iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join("\n");
+            let mut before = std::collections::HashSet::new();
             for (i, m) in marked.iter().enumerate().take_while(|_| !stopped.load(SeqCst)) {
+                if before.contains(&m.name) {
+                    continue;
+                }
                 let _ = tell.send(News::Step(i, "starting".into()));
                 let mut c = Command::new("bash");
-                c.arg("-c").arg("exec \"$0\" \"$@\" 2>&1").arg(&script).arg(&m.file).arg(&mods).env("TRS_HOST", &host).stdin(Stdio::null()).stdout(Stdio::piped());
+                c.arg("-c").arg("exec \"$0\" \"$@\" 2>&1").arg(&script).arg(&m.file).arg(&mods).env("TRS_HOST", &host).env("TRS_TMODS", &folders).stdin(Stdio::null()).stdout(Stdio::piped());
                 if ids.is_file() {
                     c.env("TRS_IDS", &ids);
                 }
@@ -124,7 +134,7 @@ impl Job {
                 // Its own group, with all it starts.
                 #[cfg(unix)]
                 std::os::unix::process::CommandExt::process_group(&mut c, 0);
-                let (mut lines, mut code) = (vec![], None);
+                let (mut lines, mut code, mut needed) = (vec![], None, None::<(String, usize)>);
                 match c.spawn() {
                     Ok(mut p) => {
                         child.store(p.id(), SeqCst);
@@ -134,9 +144,18 @@ impl Job {
                         }
                         for l in BufReader::new(p.stdout.take().expect("piped")).split(b'\n').map_while(Result::ok) {
                             let l = String::from_utf8_lossy(&l).into_owned();
-                            match l.strip_prefix("step: ") {
-                                Some(s) => drop(tell.send(News::Step(i, s.into()))),
-                                None => lines.push(l),
+                            if let Some(s) = l.strip_prefix("step: ") {
+                                let of = needed.as_ref().map_or(String::new(), |n| format!("{}, which it needs: ", n.0));
+                                let _ = tell.send(News::Step(i, of + s));
+                            } else if let Some(n) = l.strip_prefix("needed: ") {
+                                let (name, title) = n.split_once(' ').unwrap_or((n, ""));
+                                before.insert(name.to_string());
+                                needed = Some((if title.is_empty() { name } else { title }.to_string(), lines.len()));
+                            } else if let Some((n, (title, from))) = l.strip_prefix("ended: ").zip(needed.take_if(|_| l.starts_with("ended: "))) {
+                                let (well, said) = result(n.parse().ok(), &lines.split_off(from));
+                                let _ = tell.send(News::One(Made { title, well, said: format!("{} needs it. {said}", m.title) }));
+                            } else {
+                                lines.push(l);
                             }
                         }
                         // Not after `wait`: its number can be another program's then.
@@ -207,6 +226,7 @@ mod tests {
         assert_eq!(result(Some(0), &l(&["taken over: 3 items", "not taken over: 5, a little different: 2", "/x"])), (true, "3 items. Left out: 5 things, see report.md in its folder.".into()));
         assert!(!result(Some(3), &[]).0);
         assert!(result(Some(3), &l(&["made of: GlobalTile, ModSystem", "nothing"])).1.ends_with("does not know: GlobalTile, ModSystem."));
+        assert!(result(Some(4), &l(&["missing: A 1.2 or newer, 1.0 is there; B (for C)"])).1.contains("it needs A 1.2 or newer, 1.0 is there and B (for C), not"));
         assert_eq!(result(Some(1), &l(&["why", ""])), (false, "Failed: why".into()));
     }
 
@@ -217,10 +237,15 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("t.sh"), "#!/bin/bash\necho \"step: at it\"\n[ \"$1\" = /slow ] && { sleep 2; touch \"$2/late\"; }\necho \"taken over: 1 items\"\n").unwrap();
         std::fs::set_permissions(d.join("t.sh"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        let m = |f: &str| Tmod { file: f.into(), name: f.into(), title: f.into(), version: "1".into(), bytes: 0, about: String::new() };
+        let m = |f: &str| Tmod { file: f.into(), name: f.into(), title: f.into(), version: "1".into(), bytes: 0, about: String::new(), needs: vec![] };
         let wait = |j: &mut Job, until: &dyn Fn(&Job) -> bool| (0..400).any(|_| { j.poll(); std::thread::sleep(std::time::Duration::from_millis(5)); until(j) });
         let mut j = Job::start(d.join("t.sh"), vec![m("/a"), m("/b")], d.clone(), &d, &d);
         assert!(wait(&mut j, &|j| j.done) && j.made.len() == 2 && j.made[1].well, "{:?}", j.made);
+        // What the first one needs is done with it, and not again when it is marked too.
+        std::fs::write(d.join("t.sh"), "#!/bin/bash\n[ \"$1\" = /a ] && printf '%s\\n' 'needed: /b Bee' 'step: at it' 'nothing' 'ended: 3'\necho \"taken over: 1 items\"\nsleep 0.1\n[ \"$1\" = /slow ] || exit 0; echo \"step: at it\"; sleep 2; touch \"$2/late\"\n").unwrap();
+        let mut j = Job::start(d.join("t.sh"), vec![m("/a"), m("/b")], d.clone(), &d, &d);
+        assert!(wait(&mut j, &|j| j.step == "Bee, which it needs: at it"));
+        assert!(wait(&mut j, &|j| j.done) && j.made.len() == 2 && j.made[0].title == "Bee" && !j.made[0].well && j.made[0].said.starts_with("/a needs it. ") && j.made[1].well, "{:?}", j.made);
         let mut j = Job::start(d.join("t.sh"), vec![m("/slow")], d.clone(), &d, &d);
         assert!(wait(&mut j, &|j| j.step == "at it"));
         drop(j);

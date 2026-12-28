@@ -73,6 +73,8 @@ struct Lists {
 struct Tmods {
     folders: Vec<PathBuf>,
     all: Vec<(Tmod, bool)>,
+    /// All that are there, Steam's too when another folder is shown: a mod can need them.
+    here: Vec<Tmod>,
     /// What the player typed; the list shows the mods with all of its words.
     search: String,
     /// How far down the list is, while the page about one mod is open.
@@ -205,7 +207,11 @@ fn open_folder(folder: &Path) {
 }
 
 fn tmods_in(folders: Vec<PathBuf>) -> Tmods {
-    Tmods { all: trs_tmods::find(&folders).into_iter().map(|m| (m, false)).collect(), folders, search: String::new(), at: 0.0, problem: None }
+    let all: Vec<_> = trs_tmods::find(&folders).into_iter().map(|m| (m, false)).collect();
+    let own = trs_tmods::folders();
+    let more = if own == folders { vec![] } else { trs_tmods::find(&own) };
+    let here = all.iter().map(|m| &m.0).chain(&more).cloned().collect();
+    Tmods { all, here, folders, search: String::new(), at: 0.0, problem: None }
 }
 
 /// Which ones have all the words of the search: first those that have them in their names, then those with some in their description.
@@ -1269,7 +1275,13 @@ impl MenuClient {
                 Some(_) => ", older one translated",
             };
             let state = if *on { ("Marked".to_string(), GREEN) } else { (format!("{}, {}{old}", m.version, trs_tmods::size(m.bytes)), GREY) };
-            Card { title: trs_tmods::short(&m.title, 34), state, lines: Some(beginning(&m.about)).filter(|a| !a.is_empty()).map(|a| line(a, WHITE)).into_iter().collect(), buttons: vec![if *on { "Unmark" } else { "Mark" }.into(), "About".into()], ..Card::default() }
+            let missing = trs_tmods::missing(m, &t.here);
+            let needs = match (m.needs.is_empty(), missing.is_empty()) {
+                (true, _) => None,
+                (_, true) => Some(line(format!("Needs {}, translated with it", m.needs.join(", ")), GREY)),
+                _ => Some(line(format!("Cannot be translated: it needs {}, not on this computer", missing.join(", ")), RED)),
+            };
+            Card { title: trs_tmods::short(&m.title, 34), state, lines: Some(beginning(&m.about)).filter(|a| !a.is_empty()).map(|a| line(a, WHITE)).into_iter().chain(needs).collect(), buttons: vec![if *on { "Unmark" } else { "Mark" }.into(), "About".into()], ..Card::default() }
         });
         let cards = std::iter::once(Card { lines, ..Card::default() }).chain(cards).collect();
         let marked = t.all.iter().filter(|m| m.1).count();
