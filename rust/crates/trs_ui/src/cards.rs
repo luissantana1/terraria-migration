@@ -131,6 +131,8 @@ impl CardsScreen {
         let fonts = assets.fonts();
         let mut tree = ElementTree::new(screen, 1.0);
         let root = tree.new_state("UIMods");
+        // Rows of buttons; there is room for two.
+        let rows = page.buttons.len().div_ceil(2).max(2);
         let outer = tree.new_element("UIElement", KIND_ELEMENT);
         let e = tree.get_mut(outer);
         (e.width, e.max_width, e.h_align) = (SD::new(0.0, 0.8), SD::from_pixels(650.0), 0.5);
@@ -138,7 +140,7 @@ impl CardsScreen {
         tree.append(root, outer);
         let container = widgets::new_panel(&mut tree, assets, None);
         let e = tree.get_mut(container);
-        (e.width, e.height) = (SD::new(0.0, 1.0), SD::new(-110.0, 1.0));
+        (e.width, e.height) = (SD::new(0.0, 1.0), SD::new(-110.0 - 45.0 * (rows - 2) as f32, 1.0));
         set_panel_colors(&mut tree, container, color_mul([33, 43, 79, 255], 0.8), [0, 0, 0, 255]);
         tree.append(outer, container);
         let list = list::new_list(&mut tree, "UIList");
@@ -167,9 +169,9 @@ impl CardsScreen {
                 e.width = if two.len() == 1 { SD::new(0.0, 1.0) } else { SD::new(-10.0, 0.5) };
                 (e.v_align, e.h_align) = (1.0, n as f32);
                 if row == 0 {
-                    (e.height, e.top) = (SD::from_pixels(50.0), SD::from_pixels(-45.0));
+                    (e.height, e.top) = (SD::from_pixels(50.0), SD::from_pixels(-45.0 * (rows - 1) as f32));
                 } else {
-                    e.height = SD::from_pixels(38.0);
+                    (e.height, e.top) = (SD::from_pixels(38.0), SD::from_pixels(-45.0 * (rows - 1 - row) as f32));
                     (e.padding[1], e.padding[3]) = (8.0, 8.0);
                 }
                 tree.append(outer, b);

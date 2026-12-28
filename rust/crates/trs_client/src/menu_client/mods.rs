@@ -7,6 +7,8 @@ use trs_game::mods::manage::{self, Seen, State};
 use trs_game::mods::settings::{self, Kind};
 use trs_ui::cards::{Card, CardsOut, CardsScreen, Page, GREEN, GREY, RED, WHITE};
 
+const TRANSLATE: &str = "Translate tModLoader Mods";
+
 /// What a button of a question does. Every one closes it first.
 #[derive(Clone, Debug, PartialEq)]
 enum Act {
@@ -295,7 +297,11 @@ impl MenuClient {
         if cards.is_empty() {
             cards.push(Card { lines: vec![line("There are no mods yet.", WHITE), line(format!("Each mod is a folder in {}", mods.display()), GREY)], ..Card::default() });
         }
-        let buttons = if all.is_empty() { vec!["Back", "Open Folder"] } else { vec!["Back", "Open Folder", "Turn all on", "Turn all off"] };
+        let mut buttons = if all.is_empty() { vec!["Back", "Open Folder"] } else { vec!["Back", "Open Folder", "Turn all on", "Turn all off"] };
+        // Only the launcher has the page for it.
+        if std::env::var_os("TRS_LAUNCHER").is_some() {
+            buttons.push(TRANSLATE);
+        }
         let page = Page { title: "Manage Mods".into(), cards, buttons: buttons.into_iter().map(String::from).collect() };
         self.show(page, Shown::Manage(all), From::Menu(mode::MODS));
         self.mods.want.as_mut().expect("just set").3 = at;
@@ -565,6 +571,10 @@ impl MenuClient {
                 }
             }
             (Shown::Manage(all), CardsOut::Button(n)) => match n {
+                n if n == if all.is_empty() { 2 } else { 4 } => {
+                    self.sounds.push(10);
+                    self.outcome = Some(MenuOutcome::Translate);
+                }
                 0 => self.close_mods_page(),
                 1 => {
                     self.sounds.push(10);

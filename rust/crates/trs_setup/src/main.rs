@@ -1,7 +1,8 @@
 //! What a player starts (plan 78): the first time it asks for their copy of Terraria and prepares the data folder, then it starts the client.
 //!
-//! `terraria-rs [--setup] [--from FOLDER] [--to FOLDER]`
+//! `terraria-rs [--setup] [--translate] [--from FOLDER] [--to FOLDER]`
 //! - `--setup`: asks again and copies again (after an update of Terraria, or for another copy). Characters and worlds stay.
+//! - `--translate`: first the page that turns mods of tModLoader into mods of the port ([`translate`]); the Mods menu of the game opens it too.
 //! - `--from FOLDER`: prepares from that folder without a window, then starts.
 //!
 //! - `--to FOLDER`: where the port's own folder goes (with `--from`).
@@ -14,6 +15,8 @@
 mod place;
 mod prepare;
 mod screen;
+mod tmods;
+mod translate;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -33,14 +36,15 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
-    let (mut again, mut from, mut to) = (false, None, None);
+    let (mut again, mut translating, mut from, mut to) = (false, false, None, None);
     let mut args = std::env::args_os().skip(1);
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--setup") => again = true,
+            Some("--translate") => translating = true,
             Some("--from") => from = Some(PathBuf::from(args.next().ok_or("--from needs a folder")?)),
             Some("--to") => to = Some(PathBuf::from(args.next().ok_or("--to needs a folder")?)),
-            _ => return Err(format!("unknown argument {a:?}\nusage: terraria-rs [--setup] [--from FOLDER] [--to FOLDER]")),
+            _ => return Err(format!("unknown argument {a:?}\nusage: terraria-rs [--setup] [--translate] [--from FOLDER] [--to FOLDER]")),
         }
     }
     let programs = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).ok_or("The game does not find its own folder.")?;
@@ -77,7 +81,15 @@ fn run() -> Result<(), String> {
     if fixed.is_none() {
         places.remember(&place.data)?;
     }
-    play(&place.data, &programs)
+    loop {
+        if translating && !translate::run(&place.data, &programs, &places.program)? {
+            return Ok(());
+        }
+        translating = play(&place.data, &programs)?;
+        if !translating {
+            return Ok(());
+        }
+    }
 }
 
 /// The host's command splits at spaces outside of double quotes (`trs_client::host_link::cmd_words`).
@@ -86,7 +98,11 @@ fn host_command(host: &Path, world: &Path, saves: &Path) -> Result<String, Strin
     Ok(format!("{} -world {} -savedirectory {}", quoted(host)?, quoted(world)?, quoted(saves)?))
 }
 
-fn play(data: &Path, programs: &Path) -> Result<(), String> {
+/// How the client ends when the player wants to translate mods (`trs_client::menu_client::TRANSLATE_EXIT`).
+const TRANSLATE_EXIT: i32 = 77;
+
+/// Whether the page that translates mods is wanted next.
+fn play(data: &Path, programs: &Path) -> Result<bool, String> {
     let saves = prepare::saves(data);
     // Free now, so that a second game beside this one gets another.
     let port = std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| format!("no local port: {e}"))?.port();
@@ -100,15 +116,17 @@ fn play(data: &Path, programs: &Path) -> Result<(), String> {
         .env("TRS_CONFIG", saves.join("config.json"))
         .env("TRS_HOST_CMD", host_command(&programs.join("trs_host"), &prepare::menu_world(data), &saves)?)
         .env("TRS_HOST_PORT", port.to_string())
-        .envs([("TRS_MENU", "1"), ("TRS_INPUT", "1"), ("TRS_AUDIO", "1"), ("TRS_WINDOW_MODE", "config")])
+        .envs([("TRS_MENU", "1"), ("TRS_INPUT", "1"), ("TRS_AUDIO", "1"), ("TRS_WINDOW_MODE", "config"), ("TRS_LAUNCHER", "1")])
         .env_remove("TRS_CONTENT")
         .stdout(Stdio::from(file))
         .stderr(Stdio::from(second))
         .status()
         .map_err(|e| format!("The game did not start: {e}"))?;
     // 1: it ended well but with a complaint in the log.
-    if matches!(end.code(), Some(0 | 1)) {
-        return Ok(());
+    match end.code() {
+        Some(0 | 1) => return Ok(false),
+        Some(TRANSLATE_EXIT) => return Ok(true),
+        _ => {}
     }
     let text = std::fs::read(&log).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
     let lines: Vec<&str> = text.lines().collect();

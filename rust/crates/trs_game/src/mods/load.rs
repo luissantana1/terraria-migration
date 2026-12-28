@@ -825,7 +825,8 @@ fn read_npc(folder: &Path, owner: &str, mut t: Table) -> Result<Npc, String> {
     let number = |t: &mut Table, key: &str| t.remove(key).map_or(Ok(0), |v| whole(&v, 0, 1000)).map_err(|e| format!("{name}: {key} {e}"));
     let (frames, frame_time) = (number(&mut t, "frames")?, number(&mut t, "frame_time")?);
     let glow = maybe(&mut t, "glow").map_err(said)?.unwrap_or(false);
-    let image = picture(folder, &name)?;
+    // Vanilla's own have up to 26 pictures under each other.
+    let image = sheet(folder, &name, 4096)?;
     match &image {
         None if frames > 0 || frame_time > 0 => return Err(format!("{name}: frames without a picture Images/{name}.png")),
         Some((_, (_, high))) if high % frames.max(1) != 0 => return Err(format!("{name}: its picture is {high} high, which is no {frames} equal frames")),
@@ -949,7 +950,7 @@ fn read_item(folder: &Path, owner: &str, mut t: Table) -> Result<Item, String> {
     for (n, v) in &changes {
         written(&mut r, n, v).map_err(|e| format!("{name}: {n} {e}"))?;
     }
-    let image = picture(folder, &name)?;
+    let image = sheet(folder, &name, 4096)?;
     Ok(Item { key: format!("{owner}:{name}"), like, title, tooltip, image, changes, worn, wing_time, lists })
 }
 

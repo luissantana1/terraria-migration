@@ -158,6 +158,18 @@ pub fn data_dir() -> Option<PathBuf> {
     Some(base.join("terraria-rs"))
 }
 
+/// The `steamapps` folders of this computer's Steam, those on other drives too.
+pub fn steam_libraries() -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = install_candidates().iter().filter_map(|p| p.ancestors().find(|a| a.file_name().is_some_and(|n| n == "steamapps")).map(Path::to_path_buf)).collect();
+    for apps in v.clone() {
+        let list = std::fs::read_to_string(apps.join("libraryfolders.vdf")).unwrap_or_default();
+        v.extend(library_folders(&list).into_iter().map(|l| l.join("steamapps")));
+    }
+    let mut seen = std::collections::HashSet::new();
+    v.retain(|p| p.canonicalize().is_ok_and(|p| seen.insert(p)));
+    v
+}
+
 /// The Terraria folders of this computer's Steam: the usual places, then the libraries on other drives that Steam's own list names.
 pub fn steam_installs() -> Vec<PathBuf> {
     let mut v = install_candidates();

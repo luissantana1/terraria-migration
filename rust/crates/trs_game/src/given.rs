@@ -190,14 +190,26 @@ fn sound_named(g: &Game, name: &str) -> Ref<crate::state::sound_style::Object> {
 
 type Sound = trs_worldgen::rt::Var<Ref<crate::state::sound_style::Object>>;
 
-/// What mods call a sound of `SoundID` by: below 0, its place in the group.
+/// `SoundID`'s whole numbers, by their value: `PlaySound(SoundID.Dig)`, the kind's first sound.
+#[rustfmt::skip]
+const SOUND_KINDS: [&str; 70] = [
+    "Dig", "PlayerHit", "Item", "NPCHit", "NPCKilled", "PlayerKilled", "Grass", "Grab", "DoorOpen", "DoorClosed",
+    "MenuOpen", "MenuClose", "MenuTick", "Shatter", "ZombieMoan", "Roar", "DoubleJump", "Run", "Coins", "Splash",
+    "FemaleHit", "Tink", "Unlock", "Drown", "Chat", "MaxMana", "Mummy", "Pixie", "Mech", "Zombie",
+    "Duck", "Frog", "Bird", "Critter", "Waterfall", "Lavafall", "ForceRoar", "Meowmere", "CoinPickup", "Drip",
+    "Camera", "MoonLord", "Trackable", "Thunder", "Seagull", "Dolphin", "Owl", "GuitarC", "GuitarD", "GuitarEm",
+    "GuitarG", "GuitarBm", "GuitarAm", "DrumHiHat", "DrumTomHigh", "DrumTomLow", "DrumTomMid", "DrumClosedHiHat", "DrumCymbal1", "DrumCymbal2",
+    "DrumKick", "DrumTamaSnare", "DrumFloorTom", "Research", "ResearchComplete", "QueenSlime", "Clown", "Cockatiel", "Macaw", "Toucan",
+];
+
+/// What mods call a sound of `SoundID` by: below 0, its place in the group; up to [`SOUND_KINDS`], a kind.
 pub fn sound_number(g: &Game, name: &str) -> Option<i32> {
-    sound_places(g, |all| all.get(name).map(|at| -1 - *at as i32))
+    sound_places(g, |all| all.get(name).map(|at| -1 - *at as i32)).or_else(|| SOUND_KINDS.iter().position(|k| *k == name).map(|k| k as i32))
 }
 /// The sound of such a number, or a mod's (`load::FIRST_SOUND` and up).
 pub fn sound_of_number(g: &Game, n: i32) -> Option<Ref<crate::state::sound_style::Object>> {
     if n >= 0 {
-        let there = n >= crate::mods::load::FIRST_SOUND && n < crate::mods::load::FIRST_SOUND + g.mods.loaded.sounds.len() as i32;
+        let there = (n as usize) < SOUND_KINDS.len() || n >= crate::mods::load::FIRST_SOUND && n < crate::mods::load::FIRST_SOUND + g.mods.loaded.sounds.len() as i32;
         return there.then(|| crate::state::legacy_sound_style::new_i32_i32_sound_type_i32(g, n, 1, 0, 0));
     }
     let (at, base) = ((-1 - n) as usize, &g.sound_id as *const _ as usize);

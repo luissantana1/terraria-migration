@@ -207,8 +207,12 @@ fn save_game(s: &mut SimLink<trs_client::host_link::HostLink>) {
     }
 }
 
+/// The player leaves for the launcher's page that translates mods.
+static TRANSLATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn main() {
     match run() {
+        Ok(_) if TRANSLATE.load(std::sync::atomic::Ordering::Relaxed) => std::process::exit(trs_client::menu_client::TRANSLATE_EXIT),
         Ok((stats, load)) => {
             let clean = stats.validation_errors == 0 && stats.validation_warnings == 0;
             std::process::exit(if clean && stats.frames > 0 && load.over == 0 { 0 } else { 1 });
@@ -2603,7 +2607,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             last_frame = Some(Instant::now());
             limiter.wait();
-            if menu.outcome == Some(trs_client::menu_client::MenuOutcome::Quit) {
+            if menu.outcome == Some(trs_client::menu_client::MenuOutcome::Translate) {
+                TRANSLATE.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            if matches!(menu.outcome, Some(trs_client::menu_client::MenuOutcome::Quit | trs_client::menu_client::MenuOutcome::Translate)) {
                 break 'main;
             }
             continue;

@@ -11,15 +11,15 @@ use trs_platform::{Event, MouseButton};
 use crate::place::{self, Place};
 use crate::prepare::{self, Install};
 
-const W: f32 = 800.0;
-const H: f32 = 560.0;
-const LEFT: f32 = 48.0;
-const SKY: [u8; 3] = [38, 52, 98];
-const PANEL: [u8; 3] = [52, 70, 130];
-const WHITE: [u8; 3] = [255, 255, 255];
-const SOFT: [u8; 3] = [190, 202, 236];
-const GOLD: [u8; 3] = [255, 214, 84];
-const RED: [u8; 3] = [255, 150, 140];
+pub(crate) const W: f32 = 800.0;
+pub(crate) const H: f32 = 560.0;
+pub(crate) const LEFT: f32 = 48.0;
+pub(crate) const SKY: [u8; 3] = [38, 52, 98];
+pub(crate) const PANEL: [u8; 3] = [52, 70, 130];
+pub(crate) const WHITE: [u8; 3] = [255, 255, 255];
+pub(crate) const SOFT: [u8; 3] = [190, 202, 236];
+pub(crate) const GOLD: [u8; 3] = [255, 214, 84];
+pub(crate) const RED: [u8; 3] = [255, 150, 140];
 
 enum Page {
     Choose { problem: Option<String> },
@@ -61,7 +61,7 @@ impl Page {
 }
 
 /// Lines of at most `n` letters; a longer word (a path) is cut.
-fn wrap(text: &str, n: usize) -> Vec<String> {
+pub(crate) fn wrap(text: &str, n: usize) -> Vec<String> {
     let mut lines = vec![String::new()];
     for word in text.split(' ') {
         let mut word: Vec<char> = word.chars().collect();
@@ -137,11 +137,15 @@ fn draw(w: &mut SimpleWindow, page: &Page, place: &Place, free: bool, chosen: us
 
 fn buttons(w: &mut SimpleWindow, page: &Page, free: bool, chosen: usize) {
     for (i, (_, text, r)) in page.buttons(free).into_iter().enumerate() {
-        w.fill(r, if i == chosen { GOLD } else { SOFT });
-        w.fill([r[0] + 3.0, r[1] + 3.0, r[2] - 6.0, r[3] - 6.0], SKY);
-        let x = r[0] + (r[2] - text.len() as f32 * LETTER * 2.0) / 2.0;
-        w.text(x, r[1] + 18.0, 2.0, if i == chosen { GOLD } else { WHITE }, text);
+        button(w, r, text, i == chosen);
     }
+}
+
+pub(crate) fn button(w: &mut SimpleWindow, r: [f32; 4], text: &str, chosen: bool) {
+    w.fill(r, if chosen { GOLD } else { SOFT });
+    w.fill([r[0] + 3.0, r[1] + 3.0, r[2] - 6.0, r[3] - 6.0], SKY);
+    let x = r[0] + (r[2] - text.len() as f32 * LETTER * 2.0) / 2.0;
+    w.text(x, r[1] + 18.0, 2.0, if chosen { GOLD } else { WHITE }, text);
 }
 
 /// `from` none: the old folder comes to the new place.

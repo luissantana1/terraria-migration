@@ -1341,6 +1341,7 @@ version = "0.1.0"
 name = "trs_setup"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "trs_assets",
  "trs_platform",
  "trs_saveguard",
