@@ -28,7 +28,7 @@ characters and worlds. The folder is read again each time one of its rows is ope
 | `tiles.toml` | `[[tile]]` blocks, ores, furniture, chests, doors, signs, banners; `[[wall]]` |
 | `biomes.toml` | a biome: which `tiles` and how many (`count`), or `where`; its `music` |
 | `equipment.toml`, `mounts.toml` | kinds of damage, prefixes, sets; mounts |
-| `settings.toml` | `[[setting]]` a switch, number, choice or list of things and `[[key]]`; shown under *Mods*, *Mod Settings*, and in a world in the settings window; the keys also in vanilla's Controls |
+| `settings.toml` | `[[setting]]` a switch, number, choice or list of things and `[[key]]`; shown under *Mods*, *Mod Settings*, and in a world in the settings window; the keys also in vanilla's Controls, a section for each mod |
 | `talks.toml` | a button of the mod when somebody talks to an NPC |
 | `world.toml` | `no_passes = ["Pots"]`: parts of vanilla's world generator to leave out |
 | `texts.toml` | any text of the game by its key |

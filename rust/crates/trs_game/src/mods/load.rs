@@ -411,12 +411,18 @@ pub fn forget() {
 }
 
 pub fn read(folder: &Path) -> Loaded {
+    let off = std::fs::read_to_string(folder.join("disabled.txt")).unwrap_or_default();
+    read_but(folder, &off.lines().map(str::trim).collect())
+}
+/// The disabled ones too, as if they were enabled: for the page of their settings, no game plays with it.
+pub fn read_all(folder: &Path) -> Loaded {
+    read_but(folder, &HashSet::new())
+}
+fn read_but(folder: &Path, off: &HashSet<&str>) -> Loaded {
     let mut l = Loaded::default();
     let Ok(entries) = std::fs::read_dir(folder) else { return l };
     let mut folders: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.join("mod.toml").is_file()).collect();
     folders.sort();
-    let off = std::fs::read_to_string(folder.join("disabled.txt")).unwrap_or_default();
-    let off: HashSet<&str> = off.lines().map(str::trim).collect();
     let mut found: BTreeMap<String, Mod> = BTreeMap::new();
     for f in &folders {
         let place = f.file_name().unwrap_or_default().to_string_lossy();
@@ -427,7 +433,7 @@ pub fn read(folder: &Path) -> Loaded {
         );
         // One that is off may have mistakes.
         if seen.known && off.contains(seen.name.as_str()) {
-            l.report.push(format!("{} {}: switched off", seen.name, seen.version));
+            l.report.push(format!("{} {}: disabled", seen.name, seen.version));
             l.seen.push(seen);
             continue;
         }

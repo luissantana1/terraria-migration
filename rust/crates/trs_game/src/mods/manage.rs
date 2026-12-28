@@ -150,7 +150,7 @@ pub fn differs(then: &[String], now: &[String]) -> Vec<String> {
     let mut all = vec![];
     for (n, v) in &then {
         match now.iter().find(|o| o.0 == *n) {
-            None => all.push(format!("{n} {v} is not on now")),
+            None => all.push(format!("{n} {v} is not enabled now")),
             Some(o) if o.1 != *v => all.push(format!("{n} is {} now, it was {v}", o.1)),
             _ => {}
         }
@@ -218,7 +218,7 @@ mod tests {
         assert_eq!(played_with(&modded, &world), None);
         plays(&modded, &[&world, &again], &["first 2".into(), "old 1".into()]).unwrap();
         let then = played_with(&modded, &world).unwrap();
-        assert_eq!(differs(&then, &["first 3".into(), "x 0".into()]), ["first is 3 now, it was 2", "old 1 is not on now", "x 0 is new"]);
+        assert_eq!(differs(&then, &["first 3".into(), "x 0".into()]), ["first is 3 now, it was 2", "old 1 is not enabled now", "x 0 is new"]);
         assert!(differs(&then, &then).is_empty());
         std::fs::remove_file(&again).unwrap();
         plays(&modded, &[&world], &[]).unwrap();

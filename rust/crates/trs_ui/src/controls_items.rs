@@ -529,7 +529,7 @@ fn resolve(spec: &ItemSpec, v: &ControlsValues, texts: &ControlsTexts, it: &mut 
     }
     let s = &v.sliders;
     let bind = spec.bind.as_str();
-    if let Some([_, title, key]) = v.mods.iter().find(|k| k[0] == bind) {
+    if let Some([_, title, key, _]) = v.mods.iter().find(|k| k[0] == bind) {
         (it.label, it.value_text) = (title.clone(), key.clone());
         return;
     }

@@ -237,8 +237,8 @@ pub struct ControlsValues {
     pub bindings: ControlsBindings,
     /// 8g4g: the slider values of the profile (`sp3`-`sp8`, `sp18`, `sp19`).
     pub sliders: crate::controls_items::SliderValues,
-    /// The keys of mods: `mod:key`, what is read there, and the key. A group of their own under vanilla's, when there are some.
-    pub mods: Vec<[String; 3]>,
+    /// The keys of mods: `mod:key`, what is read there, the key, and the mod's title. Each mod has a group of its own under vanilla's.
+    pub mods: Vec<[String; 4]>,
 }
 
 impl Default for ControlsValues {
@@ -564,9 +564,10 @@ impl ControlsScreen {
         let g = |s: &mut Self, i: i32, b: &[&str], m: InputMode| s.create_binding_group(i, b, m);
         let m = InputMode::Keyboard;
         self.binds_keyboard = vec![g(self, 0, &keyboard, m), g(self, 1, &map, m), g(self, 2, &hotbar, m)];
-        let mods: Vec<String> = self.values.mods.iter().map(|k| k[0].clone()).collect();
-        if !mods.is_empty() {
-            let group = g(self, 5, &mods.iter().map(String::as_str).collect::<Vec<_>>(), m);
+        let mods = self.values.mods.clone();
+        let of = |k: &[String; 4]| k[0].split(':').next().map(String::from);
+        for (n, keys) in mods.chunk_by(|a, b| of(a) == of(b)).enumerate() {
+            let group = g(self, 5 + n as i32, &keys.iter().map(|k| k[0].as_str()).collect::<Vec<_>>(), m);
             self.binds_keyboard.push(group);
         }
         let m = InputMode::XBoxGamepad;
@@ -619,7 +620,7 @@ impl ControlsScreen {
             3 => Some([75, 0, 130, 255]),
             4 => Some([64, 224, 208, 255]),
             // Not vanilla's: the keys of mods.
-            5 => Some([255, 140, 0, 255]),
+            5.. => Some([255, 140, 0, 255]),
             _ => None,
         };
         let color = tint.map(|t| color_lerp(base, t, 0.18)).unwrap_or(base);
@@ -633,7 +634,7 @@ impl ControlsScreen {
             2 => self.texts.menu_166.clone(),
             3 => self.texts.menu_167.clone(),
             4 => self.texts.menu_198.clone(),
-            5 => "Mod Controls".into(),
+            5.. => self.values.mods.iter().find(|k| bindings.first() == Some(&k[0].as_str())).map(|k| k[3].clone()).unwrap_or_default(),
             _ => String::new(),
         };
         let tree = &mut self.ui.tree;

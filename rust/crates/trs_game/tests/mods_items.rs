@@ -85,7 +85,7 @@ fn order_and_reasons() {
     assert_eq!(l.mods.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["zeta", "alpha"]);
     assert_eq!([l.id("zeta:a"), l.id("alpha:blade"), l.id("alpha:gem"), l.id("off:x")], [Some(FIRST), Some(FIRST + 1), Some(FIRST + 2), None]);
     assert!(l.item(FIRST - 1).is_none() && l.item(-5).is_none() && l.item(FIRST + 3).is_none());
-    for part in ["off 0: switched off", "alone 0: NOT LOADED: it needs nobody", "ring_a 0: NOT LOADED: it needs ring_b", "folder e: NOT LOADED: mod.toml: the name", "damge is not known", "vanilla has no item \"Wod\"", "Images/x.png", "another mod called zeta", "alpha 1.2: loaded, 2 items"] {
+    for part in ["off 0: disabled", "alone 0: NOT LOADED: it needs nobody", "ring_a 0: NOT LOADED: it needs ring_b", "folder e: NOT LOADED: mod.toml: the name", "damge is not known", "vanilla has no item \"Wod\"", "Images/x.png", "another mod called zeta", "alpha 1.2: loaded, 2 items"] {
         assert!(text.contains(part), "{part}");
     }
     assert!(load::read(&d.join("nowhere")).report.is_empty());

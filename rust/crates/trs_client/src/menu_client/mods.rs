@@ -96,9 +96,9 @@ pub struct ModsMenu {
     listening: Option<String>,
     /// The setting whose number is being written, and what is written.
     writing: Option<(String, String)>,
-    /// The mods that are on and their titles, as they were when Mod Settings was opened: reading them again takes a while.
+    /// The mods whose settings can be changed, and all there are, as they were when Mod Settings was opened: reading them again takes a while.
     read: std::sync::Arc<trs_game::mods::load::Loaded>,
-    titles: Vec<[String; 3]>,
+    titles: Vec<Seen>,
     /// All a list can have, of this setting.
     things: (String, Vec<(String, String)>),
     /// The search in the lists of things.
@@ -307,7 +307,7 @@ impl MenuClient {
             let page = question("Mods", lines, &["Back", "Play without", "Manage Mods"]);
             self.show(page, Shown::Question(vec![Act::Back, Act::Start, Act::Manage]), From::Menu(mode::MODS));
         } else if self.mods.on.is_empty() {
-            let page = question("Mods", vec![line("No mod is on.", WHITE), line("The characters and worlds here are those of games with mods. They can be played without one too.", GREY)], &["Back", "Play anyway", "Manage Mods"]);
+            let page = question("Mods", vec![line("No mod is enabled.", WHITE), line("The characters and worlds here are those of games with mods. They can be played without one too.", GREY)], &["Back", "Play anyway", "Manage Mods"]);
             self.show(page, Shown::Question(vec![Act::Back, Act::Start, Act::Manage]), From::Menu(mode::MODS));
         } else {
             self.start_with_mods();
@@ -372,7 +372,7 @@ impl MenuClient {
         let mut lines = vec![line(what, WHITE)];
         lines.extend(why.lines().map(|w| line(w, RED)));
         if !self.mods.on.is_empty() {
-            lines.push(line(format!("Mods that were on: {}", self.mods.on.join(", ")), GREY));
+            lines.push(line(format!("Mods that were enabled: {}", self.mods.on.join(", ")), GREY));
         }
         if self.mods.in_game {
             return self.show(question("Mods", lines, &["Back"]), Shown::Question(vec![Act::Back]), From::World);
@@ -410,7 +410,7 @@ impl MenuClient {
         if lines.is_empty() {
             return false;
         }
-        lines.push(line("Things of a mod that is not on are kept in the save, but they are not there in the game.", GREY));
+        lines.push(line("Things of a mod that is not enabled are kept in the save, but they are not there in the game.", GREY));
         self.show(question("Other mods", lines, &["Back", "Play"]), Shown::Question(vec![Act::Back, Act::PlayWorld(play.clone())]), From::Screen);
         true
     }
@@ -445,14 +445,13 @@ impl MenuClient {
         let searched = !self.mods.search.trim().is_empty();
         let cards = all.iter().map(|m| {
             let (state, note) = match &m.state {
-                State::On(_) => (("On".to_string(), GREEN), None),
-                State::Off => (("Off".to_string(), GREY), None),
-                State::Broken(why) => (("Not loaded".to_string(), RED), Some(line(why.as_str(), RED))),
+                State::Broken(why) => (enabled(&m.state), Some(line(why.as_str(), RED))),
+                s => (enabled(s), None),
             };
             let what = Some(&m.description).filter(|d| !d.is_empty()).map(|d| line(d.as_str(), WHITE));
             let mut buttons = vec!["Details".to_string(), "Delete".to_string()];
             if m.known {
-                buttons.insert(0, if m.state == State::Off { "Turn on" } else { "Turn off" }.into());
+                buttons.insert(0, if m.state == State::Off { "Enable" } else { "Disable" }.into());
             }
             Card { title: format!("{} {}", m.title, m.version), state, lines: what.into_iter().chain(note).collect(), buttons, ..Card::default() }
         });
@@ -462,7 +461,7 @@ impl MenuClient {
         } else if cards.is_empty() {
             cards.push(Card { lines: vec![line("There are no mods yet.", WHITE), line(format!("Each mod is a folder in {}", mods.display()), GREY)], ..Card::default() });
         }
-        let mut buttons = if all.is_empty() { vec!["Back", "Open Folder"] } else { vec!["Back", "Open Folder", if searched { "Turn these on" } else { "Turn all on" }, if searched { "Turn these off" } else { "Turn all off" }] };
+        let mut buttons = if all.is_empty() { vec!["Back", "Open Folder"] } else { vec!["Back", "Open Folder", if searched { "Enable these" } else { "Enable all" }, if searched { "Disable these" } else { "Disable all" }] };
         buttons.push(match &self.mods.job {
             None => TRANSLATE,
             Some(j) if j.done => "Translated Mods: the result",
@@ -474,12 +473,15 @@ impl MenuClient {
         self.mods.want.as_mut().expect("just set").3 = at;
     }
 
-    /// The mods that are on, as they are in the folder now.
-    fn read_mods(&mut self) {
+    /// The mods, as they are in the folder now: those a game plays with, or the disabled ones too.
+    fn read_mods(&mut self, disabled_too: bool) {
         let Some(mods) = self.settings_folder() else { return };
         trs_game::mods::load::forget();
-        self.mods.read = trs_game::mods::load::of(&mods.with_file_name(manage::MODDED).to_string_lossy());
-        self.mods.titles = manage::list(&mods).into_iter().filter(|m| matches!(m.state, State::On(_))).map(|m| [m.name, m.title, m.version]).collect();
+        self.mods.read = match disabled_too {
+            true => std::sync::Arc::new(trs_game::mods::load::read_all(&mods)),
+            false => trs_game::mods::load::of(&mods.with_file_name(manage::MODDED).to_string_lossy()),
+        };
+        self.mods.titles = manage::list(&mods);
     }
 
     /// Mod Settings: the mods that have some.
@@ -489,13 +491,13 @@ impl MenuClient {
             self.state.menu_mode = mode::MODS;
             return;
         }
-        self.read_mods();
+        self.read_mods(!self.mods.in_game);
         self.with_settings();
     }
     fn with_settings(&mut self) {
         let l = self.mods.read.clone();
         let (mut names, mut cards) = (vec![], vec![]);
-        for [name, title, version] in &self.mods.titles {
+        for Seen { name, title, version, state, .. } in &self.mods.titles {
             let own = |key: &str| key.split(':').next() == Some(name.as_str());
             let (settings, keys) = (l.settings().filter(|s| own(&s.key)).count(), l.keys().filter(|k| own(&k.key)).count());
             if settings + keys > 0 {
@@ -505,12 +507,12 @@ impl MenuClient {
                     n => Some(format!("{n} {more}")),
                 };
                 let what: Vec<String> = count(settings, "setting", "settings").into_iter().chain(count(keys, "key", "keys")).collect();
-                cards.push(Card { title: format!("{title} {version}"), lines: vec![line(what.join(", "), GREY)], buttons: vec!["Open".into()], ..Card::default() });
+                cards.push(Card { title: format!("{title} {version}"), state: enabled(state), lines: vec![line(what.join(", "), GREY)], buttons: vec!["Open".into()], ..Card::default() });
                 names.push(name.clone());
             }
         }
         if cards.is_empty() {
-            cards.push(Card { lines: vec![line("No mod that is on has settings.", WHITE)], ..Card::default() });
+            cards.push(Card { lines: vec![line("No mod has settings.", WHITE)], ..Card::default() });
         }
         let from = if self.mods.in_game { From::World } else { From::Menu(mode::MODS) };
         self.show(Page { title: "Mod Settings".into(), cards, buttons: vec!["Back".into()], ..Page::default() }, Shown::WithSettings(names), from);
@@ -522,7 +524,7 @@ impl MenuClient {
             Some((s, Shown::Settings(n), _)) if n == name => s.scrolled(),
             _ => std::mem::take(&mut self.mods.at),
         };
-        let title = self.mods.titles.iter().find(|m| m[0] == name).map_or(name, |m| m[1].as_str()).to_string();
+        let title = self.mods.titles.iter().find(|m| m.name == name).map_or(name, |m| m.title.as_str()).to_string();
         let (l, saved) = (self.mods.read.clone(), settings::saved(&mods));
         let mut cards = vec![];
         let own = |key: &str| key.split(':').next() == Some(name);
@@ -768,18 +770,18 @@ impl MenuClient {
         }
     }
 
-    /// The keys of mods for the Controls page: the name, what is read there, and the key.
-    pub fn mod_keys(&mut self, again: bool) -> Vec<[String; 3]> {
+    /// The keys of mods for the Controls page: the name, what is read there, the key, and the mod.
+    pub fn mod_keys(&mut self, again: bool) -> Vec<[String; 4]> {
         let Some(mods) = self.settings_folder() else { return vec![] };
         if again {
-            self.read_mods();
+            self.read_mods(false);
         }
         let of = |key: &str| {
             let name = key.split(':').next().unwrap_or_default();
-            self.mods.titles.iter().find(|m| m[0] == name).map_or(name, |m| m[1].as_str()).to_string()
+            self.mods.titles.iter().find(|m| m.name == name).map_or(name, |m| m.title.as_str()).to_string()
         };
         let now = settings::keys(&self.mods.read, &settings::saved(&mods));
-        self.mods.read.keys().zip(now).map(|(k, (_, set))| [k.key.clone(), format!("{}: {}", of(&k.key), k.title), settings::key_title(&set)]).collect()
+        self.mods.read.keys().zip(now).map(|(k, (_, set))| [k.key.clone(), k.title.clone(), settings::key_title(&set), of(&k.key)]).collect()
     }
 
     /// A key was pressed while one was waited for, on the page of the mod or on that of vanilla's controls.
@@ -866,7 +868,7 @@ impl MenuClient {
         }
         match &m.state {
             State::On(what) => lines.push(line(format!("Adds: {what}"), GREEN)),
-            State::Off => lines.push(line("It is off.", GREY)),
+            State::Off => lines.push(line("It is disabled.", GREY)),
             State::Broken(why) => lines.push(line(format!("Not loaded: {why}"), RED)),
         }
         if !m.needs.is_empty() {
@@ -1213,8 +1215,8 @@ impl MenuClient {
             let well = j.made.iter().filter(|m| m.well).count();
             let says = match (well, j.made.len() - well) {
                 (0, _) => "Done. No mod was translated, so there is nothing new in Manage Mods.",
-                (_, 0) => "Done. The new mods are on: Back shows them.",
-                _ => "Done. The translated ones are on: Back shows them. The others are not in the game.",
+                (_, 0) => "Done. The new mods are enabled: Back shows them.",
+                _ => "Done. The translated ones are enabled: Back shows them. The others are not in the game.",
             };
             cards.push(Card { lines: vec![line(says, WHITE)], ..Card::default() });
         } else {
@@ -1235,9 +1237,19 @@ impl MenuClient {
     fn switch_mods(&mut self, mods: &Path, names: &[String], on: bool) {
         match manage::switch(mods, names, on) {
             Ok(()) => self.manage_mods(),
-            Err(e) => self.say("The list of the mods that are off cannot be written.", &e.to_string()),
+            Err(e) => self.say("The list of the disabled mods cannot be written.", &e.to_string()),
         }
     }
+}
+
+/// What the player reads for the state of a mod.
+fn enabled(state: &State) -> (String, [u8; 4]) {
+    let (text, color) = match state {
+        State::On(_) => ("Enabled", GREEN),
+        State::Off => ("Disabled", GREY),
+        State::Broken(_) => ("Not loaded", RED),
+    };
+    (text.to_string(), color)
 }
 
 #[cfg(test)]
@@ -1351,7 +1363,7 @@ mod tests {
         c.lists.players.push(ann("other".into()));
         c.mods_ended("Ended.", "the reason");
         assert!(!c.mods.modded && c.take_side_changed() && c.opening.is_none() && c.lists.players.len() == 1 && c.lists.players[0].id.ends_with("Ann.plr"));
-        assert_eq!(asked(&c), "Ended.|the reason|Mods that were on: test 1");
+        assert_eq!(asked(&c), "Ended.|the reason|Mods that were enabled: test 1");
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -1377,7 +1389,7 @@ mod tests {
         assert!(!c.other_mods(&play));
         c.mods.on.clear();
         c.apply_world_item(play);
-        assert!(c.outcome.is_none() && asked(&c).contains("- test 1 is not on now"), "{}", asked(&c));
+        assert!(c.outcome.is_none() && asked(&c).contains("- test 1 is not enabled now"), "{}", asked(&c));
         std::fs::remove_dir_all(d).unwrap();
     }
 
