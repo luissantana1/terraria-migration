@@ -113,6 +113,13 @@ impl World {
             None => (t.tile_type, t.wall),
         }
     }
+    /// The number of a tile of a mod.
+    pub fn own_at(&self, x: i32, y: i32) -> Option<i32> {
+        if x < 0 || y < 0 {
+            return None;
+        }
+        self.own.get(&((x as usize * self.height + y as usize) as u32)).map(|o| i32::from(o.0)).filter(|t| *t > 0)
+    }
     pub fn set_own(&mut self, x: i32, y: i32, own: (u16, u16)) {
         let at = (x as usize * self.height + y as usize) as u32;
         if own != (0, 0) {

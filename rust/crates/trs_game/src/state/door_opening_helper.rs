@@ -184,7 +184,7 @@ pub fn try_get_handler<'a>(
     if tile.is_null() {
         return false;
     }
-    if !this.handler_by_tile_type.get().try_get_value(&(tile.type_.get() as i32), &mut (*info_provider)) {
+    if !this.handler_by_tile_type.get().try_get_value(&crate::mods::tile_like(g, (tile.type_.get() as i32)), &mut (*info_provider)) {
         return false;
     }
     return true;

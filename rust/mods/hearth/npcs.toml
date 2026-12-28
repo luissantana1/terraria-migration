@@ -1,0 +1,9 @@
+[[npc]]
+name = "wisp"
+like = "BlueSlime"
+title = "Wisp"
+glow = true
+life_max = 30
+damage = 8
+# Every fiftieth that is killed leaves this; near one that hangs, they do less harm and take more.
+banner = "hearth:wisp_banner"

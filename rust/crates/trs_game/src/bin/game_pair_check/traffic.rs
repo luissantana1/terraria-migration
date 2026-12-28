@@ -118,7 +118,7 @@ fn packed(ticks: &[Vec<u8>], level: u32) -> (usize, usize, f64) {
 
 fn many(o: &Options, n: usize, script: &[(u64, Message)], sleeper: bool) -> bool {
     let clock = Clock::default();
-    let mut s = Server::start(&o.world, "/nonexistent", "", 255, Rand::new(o.seed)).unwrap_or_else(|e| panic!("{e}"));
+    let mut s = Server::start(&o.world, &super::saves(), "", 255, Rand::new(o.seed)).unwrap_or_else(|e| panic!("{e}"));
     let door = o.tcp.then(|| Door::open("127.0.0.1:0", me(""), slot_of).expect("a port"));
     let mut all: Vec<Copy> = vec![];
     let (joined, end) = (n as u64 * APART + SETTLED, n as u64 * APART + SETTLED + MEASURED);

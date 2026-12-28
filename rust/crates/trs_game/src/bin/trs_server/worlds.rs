@@ -73,8 +73,8 @@ pub fn create(g: &Game, new: NewWorld, path: Result<PathBuf, &Path>) -> Result<P
     };
     let watch = Arc::<trs_worldgen::progress::Watch>::default();
     std::thread::scope(|s| {
-        let w = watch.clone();
-        let made = s.spawn(move || make(&new, path, w));
+        let (w, without) = (watch.clone(), g.mods.loaded.no_passes());
+        let made = s.spawn(move || make(&new, path, &without, w));
         let mut last = (String::new(), -1);
         while !made.is_finished() {
             let (key, part, all) = watch.now();

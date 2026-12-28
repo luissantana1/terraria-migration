@@ -352,6 +352,11 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
     all.classes = gear.classes.iter().map(|c| c.title.clone()).collect();
     all.classed = gear.classed.iter().map(|(i, c)| (*i, *c)).collect();
     all.stations = l.stations.clone();
+    let path = |p: &std::path::PathBuf| p.to_string_lossy().into_owned();
+    all.music = l.music.iter().map(path).collect();
+    all.pictures = l.pictures().map(|(k, p)| (k.clone(), path(p))).collect();
+    all.shaders = l.shaders().cloned().collect();
+    all.keys = super::settings::now(g);
     all.sounds = l.sounds.iter().map(|s| s.to_string_lossy().into_owned()).collect();
     all.items = l.items().map(|(id, i)| {
         let (record, color) = look(id);

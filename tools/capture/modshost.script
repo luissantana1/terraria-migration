@@ -1,0 +1,32 @@
+# Plan 82, 14f (tools/mods-join-check.sh): hostplay.script from the Mods menu: Mods, Multiplayer, Host & Play …
+12 move 640 404
+22 mouse left down
+24 mouse left up
+50 move 640 300
+60 mouse left down
+62 mouse left up
+200 move 640 345
+210 mouse left down
+212 mouse left up
+252 move 348 310
+262 mouse left down
+264 mouse left up
+300 grab 1-worlds
+310 mouse left down
+312 mouse left up
+350 grab 2-password
+360 key enter down
+362 key enter up
+450 grab 3-starting
+1850 grab 4-world
+2050 grab 5-other
+2150 key escape down
+2152 key escape up
+2180 move 1030 650
+2190 mouse left down
+2192 mouse left up
+2210 move 472 543
+2220 mouse left down
+2222 mouse left up
+2450 grab 6-title
+2460 end

@@ -83,6 +83,35 @@ public static class ModHooks
 	public static extern int MountLike(int kind);
 	public static extern bool Marked(int mark);
 	public static GameContent.ItemDropRules.IItemDropRuleCondition WhenMarked(int mark) => new Mark { mark = mark };
+	// 14c-3c: objects that hold something, doors, banners.
+	/// The whole object of a mod at this place stands as the one of vanilla it is like until `LeaveObject`; -1: it is none.
+	public static extern int EnterObject(int x, int y);
+	public static extern void LeaveObject(int n);
+	/// The kind of vanilla a tile's number stands for.
+	public static extern int TileLike(int kind);
+	/// What the pointer shows over an object of a mod.
+	public static extern void PointAt(Player player, int x, int y);
+	/// The own number, whatever it wears now.
+	public static extern int NpcOwnKind(NPC npc, int id);
+	/// From 293 on: the banners of mods' NPCs, which vanilla's lists do not have.
+	public static extern int NpcBanner(int npc);
+	public static extern int BannerItem(int banner);
+	public static extern int BannerNpc(int banner);
+	public static extern bool BannerNear(Player player, int banner);
+	public static extern int BannerKills(int banner);
+	public static extern void BannerKill(int banner, int player);
+	/// A player who has joined puts or breaks a container of a mod: the server does it. False: vanilla goes on.
+	public static extern bool SendContainer(int x, int y, int kind);
+	public static extern bool SendBreak(int x, int y);
+	// 14d.
+	public static extern bool SpawnNpcs();
+	public static extern int SpawnRate(Player player, int rate);
+	public static extern int MostSpawns(Player player, int most);
+	// 14e: buttons in the talk of townspeople.
+	public static extern int Talks();
+	public static extern bool TalkHas(int n);
+	public static extern string TalkText(int n);
+	public static extern void TalkDo(int n);
 }
 
 /// A drop that comes only after something of a mod has happened in this world.
@@ -92,4 +121,13 @@ public class Mark : GameContent.ItemDropRules.IItemDropRuleCondition
 	public bool CanDrop(GameContent.ItemDropRules.DropAttemptInfo info) => ModHooks.Marked(mark);
 	public bool CanShowItemDropInUI() => true;
 	public string GetConditionDescription() => null;
+}
+
+/// A button of a mod in the talk with a townsperson.
+public class ModTalk : GameContent.NPCInteraction
+{
+	public int number;
+	public override bool Condition() => ModHooks.TalkHas(number);
+	public override string GetText() => ModHooks.TalkText(number);
+	public override void Interact() => ModHooks.TalkDo(number);
 }

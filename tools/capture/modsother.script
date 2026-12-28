@@ -1,0 +1,33 @@
+# Plan 82, 14f (tools/mods-join-check.sh): joins a server that has other mods, and is told which.
+12 move 640 404
+22 mouse left down
+24 mouse left up
+50 move 640 300
+60 mouse left down
+62 mouse left up
+190 grab 1-hub
+200 move 640 262
+210 mouse left down
+212 mouse left up
+250 grab 2-characters
+252 move 348 310
+262 mouse left down
+264 mouse left up
+290 text 127.0.0.1
+300 grab 3-address
+305 key enter down
+307 key enter up
+320 key backspace down
+321 key backspace up
+323 key backspace down
+324 key backspace up
+326 key backspace down
+327 key backspace up
+329 key backspace down
+330 key backspace up
+335 text 17813
+345 grab 4-port
+350 key enter down
+352 key enter up
+752 grab 5-why
+762 end

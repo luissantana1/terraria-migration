@@ -6,6 +6,8 @@ members = [
     "crates/trs_platform",
     "crates/trs_render",
     "crates/trs_render_vk",
+    # The shaders of mods (plan 82, 14e).
+    "crates/trs_shader",
     "crates/trs_client",
     "crates/trs_assets",
     # The localisation system (plan 70, 8b5): vanilla Terraria.Localization and the Lang name caches.

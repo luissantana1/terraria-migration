@@ -87,6 +87,12 @@ pub fn npc_kind(g: &Game, n: &Npc) -> i32 {
     g.mods.npcs.worn.borrow().iter().rev().find(|w| w.own != 0 && w.now == now && w.who.same(n)).map_or(now, |w| w.own)
 }
 
+/// `NPC.BannerID`: `id` is what vanilla says.
+pub fn npc_own_kind(g: &Game, n: Npc, id: i32) -> i32 {
+    let own = npc_kind(g, &n);
+    if own >= VANILLA_NPCS { own } else { id }
+}
+
 /// `like`: vanilla's code sees the one it is like; else its own number.
 #[inline]
 pub fn enter_npc(g: &Game, n: Npc, like: bool) {
@@ -175,7 +181,7 @@ pub fn chat(g: &Game, n: Npc) -> Str {
     said.or_else(lines).map_or(Str::default(), |s| Str::new(&s))
 }
 
-/// One of `load::PLACES`, for a player and a tile near him.
+/// One of `load::PLACES`, or a biome of a mod, for a player and a tile near him.
 pub fn is_so(g: &Game, p: &Player, x: i32, y: i32, water: bool, what: &str) -> bool {
     let (m, y) = (&g.main, y as f64);
     let (surface, rock, under) = (m.world_surface.get(), m.rock_layer.get(), main::get_underworld_layer(g) as f64);
@@ -205,6 +211,8 @@ pub fn is_so(g: &Game, p: &Player, x: i32, y: i32, water: bool, what: &str) -> b
         "rain" => m.raining.get(),
         "blood_moon" => m.blood_moon.get(),
         "eclipse" => m.eclipse.get(),
+        // A biome of a mod.
+        w if w.contains(':') => super::biomes::in_biome(g, p, w),
         _ => false,
     }
 }
@@ -274,6 +282,7 @@ pub fn mark(g: &Game, name: &str) -> i32 {
 }
 /// 0 takes it away.
 pub fn set_mark(g: &Game, name: &str, v: i32) {
+    super::wire::tell_mark(g, name, v);
     let mut all = g.mods.marks.borrow_mut();
     if v == 0 { drop(all.remove(name)) } else { drop(all.insert(name.to_string(), v)) }
 }

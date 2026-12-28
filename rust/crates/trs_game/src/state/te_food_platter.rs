@@ -223,7 +223,9 @@ pub fn try_placing<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut p
 /// `GameContent.Tile_Entities.TEFoodPlatter.ValidTile` (TEFoodPlatter.cs:32).
 #[inline]
 pub fn valid_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
-    if ((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 520i32)) || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32)) {
+    if ((!tile::active(g, g.grid.at(x, y)) || (crate::mods::tile_like(g, (g.grid.at(x, y).type_.get() as i32)) != 520i32))
+        || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
+    {
         return false;
     }
     return true;

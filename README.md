@@ -48,7 +48,7 @@ the original game or its servers. `trs_server` is the server without a window.
 | Multiplayer (own protocol), server program | built and checked by scripts, not yet played by a person |
 | Threads | built and checked by scripts, not yet played by a person |
 | Look like the original | built: V-1 to V-11 of [plan 80](plans/80-visual-parity.md); waits for a play test |
-| Mod loader | not started |
+| Mod loader | built; how to write a mod: `docs/MODS.md` |
 
 **Known limits**
 - Known differences are listed in plan 80.

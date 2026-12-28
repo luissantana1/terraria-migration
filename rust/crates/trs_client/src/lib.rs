@@ -84,6 +84,7 @@ pub mod moon_lord;
 pub mod heard;
 pub mod looks;
 pub mod mod_items;
+pub mod mod_show;
 pub mod native_world;
 pub mod new_character;
 pub mod new_world;

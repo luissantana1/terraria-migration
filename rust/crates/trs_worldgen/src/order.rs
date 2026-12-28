@@ -214,8 +214,8 @@ pub fn path_for(folder: &Path, name: &str) -> PathBuf {
 }
 
 /// Generates the world and writes it to `path`, or gives it a free name in the folder (`Err`). Nothing is written when it fails or is stopped.
-pub fn make(new: &NewWorld, path: Result<PathBuf, &Path>, watch: Arc<Watch>) -> Result<(PathBuf, Vec<u8>), Failure> {
-    let file = create(new, watch, |_, _| ())?;
+pub fn make(new: &NewWorld, path: Result<PathBuf, &Path>, without: &[String], watch: Arc<Watch>) -> Result<(PathBuf, Vec<u8>), Failure> {
+    let file = create(new, watch, |_, l| l.passes.iter_mut().filter(|p| without.contains(&p.name)).for_each(|p| p.enabled = false))?;
     let path = path.unwrap_or_else(|folder| path_for(folder, &new.header.name));
     // Under another name first: a file that is cut short never looks like a world.
     let part = path.with_extension("wld.part");

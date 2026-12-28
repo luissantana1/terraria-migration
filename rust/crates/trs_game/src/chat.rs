@@ -62,6 +62,9 @@ pub fn say(g: &Game, line: &str) {
         return;
     }
     let me = g.main.my_player.get();
+    if crate::mods::settings::is_command(g, line) {
+        return if g.main.net_mode.get() == 1 { crate::net::send_line_from_client(g, "Mod", line) } else { crate::mods::settings::command(g, me, line) };
+    }
     let dead = g.main.player.get().at(me as usize).get().dead.get();
     let (command, rest) = match find(g, line) {
         Some(c) => c,
@@ -118,10 +121,12 @@ pub fn incoming(g: &Game, who: i32, command: &str, rest: &str) {
         }
         "Playing" => answer(Str::new(&all().map(|(_, p)| p.name.get().0.as_deref().unwrap_or("").to_string()).collect::<Vec<_>>().join(", ")), server),
         "RPS" | "Emoji" => {}
+        "Mod" => crate::mods::settings::command(g, who, rest),
         "Help" => {
             let keys: Vec<Str> = COMMANDS.iter().map(|c| format!("ChatCommandDescription.{c}")).filter(|k| known(g, k)).map(|k| text(g, &Str::new(&k), &[])).collect();
             let pattern: String = (0..keys.len()).map(|i| format!("{{{i}}}\n")).collect();
             answer(format(g, &Str::new(&pattern), &keys.into_iter().map(|k| ("", k)).collect::<Vec<_>>()), server);
+            crate::mods::settings::commands(g).iter().for_each(|c| answer(Str::new(&format!("/{c}")), server));
         }
         "Death" => deaths("LegacyMultiplayer.23", "LegacyMultiplayer.25", name, p.number_of_deaths_pve.get()),
         "PVPDeath" => deaths("LegacyMultiplayer.24", "LegacyMultiplayer.26", name, p.number_of_deaths_pvp.get()),

@@ -937,6 +937,10 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     return Ok(Err(e));
                 }
             }
+            terraria_rs::item::modded::SHOW_KIND => match terraria_rs::item::modded::take_show(&payload) {
+                Ok(s) => terraria_rs::item::modded::set_show(s),
+                Err(e) => return Ok(Err(e)),
+            },
             terraria_rs::item::modded::KIND => {
                 if let Err(e) = crate::mod_items::take(&payload) {
                     return Ok(Err(e));
@@ -1833,11 +1837,12 @@ impl HostLink {
     }
 
     /// Plan 76, 13-5: a host that joins the server at `address`; returns when its world is there.
-    pub fn spawn_join(port: u16, address: &str, password: &str, character: &str, online: &crate::online::Online) -> Result<Self, String> {
+    pub fn spawn_join(port: u16, address: &str, password: &str, character: &str, modded: bool, online: &crate::online::Online) -> Result<Self, String> {
         let cmd = std::env::var(ENV_HOST_CMD).map_err(|_| format!("{ENV_HOST_CMD} is not set (the host command, on a scratch copy)"))?;
         guard_scratch(character)?;
         guard_scratch(&cmd)?;
         let words = with_join(&cmd, address, character)?;
+        let words = if modded { with_mods(words)? } else { words };
         let mut link = Self::spawn_args(words.into_iter(), port, password)?;
         loop {
             let frame = match read_frame(&mut link.stream) {

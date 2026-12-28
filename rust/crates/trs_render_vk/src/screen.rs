@@ -51,6 +51,8 @@ pub(crate) struct ScreenGpu {
     /// `[slot][blend]`, slot = the index in `SCREEN_PASS_CODE`.
     pipelines: Vec<[vk::Pipeline; BLEND_MODES]>,
     frames: Vec<ScreenFrame>,
+    /// The fragment stages of `Renderer::add_shader`, after vanilla's passes.
+    own: Vec<Vec<u8>>,
     format: vk::Format,
     /// The two capture images and their size, made for the target's size on demand.
     capture: Option<([GpuImage; 2], vk::Extent2D)>,
@@ -98,6 +100,7 @@ impl ScreenGpu {
             stand_in: GpuImage { image: vk::Image::null(), view: vk::ImageView::null(), alloc: None },
             pipelines: Vec::new(),
             frames: Vec::new(),
+            own: Vec::new(),
             format,
             capture: None,
         };
@@ -150,7 +153,7 @@ impl ScreenGpu {
         let vert = shader_module(ctx, SCREEN_VS_FULLSCREEN)?;
         let mut made: Vec<[vk::Pipeline; BLEND_MODES]> = Vec::new();
         let mut result = Ok(());
-        'passes: for (_, code) in SCREEN_PASS_CODE.iter() {
+        'passes: for code in SCREEN_PASS_CODE.iter().map(|c| c.1).chain(self.own.iter().map(|c| &c[..])) {
             let frag = match shader_module(ctx, code) {
                 Ok(f) => f,
                 Err(e) => {
@@ -192,6 +195,19 @@ impl ScreenGpu {
                 Err(e)
             }
         }
+    }
+
+    /// One more pass; the device is idle. A broken one changes nothing.
+    pub(crate) fn add_shader(&mut self, ctx: &Context, code: &[u8]) -> Result<u16> {
+        self.own.push(code.to_vec());
+        let old = std::mem::take(&mut self.pipelines);
+        if let Err(e) = self.build_pipelines(ctx) {
+            self.own.pop();
+            self.pipelines = old;
+            return Err(e);
+        }
+        old.iter().flatten().for_each(|p| unsafe { ctx.device.destroy_pipeline(*p, None) });
+        Ok(self.own.len() as u16 - 1)
     }
 
     fn build(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, frag: vk::ShaderModule, format: vk::Format, blend: Blend) -> Result<vk::Pipeline> {
@@ -300,7 +316,10 @@ impl ScreenGpu {
         let mut valid: Vec<(usize, &ScreenDraw)> = Vec::new();
         let mut skipped = 0u64;
         for d in draws {
-            let slot = slot_of(d.pass);
+            let slot = match d.pass.checked_sub(trs_render::shaders::OWN_SCREEN) {
+                Some(n) => Some(SCREEN_PASS_CODE.len() + n as usize).filter(|s| *s < self.pipelines.len()),
+                None => slot_of(d.pass),
+            };
             let images_ok = d.images.iter().flatten().all(|i| view_of(*i).is_some());
             match slot {
                 Some(s) if images_ok && valid.len() < MAX_SCREEN_DRAWS => valid.push((s, d)),

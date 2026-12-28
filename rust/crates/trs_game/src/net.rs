@@ -387,6 +387,7 @@ fn module(g: &Game, r: Stream, from: i32) {
         12 => drop(crafting_requests_net_crafting_requests_module::deserialize(g, &this, r, from)),
         13 => drop(leashed_entity_net_module::deserialize(g, &this, r, from)),
         14 => drop(unbreakable_wall_scan_net_module::deserialize(g, &this, r, from)),
+        n if n as i32 == crate::mods::wire::MODULE => crate::mods::wire::receive(g, &r, from),
         _ => {}
     }
 }

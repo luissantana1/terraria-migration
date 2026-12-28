@@ -227,7 +227,8 @@ pub fn update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
 /// `GameContent.Tile_Entities.TETrainingDummy.ValidTile` (TETrainingDummy.cs:93).
 #[inline]
 pub fn valid_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
-    if (((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 378i32)) || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
+    if (((!tile::active(g, g.grid.at(x, y)) || (crate::mods::tile_like(g, (g.grid.at(x, y).type_.get() as i32)) != 378i32))
+        || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
         || (((g.grid.at(x, y).frame_x.get() as i32) % 36i32) != 0i32))
     {
         return false;

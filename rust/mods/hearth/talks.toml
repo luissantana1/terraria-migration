@@ -1,0 +1,5 @@
+# One more button when somebody talks to an NPC, vanilla's or a mod's.
+[[talk]]
+name = "hearthlands"
+npc = "Guide"
+text = "Hearthlands"

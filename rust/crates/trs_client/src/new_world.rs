@@ -140,14 +140,15 @@ pub struct Making {
 /// Generates and saves: `worldGenCallback`. Nothing is written when the generation fails or is stopped.
 fn make(new: NewWorld, folder: PathBuf, watch: Arc<Watch>) -> Made {
     let started = std::time::Instant::now();
-    let (path, file) = match trs_worldgen::order::make(&new, Err(&folder), watch) {
+    let saves = folder.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let mods = trs_game::mods::load::of(&saves);
+    let (path, file) = match trs_worldgen::order::make(&new, Err(&folder), &mods.no_passes(), watch) {
         Ok(made) => made,
         Err(Failure::Stopped) => return Made::Stopped,
         Err(Failure::Broken(e)) => return Made::Failed(e),
     };
     eprintln!("[client] new world {:?}, seed {:?}: {} bytes in {:?}, {}", new.header.name, new.header.seed_text, file.len(), started.elapsed(), path.display());
-    let saves = folder.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-    if !trs_game::mods::load::of(&saves).mods.is_empty() {
+    if !mods.mods.is_empty() {
         trs_game::mods::saves::new_world(&path);
     }
     row(&path, &file).map_or_else(Made::Failed, |r| Made::World(Box::new(r)))

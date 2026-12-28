@@ -191,6 +191,11 @@ const MISC_BASE: u16 = DYE_BASE + DYE_PASSES as u16;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ShaderId(pub u16);
 
+/// The first number of the shaders of others.
+const OWN_BASE: u16 = 30_000;
+/// The same among the screen passes.
+pub const OWN_SCREEN: u32 = 30_000;
+
 impl ShaderId {
     /// No pass: the plain sprite pipeline.
     pub const NONE: ShaderId = ShaderId(0);
@@ -215,6 +220,14 @@ impl ShaderId {
     pub fn misc(i: u16) -> ShaderId {
         assert!((i as usize) < MISC_PASSES, "misc pass {i} is not built (0-15)");
         ShaderId(MISC_BASE + i)
+    }
+
+    /// One more misc pass, by its number of `Renderer::add_shader`.
+    pub fn own(i: u16) -> ShaderId {
+        ShaderId(OWN_BASE + i)
+    }
+    pub fn is_own(self) -> bool {
+        self.0 >= OWN_BASE
     }
 
     /// Whether this id is one of the misc passes (the passes drawn through `Scene::misc`, not through sprites).

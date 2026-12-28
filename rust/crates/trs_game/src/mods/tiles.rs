@@ -24,10 +24,10 @@ pub struct Tiles {
 /// `Tile.active()`.
 const ACTIVE: u16 = 32;
 
-fn active(t: TileRef) -> bool {
+pub(super) fn active(t: TileRef) -> bool {
     !t.is_null() && t.s_tile_header.get() & ACTIVE != 0
 }
-fn inside(g: &Game, x: i32, y: i32) -> bool {
+pub(super) fn inside(g: &Game, x: i32, y: i32) -> bool {
     x >= 0 && y >= 0 && x < g.main.max_tiles_x.get() && y < g.main.max_tiles_y.get()
 }
 
@@ -91,14 +91,14 @@ pub fn pick_damage(g: &Game, own: i32, power: i32, damage: i32) -> i32 {
 // ---- What it leaves
 
 /// The data of the object a tile is a part of; null for a block.
-fn object(g: &Game, kind: i32) -> Ref<tile_object_data::Object> {
+pub(super) fn object(g: &Game, kind: i32) -> Ref<tile_object_data::Object> {
     if g.main.tile_frame_important.get().at(kind as usize).get() { tile_object_data::get_tile_data_i32_i32_i32(g, kind, 0, 0) } else { Ref::default() }
 }
-fn size(g: &Game, kind: i32) -> (i32, i32) {
+pub(super) fn size(g: &Game, kind: i32) -> (i32, i32) {
     let d = object(g, kind);
     if d.is_null() { (1, 1) } else { (tile_object_data::get_width(g, &d), tile_object_data::get_height(g, &d)) }
 }
-fn left(g: &Game, what: What, kind: i32) -> i32 {
+pub(super) fn left(g: &Game, what: What, kind: i32) -> i32 {
     g.mods.loaded.content.left.get(&(what, kind)).copied().unwrap_or(-1)
 }
 
@@ -140,25 +140,13 @@ pub fn frame_tile(g: &Game, x: i32, y: i32, kind: i32) -> bool {
     if d.is_null() || w.destroy_object.get() || w.is_generating_or_loading_world.get() {
         return true;
     }
-    use tile_object_data as data;
-    let t = g.grid.at(x, y);
-    let (wide, high) = (data::get_width(g, &d), data::get_height(g, &d));
-    let (full_w, full_h) = (data::get_coordinate_full_width(g, &d).max(1), data::get_coordinate_full_height(g, &d).max(1));
-    let (part_w, padding) = (data::get_coordinate_width(g, &d), data::get_coordinate_padding(g, &d));
-    let (in_x, mut in_y) = ((t.frame_x.get() as i32).rem_euclid(full_w), (t.frame_y.get() as i32).rem_euclid(full_h));
-    let heights = data::get_coordinate_heights(g, &d);
-    let mut row = 0;
-    while row + 1 < high && in_y >= heights.at(row as usize).get() + padding {
-        in_y -= heights.at(row as usize).get() + padding;
-        row += 1;
-    }
-    let (left, top) = (x - (in_x / (part_w + padding).max(1)).min(wide - 1), y - row);
+    let Some(((left, top), (wide, high))) = super::objects::whole_of(g, x, y, kind) else { return true };
     let parts: Vec<(i32, i32)> = (0..wide).flat_map(|i| (0..high).map(move |j| (left + i, top + j))).collect();
     if parts.iter().any(|p| !inside(g, p.0, p.1)) {
         return true;
     }
     let there = |p: &(i32, i32)| Some(g.grid.at(p.0, p.1)).filter(|t| active(*t) && t.type_.get() as i32 == kind);
-    if parts.iter().any(|p| there(p).is_none()) || !stands(g, kind, &d, (left, top), &parts) {
+    if parts.iter().any(|p| there(p).is_none()) || !stands(g, kind, &d, (left, top), &parts) && super::objects::may_go(g, kind, (left, top)) {
         w.destroy_object.set(true);
         for p in &parts {
             if there(p).is_some() {
@@ -166,6 +154,7 @@ pub fn frame_tile(g: &Game, x: i32, y: i32, kind: i32) -> bool {
             }
         }
         w.destroy_object.set(false);
+        super::objects::forget(g, kind, (left, top));
         fall(g, kind, (left, top), (wide, high));
         for i in left - 1..=left + wide {
             for j in top - 1..=top + high {
@@ -192,7 +181,13 @@ fn stands(g: &Game, kind: i32, d: &Ref<tile_object_data::Object>, (left, top): (
             return false;
         }
         let (at, mut o) = (tile_object_data::get_origin(g, &d), tile_object::Struct::default());
-        tile_object::can_place(g, left + at.x as i32, top + at.y as i32, kind, 0, 0, &mut o, false, Some(0)) && (o.x_coord, o.y_coord) == (left, top)
+        // Only the ways that face as this one: an open door fits its frame both ways, and the first that fits is taken.
+        let faces = match tile_object_data::get_direction(g, &d) {
+            1 => -1,
+            2 => 1,
+            _ => 0,
+        };
+        tile_object::can_place(g, left + at.x as i32, top + at.y as i32, kind, 0, faces, &mut o, false, Some(0)) && (o.x_coord, o.y_coord) == (left, top)
     });
     parts.iter().zip(was).for_each(|(p, d)| g.grid.at(p.0, p.1).set_data(d));
     fits
@@ -227,7 +222,7 @@ pub fn tile_tick(g: &Game, x: i32, y: i32) {
 /// A player uses a tile (the right button). True: vanilla does nothing more.
 pub fn use_tile(g: &Game, p: Player, x: i32, y: i32) -> bool {
     let t = g.grid.at(x, y);
-    active(t) && g.mods.who(Of::Tile, t.type_.get() as i32).iter().fold(false, |done, m| m.tile_use(g, &p, x, y) || done)
+    active(t) && g.mods.who(Of::Tile, super::objects::own_kind(g, x, y)).iter().fold(false, |done, m| m.tile_use(g, &p, x, y) || done)
 }
 
 // ---- Vanilla's lists
@@ -296,6 +291,15 @@ pub fn spread(g: &Game) {
             let n = veins(g, id, &t.key, o);
             println!("[MODS] {}: {n} veins in {}", t.key, g.main.world_name.get().0.as_deref().unwrap_or("the world"));
         }
+    }
+    if fresh {
+        let before = g.main.rand.get();
+        g.main.rand.set(Ref::new(Rand::new(main::get_world_id(g))));
+        let made = g.world_gen.generating_world.get();
+        g.world_gen.generating_world.set(true);
+        g.mods.each_world(|m| m.world_generate(g));
+        g.world_gen.generating_world.set(made);
+        g.main.rand.set(before);
     }
 }
 

@@ -169,7 +169,7 @@ fn open_host(port: u16, world: String, old: Option<SimLink<trs_client::host_link
 }
 
 /// Plan 76, 13-5: starts a host that joins a server, and that server first if it is the own one.
-fn open_join(port: u16, order: NetOrder, character: String, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>, before: Option<Arc<Online>>, online: Arc<Online>) -> HostThread {
+fn open_join(port: u16, order: NetOrder, character: String, modded: bool, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>, before: Option<Arc<Online>>, online: Arc<Online>) -> HostThread {
     std::thread::spawn(move || {
         drop(old);
         drop(starting.map(|t| t.join()));
@@ -181,6 +181,7 @@ fn open_join(port: u16, order: NetOrder, character: String, old: Option<SimLink<
             NetOrder::Host { world, password } => {
                 let cmd = env(trs_client::host_link::ENV_HOST_CMD).unwrap_or_default();
                 let saves = trs_client::host_link::cmd_value(&cmd, "-savedirectory").unwrap_or(".").to_string();
+                let saves = if modded { std::path::Path::new(&saves).join(trs_game::mods::manage::MODDED).to_string_lossy().into_owned() } else { saves };
                 let (server, address) = LocalServer::start(trs_client::host_link::cmd_words(&cmd).first().unwrap_or(&""), &world, &password, &saves)?;
                 online.host(server);
                 (address, password)
@@ -188,7 +189,7 @@ fn open_join(port: u16, order: NetOrder, character: String, old: Option<SimLink<
             NetOrder::Cancel => return Err("canceled".into()),
         };
         *online.address.lock().unwrap() = address.clone();
-        trs_client::host_link::HostLink::spawn_join(port, &address, &password, &character, &online)
+        trs_client::host_link::HostLink::spawn_join(port, &address, &password, &character, modded, &online)
     })
 }
 
@@ -685,6 +686,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut pan_keys = [false; 4];
     let mut map_key_shut = false;
     let mut chat_text_on = false;
+    // Plan 82, 14d and 14e: what mods show, and their keys.
+    let mut mod_show = trs_client::mod_show::ModShow::default();
     // The sign's text and the chest's name being written, and the info and builder icons under the pointer (`infoAccMouseOver`, `toggleAccMouseOver`).
     let mut game_text = trs_client::game_text::GameText::default();
     let mut icons_over = [-1i32; 2];
@@ -826,6 +829,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
             trs_client::wheel::set(h.wheel());
+        }
+        mod_show.frame();
+        if in_world {
+            let writing = capturing || chat.drawing_player_chat || other_writing || options.window_open() || menu.controls.is_open();
+            client_actions.extend(mod_show.keys(&events, writing));
         }
         if let Some(h) = &input {
             let bit = h.last_words().0 & terraria_rs::sim::input::IN_CREATIVE_MENU != 0;
@@ -1632,6 +1640,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // The background's sprites come before the world tiles (7f3, `TRS_BG=1`).
                 b.draw(v.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
                 bg_misc = b.take_misc();
+                let shown = mod_show.sky(&mut renderer, v, (dw, dh), t.as_secs_f32(), b.sky_end);
+                bg_misc.splice(0..0, shown);
                 // V-10: the sun behind the leaves, as much as the ground leaves free of it.
                 let (sun, view) = b.celestial();
                 let tl = v.top_left((dw, dh));
@@ -1717,6 +1727,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             v.prepare_items(&mut content, &renderer, &|id| renderer.texture_size(id));
             furniture.prepare(&mut content, &mut renderer);
+            mod_show.world(terraria_rs::item::modded::place::BEHIND, v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
             for (mut all, at) in slot_misc.into_iter().zip(v.parts_at) {
                 all.iter_mut().for_each(|m| m.shift(at));
@@ -1923,6 +1934,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if let Some(p) = &mut projs {
             let boxes = p.stand_in_views();
             trs_client::entities::stand_ins(&boxes, entity_alpha, &mut sprites);
+        }
+        if let Some(v) = world.as_ref() {
+            mod_show.world(terraria_rs::item::modded::place::WORLD, v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
         }
         // The HUD follows the world's sprites; the flip covers only the world (vanilla draws its UI without the game view matrix).
         let world_sprites = sprites.len();
@@ -2221,6 +2235,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     _ => eprintln!("[client] the achievements of the save folder could not be read"),
                 }
             }
+            if menu.mods.is_listening() {
+                let pressed = events.iter().filter_map(trs_client::controls_client::press_name).find(|k| k.1 && !k.2 && !matches!(k.0, "Escape" | "Mouse1" | "Mouse2"));
+                if let Some((name, ..)) = pressed {
+                    menu.heard_key(name);
+                }
+            }
             menu.feed_text(&typed, &keys);
             if let Some(s) = &mut menu_scene {
                 let at = trs_present::bg_sky::MenuMouse { x: mouse.x, y: mouse.y, left: mouse.left };
@@ -2417,7 +2437,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     });
                     let o = Arc::new(Online::default());
                     menu.net.status = Some(menu.state.status_text.clone());
-                    opening = Some((open_join(link_port, order, menu.selected_character().unwrap_or_default(), old, starting, before, o.clone()), Some(String::new())));
+                    opening = Some((open_join(link_port, order, menu.selected_character().unwrap_or_default(), menu.mods.modded, old, starting, before, o.clone()), Some(String::new())));
                     online = Some(o);
                 }
             }
@@ -2508,7 +2528,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 match (&opened, &online) {
                     (Err(e), Some(o)) => {
                         if !o.canceled.load(std::sync::atomic::Ordering::SeqCst) {
-                            menu.connection_ended(o.take_end().unwrap_or(JoinEnd::Because(e.clone())));
+                            match o.take_end().unwrap_or(JoinEnd::Because(e.clone())) {
+                                // Which mods do not fit is a list.
+                                JoinEnd::Because(why) if menu.mods.modded && why.contains('\n') => menu.mods_ended("You cannot join this server.", &why),
+                                JoinEnd::Because(why) => menu.connection_ended(JoinEnd::Because(why.replace('\n', "  "))),
+                                end => menu.connection_ended(end),
+                            }
                         }
                     }
                     (Err(e), None) if menu.mods.modded => menu.mods_ended("The world did not open.", e),
@@ -2668,6 +2693,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Err(e) = trs_client::item_popup_feed::draw_popups(&mut ui_batch, &fonts, &draws, glow) {
                 trs_client::debug_eprintln!("[client] popup text: {e:?}");
             }
+            if let Err(e) = mod_show.world_texts(&mut ui_batch, &fonts, &raw_screen) {
+                trs_client::debug_eprintln!("[client] texts of mods: {e:?}");
+            }
             if let Err(e) = ui_batch.end() {
                 trs_client::debug_eprintln!("[client] text batch end: {e:?}");
             }
@@ -2736,7 +2764,23 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // With the full map open vanilla draws the map, the frame counter, the chat, the mouse text and the cursor (Main.cs 63523-63530).
                 let kept = matches!(layer.name.as_str(), "Vanilla: Map / Minimap" | "Vanilla: Player Chat" | "Vanilla: Mouse Text" | "Vanilla: Cursor" | "Vanilla: Diagnose Net" | "Vanilla: Diagnose Video");
                 let beside_page = matches!(layer.name.as_str(), "Vanilla: Resource Bars" | "Vanilla: Mouse Over" | "Vanilla: Mouse Text" | "Vanilla: Cursor");
-                if full_map && !kept || page_covers && !beside_page {
+                // What the mods draw lies over vanilla's interface and under the texts at the pointer.
+                if let (true, false, Some(fonts)) = (layer.name == "Vanilla: Mouse Text" && ui_bridge.ready() && in_world, full_map || page_covers, ui_bridge.fonts()) {
+                    match mod_show.window(&mut ui_batch, ui_bridge.assets(), &fonts, &hud_screen) {
+                        Ok(Some(on)) => {
+                            frame_mouse_interface = true;
+                            for (down, fresh, right) in [(hud_left, hud_left_release, false), (hud_right, hud_right_release, true)] {
+                                if down && fresh && on.1 > 0 {
+                                    client_actions.push(trs_client::mod_show::click(on, right));
+                                }
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(e) => trs_client::debug_eprintln!("[client] what mods show: {e:?}"),
+                    }
+                    ui_batch.abandon_open();
+                }
+                if full_map && !kept || page_covers && !beside_page || mod_show.hides(&layer.name) {
                     ""
                 } else {
                     layer.name.as_str()
@@ -2827,7 +2871,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     return None;
                                 }
                                 let t = v.world.tile(x, y);
-                                Some(trs_ui::inworld::default_chest_name(trs_ui::inworld::TileRef { tile_type: i32::from(t.tile_type), frame_x: i32::from(t.frame_x) }, lang))
+                                v.world.own_at(x, y).and_then(terraria_rs::item::modded::tile).map(|t| t.title).or_else(|| Some(trs_ui::inworld::default_chest_name(trs_ui::inworld::TileRef { tile_type: i32::from(t.tile_type), frame_x: i32::from(t.frame_x) }, lang)))
                             };
                             let full = trs_client::map_client::FullFrameIn {
                                 sky_colour: v.sky_color,
@@ -3202,7 +3246,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 }
                                 _ => trs_ui::inworld::TileRef { tile_type: 0, frame_x: 0 },
                             };
-                            let cont = chest_lang.as_ref().map(|lang| trs_client::inventory_layer::ContainerInputs { section: sec, lang, tile, stack_split: inv_route.stack_split.stack_split, mouse_right: hud_screen.mouse_right });
+                            // A mod's chest is called by its own title.
+                            let own_title = world.as_ref().zip(sec.scalars.as_ref()).and_then(|(v, sc)| v.world.own_at(sc.chest_x, sc.chest_y)).and_then(terraria_rs::item::modded::tile).map(|t| t.title);
+                            let cont = chest_lang.as_ref().map(|lang| trs_client::inventory_layer::ContainerInputs { section: sec, lang, title: own_title.as_deref(), tile, stack_split: inv_route.stack_split.stack_split, mouse_right: hud_screen.mouse_right });
                             // The Guide's crafting slot (the game says it) and the tinkerer's window: `npcChatText` is empty while it is open.
                             let guide_menu = sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.in_guide_craft_menu);
                             let reforge_menu = !guide_menu
@@ -3424,7 +3470,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     let asked = match out.chest.as_ref().and_then(|c| c.clicked_button) {
                                         Some(5) => {
                                             let name = trs_client::container_frame::chest_name(sec.scalars.as_ref());
-                                            let default = chest_lang.as_ref().map_or(String::new(), |l| trs_ui::inworld::default_chest_name(tile, l));
+                                            let default = own_title.clone().unwrap_or_else(|| chest_lang.as_ref().map_or(String::new(), |l| trs_ui::inworld::default_chest_name(tile, l)));
                                             game_text.rename_click(&mut inv_state.chest.rename, snap.ui.chest, &name, &default)
                                         }
                                         Some(6) => trs_client::game_text::GameText::rename_cancel(&mut inv_state.chest.rename),
@@ -4477,7 +4523,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 f.water = waves.frame(v, (dw, dh), sim.as_ref().and_then(|s| s.snapshot()), &mut |k, size, bytes, data| {
                     renderer.set_stream_image(k, size, bytes == 1, data).map_err(|e| eprintln!("[client] waves: {e}")).ok()
                 });
-                f.draws(v, (dw, dh), f.facts.clock)
+                let mut all = f.draws(v, (dw, dh), f.facts.clock);
+                all.extend(mod_show.screen(&mut renderer, v, (dw, dh), t.as_secs_f32()));
+                all
             }
             _ => Vec::new(),
         };

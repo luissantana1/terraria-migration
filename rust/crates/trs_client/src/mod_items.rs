@@ -40,6 +40,7 @@ pub fn replace(saves: &str) {
     *REPLACED.write().unwrap_or_else(|e| e.into_inner()) = Some(all.clone());
     show(all);
     modded::set(Default::default());
+    modded::set_show(Default::default());
 }
 
 /// What the sound of a mod is called among the files.
@@ -72,6 +73,7 @@ pub fn take(payload: &[u8]) -> Result<(), String> {
         files.extend(m.images.iter().enumerate().filter(|i| !i.1.is_empty()).map(|(n, i)| (modded::mount_key(m.buff, n), Instead::File(i.into()))));
     }
     files.extend((0..).zip(&all.sounds).map(|(n, f)| (sound_key(n), Instead::File(f.into()))));
+    files.extend(all.pictures.iter().map(|(k, f)| (crate::mod_show::picture_key(k), Instead::File(f.into()))));
     // One of vanilla's pictures that stands for a mod's thing may itself be replaced.
     files.values_mut().for_each(|v| {
         if let Instead::Key(k) = v {

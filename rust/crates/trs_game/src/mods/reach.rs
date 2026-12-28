@@ -141,6 +141,8 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 numbers::world::HEIGHT => m.max_tiles_y.get().out(),
                 numbers::world::SURFACE => m.world_surface.get(),
                 numbers::world::ROCK => m.rock_layer.get(),
+                numbers::world::SIDE => m.net_mode.get().out(),
+                numbers::world::ME => m.my_player.get().out(),
                 n => return Err(format!("the world has no value {n}")),
             }
         }
@@ -316,6 +318,23 @@ pub fn npc_shoot(g: &Game, npc: i32, x: f32, y: f32, speed_x: f32, speed_y: f32,
         p.friendly.set(false);
     }
     Ok(p)
+}
+/// The nearest one that a shot or minion of vanilla would go for, nearer than `far` pixels (and with a clear line to it); -1: none.
+pub fn nearest_enemy(g: &Game, x: f32, y: f32, far: f32, seen: bool) -> i32 {
+    let (mut best, mut found) = (far, -1);
+    for i in 0..200 {
+        let n = g.main.npc.get().at(i).get();
+        if !n.active.get() {
+            continue;
+        }
+        let p = n.position.get();
+        let c = (p.x + n.width.get() as f32 * 0.5, p.y + n.height.get() as f32 * 0.5);
+        let d = (c.0 - x).hypot(c.1 - y);
+        if d < best && npc::can_be_chased_by(g, &n, Default::default(), false) && (!seen || clear_line(g, x, y, c.0, c.1)) {
+            (best, found) = (d, i as i32);
+        }
+    }
+    found
 }
 pub fn count_npcs(g: &Game, kind: i32) -> i32 {
     npc::count_npcs(g, kind)

@@ -30,14 +30,22 @@
 //! player_tick(player: i32)                            each tick, for each player, when what he wears has counted
 //! player_hurt(player: i32, damage: i32, direction: i32) -> i32       the one who plays here is about to be hurt (before defense): the damage; 0: none
 //! player_die(player: i32) -> i32                      the same one dies; 0: he does not, with at least 1 life
-//! world_tick()                                       before each tick of a world
+//! player_spawn_rate(player: i32) -> f32               so many times as often as vanilla something appears around him; `player_spawn_most`: so many times as many
+//! player_draw(player: i32)                            after each tick, for the one who plays here: what is drawn, heard and hidden until the next (`text`, `picture`, …)
+//! player_click(player: i32, id: i32, button: i32)     something drawn with this number was clicked (0 left, 1 right)
+//! player_message(from: i32, length: i32)              the mod at another computer has sent something (`send_to`); `heard` reads it. from: a player, -1 the server
+//! command_NAME(player: i32)                           somebody has written /NAME in the chat; `heard` reads what follows
+//! talk_NAME(player: i32, npc: i32)                    the button NAME of `talks.toml` was used; `talk` says what the NPC answers
+//! world_tick()                                       before each tick of a world (only where the world is: alone or at the server)
+//! world_spawn() -> i32                                0: vanilla lets nothing appear by itself this tick
+//! world_generate()                                    once in a new world, after vanilla's passes and the ores
 //! ```
 //!
 //! NAME is a thing of the mod (`ember_staff`), one of vanilla (`CopperShortsword`), or `all`. Each is written as
 //! `#[no_mangle] pub extern "C" fn …`. The numbers handed over are slots: `Projectile(slot)`, `Npc(slot)`, `Player(slot)`.
 
 pub mod numbers;
-pub use numbers::{names, npc, player, projectile, what, world};
+pub use numbers::{names, npc, place, player, projectile, what, world};
 
 #[link(wasm_import_module = "game")]
 extern "C" {
@@ -60,6 +68,7 @@ extern "C" {
     fn summon(player: i32, kind: i32);
     fn npc_shoot(npc: i32, x: f32, y: f32, speed_x: f32, speed_y: f32, kind: i32, damage: i32, knock_back: f32, ai0: f32, ai1: f32) -> i32;
     fn count_npcs(kind: i32) -> i32;
+    fn nearest_enemy(x: f32, y: f32, far: f32, seen: i32) -> i32;
     fn target(npc: i32, turn: i32) -> i32;
     fn mark(name: *const u8, len: i32) -> i32;
     fn set_mark(name: *const u8, len: i32, v: i32);
@@ -74,6 +83,19 @@ extern "C" {
     fn break_tile(x: i32, y: i32, leave: i32);
     fn talk(text: *const u8, len: i32);
     fn say(text: *const u8, len: i32);
+    fn setting(name: *const u8, len: i32) -> f64;
+    fn key(player: i32, name: *const u8, len: i32) -> i32;
+    #[link_name = "heard"]
+    fn heard_into(to: *mut u8, most: i32) -> i32;
+    fn send(to: i32, what: *const u8, len: i32);
+    fn draw_text(place: i32, id: i32, x: f32, y: f32, scale: f32, color: i32, text: *const u8, len: i32);
+    fn draw_box(place: i32, id: i32, x: f32, y: f32, width: f32, height: f32, color: i32);
+    fn draw_picture(place: i32, id: i32, x: f32, y: f32, scale: f32, color: i32, name: *const u8, len: i32);
+    fn hide_layer(name: *const u8, len: i32);
+    fn music(track: i32);
+    fn sky(red: f32, green: f32, blue: f32, much: f32);
+    fn shader(name: *const u8, len: i32, strength: f32, a: f32, b: f32, c: f32);
+    fn in_biome(player: i32, name: *const u8, len: i32) -> i32;
 }
 
 macro_rules! things {
@@ -138,6 +160,11 @@ impl Projectile {
 }
 impl Npc {
     pub const SLOTS: i32 = 200;
+    /// The nearest enemy that can be hit, nearer than `far` pixels; `seen`: nothing solid between. Much faster than looking at all of them here: for shots that
+    /// steer themselves.
+    pub fn nearest(from: (f32, f32), far: f32, seen: bool) -> Option<Npc> {
+        Some(Npc(unsafe { nearest_enemy(from.0, from.1, far, seen as i32) })).filter(|n| n.0 >= 0)
+    }
     /// With its feet at a place. Not active: there was no room.
     pub fn new(at: (f32, f32), kind: i32, ai: [f32; 4]) -> Npc {
         Npc(unsafe { spawn_npc(at.0, at.1, kind, ai[0], ai[1], ai[2], ai[3]) }.min(Npc::SLOTS - 1))
@@ -262,6 +289,62 @@ pub fn talks(text: &str) {
 /// A line on the game's console.
 pub fn tell(text: &str) {
     unsafe { say(text.as_ptr(), text.len() as i32) }
+}
+
+/// What the player has set (`settings.toml`): 1 or 0 of a switch, the place in the list of a choice.
+pub fn set_to(name: &str) -> f32 {
+    unsafe { setting(name.as_ptr(), name.len() as i32) as f32 }
+}
+/// A key of the mod (`settings.toml`): is it down, and has it just gone down. Only of the one who plays here; what others must see too is sent (`send_to`).
+pub fn key_down(player: Player, name: &str) -> bool {
+    unsafe { key(player.0, name.as_ptr(), name.len() as i32) != 0 }
+}
+pub fn key_pressed(player: Player, name: &str) -> bool {
+    unsafe { key(player.0, name.as_ptr(), name.len() as i32) == 3 }
+}
+/// What a command or a message brought.
+pub fn heard() -> Vec<u8> {
+    let mut b = vec![0; unsafe { heard_into(std::ptr::null_mut(), 0) } as usize];
+    unsafe { heard_into(b.as_mut_ptr(), b.len() as i32) };
+    b
+}
+pub fn heard_text() -> String {
+    String::from_utf8_lossy(&heard()).into_owned()
+}
+/// To the same mod at another computer, at most 60,000 bytes: from a player always to the server, from the server to one player or (-1) to all. Alone the
+/// mod hears itself.
+pub fn send_to(player: i32, what: &[u8]) {
+    unsafe { send(player, what.as_ptr(), what.len() as i32) }
+}
+/// How something is drawn: `at` is where (`place`), `color` 0xRRGGBBAA; with an `id` above 0 it can be clicked. All of these only in `player_draw`.
+pub fn text(at: (i32, f32, f32), id: i32, scale: f32, color: u32, text: &str) {
+    unsafe { draw_text(at.0, id, at.1, at.2, scale, color as i32, text.as_ptr(), text.len() as i32) }
+}
+pub fn panel(at: (i32, f32, f32), id: i32, size: (f32, f32), color: u32) {
+    unsafe { draw_box(at.0, id, at.1, at.2, size.0, size.1, color as i32) }
+}
+/// `name`: of the mod's folder `Images`, or one of vanilla's files (`Images/Item_1`).
+pub fn picture(at: (i32, f32, f32), id: i32, scale: f32, color: u32, name: &str) {
+    unsafe { draw_picture(at.0, id, at.1, at.2, scale, color as i32, name.as_ptr(), name.len() as i32) }
+}
+/// A layer of vanilla's interface is not drawn (`Resource Bars`, `Hotbar`, `Map / Minimap`, …).
+pub fn hide(layer: &str) {
+    unsafe { hide_layer(layer.as_ptr(), layer.len() as i32) }
+}
+/// Instead of what would play: a track of the mod (`names::MUSIC`) or the number of one of vanilla.
+pub fn play_music(track: i32) {
+    unsafe { music(track) }
+}
+/// The sky has so `much` (0 to 1) of this color.
+pub fn color_sky([red, green, blue]: [f32; 3], much: f32) {
+    unsafe { sky(red, green, blue, much) }
+}
+/// A shader of the mod's folder `Shaders` runs, with three numbers of its own.
+pub fn run_shader(name: &str, strength: f32, own: [f32; 3]) {
+    unsafe { shader(name.as_ptr(), name.len() as i32, strength, own[0], own[1], own[2]) }
+}
+pub fn is_in_biome(player: Player, name: &str) -> bool {
+    unsafe { in_biome(player.0, name.as_ptr(), name.len() as i32) != 0 }
 }
 
 /// A number that is asked for once: `static BOLT: Number = Number::new(names::PROJECTILE, "ember_bolt");`, then `BOLT.get()`.

@@ -21,6 +21,11 @@ pub struct PassList {
     pub passes: Vec<Pass>,
 }
 
+/// The names of all of vanilla's passes.
+pub fn pass_names() -> impl Iterator<Item = &'static str> {
+    include_str!("../data/passes.txt").lines().skip(1).filter_map(|l| l.split_once('\t')).map(|l| l.1)
+}
+
 impl PassList {
     /// `WorldGen.AddPasses` and `DisablePassesForSpecialSeeds`: vanilla's passes for a started world (the seeds are known after `Reset`).
     pub fn vanilla(g: &Gen) -> PassList {

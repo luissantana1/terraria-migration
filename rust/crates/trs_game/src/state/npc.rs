@@ -45853,7 +45853,8 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         }
         tile::half_brick(g, g.grid.at(num200, (num201 + 1i32)));
         if ((tile::nactive(g, g.grid.at(num200, (num201 - 1i32)))
-            && (((g.grid.at(num200, (num201 - 1i32)).type_.get() as i32) == 10i32) || ((g.grid.at(num200, (num201 - 1i32)).type_.get() as i32) == 388i32)))
+            && (((g.grid.at(num200, (num201 - 1i32)).type_.get() as i32) == 10i32)
+                || (crate::mods::tile_like(g, (g.grid.at(num200, (num201 - 1i32)).type_.get() as i32)) == 388i32)))
             & flag8)
         {
             {
@@ -45923,7 +45924,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     v_.set(t_);
                 }
                 let mut num202: i32 = 5i32;
-                if ((g.grid.at(num200, (num201 - 1i32)).type_.get() as i32) == 388i32) {
+                if (crate::mods::tile_like(g, (g.grid.at(num200, (num201 - 1i32)).type_.get() as i32)) == 388i32) {
                     num202 = 2i32;
                 }
                 {
@@ -45981,7 +45982,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             );
                         }
                     } else {
-                        if ((g.grid.at(num200, (num201 - 1i32)).type_.get() as i32) == 10i32) {
+                        if (crate::mods::tile_like(g, (g.grid.at(num200, (num201 - 1i32)).type_.get() as i32)) == 10i32) {
                             let mut flag30: bool = world_gen::open_door(g, num200, (num201 - 1i32), this.direction.get());
                             if !flag30 {
                                 unsafe { this.ai.r() }.at((3i32) as usize).set((num58 as f32));
@@ -46004,7 +46005,7 @@ pub fn ai_003_fighters<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 );
                             }
                         }
-                        if ((g.grid.at(num200, (num201 - 1i32)).type_.get() as i32) == 388i32) {
+                        if (crate::mods::tile_like(g, (g.grid.at(num200, (num201 - 1i32)).type_.get() as i32)) == 388i32) {
                             let mut flag31: bool = world_gen::shift_tall_gate(g, num200, (num201 - 1i32), false, false);
                             if !flag31 {
                                 unsafe { this.ai.r() }.at((3i32) as usize).set((num58 as f32));
@@ -50500,7 +50501,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     || (((this.position.get().x + ((this.width.get() / 2i32) as f32)) / 16.0f32) < ((this.door_x.get() - 2i32) as f32))))
             {
                 let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, this.door_x.get(), this.door_y.get());
-                if ((tile_safely.type_.get() as i32) == 11i32) {
+                if (crate::mods::tile_like(g, (tile_safely.type_.get() as i32)) == 11i32) {
                     if world_gen::close_door(g, this.door_x.get(), this.door_y.get(), false) {
                         this.close_door.set(false);
                         net_message::send_data(
@@ -50525,7 +50526,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     {
                         this.close_door.set(false);
                     }
-                } else if ((tile_safely.type_.get() as i32) == 389i32) {
+                } else if (crate::mods::tile_like(g, (tile_safely.type_.get() as i32)) == 389i32) {
                     if world_gen::shift_tall_gate(g, this.door_x.get(), this.door_y.get(), true, false) {
                         this.close_door.set(false);
                         net_message::send_data(
@@ -50789,7 +50790,8 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 let mut tile_safely5: TileRef<'a> = framing::get_tile_safely_i32_i32(g, num24, (num25 - 2i32));
                 let mut flag26: bool = ((this.height.get() / 16i32) < 3i32);
                 if (((this.town_npc.get() && tile::nactive(g, tile_safely5))
-                    && (((tile_safely5.type_.get() as i32) == 10i32) || ((tile_safely5.type_.get() as i32) == 388i32)))
+                    && ((crate::mods::tile_like(g, (tile_safely5.type_.get() as i32)) == 10i32)
+                        || (crate::mods::tile_like(g, (tile_safely5.type_.get() as i32)) == 388i32)))
                     && ((g.rand().next_i32(10i32) == 0i32) | flag))
                 {
                     if (g.main.net_mode.get() != 1i32) {
@@ -64063,7 +64065,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                             );
                         }
                     } else {
-                        if ((tile_safely4.type_.get() as i32) == 10i32) {
+                        if (crate::mods::tile_like(g, (tile_safely4.type_.get() as i32)) == 10i32) {
                             let mut flag41: bool = world_gen::open_door(g, num63, (num64 - 1i32), this.direction.get());
                             if !flag41 {
                                 unsafe { this.ai.r() }.at((3i32) as usize).set((num21 as f32));
@@ -64086,7 +64088,7 @@ pub fn ai_107_improved_walkers<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 );
                             }
                         }
-                        if ((tile_safely4.type_.get() as i32) == 388i32) {
+                        if (crate::mods::tile_like(g, (tile_safely4.type_.get() as i32)) == 388i32) {
                             let mut flag42: bool = world_gen::shift_tall_gate(g, num63, (num64 - 1i32), false, false);
                             if !flag42 {
                                 unsafe { this.ai.r() }.at((3i32) as usize).set((num21 as f32));
@@ -74376,6 +74378,12 @@ pub fn attempt_to_convert_npc_to_evil<'a>(g: &'a Gen, this: &Ref<npc::Object>, m
 /// `NPC.BannerID` (NPC.cs:7679).
 #[inline]
 pub fn banner_id<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
+    return crate::mods::npc_own_kind(g, this.clone(), npc::banner_id_of_vanilla(g, this));
+}
+
+/// `NPC.BannerIDOfVanilla` (NPC.cs:7679).
+#[inline]
+pub fn banner_id_of_vanilla<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
     if (this.net_id.get() >= (-10i32)) {
         return this.net_id.get();
     }
@@ -132568,7 +132576,9 @@ pub fn spawn_npc<'a>(g: &'a Gen) {
         return;
     }
     coin_loss_revenge_system::check_respawns(g, &g.npc.revenge_manager.get());
-    npc_spawner::spawn_npc(g, &npc_spawner::new(g));
+    if crate::mods::spawn_npcs(g) {
+        npc_spawner::spawn_npc(g, &npc_spawner::new(g));
+    }
 }
 
 /// `NPC.SpawnOnPlayer` (NPC.cs:81461).

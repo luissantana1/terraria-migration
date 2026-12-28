@@ -25,6 +25,8 @@ flate2 = "1.1.10"
 # The pictures of mods (plan 82): only the size, and whether they are whole; their sounds the same.
 png = "0.18"
 trs_assets = { path = "../trs_assets" }
+# Their shaders, so that a mistake is said when they are read.
+trs_shader = { path = "../trs_shader" }
 # What a mod says of itself.
 toml = { version = "1.1", default-features = false, features = ["parse", "serde", "std"] }
 # The code of mods.

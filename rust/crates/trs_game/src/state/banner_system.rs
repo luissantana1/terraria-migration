@@ -57,13 +57,16 @@ pub fn add_kill<'a>(g: &'a Gen, mut banner: i32) {
 }
 
 /// `GameContent.BannerSystem.AddNPCKillBy` (BannerSystem.cs:231).
-#[inline]
 pub fn add_npc_kill_by<'a>(g: &'a Gen, mut npc_type: i32, mut plr: i32) {
     if (g.main.net_mode.get() == 1i32) {
         return;
     }
     let mut num: i32 = banner_system::np_cto_banner(g, npc_type);
     if (num <= 0i32) {
+        return;
+    }
+    if (num >= 293i32) {
+        crate::mods::banner_kill(g, num, plr);
         return;
     }
     banner_system::add_kill(g, num);
@@ -95,6 +98,9 @@ pub fn add_npc_kill_by<'a>(g: &'a Gen, mut npc_type: i32, mut plr: i32) {
 
 /// `GameContent.BannerSystem.BannerToItem` (BannerSystem.cs:341).
 pub fn banner_to_item<'a>(g: &'a Gen, mut banner: i32) -> i32 {
+    if (banner >= 293i32) {
+        return crate::mods::banner_item(g, banner);
+    }
     let mut num: i32 = 0i32;
     if (banner == 292i32) {
         return 5673i32;
@@ -143,6 +149,9 @@ pub fn banner_to_item<'a>(g: &'a Gen, mut banner: i32) -> i32 {
 
 /// `GameContent.BannerSystem.BannerToNPC` (BannerSystem.cs:1156).
 pub fn banner_to_npc<'a>(g: &'a Gen, mut i: i32) -> i32 {
+    if (i >= 293i32) {
+        return crate::mods::banner_npc(g, i);
+    }
     return (match i {
         1i32 => 102i32,
         2i32 => 250i32,
@@ -475,6 +484,9 @@ pub fn get_claimable_banner_counts<'a>(g: &'a Gen) -> Arr<u16> {
 /// `GameContent.BannerSystem.GetKillCount` (BannerSystem.cs:134).
 #[inline]
 pub fn get_kill_count<'a>(g: &'a Gen, mut banner: i32) -> i32 {
+    if (banner >= 293i32) {
+        return crate::mods::banner_kills(g, banner);
+    }
     return unsafe { g.banner_system.kill_count.r() }.at((banner) as usize).get();
 }
 
@@ -566,6 +578,10 @@ pub fn load<'a>(g: &'a Gen, mut reader: Stream, mut version: i32) {
 
 /// `GameContent.BannerSystem.NPCtoBanner` (BannerSystem.cs:403).
 pub fn np_cto_banner<'a>(g: &'a Gen, mut i: i32) -> i32 {
+    let mut own: i32 = crate::mods::npc_banner(g, i);
+    if (own > 0i32) {
+        return own;
+    }
     match i {
         102i32 => {
             return 1i32;

@@ -1,0 +1,6 @@
+# A biome is where enough of its tiles are (vanilla counts so too), or a place of vanilla (`where`), or both. It has its music.
+[[biome]]
+name = "hearthlands"
+tiles = ["hearth:brick"]
+count = 40
+music = "hearth:embers"

@@ -49,8 +49,38 @@ pub trait Hooks {
     fn chat(&self, g: &Game, n: &Npc) -> Option<String> {
         None
     }
-    /// Before each tick of a world.
+    /// Before each tick of a world (not at the computers of those who have joined).
     fn world_tick(&self, g: &Game) {}
+    /// Once in a new world, after vanilla's passes and the ores of mods.
+    fn world_generate(&self, g: &Game) {}
+    /// False: vanilla lets nothing appear by itself this tick.
+    fn world_spawn(&self, g: &Game) -> bool {
+        true
+    }
+    /// So many times as often, and so many times as many, as vanilla has it around him.
+    fn spawn_rate(&self, g: &Game, p: &Player) -> Option<f32> {
+        None
+    }
+    fn spawn_most(&self, g: &Game, p: &Player) -> Option<f32> {
+        None
+    }
+    /// After each tick, for the one who plays here: what is drawn, heard and hidden until the next one (`mods::show`).
+    fn draw(&self, g: &Game, p: &Player) {}
+    /// Something drawn with a number was clicked (0 left, 1 right).
+    fn click(&self, g: &Game, p: &Player, id: i32, button: i32) {}
+    /// His own button in a talk (`talks.toml`).
+    fn talk(&self, g: &Game, p: &Player, n: &Npc, name: &str) {}
+    /// The words behind `/` it knows.
+    fn commands(&self) -> &[String] {
+        &[]
+    }
+    fn command(&self, g: &Game, p: &Player, name: &str, rest: &str) {}
+    /// What its own copy at another computer has sent (`wire::send`); `from`: the player's slot, -1 the server.
+    fn message(&self, g: &Game, from: i32, what: &[u8]) {}
+    /// The mod's.
+    fn name(&self) -> &str {
+        ""
+    }
 
     fn can_use(&self, g: &Game, p: &Player, i: &Item) -> bool {
         true
@@ -325,4 +355,22 @@ pub fn projectile_hit_npc(g: &Game, p: Projectile, n: Npc, damage: i32, knock_ba
 #[inline]
 pub fn projectile_hit_player(g: &Game, p: Projectile, who: Player) {
     own(g, &p, (), |all| all.iter().for_each(|m| m.projectile_hit_player(g, &p, &who)));
+}
+
+// ---- 14d: spawning. Each function has the last word of the mods before it.
+
+/// False: vanilla lets nothing appear this tick.
+#[inline]
+pub fn spawn_npcs(g: &Game) -> bool {
+    ask(g.mods.who(Of::World, 0), |m| m.world_spawn(g))
+}
+/// About one in so many ticks something appears.
+pub fn spawn_rate(g: &Game, p: Player, rate: i32) -> i32 {
+    let more = g.mods.who(Of::Player, 0).iter().filter_map(|m| m.spawn_rate(g, &p)).fold(1.0, |a, b| a * b.max(0.0));
+    if more == 1.0 { rate } else if more <= 0.0 { i32::MAX } else { ((rate as f32 / more) as i32).max(1) }
+}
+/// How many there are at most around a player.
+pub fn most_spawns(g: &Game, p: Player, most: i32) -> i32 {
+    let more = g.mods.who(Of::Player, 0).iter().filter_map(|m| m.spawn_most(g, &p)).fold(1.0, |a, b| a * b.max(0.0));
+    if more == 1.0 { most } else { ((most as f32 * more) as i32).clamp(0, 150) }
 }

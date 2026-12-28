@@ -251,6 +251,11 @@ pub fn weather_text(t: &InfoTexts, line: WeatherLine) -> String {
 /// The jar of souls' kill line (Main.cs 48111-48119): `Lang.GetNPCNameValue(BannerToNPC(lastCreatureHit)) + ": " +
 /// BannerSystem.GetKillCount(lastCreatureHit)`. The kill count is the banner block's (`HostBanners::kill_count`, zero with no block).
 pub fn kill_line(banner: i32, banners: Option<&HostBanners>, npc_name: &dyn Fn(i32) -> String) -> String {
+    use terraria_rs::item::modded::{VANILLA_BANNERS, VANILLA_NPCS};
+    // The banners of mods' NPCs are named; how many of them fell only the game knows.
+    if banner >= VANILLA_BANNERS {
+        return npc_name(banner - VANILLA_BANNERS + VANILLA_NPCS);
+    }
     let npc = trs_ui::banner_tables::banner_to_npc(banner);
     let kills = banners.and_then(|b| b.kill_count.get(banner as usize).copied()).unwrap_or(0);
     format!("{}: {}", npc_name(npc), kills)

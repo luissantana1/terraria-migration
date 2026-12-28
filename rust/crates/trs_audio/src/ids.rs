@@ -2,6 +2,9 @@
 //! `tools/gen-sound-tables.py`); the registries own it as `Vec`s so a mod can add styles, trackable sounds and music
 //! (mod-ready rule 1: every count is a length, none is assumed).
 
+/// `Main.maxMusic`.
+pub const VANILLA_MUSIC: usize = 105;
+
 use std::cmp::Ordering;
 use std::collections::HashMap;
 

@@ -10,15 +10,22 @@ use super::reach::{self, numbers::names};
 use crate::game::Game;
 use crate::state::{buff_id, item_id, npcid, projectile_id, tile_id, wall_id};
 use std::cell::{Cell, RefCell};
+use std::hash::{Hash, Hasher};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Duration;
+use terraria_rs::item::modded::DrawnWhat;
 use trs_worldgen::vals::Vector2;
-use wasmtime::{AsContextMut, Caller, Config, Engine, ExternType, Instance, Linker, Store, TypedFunc, ValType, WasmParams, WasmResults};
+use wasmtime::{AsContextMut, Caller, Config, Engine, ExternType, Instance, Linker, Store, StoreLimits, StoreLimitsBuilder, TypedFunc, ValType, WasmParams, WasmResults};
 
 /// The clock that ends a call which does not come back: after a second.
 const BEAT: Duration = Duration::from_millis(10);
 const LONGEST_BEATS: u64 = 100;
+/// `world_generate` may take a minute: nobody plays yet.
+const LONGEST_GENERATE: u64 = 6000;
+/// Of one mod. More is refused, as on a computer that has no more.
+const MEMORY: usize = 256 << 20;
 
 /// One for all mods, with its clock; both start with the first mod that has code.
 fn engine() -> Result<&'static Engine, String> {
@@ -71,6 +78,7 @@ struct Now {
     /// The mod's name.
     of: String,
     shared: Rc<Shared>,
+    limits: StoreLimits,
 }
 
 impl Now {
@@ -102,6 +110,14 @@ fn text(c: &mut Caller<'_, Now>, at: i32, len: i32) -> Result<String, wasmtime::
     Ok(String::from_utf8_lossy(b).into_owned())
 }
 
+/// Any bytes of the module's memory; at most a message's worth.
+fn bytes(c: &mut Caller<'_, Now>, at: i32, len: i32) -> Result<Vec<u8>, wasmtime::Error> {
+    let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+    let (at, len) = (at as u32 as usize, len as u32 as usize);
+    let b = memory.data(&*c).get(at..at.saturating_add(len)).filter(|_| len <= super::wire::LONGEST);
+    b.map(<[u8]>::to_vec).ok_or_else(|| wasmtime::Error::msg("bytes outside the memory, or too many"))
+}
+
 /// The number of a thing by its name, the mod's own first.
 fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
     let kind = match what {
@@ -116,6 +132,7 @@ fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
         names::PREFIX => What::Prefix,
         names::SET => What::Set,
         names::MOUNT => What::Mount,
+        names::MUSIC => What::Music,
         _ => return Err(format!("no kind of names has the number {what}")),
     };
     let l = &g.mods.loaded;
@@ -128,6 +145,7 @@ fn number(g: &Game, of: &str, what: i32, name: &str) -> Result<i32, String> {
         What::Tile => tile_id::search_id(name),
         What::Wall => wall_id::search_id(name),
         What::Sound => crate::given::sound_number(g, name),
+        What::Music => name.parse().ok(),
         What::Class | What::Prefix | What::Set | What::Mount => None,
     };
     own.or_else(vanilla).ok_or(format!("nobody knows {name:?}"))
@@ -166,6 +184,7 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         spawn_npc |c, x: f32, y: f32, kind: i32, ai0: f32, ai1: f32, ai2: f32, ai3: f32| waiting(c, |g| reach::spawn_npc(g, x, y, kind, [ai0, ai1, ai2, ai3]));
         summon |c, player: i32, kind: i32| waiting(c, |g| reach::summon(g, player, kind));
         npc_shoot |c, npc: i32, x: f32, y: f32, speed_x: f32, speed_y: f32, kind: i32, damage: i32, knock_back: f32, ai0: f32, ai1: f32| waiting(c, |g| reach::npc_shoot(g, npc, x, y, speed_x, speed_y, kind, damage, knock_back, ai0, ai1));
+        nearest_enemy |c, x: f32, y: f32, far: f32, seen: i32| wasmtime::Result::Ok(reach::nearest_enemy(c.data().game()?, x, y, far, seen != 0));
         count_npcs |c, kind: i32| wasmtime::Result::Ok(reach::count_npcs(c.data().game()?, kind));
         target |c, npc: i32, turn: i32| waiting(c, |g| reach::target(g, npc, turn != 0));
         mark |c, at: i32, len: i32| {
@@ -207,6 +226,51 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let name = text(&mut c, at, len)?;
             number(c.data().game()?, &c.data().of, what, &name).map_err(no)
         };
+        setting |c, at: i32, len: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            super::settings::setting(c.data().game()?, &name).map_err(no)
+        };
+        key |c, player: i32, at: i32, len: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            let g = c.data().game()?;
+            reach::a_player(g, player).and_then(|p| super::settings::key(g, &p, &name)).map_err(no)
+        };
+        heard |c, at: i32, most: i32| {
+            let b = c.data().game()?.mods.heard.borrow().clone();
+            let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+            let n = b.len().min(most.max(0) as usize);
+            memory.write(&mut c, at as u32 as usize, &b[..n]).map_err(|_| wasmtime::Error::msg("a text outside the memory"))?;
+            wasmtime::Result::Ok(b.len() as i32)
+        };
+        send |c, to: i32, at: i32, len: i32| {
+            let b = bytes(&mut c, at, len)?;
+            let of = c.data().of.clone();
+            waiting(c, |g| super::wire::send(g, &of, to, &b))
+        };
+        draw_text |c, place: i32, id: i32, x: f32, y: f32, scale: f32, color: i32, at: i32, len: i32| {
+            let t = text(&mut c, at, len)?;
+            super::show::draw(c.data().game()?, &c.data().of, place, id, [x, y], [scale, scale], color, DrawnWhat::Text(t)).map_err(no)
+        };
+        draw_box |c, place: i32, id: i32, x: f32, y: f32, width: f32, height: f32, color: i32| super::show::draw(c.data().game()?, &c.data().of, place, id, [x, y], [width, height], color, DrawnWhat::Box).map_err(no);
+        draw_picture |c, place: i32, id: i32, x: f32, y: f32, scale: f32, color: i32, at: i32, len: i32| {
+            let t = text(&mut c, at, len)?;
+            super::show::draw(c.data().game()?, &c.data().of, place, id, [x, y], [scale, scale], color, DrawnWhat::Picture(t)).map_err(no)
+        };
+        hide_layer |c, at: i32, len: i32| {
+            let t = text(&mut c, at, len)?;
+            wasmtime::Result::Ok(super::show::hide(c.data().game()?, &t))
+        };
+        music |c, track: i32| wasmtime::Result::Ok(super::show::music(c.data().game()?, track));
+        sky |c, red: f32, green: f32, blue: f32, much: f32| wasmtime::Result::Ok(super::show::sky(c.data().game()?, [red, green, blue], much));
+        shader |c, at: i32, len: i32, strength: f32, a: f32, b: f32, d: f32| {
+            let t = text(&mut c, at, len)?;
+            super::show::shader(c.data().game()?, &c.data().of, &t, [strength, a, b, d]).map_err(no)
+        };
+        in_biome |c, player: i32, at: i32, len: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            let g = c.data().game()?;
+            reach::a_player(g, player).map(|p| super::biomes::in_biome(g, &p, &name) as i32).map_err(no)
+        };
         say |c, at: i32, len: i32| {
             let t = text(&mut c, at, len)?;
             println!("[MODS] {}: {t}", c.data().of);
@@ -221,7 +285,13 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
 macro_rules! functions {
     ($($field:ident $of:ident $end:literal $form:literal ($($p:ty),*) $r:ty;)*) => {
         #[derive(Default)]
-        struct Calls { $($field: Option<TypedFunc<($($p,)*), $r>>,)* }
+        struct Calls {
+            $($field: Option<TypedFunc<($($p,)*), $r>>,)*
+            /// `command_NAME` and `talk_NAME`.
+            commands: Vec<TypedFunc<(i32,), ()>>,
+            names: Vec<String>,
+            talks: Vec<(String, TypedFunc<(i32, i32), ()>)>,
+        }
         const FUNCTIONS: &[(Of, &str, &str)] = &[$((Of::$of, $end, $form)),*];
         impl Calls {
             fn put(&mut self, i: &Instance, s: &mut Store<Now>, e: &Export) -> Result<(), wasmtime::Error> {
@@ -229,6 +299,12 @@ macro_rules! functions {
                     self.$field = Some(i.get_typed_func(s, &e.name)?);
                     return Ok(());
                 })*
+                if let Some(n) = e.name.strip_prefix("command_") {
+                    self.commands.push(i.get_typed_func(s, &e.name)?);
+                    self.names.push(n.to_string());
+                } else if let Some(n) = e.name.strip_prefix("talk_") {
+                    self.talks.push((n.to_string(), i.get_typed_func(s, &e.name)?));
+                }
                 Ok(())
             }
         }
@@ -259,6 +335,13 @@ functions! {
     arrives Npc "can_arrive" ">i" () i32;
     chat Npc "chat" "i>" (i32) ();
     world_tick World "tick" ">" () ();
+    world_generate World "generate" ">" () ();
+    world_spawn World "spawn" ">i" () i32;
+    spawn_rate Player "spawn_rate" "i>f" (i32) f32;
+    spawn_most Player "spawn_most" "i>f" (i32) f32;
+    draw Player "draw" "i>" (i32) ();
+    click Player "click" "iii>" (i32, i32, i32) ();
+    message Player "message" "ii>" (i32, i32) ();
     tile_tick Tile "tick" "ii>" (i32, i32) ();
     tile_use Tile "use" "iii>i" (i32, i32, i32) i32;
     tile_break Tile "break" "ii>" (i32, i32) ();
@@ -271,8 +354,29 @@ functions! {
 
 impl Code {
     /// Compiles a module; whether it asks for something the game has not is said here.
-    pub fn read(bytes: &[u8]) -> Result<Code, String> {
-        let m = wasmtime::Module::new(engine()?, bytes).map_err(said)?;
+    /// `ready`: the file where the compiled one is kept for the next start. A larger mod takes seconds to compile.
+    pub fn read(bytes: &[u8], ready: &Path) -> Result<Code, String> {
+        let mut h = std::hash::DefaultHasher::new();
+        bytes.hash(&mut h);
+        let print = h.finish().to_le_bytes();
+        let kept = std::fs::read(ready).ok().filter(|b| b.starts_with(&print));
+        // SAFETY: `ready` lies in the game's own folder, not in the mod's, and was written below from what this program has compiled; one of another
+        // version of the game or of another computer is refused by its head.
+        let m = match kept.and_then(|b| unsafe { wasmtime::Module::deserialize(engine().ok()?, &b[8..]) }.ok()) {
+            Some(m) => m,
+            None => {
+                let m = wasmtime::Module::new(engine()?, bytes).map_err(said)?;
+                // Two games may start at once: each writes its own and puts it there whole. Without it the next start compiles again.
+                let new = ready.with_extension(format!("{}.new", std::process::id()));
+                if let (Ok(b), Some(d)) = (m.serialize(), ready.parent()) {
+                    let done = std::fs::create_dir_all(d).and_then(|_| std::fs::write(&new, [&print, b.as_slice()].concat())).and_then(|_| std::fs::rename(&new, ready));
+                    if done.is_err() {
+                        let _ = std::fs::remove_file(&new);
+                    }
+                }
+                m
+            }
+        };
         linker().and_then(|l| l.instantiate_pre(&m)).map_err(said)?;
         Ok(Code(m))
     }
@@ -280,20 +384,27 @@ impl Code {
     /// Finds what each function listens to. `own`: the numbers of the mod's things by their names.
     pub fn exports(&self, own: &dyn Fn(What, &str) -> Option<i32>) -> Result<Vec<Export>, String> {
         let mut all = vec![];
+        let letter = |t: ValType| match t {
+            ValType::I32 => 'i',
+            ValType::F32 => 'f',
+            _ => '?',
+        };
         for e in self.0.exports() {
             let ExternType::Func(f) = e.ty() else { continue };
+            let found = f.params().map(letter).chain(['>']).chain(f.results().map(letter)).collect::<String>();
+            if let Some(form) = [("command_", "i>"), ("talk_", "ii>")].iter().find(|s| e.name().starts_with(s.0)).map(|s| s.1) {
+                if found != form {
+                    return Err(format!("the function {}: it is {found} and must be {form} (i: i32, f: f32, after > the answer)", e.name()));
+                }
+                all.push(Export { name: e.name().to_string(), of: Of::Player, kind: None, end: "" });
+                continue;
+            }
             let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc), ("world_", Of::World), ("tile_", Of::Tile), ("set_", Of::Set), ("player_", Of::Player)];
             let Some((rest, of)) = starts.iter().find_map(|(s, of)| Some((e.name().strip_prefix(s)?, *of))) else { continue };
             let rest = if matches!(of, Of::World | Of::Player) { format!("all_{rest}") } else { rest.to_string() };
             // The longest end that fits: `x_post_ai` is no `ai` of `x_post`.
             let fits = FUNCTIONS.iter().filter(|f| f.0 == of).filter_map(|f| Some((rest.strip_suffix(f.1)?.strip_suffix('_')?, f)));
             let (thing, &(_, end, form)) = fits.max_by_key(|f| f.1 .1.len()).ok_or(format!("the function {}: nothing ends so (see rust/mods/api)", e.name()))?;
-            let letter = |t: ValType| match t {
-                ValType::I32 => 'i',
-                ValType::F32 => 'f',
-                _ => '?',
-            };
-            let found = f.params().map(letter).chain(['>']).chain(f.results().map(letter)).collect::<String>();
             if found != form {
                 return Err(format!("the function {}: it is {found} and must be {form} (i: i32, f: f32, after > the answer)", e.name()));
             }
@@ -318,7 +429,9 @@ impl Code {
     /// The module for one game, and who listens to what in it.
     pub fn start(&self, of: &str, exports: &[Export]) -> Result<Vec<(Of, Option<i32>, Rc<dyn Hooks>)>, String> {
         let shared = Rc::new(Shared { inside: Cell::new(std::ptr::null_mut()), off: Cell::new(false) });
-        let mut store = Store::new(engine()?, Now { game: std::ptr::null(), of: of.to_string(), shared: shared.clone() });
+        let limits = StoreLimitsBuilder::new().memory_size(MEMORY).build();
+        let mut store = Store::new(engine()?, Now { game: std::ptr::null(), of: of.to_string(), shared: shared.clone(), limits });
+        store.limiter(|n| &mut n.limits);
         store.set_epoch_deadline(LONGEST_BEATS);
         let instance = linker().and_then(|l| l.instantiate(&mut store, &self.0)).map_err(said)?;
         // What a library of Rust has to do first, if anything.
@@ -348,27 +461,33 @@ struct Module {
 
 impl Module {
     fn call<P: WasmParams, R: WasmResults>(&self, g: &Game, f: &Option<TypedFunc<P, R>>, with: P) -> Option<R> {
+        self.call_for(LONGEST_BEATS, g, f, with)
+    }
+    fn call_for<P: WasmParams, R: WasmResults>(&self, beats: u64, g: &Game, f: &Option<TypedFunc<P, R>>, with: P) -> Option<R> {
         let f = f.as_ref()?;
         if self.shared.off.get() {
             return None;
         }
-        fn run<P: WasmParams, R: WasmResults>(mut c: impl AsContextMut<Data = Now>, g: &Game, f: &TypedFunc<P, R>, with: P) -> Result<R, wasmtime::Error> {
-            c.as_context_mut().set_epoch_deadline(LONGEST_BEATS);
+        fn run<P: WasmParams, R: WasmResults>(mut c: impl AsContextMut<Data = Now>, beats: u64, g: &Game, f: &TypedFunc<P, R>, with: P) -> Result<R, wasmtime::Error> {
+            c.as_context_mut().set_epoch_deadline(beats);
             let before = std::mem::replace(&mut c.as_context_mut().data_mut().game, g);
             let r = f.call(c.as_context_mut(), with);
             c.as_context_mut().data_mut().game = before;
             r
         }
+        let began = g.mods.share.begin();
         let inside = self.shared.inside.get();
         let went = if inside.is_null() {
-            run(&mut *self.store.borrow_mut(), g, f, with)
+            run(&mut *self.store.borrow_mut(), beats, g, f, with)
         } else {
             // SAFETY: set by `waiting`, which holds the caller for as long as this is set and does not touch it meanwhile.
-            run(unsafe { &mut *inside }, g, f, with)
+            run(unsafe { &mut *inside }, beats, g, f, with)
         };
+        g.mods.share.end(&self.of, began);
         went.map_err(|e| {
             // A call inside another one of the same mod may have failed first.
             if !self.shared.off.replace(true) {
+                g.mods.failed.borrow_mut().push(self.of.clone());
                 super::tell(g, format!("The mod {} failed and is switched off until the next start: {}", self.of, said(e)));
             }
         })
@@ -378,6 +497,12 @@ impl Module {
     fn asks<P: WasmParams>(&self, g: &Game, f: &Option<TypedFunc<P, i32>>, with: P) -> bool {
         self.call(g, f, with) != Some(0)
     }
+    /// With something to read by `heard`.
+    fn hears<P: WasmParams>(&self, g: &Game, f: &Option<TypedFunc<P, ()>>, with: P, what: &[u8]) {
+        let before = g.mods.heard.replace(what.to_vec());
+        self.call(g, f, with);
+        g.mods.heard.replace(before);
+    }
     /// `pre_ai` and, in vanilla's place, `ai`.
     fn moves(&self, g: &Game, pre: &Option<TypedFunc<(i32,), i32>>, ai: &Option<TypedFunc<(i32,), ()>>, who: i32) -> bool {
         self.asks(g, pre, (who,)) && self.call(g, ai, (who,)).is_none()
@@ -385,6 +510,43 @@ impl Module {
 }
 
 impl Hooks for Module {
+    fn name(&self) -> &str {
+        &self.of
+    }
+    fn world_generate(&self, g: &Game) {
+        self.call_for(LONGEST_GENERATE, g, &self.calls.world_generate, ());
+    }
+    fn world_spawn(&self, g: &Game) -> bool {
+        self.asks(g, &self.calls.world_spawn, ())
+    }
+    fn spawn_rate(&self, g: &Game, p: &Player) -> Option<f32> {
+        self.call(g, &self.calls.spawn_rate, (p.who_am_i.get(),))
+    }
+    fn spawn_most(&self, g: &Game, p: &Player) -> Option<f32> {
+        self.call(g, &self.calls.spawn_most, (p.who_am_i.get(),))
+    }
+    fn draw(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.draw, (p.who_am_i.get(),));
+    }
+    fn click(&self, g: &Game, p: &Player, id: i32, button: i32) {
+        self.call(g, &self.calls.click, (p.who_am_i.get(), id, button));
+    }
+    fn message(&self, g: &Game, from: i32, what: &[u8]) {
+        self.hears(g, &self.calls.message, (from, what.len() as i32), what);
+    }
+    fn commands(&self) -> &[String] {
+        &self.calls.names
+    }
+    fn command(&self, g: &Game, p: &Player, name: &str, rest: &str) {
+        if let Some(n) = self.calls.names.iter().position(|c| c == name) {
+            self.hears(g, &Some(self.calls.commands[n].clone()), (p.who_am_i.get(),), rest.as_bytes());
+        }
+    }
+    fn talk(&self, g: &Game, p: &Player, n: &Npc, name: &str) {
+        if let Some((_, f)) = self.calls.talks.iter().find(|t| t.0 == name) {
+            self.call(g, &Some(f.clone()), (p.who_am_i.get(), n.who_am_i.get()));
+        }
+    }
     fn pre_ai(&self, g: &Game, n: &Npc) -> bool {
         self.moves(g, &self.calls.pre_ai, &self.calls.ai, n.who_am_i.get())
     }

@@ -39,17 +39,23 @@ pub const KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE: u16 = 17;
 pub const KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES: u16 = 18;
 /// `Terraria.GameContent.NPCInteractions+Actions+TinkererReforge`.
 pub const KIND_NPC_INTERACTIONS_ACTIONS_TINKERER_REFORGE: u16 = 19;
+/// `Terraria.Host.ModTalk`.
+pub const KIND_MOD_TALK: u16 = 20;
 /// `Terraria.GameContent.NPCInteraction` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
     /// The class the object was made as.
     pub kind: Var<u16>,
+    pub mod_talk_number: Var<i32>,
     pub npc_interactions_actions_open_shop_custom_text_key: Var<Str>,
     pub npc_interactions_actions_open_shop_npc_type: Var<i32>,
     pub npc_interactions_actions_open_shop_shop_index: Var<i32>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        if matches!(self.kind.get(), KIND_MOD_TALK) {
+            f("number", &self.mod_talk_number);
+        }
         if matches!(self.kind.get(), KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SHOP) {
             f("_customTextKey", &self.npc_interactions_actions_open_shop_custom_text_key);
         }
@@ -81,6 +87,7 @@ impl trs_worldgen::check::Fields for Object {
             "Terraria.GameContent.NPCInteractions+Actions+TavernkeepAdvice" => KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE,
             "Terraria.GameContent.NPCInteractions+Actions+TaxCollectorCollectTaxes" => KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES,
             "Terraria.GameContent.NPCInteractions+Actions+TinkererReforge" => KIND_NPC_INTERACTIONS_ACTIONS_TINKERER_REFORGE,
+            "Terraria.Host.ModTalk" => KIND_MOD_TALK,
             _ => 0,
         });
     }
@@ -142,6 +149,7 @@ pub fn v_condition<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> bool 
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interactions_actions_stylist_hair_window::condition(g, this),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interactions_actions_dye_trader_rare_plant::condition(g, this),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interactions_actions_tavernkeep_advice::condition(g, this),
+        npc_interaction::KIND_MOD_TALK => mod_talk::condition(g, this),
         _ => cut("NPCInteraction.Condition of a class the generator does not make"),
     }
 }
@@ -168,6 +176,7 @@ pub fn v_get_show_exclamation<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interaction::get_show_exclamation(g, this),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interaction::get_show_exclamation(g, this),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interaction::get_show_exclamation(g, this),
+        npc_interaction::KIND_MOD_TALK => npc_interaction::get_show_exclamation(g, this),
         _ => cut("NPCInteraction.get_ShowExclamation of a class the generator does not make"),
     }
 }
@@ -194,6 +203,7 @@ pub fn v_get_text<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) -> Str {
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interactions_actions_stylist_hair_window::get_text(g, this),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interactions_actions_dye_trader_rare_plant::get_text(g, this),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interactions_actions_tavernkeep_advice::get_text(g, this),
+        npc_interaction::KIND_MOD_TALK => mod_talk::get_text(g, this),
         _ => cut("NPCInteraction.GetText of a class the generator does not make"),
     }
 }
@@ -220,6 +230,7 @@ pub fn v_interact<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>) {
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interactions_actions_stylist_hair_window::interact(g, this),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interactions_actions_dye_trader_rare_plant::interact(g, this),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interactions_actions_tavernkeep_advice::interact(g, this),
+        npc_interaction::KIND_MOD_TALK => mod_talk::interact(g, this),
         _ => cut("NPCInteraction.Interact of a class the generator does not make"),
     }
 }
@@ -248,6 +259,7 @@ pub fn v_try_add_coins<'a>(g: &'a Gen, this: &Ref<npc_interaction::Object>, chat
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
         npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
+        npc_interaction::KIND_MOD_TALK => npc_interaction::try_add_coins(g, this, chat_color, coin_value),
         _ => cut("NPCInteraction.TryAddCoins of a class the generator does not make"),
     }
 }

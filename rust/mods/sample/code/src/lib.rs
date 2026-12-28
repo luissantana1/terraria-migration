@@ -30,22 +30,12 @@ pub extern "C" fn item_ember_staff_shoot(p: i32, x: f32, y: f32, speed_x: f32, s
     1
 }
 
-fn near(p: Projectile) -> Option<Npc> {
-    let from = p.centre();
-    let far = |n: &Npc| {
-        let c = n.centre();
-        (c.0 - from.0).hypot(c.1 - from.1)
-    };
-    let enemy = |n: &Npc| n.active() && !n.is(npc::FRIENDLY) && n.whole(npc::LIFE_MAX) > 5 && n.whole(npc::DAMAGE) > 0;
-    (0..Npc::SLOTS).map(Npc).filter(enemy).filter(|n| far(n) < 400.0 && sees(from, n.centre())).min_by(|a, b| far(a).total_cmp(&far(b)))
-}
-
 /// In the place of the arrow's: it turns to the next enemy, and falls a little without one.
 #[no_mangle]
 pub extern "C" fn projectile_ember_bolt_ai(p: i32) {
     let p = Projectile(p);
     let (at, (mut x, mut y)) = (p.centre(), p.speed());
-    match near(p) {
+    match Npc::nearest(at, 400.0, true) {
         Some(n) => {
             let to = n.centre();
             let (dx, dy) = (to.0 - at.0, to.1 - at.1);

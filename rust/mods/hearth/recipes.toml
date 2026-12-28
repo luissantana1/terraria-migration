@@ -1,0 +1,27 @@
+[[recipe]]
+result = "hearth:brick"
+stack = 5
+ingredients = [["StoneBlock", 5], ["Torch", 1]]
+station = "Furnace"
+
+[[recipe]]
+result = "hearth:chest"
+ingredients = [["hearth:brick", 8], ["IronBar", 2]]
+station = "WorkBench"
+
+[[recipe]]
+result = "hearth:door"
+ingredients = [["hearth:brick", 6]]
+station = "WorkBench"
+
+[[recipe]]
+result = "hearth:sign"
+ingredients = [["Wood", 6]]
+groups = ["Wood"]
+station = "WorkBench"
+
+[[recipe]]
+result = "hearth:frame"
+ingredients = [["Wood", 4]]
+groups = ["Wood"]
+station = "WorkBench"

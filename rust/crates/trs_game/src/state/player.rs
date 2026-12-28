@@ -17684,6 +17684,9 @@ pub fn has_locked_inventory<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool 
 /// `Player.HasNPCBannerBuff` (Player.cs:44640).
 #[inline]
 pub fn has_npc_banner_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut banner_type: i32) -> bool {
+    if (banner_type >= 293i32) {
+        return crate::mods::banner_near(g, this.clone(), banner_type);
+    }
     return unsafe { player::get_scene_metrics(g).npc_banner_buff.r() }.at((banner_type) as usize).get();
 }
 
@@ -38913,7 +38916,8 @@ pub fn pick_tile<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x: i32, mut y: 
         player_intention_guesser::allow_tracking(g, &this.intention_guesser.get(), 60i32);
         achievements_helper::set_currently_mining(g, true);
         player::clear_mining_cache_at(g, this, x, y, 1i32);
-        if ((g.main.net_mode.get() == 1i32) && unsafe { g.main.tile_container.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()) {
+        if ((g.main.net_mode.get() == 1i32) && crate::mods::send_break(g, x, y)) {
+        } else if ((g.main.net_mode.get() == 1i32) && unsafe { g.main.tile_container.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()) {
             if (((g.grid.at(x, y).type_.get() as i32) == 470i32) || ((g.grid.at(x, y).type_.get() as i32) == 475i32)) {
                 net_message::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
             } else {
@@ -50534,7 +50538,15 @@ pub fn tile_interactions_check<'a>(g: &'a Gen, this: &Ref<player::Object>, mut m
 }
 
 /// `Player.TileInteractionsCheckLongDistance` (Player.cs:32355).
+#[inline]
 pub fn tile_interactions_check_long_distance<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
+    let mut own: i32 = crate::mods::enter_object(g, my_x, my_y);
+    player::tile_interactions_check_long_distance_of_vanilla(g, this, my_x, my_y);
+    crate::mods::leave_object(g, own);
+}
+
+/// `Player.TileInteractionsCheckLongDistanceOfVanilla` (Player.cs:32355).
+pub fn tile_interactions_check_long_distance_of_vanilla<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
     if ((!world_gen::in_world_i32_i32_i32(g, my_x, my_y, 10i32) || g.grid.at(my_x, my_y).is_null()) || !tile::active(g, g.grid.at(my_x, my_y))) {
         return;
     }
@@ -50597,7 +50609,64 @@ pub fn tile_interactions_check_long_distance<'a>(g: &'a Gen, this: &Ref<player::
 }
 
 /// `Player.TileInteractionsMouseOver` (Player.cs:33923).
+#[inline]
 pub fn tile_interactions_mouse_over<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
+    let mut own: i32 = crate::mods::enter_object(g, my_x, my_y);
+    player::tile_interactions_mouse_over_of_vanilla(g, this, my_x, my_y);
+    crate::mods::leave_object(g, own);
+    crate::mods::point_at(g, this.clone(), my_x, my_y);
+}
+
+/// `Player.TileInteractionsMouseOver_Containers` (Player.cs:35100).
+pub fn tile_interactions_mouse_over_containers<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
+    let mut array: Arr<Str> = crate::given::lang_table(g, "chestType");
+    let mut tile: TileRef<'a> = g.grid.at(my_x, my_y);
+    if ((tile.type_.get() as i32) == 467i32) {
+        array = crate::given::lang_table(g, "chestType2");
+    }
+    let mut num: i32 = my_x;
+    let mut num2: i32 = my_y;
+    if (((tile.frame_x.get() as i32) % 36i32) != 0i32) {
+        num -= 1;
+    }
+    if (((tile.frame_y.get() as i32) % 36i32) != 0i32) {
+        num2 -= 1;
+    }
+    let mut num3: i32 = chest::find_chest(g, num, num2);
+    this.cursor_item_icon_id.set((-1i32));
+    let mut num4: i32 = ((tile.frame_x.get() as i32) / 36i32);
+    let mut flag: bool = ((num4 >= 0i32) && (num4 < array.len()));
+    let mut num5: i32 = 0i32;
+    let mut text: Str = (if !flag { Default::default() } else { array.at((num4) as usize).get() });
+    if (num3 < 0i32) {
+        this.cursor_item_icon_text.set(array.at((0i32) as usize).get());
+        this.cursor_item_icon_enabled.set(true);
+    } else {
+        if (unsafe { g.main.chest.r() }.at((num3) as usize).get().name.get() != Str::new("")) {
+            this.cursor_item_icon_text.set(unsafe { g.main.chest.r() }.at((num3) as usize).get().name.get());
+            this.cursor_item_icon_enabled.set(true);
+        } else if flag {
+            this.cursor_item_icon_text.set(text.clone());
+            this.cursor_item_icon_enabled.set(true);
+        }
+        if ((flag && !text.is_null()) && (this.cursor_item_icon_text.get() == text.clone())) {
+            num5 = world_gen::get_chest_icon(g, num4, ((tile.type_.get() as i32) == 467i32));
+            this.cursor_item_icon_text.set(Str::new(""));
+        }
+    }
+    this.no_throw.set(2i32);
+    if (num5 > 0i32) {
+        if (num5 == 3988i32) {
+            num5 = 306i32;
+        }
+        this.cursor_item_icon_id.set(num5);
+        this.cursor_item_icon_enabled.set(true);
+    }
+    this.hovered_chest_index.set(num3);
+}
+
+/// `Player.TileInteractionsMouseOverOfVanilla` (Player.cs:33923).
+pub fn tile_interactions_mouse_over_of_vanilla<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
     if ((my_x != g.player.tile_target_x.get()) || (my_y != g.player.tile_target_y.get())) {
         return;
     }
@@ -51556,56 +51625,16 @@ pub fn tile_interactions_mouse_over<'a>(g: &'a Gen, this: &Ref<player::Object>, 
     }
 }
 
-/// `Player.TileInteractionsMouseOver_Containers` (Player.cs:35100).
-pub fn tile_interactions_mouse_over_containers<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
-    let mut array: Arr<Str> = crate::given::lang_table(g, "chestType");
-    let mut tile: TileRef<'a> = g.grid.at(my_x, my_y);
-    if ((tile.type_.get() as i32) == 467i32) {
-        array = crate::given::lang_table(g, "chestType2");
-    }
-    let mut num: i32 = my_x;
-    let mut num2: i32 = my_y;
-    if (((tile.frame_x.get() as i32) % 36i32) != 0i32) {
-        num -= 1;
-    }
-    if (((tile.frame_y.get() as i32) % 36i32) != 0i32) {
-        num2 -= 1;
-    }
-    let mut num3: i32 = chest::find_chest(g, num, num2);
-    this.cursor_item_icon_id.set((-1i32));
-    let mut num4: i32 = ((tile.frame_x.get() as i32) / 36i32);
-    let mut flag: bool = ((num4 >= 0i32) && (num4 < array.len()));
-    let mut num5: i32 = 0i32;
-    let mut text: Str = (if !flag { Default::default() } else { array.at((num4) as usize).get() });
-    if (num3 < 0i32) {
-        this.cursor_item_icon_text.set(array.at((0i32) as usize).get());
-        this.cursor_item_icon_enabled.set(true);
-    } else {
-        if (unsafe { g.main.chest.r() }.at((num3) as usize).get().name.get() != Str::new("")) {
-            this.cursor_item_icon_text.set(unsafe { g.main.chest.r() }.at((num3) as usize).get().name.get());
-            this.cursor_item_icon_enabled.set(true);
-        } else if flag {
-            this.cursor_item_icon_text.set(text.clone());
-            this.cursor_item_icon_enabled.set(true);
-        }
-        if ((flag && !text.is_null()) && (this.cursor_item_icon_text.get() == text.clone())) {
-            num5 = world_gen::get_chest_icon(g, num4, ((tile.type_.get() as i32) == 467i32));
-            this.cursor_item_icon_text.set(Str::new(""));
-        }
-    }
-    this.no_throw.set(2i32);
-    if (num5 > 0i32) {
-        if (num5 == 3988i32) {
-            num5 = 306i32;
-        }
-        this.cursor_item_icon_id.set(num5);
-        this.cursor_item_icon_enabled.set(true);
-    }
-    this.hovered_chest_index.set(num3);
+/// `Player.TileInteractionsUse` (Player.cs:32430).
+#[inline]
+pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
+    let mut own: i32 = crate::mods::enter_object(g, my_x, my_y);
+    player::tile_interactions_use_of_vanilla(g, this, my_x, my_y);
+    crate::mods::leave_object(g, own);
 }
 
-/// `Player.TileInteractionsUse` (Player.cs:32430).
-pub fn tile_interactions_use<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
+/// `Player.TileInteractionsUseOfVanilla` (Player.cs:32430).
+pub fn tile_interactions_use_of_vanilla<'a>(g: &'a Gen, this: &Ref<player::Object>, mut my_x: i32, mut my_y: i32) {
     if (unsafe { this.owned_projectile_counts.r() }.at((651i32) as usize).get() > 0i32) {
         return;
     }

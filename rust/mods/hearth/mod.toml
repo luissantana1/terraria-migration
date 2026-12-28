@@ -1,0 +1,8 @@
+# The second part of the sample mod (plan 82): what holds something or opens, a biome with its music, and what a mod does with the whole game: settings, keys,
+# commands, talks, a window of its own, shaders, and vanilla's own parts replaced.
+name = "hearth"
+version = "1.0"
+title = "Hearth Mod"
+author = "The port"
+description = "Furniture that holds things, the Hearthlands, and a mod's own settings, keys, window, music and sky."
+needs = []

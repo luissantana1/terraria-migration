@@ -19,7 +19,7 @@ use trs_game::files::ServerConfig;
 use trs_game::game::Game;
 use trs_game::given;
 use trs_game::net::server::Server;
-use trs_game::net::{slot_of, VERSION};
+use trs_game::net::slot_of;
 use trs_net::hello::Me;
 use trs_net::tcp::Door;
 use trs_worldgen::rt::{Exception, NotPorted, Rand, Str};
@@ -201,7 +201,7 @@ fn serve() -> Result<(), String> {
     let port = u16::try_from(port).map_err(|_| format!("{port} is no port"))?;
     let mut s = Server::open(g, &world, "")?;
     let ip = a.get("-ip").map_or("0.0.0.0", |i| i);
-    let me = Me { version: VERSION.into(), password: password.clone(), abilities: Default::default() };
+    let me = Me { version: trs_game::mods::wire::version(&s.g.mods.loaded), password: password.clone(), abilities: [("mods' settings".to_string(), trs_game::mods::settings::shared(&s.g))].into() };
     let door = Door::open((ip, port), me, slot_of).map_err(|e| format!("cannot listen on {ip}:{port}: {e}"))?;
     println!("{}\n", text(&s.g, "CLI.Server", &[s.g.main.version_number.get().0.as_deref().unwrap_or("")]));
     println!("listening on {}\n{}\n", door.address, text(&s.g, "CLI.HelpHint", &[]));

@@ -143,6 +143,7 @@ impl Server {
         }
         if self.playing() {
             let (g, log, ticks) = (&self.g, &mut self.log, self.ticks);
+            guarded("what mods say", log, || crate::mods::tick(g));
             guarded("the clocks", log, || host_write::clocks(g, ticks));
             guarded("the tick", log, || tick(g));
             // Nobody looks at a server.

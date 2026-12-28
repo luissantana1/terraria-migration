@@ -411,6 +411,8 @@ pub struct InventoryGate {
 /// The open container's inputs (`player.chest`'s section and the loaded strings). `None` in [`draw_inventory`] skips the chest, the
 /// bank and the shop panels (the client has no loaded `Localization` yet, or no container section).
 pub struct ContainerInputs<'a> {
+    /// Of a mod's chest: what it is called without a name of its own.
+    pub title: Option<&'a str>,
     /// The snapshot's container section (rows, kind, the bank totals, the open chest's scalars).
     pub section: &'a ContainerSection,
     /// The loaded legacy strings (`container_frame::chest_lang`).
@@ -1240,7 +1242,10 @@ pub fn draw_inventory(
             out.drawn.push(STEPS[18].0);
         }
         if g.chest != -1 {
-            let name = chest_name(c.section.scalars.as_ref());
+            let mut name = chest_name(c.section.scalars.as_ref());
+            if let (true, Some(t)) = (name.is_empty(), c.title) {
+                name = t.encode_utf16().collect();
+            }
             let cf = ChestFrame {
                 chest: g.chest,
                 mouse: g.mouse,

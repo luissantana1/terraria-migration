@@ -7,8 +7,13 @@
 //!                  /projectiles.toml, /buffs.toml, /npcs.toml     [[projectile]], [[buff]] and [[npc]]: see `read_projectile`, `read_buff`, `read_npc`
 //!                  /equipment.toml, /mounts.toml     sets, kinds of damage, prefixes and mounts: see `gear`
 //!                  /tiles.toml      [[tile]] and [[wall]]: see `read_tile`
+//!                  /biomes.toml     [[biome]]: see `biomes`
 //!                  /Images/blade.png                 the picture of its item, projectile or buff of that name
 //!                  /Sounds/zap.wav                   a sound (16-bit PCM), for `use_sound` and its code
+//!                  /Music/embers.wav                 a track, for a biome's `music` and its code (16-bit PCM; it begins anew at its end)
+//!                  /Shaders/heat.screen.glsl, /Shaders/ash.sky.glsl       see `trs_shader`
+//!                  /settings.toml, /talks.toml       what a player can set, keys, and buttons in talks: see `settings`
+//!                  /world.toml      no_passes = ["Pots"]: passes of vanilla's generator a new world is made without
 //!                  /Replace/Images/Item_1.png, /Replace/Sounds/Item_1.wav     in the place of vanilla's file of that name
 //!                  /mod.wasm                         its code: see `wasm`
 //! Mods/disabled.txt                 the names of mods that stay out, one a line
@@ -97,6 +102,8 @@ pub struct Npc {
     pub arrives: Option<Arrives>,
     pub names: Vec<String>,
     pub chat: Vec<String>,
+    /// The item that is its banner: one for each fifty of them, and with it near, players do better against them.
+    banner: Option<String>,
     pub changes: Values,
 }
 
@@ -136,6 +143,8 @@ pub struct Tile {
     pub light: Option<[f32; 3]>,
     /// What it leaves, by its name; `none`: nothing. Without the word: the item that places it.
     drop: Option<String>,
+    /// Of a door that is shut: the tile it is when it is open.
+    open: Option<String>,
     pub ore: Option<Ore>,
 }
 
@@ -176,10 +185,12 @@ pub enum What {
     Prefix,
     Set,
     Mount,
+    Music,
 }
 
 /// The mods' sounds are kinds of `SoundID` of their own, from this number on.
-pub use terraria_rs::item::modded::{FIRST_SOUND, VANILLA_BUFFS, VANILLA_NPCS, VANILLA_TILES, VANILLA_WALLS};
+use terraria_rs::item::modded::ModShader;
+pub use terraria_rs::item::modded::{FIRST_MUSIC, FIRST_SOUND, VANILLA_BUFFS, VANILLA_NPCS, VANILLA_TILES, VANILLA_WALLS};
 
 impl Item {
     /// Makes the values of `like` its own.
@@ -201,6 +212,17 @@ pub struct Mod {
     npcs: Vec<Npc>,
     tiles: Vec<Tile>,
     walls: Vec<Wall>,
+    biomes: Vec<super::biomes::Biome>,
+    settings: Vec<super::settings::Setting>,
+    keys: Vec<super::settings::Key>,
+    talks: Vec<super::settings::Talk>,
+    /// `mod:name` and the file.
+    music: Vec<(String, PathBuf)>,
+    pictures: Vec<(String, PathBuf)>,
+    shaders: Vec<ModShader>,
+    no_passes: Vec<String>,
+    /// Of what its files say and of its code: two computers that play together must have the same (`wire::version`).
+    pub print: u32,
     gear: super::gear::Gear,
     /// `mod:name` and the file.
     sounds: Vec<(String, PathBuf)>,
@@ -225,6 +247,8 @@ pub struct Loaded {
     pub(super) walls: Vec<(usize, usize)>,
     /// From `FIRST_SOUND` on.
     pub sounds: Vec<PathBuf>,
+    /// From `FIRST_MUSIC` on.
+    pub music: Vec<PathBuf>,
     ids: HashMap<(What, String), i32>,
     /// What they change (14b).
     pub content: Content,
@@ -234,6 +258,8 @@ pub struct Loaded {
     pub seen: Vec<Seen>,
     /// The tiles of mods something is made at.
     pub stations: Vec<i32>,
+    /// The tiles that are counted around each player (`biomes`).
+    pub looked_for: Vec<i32>,
 }
 
 /// The numbers of items are 16 bits wide.
@@ -287,6 +313,25 @@ impl Loaded {
     }
     pub fn buffs(&self) -> impl Iterator<Item = (i32, &Buff)> {
         (VANILLA_BUFFS..).zip(self.buffs.iter().map(|&(m, i)| &self.mods[m].buffs[i]))
+    }
+    pub fn settings(&self) -> impl Iterator<Item = &super::settings::Setting> {
+        self.mods.iter().flat_map(|m| &m.settings)
+    }
+    pub fn keys(&self) -> impl Iterator<Item = &super::settings::Key> {
+        self.mods.iter().flat_map(|m| &m.keys)
+    }
+    pub fn talks(&self) -> impl Iterator<Item = &super::settings::Talk> {
+        self.mods.iter().flat_map(|m| &m.talks)
+    }
+    pub fn pictures(&self) -> impl Iterator<Item = &(String, PathBuf)> {
+        self.mods.iter().flat_map(|m| &m.pictures)
+    }
+    pub fn shaders(&self) -> impl Iterator<Item = &ModShader> {
+        self.mods.iter().flat_map(|m| &m.shaders)
+    }
+    /// Passes of vanilla's generator that a new world is made without.
+    pub fn no_passes(&self) -> Vec<String> {
+        self.mods.iter().flat_map(|m| m.no_passes.iter().cloned()).collect()
     }
     /// What stands in the place of vanilla's files, by their names (`Images/Item_1`, `Sounds/Item_1`); a later mod wins.
     pub fn replaced(&self) -> impl Iterator<Item = &(String, PathBuf)> {
@@ -417,10 +462,12 @@ pub fn read(folder: &Path) -> Loaded {
         own.extend((VANILLA_BUFFS + l.buffs.len() as i32..).zip(&m.buffs).map(|(n, i)| ((What::Buff, i.key.clone()), n)));
         own.extend((VANILLA_NPCS + l.npcs.len() as i32..).zip(&m.npcs).map(|(n, i)| ((What::Npc, i.key.clone()), n)));
         own.extend((FIRST_SOUND + l.sounds.len() as i32..).zip(&m.sounds).map(|(n, i)| ((What::Sound, i.0.clone()), n)));
+        own.extend((FIRST_MUSIC + l.music.len() as i32..).zip(&m.music).map(|(n, i)| ((What::Music, i.0.clone()), n)));
         let (first_tile, first_wall) = (VANILLA_TILES + l.tiles.len() as i32, VANILLA_WALLS + l.walls.len() as i32);
         own.extend((first_tile..).zip(&m.tiles).map(|(n, i)| ((What::Tile, i.key.clone()), n)));
         own.extend((first_wall..).zip(&m.walls).map(|(n, i)| ((What::Wall, i.key.clone()), n)));
         own.extend(m.gear.numbers(&l.content.gear));
+        let first_npc = VANILLA_NPCS + l.npcs.len() as i32;
         let id = |what: What, key: &str| l.number(what, key).or_else(|| own.get(&(what, key.to_string())).copied());
         let content = Content::read(&m.folder, &id).and_then(|mut c| {
             // Before what the new items name is added to it.
@@ -437,6 +484,34 @@ pub fn read(folder: &Path) -> Loaded {
                     c.left.insert((what, n), item);
                 }
             }
+            for (n, t) in (first_tile..).zip(&m.tiles) {
+                let Some(o) = &t.open else { continue };
+                let other = own.get(&(What::Tile, o.clone())).copied().filter(|o| TURNS.contains(&(t.like, m.tiles[(o - first_tile) as usize].like)));
+                let other = other.ok_or(format!("tiles.toml, {}: open: {o:?} is no tile of this mod that is like the open one", t.key))?;
+                c.turns.extend([(n, other), (other, n)]);
+                if let Some(item) = c.left.get(&(What::Tile, n)).copied() {
+                    c.left.entry((What::Tile, other)).or_insert(item);
+                }
+            }
+            if let Some(t) = (first_tile..).zip(&m.tiles).find(|(n, t)| TURNS.iter().any(|k| k.1 == t.like) && !c.turns.contains_key(n)) {
+                return Err(format!("tiles.toml, {}: no tile names it as its `open`", t.1.key));
+            }
+            for (n, i) in (first_npc..).zip(&m.npcs) {
+                for p in i.spawn.iter().flat_map(|s| &s.places).filter(|p| p.contains(':')) {
+                    if !m.biomes.iter().any(|b| b.key == *p) && !l.content.biomes.iter().any(|b| b.key == *p) {
+                        return Err(format!("npcs.toml, {}: spawn: where: there is no biome {p:?}", i.key));
+                    }
+                }
+                if let Some(b) = &i.banner {
+                    let item = Reader { id: &id }.known(What::Item, b).map_err(|e| format!("npcs.toml, {}: banner: {e}", i.key))?;
+                    if c.tile_of(item).or(l.content.tile_of(item)).is_none() {
+                        return Err(format!("npcs.toml, {}: banner: {b:?} is no item of a mod that places a tile", i.key));
+                    }
+                    c.banners.insert(n, item);
+                }
+            }
+            m.talks.iter().try_for_each(|t| super::settings::known(t, &Reader { id: &id }))?;
+            c.biomes = m.biomes.iter().map(|b| super::biomes::known(b, &Reader { id: &id })).collect::<Result<_, _>>()?;
             Ok((c, counts))
         });
         #[cfg(feature = "wasm")]
@@ -452,7 +527,7 @@ pub fn read(folder: &Path) -> Loaded {
                 let functions = m.code.as_ref().map_or(0, |c| c.1.len());
                 #[cfg(not(feature = "wasm"))]
                 let functions = 0;
-                let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.npcs.len(), "new NPCs"), (m.tiles.len(), "tiles"), (m.walls.len(), "walls"), (m.gear.sets.len(), "sets"), (m.gear.classes.len(), "kinds of damage"), (m.gear.prefixes.len(), "prefixes"), (m.gear.mounts.len(), "mounts"), (m.sounds.len(), "sounds"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
+                let more = [(m.projectiles.len(), "new projectiles"), (m.buffs.len(), "buffs"), (m.npcs.len(), "new NPCs"), (m.tiles.len(), "tiles"), (m.walls.len(), "walls"), (m.biomes.len(), "biomes"), (m.gear.sets.len(), "sets"), (m.gear.classes.len(), "kinds of damage"), (m.gear.prefixes.len(), "prefixes"), (m.gear.mounts.len(), "mounts"), (m.sounds.len(), "sounds"), (m.music.len(), "tracks of music"), (m.shaders.len(), "shaders"), (m.settings.len(), "settings"), (m.keys.len(), "keys"), (m.talks.len(), "buttons in talks"), (m.replaced.len(), "files replaced"), (functions, "functions of code")];
                 let more: String = more.iter().filter(|a| a.0 > 0).map(|a| format!(", {} {}", a.0, a.1)).collect();
                 let what = format!("{} items{more}{counts}", m.items.len());
                 l.report.push(format!("{next} {}: loaded, {what}", m.version));
@@ -473,9 +548,15 @@ pub fn read(folder: &Path) -> Loaded {
         l.tiles.extend((0..m.tiles.len()).map(|n| (me, n)));
         l.walls.extend((0..m.walls.len()).map(|n| (me, n)));
         l.sounds.extend(m.sounds.iter().map(|s| s.1.clone()));
+        l.music.extend(m.music.iter().map(|s| s.1.clone()));
         l.mods.push(m);
     }
     l.stations = l.content.recipes.iter().map(|r| r.station).filter(|s| *s >= VANILLA_TILES).collect();
+    l.looked_for = super::biomes::looked_for(&l);
+    // Their bits are one number.
+    if l.keys().count() > 64 {
+        l.report.push("more than 64 keys: those after them do nothing".into());
+    }
     l.stations.sort_unstable();
     l.stations.dedup();
     if l.stations.len() > super::content::MOST_STATIONS {
@@ -543,11 +624,38 @@ fn read_mod(folder: &Path, card: &Seen) -> Result<Mod, String> {
     let npcs = rows(folder, "npcs.toml", "npc", |t| read_npc(folder, &name, t), |i| &i.key)?;
     let tiles = rows(folder, "tiles.toml", "tile", |t| read_tile(folder, &name, t), |i| &i.key)?;
     let walls = rows(folder, "tiles.toml", "wall", |t| read_wall(folder, &name, t), |i| &i.key)?;
+    let biomes = rows(folder, "biomes.toml", "biome", |t| super::biomes::read(&name, t), |b| &b.key)?;
     let gear = super::gear::Gear::read(folder, &name)?;
     let mut sounds = vec![];
     for (n, file) in files(&folder.join("Sounds"), "wav")? {
         let mut t = Table::from_iter([("name".to_string(), Value::String(n))]);
         sounds.push((format!("{name}:{}", good_name(&mut t).map_err(|e| format!("Sounds: {e}"))?), sound_file(&file)?));
+    }
+    let named = |of: &str, n: String| good_name(&mut Table::from_iter([("name".to_string(), Value::String(n))])).map(|n| format!("{name}:{n}")).map_err(|e| format!("{of}: {e}"));
+    let mut music = vec![];
+    for (n, file) in files(&folder.join("Music"), "wav")? {
+        music.push((named("Music", n)?, sound_file(&file)?));
+    }
+    // Those whose names no code could write are of no concern here.
+    let pictures = files(&folder.join("Images"), "png")?.into_iter().filter_map(|(n, f)| Some((named("", n).ok()?, f))).collect();
+    let mut shaders = vec![];
+    for (n, file) in files(&folder.join("Shaders"), "glsl")? {
+        let place = format!("Shaders/{n}.glsl");
+        let (n, sky) = n.strip_suffix(".sky").map(|n| (n, true)).or(n.strip_suffix(".screen").map(|n| (n, false))).ok_or(format!("{place}: it is called NAME.sky.glsl or NAME.screen.glsl"))?;
+        let source = std::fs::read_to_string(&file).map_err(|e| format!("{place}: {e}"))?;
+        trs_shader::compile(&source, sky).map_err(|e| format!("{place}: {e}"))?;
+        shaders.push(ModShader { key: named("Shaders", n.to_string())?, sky, file: file.to_string_lossy().into_owned() });
+    }
+    let settings = rows(folder, "settings.toml", "setting", |t| super::settings::read_setting(&name, t), |s| &s.key)?;
+    let keys = rows(folder, "settings.toml", "key", |t| super::settings::read_key(&name, t), |s| &s.key)?;
+    let talks = rows(folder, "talks.toml", "talk", |t| super::settings::read_talk(&name, t), |s| &s.key)?;
+    let mut no_passes = vec![];
+    if folder.join("world.toml").is_file() {
+        let mut t = table(&folder.join("world.toml"))?;
+        no_passes = super::content::names(&mut t, "no_passes").and_then(|n| nothing_left(&t).map(|()| n)).map_err(|e| format!("world.toml: {e}"))?;
+        if let Some(n) = no_passes.iter().find(|n| !trs_worldgen::run::pass_names().any(|p| p == n.as_str())) {
+            return Err(format!("world.toml: vanilla's generator has no pass {n:?}"));
+        }
     }
     let mut replaced = vec![];
     for (n, file) in files(&folder.join("Replace/Images"), "png")? {
@@ -563,7 +671,7 @@ fn read_mod(folder: &Path, card: &Seen) -> Result<Mod, String> {
         return Err("it has code (mod.wasm), and this program is built without `wasm`".into());
     }
     #[cfg(feature = "wasm")]
-    let code = code.map(|b| super::wasm::Code::read(&b).map(|c| (c, vec![]))).transpose().map_err(|e| format!("mod.wasm: {e}"))?;
+    let code = code.map(|b| super::wasm::Code::read(&b, &ready(folder, &name)).map(|c| (c, vec![]))).transpose().map_err(|e| format!("mod.wasm: {e}"))?;
     Ok(Mod {
         name,
         version,
@@ -574,6 +682,15 @@ fn read_mod(folder: &Path, card: &Seen) -> Result<Mod, String> {
         npcs,
         tiles,
         walls,
+        biomes,
+        settings,
+        keys,
+        talks,
+        music,
+        pictures,
+        shaders,
+        no_passes,
+        print: print(folder),
         gear,
         sounds,
         replaced,
@@ -598,6 +715,26 @@ pub(super) fn rows<T>(folder: &Path, file: &str, kind: &str, read: impl Fn(Table
         }
     }
     Ok(all)
+}
+
+/// A short number of its `.toml` files and its code (FNV-1a). Pictures and sounds may differ.
+/// Where the compiled code of a mod is kept: beside the mods' folder, not in it.
+#[cfg(feature = "wasm")]
+fn ready(folder: &Path, name: &str) -> PathBuf {
+    folder.parent().and_then(Path::parent).unwrap_or(Path::new("")).join("ModCache").join(format!("{name}.bin"))
+}
+fn print(folder: &Path) -> u32 {
+    let mut all: Vec<PathBuf> = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "toml" || e == "wasm")).collect();
+    all.sort();
+    let mut n = 0x811c_9dc5_u32;
+    for f in all {
+        let text = f.extension().is_some_and(|e| e == "toml");
+        let name = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        // The ends of lines are the editor's.
+        let b = std::fs::read(&f).unwrap_or_default().into_iter().filter(|b| !text || *b != b'\r');
+        name.into_bytes().into_iter().chain(b).for_each(|b| n = (n ^ b as u32).wrapping_mul(0x0100_0193));
+    }
+    n
 }
 
 /// The files of a folder and of those in it with this ending, by their names without it.
@@ -707,23 +844,26 @@ fn read_npc(folder: &Path, owner: &str, mut t: Table) -> Result<Npc, String> {
             return Err(format!("chance: {a} in {b}"));
         }
         let places = lines(&mut t, "where")?;
-        if let Some(p) = places.iter().find(|p| !PLACES.contains(&p.as_str())) {
-            return Err(format!("where: {p:?} is none of {}", PLACES.join(", ")));
+        if let Some(p) = places.iter().find(|p| !p.contains(':') && !PLACES.contains(&p.as_str())) {
+            return Err(format!("where: {p:?} is no biome of a mod (mod:name) and none of {}", PLACES.join(", ")));
         }
         let when = text(&mut t, "when")?.map(|w| when_of(&w)).transpose()?;
         nothing_left(&t)?;
         Ok(Spawn { chance: (a, b), places, when })
     });
     let spawn = spawn.transpose().map_err(|e| format!("{name}: spawn: {e}"))?;
+    let banner = text(&mut t, "banner").map_err(said)?;
     let boss = t.get("boss").is_some_and(|v| v.as_bool() == Some(true));
     let changes: Values = t.into_iter().collect();
     changes.iter().try_for_each(|(n, v)| npc_field(&npc::Object::default(), n, v).map_err(|e| format!("{name}: {n} {e}")))?;
     let head = picture(folder, &format!("{name}_head"))?;
-    Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, changes })
+    Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, banner, changes })
 }
 
-/// These are more than their tile: a chest has its things, a sign its text, a door a second kind.
-const NOT_LIKE: [i32; 24] = [10, 11, 21, 55, 85, 88, 128, 269, 334, 378, 386, 387, 388, 389, 395, 423, 425, 441, 467, 468, 470, 471, 475, 573];
+/// Old mannequins and racks that are changed when a world is read, chests with a trap, sensors: their frames say what they are.
+const NOT_LIKE: [i32; 6] = [128, 269, 334, 423, 441, 468];
+/// Shut and open: doors, gates, trapdoors.
+const TURNS: [(i32, i32); 3] = [(10, 11), (388, 389), (387, 386)];
 
 /// `[[tile]] name = "ember_ore", like = "Cobalt", title = "…", min_pick = 65, hardness = 1.5, light = [0.4, 0.1, 0.0], drop = "ember_ore" (or "none"),
 /// ore = { veins = 4.0, depth = ["rock", "bottom"], size = [3, 6], length = [3, 7], old_worlds = true }`. The item that places it says `places`.
@@ -733,7 +873,11 @@ fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
     let like = text(&mut t, "like")?.ok_or(format!("{name}: no like, the tile of vanilla it behaves like"))?;
     let like = tile_id::search_id(&like).ok_or(format!("{name}: vanilla has no tile {like:?}"))?;
     if NOT_LIKE.contains(&like) {
-        return Err(format!("{name}: a mod's tile cannot be like a chest, a sign, a door or one that holds an item"));
+        return Err(format!("{name}: a mod's tile cannot be like this one"));
+    }
+    let open = text(&mut t, "open")?;
+    if open.is_some() != TURNS.iter().any(|t| t.0 == like) {
+        return Err(format!("{name}: `open` names the tile a shut door, gate or trapdoor becomes, and only that one has it"));
     }
     let title = text(&mut t, "title")?.unwrap_or_else(|| name.clone());
     let min_pick = t.remove("min_pick").map(|v| whole(&v, 0, 100_000)).transpose().map_err(|e| format!("{name}: min_pick {e}"))?;
@@ -772,7 +916,7 @@ fn read_tile(folder: &Path, owner: &str, mut t: Table) -> Result<Tile, String> {
     let ore = ore.transpose().map_err(|e| format!("{name}: ore: {e}"))?;
     let drop = text(&mut t, "drop")?;
     nothing_left(&t).map_err(said)?;
-    Ok(Tile { key: format!("{owner}:{name}"), like, title, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, drop, ore })
+    Ok(Tile { key: format!("{owner}:{name}"), like, title, image: picture(folder, &format!("{name}_tile"))?, min_pick, hardness, light: light.transpose()?, drop, open, ore })
 }
 
 /// `[[wall]] name = "ember_wall", like = "Stone", drop = "none"`.

@@ -10,6 +10,7 @@ M="$(cd "$(dirname "$0")/.." && pwd)"; SCRIPT="$(realpath "${1:-$M/tools/capture
 RT="$M/runtime-slots/${SLOT:=newworld}"; SB="$HOME/.cache/ref-sandbox-slots/$SLOT"; PORT=${PORT:-27190}
 mkdir -p "$OUT" "$RT" "$HOME/.cache/ref-sandbox-slots"; rm -f "$OUT"/*.png "$OUT"/*.log; rm -rf "$SB"; cp -a "$HOME/.cache/ref-sandbox-1" "$SB" || exit 2
 [ -n "${MODS:-}" ] && { mkdir -p "$SB/Mods" && cp -a "$MODS"/. "$SB/Mods/" || exit 2; }   # MODS=<folder of mods>, for the Mods menu (plan 82)
+[ -n "${MODDED:-}" ] && { mkdir -p "$SB/Modded" && cp -a "$SB/Players" "$SB/Worlds" "$SB/Modded/" || exit 2; }   # MODDED=1: the characters and worlds of the Mods menu too
 for w in ${DAMAGE:-}; do truncate -s 100000 "$SB/Worlds/$w"; done   # DAMAGE="a.wld b.wld": worlds that do not open
 W="$(ls "$SB/Worlds" | grep '\.wld$' | head -1)"; ls "$SB/Worlds" > "$OUT/before.txt"
 HOST="${TRS_HOST_BIN:-$M/rust/target/release/trs_host} -world $SB/Worlds/$W -savedirectory $SB"

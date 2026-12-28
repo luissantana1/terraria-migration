@@ -997,6 +997,7 @@ impl MenuClient {
             missing.extend(seed_options::SEED_OPTIONS.iter().flat_map(|o| [format!("UI.{}", o.key), format!("UI.{}_Title", o.key)]));
             self.resolve_keys(loc, &missing);
         }
+        let page_before = self.state.menu_mode;
         // The open screen reads this frame's mouse before the chain (vanilla's UIState update runs before the draw).
         // The page that asks for a name is the state while it is open: the others wait.
         let naming = self.entry.is_some();
@@ -1119,7 +1120,7 @@ impl MenuClient {
             });
         }
         self.fx.extend(self.achievements.take_fx());
-        self.leave_mods_at_title();
+        self.leave_mods_at_title(page_before);
         if fonts.is_some() {
             self.build_mods_page(assets, screen);
         }
@@ -1132,7 +1133,9 @@ impl MenuClient {
                 "world_creation" => self.open_world_creation(assets, screen),
                 "achievements" => self.open_achievements(assets, screen),
                 "manage_controls" => self.open_controls(assets, screen),
-                "mods_play" => self.play_with_mods(),
+                "mods_play" => self.play_with_mods(false),
+                "mods_multiplayer" => self.play_with_mods(true),
+                "mods_settings" => self.mods_settings(),
                 "mods_manage" => self.manage_mods(),
                 _ => {}
             }
@@ -1146,7 +1149,9 @@ impl MenuClient {
         if self.making.is_some() {
             return true;
         } else if self.mods.is_open() {
-            self.close_mods_page();
+            if !self.no_key() {
+                self.close_mods_page();
+            }
             return true;
         } else if self.controls.is_open() {
             self.controls.close();
@@ -1758,6 +1763,8 @@ impl MenuClient {
                     "manage_controls" => self.want_screen = Some("manage_controls"),
                     "mods_play" => self.want_screen = Some("mods_play"),
                     "mods_manage" => self.want_screen = Some("mods_manage"),
+                    "mods_multiplayer" => self.want_screen = Some("mods_multiplayer"),
+                    "mods_settings" => self.want_screen = Some("mods_settings"),
                     other => {
                         let text = format!("MenuUI screen {other} (not wired yet)");
                         self.note(&text);
@@ -1774,7 +1781,6 @@ impl MenuClient {
                 // The chain already wrote the mode into the state; the back lock and the session resets are client-kept.
                 MenuEvent::SetMenuMode(_)
                 | MenuEvent::SetBackButtonLock(_)
-                | MenuEvent::ResetMainMenuSession
                 | MenuEvent::ClearPendingPlayerSelectCallbacks
                 | MenuEvent::SetMenuServer(_)
                 | MenuEvent::SetMenuMultiplayer(_)

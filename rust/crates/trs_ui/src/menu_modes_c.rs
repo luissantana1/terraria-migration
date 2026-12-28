@@ -113,21 +113,25 @@ fn main_buttons(ctx: &mut FrameCtx) {
     }
 }
 
-/// The Mods menu: Play, with the characters and worlds of games with mods; Manage Mods; Back.
+/// The Mods menu: alone or with others, with the characters and worlds of games with mods; Manage Mods; Mod Settings; Back.
 fn mods_page(ctx: &mut FrameCtx) {
+    ctx.events.push(MenuEvent::ResetMainMenuSession);
+    ctx.set_net_mode(0);
     ctx.items.y_start = 220;
     ctx.items.spacing = 52;
-    ctx.items.count = 3;
-    for (row, (text, screen)) in [("Play", "mods_play"), ("Manage Mods", "mods_manage")].into_iter().enumerate() {
-        if main_row(ctx, row, text.into()) {
+    ctx.items.count = 5;
+    let (alone, others) = (ctx.menu(12), ctx.menu(13));
+    let rows = [(alone, "mods_play"), (others, "mods_multiplayer"), ("Manage Mods".into(), "mods_manage"), ("Mod Settings".into(), "mods_settings")];
+    for (row, (text, screen)) in rows.into_iter().enumerate() {
+        if main_row(ctx, row, text) {
             ctx.sound(10);
             ctx.set_mode(mode::MENU_UI_STATE);
             ctx.events.push(MenuEvent::OpenMenuUiScreen(screen));
         }
     }
     let back = ctx.menu(5);
-    ctx.item(2).text = Some(back);
-    if hit(ctx, 2) {
+    ctx.item(4).text = Some(back);
+    if hit(ctx, 4) {
         ctx.sound(11);
         ctx.set_mode(mode::MAIN);
     }
@@ -364,8 +368,9 @@ mod tests {
         assert!(f2.events.contains(&MenuEvent::SetMenuMode(mode::MODS)));
         // And its page.
         let mut page = |row, back| run_at(&mut MenuState::default(), &input(), mode::MODS, row, back).events;
-        assert!(page(0, false).contains(&MenuEvent::OpenMenuUiScreen("mods_play")) && page(1, false).contains(&MenuEvent::OpenMenuUiScreen("mods_manage")));
-        assert!(page(2, false).contains(&MenuEvent::SetMenuMode(mode::MAIN)) && page(-1, true).contains(&MenuEvent::SetMenuMode(mode::MAIN)));
+        assert!(page(0, false).contains(&MenuEvent::OpenMenuUiScreen("mods_play")) && page(2, false).contains(&MenuEvent::OpenMenuUiScreen("mods_manage")));
+        assert!(page(1, false).contains(&MenuEvent::OpenMenuUiScreen("mods_multiplayer")) && page(3, false).contains(&MenuEvent::OpenMenuUiScreen("mods_settings")));
+        assert!(page(4, false).contains(&MenuEvent::SetMenuMode(mode::MAIN)) && page(-1, true).contains(&MenuEvent::SetMenuMode(mode::MAIN)));
         assert!(f.events.contains(&MenuEvent::ResetMainMenuSession));
         assert!(f.events.contains(&MenuEvent::SetNetMode(0)));
         assert_eq!(f.items.y_start, 220);

@@ -853,6 +853,8 @@ pub struct Background {
     uw_sizes: Vec<(i32, i32)>,
     /// `magmaBGFrame` and its counter: advanced once per drawn frame (vanilla's `Draw`, 8 frames a step, 3 steps).
     magma_frame: i32,
+    /// So many sprites are there when the sky is drawn, before the hills.
+    pub sky_end: usize,
     magma_counter: i32,
     /// The weather (plan 69, 7f6): the drops, `Main.rand`'s stream and the spawned dust (rain, snow, sand).
     wx: WxState,
@@ -907,6 +909,7 @@ impl Background {
             surface_unported: 0,
             uw_sizes: vec![(1, 1); UNDERWORLD_SHEETS],
             magma_frame: 0,
+            sky_end: 0,
             magma_counter: 0,
             wx: WxState::new(WX_SEED),
             wx_draws: Vec::new(),
@@ -1251,6 +1254,7 @@ impl Background {
         let base = out.len();
         let mut sprites = to_sprites(self.sky_gradient.iter().chain(self.sky_draws.stars.iter()).chain(self.sky_draws.sun.iter()), content, renderer, size_of);
         let behind = sprites.len();
+        self.sky_end = base + behind;
         // The clouds are misc draws of the HorizonClouds pass (L3 part 5), placed after the sprites drawn before them.
         let uni = self.cloud_uniform;
         let view = self.view;

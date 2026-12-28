@@ -56,6 +56,10 @@ pub struct Content {
     pub texts: Vec<(String, String)>,
     /// What the mods' tiles and walls leave: the item that places them, or what they say; -1: nothing.
     pub left: HashMap<(What, i32), i32>,
+    /// 14c-3c: a door that is shut and the one that is open, each to the other; an NPC of a mod and the item that is its banner.
+    pub turns: HashMap<i32, i32>,
+    pub banners: HashMap<i32, i32>,
+    pub biomes: Vec<super::biomes::Known>,
     /// 14c-3b.
     pub gear: super::gear::All,
 }
@@ -248,12 +252,20 @@ impl Content {
         all(&mut self.items, o.items);
         self.sounds.extend(o.sounds);
         self.gear.add(o.gear);
+        self.turns.extend(o.turns);
+        self.banners.extend(o.banners);
+        self.biomes.extend(o.biomes);
         // What a tile leaves stays when another mod's item places it too.
         o.left.into_iter().for_each(|(k, v)| drop(self.left.entry(k).or_insert(v)));
         all(&mut self.npcs, o.npcs);
         all(&mut self.projectiles, o.projectiles);
         macro_rules! lists { ($($f:ident)*) => { $(self.$f.extend(o.$f);)* } }
         lists!(titles sets groups research recipes no_recipes drops no_drops sales no_sales texts);
+    }
+
+    /// The tile an item puts down, if a mod says it.
+    pub fn tile_of(&self, item: i32) -> Option<i32> {
+        self.items.get(&item)?.iter().rev().find(|v| v.0 == "create_tile").and_then(|v| v.1.as_integer()).map(|n| n as i32).filter(|n| *n >= 0)
     }
 
     /// For the report.
@@ -307,6 +319,7 @@ impl Reader<'_> {
             What::Tile => tile_id::search_id(name),
             What::Wall => wall_id::search_id(name).filter(|i| *i > 0),
             What::Sound => crate::given::sound_number(&crate::game::Game::new(0, 0), name),
+            What::Music => name.parse().ok().filter(|n| (1..terraria_rs::item::modded::FIRST_MUSIC).contains(n)),
             What::Class | What::Prefix | What::Set | What::Mount => None,
         };
         n.ok_or(format!("vanilla has no {kind} {name:?}"))
@@ -460,7 +473,7 @@ pub fn same_sets(visit: impl Fn(&mut dyn FnMut(&str, &dyn trs_worldgen::check::F
                 }
             })* };
         }
-        kinds!(bool Option<bool> i32 i16 u16 u8 f32 Option<f32> wing_stats::Struct cape::Struct);
+        kinds!(bool Option<bool> i32 i16 u16 u8 f32 Option<f32> crate::state::item_id_banner_effect::Struct wing_stats::Struct cape::Struct);
     });
 }
 

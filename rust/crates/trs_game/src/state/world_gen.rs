@@ -15334,7 +15334,7 @@ pub fn check_tile_breakability2_should_tile_survive<'a>(g: &'a Gen, mut x: i32, 
             return true;
         }
     }
-    if ((tile.type_.get() as i32) == 88i32) {
+    if (crate::mods::tile_like(g, (tile.type_.get() as i32)) == 88i32) {
         let mut num2: i32 = ((tile.frame_x.get() as i32) / 18i32);
         let mut y3: i32 = (y - ((tile.frame_y.get() as i32) / 18i32));
         num2 = (num2 % 3i32);
@@ -15343,10 +15343,10 @@ pub fn check_tile_breakability2_should_tile_survive<'a>(g: &'a Gen, mut x: i32, 
             return true;
         }
     }
-    if ((tile.type_.get() as i32) == 470i32) {
+    if (crate::mods::tile_like(g, (tile.type_.get() as i32)) == 470i32) {
         return !te_display_doll::is_breakable(g, x, y);
     }
-    if ((tile.type_.get() as i32) == 475i32) {
+    if (crate::mods::tile_like(g, (tile.type_.get() as i32)) == 475i32) {
         return !te_hat_rack::is_breakable(g, x, y);
     }
     return false;
@@ -16905,7 +16905,16 @@ pub fn clear_world<'a>(g: &'a Gen) {
 }
 
 /// `WorldGen.CloseDoor` (WorldGen.cs:32128).
+#[inline]
 pub fn close_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut forced: bool) -> bool {
+    let mut own: i32 = crate::mods::enter_object(g, i, j);
+    let mut r: bool = world_gen::close_door_of_vanilla(g, i, j, forced);
+    crate::mods::leave_object(g, own);
+    return r;
+}
+
+/// `WorldGen.CloseDoorOfVanilla` (WorldGen.cs:32128).
+pub fn close_door_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut forced: bool) -> bool {
     let mut num: i32 = 0i32;
     let mut num2: i32 = i;
     let mut num3: i32 = j;
@@ -26937,8 +26946,9 @@ pub fn invalid_tile_for_piles_or_speleothems<'a>(g: &'a Gen, mut x: i32, mut y: 
 /// `WorldGen.IsAContainer` (WorldGen.cs:49311).
 #[inline]
 pub fn is_a_container<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
-    if (((!unsafe { g.tile_id_sets.basic_dresser.r() }.at((t.type_.get() as i32) as usize).get() && ((t.type_.get() as i32) != 470i32))
-        && ((t.type_.get() as i32) != 475i32))
+    if (((!unsafe { g.tile_id_sets.basic_dresser.r() }.at((t.type_.get() as i32) as usize).get()
+        && (crate::mods::tile_like(g, (t.type_.get() as i32)) != 470i32))
+        && (crate::mods::tile_like(g, (t.type_.get() as i32)) != 475i32))
         && !unsafe { g.tile_id_sets.basic_chest.r() }.at((t.type_.get() as i32) as usize).get())
     {
         return unsafe { g.tile_id_sets.basic_chest_fake.r() }.at((t.type_.get() as i32) as usize).get();
@@ -27704,7 +27714,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         }
     }
     let mut result: Ref<tile_entity::Object> = Default::default();
-    if ((((tile.type_.get() as i32) == 395i32)
+    if (((crate::mods::tile_like(g, (tile.type_.get() as i32)) == 395i32)
         && crate::given::tile_entity_at(
             g,
             (i - (((tile.frame_x.get() as i32) % 36i32) / 18i32)),
@@ -27721,7 +27731,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         return;
     }
     let mut result2: Ref<tile_entity::Object> = Default::default();
-    if ((((tile.type_.get() as i32) == 698i32)
+    if (((crate::mods::tile_like(g, (tile.type_.get() as i32)) == 698i32)
         && crate::given::tile_entity_at(
             g,
             (i - (((tile.frame_x.get() as i32) % 18i32) / 18i32)),
@@ -27738,7 +27748,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         return;
     }
     let mut result3: Ref<tile_entity::Object> = Default::default();
-    if ((((tile.type_.get() as i32) == 471i32)
+    if (((crate::mods::tile_like(g, (tile.type_.get() as i32)) == 471i32)
         && crate::given::tile_entity_at(
             g,
             (i - (((tile.frame_x.get() as i32) % 54i32) / 18i32)),
@@ -27755,7 +27765,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         return;
     }
     let mut result4: Ref<tile_entity::Object> = Default::default();
-    if ((((tile.type_.get() as i32) == 520i32) && crate::given::tile_entity_at(g, i, j, &mut result4, te_food_platter::is))
+    if (((crate::mods::tile_like(g, (tile.type_.get() as i32)) == 520i32) && crate::given::tile_entity_at(g, i, j, &mut result4, te_food_platter::is))
         && (result4.te_food_platter_item.get().stack.get() > 0i32))
     {
         te_food_platter::drop_item(g, &result4);
@@ -27770,8 +27780,8 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
     {
         te_leashed_entity_anchor_with_item::drop_item_for_tile_break(g, &result5);
     }
-    if ((((tile.type_.get() as i32) == 470i32) && (world_gen::check_tile_breakability2_should_tile_survive(g, i, j) | fail))
-        || (((tile.type_.get() as i32) == 475i32) && (world_gen::check_tile_breakability2_should_tile_survive(g, i, j) | fail)))
+    if (((crate::mods::tile_like(g, (tile.type_.get() as i32)) == 470i32) && (world_gen::check_tile_breakability2_should_tile_survive(g, i, j) | fail))
+        || ((crate::mods::tile_like(g, (tile.type_.get() as i32)) == 475i32) && (world_gen::check_tile_breakability2_should_tile_survive(g, i, j) | fail)))
     {
         return;
     }
@@ -35182,7 +35192,16 @@ pub fn ocean_depths<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
 }
 
 /// `WorldGen.OpenDoor` (WorldGen.cs:38059).
+#[inline]
 pub fn open_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut direction: i32) -> bool {
+    let mut own: i32 = crate::mods::enter_object(g, i, j);
+    let mut r: bool = world_gen::open_door_of_vanilla(g, i, j, direction);
+    crate::mods::leave_object(g, own);
+    return r;
+}
+
+/// `WorldGen.OpenDoorOfVanilla` (WorldGen.cs:38059).
+pub fn open_door_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut direction: i32) -> bool {
     let mut num: i32 = 0i32;
     if g.grid.at(i, (j - 1i32)).is_null() {
         g.grid.make(i, (j - 1i32));
@@ -43235,7 +43254,16 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
 }
 
 /// `WorldGen.ShiftTallGate` (WorldGen.cs:52267).
+#[inline]
 pub fn shift_tall_gate<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut closing: bool, mut forced: bool) -> bool {
+    let mut own: i32 = crate::mods::enter_object(g, x, y);
+    let mut r: bool = world_gen::shift_tall_gate_of_vanilla(g, x, y, closing, forced);
+    crate::mods::leave_object(g, own);
+    return r;
+}
+
+/// `WorldGen.ShiftTallGateOfVanilla` (WorldGen.cs:52267).
+pub fn shift_tall_gate_of_vanilla<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut closing: bool, mut forced: bool) -> bool {
     let mut type_: u16 = ((if closing { 388i32 } else { 389i32 }) as u16);
     let mut num: u16 = ((if closing { 389i32 } else { 388i32 }) as u16);
     let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, x, y);
@@ -43304,7 +43332,16 @@ pub fn shift_tall_gate<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut closing: bool
 }
 
 /// `WorldGen.ShiftTrapdoor` (WorldGen.cs:51989).
+#[inline]
 pub fn shift_trapdoor<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut player_above: bool, mut only_close_or_open: i32) -> bool {
+    let mut own: i32 = crate::mods::enter_object(g, x, y);
+    let mut r: bool = world_gen::shift_trapdoor_of_vanilla(g, x, y, player_above, only_close_or_open);
+    crate::mods::leave_object(g, own);
+    return r;
+}
+
+/// `WorldGen.ShiftTrapdoorOfVanilla` (WorldGen.cs:51989).
+pub fn shift_trapdoor_of_vanilla<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut player_above: bool, mut only_close_or_open: i32) -> bool {
     let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, x, y);
     if (((tile_safely.type_.get() as i32) == 386i32) && (only_close_or_open != 1i32)) {
         let mut top_left_and_styles: Point = world_gen::get_top_left_and_styles(g, &mut x, &mut y, 2i32, 2i32, 18i32, 18i32);

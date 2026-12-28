@@ -1,0 +1,91 @@
+# Writing a mod
+
+A mod is a folder with text files, pictures and sounds. Code is only needed for what the files cannot say. Two examples show nearly everything, with
+comments in each file: `rust/mods/sample` (items, NPCs, a boss, gear, a mount) and `rust/mods/hearth` (chests, doors, a biome, settings, a window, sky).
+
+## Start
+
+```
+tools/new-mod.sh ~/mymods/first "My First Mod"     a folder with an item, a picture, a setting and code
+tools/build-mod.sh ~/mymods/first                  makes mod.wasm from its code (needs Rust with the target wasm32-unknown-unknown)
+tools/check-mods.sh ~/mymods                       looks at all mods of a folder without a window
+```
+
+Copy the folder into `Saves/Mods` (the menu's *Mods*, *Manage Mods* opens it). Mods run only in games started from the *Mods* menu, which has its own
+characters and worlds. The folder is read again each time one of its rows is opened. A mod with a mistake stays out and the list says why.
+
+## The folder
+
+| File | What it is for |
+|---|---|
+| `mod.toml` | `name` (small letters, digits, `_`), `version`, `title`, `author`, `description`, `needs = ["other_mod"]` |
+| `items.toml` | `[[item]]` new ones; `[[change]]` changes one of vanilla |
+| `recipes.toml`, `drops.toml`, `shops.toml` | what is added, and with `[[remove]]` what is taken away |
+| `projectiles.toml`, `buffs.toml`, `npcs.toml` | shots, buffs, enemies, bosses and townspeople |
+| `tiles.toml` | `[[tile]]` blocks, ores, furniture, chests, doors, signs, banners; `[[wall]]` |
+| `biomes.toml` | a biome: which `tiles` and how many (`count`), or `where`; its `music` |
+| `equipment.toml`, `mounts.toml` | kinds of damage, prefixes, sets; mounts |
+| `settings.toml` | `[[setting]]` a switch, number or choice and `[[key]]`; shown under *Mods*, *Mod Settings* |
+| `talks.toml` | a button of the mod when somebody talks to an NPC |
+| `world.toml` | `no_passes = ["Pots"]`: parts of vanilla's world generator to leave out |
+| `texts.toml` | any text of the game by its key |
+| `Images`, `Sounds`, `Music` | `.png`, `.wav`, `.wav` |
+| `Shaders` | `NAME.sky.glsl` (behind the hills) and `NAME.screen.glsl` (over the finished picture) |
+| `Replace/Images`, `Replace/Sounds` | put in the place of vanilla's file of the same name |
+| `mod.wasm` | the built code |
+
+**`like`.** Every new thing starts as one of vanilla and changes only what is written. Its picture has the same layout as that one's.
+**Names.** Vanilla's things go by their name in the game's code (`CopperBroadsword`), a mod's by `mod:name`. Numbers are given out by the game at each
+start; never write one down.
+**`when` and `where`.** forest, surface, sky, underground, cavern, underworld, corruption, crimson, hallow, jungle, snow, desert, beach, dungeon,
+glowing_mushroom, graveyard, meteor, underground_desert, water, day, night, rain, blood_moon, eclipse, or a biome `mod:name`. Drops and shops ask instead
+for hardmode, before_hardmode, expert, not_expert, master, after_plantera, or `after:mod:name` (a mark set in this world, such as a beaten boss).
+
+## Code
+
+A Rust library that uses `rust/mods/api`. The game finds each function by its name; the full list is at the top of `rust/mods/api/src/lib.rs`:
+
+```rust
+#[no_mangle]
+pub extern "C" fn npc_wisp_post_ai(n: i32) {
+    add_light(Npc(n).centre(), [0.8, 0.5, 0.2]);
+}
+```
+
+NAME can be a thing of the mod, one of vanilla, or `all`. What replaces a whole part of vanilla:
+
+| Part | How |
+|---|---|
+| Spawning | `world_spawn` (0 stops vanilla's), `player_spawn_rate`, `player_spawn_most`, and `Npc::new` in `world_tick` |
+| Music | a biome's `music`, or `play_music` in `player_draw` |
+| A layer of the interface | `hide("Resource Bars")` (vanilla's layer names) and `text`, `panel`, `picture` in its place |
+| What is drawn in the world | the same with `place::WORLD` or `place::BEHIND`; `color_sky`, `run_shader` |
+| World generation | `no_passes` and `world_generate` |
+
+Everything drawn, played or hidden is said again each tick in `player_draw`; what is no longer said is gone.
+
+**Shaders** are GLSL with one function, `vec4 shade(vec2 at)`; `at` goes from 0 to 1. They know `size`, `camera`, `time`, `strength`, `own` (three
+numbers from the code) and, over the screen, `scene(at)`.
+
+**Loops.** A call into the game costs about 30 billionths of a second, so a hundred thousand in a tick are 3 ms. Do not look at all NPCs from every shot:
+`Npc::nearest` does it in one call.
+
+**With others.** Everyone needs the same mods with the same files; who has not is told what is missing. NPCs, tiles and items are sent by the game. A mod
+sends its own things with `send_to` (to the server or, from it, to players) and reads them in `player_message` with `heard`. The server's value counts
+for a setting with `shared = true`. `world_tick` runs only where the world is, `player_draw` only for the one who plays there.
+
+**Limits.** A call may take one second (`world_generate`: a minute), a mod may use 256 MB. Code that fails or takes longer is switched off until the
+next start, the game goes on, and the chat says so. Code reaches the game only through the API: no files, no network.
+
+**Without the mod** a world and a character still open: its things wait beside the save (`.mods`) and come back with it. Its tiles look like the ones they
+are `like` meanwhile, and a chest keeps what is in it.
+
+## How much a mod costs
+
+`trs_host -world FILE -savedirectory SAVES/Modded --character FILE --ticks 900 --crowd 200,1000` plays without a window, with 200 NPCs and 1,000 shots of the
+mods, and names each mod's share (`[MOD]`). The whole game has 16.7 ms for a tick.
+
+## Built into the game
+
+Code can also be compiled in: `mods::hooks::Hooks` is the trait, `mods::baked::add(name, …)` registers it before the first game starts. It has no limits
+and no protection. Its folder with `mod.toml` is needed all the same.

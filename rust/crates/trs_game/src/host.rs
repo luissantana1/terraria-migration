@@ -3,12 +3,11 @@
 //! the tick go out (state/host_write.rs packs most of them). There is no clock here: the client's input starts each tick.
 
 use crate::state::*;
-use crate::net::{client::Joined, slot_of, VERSION};
+use crate::net::{client::Joined, slot_of};
 use crate::{achievements, chat, commands, effects, files, game::Game, given, input, link, scene, tell};
 use std::any::Any;
 use std::collections::HashSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::Path;
 use std::time::{Duration, Instant};
 use trs_net::hello::{Me, Refusal};
 use trs_net::tcp::Joining;
@@ -195,18 +194,26 @@ impl Host {
         }));
         let mut h = begun.unwrap_or_else(|e| Err(why(e))).map_err(|e| refused(link, link::ENDED, &e))?;
         let words = |g: &Game, table: &str, n: i32| path(&given::lang(g, table, n)).to_string();
+        let mine = crate::mods::wire::version(&h.g.mods.loaded);
         // Until it answers, as in vanilla (a server of this computer may only be starting); the client gives up by going.
-        let knock = || Joining::start(address, Me { version: VERSION.into(), password: password.into(), abilities: Default::default() }, slot_of);
+        let knock = || Joining::start(address, Me { version: mine.clone(), password: password.into(), abilities: Default::default() }, slot_of);
         let (mut door, mut again) = (Some(knock()), Instant::now());
         let wire = loop {
             match door.as_ref().and_then(|d| d.poll()) {
-                Some(Ok((wire, _))) => break wire,
+                Some(Ok((wire, can))) => {
+                    can.get("mods' settings").into_iter().for_each(|b| crate::mods::settings::take_shared(&h.g, b));
+                    break wire;
+                }
                 Some(Err(Refusal::Unreachable(e))) => {
                     println!("[HOST] {address}: {e}");
                     (door, again) = (None, Instant::now() + Duration::from_millis(500));
                 }
                 Some(Err(Refusal::PasswordNeeded)) => return Err(refused(link, link::PASSWORD, "")),
                 Some(Err(Refusal::WrongPassword)) => return Err(refused(link, link::ENDED, &words(&h.g, "mp", 1))),
+                Some(Err(Refusal::Version(theirs))) if crate::mods::wire::why_not(&mine, &theirs).is_some() => {
+                    let why = crate::mods::wire::why_not(&mine, &theirs).unwrap_or_default();
+                    return Err(refused(link, link::ENDED, &why));
+                }
                 Some(Err(Refusal::Version(_))) => return Err(refused(link, link::ENDED, &words(&h.g, "mp", 4))),
                 Some(Err(e)) => return Err(refused(link, link::ENDED, &e.to_string())),
                 None => {}
@@ -541,6 +548,12 @@ impl Host {
             8 if p.sign.get() >= 0 => main::close_npc_chat_or_sign(g, false),
             9 => commands::set_builder(&p, f[2], f[3]),
             10 => commands::hide_info(&p, f[2]),
+            // Mods: their keys, and what was clicked of what they have drawn.
+            11 => crate::mods::settings::pressed(g, u64::from_le_bytes(f.get(4..12).and_then(|b| b.try_into().ok()).ok_or("keys that do not end")?)),
+            12 => {
+                let n = |at: usize| i32::from_le_bytes([f[at], f[at + 1], f[at + 2], f[at + 3]]);
+                crate::mods::show::clicked(g, n(4), n(8), f[2] as i32);
+            }
             _ => {}
         }
         Ok(())
@@ -559,6 +572,7 @@ impl Host {
         } else if plays {
             self.guarded("what mods say", |h| crate::mods::tick(&h.g));
             self.play(ticks);
+            self.guarded("what mods show", |h| crate::mods::after(&h.g));
         }
         if let Some(j) = &mut joined {
             j.log.drain(..).filter(|l| self.complained.insert(l.clone())).for_each(|l| println!("[HOST] {l}"));
@@ -676,6 +690,9 @@ impl Host {
         };
         let rows = |all: &[u8]| if all.is_empty() { Arr::default() } else { Arr::from_vec(all.to_vec()) };
         if let Some(b) = if first { crate::mods::apply::frame(g) } else { None } {
+            frame(&b);
+        }
+        if let Some(b) = crate::mods::show::frame(g) {
             frame(&b);
         }
         let more = crate::mods::gear::bonuses(g);
@@ -918,14 +935,27 @@ fn list_frame(g: &Game, players: &[Ref<file_data::Object>], worlds: &[Ref<file_d
 /// The NPCs of the crowd.
 const KINDS: [i32; 8] = [1, 3, 2, 6, 21, 42, 73, 16];
 
+/// What the crowd is made of: of mods, if there are any (no bosses, no townspeople), else vanilla's.
+fn of_crowd(g: &Game) -> (Vec<i32>, Vec<i32>) {
+    let probe = npc::new(g);
+    let plain = |k: &i32| {
+        npc::set_defaults(g, &probe, *k, Default::default());
+        !probe.boss.get() && !probe.town_npc.get()
+    };
+    let l = &g.mods.loaded;
+    let npcs: Vec<i32> = l.npcs().map(|n| n.0).filter(plain).collect();
+    let shots: Vec<i32> = l.projectiles().map(|n| n.0).collect();
+    (if npcs.is_empty() { KINDS.to_vec() } else { npcs }, if shots.is_empty() { vec![1] } else { shots })
+}
+
 /// As much as the game holds, around the player: enemies that do not die and arrows that fly through them. For timing.
-fn crowd(g: &Game, p: &Ref<player::Object>, npcs: usize, shots: usize) {
+fn crowd(g: &Game, p: &Ref<player::Object>, npcs: usize, shots: usize, (kinds, flying): &(Vec<i32>, Vec<i32>)) {
     let c = p.position.get();
     let there = |i: usize| g.main.npc.get().at(i).get();
     let near = |v: Vector2| (v.x - c.x).abs() < 1500.0 && (v.y - c.y).abs() < 900.0;
     for i in (0..npcs).filter(|i| !there(*i).active.get() || !near(there(*i).position.get())) {
         there(i).active.set(false);
-        let k = npc::new_npc(g, entity_source_wiring::new(g, 0, 0), c.x as i32 + (i as i32 * 37 % 1600) - 800, c.y as i32 - 100 - (i as i32 * 13 % 300), KINDS[i % KINDS.len()], i as i32, 0.0, 0.0, 0.0, 0.0, 255);
+        let k = npc::new_npc(g, entity_source_wiring::new(g, 0, 0), c.x as i32 + (i as i32 * 37 % 1600) - 800, c.y as i32 - 100 - (i as i32 * 13 % 300), kinds[i % kinds.len()], i as i32, 0.0, 0.0, 0.0, 0.0, 255);
         if k < 200 {
             there(k as usize).life_max.set(1_000_000);
             there(k as usize).life.set(1_000_000);
@@ -934,7 +964,7 @@ fn crowd(g: &Game, p: &Ref<player::Object>, npcs: usize, shots: usize) {
     let shot = |i: usize| g.main.projectile.get().at(i).get();
     for i in (0..shots).filter(|i| !shot(*i).active.get()) {
         let (x, y) = (c.x + (i as i32 * 53 % 1600 - 800) as f32, c.y - (i as i32 * 29 % 400) as f32);
-        let k = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(g, entity_source_wiring::new(g, 0, 0), x, y, (i % 7) as f32 - 3.0, -4.0, 1, 1, 0.0, 0, 0.0, 0.0, 0.0, Default::default());
+        let k = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(g, entity_source_wiring::new(g, 0, 0), x, y, (i % 7) as f32 - 3.0, -4.0, flying[i % flying.len()], 1, 0.0, 0, 0.0, 0.0, 0.0, Default::default());
         if k < 1000 {
             shot(k as usize).penetrate.set(-1);
         }
@@ -963,10 +993,12 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     }
     let mut bad = 0;
     h.times.parts.borrow_mut().on = true;
+    h.g.mods.share.on.set(true);
     // What was sent, as one number: the same before and after a change that must not change it.
     let mut print = 0xcbf29ce484222325u64;
+    let kinds = of_crowd(&h.g);
     for i in 0..n {
-        crowd(&h.g, &h.me(), npcs, shots);
+        crowd(&h.g, &h.me(), npcs, shots, &kinds);
         let t = Instant::now();
         h.tick();
         h.times.tick.push(t.elapsed().as_secs_f64() * 1e3);
@@ -998,6 +1030,7 @@ fn alone(world: &str, saves: &str, character: Option<String>, n: u64, [npcs, sho
     }
     println!("{}", h.times.line());
     h.times.parts.borrow().all.iter().for_each(|(what, v)| println!("[PART] {what:20} {}", of(v)));
+    h.g.mods.share.lines(n).iter().for_each(|l| println!("{l}"));
     println!("[PRINT] {print:016x}");
     let p = h.me();
     println!("{} stands at {:?}, life {}", path(&p.name.get()), p.position.get(), p.stat_life.get());
@@ -1015,6 +1048,11 @@ pub fn main() -> i32 {
         let end = link::Link::accept(port, Duration::from_secs(10)).and_then(|mut l| Host::join(&address, &character, &password, &saves, &mut l).map(|mut h| h.run(&mut l))).unwrap_or_else(|e| e);
         eprintln!("[HOST] exiting (code {}): {}", end.0, end.1);
         return end.0;
+    }
+    if let Some(f) = after("--check-mods") {
+        let (all, bad) = crate::mods::check::set(std::path::Path::new(&f));
+        all.iter().for_each(|l| println!("{l}"));
+        return (bad > 0) as i32;
     }
     let (Some(world), Some(saves)) = (after("-world"), after("-savedirectory")) else {
         eprintln!("usage: TRS_HOST_PORT=PORT trs_host -world FILE -savedirectory FOLDER");

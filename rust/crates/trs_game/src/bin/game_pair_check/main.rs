@@ -62,8 +62,13 @@ struct Seat {
     ticks: i64,
 }
 
+/// Where the games look for mods: `TRS_PAIR_SAVES`, a folder called `Modded` with `Mods` beside it (plan 82).
+fn saves() -> String {
+    std::env::var("TRS_PAIR_SAVES").unwrap_or_else(|_| "/nonexistent".into())
+}
+
 fn computer(o: &Options, name: &str, seed: i32) -> Game {
-    let g = Game::start("/nonexistent");
+    let g = Game::start(&saves());
     let home = std::env::var("HOME").unwrap_or_default();
     *g.language.borrow_mut() = Some(trs_lang::data::load_english(&std::path::Path::new(&home).join(".local/share/terraria-rs/lang/en-US")).expect("the English texts"));
     g.initialize(Rand::new(seed));
@@ -110,7 +115,7 @@ struct Room {
 impl Room {
     fn new(o: &Options, password: &str, most: i32) -> Room {
         let door = o.tcp.then(|| Door::open("127.0.0.1:0", me(password), slot_of).expect("a port"));
-        let s = Server::start(&o.world, "/nonexistent", if o.tcp { "" } else { password }, most, Rand::new(o.seed)).unwrap_or_else(|e| panic!("{e}"));
+        let s = Server::start(&o.world, &saves(), if o.tcp { "" } else { password }, most, Rand::new(o.seed)).unwrap_or_else(|e| panic!("{e}"));
         s.g.main.unpaused_update_seed.set(o.seed as u64);
         s.g.main.ignore_errors.set(false);
         let ground = ground(&s.g);
@@ -694,7 +699,7 @@ fn doors(r: &mut Room, o: &Options) {
 }
 
 fn me(password: &str) -> Me {
-    Me { version: VERSION.into(), password: password.into(), abilities: Default::default() }
+    Me { version: trs_game::mods::wire::version(&trs_game::mods::load::of(&saves())), password: password.into(), abilities: Default::default() }
 }
 fn there(r: &Room, i: usize, name: &str) -> bool {
     (0..255).any(|k| {

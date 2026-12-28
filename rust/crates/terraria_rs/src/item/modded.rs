@@ -64,6 +64,10 @@ pub struct ModBuff {
 
 /// `NPCID.Count`.
 pub const VANILLA_NPCS: i32 = 697;
+/// The banners of mods' NPCs follow vanilla's, in the order of the NPCs.
+pub const VANILLA_BANNERS: i32 = 293;
+/// The mods' own music: numbers from `MusicID.Count` on.
+pub const FIRST_MUSIC: i32 = 105;
 /// The heads of the mods' NPCs are `Images/NPC_Head_…` and, for bosses, `Images/NPC_Head_Boss_…` from here on, by the place of the NPC among the mods'.
 pub const FIRST_HEAD: i32 = 1000;
 
@@ -210,6 +214,125 @@ pub struct Mods {
     pub groups: Vec<Vec<i32>>,
     /// Other texts by their keys.
     pub texts: Vec<(String, String)>,
+    /// 14d: the files of the music from `FIRST_MUSIC` on, and the pictures code draws, by `mod:name`.
+    pub music: Vec<String>,
+    pub pictures: Vec<(String, String)>,
+    /// 14e.
+    pub shaders: Vec<ModShader>,
+    /// What each key does, by `mod:name`, and the name of the key.
+    pub keys: Vec<(String, String)>,
+}
+
+/// A shader of a mod: `Shaders/NAME.sky.glsl` (behind the world) or `Shaders/NAME.screen.glsl` (over the finished picture).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModShader {
+    pub key: String,
+    pub sky: bool,
+    pub file: String,
+}
+
+/// What the mods want to have shown now (kind 0x9C), sent when it changes.
+pub const SHOW_KIND: u8 = 0x9C;
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Show {
+    /// 0: what vanilla would play.
+    pub music: i32,
+    /// The color of the sky and how much of it, 0 to 1.
+    pub sky: Option<([f32; 3], f32)>,
+    /// Layers of vanilla's interface that are not drawn.
+    pub hidden: Vec<String>,
+    /// Shaders that run: strength and three numbers of their own.
+    pub shaders: Vec<(String, [f32; 4])>,
+    pub drawn: Vec<Drawn>,
+}
+/// Where the numbers of `Drawn.at` count from: `BEHIND` (the tiles) and `WORLD` are places in the world, the others corners of the window.
+pub mod place {
+    pub const BEHIND: i32 = 0;
+    pub const WORLD: i32 = 1;
+    pub const TOP_LEFT: i32 = 2;
+    pub const TOP_RIGHT: i32 = 3;
+    pub const BOTTOM_LEFT: i32 = 4;
+    pub const BOTTOM_RIGHT: i32 = 5;
+    pub const CENTRE: i32 = 6;
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drawn {
+    pub place: i32,
+    /// Above 0: a click on it goes to the mod with this number. `of`: which mod.
+    pub id: i32,
+    pub of: i32,
+    pub at: [f32; 2],
+    /// Of a box its size; of a text and a picture the first is the scale.
+    pub size: [f32; 2],
+    pub color: [u8; 4],
+    pub what: DrawnWhat,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub enum DrawnWhat {
+    Text(String),
+    Box,
+    /// By `mod:name`, or one of vanilla by its file (`Images/Item_1`).
+    Picture(String),
+}
+static SHOW: RwLock<Option<Arc<Show>>> = RwLock::new(None);
+pub fn show() -> Arc<Show> {
+    SHOW.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
+}
+pub fn set_show(s: Show) {
+    *SHOW.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(s));
+}
+pub fn show_frame(s: &Show) -> Vec<u8> {
+    let mut b = Out(vec![SHOW_KIND]);
+    b.number(s.music);
+    let (c, much) = s.sky.unwrap_or_default();
+    b.number(s.sky.is_some() as i32);
+    c.into_iter().chain([much]).for_each(|v| b.number(v.to_bits() as i32));
+    b.number(s.hidden.len() as i32);
+    s.hidden.iter().for_each(|h| b.text(h));
+    b.number(s.shaders.len() as i32);
+    for (k, v) in &s.shaders {
+        b.text(k);
+        v.iter().for_each(|v| b.number(v.to_bits() as i32));
+    }
+    b.number(s.drawn.len() as i32);
+    for d in &s.drawn {
+        let (what, text) = match &d.what {
+            DrawnWhat::Text(t) => (0, t.as_str()),
+            DrawnWhat::Box => (1, ""),
+            DrawnWhat::Picture(p) => (2, p.as_str()),
+        };
+        [d.place, d.id, d.of, i32::from_le_bytes(d.color), what].into_iter().chain(d.at.iter().chain(&d.size).map(|v| v.to_bits() as i32)).for_each(|n| b.number(n));
+        b.text(text);
+    }
+    b.0
+}
+pub fn take_show(b: &[u8]) -> Result<Show, String> {
+    let mut r = Rest(b);
+    if r.take(1)? != [SHOW_KIND] {
+        return Err("not a frame of kind 0x9C".into());
+    }
+    let music = r.number()?;
+    let sky = r.number()? != 0;
+    let color = ([r.part()?, r.part()?, r.part()?], r.part()?);
+    let s = Show {
+        music,
+        sky: sky.then_some(color),
+        hidden: r.list(Rest::text)?,
+        shaders: r.list(|r| Ok((r.text()?, [r.part()?, r.part()?, r.part()?, r.part()?])))?,
+        drawn: r.list(|r| {
+            let (place, id, of, color, what) = (r.number()?, r.number()?, r.number()?, r.number()?.to_le_bytes(), r.number()?);
+            let (at, size) = ([r.part()?, r.part()?], [r.part()?, r.part()?]);
+            let text = r.text()?;
+            let what = match what {
+                0 => DrawnWhat::Text(text),
+                1 => DrawnWhat::Box,
+                2 => DrawnWhat::Picture(text),
+                n => return Err(format!("something to draw of kind {n}")),
+            };
+            Ok(Drawn { place, id, of, at, size, color, what })
+        })?,
+    };
+    if r.0.is_empty() { Ok(s) } else { Err("a frame of kind 0x9C with more than it says".into()) }
 }
 
 /// How often they were set, and what they are.
@@ -349,31 +472,62 @@ pub fn look(id: i32) -> i32 {
 
 const RECORD: usize = std::mem::size_of::<ItemRecord>();
 
+struct Out(Vec<u8>);
+impl Out {
+    fn number(&mut self, n: i32) {
+        self.0.extend(n.to_le_bytes());
+    }
+    fn text(&mut self, s: &str) {
+        self.number(s.len() as i32);
+        self.0.extend(s.as_bytes());
+    }
+    fn record(&mut self, r: &ItemRecord, color: [u8; 4]) {
+        // SAFETY: `ItemRecord` is packed plain numbers.
+        self.0.extend(unsafe { std::slice::from_raw_parts((&raw const *r).cast::<u8>(), RECORD) });
+        self.0.extend(color);
+    }
+    fn pairs(&mut self, v: &[(i32, i32)]) {
+        self.number(v.len() as i32);
+        v.iter().for_each(|p| [p.0, p.1].into_iter().for_each(|n| self.number(n)));
+    }
+    fn numbers(&mut self, v: &[i32]) {
+        self.number(v.len() as i32);
+        v.iter().for_each(|n| self.number(*n));
+    }
+}
+struct Rest<'a>(&'a [u8]);
+impl<'a> Rest<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+        let (a, rest) = self.0.split_at_checked(n).ok_or("a frame of the mods that ends early")?;
+        self.0 = rest;
+        Ok(a)
+    }
+    fn number(&mut self) -> Result<i32, String> {
+        Ok(i32::from_le_bytes(self.take(4)?.try_into().unwrap()))
+    }
+    fn part(&mut self) -> Result<f32, String> {
+        Ok(f32::from_bits(self.number()? as u32))
+    }
+    fn text(&mut self) -> Result<String, String> {
+        let n = self.number()? as u32 as usize;
+        String::from_utf8(self.take(n)?.to_vec()).map_err(|e| e.to_string())
+    }
+    fn record(&mut self) -> Result<(ItemRecord, [u8; 4]), String> {
+        // SAFETY: as in `frame`; any bytes are valid numbers.
+        let r = unsafe { std::ptr::read_unaligned(self.take(RECORD)?.as_ptr().cast::<ItemRecord>()) };
+        Ok((r, self.take(4)?.try_into().unwrap()))
+    }
+    fn list<T>(&mut self, one: impl Fn(&mut Self) -> Result<T, String>) -> Result<Vec<T>, String> {
+        let n = self.number()?;
+        (0..n).map(|_| one(self)).collect()
+    }
+    fn pairs(&mut self) -> Result<Vec<(i32, i32)>, String> {
+        self.list(|r| Ok((r.number()?, r.number()?)))
+    }
+}
+
 /// Kind 0x9A.
 pub fn frame(all: &Mods) -> Vec<u8> {
-    struct Out(Vec<u8>);
-    impl Out {
-        fn number(&mut self, n: i32) {
-            self.0.extend(n.to_le_bytes());
-        }
-        fn text(&mut self, s: &str) {
-            self.number(s.len() as i32);
-            self.0.extend(s.as_bytes());
-        }
-        fn record(&mut self, r: &ItemRecord, color: [u8; 4]) {
-            // SAFETY: `ItemRecord` is packed plain numbers.
-            self.0.extend(unsafe { std::slice::from_raw_parts((&raw const *r).cast::<u8>(), RECORD) });
-            self.0.extend(color);
-        }
-        fn pairs(&mut self, v: &[(i32, i32)]) {
-            self.number(v.len() as i32);
-            v.iter().for_each(|p| [p.0, p.1].into_iter().for_each(|n| self.number(n)));
-        }
-        fn numbers(&mut self, v: &[i32]) {
-            self.number(v.len() as i32);
-            v.iter().for_each(|n| self.number(*n));
-        }
-    }
     let mut b = Out(vec![KIND]);
     b.number(all.items.len() as i32);
     for i in &all.items {
@@ -451,44 +605,29 @@ pub fn frame(all: &Mods) -> Vec<u8> {
     b.number(all.groups.len() as i32);
     all.groups.iter().for_each(|g| b.numbers(g));
     b.number(all.texts.len() as i32);
-    all.texts.iter().for_each(|(k, t)| {
-        b.text(k);
-        b.text(t);
-    });
+    let pairs = |b: &mut Out, v: &[(String, String)]| {
+        v.iter().for_each(|(k, t)| {
+            b.text(k);
+            b.text(t);
+        })
+    };
+    pairs(&mut b, &all.texts);
+    b.number(all.music.len() as i32);
+    all.music.iter().for_each(|m| b.text(m));
+    b.number(all.pictures.len() as i32);
+    pairs(&mut b, &all.pictures);
+    b.number(all.shaders.len() as i32);
+    for s in &all.shaders {
+        b.number(s.sky as i32);
+        b.text(&s.key);
+        b.text(&s.file);
+    }
+    b.number(all.keys.len() as i32);
+    pairs(&mut b, &all.keys);
     b.0
 }
 
 pub fn decode(b: &[u8]) -> Result<Mods, String> {
-    struct Rest<'a>(&'a [u8]);
-    impl<'a> Rest<'a> {
-        fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
-            let (a, rest) = self.0.split_at_checked(n).ok_or("a frame of kind 0x9A that ends early")?;
-            self.0 = rest;
-            Ok(a)
-        }
-        fn number(&mut self) -> Result<i32, String> {
-            Ok(i32::from_le_bytes(self.take(4)?.try_into().unwrap()))
-        }
-        fn part(&mut self) -> Result<f32, String> {
-            Ok(f32::from_bits(self.number()? as u32))
-        }
-        fn text(&mut self) -> Result<String, String> {
-            let n = self.number()? as u32 as usize;
-            String::from_utf8(self.take(n)?.to_vec()).map_err(|e| e.to_string())
-        }
-        fn record(&mut self) -> Result<(ItemRecord, [u8; 4]), String> {
-            // SAFETY: as in `frame`; any bytes are valid numbers.
-            let r = unsafe { std::ptr::read_unaligned(self.take(RECORD)?.as_ptr().cast::<ItemRecord>()) };
-            Ok((r, self.take(4)?.try_into().unwrap()))
-        }
-        fn list<T>(&mut self, one: impl Fn(&mut Self) -> Result<T, String>) -> Result<Vec<T>, String> {
-            let n = self.number()?;
-            (0..n).map(|_| one(self)).collect()
-        }
-        fn pairs(&mut self) -> Result<Vec<(i32, i32)>, String> {
-            self.list(|r| Ok((r.number()?, r.number()?)))
-        }
-    }
     let mut r = Rest(b);
     if r.take(1)? != [KIND] {
         return Err("not a frame of kind 0x9A".into());
@@ -539,6 +678,10 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
         })?,
         groups: r.list(|r| r.list(Rest::number))?,
         texts: r.list(|r| Ok((r.text()?, r.text()?)))?,
+        music: r.list(Rest::text)?,
+        pictures: r.list(|r| Ok((r.text()?, r.text()?)))?,
+        shaders: r.list(|r| Ok(ModShader { sky: r.number()? != 0, key: r.text()?, file: r.text()? }))?,
+        keys: r.list(|r| Ok((r.text()?, r.text()?)))?,
     };
     if all.recipes.iter().flat_map(|r| &r.groups).any(|g| *g < 0 || *g as usize >= all.groups.len()) {
         return Err("a recipe with a group nobody knows".into());
@@ -569,10 +712,27 @@ mod tests {
         let worn = ModWorn { at: 9, own: 52, like: 3, image: "/wings.png".into() };
         let mount = ModMount { buff: 402, images: ["/m.png".into(), String::new(), String::new(), String::new()] };
         let prefix = ModPrefix { key: "test:hot".into(), title: "Hot".into(), tooltip: "+1\n+2".into() };
-        let all = Mods { worn: vec![worn], mounts: vec![mount], prefixes: vec![prefix], classes: vec!["ember damage".into()], classed: vec![(4, 0), (6196, 0)], tiles: vec![tile.clone(), ModTile { light: None, ..tile }], walls: vec![wall], stations: vec![755], npcs: vec![npc], pages: vec![page], items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())] };
+        let all = Mods { worn: vec![worn], mounts: vec![mount], prefixes: vec![prefix], classes: vec!["ember damage".into()], classed: vec![(4, 0), (6196, 0)], tiles: vec![tile.clone(), ModTile { light: None, ..tile }], walls: vec![wall], stations: vec![755], npcs: vec![npc], pages: vec![page], items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())], music: vec!["/m.wav".into()], pictures: vec![("a:b".into(), "/b.png".into())], shaders: vec![ModShader { key: "a:s".into(), sky: true, file: "/s.sky.glsl".into() }], keys: vec![("a:k".into(), "G".into())] };
         let b = frame(&all);
         assert_eq!(decode(&b), Ok(all));
         assert!((0..b.len()).all(|n| decode(&b[..n]).is_err()));
         assert!(decode(&[b.as_slice(), &[0]].concat()).is_err());
+    }
+
+    #[test]
+    fn what_mods_show_is_read_back_and_a_cut_one_is_refused() {
+        let one = |what| Drawn { place: place::WORLD, id: 3, of: 1, at: [1.5, -2.0], size: [0.5, 9.0], color: [1, 2, 3, 4], what };
+        let s = Show {
+            music: 105,
+            sky: Some(([0.1, 0.2, 0.3], 0.5)),
+            hidden: vec!["Vanilla: Resource Bars".into()],
+            shaders: vec![("a:b".into(), [1.0, 2.0, 3.0, 4.0])],
+            drawn: vec![one(DrawnWhat::Text("Ünd".into())), one(DrawnWhat::Box), one(DrawnWhat::Picture("a:b".into()))],
+        };
+        for s in [s, Show::default()] {
+            let b = show_frame(&s);
+            assert_eq!(take_show(&b), Ok(s));
+            assert!((0..b.len()).all(|n| take_show(&b[..n]).is_err()));
+        }
     }
 }

@@ -580,6 +580,7 @@ pub mod mod_hooks;
 pub mod mod_shapes_all;
 pub mod mod_shapes_inner_outline;
 pub mod mod_shapes_outer_outline;
+pub mod mod_talk;
 pub mod modifiers_blotches;
 pub mod modifiers_checkerboard;
 pub mod modifiers_conditions;

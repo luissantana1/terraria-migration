@@ -54,6 +54,21 @@ pub fn initialize<'a>(g: &'a Gen) {
             n += 1;
         }
     }
+    {
+        let mut n: i32 = 0i32;
+        while (n < crate::mods::talks(g)) {
+            npc_interactions::register(g, {
+                let mut o_ = {
+                    let o_ = Ref::new(npc_interaction::Object::default());
+                    o_.kind.set(npc_interaction::KIND_MOD_TALK);
+                    o_
+                };
+                o_.mod_talk_number.set(n);
+                o_
+            });
+            n += 1;
+        }
+    }
     npc_interactions::register(g, {
         let o_ = Ref::new(npc_interaction::Object::default());
         o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES);

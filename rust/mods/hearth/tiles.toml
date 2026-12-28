@@ -1,0 +1,39 @@
+# Furniture that does something: each works as the one it is like. The pictures are laid out as those of vanilla (one style of them).
+[[tile]]
+name = "chest"
+like = "Containers"
+title = "Hearth Chest"
+
+# A door is two tiles: the shut one says which one it becomes.
+[[tile]]
+name = "door"
+like = "ClosedDoor"
+title = "Hearth Door"
+open = "hearth:door_open"
+drop = "hearth:door"
+[[tile]]
+name = "door_open"
+like = "OpenDoor"
+title = "Hearth Door"
+drop = "hearth:door"
+
+[[tile]]
+name = "sign"
+like = "Signs"
+title = "Hearth Sign"
+
+[[tile]]
+name = "frame"
+like = "ItemFrame"
+title = "Hearth Frame"
+
+[[tile]]
+name = "wisp_banner"
+like = "Banners"
+title = "Wisp Banner"
+
+[[tile]]
+name = "brick"
+like = "GrayBrick"
+title = "Hearth Brick"
+light = [0.25, 0.1, 0.03]

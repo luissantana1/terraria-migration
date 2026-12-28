@@ -28,7 +28,7 @@ pub fn try_close_door<'a>(
 ) -> i32 {
     let mut tile_coords_for_toggling: Point = info.tile_coords_for_toggling;
     let mut tile: TileRef<'a> = g.grid.at(tile_coords_for_toggling.x, tile_coords_for_toggling.y);
-    if (!tile::active(g, tile) || ((tile.type_.get() as i32) != 11i32)) {
+    if (!tile::active(g, tile) || (crate::mods::tile_like(g, (tile.type_.get() as i32)) != 11i32)) {
         return 3i32;
     }
     let mut num: i32 = (((tile.frame_x.get() as i32) % 72i32) / 18i32);
@@ -95,7 +95,7 @@ pub fn try_open_door<'a>(
         return false;
     }
     world_gen::open_door(g, tile_coords_for_toggling.x, tile_coords_for_toggling.y, intended_opening_direction);
-    if ((g.grid.at(tile_coords_for_toggling.x, tile_coords_for_toggling.y).type_.get() as i32) != 10i32) {
+    if (crate::mods::tile_like(g, (g.grid.at(tile_coords_for_toggling.x, tile_coords_for_toggling.y).type_.get() as i32)) != 10i32) {
         net_message::send_data(
             g,
             19i32,
@@ -113,7 +113,7 @@ pub fn try_open_door<'a>(
         return true;
     }
     world_gen::open_door(g, tile_coords_for_toggling.x, tile_coords_for_toggling.y, (-intended_opening_direction));
-    if ((g.grid.at(tile_coords_for_toggling.x, tile_coords_for_toggling.y).type_.get() as i32) != 10i32) {
+    if (crate::mods::tile_like(g, (g.grid.at(tile_coords_for_toggling.x, tile_coords_for_toggling.y).type_.get() as i32)) != 10i32) {
         net_message::send_data(
             g,
             19i32,

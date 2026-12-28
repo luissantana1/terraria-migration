@@ -1251,6 +1251,7 @@ dependencies = [
  "trs_render",
  "trs_render_vk",
  "trs_saveguard",
+ "trs_shader",
  "trs_ui",
  "trs_world",
  "trs_worldgen",
@@ -1269,6 +1270,7 @@ dependencies = [
  "trs_lang",
  "trs_net",
  "trs_saveguard",
+ "trs_shader",
  "trs_world",
  "trs_worldgen",
  "wasmtime",
@@ -1343,6 +1345,13 @@ dependencies = [
  "trs_platform",
  "trs_saveguard",
  "trs_worldgen",
+]
+
+[[package]]
+name = "trs_shader"
+version = "0.1.0"
+dependencies = [
+ "naga",
 ]
 
 [[package]]

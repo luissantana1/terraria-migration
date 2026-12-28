@@ -341,4 +341,8 @@ pub trait Renderer {
     fn add_dye_image(&mut self, data: TextureData) -> Result<DyeImageId, RenderError>;
     /// Holds an image for the misc passes' samplers 0-2 (plan 69, 7g4 s2). Uploaded at once, never in the atlas.
     fn add_misc_image(&mut self, data: TextureData) -> Result<MiscImageId, RenderError>;
+    /// Takes a fragment stage in SPIR-V as one more misc pass (`behind`) or screen pass (plan 82, 14e); its number among them.
+    fn add_shader(&mut self, _behind: bool, _code: &[u8]) -> Result<u16, RenderError> {
+        Err(RenderError("no shaders of others".into()))
+    }
 }

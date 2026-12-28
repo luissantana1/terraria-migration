@@ -351,7 +351,45 @@ them; the game part killed on purpose in a world and behind the menu, the page w
 **A mod for trying things:** `rust/mods/frost`, the Frost Test Kit (asked by the user). Everything is made by hand from one block of dirt, and each tooltip says what must happen: weapons, a drink, an accessory, a block, a mount, a
 townsperson with a shop, a slime and a boss. Seen in the window; not seen: Frosty's other line after the boss, and digging with the changed pickaxe.
 
-**Left open:** multiplayer with mods and the settings of mods have no menu entry (14f). Not seen: Open Folder.
+**Left open then:** multiplayer and settings of mods (built with 14f, below). Not seen: Open Folder.
+
+## 14c-3c to 14i result (2026-12-27; built in one go on the user's word, one full check at the end)
+
+The example for all of it is `rust/mods/hearth` (own drawings and music); `docs/MODS.md` is the guide for mod writers.
+
+**14c-3c, what holds something or opens.** A mod's tile may be `like` a chest, dresser, sign, tombstone, door, gate, trapdoor, item frame, rack, mannequin or banner. While vanilla's code uses one,
+the whole object stands as the one it is like and gets its own number back afterwards (`objects.rs`, `enter_object`/`leave_object`; rules in `ModSource.cs`), so vanilla's code did not have to learn new
+numbers. A door is two tiles, the shut one names the other (`open`). Banners: `banner = "item"` of an NPC. Biomes: `biomes.toml`, counted as vanilla counts its own. Without the mod a chest is
+vanilla's with everything in it, and a mod's items in it wait in `.mods` (`tests/mods_whole.rs`).
+
+**14d, whole parts replaced.** Spawning (`world_spawn`, `player_spawn_rate`, `player_spawn_most`), music (`Music/*.wav`, of a biome or by code), a layer of the interface (`hide`, and own drawings),
+a layer of drawing (in the world, behind it, the sky's color), passes of the generator (`no_passes`, `world_generate`). Built-in code uses the same trait `Hooks` (`baked.rs`).
+
+**14e, settings, keys, commands, windows, skies, shaders.** `settings.toml` (switch, number, choice; keys that can be changed), `command_NAME`, `talks.toml` and `talk_NAME`, `player_draw` and
+`player_click`. Shaders are GLSL, compiled in the game (crate `trs_shader`, naga; one new pipeline for each). What a mod shows is said anew each tick and sent when it changes.
+
+**14f, with others.** Both sides compare the game's version and the list of mods with their files' sums before anything else; who does not fit is told what is missing, what is too much and what is another version.
+Then both have the same files and so the same numbers; nothing has to be translated. Own messages of mods: net module 15. The server's value counts for `shared` settings.
+The Mods menu has the rows the user asked for: Single Player, Multiplayer, Manage Mods, Mod Settings, Back; the main menu's own stay vanilla's.
+
+**14g, WASM finished.** A call may take 1 second (`world_generate`: 60), a mod may use 256 MB. Compiled modules are kept in `Saves/ModCache` and used only when the module's sum, wasmtime's version and the computer fit.
+`tools/new-mod.sh` starts a mod, `tools/check-mods.sh` (`trs_host --check-mods`) looks at a set without a window: loads it, makes one of each new thing, runs it 240 ticks, and ends with 1 when
+something is wrong. Baked and WASM play the same 600 ticks bit by bit (`tests/mods_same.rs`).
+
+**Numbers of the link:** down kind 0x9C (what mods show); client actions 11 (keys of mods) and 12 (a click on something of a mod); net module 15 (between games). Snapshot unchanged. Still free: up 0x94, command kind 31, down 0x9D.
+
+**14i, the heavy load.** `trs_host … --ticks 900 --crowd 200,1000` with the three example mods: 200 of their NPCs and 1,000 of their shots at once. A tick takes
+4.6 ms on average, 99 of 100 under 7.2 ms (16.7 are there). Of it the mods: sample 1.09 ms (1,766 calls), frost 0.26 (1,005), hearth 0.03 (70); two runs gave the same state.
+The game says each mod's share itself (`[MOD]` lines).
+At first the sample's homing shots alone took 14 ms: each looked at all 200 NPCs by single calls (about half a million calls a tick). `Npc::nearest` asks once and lets the game look. The lesson is in
+`docs/MODS.md`: loops over many things belong into one call.
+
+**Checked at the end:** 3,994 tests, none failing, and the check of the Windows build. Without mods: `play-ticks.sh` 12,786 ticks the same, `pair-check.sh` all equal,
+`join-check.sh`, `server-check.sh`. With mods: `mods-join-check.sh` (join, Host & Play, a visitor without mods and a window with too few are refused and told what is missing),
+`check-mods.sh`, WASM and built in the same over 600 ticks, and pictures of the menu pages, the chest, sign, land, sky, music and window of the hearth. (`server-check.sh` and
+`mods-join-check.sh` use the same ports: one after the other.)
+
+**Left open:** the user has to play it. 14h (players without the server's mods) stays optional.
 
 ## Heavy mods
 
@@ -370,7 +408,7 @@ AI stays on one thread: it is not the cost (plan 77).
 
 ## Decided by the user (2026-12-27)
 
-1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b, 14c-1, 14c-2, 14c-3a and 14c-3b); down kind 0x9B (14c-3b); the meaning of `visual_index` for NPC rows (14c-2); tile records carry numbers from 754 and 367 on, and the bits 35 to 63 of the nearby stations are those of mods (14c-3a).
+1. **Numbers of the link:** one yes for all of step 14: new message kinds, a larger snapshot, new values kept by the client. Each is listed here. So far: down kind 0x9A (14a, larger in 14b, 14c-1, 14c-2, 14c-3a and 14c-3b); down kind 0x9B (14c-3b); the meaning of `visual_index` for NPC rows (14c-2); tile records carry numbers from 754 and 367 on, and the bits 35 to 63 of the nearby stations are those of mods (14c-3a); down kind 0x9C, client actions 11 and 12, net module 15 (14d to 14f).
 2. **Missing mod:** the character or world opens with a warning; the mod's items are kept in a file beside the save and come back with the mod.
 
 ## To decide by the user

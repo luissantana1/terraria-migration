@@ -4,6 +4,7 @@
 use super::*;
 use std::path::{Path, PathBuf};
 use trs_game::mods::manage::{self, Seen, State};
+use trs_game::mods::settings::{self, Kind};
 use trs_ui::cards::{Card, CardsOut, CardsScreen, Page, GREEN, GREY, RED, WHITE};
 
 /// What a button of a question does. Every one closes it first.
@@ -20,6 +21,10 @@ enum Act {
 #[derive(Clone, Debug, PartialEq)]
 enum Shown {
     Manage(Vec<Seen>),
+    /// The mods that have settings, by name.
+    WithSettings(Vec<String>),
+    /// The settings and then the keys of one.
+    Settings(String),
     /// The files of vanilla that can be copied.
     Copy { worlds: bool, files: Vec<String> },
     Question(Vec<Act>),
@@ -34,6 +39,7 @@ enum From {
     /// The screen under it.
     Screen,
     Manage,
+    Settings,
 }
 
 /// The characters and worlds of the side that is not shown.
@@ -53,8 +59,12 @@ pub struct ModsMenu {
     pub modded: bool,
     /// Another host is wanted behind the menu.
     changed: bool,
-    /// Play waits for it.
-    waiting: bool,
+    /// Single Player or (true) Multiplayer waits for it.
+    waiting: Option<bool>,
+    /// Which of the two is asked for.
+    others: bool,
+    /// The key of a mod that is being set.
+    listening: Option<String>,
     other: Lists,
     want: Option<(Page, Shown, From, f32)>,
     page: Option<(CardsScreen, Shown, From)>,
@@ -65,6 +75,10 @@ pub struct ModsMenu {
 impl ModsMenu {
     pub fn is_open(&self) -> bool {
         self.page.is_some() || self.want.is_some()
+    }
+    /// A mod's key waits for the next one that is pressed.
+    pub fn is_listening(&self) -> bool {
+        self.listening.is_some()
     }
     pub fn screen(&mut self) -> Option<&mut CardsScreen> {
         self.page.as_mut().map(|p| &mut p.0)
@@ -130,8 +144,9 @@ impl MenuClient {
         self.text = MenuText::default();
     }
 
-    /// Mods, Play: first what will not be there.
-    pub(super) fn play_with_mods(&mut self) {
+    /// Mods, Single Player and Multiplayer: first what will not be there.
+    pub(super) fn play_with_mods(&mut self, others: bool) {
+        self.mods.others = others;
         let Some(mods) = self.mods_folder() else {
             self.note("games with mods need a host with -savedirectory");
             self.state.menu_mode = mode::MODS;
@@ -161,22 +176,25 @@ impl MenuClient {
         }
         // Always anew: what was changed in the folder counts.
         self.side(true);
-        self.mods.waiting = true;
+        self.mods.waiting = Some(self.mods.others);
         self.opening = Some("Loading mods...".into());
     }
 
     /// At each tick, before the pages: whether what Play waits for is there.
     pub(super) fn step_mods(&mut self, lists: bool) {
-        if self.mods.waiting && lists && !self.mods.changed {
-            self.mods.waiting = false;
+        if let (Some(others), true, false) = (self.mods.waiting, lists, self.mods.changed) {
+            self.mods.waiting = None;
             self.opening = None;
-            self.state.menu_mode = mode::CHARACTER_SELECT;
+            self.state.menu_mode = if others { mode::MULTIPLAYER_HUB } else { mode::CHARACTER_SELECT };
         }
     }
 
     /// After the pages: the title page is vanilla's.
-    pub(super) fn leave_mods_at_title(&mut self) {
-        if self.mods.modded && !self.mods.waiting && self.opening.is_none() && self.state.menu_mode == mode::MAIN {
+    pub(super) fn leave_mods_at_title(&mut self, before: i32) {
+        if self.mods.modded && matches!(before, mode::MULTIPLAYER_HUB | mode::CONNECTION_LOST) && self.state.menu_mode == mode::MAIN {
+            self.state.menu_mode = mode::MODS;
+        }
+        if self.mods.modded && self.mods.waiting.is_none() && self.opening.is_none() && self.state.menu_mode == mode::MAIN {
             self.side(false);
         }
     }
@@ -189,7 +207,7 @@ impl MenuClient {
     /// The game with mods, or the host behind its lists, is gone or did not start. The menu goes back to vanilla's host, which needs no mod.
     pub fn mods_ended(&mut self, what: &str, why: &str) {
         eprintln!("[client] with mods: {what} {why}");
-        self.mods.waiting = false;
+        self.mods.waiting = None;
         self.opening = None;
         self.outcome = None;
         self.world_select = None;
@@ -199,7 +217,8 @@ impl MenuClient {
     }
 
     fn say(&mut self, what: &str, why: &str) {
-        let mut lines = vec![line(what, WHITE), line(why, RED)];
+        let mut lines = vec![line(what, WHITE)];
+        lines.extend(why.lines().map(|w| line(w, RED)));
         if !self.mods.on.is_empty() {
             lines.push(line(format!("Mods that were on: {}", self.mods.on.join(", ")), GREY));
         }
@@ -282,6 +301,120 @@ impl MenuClient {
         self.mods.want.as_mut().expect("just set").3 = at;
     }
 
+    /// The mods that are on, as they are in the folder now.
+    fn loaded(&self) -> std::sync::Arc<trs_game::mods::load::Loaded> {
+        trs_game::mods::load::forget();
+        self.mods.saves.as_ref().map(|s| trs_game::mods::load::of(&s.join(manage::MODDED).to_string_lossy())).unwrap_or_default()
+    }
+
+    /// Mod Settings: the mods that have some.
+    pub(super) fn mods_settings(&mut self) {
+        self.mods.listening = None;
+        let Some(mods) = self.mods_folder() else {
+            self.state.menu_mode = mode::MODS;
+            return;
+        };
+        let l = self.loaded();
+        let (mut names, mut cards) = (vec![], vec![]);
+        for m in manage::list(&mods).into_iter().filter(|m| matches!(m.state, State::On(_))) {
+            let own = |key: &str| key.split(':').next() == Some(m.name.as_str());
+            let (settings, keys) = (l.settings().filter(|s| own(&s.key)).count(), l.keys().filter(|k| own(&k.key)).count());
+            if settings + keys > 0 {
+                let count = |n: usize, one: &str, more: &str| match n {
+                    0 => None,
+                    1 => Some(format!("1 {one}")),
+                    n => Some(format!("{n} {more}")),
+                };
+                let what: Vec<String> = count(settings, "setting", "settings").into_iter().chain(count(keys, "key", "keys")).collect();
+                cards.push(Card { title: format!("{} {}", m.title, m.version), lines: vec![line(what.join(", "), GREY)], buttons: vec!["Open".into()], ..Card::default() });
+                names.push(m.name);
+            }
+        }
+        if cards.is_empty() {
+            cards.push(Card { lines: vec![line("No mod that is on has settings.", WHITE)], ..Card::default() });
+        }
+        self.show(Page { title: "Mod Settings".into(), cards, buttons: vec!["Back".into()] }, Shown::WithSettings(names), From::Menu(mode::MODS));
+    }
+
+    fn settings_of(&mut self, name: &str) {
+        let Some(mods) = self.mods_folder() else { return };
+        let at = match &self.mods.page {
+            Some((s, Shown::Settings(n), _)) if n == name => s.scrolled(),
+            _ => 0.0,
+        };
+        let title = manage::list(&mods).into_iter().find(|m| m.name == name).map_or(name.to_string(), |m| m.title);
+        let (l, saved) = (self.loaded(), settings::saved(&mods));
+        let mut cards = vec![];
+        let own = |key: &str| key.split(':').next() == Some(name);
+        for s in l.settings().filter(|s| own(&s.key)) {
+            let v = saved.get(&s.key).and_then(|v| s.read(v)).unwrap_or(s.default);
+            let state = match &s.kind {
+                Kind::Switch if v != 0.0 => ("On".to_string(), GREEN),
+                Kind::Switch => ("Off".to_string(), GREY),
+                _ => (s.written(v), WHITE),
+            };
+            let buttons = match &s.kind {
+                Kind::Switch => vec![if v != 0.0 { "Turn off" } else { "Turn on" }],
+                Kind::Number { .. } => vec!["Less", "More"],
+                Kind::Choice(_) => vec!["Previous", "Next"],
+            };
+            let mut lines: Vec<_> = Some(&s.tooltip).filter(|t| !t.is_empty()).map(|t| line(t.as_str(), WHITE)).into_iter().collect();
+            if s.shared {
+                lines.push(line("In a game with others, the server's counts.", GREY));
+            }
+            cards.push(Card { title: s.title.clone(), state, lines, buttons: buttons.into_iter().map(String::from).collect() });
+        }
+        for k in l.keys().filter(|k| own(&k.key)) {
+            let waits = self.mods.listening.as_ref() == Some(&k.key);
+            let state = if waits { ("Press a key...".to_string(), GREEN) } else { (saved.get(&k.key).unwrap_or(&k.default).clone(), WHITE) };
+            cards.push(Card { title: k.title.clone(), state, lines: vec![line("Key", GREY)], buttons: vec!["Change".into()] });
+        }
+        self.show(Page { title: format!("{title}: Settings"), cards, buttons: vec!["Back".into(), "Reset all".into()] }, Shown::Settings(name.into()), From::Settings);
+        self.mods.want.as_mut().expect("just set").3 = at;
+    }
+
+    /// The button of a card on the page of one mod.
+    fn set_one(&mut self, mods: &Path, name: &str, card: usize, up: bool) {
+        let (l, saved) = (self.loaded(), settings::saved(mods));
+        let own = |key: &str| key.split(':').next() == Some(name);
+        let all: Vec<_> = l.settings().filter(|s| own(&s.key)).collect();
+        self.mods.listening = None;
+        let Some(s) = all.get(card) else {
+            self.mods.listening = l.keys().filter(|k| own(&k.key)).nth(card - all.len()).map(|k| k.key.clone());
+            return self.settings_of(name);
+        };
+        let now = saved.get(&s.key).and_then(|v| s.read(v)).unwrap_or(s.default);
+        let v = match &s.kind {
+            Kind::Switch => 1.0 - now,
+            // Whole steps from the least, so that nothing is a little beside.
+            Kind::Number { min, max, step } => (min + (((now - min) / step).round() + if up { 1.0 } else { -1.0 }) * step).clamp(*min, *max),
+            Kind::Choice(c) => (now as usize + if up { 1 } else { c.len() - 1 }).rem_euclid(c.len()) as f64,
+        };
+        self.save_setting(mods, name, &[(s.key.clone(), (v != s.default).then(|| s.written(v)))]);
+    }
+    fn save_setting(&mut self, mods: &Path, name: &str, all: &[(String, Option<String>)]) {
+        for (key, v) in all {
+            if let Err(e) = settings::save(mods, key, v.clone()) {
+                return self.say("The settings of the mods cannot be written.", &e.to_string());
+            }
+        }
+        self.settings_of(name);
+    }
+    /// A key was pressed while one was waited for.
+    pub fn heard_key(&mut self, pressed: &str) {
+        let (Some(key), Some(mods)) = (self.mods.listening.take(), self.mods_folder()) else { return };
+        self.sounds.push(12);
+        let name = key.split(':').next().unwrap_or_default().to_string();
+        let same = self.loaded().keys().any(|k| k.key == key && k.default == pressed);
+        self.save_setting(&mods, &name, &[(key, (!same).then(|| pressed.to_string()))]);
+    }
+    /// Escape while a key is waited for: it stays what it was.
+    pub(super) fn no_key(&mut self) -> bool {
+        let Some(key) = self.mods.listening.take() else { return false };
+        self.settings_of(key.split(':').next().unwrap_or_default());
+        true
+    }
+
     fn details(&mut self, m: &Seen) {
         let mut lines = vec![];
         if !m.description.is_empty() {
@@ -362,6 +495,7 @@ impl MenuClient {
             From::List(name) => self.want_screen = Some(name),
             From::Screen => {}
             From::Manage => self.manage_mods(),
+            From::Settings => self.mods_settings(),
         }
     }
 
@@ -370,7 +504,6 @@ impl MenuClient {
         let Some((s, shown, _)) = &mut self.mods.page else { return };
         let out = s.update(&input);
         self.sounds.append(&mut s.ui.tree.sounds);
-        let at = s.scrolled();
         let (Some(out), shown) = (out, shown.clone()) else { return };
         let Some(mods) = self.mods_folder() else { return };
         match (shown, out) {
@@ -391,6 +524,22 @@ impl MenuClient {
                         Err(e) => self.say("The mod cannot be deleted.", &e.to_string()),
                     },
                 }
+            }
+            (Shown::WithSettings(names), CardsOut::Card(i, _)) => {
+                let Some(name) = names.get(i) else { return };
+                self.sounds.push(10);
+                self.settings_of(name);
+            }
+            (Shown::Settings(name), CardsOut::Card(i, b)) => {
+                self.sounds.push(12);
+                self.set_one(&mods, &name, i, b == 1);
+            }
+            (Shown::Settings(name), CardsOut::Button(1)) => {
+                self.sounds.push(12);
+                self.mods.listening = None;
+                let l = self.loaded();
+                let own: Vec<_> = l.settings().map(|s| &s.key).chain(l.keys().map(|k| &k.key)).filter(|k| k.split(':').next() == Some(name.as_str())).map(|k| (k.clone(), None)).collect();
+                self.save_setting(&mods, &name, &own);
             }
             (Shown::Manage(all), CardsOut::Card(i, b)) => {
                 let Some(m) = all.get(i) else { return };
@@ -510,7 +659,7 @@ mod tests {
         let (mut c, d) = menu("sides");
         let vanilla = c.lists.clone();
         assert!(!c.take_side_changed() && c.saves_now() == Some(d.clone()) && c.home() == mode::MAIN);
-        c.play_with_mods();
+        c.play_with_mods(false);
         assert!(c.mods.modded && c.take_side_changed() && c.lists.players.is_empty() && c.home() == mode::MODS);
         assert_eq!((c.saves_now(), &c.mods.on), (Some(d.join("Modded")), &vec!["test 1".to_string()]));
         assert!(d.join("Modded/Players").is_dir() && d.join("Modded/Worlds").is_dir());
@@ -533,7 +682,7 @@ mod tests {
         tick(&mut c, None);
         assert!(!c.mods.modded && c.take_side_changed() && c.lists == vanilla && c.saves_now() == Some(d.clone()));
         // And in the other direction what was copied.
-        c.play_with_mods();
+        c.play_with_mods(false);
         assert_eq!(c.lists.players.len(), 1);
         std::fs::remove_dir_all(d).unwrap();
     }
@@ -542,7 +691,7 @@ mod tests {
     fn a_broken_mod_is_named_before_play_and_a_crash_after() {
         let (mut c, d) = menu("broken");
         put(d.join("Mods/b/mod.toml"), "name = \"bad\"\nwrong = 1");
-        c.play_with_mods();
+        c.play_with_mods(false);
         assert!(!c.mods.modded && !c.take_side_changed() && asked(&c).contains("wrong is not known"), "{}", asked(&c));
         c.mods.want = None;
         c.start_with_mods();
@@ -558,7 +707,7 @@ mod tests {
     fn a_world_that_misses_a_mod_asks_first() {
         let (mut c, d) = menu("missing");
         let world = c.lists.worlds[0].id.clone();
-        c.play_with_mods();
+        c.play_with_mods(false);
         c.copy_one(true, &world).unwrap();
         c.copy_one(false, &c.mods.other.lists.players[0].id.clone()).unwrap();
         let id = c.lists.worlds[0].id.clone();
@@ -584,7 +733,7 @@ mod tests {
     fn a_program_started_with_the_saves_with_mods_has_no_mods_menu() {
         let mut c = MenuClient::new(1);
         c.set_saves(Some("/s/Modded".into()));
-        c.play_with_mods();
+        c.play_with_mods(false);
         assert!(c.state.menu_mode == mode::MODS && !c.take_side_changed() && c.saves_now() == Some("/s/Modded".into()));
     }
 }

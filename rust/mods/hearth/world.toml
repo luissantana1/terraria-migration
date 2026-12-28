@@ -1,0 +1,2 @@
+# New worlds are made without these passes of vanilla's generator; `world_generate` in the code puts in what the mod has instead.
+no_passes = ["Pots"]

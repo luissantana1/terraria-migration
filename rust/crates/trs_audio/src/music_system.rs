@@ -82,6 +82,20 @@ impl LegacyAudioSystem {
         }
     }
 
+    /// Room for the music of mods after vanilla's; what goes away is stopped.
+    pub fn set_count(&mut self, n: usize) {
+        for t in self.slots.iter_mut().skip(crate::ids::VANILLA_MUSIC) {
+            if let Some(t) = t.active_mut() {
+                let _ = t.stop(AudioStopOptions::Immediate);
+                t.dispose();
+            }
+            t.default = None;
+        }
+        self.slots.resize_with(n, || TrackSlot { default: None, replacement: None, name: None });
+        self.track_loop_counts.resize(n, 0);
+        self.play_callbacks.resize_with(n, || None);
+    }
+
     pub fn track_count(&self) -> usize {
         self.slots.len()
     }

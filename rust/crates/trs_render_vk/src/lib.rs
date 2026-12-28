@@ -1535,6 +1535,21 @@ impl Renderer for VulkanRenderer {
         }
         self.misc.as_mut().unwrap().add_image(&mut self.ctx, data.width, data.height, &data.rgba)
     }
+
+    fn add_shader(&mut self, behind: bool, code: &[u8]) -> std::result::Result<u16, RenderError> {
+        unsafe { self.ctx.device.device_wait_idle() }.map_err(|e| fail(format!("wait idle: {e}")))?;
+        if behind {
+            if self.misc.is_none() {
+                self.misc = Some(MiscGpu::new(&mut self.ctx, self.pipeline.format, self.atlas.set_layout, FRAMES_IN_FLIGHT)?);
+            }
+            self.misc.as_mut().unwrap().add_shader(&self.ctx, code)
+        } else {
+            if self.screen.is_none() {
+                self.screen = Some(ScreenGpu::new(&mut self.ctx, self.pipeline.format, FRAMES_IN_FLIGHT)?);
+            }
+            self.screen.as_mut().unwrap().add_shader(&self.ctx, code)
+        }
+    }
 }
 
 impl VulkanRenderer {

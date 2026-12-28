@@ -276,7 +276,8 @@ pub fn is_breakable<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bool 
 /// `GameContent.Tile_Entities.TEDisplayDoll.IsTileValidForEntity` (TEDisplayDoll.cs:863).
 #[inline]
 pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
-    if (((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 470i32)) || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
+    if (((!tile::active(g, g.grid.at(x, y)) || (crate::mods::tile_like(g, (g.grid.at(x, y).type_.get() as i32)) != 470i32))
+        || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
         || (((g.grid.at(x, y).frame_x.get() as i32) % 36i32) != 0i32))
     {
         return false;

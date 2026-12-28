@@ -96,13 +96,15 @@ pub fn add_item_to_shop<'a>(g: &'a Gen, this: &Ref<chest::Object>, mut new_item:
 }
 
 /// `Chest.AfterPlacement_Hook` (Chest.cs:553).
-#[inline]
 pub fn after_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
     let mut base_coords: point16::Struct = point16::new_i32_i32(g, x, y);
     tile_object_data::origin_to_top_left(g, type_, style, &mut base_coords);
     let mut num: i32 = chest::find_empty_chest(g, (base_coords.x as i32), (base_coords.y as i32), 21i32, 0i32, 1i32, 0i32);
     if (num == (-1i32)) {
         return (-1i32);
+    }
+    if ((g.main.net_mode.get() == 1i32) && crate::mods::send_container(g, x, y, type_)) {
+        return num;
     }
     if (g.main.net_mode.get() != 1i32) {
         chest::create_world_chest(g, num, (base_coords.x as i32), (base_coords.y as i32));

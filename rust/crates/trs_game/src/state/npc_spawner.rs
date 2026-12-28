@@ -13212,6 +13212,8 @@ pub fn try_spawn_an_npc<'a>(g: &'a Gen, this: &Ref<npc_spawner::Object>, mut pla
     let mut spawn_rate: i32 = Default::default();
     let mut max_spawns: i32 = Default::default();
     npc_spawner::get_spawn_rate(g, this, player.clone(), &mut spawn_rate, &mut max_spawns);
+    spawn_rate = crate::mods::spawn_rate(g, player.clone(), spawn_rate);
+    max_spawns = crate::mods::most_spawns(g, player.clone(), max_spawns);
     if (player.nearby_active_np_cs.get() >= (max_spawns as f32)) {
         return false;
     }

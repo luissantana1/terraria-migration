@@ -459,7 +459,15 @@ pub fn geyser_trap<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
 }
 
 /// `Wiring.HitSwitch` (Wiring.cs:259).
+#[inline]
 pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    let mut own: i32 = crate::mods::enter_object(g, i, j);
+    wiring::hit_switch_of_vanilla(g, i, j);
+    crate::mods::leave_object(g, own);
+}
+
+/// `Wiring.HitSwitchOfVanilla` (Wiring.cs:259).
+pub fn hit_switch_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     if (!world_gen::in_world_i32_i32_i32(g, i, j, 0i32) || g.grid.at(i, j).is_null()) {
         return;
     }
@@ -697,7 +705,15 @@ pub fn hit_wire<'a>(g: &'a Gen, mut next: DoubleStack<point16::Struct>, mut wire
 }
 
 /// `Wiring.HitWireSingle` (Wiring.cs:996).
+#[inline]
 pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    let mut own: i32 = crate::mods::enter_object(g, i, j);
+    wiring::hit_wire_single_of_vanilla(g, i, j);
+    crate::mods::leave_object(g, own);
+}
+
+/// `Wiring.HitWireSingleOfVanilla` (Wiring.cs:996).
+pub fn hit_wire_single_of_vanilla<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     let mut tile: TileRef<'a> = g.grid.at(i, j);
     let mut forced_state_where_true_is_on: Option<bool> = Default::default();
     let mut do_skip_wires: bool = true;

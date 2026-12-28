@@ -1,0 +1,37 @@
+[[item]]
+name = "chest"
+like = "Chest"
+title = "Hearth Chest"
+places = "hearth:chest"
+
+[[item]]
+name = "door"
+like = "WoodenDoor"
+title = "Hearth Door"
+places = "hearth:door"
+
+[[item]]
+name = "sign"
+like = "Sign"
+title = "Hearth Sign"
+places = "hearth:sign"
+
+[[item]]
+name = "frame"
+like = "ItemFrame"
+title = "Hearth Frame"
+places = "hearth:frame"
+
+[[item]]
+name = "brick"
+like = "GrayBrick"
+title = "Hearth Brick"
+places = "hearth:brick"
+
+[[item]]
+name = "wisp_banner"
+like = "ZombieBanner"
+title = "Wisp Banner"
+tooltip = "Nearby players get a bonus against: Wisp"
+places = "hearth:wisp_banner"
+

@@ -1,0 +1,29 @@
+# Mods, Mod Settings in the menu. The code reads them with `set_to`.
+[[setting]]
+name = "window"
+title = "Hearth window"
+tooltip = "A small window with what the mod knows, at the left."
+default = true
+
+[[setting]]
+name = "sky"
+title = "Color of the sky"
+tooltip = "In the Hearthlands."
+default = "Ember"
+choices = ["Vanilla", "Ember", "Dusk"]
+
+[[setting]]
+name = "crowd"
+title = "Creatures in the Hearthlands"
+tooltip = "How many times as often as vanilla something appears."
+default = 2
+min = 0
+max = 10
+step = 0.5
+# With others the server's counts: all have the same creatures.
+shared = true
+
+[[key]]
+name = "flare"
+title = "Light a flare"
+default = "G"

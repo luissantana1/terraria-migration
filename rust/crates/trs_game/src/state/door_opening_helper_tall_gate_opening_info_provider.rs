@@ -29,7 +29,7 @@ pub fn try_close_door<'a>(
 ) -> i32 {
     let mut tile_coords_for_toggling: Point = info.tile_coords_for_toggling;
     let mut tile: TileRef<'a> = g.grid.at(tile_coords_for_toggling.x, tile_coords_for_toggling.y);
-    if (!tile::active(g, tile) || ((tile.type_.get() as i32) != 389i32)) {
+    if (!tile::active(g, tile) || (crate::mods::tile_like(g, (tile.type_.get() as i32)) != 389i32)) {
         return 3i32;
     }
     let _ = (((tile.frame_y.get() as i32) % 90i32) / 18i32);

@@ -342,6 +342,21 @@ impl MixerBackend {
 // The driver
 // ---------------------------------------------------------------------------------------------------------------
 
+/// What a file of a mod is called among the cues.
+const OF_MOD: &str = "File: ";
+
+/// The cues of vanilla, and the files of mods, which play from their start again when they end.
+fn with_mods(mut vanilla: trs_audio::music_stream::CueSourceFactory) -> trs_audio::music_stream::CueSourceFactory {
+    Box::new(move |name| {
+        let Some(file) = name.strip_prefix(OF_MOD) else { return vanilla(name) };
+        let failed = |e: String| trs_audio::music_cue::AudioError::new(&format!("{file}: {e}"));
+        let s = std::fs::read(file).map_err(|e| failed(e.to_string())).and_then(|b: Vec<u8>| trs_assets::sound::Sound::from_wav(&b).map_err(|e| failed(e.to_string())))?;
+        let two = if s.channels == 1 { s.samples.iter().flat_map(|v| [*v, *v]).collect() } else { s.samples };
+        let frames = (two.len() / 2) as u64;
+        Ok(Box::new(trs_audio::music_stream::MemTrackSource::new(s.sample_rate, two, 0, frames)))
+    })
+}
+
 /// What the caller supplies every tick. The values `ClientAudio` owns (the volume settings, the focus rules) are
 /// overwritten from its own state, so a caller cannot disagree with them.
 pub struct AudioInputs<'a> {
@@ -451,6 +466,9 @@ pub struct ClientAudio {
     /// The windows' sounds that the client itself asked for: which, and when last.
     own: std::collections::HashMap<i32, u64>,
     world_styles: std::collections::HashMap<i32, Arc<trs_audio::styles::LegacySoundStyle>>,
+    /// The tracks of mods, by file, after vanilla's.
+    of_mods: Vec<String>,
+    music: Option<SharedMusicBackend>,
     playing: Vec<bool>,
     tick_no: u64,
     music_loaded: bool,
@@ -506,12 +524,32 @@ impl ClientAudio {
             kept: Vec::new(),
             own: Default::default(),
             world_styles: Default::default(),
+            of_mods: Vec::new(),
+            music,
             playing: vec![false; max_music],
             tick_no: 0,
             music_loaded,
             volumes,
             music_load_failures: failures,
         }
+    }
+
+    /// The music of the mods that are on now.
+    fn mods_music(&mut self) {
+        let all = terraria_rs::item::modded::all().1;
+        let (Some(music), true) = (&self.music, all.music != self.of_mods) else { return };
+        let first = terraria_rs::item::modded::FIRST_MUSIC as usize;
+        self.music_system.set_count(first + all.music.len());
+        self.music_state.set_count(first + all.music.len());
+        self.playing.resize(first + all.music.len(), false);
+        for (n, file) in all.music.iter().enumerate() {
+            let name = format!("{OF_MOD}{file}");
+            let made = trs_audio::music_cue::CueAudioTrack::new(music.clone(), &name).and_then(|t| self.music_system.set_default_track(first + n, &name, Box::new(t)));
+            if let Err(e) = made {
+                eprintln!("[audio] the music {file} of a mod: {e:?}");
+            }
+        }
+        self.of_mods = all.music.clone();
     }
 
     /// Queues a sound for the next [`tick`](ClientAudio::tick) (`SoundEngine.PlaySound` from the rest of the tick).
@@ -551,6 +589,7 @@ impl ClientAudio {
     /// requests, `Ambience`.
     pub fn tick(&mut self, inp: &AudioInputs<'_>) -> TickReport {
         self.tick_no += 1;
+        self.mods_music();
         self.sound.begin_tick(self.tick_no);
         let mut report = TickReport { tick: self.tick_no, ..TickReport::default() };
 
@@ -594,7 +633,15 @@ impl ClientAudio {
             let rng = &mut self.rng;
             let scene = inp.scene;
             let query = |i: usize| playing.get(i).copied().unwrap_or(false);
-            let mut decider = |which, state: &mut MusicState| decide(which, scene, decide_state, state, &query, rng);
+            let mut decider = |which, state: &mut MusicState| {
+                let d = decide(which, scene, decide_state, state, &query, rng);
+                // A mod's word counts in the world, and only for a track that is there.
+                let wants = if scene.game_menu { 0 } else { terraria_rs::item::modded::show().music };
+                if (1..state.max_music() as i32).contains(&wants) {
+                    state.new_music = wants;
+                }
+                d
+            };
             update_audio(&music_env, &mut self.music_state, &mut self.music_system, &mut decider)
         };
         if out.stop_ambient_sounds && !legacy_env.ded_serv {
@@ -794,7 +841,7 @@ impl LiveAudio {
                 if !bank.laws_all_equal() {
                     eprintln!("[audio] the cues do not share one volume law; the first cue's law is used");
                 }
-                let mut be = StreamMusicBackend::new(streams.clone(), bank.clone().into_factory());
+                let mut be = StreamMusicBackend::new(streams.clone(), with_mods(bank.clone().into_factory()));
                 be.set_volume_law(bank.volume_law());
                 be.set_prepared(true);
                 if threaded {

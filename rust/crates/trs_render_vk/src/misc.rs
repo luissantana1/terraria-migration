@@ -82,6 +82,8 @@ pub(crate) struct MiscGpu {
     pipelines: Vec<[[vk::Pipeline; 3]; BLEND_MODES]>,
     frames: Vec<MiscFrame>,
     streams: Vec<Stream>,
+    /// The fragment stages of `Renderer::add_shader`, after vanilla's passes.
+    own: Vec<Vec<u8>>,
     format: vk::Format,
 }
 
@@ -144,6 +146,7 @@ impl MiscGpu {
             pipelines: Vec::new(),
             frames: Vec::new(),
             streams: Vec::new(),
+            own: Vec::new(),
             format,
         };
         let made: Result<()> = (|| {
@@ -204,7 +207,7 @@ impl MiscGpu {
         let vs = [shader_module(ctx, MISC_VS_SPRITE)?, shader_module(ctx, MISC_VS_A)?, shader_module(ctx, MISC_VS_B)?];
         let mut result = Ok(());
         let mut made: Vec<[[vk::Pipeline; 3]; BLEND_MODES]> = Vec::new();
-        'passes: for (pass, code) in MISC_PASS_CODE.iter().enumerate() {
+        'passes: for (pass, code) in MISC_PASS_CODE.iter().copied().chain(self.own.iter().map(|c| &c[..])).enumerate() {
             let frag = match shader_module(ctx, code) {
                 Ok(f) => f,
                 Err(e) => {
@@ -212,7 +215,7 @@ impl MiscGpu {
                     break;
                 }
             };
-            let vert = vs[VERTEX_STAGE[pass] as usize];
+            let vert = vs[VERTEX_STAGE.get(pass).map_or(0, |v| *v as usize)];
             let mut set = [[vk::Pipeline::null(); 3]; BLEND_MODES];
             for (b, blend) in BLEND_ORDER.into_iter().enumerate() {
                 for (c, cull) in [MiscCull::None, MiscCull::CounterClockwise, MiscCull::Clockwise].into_iter().enumerate() {
@@ -253,6 +256,19 @@ impl MiscGpu {
                 Err(e)
             }
         }
+    }
+
+    /// One more pass; the device is idle. A broken one changes nothing.
+    pub(crate) fn add_shader(&mut self, ctx: &Context, code: &[u8]) -> Result<u16> {
+        self.own.push(code.to_vec());
+        let old = std::mem::take(&mut self.pipelines);
+        if let Err(e) = self.build_pipelines(ctx) {
+            self.own.pop();
+            self.pipelines = old;
+            return Err(e);
+        }
+        old.iter().flatten().flatten().for_each(|p| unsafe { ctx.device.destroy_pipeline(*p, None) });
+        Ok(self.own.len() as u16 - 1)
     }
 
     fn build(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, frag: vk::ShaderModule, format: vk::Format, blend: Blend, cull: MiscCull) -> Result<vk::Pipeline> {
@@ -459,9 +475,9 @@ impl MiscGpu {
         }
         let blocks_raw = self.frames[frame].blocks.raw;
         for d in draws {
-            let pass = (d.pass.0 as usize).wrapping_sub(ShaderId::misc(0).0 as usize);
+            let pass = if d.pass.is_own() { MISC_PASS_CODE.len() + (d.pass.0 - ShaderId::own(0).0) as usize } else { (d.pass.0 as usize).wrapping_sub(ShaderId::misc(0).0 as usize) };
             let ok_images = [d.s1, d.s2].into_iter().flatten().all(|i| self.has_image(i)) && !matches!(d.s0, MiscS0::Image(i) if !self.has_image(i));
-            if !d.pass.is_misc() || pass >= self.pipelines.len() || !ok_images || d.indices.is_empty() || d.vertices.is_empty() {
+            if !(d.pass.is_misc() || d.pass.is_own()) || pass >= self.pipelines.len() || !ok_images || d.indices.is_empty() || d.vertices.is_empty() {
                 skipped += 1;
                 continue;
             }

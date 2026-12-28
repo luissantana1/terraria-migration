@@ -337,7 +337,7 @@ impl WorldView {
     /// the first time, so the first frame is lit).
     fn light(&mut self, area: Area, gpu: Option<&mut dyn FnMut(&mut [[f32; 3]], &[[f32; 3]], usize, usize, usize)>) {
         let colors = sky::set_back_color(&self.sky);
-        self.sky_color = colors.sky;
+        self.sky_color = crate::mod_show::sky_color(colors.sky);
         let look = crate::look_settings::now();
         (self.env.quality, self.env.retro) = (look.quality, look.light.retro() && self.lighting.is_some());
         self.light_env.tile_color = match self.tile_tint {

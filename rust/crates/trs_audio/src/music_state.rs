@@ -110,6 +110,13 @@ impl MusicState {
         }
     }
 
+    pub fn set_count(&mut self, n: usize) {
+        self.music_fade.resize(n, 0.0);
+        self.music_no_cross_fade.resize(n, false);
+        if self.cur_music >= n as i32 || self.new_music >= n as i32 {
+            (self.cur_music, self.new_music) = (0, 0);
+        }
+    }
     pub fn max_music(&self) -> usize {
         self.music_fade.len()
     }

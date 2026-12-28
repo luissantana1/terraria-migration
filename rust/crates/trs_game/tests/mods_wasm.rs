@@ -298,7 +298,7 @@ fn code_that_fails_or_hangs_is_switched_off() {
 fn a_mod_with_wrong_code_stays_out() {
     let cases: [(&str, &str, &[u8], &str); 8] = [
         ("nonpc", "npcs.toml", b"[[npc]]\nname = \"beast\"\nlike = \"BlueSlme\"", "beast: vanilla has no NPC \"BlueSlme\""),
-        ("place", "npcs.toml", b"[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\nspawn = { chance = [1, 2], where = [\"moon\"] }", "\"moon\" is none of"),
+        ("place", "npcs.toml", b"[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\nspawn = { chance = [1, 2], where = [\"moon\"] }", "\"moon\" is no biome of a mod (mod:name) and none of"),
         ("when", "npcs.toml", b"[[npc]]\nname = \"beast\"\nlike = \"BlueSlime\"\narrives = \"soon\"", "beast: arrives: \"soon\" is not"),
         ("noitem", "items.toml", b"", "the function item_blade_can_use: nothing is called blade"),
         ("nocode", "mod.wasm", b"no module", "mod.wasm: "),

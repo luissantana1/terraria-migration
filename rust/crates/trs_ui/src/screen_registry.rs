@@ -149,6 +149,8 @@ const UI_SCREENS: &[(&str, ScreenKind, &str, &str)] = &[
     // The port's own (plan 82, 14e-1).
     ("mods_manage", ScreenKind::MenuUiState, "cards", ""),
     ("mods_play", ScreenKind::MenuUiState, "cards", ""),
+    ("mods_multiplayer", ScreenKind::MenuUiState, "cards", ""),
+    ("mods_settings", ScreenKind::MenuUiState, "cards", ""),
     ("bestiary", ScreenKind::IngameUiState, "bestiary_screen", ""),
     ("emotes", ScreenKind::IngameUiState, "emote_menu", ""),
     ("creative_powers", ScreenKind::IngameUiState, "creative_powers_menu", ""),
@@ -374,7 +376,7 @@ mod tests {
             }
         }
         let want: BTreeSet<String> =
-            ["achievements", "character_backup_confirmation", "character_select", "manage_controls", "mods_manage", "mods_play", "world_select"].iter().map(|s| s.to_string()).collect();
+            ["achievements", "character_backup_confirmation", "character_select", "manage_controls", "mods_manage", "mods_multiplayer", "mods_play", "mods_settings", "world_select"].iter().map(|s| s.to_string()).collect();
         assert_eq!(seen, want, "the strings the built code sends");
     }
 
