@@ -1,0 +1,24 @@
+# The key of Vein Miner's whitelist (2026-12-28), run as mods-vein.script with settings.txt beside the mods setting whitelist_mode to RightControl: ore put by
+# hand, then the key held and the right button on it: taken out, and with the next press put in again. Each says so in the chat, and settings.txt keeps it.
+0 arena
+100 stats 400 400 200 200
+101 give 0 12 99
+110 aim 56 14
+114 mouse left down
+124 mouse left up
+200 key rctrl down
+210 mouse right down
+214 mouse right up
+230 grab once
+260 mouse right down
+264 mouse right up
+280 grab twice
+300 aim 56 30
+310 mouse right down
+314 mouse right up
+330 grab ground
+340 key rctrl up
+350 mouse right down
+354 mouse right up
+380 grab without
+390 end

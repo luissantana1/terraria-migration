@@ -36,6 +36,8 @@ pub struct Job {
     pub done: bool,
 }
 
+const OF: &str = "Translated from tModLoader's ";
+
 /// Why there is none, for the player.
 pub const NO_TRANSLATOR: &str = "The mod translator is not on this computer. It is a project of its own (mod-translator) and needs its folder beside the port's, with the .NET SDK and Rust. Another place: TRS_TRANSLATOR=folder.";
 
@@ -45,15 +47,34 @@ pub fn translator(program: &Path) -> Option<PathBuf> {
     named.into_iter().chain(program.ancestors().map(|a| a.join("mod-translator"))).map(|p| p.join("translate.sh")).find(|p| p.is_file())
 }
 
-/// Name and version of the translated ones in a folder of mods: the translator writes into each `mod.toml` what it was made from.
-pub fn translated(mods: &Path) -> Vec<(String, String)> {
+/// A mod in the port's folder that was translated.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Translated {
+    pub folder: PathBuf,
+    /// tModLoader's name of it.
+    pub name: String,
+    pub version: String,
+    /// Which translator it was: they are counted (`made` in its folder) whenever mods should be translated again.
+    pub made: u32,
+}
+
+/// The count of the translator that is there.
+pub fn newest(translator: &Path) -> u32 {
+    translator.parent().and_then(|p| std::fs::read_to_string(p.join("made")).ok()).and_then(|t| t.trim().parse().ok()).unwrap_or(0)
+}
+
+/// The translated ones in a folder of mods: the translator writes into each `mod.toml` what it was made from.
+pub fn translated(mods: &Path) -> Vec<Translated> {
     let value = |text: &str, key: &str| text.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(" = \"")?.strip_suffix('"').map(String::from));
     let folders = std::fs::read_dir(mods).into_iter().flatten().flatten();
     folders
         .filter_map(|e| {
             let t = std::fs::read_to_string(e.path().join("mod.toml")).ok()?;
-            let name = value(&t, "description")?.strip_prefix("Translated from tModLoader's ")?.strip_suffix(" by the mod translator.")?.to_string();
-            Some((name, value(&t, "version").unwrap_or_default()))
+            // The first ones had it in the description.
+            let said = t.lines().find_map(|l| l.strip_prefix("# ").map(String::from).filter(|l| l.contains(OF))).or_else(|| value(&t, "description"))?;
+            let (name, made) = said.strip_prefix(OF)?.split_once(" by the mod translator")?;
+            let made = made.trim_start_matches([',', ' ']).parse().unwrap_or(1);
+            Some(Translated { folder: e.path(), name: name.into(), version: value(&t, "version").unwrap_or_default(), made })
         })
         .collect()
 }
@@ -160,6 +181,25 @@ impl Drop for Job {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mod_of_an_older_translator_is_known() {
+        let d = std::env::temp_dir().join(format!("trs-tmods-made-{}", std::process::id()));
+        for (n, t) in [
+            ("a", "name = \"a\"\nversion = \"1\"\ndescription = \"Translated from tModLoader's Aa by the mod translator.\"\n"),
+            ("b", "# Translated from tModLoader's Bb by the mod translator, 2\nname = \"b\"\nversion = \"3\"\ndescription = \"Digs.\"\n"),
+            ("c", "name = \"c\"\ndescription = \"By hand\"\n"),
+        ] {
+            std::fs::create_dir_all(d.join(n)).unwrap();
+            std::fs::write(d.join(n).join("mod.toml"), t).unwrap();
+        }
+        std::fs::write(d.join("made"), "2\n").unwrap();
+        let mut all: Vec<_> = translated(&d).into_iter().map(|t| (t.name, t.version, t.made)).collect();
+        all.sort();
+        assert_eq!(all, [("Aa".to_string(), "1".to_string(), 1), ("Bb".to_string(), "3".to_string(), 2)]);
+        assert_eq!((newest(&d.join("translate.sh")), newest(&d.join("a/translate.sh"))), (2, 0));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn results_are_said_in_words() {

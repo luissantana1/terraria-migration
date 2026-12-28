@@ -33,7 +33,7 @@ enum Page {
 struct Listed {
     all: Vec<(Tmod, bool)>,
     /// Name and version of the ones that are translated already.
-    there: Vec<(String, String)>,
+    there: Vec<trs_tmods::Translated>,
     from: String,
     cursor: usize,
     top: usize,
@@ -106,7 +106,7 @@ fn draw(w: &mut SimpleWindow, page: &Page, l: &Listed, made: &[Made], mods: &Pat
                     w.fill([LEFT + 5.0, y + 10.0, 8.0, 8.0], GOLD);
                 }
                 w.text(LEFT + 30.0, y + 6.0, 2.0, if *on { GOLD } else { WHITE }, &short(&m.title, 28));
-                let there = l.there.iter().find(|t| t.0 == m.name).map(|t| if t.1 == m.version { "translated" } else { "older one translated" });
+                let there = l.there.iter().find(|t| t.name == m.name).map(|t| if t.version == m.version { "translated" } else { "older one translated" });
                 w.text(544.0, y + 6.0, 1.0, SOFT, &short(&format!("{}, {}", m.version, size(m.bytes)), 25));
                 w.text(544.0, y + 17.0, 1.0, GOLD, there.unwrap_or(""));
             }

@@ -7,7 +7,7 @@ use trs_tmods::{Job, Tmod};
 use trs_game::mods::load::What;
 use trs_game::mods::manage::{self, Seen, State};
 use trs_game::mods::settings::{self, Kind};
-use trs_ui::cards::{Card, CardsOut, CardsScreen, Page, GREEN, GREY, RED, WHITE};
+use trs_ui::cards::{Card, CardsOut, CardsScreen, Page, GOLD, GREEN, GREY, RED, WHITE};
 
 const TRANSLATE: &str = "Translate tModLoader Mods";
 
@@ -236,6 +236,8 @@ fn beginning(about: &str) -> String {
     format!("{}...", cut.trim_end_matches(['.', ',', ' ']))
 }
 
+/// For one that would be translated better now.
+const OLD: &str = "An older translator made this. Translate it again to get all of it; your settings stay.";
 const NONE_FOUND: &str = "No mod has this in its name or description. Escape empties the search.";
 
 /// The folder with the host's program.
@@ -454,17 +456,20 @@ impl MenuClient {
         let seen = &self.mods.seen;
         let all: Vec<Seen> = found(seen.iter().map(|m| [m.title.as_str(), &m.name, &m.description]), &self.mods.search).into_iter().map(|i| seen[i].clone()).collect();
         let searched = !self.mods.search.trim().is_empty();
+        let newest = translator().map_or(0, |t| trs_tmods::newest(&t));
+        let old: Vec<PathBuf> = trs_tmods::translated(&mods).into_iter().filter(|t| t.made < newest).map(|t| t.folder).collect();
         let cards = all.iter().map(|m| {
             let (state, note) = match &m.state {
                 State::Broken(why) => (enabled(&m.state), Some(line(why.as_str(), RED))),
                 s => (enabled(s), None),
             };
-            let what = Some(&m.description).filter(|d| !d.is_empty()).map(|d| line(d.as_str(), WHITE));
+            let what = Some(&m.description).filter(|d| !d.is_empty()).map(|d| line(beginning(d), WHITE));
+            let old = old.contains(&m.folder).then(|| line(OLD, RED));
             let mut buttons = vec!["Details".to_string(), "Delete".to_string()];
             if m.known {
                 buttons.insert(0, if m.state == State::Off { "Enable" } else { "Disable" }.into());
             }
-            Card { title: format!("{} {}", m.title, m.version), state, lines: what.into_iter().chain(note).collect(), buttons, ..Card::default() }
+            Card { title: format!("{} {}", m.title, m.version), state, lines: what.into_iter().chain(old).chain(note).collect(), buttons, ..Card::default() }
         });
         let mut cards: Vec<Card> = cards.collect();
         if cards.is_empty() && !seen.is_empty() {
@@ -554,7 +559,7 @@ impl MenuClient {
                 (Kind::Switch, _) if v != 0.0 => ("On".to_string(), GREEN),
                 (Kind::Switch, _) => ("Off".to_string(), GREY),
                 (Kind::List(what, _), _) => (count(*what, s.names(saved.get(&s.key).map(String::as_str)).len()), WHITE),
-                _ => (s.written(v), WHITE),
+                _ => (s.shown(v), WHITE),
             };
             let buttons = match &s.kind {
                 Kind::Switch => vec![if v != 0.0 { "Turn off" } else { "Turn on" }],
@@ -574,20 +579,33 @@ impl MenuClient {
             if s.shared {
                 lines.push(line("In a game with others, the server's counts.", GREY));
             }
-            all.push((&s.key, s.tooltip.clone(), Card { title: s.title.clone(), state, lines, buttons: buttons.into_iter().map(String::from).collect(), slider, writes }));
+            all.push((&s.key, s.group.as_str(), s.tooltip.clone(), Card { title: s.title.clone(), state, lines, buttons: buttons.into_iter().map(String::from).collect(), slider, writes }));
         }
         for k in l.keys().filter(|k| own(&k.key)) {
             let waits = self.mods.listening.as_ref() == Some(&k.key);
             let state = if waits { ("Press a key...".to_string(), GREEN) } else { (settings::key_title(saved.get(&k.key).unwrap_or(&k.default)), WHITE) };
-            all.push((&k.key, state.0.clone(), Card { title: k.title.clone(), state, lines: vec![line("Key", GREY)], buttons: vec!["Change".into()], ..Card::default() }));
+            all.push((&k.key, "", state.0.clone(), Card { title: k.title.clone(), state, lines: vec![line("Key", GREY)], buttons: vec!["Change".into()], ..Card::default() }));
         }
-        let here = found(all.iter().map(|(_, about, c)| [c.title.as_str(), "", about]), &self.mods.find_setting);
-        let (keys, mut cards): (Vec<String>, Vec<_>) = here.into_iter().map(|i| (all[i].0.clone(), all[i].2.clone())).unzip();
+        let here = found(all.iter().map(|(_, group, about, c)| [c.title.as_str(), group, about]), &self.mods.find_setting);
+        // The words over a group are a card without a key.
+        let (mut keys, mut cards, mut over) = (vec![], vec![], "");
+        for (key, group, _, card) in here.into_iter().map(|i| &all[i]) {
+            if *group != over && !group.is_empty() {
+                keys.push(String::new());
+                cards.push(Card { lines: vec![line(*group, GOLD)], ..Card::default() });
+            }
+            over = *group;
+            keys.push(key.to_string());
+            cards.push(card.clone());
+        }
         let mut buttons = vec!["Back".to_string()];
         if cards.is_empty() {
             cards.push(Card { lines: vec![line("No setting has this in its name or description. Escape empties the search.", WHITE)], ..Card::default() });
         } else {
             buttons.push(if self.mods.find_setting.trim().is_empty() { "Reset all" } else { "Reset these" }.into());
+            if self.mods.titles.iter().any(|m| m.name == name && !m.description.is_empty()) {
+                buttons.push("About this mod".into());
+            }
         }
         let (search, waits) = (Some(self.mods.find_setting.clone()), self.mods.listening.is_some());
         self.show(Page { title: format!("{title}: Settings"), cards, buttons, search, waits, ..Page::default() }, Shown::Settings(name.into(), keys), From::Settings);
@@ -651,7 +669,7 @@ impl MenuClient {
         if done {
             self.save_setting(mods, name, &[(s.key.clone(), (v != s.default).then(|| s.written(v)))]);
         } else if let Some(p) = &mut self.mods.page {
-            p.0.say(card, &s.written(v));
+            p.0.say(card, &s.shown(v));
         }
     }
 
@@ -1056,10 +1074,18 @@ impl MenuClient {
                 self.change_list(&key, n, true);
                 self.add_page(&key);
             }
+            (Shown::Settings(name, _), CardsOut::Button(2)) => {
+                self.sounds.push(10);
+                (self.mods.listening, self.mods.at) = (None, self.mods.page.as_ref().map_or(0.0, |p| p.0.scrolled()));
+                self.take_number(&mods);
+                let Some(m) = self.mods.titles.iter().find(|m| m.name == name) else { return };
+                let page = question(&m.title, vec![line(m.description.as_str(), WHITE)], &["Back"]);
+                self.show(page, Shown::Question(vec![Act::Back]), From::Mod(name));
+            }
             (Shown::Settings(name, keys), CardsOut::Button(1)) => {
                 self.sounds.push(12);
                 (self.mods.listening, self.mods.writing) = (None, None);
-                let own: Vec<_> = keys.into_iter().map(|k| (k, None)).collect();
+                let own: Vec<_> = keys.into_iter().filter(|k| !k.is_empty()).map(|k| (k, None)).collect();
                 self.save_setting(&mods, &name, &own);
             }
             (Shown::Manage(all), CardsOut::Card(i, b)) => {
@@ -1191,6 +1217,7 @@ impl MenuClient {
         }
         let at = std::mem::take(&mut t.at);
         let there = trs_tmods::translated(&mods);
+        let newest = translator().map_or(0, |t| trs_tmods::newest(&t));
         let found = found_tmods(t);
         let from = t.folders.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join(", ");
         let mut lines = vec![];
@@ -1209,9 +1236,10 @@ impl MenuClient {
         }
         lines.extend(t.problem.take().map(|p| line(p, RED)));
         let cards = found.iter().map(|i| &t.all[*i]).map(|(m, on)| {
-            let old = match there.iter().find(|h| h.0 == m.name) {
+            let old = match there.iter().find(|h| h.name == m.name) {
                 None => "",
-                Some(h) if h.1 == m.version => ", translated",
+                Some(h) if h.made < newest => ", translate it again",
+                Some(h) if h.version == m.version => ", translated",
                 Some(_) => ", older one translated",
             };
             let state = if *on { ("Marked".to_string(), GREEN) } else { (format!("{}, {}{old}", m.version, trs_tmods::size(m.bytes)), GREY) };

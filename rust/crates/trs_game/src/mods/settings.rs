@@ -4,7 +4,8 @@
 //! settings.toml     [[setting]] name = "embers", title = "…", tooltip = "…", default = true
 //!                               default = 5, min = 1, max = 10, step = 1            default = "warm", choices = ["cold", "warm"]
 //!                               of = "tiles", default = ["Copper", "mod:ore"]       a list of items, tiles, npcs, projectiles or buffs
-//!                               shared = true: with others the server's counts
+//!                               shared = true: with others the server's counts    group = "…": the words over it and the next of the group
+//!                               titles = ["Cold", "Very warm"]: what the player reads for its choices
 //!                   [[key]] name = "dash", title = "…", default = "G"
 //! talks.toml        [[talk]] name = "story", npc = "Guide" (or "mod:npc"), text = "Tell me more", when = "hardmode"
 //! Mods/settings.txt what is not as the mods say it: `mod:name`, a tab, and the value
@@ -37,6 +38,10 @@ pub struct Setting {
     pub key: String,
     pub title: String,
     pub tooltip: String,
+    /// The words over this and the next ones of the same.
+    pub group: String,
+    /// What the player reads for the choices, or nothing.
+    pub titles: Vec<String>,
     pub kind: Kind,
     /// 1 or 0 of a switch, the place in the list of a choice, 0 of a list.
     pub default: f64,
@@ -75,6 +80,8 @@ pub(super) fn read_setting(owner: &str, mut t: Table) -> Result<Setting, String>
     let said = |e: String| format!("{name}: {e}");
     let title = text(&mut t, "title").map_err(said)?.unwrap_or_else(|| name.clone());
     let tooltip = text(&mut t, "tooltip").map_err(said)?.unwrap_or_default();
+    let group = text(&mut t, "group").map_err(said)?.unwrap_or_default();
+    let titles = if t.contains_key("titles") { names(&mut t, "titles").map_err(said)? } else { vec![] };
     let shared = maybe(&mut t, "shared").map_err(said)?.unwrap_or(false);
     let (kind, default) = match t.remove("default").ok_or(format!("{name}: no default"))? {
         Value::Boolean(b) => (Kind::Switch, b as i32 as f64),
@@ -99,8 +106,11 @@ pub(super) fn read_setting(owner: &str, mut t: Table) -> Result<Setting, String>
             (Kind::Number { min, max, step }, n)
         }
     };
+    if !titles.is_empty() && !matches!(&kind, Kind::Choice(all) if all.len() == titles.len()) {
+        return Err(format!("{name}: titles are not as many as choices"));
+    }
     nothing_left(&t).map_err(said)?;
-    Ok(Setting { key: format!("{owner}:{name}"), title, tooltip, kind, default, shared })
+    Ok(Setting { key: format!("{owner}:{name}"), title, tooltip, group, titles, kind, default, shared })
 }
 pub(super) fn read_key(owner: &str, mut t: Table) -> Result<Key, String> {
     let name = good_name(&mut t)?;
@@ -204,6 +214,10 @@ impl Setting {
             Kind::Choice(all) => all.get(v as usize).cloned().unwrap_or_default(),
             Kind::List(..) => String::new(),
         }
+    }
+    /// What the player reads for it.
+    pub fn shown(&self, v: f64) -> String {
+        self.titles.get(v as usize).cloned().unwrap_or_else(|| self.written(v))
     }
     /// `None`: it cannot be that.
     pub fn read(&self, s: &str) -> Option<f64> {

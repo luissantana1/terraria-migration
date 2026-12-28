@@ -18,6 +18,7 @@ pub const WHITE: [u8; 4] = [255; 4];
 pub const GREY: [u8; 4] = [170, 170, 180, 255];
 pub const GREEN: [u8; 4] = [120, 220, 120, 255];
 pub const RED: [u8; 4] = [255, 120, 110, 255];
+pub const GOLD: [u8; 4] = [255, 231, 69, 255];
 const LINE: f32 = 22.0;
 const TEXT: f32 = 0.9;
 const BUTTON: f32 = 32.0;

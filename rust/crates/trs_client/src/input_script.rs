@@ -43,6 +43,9 @@ pub fn key_codes(name: &str) -> Option<(u32, u32)> {
     if name == "ctrl" {
         return Some((224, 0x4000_00E0));
     }
+    if name == "rctrl" {
+        return Some((228, 0x4000_00E4));
+    }
     if name == "shift" {
         return Some((225, 0x4000_00E1));
     }
