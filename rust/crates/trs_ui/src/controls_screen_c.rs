@@ -102,6 +102,7 @@ impl ControlsScreen {
     pub fn update(&mut self, input: &FrameInput) -> Vec<ControlsOut> {
         self.ui.events.clear();
         self.ui.update(input);
+        self.caret.tick(&mut self.ui.tree, input, self.values.listening_trigger.is_none());
         let events = std::mem::take(&mut self.ui.events);
         let mut out = Vec::new();
         for ev in &events {
@@ -390,6 +391,40 @@ mod tests {
         assert_eq!((s.tree().get(sp9).width.percent, s.tree().get(sp9).h_align), (0.5, 0.5));
         let pair = s.tree().get(r[0]).children().to_vec();
         assert_eq!((s.tree().get(pair[0]).width.pixels, s.tree().get(pair[1]).h_align), (-5.0, 1.0));
+    }
+
+    #[test]
+    fn the_search_finds_by_name_key_and_mod_and_gives_back_the_whole_list() {
+        let mods = [["vm:mine", "Vein Mine", "OemTilde", "Vein Miner"], ["vm:list", "Whitelist Mode", "L", "Vein Miner"], ["x:go", "Go", "G", "Other"]];
+        let mut v = ControlsValues { mods: mods.iter().map(|m| m.map(String::from)).collect(), ..ControlsValues::default() };
+        v.bindings.set(InputMode::Keyboard, "Jump", &["Space"]);
+        let mut assets = assets();
+        for (n, w, h) in [("Settings_Panel", 32, 32), ("Settings_Toggle", 30, 14)] {
+            assets.add(&format!("Images/UI/{n}"), w, h);
+        }
+        for n in ["ColorBar", "ColorBlip", "ColorSlider", "UI/Slider_Highlight"] {
+            assets.add(&format!("Images/{n}"), 178, 16);
+        }
+        let mut s = ControlsScreen::new(ControlsInput { screen: [1920.0, 1080.0], ui_scale: 1.0, texts: texts(), our_favorite: [0; 4], values: v, assets, factory: None });
+        let look = |s: &ControlsScreen| -> Vec<(NodeId, Vec<Vec<String>>, f32)> {
+            let items = s.tree().get(s.uilist).list.as_ref().unwrap().items.clone();
+            items.iter().filter(|i| **i != s.nothing).map(|&g| (g, rows(s, g).iter().map(|&r| binds_of_row(s, r)).collect(), s.tree().get(g).height.pixels)).collect()
+        };
+        let whole = look(&s);
+        assert_eq!(whole.len(), 5);
+        s.search_for("vein miner");
+        let l = look(&s);
+        assert_eq!((l.len(), &l[0].1), (1, &vec![vec!["vm:mine".to_string()], vec!["vm:list".to_string()]]));
+        s.search_for("WHITE vein");
+        assert_eq!(look(&s)[0].1, vec![vec!["vm:list".to_string()]]);
+        // One row alone has no space after it.
+        assert_eq!(look(&s)[0].2, 30.0 + 46.0);
+        s.search_for("space");
+        assert_eq!(look(&s)[0].1, vec![vec!["Jump".to_string()]]);
+        s.search_for("nothing of this");
+        assert!(look(&s).is_empty());
+        s.search_for("");
+        assert_eq!(look(&s), whole);
     }
 
     #[test]

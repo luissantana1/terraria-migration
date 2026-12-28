@@ -325,6 +325,24 @@ impl ControlsClient {
         self.listening = None;
         self.mod_listening = None;
     }
+    /// What is typed goes to the search of the page: it is open, and no key is waited for.
+    pub fn writes(&self) -> bool {
+        self.is_open() && self.listening.is_none() && self.mod_listening.is_none()
+    }
+    /// The text and the keys of this frame.
+    pub fn write(&mut self, typed: &str, keys: &[u32]) {
+        let true = self.writes() else { return };
+        let Some(s) = &mut self.screen else { return };
+        let mut t = s.search().to_string();
+        t.extend(typed.chars().filter(|c| !c.is_control()));
+        keys.iter().filter(|k| **k == 8).for_each(|_| drop(t.pop()));
+        s.search_for(&t.chars().take(40).collect::<String>());
+    }
+    /// Escape empties the search first. False when it was empty.
+    pub fn no_search(&mut self) -> bool {
+        let there = self.screen.as_mut().filter(|s| !s.search().is_empty());
+        there.map(|s| s.search_for("")).is_some()
+    }
     /// The keys of the mods as they are set now.
     pub fn set_mod_keys(&mut self, all: Vec<[String; 4]>) {
         self.mod_keys = all;

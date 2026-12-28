@@ -1,0 +1,29 @@
+# The search of the Controls page on the title menu (2026-12-28), run as mods-search.script (without MODDED): an action found, its key set (the letter must
+# not land in the search), Escape empties the search, then closes the page.
+12 move 640 458
+18 mouse left down
+20 mouse left up
+50 move 640 416
+56 mouse left down
+58 mouse left up
+90 move 640 376
+96 mouse left down
+98 mouse left up
+130 text jump
+150 grab 01-jump
+152 move 450 368
+158 mouse left down
+160 mouse left up
+180 grab 02-waits
+182 key j down
+183 text j
+188 text j
+192 key j up
+210 grab 03-set
+212 key escape down
+215 key escape up
+240 grab 04-empty
+242 key escape down
+245 key escape up
+270 grab 05-closed
+272 end

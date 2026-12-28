@@ -646,7 +646,7 @@ impl MenuClient {
 
     /// True while a text box is open (the window starts the OS text input then).
     pub fn text_input_wanted(&self) -> bool {
-        self.entry.is_some() || self.mods.writes() || self.running() && self.net.text(self.state.menu_mode).is_some()
+        self.entry.is_some() || self.mods.writes() || self.controls.writes() || self.running() && self.net.text(self.state.menu_mode).is_some()
     }
 
     /// The Controls page or one of the mods' lies over the world.
@@ -667,6 +667,9 @@ impl MenuClient {
         self.net.enter = false;
         if self.entry.is_none() && self.mods.writes() {
             return self.search_mods(typed, keys);
+        }
+        if self.entry.is_none() && self.controls.is_open() {
+            return self.controls.write(typed, keys);
         }
         if self.entry.is_none() {
             self.net.feed(self.state.menu_mode, typed, keys);
@@ -1162,7 +1165,7 @@ impl MenuClient {
                 self.close_mods_page();
             }
             return true;
-        } else if self.controls.is_open() && self.controls.no_mod_key() {
+        } else if self.controls.is_open() && (self.controls.no_mod_key() || self.controls.no_search()) {
             return true;
         } else if self.controls.is_open() {
             self.controls.close();

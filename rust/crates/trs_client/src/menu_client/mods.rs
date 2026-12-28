@@ -27,8 +27,8 @@ enum Shown {
     Manage(Vec<Seen>),
     /// The mods that have settings, by name.
     WithSettings(Vec<String>),
-    /// The settings and then the keys of one.
-    Settings(String),
+    /// The settings and then the keys of one mod: its name, and those the search shows.
+    Settings(String, Vec<String>),
     /// The things in a setting that is a list, by name, and those that can be added to it.
     List(String, Vec<String>),
     Add(String, Vec<String>),
@@ -103,6 +103,9 @@ pub struct ModsMenu {
     things: (String, Vec<(String, String)>),
     /// The search in the lists of things.
     find: String,
+    /// The one in Mod Settings, and in the settings of one mod.
+    find_mod: String,
+    find_setting: String,
     /// The pages lie over a world.
     in_game: bool,
     /// A key was set: the names of all, for the game that runs.
@@ -138,6 +141,9 @@ impl ModsMenu {
             Some(Shown::Tmods) => self.tmods.as_ref().is_some_and(|t| !t.all.is_empty()),
             Some(Shown::Manage(_)) => !self.seen.is_empty(),
             Some(Shown::List(..) | Shown::Add(..)) => true,
+            Some(Shown::WithSettings(_)) => !self.titles.is_empty(),
+            // The awaited key is no letter of the search.
+            Some(Shown::Settings(..)) => self.listening.is_none(),
             _ => false,
         }
     }
@@ -149,6 +155,11 @@ impl ModsMenu {
         let shown = self.want.as_ref().map(|w| &w.1).or(self.page.as_ref().map(|p| &p.1));
         if matches!(shown, Some(Shown::List(..) | Shown::Add(..))) {
             return &mut self.find;
+        }
+        match shown {
+            Some(Shown::WithSettings(_)) => return &mut self.find_mod,
+            Some(Shown::Settings(..)) => return &mut self.find_setting,
+            _ => {}
         }
         match &mut self.tmods {
             Some(t) => &mut t.search,
@@ -496,7 +507,8 @@ impl MenuClient {
     }
     fn with_settings(&mut self) {
         let l = self.mods.read.clone();
-        let (mut names, mut cards) = (vec![], vec![]);
+        // With the names of its settings, so that one is found by them too.
+        let (mut all, mut about) = (vec![], vec![]);
         for Seen { name, title, version, state, .. } in &self.mods.titles {
             let own = |key: &str| key.split(':').next() == Some(name.as_str());
             let (settings, keys) = (l.settings().filter(|s| own(&s.key)).count(), l.keys().filter(|k| own(&k.key)).count());
@@ -507,26 +519,31 @@ impl MenuClient {
                     n => Some(format!("{n} {more}")),
                 };
                 let what: Vec<String> = count(settings, "setting", "settings").into_iter().chain(count(keys, "key", "keys")).collect();
-                cards.push(Card { title: format!("{title} {version}"), state: enabled(state), lines: vec![line(what.join(", "), GREY)], buttons: vec!["Open".into()], ..Card::default() });
-                names.push(name.clone());
+                let card = Card { title: format!("{title} {version}"), state: enabled(state), lines: vec![line(what.join(", "), GREY)], buttons: vec!["Open".into()], ..Card::default() };
+                about.push(l.settings().filter(|s| own(&s.key)).map(|s| s.title.as_str()).chain(l.keys().filter(|k| own(&k.key)).map(|k| k.title.as_str())).collect::<Vec<_>>().join(" "));
+                all.push((name.clone(), title, card));
             }
         }
+        let here = found(all.iter().zip(&about).map(|((name, title, _), a)| [title.as_str(), name, a]), &self.mods.find_mod);
+        let (names, mut cards): (Vec<_>, Vec<_>) = here.into_iter().map(|i| (all[i].0.clone(), all[i].2.clone())).unzip();
         if cards.is_empty() {
-            cards.push(Card { lines: vec![line("No mod has settings.", WHITE)], ..Card::default() });
+            cards.push(Card { lines: vec![line(if all.is_empty() { "No mod has settings." } else { "No mod has this in its name or its settings. Escape empties the search." }, WHITE)], ..Card::default() });
         }
+        let search = (!all.is_empty()).then(|| self.mods.find_mod.clone());
         let from = if self.mods.in_game { From::World } else { From::Menu(mode::MODS) };
-        self.show(Page { title: "Mod Settings".into(), cards, buttons: vec!["Back".into()], ..Page::default() }, Shown::WithSettings(names), from);
+        self.show(Page { title: "Mod Settings".into(), cards, buttons: vec!["Back".into()], search, ..Page::default() }, Shown::WithSettings(names), from);
     }
 
     fn settings_of(&mut self, name: &str) {
         let Some(mods) = self.settings_folder() else { return };
         let at = match &self.mods.page {
-            Some((s, Shown::Settings(n), _)) if n == name => s.scrolled(),
+            Some((s, Shown::Settings(n, _), _)) if n == name => s.scrolled(),
             _ => std::mem::take(&mut self.mods.at),
         };
         let title = self.mods.titles.iter().find(|m| m.name == name).map_or(name, |m| m.title.as_str()).to_string();
         let (l, saved) = (self.mods.read.clone(), settings::saved(&mods));
-        let mut cards = vec![];
+        // Each with its key, and what the search looks through beside its title.
+        let mut all = vec![];
         let own = |key: &str| key.split(':').next() == Some(name);
         for s in l.settings().filter(|s| own(&s.key)) {
             let v = saved.get(&s.key).and_then(|v| s.read(v)).unwrap_or(s.default);
@@ -557,28 +574,35 @@ impl MenuClient {
             if s.shared {
                 lines.push(line("In a game with others, the server's counts.", GREY));
             }
-            cards.push(Card { title: s.title.clone(), state, lines, buttons: buttons.into_iter().map(String::from).collect(), slider, writes });
+            all.push((&s.key, s.tooltip.clone(), Card { title: s.title.clone(), state, lines, buttons: buttons.into_iter().map(String::from).collect(), slider, writes }));
         }
         for k in l.keys().filter(|k| own(&k.key)) {
             let waits = self.mods.listening.as_ref() == Some(&k.key);
             let state = if waits { ("Press a key...".to_string(), GREEN) } else { (settings::key_title(saved.get(&k.key).unwrap_or(&k.default)), WHITE) };
-            cards.push(Card { title: k.title.clone(), state, lines: vec![line("Key", GREY)], buttons: vec!["Change".into()], ..Card::default() });
+            all.push((&k.key, state.0.clone(), Card { title: k.title.clone(), state, lines: vec![line("Key", GREY)], buttons: vec!["Change".into()], ..Card::default() }));
         }
-        self.show(Page { title: format!("{title}: Settings"), cards, buttons: vec!["Back".into(), "Reset all".into()], ..Page::default() }, Shown::Settings(name.into()), From::Settings);
+        let here = found(all.iter().map(|(_, about, c)| [c.title.as_str(), "", about]), &self.mods.find_setting);
+        let (keys, mut cards): (Vec<String>, Vec<_>) = here.into_iter().map(|i| (all[i].0.clone(), all[i].2.clone())).unzip();
+        let mut buttons = vec!["Back".to_string()];
+        if cards.is_empty() {
+            cards.push(Card { lines: vec![line("No setting has this in its name or description. Escape empties the search.", WHITE)], ..Card::default() });
+        } else {
+            buttons.push(if self.mods.find_setting.trim().is_empty() { "Reset all" } else { "Reset these" }.into());
+        }
+        let (search, waits) = (Some(self.mods.find_setting.clone()), self.mods.listening.is_some());
+        self.show(Page { title: format!("{title}: Settings"), cards, buttons, search, waits, ..Page::default() }, Shown::Settings(name.into(), keys), From::Settings);
         self.mods.want.as_mut().expect("just set").3 = at;
     }
 
     /// The button of a card on the page of one mod.
-    fn set_one(&mut self, mods: &Path, name: &str, card: usize, button: usize) {
+    fn set_one(&mut self, mods: &Path, name: &str, key: &str, button: usize) {
         // A number that was being written counts, whatever is pressed next.
         let done = self.mods.writing.as_ref().map(|w| w.0.clone());
         self.take_number(mods);
         let (l, saved) = (self.mods.read.clone(), settings::saved(mods));
-        let own = |key: &str| key.split(':').next() == Some(name);
-        let all: Vec<_> = l.settings().filter(|s| own(&s.key)).collect();
         self.mods.listening = None;
-        let Some(s) = all.get(card) else {
-            self.mods.listening = l.keys().filter(|k| own(&k.key)).nth(card - all.len()).map(|k| k.key.clone());
+        let Some(s) = l.settings().find(|s| s.key == key) else {
+            self.mods.listening = Some(key.into());
             return self.settings_of(name);
         };
         let now = saved.get(&s.key).and_then(|v| s.read(v)).unwrap_or(s.default);
@@ -615,9 +639,9 @@ impl MenuClient {
     }
 
     /// The bar of a number is moved: the text goes with it, and it is saved when it is let go.
-    fn slide(&mut self, mods: &Path, name: &str, card: usize, at: f32, done: bool) {
+    fn slide(&mut self, mods: &Path, name: &str, key: &str, card: usize, at: f32, done: bool) {
         let l = self.mods.read.clone();
-        let Some(s) = l.settings().filter(|s| s.key.split(':').next() == Some(name)).nth(card) else { return };
+        let Some(s) = l.settings().find(|s| s.key == key) else { return };
         let Kind::Number { min, max, step } = s.kind else { return };
         self.mods.writing = None;
         // The ends are reached too, where the steps do not end there.
@@ -767,6 +791,7 @@ impl MenuClient {
     pub fn leave_mod_settings(&mut self) {
         if std::mem::take(&mut self.mods.in_game) {
             (self.mods.page, self.mods.want, self.mods.listening, self.mods.writing) = (None, None, None, None);
+            (self.mods.find, self.mods.find_mod, self.mods.find_setting) = Default::default();
         }
     }
 
@@ -823,6 +848,10 @@ impl MenuClient {
             self.list_page(&key);
         } else if let Some(Shown::Add(key, _)) = shown {
             self.add_page(&key);
+        } else if let Some(Shown::WithSettings(_)) = shown {
+            self.with_settings();
+        } else if let Some(Shown::Settings(name, _)) = shown {
+            self.settings_of(&name);
         } else if self.mods.tmods.is_some() {
             self.tmods_page();
         } else {
@@ -936,13 +965,15 @@ impl MenuClient {
             Shown::Manage(_) => (self.mods.search, self.mods.at) = Default::default(),
             Shown::Tmods => self.mods.tmods = None,
             Shown::List(..) | Shown::Add(..) => self.mods.find.clear(),
-            Shown::Settings(_) => {
+            Shown::WithSettings(_) => self.mods.find_mod.clear(),
+            Shown::Settings(..) => {
                 self.mods.listening = None;
                 if let Some(mods) = self.settings_folder() {
                     // Its page is shown again by that.
                     self.take_number(&mods);
                 }
                 self.mods.at = 0.0;
+                self.mods.find_setting.clear();
             }
             // The result has been seen.
             Shown::Job => drop(self.mods.job.take_if(|j| j.done)),
@@ -994,11 +1025,15 @@ impl MenuClient {
                 self.sounds.push(10);
                 self.settings_of(name);
             }
-            (Shown::Settings(name), CardsOut::Card(i, b)) => {
+            (Shown::Settings(name, keys), CardsOut::Card(i, b)) => {
+                let Some(key) = keys.get(i) else { return };
                 self.sounds.push(12);
-                self.set_one(&mods, &name, i, b);
+                self.set_one(&mods, &name, key, b);
             }
-            (Shown::Settings(name), CardsOut::Slide(i, at, done)) => self.slide(&mods, &name, i, at, done),
+            (Shown::Settings(name, keys), CardsOut::Slide(i, at, done)) => {
+                let Some(key) = keys.get(i) else { return };
+                self.slide(&mods, &name, key, i, at, done);
+            }
             (Shown::List(key, names), CardsOut::Card(i, _)) => {
                 let Some(n) = names.get(i) else { return };
                 self.sounds.push(12);
@@ -1021,11 +1056,10 @@ impl MenuClient {
                 self.change_list(&key, n, true);
                 self.add_page(&key);
             }
-            (Shown::Settings(name), CardsOut::Button(1)) => {
+            (Shown::Settings(name, keys), CardsOut::Button(1)) => {
                 self.sounds.push(12);
                 (self.mods.listening, self.mods.writing) = (None, None);
-                let l = self.mods.read.clone();
-                let own: Vec<_> = l.settings().map(|s| &s.key).chain(l.keys().map(|k| &k.key)).filter(|k| k.split(':').next() == Some(name.as_str())).map(|k| (k.clone(), None)).collect();
+                let own: Vec<_> = keys.into_iter().map(|k| (k, None)).collect();
                 self.save_setting(&mods, &name, &own);
             }
             (Shown::Manage(all), CardsOut::Card(i, b)) => {

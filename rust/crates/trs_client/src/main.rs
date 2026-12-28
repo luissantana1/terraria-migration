@@ -639,6 +639,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let (mut menu_fade, mut menu_fade_of) = (0, 1);
     // The key of a rebind that was waiting is not a key of the menu.
     let mut key_was_captured = false;
+    // The letter of that key, and those it gives while it is held, are no text; until it is let go.
+    let mut no_text = false;
     // Plan 72, 10a.7 item 2 (popups): the static PopupText slots, replayed once per host tick and drawn every frame.
     let mut item_popups = trs_ui::item_popup::ItemPopupManager::default();
     // Plan 72, visual follow-up item 13: the combat text slots (`Main.combatText`), and their random stream. The dust and gore of the feed go to the effects' pools.
@@ -814,8 +816,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             hud_input.push(e);
         }
         let capturing = menu.controls.listening.is_some();
+        no_text &= !events.iter().any(|e| matches!(e, Event::Key { repeat: false, .. }));
         // A box of the game takes the keys (the bestiary's search, a chest's name, a sign).
-        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && menu.mods.is_open();
+        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.is_open() || menu.controls.writes());
         if let Some(h) = &mut input {
             for e in &events {
                 h.event(e);
@@ -846,17 +849,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some((name, ..)) = pressed {
                 menu.heard_key(name);
                 // The page that reads what is typed must not have it too.
-                key_was_captured = !in_world || menu.mods.is_open();
+                key_was_captured = true;
             }
         }
+        no_text |= key_was_captured;
         if let Some(names) = menu.mods.keys_set.take().filter(|_| in_world && menu.plays_with_mods()) {
             mod_show.set_keys(names);
         }
-        if in_world && menu.mods.is_open() {
+        if in_world && menu.page_over_world() {
             let (mut typed, mut keys, mut wheel) = (String::new(), vec![], 0.0);
             for e in &events {
                 match e {
-                    Event::Text { utf8 } => typed.push_str(utf8),
+                    Event::Text { utf8 } if !no_text => typed.push_str(utf8),
                     Event::MouseWheel { dy, .. } => wheel += dy * 120.0,
                     Event::Key { keycode, pressed: true, repeat, .. } if !repeat || *keycode == 8 => keys.push(*keycode),
                     _ => {}
@@ -864,7 +868,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             trs_client::wheel::set_fine(wheel);
             if !std::mem::take(&mut key_was_captured) {
-                menu.search_mods(&typed, &keys);
+                if menu.mods.is_open() {
+                    menu.search_mods(&typed, &keys);
+                } else {
+                    menu.controls.write(&typed, &keys);
+                }
             }
         }
         if in_world {
@@ -920,7 +928,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // The awaited key of the Controls page does nothing else.
                 _ if capturing && press.is_some() => {}
                 // So do the keys on a page of the mods, and the awaited one of a mod.
-                _ if in_world && !escape && press.is_some() && (menu.mods.is_open() || menu.controls.mod_listening.is_some()) => {}
+                _ if in_world && !escape && press.is_some() && menu.page_over_world() => {}
                 // Escape ends what is being written (`game_text`), and the game must not take the key still down.
                 _ if escape && pressed && (inv_state.chest.rename.active || game_text.on_sign()) => map_key_shut = true,
                 // The Inventory key (Escape, unless the player set another). Plan 72, 10a.9 decision 4: its press runs
@@ -953,7 +961,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             if menu.mods.is_open() {
                                 menu.mods_escape();
                                 map_key_shut = true;
-                            } else if menu.controls.is_open() && menu.controls.no_mod_key() {
+                            } else if menu.controls.is_open() && (menu.controls.no_mod_key() || menu.controls.no_search()) {
                                 map_key_shut = true;
                             } else if menu.controls.is_open() {
                                 menu.controls.close();
@@ -2266,11 +2274,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             let mut wheel = 0.0;
             for e in &events {
                 match e {
-                    Event::Text { utf8 } => typed.push_str(utf8),
+                    Event::Text { utf8 } if !no_text => typed.push_str(utf8),
                     Event::MouseWheel { dy, .. } => wheel += dy * 120.0,
                     Event::Key { keycode, pressed: true, repeat: false, .. } => keys.push(*keycode),
                     // Held, it goes on taking letters away.
-                    Event::Key { keycode: 8, pressed: true, .. } if menu.mods.writes() => keys.push(8),
+                    Event::Key { keycode: 8, pressed: true, .. } if menu.mods.writes() || menu.controls.writes() => keys.push(8),
                     _ => {}
                 }
             }
@@ -4571,7 +4579,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             (fullscreen_toggled, window_tell) = (true, Some(Instant::now()));
             toggle_fullscreen(&mut platform);
         }
-        if (bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && menu.mods.writes()) != bestiary_text_on {
+        if (bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.writes() || menu.controls.writes())) != bestiary_text_on {
             bestiary_text_on = !bestiary_text_on;
             if bestiary_text_on {
                 platform.start_text_input();

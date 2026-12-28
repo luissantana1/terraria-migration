@@ -1,0 +1,85 @@
+# The searches of the Controls page and of Mod Settings in a world (2026-12-28), run as mods-settings.script: the Controls page searched by a mod, by an
+# action, and by one that is not there; a key set on what was found (its letter must not land in the search); Escape empties the search, then closes. Then
+# Mod Settings: a mod found by a setting's name, and a setting found by its name.
+12 move 640 404
+18 mouse left down
+20 mouse left up
+50 move 640 248
+56 mouse left down
+58 mouse left up
+308 move 348 310
+314 mouse left down
+316 mouse left up
+346 move 348 310
+352 mouse left down
+354 mouse left up
+754 key escape down
+757 key escape up
+784 move 1030 650
+790 mouse left down
+792 mouse left up
+822 move 472 381
+828 mouse left down
+830 mouse left up
+870 grab 01-controls
+872 text vein miner
+890 grab 02-by-mod
+892 key backspace down
+893 key backspace up
+894 key backspace down
+895 key backspace up
+896 key backspace down
+897 key backspace up
+898 key backspace down
+899 key backspace up
+900 key backspace down
+901 key backspace up
+902 key backspace down
+903 key backspace up
+904 key backspace down
+905 key backspace up
+906 key backspace down
+907 key backspace up
+908 key backspace down
+909 key backspace up
+910 key backspace down
+911 key backspace up
+914 text whitelist
+930 grab 03-by-action
+932 move 640 312
+938 mouse left down
+940 mouse left up
+960 grab 04-waits
+962 key h down
+963 text h
+968 text h
+972 key h up
+990 grab 05-set
+992 text zz
+1010 grab 06-nothing
+1012 key escape down
+1015 key escape up
+1030 text jump
+1050 grab 07-jump
+1052 key escape down
+1055 key escape up
+1070 key escape down
+1073 key escape up
+1078 grab 08-closed
+1080 key escape down
+1083 key escape up
+1102 move 1030 650
+1108 mouse left down
+1110 mouse left up
+1140 move 472 423
+1146 mouse left down
+1148 mouse left up
+1180 text whitelist
+1200 grab 09-mods
+1202 move 334 285
+1208 mouse left down
+1210 mouse left up
+1240 grab 10-settings
+1242 text max
+1260 grab 11-setting
+1290 end

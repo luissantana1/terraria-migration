@@ -22,7 +22,7 @@ const LINE: f32 = 22.0;
 const TEXT: f32 = 0.9;
 const BUTTON: f32 = 32.0;
 /// The search field with the space under it.
-const SEARCH: f32 = 42.0;
+pub(crate) const SEARCH: f32 = 42.0;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Card {
@@ -45,6 +45,8 @@ pub struct Page {
     pub buttons: Vec<String>,
     /// The text of a search field over the list; the caller has the keys and builds the page anew.
     pub search: Option<String>,
+    /// A key is waited for: nothing that is typed goes to the search.
+    pub waits: bool,
     /// Over a world: there is no title picture above it.
     pub in_game: bool,
 }
@@ -83,10 +85,20 @@ pub struct CardsScreen {
 }
 
 /// The line in the search field. It has the keys as long as the page is open, so the line always blinks.
-struct Caret {
-    field: NodeId,
-    line: NodeId,
-    ms: f64,
+pub(crate) struct Caret {
+    pub(crate) field: NodeId,
+    pub(crate) line: NodeId,
+    pub(crate) ms: f64,
+}
+
+impl Caret {
+    /// `on`: what is typed goes there.
+    pub(crate) fn tick(&mut self, tree: &mut ElementTree, input: &FrameInput, on: bool) {
+        let d = tree.dimensions(self.field);
+        let on_it = input.left && (d.x..d.x + d.width).contains(&input.mouse[0]) && (d.y..d.y + d.height).contains(&input.mouse[1]);
+        self.ms = if on_it { 0.0 } else { (self.ms + input.elapsed_ms) % (2.0 * BLINK) };
+        text::ui_text_set_text(tree, self.line, if on && self.ms < BLINK { "|" } else { "" });
+    }
 }
 
 /// The time it is there, and then not; from the last key or click on.
@@ -130,7 +142,7 @@ fn button(tree: &mut ElementTree, assets: &Assets, words: &str, scale: f32, larg
     b
 }
 
-fn words(tree: &mut ElementTree, assets: &Assets, words: &str, scale: f32, color: [u8; 4]) -> NodeId {
+pub(crate) fn words(tree: &mut ElementTree, assets: &Assets, words: &str, scale: f32, color: [u8; 4]) -> NodeId {
     let t = text::new_ui_text(tree, assets, words, scale, false);
     if let Widget::Text(w) = &mut tree.get_mut(t).widget {
         w.color = color;
@@ -138,23 +150,31 @@ fn words(tree: &mut ElementTree, assets: &Assets, words: &str, scale: f32, color
     t
 }
 
-/// The field, and the line where the next letter goes.
-fn search_field(tree: &mut ElementTree, assets: &Assets, search: &str) -> (NodeId, NodeId) {
+/// The field, its text, and the line where the next letter goes.
+pub(crate) fn search_field(tree: &mut ElementTree, assets: &Assets, search: &str) -> [NodeId; 3] {
     let field = widgets::new_panel(tree, assets, None);
     let e = tree.get_mut(field);
     (e.width, e.height) = (SD::new(0.0, 1.0), SD::from_pixels(SEARCH - 6.0));
     e.padding = [10.0, 9.0, 10.0, 5.0];
     set_panel_colors(tree, field, color_mul([63, 82, 151, 255], 0.7), [150, 165, 215, 255]);
-    let (says, color) = if search.is_empty() { ("Type to search", GREY) } else { (search, WHITE) };
-    let t = words(tree, assets, says, TEXT, color);
-    // The hint begins behind the line.
-    tree.get_mut(t).left = SD::from_pixels(if search.is_empty() { 5.0 } else { 0.0 });
+    let t = words(tree, assets, "", TEXT, WHITE);
     tree.append(field, t);
     let line = words(tree, assets, "|", TEXT, WHITE);
+    tree.append(field, line);
+    say_search(tree, assets, [field, t, line], search);
+    [field, t, line]
+}
+/// Another text in the field.
+pub(crate) fn say_search(tree: &mut ElementTree, assets: &Assets, [_, t, line]: [NodeId; 3], search: &str) {
+    let (says, color) = if search.is_empty() { ("Type to search", GREY) } else { (search, WHITE) };
+    text::ui_text_set_text(tree, t, says);
+    if let Widget::Text(w) = &mut tree.get_mut(t).widget {
+        w.color = color;
+    }
+    // The hint begins behind the line.
+    tree.get_mut(t).left = SD::from_pixels(if search.is_empty() { 5.0 } else { 0.0 });
     let after = if search.is_empty() { -2.0 } else { text::measure_small(&assets.fonts(), search, TEXT)[0] };
     tree.get_mut(line).left = SD::from_pixels(after);
-    tree.append(field, line);
-    (field, line)
 }
 
 /// The button under the two of a list of vanilla ("Copy one from vanilla").
@@ -207,8 +227,13 @@ impl CardsScreen {
         list::configure(&mut tree, list, 5.0, true);
         let mut caret = None;
         if let Some(search) = &page.search {
-            let (field, line) = search_field(&mut tree, assets, search);
-            caret = Some(Caret { field, line, ms: 0.0 });
+            let [field, _, line] = search_field(&mut tree, assets, search);
+            // The keys go to the number that is written, or are waited for.
+            if page.waits || page.cards.iter().any(|c| c.writes) {
+                tree.remove(line);
+            } else {
+                caret = Some(Caret { field, line, ms: 0.0 });
+            }
             tree.append(container, field);
             let e = tree.get_mut(list);
             (e.top, e.height) = (SD::from_pixels(SEARCH), SD::new(-SEARCH, 1.0));
@@ -351,10 +376,7 @@ impl CardsScreen {
         }
         self.ui.update(&FrameInput { scroll: 0, ..*input });
         if let Some(c) = &mut self.caret {
-            let d = self.ui.tree.dimensions(c.field);
-            let on_it = input.left && (d.x..d.x + d.width).contains(&input.mouse[0]) && (d.y..d.y + d.height).contains(&input.mouse[1]);
-            c.ms = if on_it { 0.0 } else { (c.ms + input.elapsed_ms) % (2.0 * BLINK) };
-            text::ui_text_set_text(&mut self.ui.tree, c.line, if c.ms < BLINK { "|" } else { "" });
+            c.tick(&mut self.ui.tree, input, true);
         }
         let mut out = self.slide(input);
         for ev in std::mem::take(&mut self.ui.events) {

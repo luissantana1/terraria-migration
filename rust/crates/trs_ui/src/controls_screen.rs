@@ -348,8 +348,25 @@ pub struct ControlsScreen {
     pub(crate) specs: HashMap<NodeId, ItemSpec>,
     /// `UISortableElement.OrderIndex` of each sortable element.
     pub(crate) order: HashMap<NodeId, i32>,
+    /// Not vanilla's: the search field ([`crate::cards::search_field`]), its line, what is in it, and what is shown when nothing has it.
+    pub(crate) field: [NodeId; 3],
+    pub(crate) caret: crate::cards::Caret,
+    pub(crate) search: String,
+    pub(crate) nothing: NodeId,
+    pub(crate) scrollbar: NodeId,
+    /// What each group was built of.
+    pub(crate) parts: HashMap<NodeId, GroupParts>,
     /// `SnapPointIndex` (vanilla's static).
     pub(crate) snap_point_index: i32,
+}
+
+/// The items of a group in vanilla's order, and the rows they are laid in, so that the search can lay out some of them.
+pub(crate) struct GroupParts {
+    pub(crate) title: String,
+    pub(crate) list: NodeId,
+    pub(crate) rows: Vec<NodeId>,
+    /// The item, and whether two of them share a row.
+    pub(crate) items: Vec<(NodeId, bool)>,
 }
 
 /// `Texture2D.Frame(horizontalFrames, verticalFrames, frameX, frameY)`: integer cell size, no size offset.
@@ -441,7 +458,18 @@ impl ControlsScreen {
             listen(&mut tree, b, MouseKind::MouseOver);
             listen(&mut tree, b, MouseKind::MouseOut);
         }
+        // Under the buttons.
+        let field = crate::cards::search_field(&mut tree, &assets, "");
+        tree.get_mut(field[0]).top = SD::new(46.0, 0.0);
+        tree.append(panel, field[0]);
+        let nothing = crate::cards::words(&mut tree, &assets, "Nothing has this in its name or its key. Escape empties the search.", 0.9, [255; 4]);
         let mut s = ControlsScreen {
+            field,
+            caret: crate::cards::Caret { field: field[0], line: field[2], ms: 0.0 },
+            search: String::new(),
+            nothing,
+            scrollbar: 0,
+            parts: HashMap::new(),
             ui: UserInterface::new(tree),
             root,
             outer,
@@ -474,12 +502,12 @@ impl ControlsScreen {
         // `_buttonStyle` (100 wide, right margin 220) and `_buttonProfile` (180 wide, right margin 30): simple list items.
         s.button_style = s.header_button(ItemSlot::HeaderGlyphStyle, 100.0, 220.0, panel);
         s.button_profile = s.header_button(ItemSlot::HeaderProfile, 180.0, 30.0, panel);
-        // `_uilist`: 25 narrower than the panel, 50 shorter, at the bottom; the groups are 20 apart.
+        // `_uilist`: 25 narrower than the panel, 50 shorter (and the search field), at the bottom; the groups are 20 apart.
         let uilist = list::new_list(&mut s.ui.tree, "UIList");
         {
             let e = s.ui.tree.get_mut(uilist);
             e.width = SD::new(-25.0, 1.0);
-            e.height = SD::new(-50.0, 1.0);
+            e.height = SD::new(-50.0 - crate::cards::SEARCH, 1.0);
             e.v_align = 1.0;
             e.padding[3] = 5.0;
         }
@@ -494,13 +522,14 @@ impl ControlsScreen {
         }
         {
             let e = s.ui.tree.get_mut(scrollbar);
-            e.height = SD::new(-67.0, 1.0);
+            e.height = SD::new(-67.0 - crate::cards::SEARCH, 1.0);
             e.h_align = 1.0;
             e.v_align = 1.0;
             e.margin[3] = 11.0;
         }
         s.ui.tree.append(panel, scrollbar);
         list::set_scrollbar(&mut s.ui.tree, uilist, scrollbar);
+        s.scrollbar = scrollbar;
         // The title ("UI.Keybindings", large 0.7, 45 above the top, 10 left, padding 15) and the back button.
         let title = text::new_text_panel(&mut s.ui.tree, &s.assets, &s.texts.keybindings, 0.7, true);
         {
@@ -650,6 +679,9 @@ impl ControlsScreen {
         let e = tree.get_mut(sortable);
         e.width = SD::new(0.0, 1.0);
         e.height = SD::new(total + 30.0 + 16.0, 0.0);
+        let rows = tree.get(group_list).list.as_ref().map(|l| l.items.clone()).unwrap_or_default();
+        let items = rows.iter().flat_map(|&r| tree.get(r).children().to_vec()).map(|i| (i, tree.get(i).width.pixels != 0.0)).collect();
+        self.parts.insert(sortable, GroupParts { title, list: group_list, rows, items });
         sortable
     }
 
@@ -746,12 +778,15 @@ impl ControlsScreen {
         &self.ui.tree
     }
 
+    pub(crate) fn refresh_items(&mut self) {
+        for (&n, spec) in &self.specs {
+            self.factory.refresh(&mut self.ui.tree, n, spec, &self.values, &self.texts);
+        }
+    }
+
     /// `Draw` (C# 955-960): the items refresh from the values, then the tree draws. The gamepad points are not set up.
     pub fn draw(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
-        let nodes: Vec<(NodeId, ItemSpec)> = self.specs.iter().map(|(&n, s)| (n, s.clone())).collect();
-        for (n, spec) in nodes {
-            self.factory.refresh(&mut self.ui.tree, n, &spec, &self.values, &self.texts);
-        }
+        self.refresh_items();
         crate::draw::draw_tree(&mut self.ui.tree, self.root, *input, batch)
     }
 }
