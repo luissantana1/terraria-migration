@@ -242,6 +242,12 @@ impl Platform {
         self.window.size_in_pixels()
     }
 
+    /// What the window system made of the last wishes, for the log.
+    pub fn window_state(&self) -> String {
+        let (s, px) = (self.window.size(), self.window.size_in_pixels());
+        format!("{:?}; the desktop says {:?}, {} x {} ({} x {} pixels)", self.mode, self.window.fullscreen_state(), s.0, s.1, px.0, px.1)
+    }
+
     pub fn mode(&self) -> WindowMode {
         self.mode
     }

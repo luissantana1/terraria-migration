@@ -224,6 +224,14 @@ fn main() {
     }
 }
 
+/// `Main.ToggleFullScreen` (windowed and full screen; the borderless mode is not used).
+fn toggle_fullscreen(platform: &mut Platform) {
+    let next = if platform.mode() == trs_platform::WindowMode::Fullscreen { trs_platform::WindowMode::Windowed } else { trs_platform::WindowMode::Fullscreen };
+    if let Err(e) = platform.set_mode(next) {
+        eprintln!("[client] fullscreen: {e:?}");
+    }
+}
+
 /// `Main.SetResolution`: in full screen the picture's size, else the window's.
 fn set_resolution(platform: &mut Platform, [w, h]: [i32; 2]) {
     let size = (w as u32, h as u32);
@@ -573,6 +581,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // be as large as asked keeps the asked size here, so the next click goes on from it.
     let mut window_seen = [0i32; 2];
     let mut resolution_asked: Option<Instant> = None;
+    let mut window_tell = Some(Instant::now());
     let mut focused = true;
     // What the game was last told of the settings, and whether it stands still.
     let mut told_settings: Option<Vec<u8>> = None;
@@ -2019,6 +2028,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         } else {
             (dh as f32 / 900.0).max(1.0)
         };
+        // The window system answers some time later.
+        if window_tell.is_some_and(|t| t.elapsed() > Duration::from_secs(1)) {
+            window_tell = None;
+            eprintln!("[client] window: {}", platform.window_state());
+        }
         if window_seen != [dw as i32, dh as i32] {
             window_seen = [dw as i32, dh as i32];
             if !resolution_asked.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
@@ -2356,9 +2370,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(size) = resolution.take() {
                 (menu.state.pending_display.width, menu.state.pending_display.height) = (size[0], size[1]);
-                resolution_asked = Some(Instant::now());
+                (resolution_asked, window_tell) = (Some(Instant::now()), Some(Instant::now()));
                 fullscreen_toggled |= platform.mode() == trs_platform::WindowMode::Fullscreen;
                 set_resolution(&mut platform, size);
+            }
+            // Here too: the rest of the loop is not reached in the menu.
+            if std::mem::take(&mut options_fullscreen) {
+                (fullscreen_toggled, window_tell) = (true, Some(Instant::now()));
+                toggle_fullscreen(&mut platform);
             }
             if std::mem::take(&mut menu.save_settings_requested) {
                 if let Some(f) = &mut settings_file {
@@ -4479,16 +4498,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         if let Some(size) = resolution.take() {
             (menu.state.pending_display.width, menu.state.pending_display.height) = (size[0], size[1]);
-            resolution_asked = Some(Instant::now());
+            (resolution_asked, window_tell) = (Some(Instant::now()), Some(Instant::now()));
             fullscreen_toggled |= platform.mode() == trs_platform::WindowMode::Fullscreen;
                 set_resolution(&mut platform, size);
         }
         if std::mem::take(&mut options_fullscreen) {
-            fullscreen_toggled = true;
-            let next = if platform.mode() == trs_platform::WindowMode::Fullscreen { trs_platform::WindowMode::Windowed } else { trs_platform::WindowMode::Fullscreen };
-            if let Err(e) = platform.set_mode(next) {
-                eprintln!("[client] fullscreen: {e:?}");
-            }
+            (fullscreen_toggled, window_tell) = (true, Some(Instant::now()));
+            toggle_fullscreen(&mut platform);
         }
         if (bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign()) != bestiary_text_on {
             bestiary_text_on = !bestiary_text_on;
