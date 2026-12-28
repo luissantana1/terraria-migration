@@ -21,6 +21,8 @@ pub const RED: [u8; 4] = [255, 120, 110, 255];
 const LINE: f32 = 22.0;
 const TEXT: f32 = 0.9;
 const BUTTON: f32 = 32.0;
+/// The search field with the space under it.
+const SEARCH: f32 = 42.0;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Card {
@@ -37,6 +39,8 @@ pub struct Page {
     pub cards: Vec<Card>,
     /// One or two in a row; the first row is as large as vanilla's Back and New, a second one is small.
     pub buttons: Vec<String>,
+    /// The text of a search field over the list; the caller has the keys and builds the page anew.
+    pub search: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +104,24 @@ fn words(tree: &mut ElementTree, assets: &Assets, words: &str, scale: f32, color
     t
 }
 
+fn search_field(tree: &mut ElementTree, assets: &Assets, search: &str) -> NodeId {
+    let f = text::new_text_box(tree, assets, "", 0.9, false);
+    if let Widget::TextBox(b) = &mut tree.get_mut(f).widget {
+        (b.max_length, b.panel.text_h_align) = (60, 0.0);
+        (b.panel.panel.background_color, b.panel.panel.border_color) = at_rest();
+        b.show_input_ticker = !search.is_empty();
+        b.panel.color = if search.is_empty() { GREY } else { WHITE };
+    }
+    text::text_box_set_text(tree, f, if search.is_empty() { "Type to search" } else { search });
+    if let Widget::TextBox(b) = &mut tree.get_mut(f).widget {
+        b.cursor = search.encode_utf16().count();
+    }
+    let e = tree.get_mut(f);
+    (e.width, e.height) = (SD::new(0.0, 1.0), SD::from_pixels(SEARCH - 6.0));
+    (e.padding[1], e.padding[3]) = (9.0, 5.0);
+    f
+}
+
 /// The button under the two of a list of vanilla ("Copy one from vanilla").
 pub fn button_below(tree: &mut ElementTree, assets: &Assets, outer: NodeId, label: &str) -> NodeId {
     let b = button(tree, assets, label, 0.45, true);
@@ -147,10 +169,19 @@ impl CardsScreen {
         let e = tree.get_mut(list);
         (e.width, e.height) = (SD::new(-25.0, 1.0), SD::new(0.0, 1.0));
         list::configure(&mut tree, list, 5.0, true);
+        if let Some(search) = &page.search {
+            let field = search_field(&mut tree, assets, search);
+            tree.append(container, field);
+            let e = tree.get_mut(list);
+            (e.top, e.height) = (SD::from_pixels(SEARCH), SD::new(-SEARCH, 1.0));
+        }
         tree.append(container, list);
         let scrollbar = widgets::new_scrollbar(&mut tree, assets, false);
         let e = tree.get_mut(scrollbar);
         (e.height, e.h_align) = (SD::new(0.0, 1.0), 1.0);
+        if page.search.is_some() {
+            (e.top, e.height) = (SD::from_pixels(SEARCH), SD::new(-SEARCH, 1.0));
+        }
         list::set_scrollbar(&mut tree, list, scrollbar);
         tree.append(container, scrollbar);
 
@@ -244,7 +275,11 @@ impl CardsScreen {
     /// The first button pressed in this frame. The caller plays the click's sound, which depends on what it does.
     pub fn update(&mut self, input: &FrameInput) -> Option<CardsOut> {
         self.ui.events.clear();
-        self.ui.update(input);
+        // The wheel moves the list wherever the mouse is: there is nothing else to move.
+        if input.scroll != 0 {
+            list::scroll_wheel_own(&mut self.ui.tree, self.list, input.scroll);
+        }
+        self.ui.update(&FrameInput { scroll: 0, ..*input });
         let mut out = None;
         for ev in std::mem::take(&mut self.ui.events) {
             let Some(&(b, what)) = self.buttons.iter().find(|b| b.0 == ev.listening) else { continue };
@@ -276,7 +311,7 @@ mod tests {
     }
     fn screen(cards: usize) -> CardsScreen {
         let card = Card { title: "One".into(), state: ("On".into(), GREEN), lines: vec![("a text".into(), WHITE), ("two\nlines".into(), GREY)], buttons: vec!["Turn off".into(), "Delete".into()] };
-        let page = Page { title: "Mods".into(), cards: vec![card; cards], buttons: ["Back", "Open", "All on", "All off"].map(String::from).to_vec() };
+        let page = Page { title: "Mods".into(), cards: vec![card; cards], buttons: ["Back", "Open", "All on", "All off"].map(String::from).to_vec(), search: None };
         CardsScreen::new([1280.0, 720.0], &crate::world_list_item::test_support::world_assets(), &page, &rest([0.0; 2], false))
     }
 
@@ -293,6 +328,17 @@ mod tests {
         // Three lines, the title and the buttons.
         let items = s.ui.tree.get(s.list).list.as_ref().unwrap().items.clone();
         assert_eq!(s.ui.tree.dimensions(items[0]).height, 20.0 + 28.0 + 3.0 * LINE + 4.0 + BUTTON);
+    }
+
+    #[test]
+    fn the_wheel_moves_the_list_wherever_the_mouse_is() {
+        let mut s = screen(20);
+        s.scroll_to(300.0);
+        s.update(&FrameInput { scroll: -120, ..rest([0.0; 2], false) });
+        assert_eq!(s.scrolled(), 420.0);
+        let mid = s.ui.tree.dimensions(s.list);
+        s.update(&FrameInput { scroll: 120, ..rest([mid.x + 50.0, mid.y + 50.0], false) });
+        assert_eq!(s.scrolled(), 300.0);
     }
 
     #[test]

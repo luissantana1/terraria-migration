@@ -5,6 +5,7 @@ use std::cell::Cell;
 
 thread_local! {
     static DELTA: Cell<i32> = const { Cell::new(0) };
+    static FINE: Cell<f32> = const { Cell::new(0.0) };
 }
 
 /// The wheel of this frame.
@@ -15,6 +16,15 @@ pub fn set(delta: i32) {
 /// The wheel for a page's `FrameInput::scroll`.
 pub fn delta() -> i32 {
     DELTA.with(|d| d.get())
+}
+
+/// The frame's wheel with its parts of a notch, which vanilla drops (a touchpad, a wheel with a fine step). For the pages vanilla does not have.
+pub fn set_fine(delta: f32) {
+    FINE.with(|d| d.set(delta));
+}
+
+pub fn fine() -> f32 {
+    FINE.with(|d| d.get())
 }
 
 /// Whole notches (`ScrollWheelDelta / 120`).

@@ -62,6 +62,8 @@ struct Lists {
 struct Tmods {
     folders: Vec<PathBuf>,
     all: Vec<(Tmod, bool)>,
+    /// What the player typed; the list shows the mods with all of its words.
+    search: String,
     problem: Option<String>,
 }
 
@@ -99,6 +101,11 @@ impl ModsMenu {
     pub fn is_listening(&self) -> bool {
         self.listening.is_some()
     }
+    /// The list of tModLoader's mods is open: what is typed goes to its search.
+    pub fn searching(&self) -> bool {
+        let shown = self.want.as_ref().map(|w| &w.1).or(self.page.as_ref().map(|p| &p.1));
+        matches!(shown, Some(Shown::Tmods)) && self.tmods.is_some()
+    }
     pub fn screen(&mut self) -> Option<&mut CardsScreen> {
         self.page.as_mut().map(|p| &mut p.0)
     }
@@ -109,7 +116,7 @@ fn line(s: impl Into<String>, c: [u8; 4]) -> (String, [u8; 4]) {
 }
 
 fn question(title: &str, lines: Vec<(String, [u8; 4])>, buttons: &[&str]) -> Page {
-    Page { title: title.into(), cards: vec![Card { lines, ..Card::default() }], buttons: buttons.iter().map(|b| b.to_string()).collect() }
+    Page { title: title.into(), cards: vec![Card { lines, ..Card::default() }], buttons: buttons.iter().map(|b| b.to_string()).collect(), ..Page::default() }
 }
 
 fn open_folder(folder: &Path) {
@@ -122,7 +129,17 @@ fn open_folder(folder: &Path) {
 }
 
 fn tmods_in(folders: Vec<PathBuf>) -> Tmods {
-    Tmods { all: trs_tmods::find(&folders).into_iter().map(|m| (m, false)).collect(), folders, problem: None }
+    Tmods { all: trs_tmods::find(&folders).into_iter().map(|m| (m, false)).collect(), folders, search: String::new(), problem: None }
+}
+
+/// Which mods have all the words of the search in their title or name.
+fn found(all: &[(Tmod, bool)], search: &str) -> Vec<usize> {
+    let words: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
+    let has = |m: &Tmod| {
+        let names = format!("{} {}", m.title, m.name).to_lowercase();
+        words.iter().all(|w| names.contains(w))
+    };
+    (0..all.len()).filter(|i| has(&all[*i].0)).collect()
 }
 
 /// The folder with the host's program.
@@ -342,7 +359,7 @@ impl MenuClient {
             Some(j) if j.done => "Translated Mods: the result",
             Some(_) => "Translating Mods...",
         });
-        let page = Page { title: "Manage Mods".into(), cards, buttons: buttons.into_iter().map(String::from).collect() };
+        let page = Page { title: "Manage Mods".into(), cards, buttons: buttons.into_iter().map(String::from).collect(), ..Page::default() };
         self.show(page, Shown::Manage(all), From::Menu(mode::MODS));
         self.mods.want.as_mut().expect("just set").3 = at;
     }
@@ -379,7 +396,7 @@ impl MenuClient {
         if cards.is_empty() {
             cards.push(Card { lines: vec![line("No mod that is on has settings.", WHITE)], ..Card::default() });
         }
-        self.show(Page { title: "Mod Settings".into(), cards, buttons: vec!["Back".into()] }, Shown::WithSettings(names), From::Menu(mode::MODS));
+        self.show(Page { title: "Mod Settings".into(), cards, buttons: vec!["Back".into()], ..Page::default() }, Shown::WithSettings(names), From::Menu(mode::MODS));
     }
 
     fn settings_of(&mut self, name: &str) {
@@ -415,7 +432,7 @@ impl MenuClient {
             let state = if waits { ("Press a key...".to_string(), GREEN) } else { (saved.get(&k.key).unwrap_or(&k.default).clone(), WHITE) };
             cards.push(Card { title: k.title.clone(), state, lines: vec![line("Key", GREY)], buttons: vec!["Change".into()] });
         }
-        self.show(Page { title: format!("{title}: Settings"), cards, buttons: vec!["Back".into(), "Reset all".into()] }, Shown::Settings(name.into()), From::Settings);
+        self.show(Page { title: format!("{title}: Settings"), cards, buttons: vec!["Back".into(), "Reset all".into()], ..Page::default() }, Shown::Settings(name.into()), From::Settings);
         self.mods.want.as_mut().expect("just set").3 = at;
     }
 
@@ -455,6 +472,33 @@ impl MenuClient {
         self.save_setting(&mods, &name, &[(key, (!same).then(|| pressed.to_string()))]);
     }
     /// Escape while a key is waited for: it stays what it was.
+    /// Escape empties the search first.
+    pub(super) fn no_search(&mut self) -> bool {
+        let there = self.mods.searching() && self.mods.tmods.as_ref().is_some_and(|t| !t.search.is_empty());
+        if there {
+            self.search_for(String::new());
+        }
+        there
+    }
+
+    fn search_for(&mut self, search: String) {
+        let Some(t) = self.mods.tmods.as_mut().filter(|t| t.search != search) else { return };
+        t.search = search;
+        self.tmods_page();
+        if let Some(w) = &mut self.mods.want {
+            w.3 = 0.0;
+        }
+    }
+
+    pub(super) fn search_tmods(&mut self, typed: &str, keys: &[u32]) {
+        let Some(mut s) = self.mods.tmods.as_ref().map(|t| t.search.clone()) else { return };
+        s.extend(typed.chars().filter(|c| !c.is_control()));
+        for _ in keys.iter().filter(|k| **k == 8) {
+            s.pop();
+        }
+        self.search_for(s.chars().take(40).collect());
+    }
+
     pub(super) fn no_key(&mut self) -> bool {
         let Some(key) = self.mods.listening.take() else { return false };
         self.settings_of(key.split(':').next().unwrap_or_default());
@@ -495,7 +539,7 @@ impl MenuClient {
         if cards.is_empty() {
             cards.push(Card { lines: vec![line(format!("There are no {kind} in the game without mods."), WHITE)], ..Card::default() });
         }
-        let page = Page { title: format!("Copy {kind}"), cards, buttons: vec!["Back".into()] };
+        let page = Page { title: format!("Copy {kind}"), cards, buttons: vec!["Back".into()], ..Page::default() };
         let shown = Shown::Copy { worlds, files: files.into_iter().map(|f| f.0).collect() };
         self.show(page, shown, From::List(if worlds { "world_select" } else { "character_select" }));
     }
@@ -552,7 +596,8 @@ impl MenuClient {
     }
 
     pub(super) fn update_mods_page(&mut self, mouse: TailMouse) {
-        let input = frame_input(mouse, self.frame_time);
+        // A page of cards takes a good part of its height at a notch; vanilla's lists stay as they are.
+        let input = trs_ui::user_interface::FrameInput { scroll: (crate::wheel::fine() * 2.5).round() as i32, ..frame_input(mouse, self.frame_time) };
         let Some((s, shown, _)) = &mut self.mods.page else { return };
         let out = s.update(&input);
         self.sounds.append(&mut s.ui.tree.sounds);
@@ -652,7 +697,7 @@ impl MenuClient {
             }
             (Shown::Tmods, CardsOut::Card(i, _)) => {
                 self.sounds.push(12);
-                if let Some(m) = self.mods.tmods.as_mut().and_then(|t| t.all.get_mut(i.wrapping_sub(1))) {
+                if let Some(m) = self.mods.tmods.as_mut().and_then(|t| found(&t.all, &t.search).get(i.wrapping_sub(1)).map(|i| &mut t.all[*i])) {
                     m.1 = !m.1;
                 }
                 self.tmods_page();
@@ -711,17 +756,24 @@ impl MenuClient {
         };
         let t = self.mods.tmods.get_or_insert_with(|| tmods_in(trs_tmods::folders()));
         let there = trs_tmods::translated(&mods);
+        let found = found(&t.all, &t.search);
         let from = t.folders.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join(", ");
         let mut lines = vec![];
         if !t.all.is_empty() {
-            lines.extend([line(format!("{} mods. Mark the ones you want, then press Translate.", t.all.len()), WHITE), line(from, GREY)]);
+            lines.extend([line(if t.search.trim().is_empty() {
+                format!("{} mods. Mark the ones you want, then press Translate.", t.all.len())
+            } else if found.is_empty() {
+                "No mod has this in its name. Escape empties the search.".into()
+            } else {
+                format!("{} of {} mods. The marked ones stay marked when the search hides them.", found.len(), t.all.len())
+            }, WHITE), line(from, GREY)]);
         } else if t.folders.is_empty() {
             lines.push(line("No mods of tModLoader were found in Steam. Subscribe to some in its Workshop, or choose a folder with .tmod files.", RED));
         } else {
             lines.extend([line("There are no .tmod files in this folder:", RED), line(from, GREY)]);
         }
         lines.extend(t.problem.take().map(|p| line(p, RED)));
-        let cards = t.all.iter().map(|(m, on)| {
+        let cards = found.iter().map(|i| &t.all[*i]).map(|(m, on)| {
             let old = match there.iter().find(|h| h.0 == m.name) {
                 None => "",
                 Some(h) if h.1 == m.version => ", translated",
@@ -733,7 +785,8 @@ impl MenuClient {
         let cards = std::iter::once(Card { lines, ..Card::default() }).chain(cards).collect();
         let marked = t.all.iter().filter(|m| m.1).count();
         let buttons = vec!["Back".into(), if marked > 0 { format!("Translate {marked}") } else { "Translate".into() }, "Other Folder".into()];
-        self.show(Page { title: "tModLoader Mods".into(), cards, buttons }, Shown::Tmods, From::Manage);
+        let search = (!t.all.is_empty()).then(|| t.search.clone());
+        self.show(Page { title: "tModLoader Mods".into(), cards, buttons, search }, Shown::Tmods, From::Manage);
         self.mods.want.as_mut().expect("just set").3 = at;
     }
 
@@ -770,7 +823,7 @@ impl MenuClient {
             buttons: vec![],
         }));
         let buttons = vec!["Back".into(), if j.done { "More Mods" } else { "Stop" }.into()];
-        self.show(Page { title: "Translate Mods".into(), cards, buttons }, Shown::Job, From::Manage);
+        self.show(Page { title: "Translate Mods".into(), cards, buttons, ..Page::default() }, Shown::Job, From::Manage);
         self.mods.want.as_mut().expect("just set").3 = at;
     }
 
@@ -785,6 +838,16 @@ impl MenuClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_search_takes_all_words_in_any_case() {
+        let m = |title: &str, name: &str| (Tmod { file: "/x".into(), name: name.into(), title: title.into(), version: "1".into(), bytes: 0 }, false);
+        let all = [m("Calamity Mod", "CalamityMod"), m("Calamity Mod Music", "CalamityModMusic"), m("Boss Checklist", "BossChecklist")];
+        assert_eq!(found(&all, " "), [0, 1, 2]);
+        assert_eq!(found(&all, "CALA mus"), [1]);
+        assert_eq!(found(&all, "bosschecklist"), [2]);
+        assert!(found(&all, "thorium").is_empty());
+    }
     use trs_ui::character_list_item::PlayerIn;
     use trs_ui::world_list_item::WorldIn;
 

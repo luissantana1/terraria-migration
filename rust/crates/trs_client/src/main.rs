@@ -2229,13 +2229,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             // Text boxes (decision 127): this frame's committed text and key presses (edges), read before the tick's outs open one.
             let mut typed = String::new();
             let mut keys: Vec<u32> = Vec::new();
+            let mut wheel = 0.0;
             for e in &events {
                 match e {
                     Event::Text { utf8 } => typed.push_str(utf8),
+                    Event::MouseWheel { dy, .. } => wheel += dy * 120.0,
                     Event::Key { keycode, pressed: true, repeat: false, .. } => keys.push(*keycode),
                     _ => {}
                 }
             }
+            trs_client::wheel::set_fine(wheel);
             if std::mem::take(&mut key_was_captured) {
                 keys.clear();
             }

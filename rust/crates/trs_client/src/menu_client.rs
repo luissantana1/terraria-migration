@@ -646,7 +646,7 @@ impl MenuClient {
 
     /// True while a text box is open (the window starts the OS text input then).
     pub fn text_input_wanted(&self) -> bool {
-        self.entry.is_some() || self.running() && self.net.text(self.state.menu_mode).is_some()
+        self.entry.is_some() || self.mods.searching() || self.running() && self.net.text(self.state.menu_mode).is_some()
     }
 
     /// The text to copy to the clipboard this frame, if the menu copied one (taken: once).
@@ -660,6 +660,9 @@ impl MenuClient {
         // `PlayerInput.Triggers.Current.Inventory` of the menus: Escape.
         self.escape = self.entry.is_none() && keys.contains(&27);
         self.net.enter = false;
+        if self.entry.is_none() && self.mods.searching() {
+            return self.search_tmods(typed, keys);
+        }
         if self.entry.is_none() {
             self.net.feed(self.state.menu_mode, typed, keys);
         }
@@ -1149,7 +1152,7 @@ impl MenuClient {
         if self.making.is_some() {
             return true;
         } else if self.mods.is_open() {
-            if !self.no_key() {
+            if !self.no_key() && !self.no_search() {
                 self.close_mods_page();
             }
             return true;
