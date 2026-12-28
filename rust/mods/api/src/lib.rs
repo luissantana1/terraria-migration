@@ -45,7 +45,7 @@
 //! `#[no_mangle] pub extern "C" fn …`. The numbers handed over are slots: `Projectile(slot)`, `Npc(slot)`, `Player(slot)`.
 
 pub mod numbers;
-pub use numbers::{names, npc, place, player, projectile, what, world};
+pub use numbers::{dust, names, npc, place, player, projectile, what, world};
 
 #[link(wasm_import_module = "game")]
 extern "C" {
@@ -59,7 +59,9 @@ extern "C" {
     fn hurt_npc(player: i32, npc: i32, damage: i32, knock_back: f32, direction: i32, crit: i32);
     fn heal(player: i32, life: i32);
     fn add_buff(what: i32, slot: i32, buff: i32, ticks: i32);
-    fn dust(x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32, floats: i32);
+    fn new_dust(x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32) -> i32;
+    #[link_name = "dust"]
+    fn make(x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32, floats: i32);
     fn light(x: f32, y: f32, red: f32, green: f32, blue: f32);
     fn sound(sound: i32, x: f32, y: f32, volume: f32, pitch: f32);
     fn drop_item(x: f32, y: f32, item: i32, stack: i32) -> i32;
@@ -143,7 +145,7 @@ macro_rules! things {
         }
     )* };
 }
-things! { Projectile PROJECTILE; Npc NPC; Player PLAYER; }
+things! { Projectile PROJECTILE; Npc NPC; Player PLAYER; Dust DUST; }
 
 impl Projectile {
     pub const SLOTS: i32 = 1000;
@@ -183,6 +185,12 @@ impl Npc {
     }
     pub fn add_buff(self, buff: i32, ticks: i32) {
         unsafe { add_buff(what::NPC, self.0, buff, ticks) }
+    }
+}
+impl Dust {
+    /// One that can be changed afterwards (`dust::SCALE`); `make_dust` is for the others.
+    pub fn new(at: (f32, f32), size: (i32, i32), kind: i32, speed: (f32, f32), alpha: i32, scale: f32) -> Dust {
+        Dust(unsafe { new_dust(at.0, at.1, size.0, size.1, kind, speed.0, speed.1, alpha, scale) })
     }
 }
 impl Player {
@@ -242,7 +250,7 @@ pub fn random_below(below: i32) -> i32 {
 }
 /// `floats`: it does not fall. `kind`: the number of vanilla's `DustID`.
 pub fn make_dust(at: (f32, f32), size: (i32, i32), kind: i32, speed: (f32, f32), scale: f32, floats: bool) {
-    unsafe { dust(at.0, at.1, size.0, size.1, kind, speed.0, speed.1, 0, scale, floats as i32) }
+    unsafe { make(at.0, at.1, size.0, size.1, kind, speed.0, speed.1, 0, scale, floats as i32) }
 }
 pub fn add_light(at: (f32, f32), [red, green, blue]: [f32; 3]) {
     unsafe { light(at.0, at.1, red, green, blue) }

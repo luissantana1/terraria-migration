@@ -57,6 +57,7 @@ NAME can be a thing of the mod, one of vanilla, or `all`. What replaces a whole 
 | Part | How |
 |---|---|
 | Spawning | `world_spawn` (0 stops vanilla's), `player_spawn_rate`, `player_spawn_most`, and `Npc::new` in `world_tick` |
+| Dust | `Dust::new` gives the dust itself; its values are `dust::` numbers (`NO_GRAVITY`, `SCALE`, `SPEED_X` and so on; its size has none) |
 | Music | a biome's `music`, or `play_music` in `player_draw` |
 | A layer of the interface | `hide("Resource Bars")` (vanilla's layer names) and `text`, `panel`, `picture` in its place |
 | What is drawn in the world | the same with `place::WORLD` or `place::BEHIND`; `color_sky`, `run_shader` |

@@ -174,6 +174,9 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         hurt_npc |c, player: i32, npc: i32, damage: i32, knock_back: f32, direction: i32, crit: i32| waiting(c, |g| reach::hurt_npc(g, player, npc, damage, knock_back, direction, crit != 0));
         heal |c, player: i32, life: i32| waiting(c, |g| reach::heal(g, player, life));
         add_buff |c, what: i32, slot: i32, buff: i32, ticks: i32| waiting(c, |g| reach::add_buff(g, what, slot, buff, ticks));
+        new_dust |c, x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32| {
+            wasmtime::Result::Ok(reach::dust(c.data().game()?, x, y, width, height, kind, speed_x, speed_y, alpha, scale, false))
+        };
         dust |c, x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32, floats: i32| {
             reach::dust(c.data().game()?, x, y, width, height, kind, speed_x, speed_y, alpha, scale, floats != 0);
             wasmtime::Result::Ok(())

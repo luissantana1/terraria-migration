@@ -30,6 +30,11 @@ pub fn a_player(g: &Game, i: i32) -> Result<Ref<player::Object>, String> {
     slot(g.main.player.get(), i, 255, "player")
 }
 
+/// The last one is none of the game's: what is made when there is no room.
+fn slot_of_dust(g: &Game, i: i32) -> Result<Ref<dust::Object>, String> {
+    slot(g.main.dust.get(), i, 6001, "dust")
+}
+
 trait Number: Copy {
     fn out(self) -> f64;
     fn into_it(v: f64) -> Self;
@@ -122,6 +127,13 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                     fixed("the kind")?;
                     super::npc_kind(g, &o) as f64
                 }
+            }
+        }
+        what::DUST => {
+            let o = slot_of_dust(g, slot)?;
+            values! { o, field, new, dust;
+                ACTIVE active; KIND type_; ROTATION rotation; SCALE scale; ALPHA alpha; NO_GRAVITY no_gravity; NO_LIGHT no_light; FADE_IN fade_in;
+                {}
             }
         }
         what::WORLD => {
@@ -225,12 +237,14 @@ pub fn add_buff(g: &Game, kind: i32, slot: i32, buff: i32, ticks: i32) -> Result
     Ok(())
 }
 #[allow(clippy::too_many_arguments)]
-pub fn dust(g: &Game, x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32, floats: bool) {
+/// Its slot.
+pub fn dust(g: &Game, x: f32, y: f32, width: i32, height: i32, kind: i32, speed_x: f32, speed_y: f32, alpha: i32, scale: f32, floats: bool) -> i32 {
     let slot = effects::new_dust(g, dust::new_dust, at(x, y), width.max(1), height.max(1), kind, speed_x, speed_y, alpha, Color::default(), scale);
     let all = g.main.dust.get();
     if floats && slot < 6000 && slot < all.len() {
         all.at(slot as usize).get().no_gravity.set(true);
     }
+    slot
 }
 pub fn light(g: &Game, x: f32, y: f32, red: f32, green: f32, blue: f32) {
     lighting::add_light_vector2_f32_f32_f32(g, at(x, y), red, green, blue);

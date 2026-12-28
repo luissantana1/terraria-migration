@@ -8,7 +8,7 @@ macro_rules! numbered {
 
 /// Which of the game's lists a slot is in.
 pub mod what {
-    numbered! { PROJECTILE NPC PLAYER WORLD }
+    numbered! { PROJECTILE NPC PLAYER WORLD DUST }
 }
 
 /// What a name is the name of.
@@ -29,6 +29,13 @@ pub mod npc {
         X Y SPEED_X SPEED_Y WIDTH HEIGHT ACTIVE KIND DIRECTION
         TARGET LIFE LIFE_MAX DAMAGE DEFENSE ROTATION SCALE ALPHA KNOCK_BACK_RESIST LIFE_REGEN AI0 AI1 AI2 AI3 LOCAL0 LOCAL1 LOCAL2 LOCAL3
         SPRITE_DIRECTION FRIENDLY TOWN BOSS NO_GRAVITY NO_TILE_COLLIDE NET_UPDATE
+    }
+}
+
+pub mod dust {
+    numbered! {
+        X Y SPEED_X SPEED_Y WIDTH HEIGHT ACTIVE KIND DIRECTION
+        ROTATION SCALE ALPHA NO_GRAVITY NO_LIGHT FADE_IN
     }
 }
 
