@@ -773,12 +773,22 @@ pub fn message(g: &Game, text: &str, red: i32, green: i32, blue: i32) {
 
 // ---- What mods that are only code need
 
+/// From here on the items of the banks: 4,000 numbers for each player, 1,000 for each bank.
+const BANKS: i32 = 100_000;
 /// The numbers of `numbers::item`.
 fn an_item(g: &Game, slot: i32) -> Result<(Ref<item::Object>, Option<Ref<world_item::Object>>), String> {
     let none = || format!("there is no item {slot}");
     if (0..400).contains(&slot) {
         let w = g.main.item.get().at(slot as usize).get();
         return Ok((w.inner.get(), Some(w)));
+    }
+    // The piggy bank, the safe, the forge and the vault of a player.
+    if slot >= BANKS {
+        let (at, place) = ((slot - BANKS) / 1000, (slot - BANKS) % 1000);
+        let p = a_player(g, at / 4)?;
+        let bank = [&p.bank, &p.bank2, &p.bank3, &p.bank4][at as usize % 4].get().item.get();
+        let i = if (place as usize) < bank.len() as usize { bank.at(place as usize).get() } else { Ref::default() };
+        return if i.is_null() { Err(none()) } else { Ok((i, None)) };
     }
     let p = a_player(g, (slot - 1000).div_euclid(100))?;
     let i = match (slot - 1000).rem_euclid(100) {

@@ -53,6 +53,9 @@ for hardmode, before_hardmode, expert, not_expert, master, after_plantera, or `a
 **Mounts** start as one of vanilla (`like`) or from nothing; then `frames`, `height`, `rider_offsets`, `standing = [first, count, delay]` and the others
 listed at the top of `rust/crates/trs_game/src/mods/gear.rs` say the rest. Pictures: `Images/NAME_mount_back.png`, `_front`, `_back_extra`, `_front_extra`,
 each also with `_glow`.
+**Mods in an old world.** Townspeople move into a free house in any world, once what they ask for is so (`tests/mods_arrive.rs`). What a mod builds when a world is
+made (Calamity's Abyss, laboratories and shrines; Magic Storage's Automaton standing at the start) is only in worlds made with the mod, as in tModLoader.
+
 **Townspeople** fight with `attack = { kind = "throw", shoot = "ThrowingKnife", damage = 20, knock_back = 4.0, cooldown = 30, time = 60, range = 600 }`
 (`kind` also shoot, magic, swing). A `[[sell]]` with `asks = N` is only sold when `npc_NAME_sells(npc, N)` says 1; a `[[drop]]` with `when = "asks:N"` only
 falls when `world_holds(N)` does.

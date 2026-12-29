@@ -62,6 +62,21 @@ fn rules_change_what_is_vanillas() {
 }
 
 #[test]
+fn a_mod_sees_the_banks() {
+    full("banks", |g| {
+        let i = an_item(g, g.mods.loaded.id("full_test:saver").unwrap());
+        let none = player::get_weapon_damage(g, &me(g), i.clone());
+        let coin = |bank: &Ref<trs_game::state::chest::Object>, at: usize| trs_game::given::item_set_defaults(g, &bank.item.get().at(at).get(), 74, Default::default());
+        coin(&me(g).bank.get(), 39);
+        assert_eq!(player::get_weapon_damage(g, &me(g), i.clone()), none + 3);
+        coin(&me(g).bank4.get(), 1);
+        assert_eq!(player::get_weapon_damage(g, &me(g), i.clone()), none + 3);
+        coin(&me(g).bank4.get(), 2);
+        assert_eq!(player::get_weapon_damage(g, &me(g), i), none + 7);
+    });
+}
+
+#[test]
 fn damage_has_its_fixed_parts() {
     full("damage", |g| {
         let i = an_item(g, g.mods.loaded.id("full_test:lash").unwrap());
