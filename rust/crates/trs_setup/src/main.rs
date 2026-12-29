@@ -41,6 +41,8 @@ fn run() -> Result<(), String> {
         match a.to_str() {
             Some("--setup") => again = true,
             Some("--translate") => translating = true,
+            // For tools/make-sandbox.sh: the client's menu needs a world to start with.
+            Some("--menu-world") => return prepare::write_menu_world(&PathBuf::from(args.next().ok_or("--menu-world needs a file")?)),
             Some("--from") => from = Some(PathBuf::from(args.next().ok_or("--from needs a folder")?)),
             Some("--to") => to = Some(PathBuf::from(args.next().ok_or("--to needs a folder")?)),
             _ => return Err(format!("unknown argument {a:?}\nusage: terraria-rs [--setup] [--translate] [--from FOLDER] [--to FOLDER]")),

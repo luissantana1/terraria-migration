@@ -18,9 +18,10 @@ SCRIPT=$MT/tools/capture/$(case "$SCENE" in cave) echo cave;; death) echo death;
 [ -e "$SCRIPT" ] || { echo "no script $SCRIPT"; exit 2; }
 [ -e "$BASE/build/Terraria.exe" ] || { echo "build first: tools/build-vanilla-capture.sh"; exit 2; }
 mkdir -p "$OUT" && rm -f "$OUT"/*.png "$OUT/ticks.csv" || exit 2
-# The run folder: the sandbox run-hud template (symlinks to the game's runtime), our Terraria.exe, a scratch HOME.
-rm -rf "$RUN" "$SB" && cp -a "$MT/reports/tmp-8/run-hud" "$RUN" || exit 2
-rm -rf "$RUN/home" "$RUN/save" "$RUN"/rec-*.jsonl "$RUN"/run-*.out; mkdir -p "$RUN/home"
+# The run folder: links to the game's runtime and its embedded libraries, our Terraria.exe, a scratch HOME.
+rm -rf "$RUN" "$SB" && mkdir -p "$RUN/home" "$RUN/save" || exit 2
+for f in "$MT"/runtime/* "$MT"/../terraria-reference/work/embedded/*.dll; do case "$f" in *.exe|*.exe.config|*crashlog.txt|*/libterraria_rs.so|*/trs_worldgen) ;; *) ln -s "$(realpath -s "$f")" "$RUN/" || exit 2 ;; esac; done
+rm -f "$RUN/Terraria.bin.x86_64" && cp "$MT/runtime/Terraria.bin.x86_64" "$RUN/" || exit 2   # it looks for its files beside itself
 cp "$BASE/build/Terraria.exe" "$RUN/Terraria.exe" || exit 2
 cp -a $HOME/.cache/ref-sandbox-1 "$SB" || exit 2
 python3 - "$SB/config.json" <<'PY' || exit 2
@@ -28,6 +29,7 @@ import json, sys
 p = sys.argv[1]
 d = json.load(open(p))
 d.update({"Fullscreen": False, "WindowBorderless": False, "DisplayWidth": 1920, "DisplayHeight": 1018, "UIScale": 1.0, "ResetDefaultUIScale": False, "Zoom": 1.0})
+d.setdefault("Language", "en-US")   # without it the original asks for the language first (settings made by the port)
 json.dump(d, open(p, "w"), indent=2)
 PY
 TP=""; STRIKE=""; KILL=""

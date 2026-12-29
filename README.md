@@ -66,8 +66,8 @@ cd rust && cargo build --release -p trs_setup -p trs_client -p trs_game --bins -
 ```
 
 A fresh clone lacks the tables of names that come from the original (`idfields.tsv`, `netids.tsv`, the map's legend, the bestiary, the sort order of
-texts). They are made on the development computer by `tools/gen-*.sh`, which need the private folders `pristine/` and `runtime/`. To work on another computer, follow
-[MACHINE_REPLICATION_GUIDE.md](MACHINE_REPLICATION_GUIDE.md).
+texts). `tools/from-steam.sh` makes them from
+your own Terraria of Steam, version 1.4.5.8: [MACHINE_REPLICATION_GUIDE.md](MACHINE_REPLICATION_GUIDE.md).
 
 The packages, with what each script needs in its first lines:
 

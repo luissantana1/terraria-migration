@@ -1,27 +1,15 @@
 # Working on the port on another computer
 
-Two parts are needed:
+Everything comes from three places; no file has to be carried over:
 
 1. **GitHub:** the code, plans and notes. `terraria-migration` (public) and, beside it, `terraria-mod-translator` (private; sign in as its owner).
-2. **One private file,** `port-private.tar.zst` (about 250 MB): the original's decompiled code, its program and texts, the test saves, the earlier agent's notes.
-   The repository is public, so this file goes from computer to computer by USB stick or ssh and is **never** uploaded.
+2. **Your own Terraria in Steam:** the scripts decompile it on the spot and make the tables the code needs. None of that may be committed or uploaded.
+3. **The port itself** makes the test saves.
 
-Without the private file the code does not even compile: three tables that `trs_lang` and `trs_ui` take in come from the original.
+## Programs (Linux, x86_64)
 
-## On the old computer
-
-Commit and push both repositories, then:
-
-```bash
-tools/pack-work.sh
-```
-
-It writes `port-private.tar.zst` and its `.sha256` beside the repository. Copy both to the new computer.
-
-## On the new computer (Linux, x86_64)
-
-**Programs:** git, a C compiler, zstd, python3, ffmpeg, SDL3 with its headers, Vulkan, Rust by `rustup`, and for both translators the .NET 10 SDK in `~/.dotnet`.
-Terraria installed in Steam and started once; tModLoader too if mods are to be translated. 16 GB of memory; 10 GB of disk for a start (`rust/target` grows a lot).
+git, a C compiler, zstd, rsync, python3, ffmpeg, SDL3 with its headers, Vulkan, Rust by `rustup`, and the .NET 10 SDK in `~/.dotnet`. Terraria installed in Steam and
+started once; tModLoader too if mods are to be translated. 16 GB of memory; 15 GB of disk for a start (`rust/target` grows a lot).
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -31,7 +19,11 @@ rustup target add wasm32-unknown-unknown
 ~/.dotnet/dotnet tool install -g ilspycmd
 ```
 
-**The folders** must lie side by side; where they lie does not matter:
+(The second is for the mod translator. The decompiling below brings its own copy, of exactly the version it needs.)
+
+## The folders
+
+They must lie side by side; where does not matter:
 
 ```bash
 mkdir -p ~/games/Terraria-port-decomp
@@ -45,38 +37,69 @@ git clone https://github.com/luissantana1/terraria-migration.git ~/games/Terrari
 gh repo clone luissantana1/terraria-mod-translator ~/games/Terraria-port-decomp/mod-translator
 ```
 
-Then, in `terraria-migration`, with the place where the private file lies:
+## The original, version 1.4.5.8
+
+The port is made from Terraria **1.4.5.8**; Steam installs a newer one by now, which does not fit. Steam gives the older one to an account that owns the game, beside
+the installed game (840 MB). Open Steam's console with this address (in a browser, or `xdg-open`):
 
 ```bash
-tools/setup-machine.sh ~/port-private.tar.zst
+xdg-open steam://open/console
 ```
 
-It overwrites nothing, links Terraria's own files and tModLoader from Steam (`TERRARIA=folder`, `TML=folder` for other places), and says what is still missing; `tools/setup-machine.sh --check`
-says it again later.
+and type there:
 
-**Build** (the first time without `--offline`, so cargo can fetch the libraries):
+```
+download_depot 105600 105602 4206021387845829879
+```
+
+When Steam says it is complete, in `terraria-migration`:
+
+```bash
+tools/from-steam.sh
+```
+
+It finds the files (or takes the folder Steam named: `tools/from-steam.sh FOLDER`), checks that they are the right ones, decompiles them, puts right what the
+decompiler gets wrong (`tools/decompile-fixes.py`), compares every file with the list in `reference/original/`, compiles the result as a test and makes the tables. About a
+minute on 12 cores. Afterwards the downloaded folder may go. What it makes: `../terraria-reference`, `pristine/`, `runtime/`, `build-pristine/`,
+`~/.local/share/terraria-rs/lang`, and three tables in `rust/crates`.
+
+## Build, and the test saves
+
+The first time without `--offline`, so cargo can fetch the libraries:
 
 ```bash
 cd rust && cargo build --release -p trs_setup -p trs_client -p trs_game --bins --features trs_client/audio
 ```
 
-**See that it works,** in `terraria-migration`:
+```bash
+tools/make-sandbox.sh
+```
+
+What is still missing, at any time:
+
+```bash
+tools/setup-machine.sh --check
+```
+
+## See that it works
 
 ```bash
 tools/new-world-check.sh tools/capture/newcharacter.script
 ```
 
 makes a character through the real menus without showing a window (pictures in `scratch-repro/new-world`). To play from the build: `tools/run-native-preview.sh`.
-The translator: `./build.sh`, then `test/run.sh`, in `mod-translator`.
+The original beside the port: `tools/build-vanilla-capture.sh`, then `tools/capture-vanilla.sh surface` and `tools/capture-port.sh surface OUT`.
+The code translator: `tools/worldgen-translate/run-state.sh --check`. The mod translator: `./build.sh`, then `test/run.sh`, in `mod-translator`.
 
-## What does not come along
+## What is different from the first computer
 
-- **Characters, worlds and translated mods of play:** the folder `Terraria-port-data` beside the AppImage. Copy it yourself if you want it there.
-- Recorded comparisons, captures, `~/.cache/trs-worldgen*`, `~/.cache/trs-state`: large, and made again by the tools that read them
-  (`tools/worldgen-seeds.sh`, `tools/start-state.sh`, `tools/play-ticks.sh`).
-- A change that was not committed is in the private file as `uncommitted.patch`; the script puts it beside the repository and does not apply it.
+- The test saves are new ones, not the same world: places named by number in some scripts of `tools/capture/` (cave, death, census) belong to the old world.
+- The packages need a few more things, named in the first lines of `tools/build-appimage.sh` and `tools/build-windows.sh`.
+- Characters, worlds and translated mods of play lie in `Terraria-port-data` beside the AppImage: copy that folder yourself if you want them.
+- Recorded comparisons and `~/.cache/trs-worldgen*`, `trs-state` are made again by the tools that read them (`tools/worldgen-seeds.sh`, `start-state.sh`, `play-ticks.sh`).
+- **If the old saves and the earlier agent's notes are wanted after all:** `tools/pack-work.sh` on the first computer, `tools/setup-machine.sh FILE` on the other. That file is
+  private: by USB stick or ssh, never uploaded.
 
 ## Two computers
 
-Pull before starting, push when stopping; the private file only has to be made again when something in it changed (it says so in its first list,
-`tools/pack-work.sh`). Never `git clean -x` here: the ignored folders are not disposable.
+Pull before starting, push when stopping. Never `git clean -x` here: the ignored folders are not disposable.

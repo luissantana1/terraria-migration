@@ -50,7 +50,8 @@ while IFS= read -r line; do
 done < <(grep 'EmbeddedResource Include' "$SRC/Terraria.csproj")
 
 # Sources.
-find "$SRC" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' -not -name '*.orig' >> "$RSP"
+# In the order of the first computer's list: the translator (tools/worldgen-translate) writes some branches in this order.
+while IFS= read -r f; do [ -f "$SRC/$f" ] || { echo "missing source: $f" >&2; exit 3; }; echo "$SRC/$f" >> "$RSP"; done < <(sed -n 's#^[0-9a-f]*  \./\(.*\.cs\)$#\1#p' "$MIG_ROOT/reference/original/pristine.sha256")
 # The three hooks the tree calls (Main.DoUpdate), as no-ops.
 echo "$MIG_ROOT/reference/capture/VanillaCaptureOracleStub.cs" >> "$RSP"
 

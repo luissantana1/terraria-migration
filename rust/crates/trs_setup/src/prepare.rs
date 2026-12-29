@@ -92,6 +92,10 @@ pub fn menu_world(data: &Path) -> PathBuf {
     data.join("menu.wld")
 }
 
+pub fn write_menu_world(file: &Path) -> Result<(), String> {
+    std::fs::write(file, empty_world()?).map_err(|e| format!("{}: {e}", file.display()))
+}
+
 pub fn saves(data: &Path) -> PathBuf {
     data.join("Saves")
 }
@@ -133,8 +137,7 @@ pub fn prepare(from: &Install, data: &Path, ids: &Path, tell: Tell) -> Result<()
     std::fs::rename(&new, &lang).map_err(|e| io(&lang, e))?;
 
     tell("Making the world behind the menu", 0.0);
-    let world = menu_world(data);
-    std::fs::write(&world, empty_world()?).map_err(|e| io(&world, e))?;
+    write_menu_world(&menu_world(data))?;
     for folder in ["Players", "Worlds"] {
         let p = saves(data).join(folder);
         std::fs::create_dir_all(&p).map_err(|e| io(&p, e))?;

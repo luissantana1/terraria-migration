@@ -16,7 +16,8 @@ half done.
 - baked mods (`plans/83-baked-mods.md`, only planned); mods that run on the server only (14h, optional);
 - the Windows package is of 2026-12-27 and has none of the later changes (`tools/build-windows.sh`).
 
-**The two repositories** lie side by side: this one (**public**) and `../mod-translator` (**private**, its own `CLAUDE.md`). Another computer: `MACHINE_REPLICATION_GUIDE.md`.
+**The two repositories** lie side by side: this one (**public**) and `../mod-translator` (**private**, its own `CLAUDE.md`). Another computer: `MACHINE_REPLICATION_GUIDE.md`
+(`tools/from-steam.sh` makes the decompiled original and the tables from the owner's Steam copy, 1.4.5.8; nothing has to be carried over).
 
 **How the user wants the work done:**
 - Same input, same gameplay and look as vanilla, unless they decided the difference (`VALIDATION_RULES.md`).
