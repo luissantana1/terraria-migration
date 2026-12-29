@@ -1,0 +1,23 @@
+Keybinds: {
+	DigVein.DisplayName: Dig a vein
+}
+
+Configs: {
+	Shape.Square.Label: "[c/FF0000:All] eight"
+	Rules: {
+		Headers: {
+			Digging: How it digs
+			What: What it takes
+		}
+		MostTiles: {
+			Label: Tiles at once
+			Tooltip: How large a vein may be
+		}
+	}
+}
+
+Counted: "{0} tiles, {1} left"
+
+UI: {
+	Dial: "{0} turned by {1}"
+}

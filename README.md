@@ -50,7 +50,7 @@ the original game or its servers. `trs_server` is the server without a window.
 | Threads | built and checked by scripts, not yet played by a person |
 | Look like the original | built: V-1 to V-11 of [plan 80](plans/80-visual-parity.md); waits for a play test |
 | Mod loader | built; how to write a mod: `docs/MODS.md` |
-| Mods of tModLoader | a translator of its own (in the zip) turns them into mods of the port; big ones are not complete |
+| Mods of tModLoader | the translator (`mod-translator/`; built in the zip) turns them into mods of the port; big ones are not complete |
 
 **Known limits**
 - Known differences are listed in plan 80.
@@ -91,6 +91,7 @@ Tests: `cargo test --release` in `rust/`, one crate at a time with `-p`.
 | `rust/crates/trs_render_vk` | Vulkan |
 | `rust/crates/trs_worldgen` | world generation |
 | `rust/crates/trs_setup` | the first start (`terraria-rs`) |
+| `mod-translator/` | makes mods of the port from mods of tModLoader ([README](mod-translator/README.md)) |
 | `reference/` | our tools that run the original for comparison: recorder, captures |
 | `tools/` | scripts: packages, translator, captures side by side, checks |
 | `plans/` | one file per step, with its status |

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# The whole way with our own test mods, one of things, one of code only and one that needs the first: C# -> .dll -> .tmod -> the translator -> mod.wasm -> the port's check without a window.
+set -euo pipefail
+export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$PATH"
+H="$(cd "$(dirname "$0")/.." && pwd)"; "$H/build.sh"; W="$H/work/test"; rm -rf "${W:?}"; mkdir -p "$W/alone"
+make() { # NAME [NEEDS]
+  local N=$1 T="$H/test/$1"; mkdir -p "$W/$N"; cp -r "$T/files/." "$W/$N/"
+  dotnet "$(ls "$HOME"/.dotnet/sdk/*/Roslyn/bincore/csc.dll | tail -1)" -noconfig -nostdlib -nologo -langversion:latest -target:library -optimize+ @"$H/bin/fx.rsp" "-r:$H/bin/shape/tModLoader.dll" ${2:+"-r:$W/${2%@*}/${2%@*}.dll"} "-out:$W/$N/$N.dll" "$T/$N.cs"
+  dotnet "$H/bin/tmod.dll" pack "$W/$N" "$W/$N.tmod" "$N" 1.2 "$N" "The port" ${2:+"$2"}
+}
+make EmberTest; make CodeTest; make LandTest; make NeedTest EmberTest@1.1
+export TRS_TML="${TRS_TML-}" TRS_TMODS=""
+# What it needs is not there, or is too old: nothing is made.
+cp "$W/NeedTest.tmod" "$W/alone/"; code=0; said="$("$H/translate.sh" "$W/alone/NeedTest.tmod" "$W/Mods")" || code=$?
+[ $code = 4 ] && grep -qx "missing: EmberTest" <<< "$said" && [ ! -e "$W/Mods/need_test" ] || { echo "a missing mod was not noticed ($code): $said"; exit 1; }
+dotnet "$H/bin/tmod.dll" pack "$W/EmberTest" "$W/alone/EmberTest.tmod" EmberTest 1.0 EmberTest "The port"; code=0; said="$("$H/translate.sh" "$W/alone/NeedTest.tmod" "$W/Mods")" || code=$?
+[ $code = 4 ] && grep -qx "missing: EmberTest 1.1 or newer, 1.0 is there" <<< "$said" || { echo "an old mod was not noticed ($code): $said"; exit 1; }
+# EmberTest comes with the one that needs it, and is not made twice.
+"$H/translate.sh" "$W/NeedTest.tmod" "$W/Mods" | tee "$W/said"; grep -q "^needed: EmberTest" "$W/said"
+"$H/translate.sh" "$W/NeedTest.tmod" "$W/Mods" > "$W/said"; ! grep "^needed: " "$W/said"
+grep -qx 'needs = \["ember_test"\]' "$W/Mods/need_test/mod.toml"; grep -q '"ember_test:ember_shard", 7' "$W/Mods/need_test/recipes.toml"; grep -q 'ember_test:scorched' "$W/Mods/need_test/code/src/lib.rs"
+grep -q "BetterBlade.*built on EmberBlade" "$W/Mods/need_test/report.md"; grep -q "HoldItem.*code of the mod EmberTest" "$W/Mods/need_test/report.md"
+# One line of an AI that is not known costs that line and not the AI; FindFrame says which picture shows.
+E="$W/Mods/ember_test"; grep -q "Cinderling.AI.*a part of it is left out.*mouseItem" "$E/report.md"; [ "$(awk '/^fn /{on=/cinderling_ai/} on' "$E/code/src/lib.rs" | grep -c 'put_velocity\|shoot\|LOCAL\|AI0')" -ge 4 ]; grep -q "fn npc_cinderling_frame" "$E/code/src/lib.rs"; ! grep -q "frame_time" "$E/npcs.toml"
+"$H/translate.sh" "$W/CodeTest.tmod" "$W/Mods"
+# Of what LandTest is made of nothing is left out.
+"$H/translate.sh" "$W/LandTest.tmod" "$W/Mods"; L="$W/Mods/land_test"; grep -q "^## Not taken over: 0" "$L/report.md"; [ "$(cat "$L"/{biomes,mounts,equipment,npcs,shops,talks}.toml | grep -c '^\[\[')" = 15 ]
+# FullTest needs the user's own tModLoader: what it uses is not in shape/.
+if T="$(ls -d "${TML:-$HOME/.local/share/Steam/steamapps/common/tModLoader}" 2>/dev/null)" && [ -f "$T/tModLoader.dll" ]; then
+  mkdir -p "$W/FullTest"; cp -r "$H/test/FullTest/files/." "$W/FullTest/"; F="$(ls -d "$HOME"/.dotnet/shared/Microsoft.NETCore.App/*/ | tail -1)"; R=()
+  for d in "$F"/System*.dll "$F"/netstandard.dll "$F"/mscorlib.dll $(find "$T/Libraries" -name FNA.dll -o -name ReLogic.dll); do R+=("-r:$d"); done
+  dotnet "$(ls "$HOME"/.dotnet/sdk/*/Roslyn/bincore/csc.dll | tail -1)" -noconfig -nostdlib -nologo -langversion:latest -target:library -optimize+ -nowarn:CS8632 "${R[@]}" "-r:$T/tModLoader.dll" "-out:$W/FullTest/FullTest.dll" "$H/test/FullTest/FullTest.cs"
+  dotnet "$H/bin/tmod.dll" pack "$W/FullTest" "$W/FullTest.tmod" FullTest 1.0 FullTest "The port"; TRS_TML="$T" "$H/translate.sh" "$W/FullTest.tmod" "$W/Mods"
+  echo "What FullTest does in the game: TRS_FULL=$W/full cargo test -p trs_game --features wasm --test mods_full"
+fi
+# One step of FullTest's world goes wrong on purpose, to show that it costs only itself: that one mistake is looked for, by itself.
+C="${PORT:-$H/..}/tools/check-mods.sh"
+if [ -d "$W/Mods/full_test" ]; then
+  mkdir -p "$W/full"; rm -rf "$W/full/full_test"; mv "$W/Mods/full_test" "$W/full/"; said="$("$C" "$W/full")" || true
+  [ "$(grep -c MISTAKE <<< "$said")" = 1 ] && grep -q "MISTAKE.*world_step" <<< "$said" || { echo "$said"; echo "FullTest's code does not do what it should"; exit 1; }
+fi
+"$C" "$W/Mods"
+echo "What LandTest does in the game: TRS_LAND=$W/Mods cargo test -p trs_game --features wasm --test mods_land (in the port's rust/)"

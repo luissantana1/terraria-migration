@@ -2,7 +2,7 @@
 
 Everything comes from three places; no file has to be carried over:
 
-1. **GitHub:** the code, plans and notes. `terraria-migration` (public) and, beside it, `terraria-mod-translator` (private; sign in as its owner).
+1. **GitHub:** the code, plans and notes, the mod translator (`mod-translator/`) included.
 2. **Your own Terraria in Steam:** the scripts decompile it on the spot and make the tables the code needs. None of that may be committed or uploaded.
 3. **The port itself** makes the test saves.
 
@@ -21,9 +21,9 @@ rustup target add wasm32-unknown-unknown
 
 (The second is for the mod translator. The decompiling below brings its own copy, of exactly the version it needs.)
 
-## The folders
+## The folder
 
-They must lie side by side; where does not matter:
+The repository needs a folder of its own around it, because the decompiled original goes beside it; where does not matter:
 
 ```bash
 mkdir -p ~/games/Terraria-port-decomp
@@ -31,10 +31,6 @@ mkdir -p ~/games/Terraria-port-decomp
 
 ```bash
 git clone https://github.com/luissantana1/terraria-migration.git ~/games/Terraria-port-decomp/terraria-migration
-```
-
-```bash
-gh repo clone luissantana1/terraria-mod-translator ~/games/Terraria-port-decomp/mod-translator
 ```
 
 ## The original, version 1.4.5.8

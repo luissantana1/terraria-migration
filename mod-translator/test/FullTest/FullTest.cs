@@ -1,0 +1,85 @@
+// Our own mod of what came with plan 84's stages 2 to 6, one of each: a table of small rules, fixed damage, what is done to a blow at its end, a trail, vines, and a world that is built on.
+// It is compiled against the user's own tModLoader, for its shapes and steps are not in `shape/`.
+using System; using System.Collections.Generic; using System.Linq; using Microsoft.Xna.Framework; using Terraria; using Terraria.DataStructures; using Terraria.GameContent.Generation; using Terraria.GameContent.ItemDropRules; using Terraria.ID; using Terraria.IO; using Terraria.ModLoader; using Terraria.WorldBuilding;
+
+namespace FullTest { public class FullTest : Mod { } }
+namespace FullTest.Rules
+{
+	public interface IItemTweak { bool AppliesTo(Item it); void ApplyTweak(Item it); }
+	public class DamageExact : IItemTweak { readonly int damage; public DamageExact(int d) { damage = d; } public bool AppliesTo(Item it) => true; public void ApplyTweak(Item it) { it.damage = damage; if (it.damage < 0) it.damage = 0; } }
+	public class UseRatio : IItemTweak { readonly float ratio; public UseRatio(float r) { ratio = r; } public bool AppliesTo(Item it) => true; public void ApplyTweak(Item it) { it.useTime = (int)(it.useTime * ratio); } }
+	public interface IShotTweak { bool AppliesTo(Projectile p); void ApplyTweak(Projectile p); }
+	public class Pierces : IShotTweak { readonly int n; public Pierces(int n) { this.n = n; } public bool AppliesTo(Projectile p) => true; public void ApplyTweak(Projectile p) { p.penetrate += n; if (p.penetrate < 1) p.penetrate = 1; } }
+	public class Local : IShotTweak { readonly int n; public Local(int n) { this.n = n; } public bool AppliesTo(Projectile p) => true; public void ApplyTweak(Projectile p) { p.usesLocalNPCImmunity = true; p.localNPCHitCooldown = n; } }
+	public class ItemRules : GlobalItem
+	{
+		static SortedDictionary<int, IItemTweak[]> all; static IItemTweak[] Do(params IItemTweak[] r) => r; static IItemTweak Damage(int d) => new DamageExact(d);
+		public override void Load() { all = new SortedDictionary<int, IItemTweak[]>(); all.Add(ItemID.CopperShortsword, Do(Damage(77), new UseRatio(0.5f))); }
+		public override void SetDefaults(Item it) { if (all != null && all.TryGetValue(it.type, out var l)) foreach (var t in l) if (t.AppliesTo(it)) t.ApplyTweak(it); }
+	}
+	public class ShotRules : GlobalProjectile
+	{
+		static SortedDictionary<int, IShotTweak[]> all; static IShotTweak[] Twice(int n) { return new IShotTweak[2] { new Pierces(n * 2), new Local(n > 5 ? 1 : n + 6) }; }
+		public override void Load() { all = new SortedDictionary<int, IShotTweak[]>(); all.Add(ProjectileID.JestersArrow, Twice(2)); }
+		public override void SetDefaults(Projectile p) { if (all != null && all.TryGetValue(p.type, out var l)) foreach (var t in l) if (t.AppliesTo(p)) t.ApplyTweak(p); }
+	}
+}
+namespace FullTest.Things
+{
+	public class Lash : ModItem { public override void SetDefaults() { Item.damage = 20; Item.DamageType = DamageClass.Melee; Item.width = 20; Item.height = 20; Item.useTime = 20; Item.useAnimation = 20; Item.useStyle = 1; } public override void ModifyWeaponDamage(Player player, ref StatModifier damage) { damage.Base += 4f; damage *= 1.5f; damage.Flat += 3f; } }
+	public class Spark : ModProjectile { public override void SetStaticDefaults() { ProjectileID.Sets.TrailCacheLength[Type] = 7; ProjectileID.Sets.TrailingMode[Type] = 2; } public override void SetDefaults() { Projectile.width = 10; Projectile.height = 10; Projectile.friendly = true; Projectile.timeLeft = 60; } public override void AI() { Projectile.ai[1] = Projectile.oldPos.Length + ProjectileID.Sets.TrailCacheLength[Projectile.type]; } }
+	public class GlowVines : ModTile { public override void SetStaticDefaults() { Main.tileCut[Type] = true; Main.tileLavaDeath[Type] = true; AddMapEntry(new Color(40, 160, 90)); } }
+	public class Blunted : ModPlayer { public override void ModifyHurt(ref Player.HurtModifiers modifiers) { modifiers.ModifyHurtInfo += Halve; } void Halve(ref Player.HurtInfo info) { info.Damage = info.Damage / 2 + 1; } }
+}
+namespace FullTest.Worlds
+{
+	public class Cells : List<Point> { public int Most; public void Fill(int n) { Most = n; Clear(); for (int i = 0; i < n; i++) Add(new Point(i, n - i)); } }
+	public class Paints : GenAction { readonly int color; public Paints(int c) { color = c; } public override bool Apply(Point origin, int x, int y, params object[] args) { if (y == origin.Y + 1) { Tile t = Main.tile[x, y]; t.TileColor = (byte)color; } return UnitApply(origin, x, y, args); } }
+	public class Builder : ModSystem
+	{
+		public override void ModifyWorldGenTasks(List<GenPass> tasks, ref double totalWeight) { int n = tasks.FindIndex(t => t.Name == "Final Cleanup"); if (n != -1) { tasks.Insert(n + 1, new PassLegacy("Full Test", (progress, config) => { progress.Message = "Testing"; Shapes(); if (Main.maxTilesX > 100) return; Main.tile[-5, -5].ClearTile(); })); tasks.Insert(n + 2, new PassLegacy("Broken", (progress, config) => { int[] none = new int[3]; for (int i = 0; i < 9; i++) none[i] = i; })); tasks.Insert(n + 3, new PassLegacy("Full Test 2", (progress, config) => { Cupboard(); Table(); Pool(); })); } }
+		static void Shapes()
+		{
+			Point at = new Point(300, 300); ShapeData all = new ShapeData(); WorldUtils.Gen(at, new Shapes.Rectangle(20, 10), Actions.Chain(new Actions.SetTile(TileID.Iron), new Paints(5), new Actions.PlaceWall(WallID.Wood)).Output(all));
+			WorldUtils.Gen(at, new ModShapes.InnerOutline(all), new Actions.SetTile(TileID.Gold)); if (GenVars.structures.CanPlace(new Rectangle(300, 300, 20, 10))) GenVars.structures.AddProtectedStructure(new Rectangle(300, 300, 20, 10), 2);
+		}
+		static void Cupboard() { for (int x = 340; x < 350; x++) WorldGen.PlaceTile(x, 310, TileID.Stone, true, true); int n = WorldGen.PlaceChest(344, 309); if (n >= 0) { Chest c = Main.chest[n]; c.item[0].SetDefaults(ItemID.Torch); c.item[0].stack = 12; c.item[1].SetDefaults(ModContent.ItemType<Things.Lash>()); } }
+		static void Table()
+		{
+			int[,] t = new int[6, 4]; for (int i = 0; i < t.GetLength(0); i++) for (int j = 0; j < t.GetLength(1); j++) t[i, j] = i * 10 + j; Cells cells = new Cells(); cells.Fill(4); int sum = 0; foreach (Point p in cells) sum += t[p.X, p.Y - 1] + cells[p.X].Y + cells.Most;
+			// 0+3, 10+2, 20+1, 30+0 of the table; 4+3+2+1; four times four.
+			for (int i = 0; i < sum; i++) { Tile a = Main.tile[400 + i, 300]; a.HasTile = true; a.TileType = TileID.Copper; }
+		}
+		/// A function inside a function that calls itself, and a tile changed through tModLoader's parts of it.
+		static void Pool()
+		{
+			List<int> stops = new List<int> { 12 }; int found = 0; List<Point> seen = new List<Point>(); Spread(500, 300, seen); found = seen.Count; Tile t = Main.tile[500, 320]; t.Get<TileWallWireStateData>().HasTile = true; t.TileType = (ushort)found;
+			void Spread(int x, int y, List<Point> all) { Point p = new Point(x, y); if (x - 500 > stops[0] || y - 300 > 1 || x < 500 || y < 300 || all.Contains(p)) return; all.Add(p); Spread(x + 1, y, all); Spread(x, y + 1, all); Spread(x - 1, y, all); }
+		}
+	}
+}
+
+namespace FullTest.More
+{
+	/// Rules behind an interface, each a class of its own, which are asked about a blow.
+	public interface IResist { bool AppliesTo(NPC n, Projectile p); void Change(NPC n, ref NPC.HitModifiers m); }
+	public class ByKind : IResist { public float Much; public int[] Kinds; public ByKind(float much, params int[] kinds) { Much = much; Kinds = kinds; } public bool AppliesTo(NPC n, Projectile p) => Kinds.Contains(p.type); public void Change(NPC n, ref NPC.HitModifiers m) { m.SourceDamage *= Much; } }
+	public class ByQuestion : IResist { public delegate bool Asks(Projectile p); public float Much; public Asks Question; public ByQuestion(float much, Asks q) { Much = much; Question = q; } public bool AppliesTo(NPC n, Projectile p) => Question(p); public void Change(NPC n, ref NPC.HitModifiers m) { m.SourceDamage *= Much; } }
+	public class Resists : GlobalNPC
+	{
+		static List<IResist> all; static IResist[] Do(params IResist[] r) => r;
+		public override void Load() { all = new List<IResist>(); all.AddRange(Do(new ByKind(0.5f, 5, 6))); all.Add(new ByQuestion(0.25f, Slow)); static bool Slow(Projectile p) { return p.type == 1 && p.ai[0] == 3f; } }
+		public override void ModifyHitByProjectile(NPC npc, Projectile p, ref NPC.HitModifiers modifiers) { foreach (IResist r in all) if (r.AppliesTo(npc, p)) r.Change(npc, ref modifiers); }
+	}
+	/// What it changes of vanilla's buffs.
+	public class Buffs : GlobalBuff { public override void Update(int type, Player player, ref int buffIndex) { switch (type) { case BuffID.Swiftness: player.moveSpeed -= 0.1f; return; } } }
+	/// A method that its base class only names.
+	public abstract class Held : ModProjectile { public override void SetDefaults() { Projectile.width = 8; Projectile.height = 8; Projectile.friendly = true; Projectile.penetrate = -1; } public override string Texture => "FullTest/Things/Spark"; public override void AI() { Hold(); } public abstract void Hold(); }
+	public class HeldGun : Held { public override void Hold() { Projectile.ai[0] = 9f; } }
+	/// Vanilla's lists: among the pets, and still it hurts.
+	public class Biter : Held { public override void SetStaticDefaults() { Main.projPet[Type] = true; ProjectileID.Sets.MinionShot[Type] = true; ProjectileID.Sets.CultistIsResistantTo[Type] = true; } public override bool MinionContactDamage() => true; public override void Hold() { } }
+	/// A picture of three frames, and where it is held.
+	public class Snack : ModItem { public override string Texture => "FullTest/Things/Lash"; public override void SetStaticDefaults() { Main.RegisterItemAnimation(Type, new DrawAnimationVertical(5, 3)); ItemID.Sets.ItemNoGravity[Type] = true; Item.ResearchUnlockCount = 25; } public override void SetDefaults() { Item.width = 20; Item.height = 20; Item.expert = true; } public override Vector2? HoldoutOffset() => new Vector2(-5f, 2f); }
+	public class Only : IItemDropRuleCondition { readonly Func<bool> so; public Only(Func<bool> f) { so = f; } public bool CanDrop(DropAttemptInfo info) => so(); public bool CanShowItemDropInUI() => true; public string GetConditionDescription() => null; }
+	public class Grub : ModNPC { public override string Texture => "FullTest/Things/Spark"; public override void SetDefaults() { NPC.width = 10; NPC.height = 10; NPC.lifeMax = 20; NPC.aiStyle = 1; } public override void ModifyNPCLoot(NPCLoot npcLoot) { npcLoot.Add(ItemDropRule.ByCondition(new Only(() => NPC.downedGolemBoss), ItemID.Gel)); } }
+}

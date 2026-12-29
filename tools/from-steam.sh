@@ -58,5 +58,5 @@ C="$M/rust/crates"; D="${TRS_DATA:-$HOME/.local/share/terraria-rs}/lang/en-US"
 [ -e "$D/idfields.tsv" ] && [ -e "$D/netids.tsv" ] || "$M/tools/gen-lang-data.sh"
 (cd / && sed "s#LANG#$D#; s#CRATES#$C#" "$O/tables.sha256" | sha256sum --quiet -c) || echo "some tables differ from those of the first computer (above): look at that before trusting the checks" >&2
 # The mod translator reads the names of tModLoader from its own folder.
-L="${TML:-$steam/common/tModLoader}"; [ ! -d "$P/mod-translator" ] || [ -e "$P/mod-translator/refs" ] || [ ! -f "$L/tModLoader.dll" ] || ln -sfn "$L" "$P/mod-translator/refs"
+L="${TML:-$steam/common/tModLoader}"; [ ! -d "$M/mod-translator" ] || [ -e "$M/mod-translator/refs" ] || [ ! -f "$L/tModLoader.dll" ] || ln -sfn "$L" "$M/mod-translator/refs"
 echo "Done. Next: tools/setup-machine.sh --check"

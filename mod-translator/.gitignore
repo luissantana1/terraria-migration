@@ -1,0 +1,9 @@
+# What comes out of mods is their authors' work and never goes in here; nor do the built programs.
+/bin/
+/work/
+/dist/
+/refs
+*.tmod
+*.dll
+target/
+rt/Cargo.lock

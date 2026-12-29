@@ -1,0 +1,10 @@
+[package]
+name = "tmod_rt"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+trs_mod = { path = "../../rust/mods/api" }
+
+[workspace]

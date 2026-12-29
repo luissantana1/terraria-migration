@@ -1,0 +1,20 @@
+# Written as tModLoader writes it
+Items: {
+	EmberBlade: {
+		DisplayName: Ember Blade
+		Tooltip:
+			'''
+			Throws three embers
+			"Mind your sleeves"
+			'''
+	}
+	EmberShard.DisplayName: "Ember Shard"
+	EmberCharm: { DisplayName: Ember Charm
+		Tooltip: 10% increased melee damage
+	}
+}
+Buffs.Scorched: {
+	DisplayName: Scorched
+	Description: Burning from the inside
+}
+NPCs.Cinderling.DisplayName: Cinderling // it hops

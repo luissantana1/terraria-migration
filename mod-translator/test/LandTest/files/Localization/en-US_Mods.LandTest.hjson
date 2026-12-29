@@ -1,0 +1,31 @@
+Hint: A hint
+Glade: In a glade
+Items: {
+	DiscWhistle: {
+		DisplayName: Disc Whistle
+		Tooltip: Calls a hovering disc
+	}
+	HollowKnife.DisplayName: Hollow Knife
+}
+Buffs.HoverDiscBuff: {
+	DisplayName: Hovering
+	Description: The disc hums
+}
+Prefixes: {
+	Eerie.DisplayName: Eerie
+	Brisk.DisplayName: Brisk
+	Gifted.DisplayName: Gifted
+	BriskTooltip: +{0} life
+}
+NPCs.Peddler: {
+	DisplayName: Peddler
+	Name.Odd: Quill
+	Chat: {
+		Normal: Wares, wares.
+		Night: Dark out.
+		Guide: "{0} never buys a thing."
+		Glade1: What a glade.
+		Glade2: Mind the iron.
+		Hint: Whistle and it comes.
+	}
+}

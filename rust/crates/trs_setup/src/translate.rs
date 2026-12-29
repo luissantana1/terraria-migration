@@ -1,5 +1,5 @@
 //! The page that turns mods of tModLoader into mods of the port. It lists the `.tmod` files that Steam and tModLoader keep, or those of a folder the
-//! player names; the player marks one or more, and the mod translator (a project of its own, `mod-translator/translate.sh`) makes each a folder in
+//! player names; the player marks one or more, and the mod translator (`mod-translator/translate.sh`) makes each a folder in
 //! `Saves/Mods`. The game's Mods menu shows them then.
 
 use std::path::{Path, PathBuf};

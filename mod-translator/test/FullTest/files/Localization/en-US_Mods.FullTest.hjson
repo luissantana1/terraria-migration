@@ -1,0 +1,5 @@
+Items: {
+	Lash.DisplayName: Lash
+}
+Projectiles.Spark.DisplayName: Spark
+Tiles.GlowVines.MapEntry: Glow Vines

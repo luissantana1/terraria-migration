@@ -23,16 +23,15 @@ if [ "$1" != --check ]; then
   S="${TERRARIA:-$HOME/.local/share/Steam/steamapps/common/Terraria}"
   for r in "$M/runtime" "$P/terraria-reference/runtime"; do [ -d "$r" ] && for n in Content lib64; do ln -sfn "$S/$n" "$r/$n"; done; done
   # The mod translator reads the names of tModLoader from its own folder.
-  T="${TML:-$HOME/.local/share/Steam/steamapps/common/tModLoader}"; R="$P/mod-translator/refs"
-  [ ! -d "$P/mod-translator" ] || [ -e "$R" ] || [ ! -f "$T/tModLoader.dll" ] || ln -sfn "$T" "$R"
+  T="${TML:-$HOME/.local/share/Steam/steamapps/common/tModLoader}"; R="$M/mod-translator/refs"
+  [ -e "$R" ] || [ ! -f "$T/tModLoader.dll" ] || ln -sfn "$T" "$R"
 fi
 for f in pristine/Terraria.csproj build-pristine/refs.rsp runtime/FNA.dll rust/crates/trs_lang/src/map_legend.tsv rust/crates/trs_ui/src/bestiary_entries.tsv rust/crates/trs_ui/src/culture_collation.bin; do [ -e "$M/$f" ] || say "$f: tools/from-steam.sh"; done
 [ -e "$P/terraria-reference/work" ] || say "../terraria-reference: tools/from-steam.sh"
 [ -d "$M/runtime/Content/Images" ] || say "Terraria: install it in Steam, or TERRARIA=its folder with this script"
 [ -d "$HOME/.cache/ref-sandbox-1/Worlds" ] || say "the test saves: tools/make-sandbox.sh, after the build"
 [ -e "${TRS_DATA:-$HOME/.local/share/terraria-rs}/lang/en-US/idfields.tsv" ] || say "idfields.tsv: tools/from-steam.sh"
-[ -d "$P/mod-translator" ] || say "../mod-translator: gh repo clone luissantana1/terraria-mod-translator $P/mod-translator"
-[ -f "$P/mod-translator/refs/tModLoader.dll" ] || say "mod-translator/refs, a link to tModLoader's folder (install it in Steam, then: ln -s FOLDER $P/mod-translator/refs)"
+[ -f "$M/mod-translator/refs/tModLoader.dll" ] || say "mod-translator/refs, a link to tModLoader's folder (install it in Steam, then: ln -s FOLDER $M/mod-translator/refs)"
 for p in git cargo cc zstd python3 rsync ffmpeg systemd-run; do command -v $p > /dev/null || say "the program $p"; done
 [[ "$(ldconfig -p)" == *libSDL3.so* ]] || say "SDL3"
 [[ "$(rustup target list --installed 2>/dev/null)" == *wasm32-unknown-unknown* ]] || say "rustup target add wasm32-unknown-unknown (mods)"

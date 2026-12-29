@@ -4,7 +4,7 @@ A mod is a folder with text files, pictures and sounds. Code is only needed for 
 comments in each file: `rust/mods/sample` (items, NPCs, a boss, gear, a mount) and `rust/mods/hearth` (chests, doors, a biome, settings, a window, sky).
 
 
-**Mods of tModLoader** do not run here, but the mod translator (`../mod-translator`, a project of its own) makes mods of the port from them, as far as it can: Mods, Manage Mods, *Translate tModLoader Mods*, or `terraria-rs --translate`. The mods it needs are translated with it; when one is not on this computer it says which, and nothing is translated. Each translated mod has a `report.md` with what is missing in it.
+**Mods of tModLoader** do not run here, but the mod translator (`mod-translator/`) makes mods of the port from them, as far as it can: Mods, Manage Mods, *Translate tModLoader Mods*, or `terraria-rs --translate`. The mods it needs are translated with it; when one is not on this computer it says which, and nothing is translated. Each translated mod has a `report.md` with what is missing in it.
 
 ## Start
 

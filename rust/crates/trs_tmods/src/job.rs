@@ -1,4 +1,4 @@
-//! The mod translator (a project of its own, `mod-translator/translate.sh`) at work: one mod after the other, beside the caller.
+//! The mod translator (`mod-translator/translate.sh`) at work: one mod after the other, beside the caller.
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -54,7 +54,7 @@ fn progress(line: &str) -> Option<(f32, f32)> {
 const OF: &str = "Translated from tModLoader's ";
 
 /// Why there is none, for the player.
-pub const NO_TRANSLATOR: &str = "The mod translator is not on this computer. It is a project of its own (mod-translator) and needs its folder beside the port's, with the .NET SDK and Rust. Another place: TRS_TRANSLATOR=folder.";
+pub const NO_TRANSLATOR: &str = "The mod translator is not on this computer. It is the folder mod-translator beside the game (in the zip with the translator, or in the port's repository), with the .NET SDK and Rust. Another place: TRS_TRANSLATOR=folder.";
 
 /// `TRS_TRANSLATOR`, or `mod-translator` beside the program or in a folder above it.
 pub fn translator(program: &Path) -> Option<PathBuf> {
