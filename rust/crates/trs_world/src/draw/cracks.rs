@@ -80,14 +80,18 @@ pub fn draw_cracks(w: &World, env: &DrawEnv, entries: &[CrackIn], wall: bool, ou
     }
 }
 
-/// What was hit a moment ago jumps a little (`HitTile.DrawFreshAnimations`): each with the ticks since the hit.
+/// What was hit a moment ago jumps a little (`HitTile.DrawFreshAnimations`): each with the ticks since the hit. Only solid tiles do; a tree or a
+/// wall just shows its cracks.
 pub fn draw_fresh(w: &World, env: &DrawEnv, hits: &[(bool, CrackIn, u32)], out: &mut Vec<DrawCmd>) {
-    for (wall, e, age) in hits.iter().filter(|h| h.2 < 10) {
-        let Some(crack) = crack_src(w, env, e, *wall) else { continue };
+    for (_, e, age) in hits.iter().filter(|h| !h.0 && h.2 < 10) {
+        let Some(crack) = crack_src(w, env, e, false) else { continue };
         let half = age % 5;
         let up = if *age >= 5 { 5 - half } else { half } as f32 / 5.0;
         let scale = 1.0 + up * 0.2;
         let t = w.tile(e.x, e.y);
+        if !main::TILE_SOLID.has(t.tile_type as u32) {
+            continue;
+        }
         let colour = super::color_mul(env.light(e.x, e.y), 0.8);
         let pos = [e.x as f32 * 16.0 + 8.0 - 8.0 * scale, e.y as f32 * 16.0 + 8.0 - 8.0 * scale];
         let one = |tex, src: [i32; 4], color, paint| DrawCmd { paint, tex, src, pos, color, flip_x: false, corners: None, size: Some([src[2] as f32 * scale, src[3] as f32 * scale]) };
@@ -151,6 +155,24 @@ mod tests {
                 assert_eq!(out[0].pos, [160.0, 160.0]);
             }
         }
+    }
+
+    #[test]
+    fn only_solid_tiles_jump_when_hit() {
+        let env = DrawEnv::default();
+        let hit = CrackIn { x: 10, y: 10, damage: 50, crack_style: 0 };
+        let drawn = |w: &World, wall: bool, age: u32| {
+            let (mut cracks, mut fresh) = (Vec::new(), Vec::new());
+            draw_cracks(w, &env, &[hit], wall, &mut cracks);
+            draw_fresh(w, &env, &[(wall, hit, age)], &mut fresh);
+            (cracks.len(), fresh.len())
+        };
+        assert_eq!(drawn(&world_with(solid_type()), false, 3), (1, 2), "the block and its cracks");
+        assert_eq!(drawn(&world_with(solid_type()), false, 10), (1, 0), "it is over");
+        assert_eq!(drawn(&world_with(5), false, 3), (1, 0), "a tree has cracks only");
+        let mut w = world_with(solid_type());
+        w.tile_mut(10, 10).wall = 4;
+        assert_eq!(drawn(&w, true, 3), (1, 0), "and so has a wall");
     }
 
     #[test]

@@ -158,3 +158,21 @@ sandbox's saved map, which the original loads.
 ## Townspeople slid without walking (2026-12-26, reported by the user)
 
 - `FindFrame`'s town block: an `ai[0]` without a branch of its own takes the idle and walk tail. The client's list of known values lacked 1, which is the walk itself, so townspeople, pets and town slimes kept their frame while they walked (`npc_frame.rs`, `plain_ai0_handled`).
+
+## Trees swelled when chopped (2026-12-29, reported by the user)
+
+- `HitTile.DrawFreshAnimations` leaves out what is not in `Main.tileSolid`, and it only runs for tiles: `draw_fresh` (`trs_world/src/draw/cracks.rs`) took trees and walls too. They show
+  their cracks only.
+- The menu: the list of characters stayed open under the list of worlds, so a click on a world within half a second of the double click on a character chose the character again and made the
+  list of worlds anew. One list at a time now (`close_lists_for`, `menu_client.rs`).
+- The Mods menu: *Settings* on the card of a mod that has some (`Seen.settings`), and the tModLoader list says what is translated already and asks before doing it again.
+
+## Freezes in the menu, and what a mod lacks (2026-12-29, reported by the user)
+
+- With Calamity installed, Manage Mods, Mod Settings, Controls and Play of the Mods menu each read all mods on the window's thread: 1.7 to 3.4 s of standstill. `load::kept` keeps
+  what was read until a file of a mod (place, size, time) or `disabled.txt` changes; the reading runs aside (`MenuClient::mods_ready`), begun when the Mods menu opens. A page that
+  is asked for sooner says "Reading the mods...". Now at most about 0.1 s.
+- Create on the character screen started a game on the window's thread to write the file (0.4 s, with Calamity 0.7 s): `new_character::Writing` does it aside.
+- Still there: about 0.6 s once while the game with mods starts, behind the loading page.
+- The first two rows of the Mods menu are "Modded Single Player" and "Modded Multiplayer".
+- `trs_tmods::lacks` reads `report.md`: a mod whose windows, settings, keys or needed mod were left out says so in the result ("Translated in part"), in Manage Mods and in Details.

@@ -456,11 +456,70 @@ static KNOWN: Mutex<BTreeMap<String, Arc<Loaded>>> = Mutex::new(BTreeMap::new())
 pub fn of(saves: &str) -> Arc<Loaded> {
     let Some(folder) = manage::mods_of(Path::new(saves)) else { return Default::default() };
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    known.entry(saves.to_string()).or_insert_with(|| Arc::new(read(&folder))).clone()
+    known.entry(saves.to_string()).or_insert_with(|| kept(&folder, false)).clone()
 }
-/// The next `of` reads the folders anew. Only for a program that has no game running with them (the window: its games are other programs).
+/// The next `of` looks at the folders anew. Only for a program that has no game running with them (the window: its games are other programs).
 pub fn forget() {
     KNOWN.lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+
+/// What was read last, of which folder, without which mods, and what the files were then. Two: the enabled ones, and all for their settings.
+type Kept = (PathBuf, std::collections::BTreeSet<String>, u64, Arc<Loaded>);
+static KEPT: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
+
+/// Every file of the mods by its place, size and time: when it is the same, reading them again gives the same.
+fn files_now(folder: &Path) -> u64 {
+    use std::hash::{Hash, Hasher};
+    fn look(d: &Path, h: &mut std::hash::DefaultHasher) {
+        let mut all: Vec<_> = std::fs::read_dir(d).into_iter().flatten().flatten().collect();
+        all.sort_by_key(|e| e.file_name());
+        for e in all {
+            let Ok(m) = std::fs::metadata(e.path()) else { continue };
+            e.file_name().hash(h);
+            if m.is_dir() {
+                look(&e.path(), h);
+                "/".hash(h);
+            } else {
+                (m.len(), m.modified().ok()).hash(h);
+            }
+        }
+    }
+    let mut h = std::hash::DefaultHasher::new();
+    let mut mods: Vec<PathBuf> = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.join("mod.toml").is_file()).collect();
+    mods.sort();
+    for m in mods {
+        m.hash(&mut h);
+        look(&m, &mut h);
+    }
+    h.finish()
+}
+fn off_now(folder: &Path, all: bool) -> std::collections::BTreeSet<String> {
+    let off = if all { String::new() } else { std::fs::read_to_string(folder.join("disabled.txt")).unwrap_or_default() };
+    off.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
+}
+
+/// As [`read`] (or, with `all`, [`read_all`]), but what was read before is taken when no file changed since. Who comes while it is being read waits.
+pub fn kept(folder: &Path, all: bool) -> Arc<Loaded> {
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    // Before reading: a file that changes meanwhile makes the next one read again.
+    let (off, now) = (off_now(folder, all), files_now(folder));
+    if let Some(k) = kept.iter().find(|k| k.0 == folder && k.1 == off && k.2 == now) {
+        return k.3.clone();
+    }
+    // What is old goes first: a big mod is not held twice.
+    kept.retain(|k| k.0 == folder && k.2 == now);
+    if kept.len() > 1 {
+        kept.remove(0);
+    }
+    let l = Arc::new(read_but(folder, &off.iter().map(String::as_str).collect()));
+    kept.push((folder.to_path_buf(), off, now, l.clone()));
+    l
+}
+/// Whether [`kept`] would answer at once. It never waits.
+pub fn is_kept(folder: &Path, all: bool) -> bool {
+    let Ok(kept) = KEPT.try_lock() else { return false };
+    let (off, mut now) = (off_now(folder, all), None);
+    kept.iter().any(|k| k.0 == folder && k.1 == off && k.2 == *now.get_or_insert_with(|| files_now(folder)))
 }
 
 pub fn read(folder: &Path) -> Loaded {
@@ -492,7 +551,7 @@ fn read_these(folder: &Path, off: &HashSet<&str>) -> Loaded {
         let place = f.file_name().unwrap_or_default().to_string_lossy();
         let card = read_card(f);
         let mut seen = card.as_ref().map_or_else(
-            |_| Seen { folder: f.clone(), name: place.to_string(), known: false, title: place.to_string(), version: String::new(), author: String::new(), description: String::new(), needs: vec![], state: State::Off },
+            |_| Seen { folder: f.clone(), name: place.to_string(), known: false, title: place.to_string(), version: String::new(), author: String::new(), description: String::new(), needs: vec![], settings: false, state: State::Off },
             Seen::clone,
         );
         // One that is off may have mistakes.
@@ -700,7 +759,9 @@ fn read_card(folder: &Path) -> Result<Seen, String> {
     let (title, author, description) = (word("title")?, word("author")?, word("description")?);
     nothing_left(&t).map_err(in_file)?;
     let title = if title.is_empty() { name.clone() } else { title };
-    Ok(Seen { folder: folder.to_path_buf(), name, known: true, title, version, author, description, needs, state: State::Off })
+    // Also of one that is off, so only looked for, not read.
+    let settings = std::fs::read_to_string(folder.join("settings.toml")).is_ok_and(|t| t.lines().any(|l| ["[[setting]]", "[[key]]"].iter().any(|k| l.trim().starts_with(k))));
+    Ok(Seen { folder: folder.to_path_buf(), name, known: true, title, version, author, description, needs, settings, state: State::Off })
 }
 
 fn read_mod(folder: &Path, card: &Seen) -> Result<Mod, String> {

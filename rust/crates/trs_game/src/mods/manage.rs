@@ -43,12 +43,14 @@ pub struct Seen {
     pub author: String,
     pub description: String,
     pub needs: Vec<String>,
+    /// It has settings or keys to change.
+    pub settings: bool,
     pub state: State,
 }
 
-/// Every mod in the folder, by name. Reads them all, as the game will.
+/// Every mod in the folder, by name. Reads them all, as the game will, if something changed since the last time.
 pub fn list(mods: &Path) -> Vec<Seen> {
-    let mut all = load::read(mods).seen;
+    let mut all = load::kept(mods, false).seen.clone();
     all.sort_by(|a, b| (a.title.to_lowercase(), &a.folder).cmp(&(b.title.to_lowercase(), &b.folder)));
     all
 }

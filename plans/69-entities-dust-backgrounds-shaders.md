@@ -9588,3 +9588,14 @@ Run by the user's answer "Yes, bump v38" (one bump: the two fields above, nothin
 
 **Handoff to step 8b:** the step 7 renderer work is closed except part 3 and the open items above. The v38 bump is the last snapshot bump approved for step 7; there is no snapshot bump pending. Step 8b can start from the UI side.
 
+
+## Dye texcoord fix (2026-12-29)
+
+7g3 d took vanilla's `t0` for the texcoord over the source rectangle. It is the one over the whole texture (`SpriteBatch` divides by the texture's size), and
+`uImageSize0` and `uSourceRect` are in the same terms. So 20 of the 40 passes were wrong on body sheets, 10 on head and leg sheets. `sprite_dye.vert` now gives the
+whole texture's texcoord, atlas rectangle and clamp, from the texture's rectangle in the instance's `params` (`texture_rect`, `trs_render_vk/src/lib.rs`).
+The dye bodies did not change; their header comment was edited by hand to what `tools/gen-dye-glsl.py` now writes (the generator was not run).
+
+`tests/dye_gpu.rs`: `uImageSize0` without the padding and a `uTargetPosition` that is not whole (samples lay on texel edges, which failed on RADV);
+a second check draws frames of real armour sheets, plain and mirrored, with the old texcoord as its control. It allows 2 in 1000 pixels for rounding
+(73 of 105526 on RADV NAVI23: ArmorStardust, ArmorGel). Seen in the game with seven dyes; not compared with a capture of vanilla.

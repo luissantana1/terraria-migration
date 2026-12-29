@@ -19,6 +19,7 @@ use trs_assets::{AssetRoot, Texture};
 use trs_present::dye_draw::{dye_block, run_dye, DyeDraw, ImageTex};
 use trs_present::dye_program::{DyePass, DYE_PASSES};
 use trs_present::dye_table::{ArmorDye, ARMOR_DYES};
+use trs_present::player_dye::{block_for, Dye, QuadInputs};
 use trs_present::shader_ref::Tex2D;
 use trs_render::shaders::DYE_PASS_NAMES;
 use trs_render::{Blend, DyeImageId, FrameStatus, Renderer, Scene, ShaderId, Sprite, TextureData};
@@ -110,13 +111,15 @@ fn draw_of(d: Option<&ArmorDye>) -> DyeDraw {
     let fixed: [(&str, [f32; 4]); 12] = [
         ("uDirection", [1.0, 0.0, 0.0, 0.0]),
         ("uDrawPosition", [0.0; 4]),
-        ("uImageSize0", [(W + 2 * PAD) as f32, (H + 2 * PAD) as f32, 0.0, 0.0]),
+        // The texture without its padding, as the game gives it: another size puts samples on the edge between two texels.
+        ("uImageSize0", [W as f32, H as f32, 0.0, 0.0]),
         ("uImageSize1", [1.0, 1.0, 0.0, 0.0]),
         ("uLightSource", [0.5, 0.5, 0.5, 1.0]),
         ("uRotation", [0.5, 0.0, 0.0, 0.0]),
         ("uShaderSpecificData", [0.3, 0.4, 0.5, 0.6]),
         ("uSourceRect", [0.0, 0.0, W as f32, H as f32]),
-        ("uTargetPosition", [0.0; 4]),
+        // Not a whole number: at (0, 0) every sample of ArmorTwilight lies on the edge between two texels of its image.
+        ("uTargetPosition", [0.3, 0.3, 0.0, 0.0]),
         ("uTime", [0.25, 0.0, 0.0, 0.0]),
         ("uOpacity", [opacity, 0.0, 0.0, 0.0]),
         ("uSaturation", [sat, 0.0, 0.0, 0.0]),
@@ -251,7 +254,11 @@ fn pixels_of(px: &[u8], stride_px: usize, x0: usize) -> Vec<[i32; 4]> {
 }
 
 fn renderer(width: usize, validation: bool) -> Option<VulkanRenderer> {
-    match VulkanRenderer::new_headless(width as u32, H as u32, Options { validation, vsync: false }) {
+    renderer_of(width, H, validation)
+}
+
+fn renderer_of(width: usize, height: usize, validation: bool) -> Option<VulkanRenderer> {
+    match VulkanRenderer::new_headless(width as u32, height as u32, Options { validation, vsync: false }) {
         Ok(r) => Some(r),
         Err(e) => {
             if std::env::var("TRS_REQUIRE_GPU").as_deref() == Ok("1") {
@@ -376,4 +383,106 @@ fn dye_passes_match_the_cpu_reference_on_the_device() {
 fn replaced(t: &TextureData) -> TextureData {
     let rgba: Vec<u8> = (0..t.rgba.len() / 4).flat_map(|_| [200u8, 90, 40, 255]).collect();
     TextureData { width: t.width, height: t.height, pad: t.pad, rgba }
+}
+
+/// A whole sheet as sampler 0 (nearest, clamped to the sheet, as vanilla samples it). With `frame` the coordinates run over
+/// that rectangle instead: the mistake the port had, kept as the control.
+struct Sheet<'a> {
+    t: &'a Texture,
+    frame: Option<[f32; 4]>,
+}
+
+impl Tex2D for Sheet<'_> {
+    fn sample(&self, u: f32, v: f32) -> [f32; 4] {
+        let [x, y, w, h] = self.frame.unwrap_or([0.0, 0.0, self.t.width as f32, self.t.height as f32]);
+        let at = |o: f32, c: f32, n: f32| (o + c * n).max(o + 0.5).min(o + n - 0.5).floor() as usize;
+        let i = (at(y, v, h) * self.t.width as usize + at(x, u, w)) * 4;
+        [0, 1, 2, 3].map(|k| self.t.rgba[i + k] as f32 / 255.0)
+    }
+}
+
+/// Every pass on one frame of real armour sheets, with the constants the game gives it (`player_dye::block_for`), plain and
+/// mirrored. Vanilla's t0 is the texcoord over the whole sheet; the single-image check above cannot tell it from one over the
+/// source rectangle. Skipped without a device or the game's content, as the check above.
+#[test]
+fn dyes_on_a_frame_of_a_sheet_match_the_cpu_reference() {
+    let Some(images) = load_images() else { return };
+    let root = AssetRoot::find().expect("load_images found it");
+    const FW: usize = 40;
+    const FH: usize = 56;
+    // Sheet and frame: a head and legs (one column of 20 frames), a body (9 x 4 frames).
+    let places = [("Images/Armor_Head_1", [0.0f32, 392.0]), ("Images/Armor_Legs_1", [0.0, 392.0]), ("Images/Armor/Armor_1", [0.0, 0.0]), ("Images/Armor/Armor_1", [80.0, 56.0])];
+    let (images, root) = (&images, &root);
+    let one = &|key: &str, [fx, fy]: [f32; 2]| -> Option<[usize; 5]> {
+        let (mut pixels, mut solid, mut beyond, mut control, mut control_solid) = (0usize, 0usize, 0usize, 0usize, 0usize);
+        let sheet = Texture::from_xnb(&root.read(key).unwrap_or_else(|e| panic!("{key}: {e}"))).unwrap_or_else(|e| panic!("{key}: {e}"));
+        let (sw, sh) = (sheet.width as f32, sheet.height as f32);
+        let src = [fx, fy, FW as f32, FH as f32];
+        let mut list = Vec::new();
+        for p in DYE_PASSES.iter() {
+            let Some(d) = ARMOR_DYES.iter().find(|d| d.pass == p.name) else { continue };
+            for (time, flip) in [(12.345f32, false), (987.654, true), (2345.678, false)] {
+                let q = QuadInputs { src, size: [sw, sh], position: [941.3, 503.6], rotation: 0.0, direction: if flip { -1.0 } else { 1.0 }, time, camera: [33012.0, 4218.0] };
+                let (id, block) = block_for(&Dye::Armour(d), &q).unwrap_or_else(|| panic!("{}: no block", p.name));
+                list.push((p, d, id, block, flip));
+            }
+        }
+        assert!(list.len() >= 3 * 39, "nearly every pass has a dye");
+        let n = list.len();
+        let mut r = renderer_of(FW * n, FH, true)?;
+        // Another texture first, so that the sheet does not begin at the page's corner.
+        r.add_texture(texture(false)).unwrap();
+        let tex = r.add_texture(TextureData { width: sheet.width, height: sheet.height, pad: 0, rgba: sheet.rgba.clone() }).unwrap();
+        let ids: Vec<DyeImageId> = images.iter().map(|t| r.add_dye_image(t.clone()).unwrap()).collect();
+        let sprites: Vec<Sprite> = list.iter().enumerate().map(|(k, (_, d, id, block, flip))| Sprite {
+            texture: tex, src, dst: [(k * FW) as f32, 0.0, FW as f32, FH as f32], color: WHITE, corners: None, rot: 0.0, origin: [0.0; 2], flip_x: *flip, flip_y: false,
+            blend: Blend::Alpha, shader: *id, clip: None, sampler: trs_render::SpriteSampler::Point, params: [0.0; 8], dye: Some(*block), dye_image: d.image.map(|i| ids[image_index(i)]),
+        }).collect();
+        for _ in 0..2 {
+            assert_eq!(r.render(&Scene { clear_color: [0.0; 4], sprites: &sprites, misc: &[], screen: &[] }).unwrap(), FrameStatus::Rendered);
+        }
+        assert!(r.texture_ready(tex));
+        let s = r.stats();
+        assert_eq!((s.sprites_no_pass, s.validation_errors, s.validation_warnings), (0, 0, 0));
+        let px = r.read_pixels().unwrap().expect("headless target");
+        for (k, (p, d, _, block, flip)) in list.iter().enumerate() {
+            let image = d.image.map(|i| &images[image_index(i)]).map(|t| ImageTex { width: t.width as usize, height: t.height as usize, rgba: &t.rgba });
+            let s1: &dyn Tex2D = image.as_ref().map_or(&White, |t| t);
+            let mut off = 0;
+            for y in 0..FH {
+                for x in 0..FW {
+                    let i = (y * FW * n + k * FW + x) * 4;
+                    let got = [0, 1, 2, 3].map(|c| px[i + c] as i32);
+                    let (lx, ly) = (if *flip { FW - 1 - x } else { x } as f32 + 0.5, y as f32 + 0.5);
+                    let run = |uv, s0: &Sheet| run_dye(p, block, WHITE, uv, s0, s1).unwrap_or_else(|e| panic!("{}: {e}", p.name)).map(i32::from);
+                    let apart = |w: [i32; 4]| (0..4).any(|c| (w[c] - got[c]).abs() > 1);
+                    let want = run([(fx + lx) / sw, (fy + ly) / sh], &Sheet { t: &sheet, frame: None });
+                    pixels += 1;
+                    solid += (want[3] > 0) as usize;
+                    off += apart(want) as usize;
+                    if k % 3 == 0 {
+                        control_solid += (want[3] > 0) as usize;
+                        control += apart(run([lx / src[2], ly / src[3]], &Sheet { t: &sheet, frame: Some(src) })) as usize;
+                    }
+                }
+            }
+            if off > 0 {
+                println!("  {key} {fx},{fy} {} case {}: {off} pixels beyond one step", p.name, k % 3);
+            }
+            beyond += off;
+        }
+        Some([pixels, solid, beyond, control, control_solid])
+    };
+    let results: Vec<Option<[usize; 5]>> = std::thread::scope(|t| {
+        let runs: Vec<_> = places.iter().map(|&(key, at)| t.spawn(move || one(key, at))).collect();
+        runs.into_iter().map(|r| r.join().expect("a sheet's check")).collect()
+    });
+    // No Vulkan device: skipped.
+    let Some(results) = results.into_iter().collect::<Option<Vec<_>>>() else { return };
+    let [pixels, solid, beyond, control, control_solid] = results.iter().fold([0; 5], |a, r| std::array::from_fn(|i| a[i] + r[i]));
+    println!("dyes on sheets: pixels {pixels}, not empty {solid}, beyond one 8-bit step {beyond}; the control (over the frame) {control} of {control_solid}");
+    assert!(control > control_solid / 10, "a texcoord over the source rectangle must be caught");
+    // Devices round differently (fused multiply-add in ArmorStardust, ArmorGel's wobble), so a sample near the edge of a texel can
+    // land beside the reference's: 73 of 105526 on RADV NAVI23. At most 2 in 1000 may.
+    assert!(beyond * 500 <= solid, "{beyond} of {solid} pixels off by more than one 8-bit step");
 }
