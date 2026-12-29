@@ -23,7 +23,7 @@ Put the program in a folder where it can stay: its files go beside it.
    and settings will be saved, and "Other place" changes that. The files are copied once (740 MB); this takes a moment.
 3. The menu opens. Make a character and a world, or join a game.
 
-**Needs:** a graphics card with Vulkan; on Linux also glibc 2.43 or newer (`ldd --version` shows it), so older distributions cannot run this AppImage.
+**Needs:** a graphics card with Vulkan; on Linux also glibc 2.44 or newer (`ldd --version` shows it), so older distributions cannot run this AppImage.
 
 **Where things are:** in the folder `Terraria-port-data` beside the AppImage or `terraria-rs.exe`, or where you chose (then `Terraria-port-folder.txt`
 beside the program says where). Move the program and the folder together. Files of a version before 2026-12-26 (`~/.local/share/terraria-rs`,

@@ -21,7 +21,7 @@ The data folder is `Terraria-port-data` beside the program (see the end; until 2
 source was compared with the files: all there. Host command words may be quoted (folders with spaces). The host and the server find the texts by
 `TRS_DATA` and `XDG_DATA_HOME` too.
 
-**Limits:** needs glibc 2.43 or newer (built on this computer; an older base system would widen that), x86_64, Vulkan. Only the Linux Steam copy was tried. English
+**Limits:** needs glibc 2.44 or newer (built on this computer; an older base system would widen that), x86_64, Vulkan. Only the Linux Steam copy was tried. English
 only. The menu lacks the original's social links and Resource Packs row (old gaps).
 
 **The scene behind the menu (2026-12-26, asked for by the user):** `trs_client/src/menu_scene.rs`: sky, sun, moon, stars, clouds and hills pass by, with
