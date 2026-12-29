@@ -3,7 +3,7 @@
 
 use super::*;
 use std::path::{Path, PathBuf};
-use trs_tmods::{Job, Tmod};
+use trs_tmods::{Job, Tmod, Translated};
 use trs_game::mods::load::What;
 use trs_game::mods::manage::{self, Seen, State};
 use trs_game::mods::settings::{self, Kind};
@@ -20,6 +20,8 @@ enum Act {
     Start,
     PlayWorld(WorldItemOut),
     Delete(PathBuf),
+    /// The marked ones, those too that were translated before.
+    Translate,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -41,6 +43,13 @@ enum Shown {
     Job,
     /// While the game with mods starts; it goes by itself.
     Loading,
+}
+
+/// What comes when the mods are read: a screen of the menu, or the settings of one mod, from a list that was this far down.
+#[derive(Clone, Debug, PartialEq)]
+enum Then {
+    Screen(&'static str),
+    Settings(String, f32),
 }
 
 /// What a page goes back to.
@@ -132,8 +141,14 @@ pub struct ModsMenu {
     seen: Vec<Seen>,
     search: String,
     at: f32,
+    /// The settings of a mod were opened from Manage Mods, whose list was this far down; else from Mod Settings.
+    managed: Option<f32>,
     /// It goes on whatever the menu shows, also in a world.
     job: Option<Job>,
+    /// The mods are being read aside, and the page that waits for them.
+    reading: Option<(std::thread::JoinHandle<()>, Then)>,
+    /// The Mods menu was there at the last tick.
+    at_mods: bool,
     /// The system's folder dialog is wanted; the answer goes to [`MenuClient::tmods_from`].
     pub want_folder: bool,
     /// `NAME VERSION` of what the host was started with.
@@ -254,6 +269,30 @@ fn beginning(about: &str) -> String {
     format!("{}...", cut.trim_end_matches(['.', ',', ' ']))
 }
 
+/// The buttons of a mod in Manage Mods.
+fn buttons_of(m: &Seen) -> Vec<&'static str> {
+    // A mod whose name cannot be read has no switch, and the settings of one that does not load are not known.
+    let switch = m.known.then_some(if m.state == State::Off { "Enable" } else { "Disable" });
+    let settings = (m.settings && !matches!(m.state, State::Broken(_))).then_some("Settings");
+    switch.into_iter().chain(["Details"]).chain(settings).chain(["Delete"]).collect()
+}
+
+fn read_aside(mods: PathBuf, all: bool) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || drop(trs_game::mods::load::kept(&mods, all)))
+}
+
+/// What the list of tModLoader's mods says of one that was translated before.
+fn translated_before(m: &Tmod, there: &[Translated], newest: u32) -> Option<(String, [u8; 4])> {
+    let h = there.iter().find(|h| h.name == m.name)?;
+    Some(if h.made < newest {
+        line("Already translated, by an older translator. Translate it again to get all of it.", GOLD)
+    } else if h.version == m.version {
+        line("Already translated", GREEN)
+    } else {
+        line(format!("Already translated: version {}, this is {}", h.version, m.version), GOLD)
+    })
+}
+
 /// For one that would be translated better now.
 const OLD: &str = "An older translator made this. Translate it again to get all of it; your settings stay.";
 const NONE_FOUND: &str = "No mod has this in its name or description. Escape empties the search.";
@@ -332,6 +371,9 @@ impl MenuClient {
             self.state.menu_mode = mode::MODS;
             return;
         };
+        if !self.mods_ready(if others { "mods_multiplayer" } else { "mods_play" }) {
+            return;
+        }
         let all = manage::list(&mods);
         self.mods.on = all.iter().filter(|m| matches!(m.state, State::On(_))).map(|m| format!("{} {}", m.name, m.version)).collect();
         self.mods.on_titles = all.iter().filter(|m| matches!(m.state, State::On(_))).map(|m| format!("{} {}", m.title, m.version)).collect();
@@ -400,12 +442,32 @@ impl MenuClient {
 
     /// At each tick, before the pages: whether what Play waits for is there.
     pub(super) fn step_mods(&mut self, lists: bool) {
+        // Who opens the Mods menu mostly goes on to one of its pages: the mods are read by then.
+        let at_mods = self.state.menu_mode == mode::MODS;
+        if let Some(mods) = self.mods_folder().filter(|_| at_mods && !self.mods.at_mods && !cfg!(test)) {
+            drop(read_aside(mods, false));
+        }
+        self.mods.at_mods = at_mods;
+        match self.mods.reading.take_if(|r| r.0.is_finished()) {
+            Some((_, Then::Screen(name))) => self.want_screen = Some(name),
+            Some((_, Then::Settings(name, at))) => {
+                self.mods.at = at;
+                self.settings_from_manage(&name);
+            }
+            None => {}
+        }
         let before = self.mods.job.as_ref().map(|j| (j.part, j.doing.clone()));
+        let made = |s: &Self| s.mods.job.as_ref().map_or(0, |j| j.made.len());
+        let made_before = made(self);
         if self.mods.job.as_mut().is_some_and(|j| j.poll()) {
             match self.mods.page.as_ref().map(|p| &p.1) {
                 Some(Shown::Job) => self.job_page(),
-                // A new one may be there.
-                Some(Shown::Manage(_)) => self.manage_mods(),
+                // A new one is there: the list stays until it is read.
+                Some(Shown::Manage(_)) if made(self) > made_before => {
+                    if let Some(mods) = self.mods_folder() {
+                        self.mods.reading = Some((read_aside(mods, false), Then::Screen("mods_manage")));
+                    }
+                }
                 _ => {}
             }
         }
@@ -523,8 +585,35 @@ impl MenuClient {
         if !matches!(from, From::Screen) && !self.mods.in_game {
             self.state.menu_mode = mode::MENU_UI_STATE;
         }
+        // Another page: what was waited for does not come over it.
+        self.mods.reading = None;
         self.mods.page = None;
         self.mods.want = Some((page, shown, from, 0.0));
+    }
+
+    /// Whether a page that shows the mods can be shown now. A big mod takes seconds to read: that is done aside, and the page (`name`, a screen of the
+    /// menu) comes by itself when it is done. A page of its own says so meanwhile, which can be left.
+    pub(super) fn mods_ready(&mut self, name: &'static str) -> bool {
+        self.ready_for(name == "mods_settings", Then::Screen(name), From::Menu(mode::MODS))
+    }
+    fn ready_for(&mut self, all: bool, then: Then, from: From) -> bool {
+        let Some(mods) = self.settings_folder().filter(|_| !self.mods.in_game) else { return true };
+        if trs_game::mods::load::is_kept(&mods, all) {
+            return true;
+        }
+        let t = read_aside(mods, all);
+        // A small one is there at once: no page that only flashes up.
+        let began = std::time::Instant::now();
+        while !t.is_finished() && (cfg!(test) || began.elapsed().as_millis() < 40) {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        if t.is_finished() {
+            return true;
+        }
+        let lines = vec![line("Reading the mods...", WHITE), line("This is done once, and again after a change in them.", GREY)];
+        self.show(question("Mods", lines, &["Back"]), Shown::Question(vec![Act::Back]), from);
+        self.mods.reading = Some((t, then));
+        false
     }
 
     pub(super) fn manage_mods(&mut self) {
@@ -532,6 +621,9 @@ impl MenuClient {
             self.state.menu_mode = mode::MODS;
             return;
         };
+        if !self.mods_ready("mods_manage") {
+            return;
+        }
         self.mods.seen = manage::list(&mods);
         self.manage_page();
     }
@@ -555,11 +647,9 @@ impl MenuClient {
             };
             let what = Some(&m.description).filter(|d| !d.is_empty()).map(|d| line(beginning(d), WHITE));
             let old = old.contains(&m.folder).then(|| line(OLD, RED));
-            let mut buttons = vec!["Details".to_string(), "Delete".to_string()];
-            if m.known {
-                buttons.insert(0, if m.state == State::Off { "Enable" } else { "Disable" }.into());
-            }
-            Card { title: format!("{} {}", m.title, m.version), state, lines: what.into_iter().chain(old).chain(note).collect(), buttons, ..Card::default() }
+            let lacks = trs_tmods::lacks(&m.folder).map(|l| line(l, GOLD));
+            let buttons = buttons_of(m).into_iter().map(String::from).collect();
+            Card { title: format!("{} {}", m.title, m.version), state, lines: what.into_iter().chain(lacks).chain(old).chain(note).collect(), buttons, ..Card::default() }
         });
         let mut cards: Vec<Card> = cards.collect();
         if cards.is_empty() && !seen.is_empty() {
@@ -584,7 +674,7 @@ impl MenuClient {
         let Some(mods) = self.settings_folder() else { return };
         trs_game::mods::load::forget();
         self.mods.read = match disabled_too {
-            true => std::sync::Arc::new(trs_game::mods::load::read_all(&mods)),
+            true => trs_game::mods::load::kept(&mods, true),
             false => trs_game::mods::load::of(&mods.with_file_name(manage::MODDED).to_string_lossy()),
         };
         self.mods.titles = manage::list(&mods);
@@ -592,9 +682,12 @@ impl MenuClient {
 
     /// Mod Settings: the mods that have some.
     pub(super) fn mods_settings(&mut self) {
-        (self.mods.listening, self.mods.writing) = (None, None);
+        (self.mods.listening, self.mods.writing, self.mods.managed) = (None, None, None);
         if self.settings_folder().is_none() {
             self.state.menu_mode = mode::MODS;
+            return;
+        }
+        if !self.mods_ready("mods_settings") {
             return;
         }
         self.read_mods(!self.mods.in_game);
@@ -627,6 +720,21 @@ impl MenuClient {
         let search = (!all.is_empty()).then(|| self.mods.find_mod.clone());
         let from = if self.mods.in_game { From::World } else { From::Menu(mode::MODS) };
         self.show(Page { title: "Mod Settings".into(), cards, buttons: vec!["Back".into()], search, ..Page::default() }, Shown::WithSettings(names), from);
+    }
+
+    /// The settings of one mod, from its card in Manage Mods; `self.mods.at` is how far down that is.
+    fn settings_from_manage(&mut self, name: &str) {
+        (self.mods.listening, self.mods.writing) = (None, None);
+        if !self.ready_for(true, Then::Settings(name.into(), self.mods.at), From::Manage) {
+            return;
+        }
+        self.read_mods(true);
+        if !self.mods.read.mods.iter().any(|m| m.name == name) {
+            // It is off, and would not load.
+            return self.say("The settings of this mod cannot be read.", "Enable it: Manage Mods then says why it does not load.");
+        }
+        self.mods.managed = Some(std::mem::take(&mut self.mods.at));
+        self.settings_of(name);
     }
 
     fn settings_of(&mut self, name: &str) {
@@ -698,7 +806,7 @@ impl MenuClient {
             }
         }
         let (search, waits) = (Some(self.mods.find_setting.clone()), self.mods.listening.is_some());
-        self.show(Page { title: format!("{title}: Settings"), cards, buttons, search, waits, ..Page::default() }, Shown::Settings(name.into(), keys), From::Settings);
+        self.show(Page { title: format!("{title}: Settings"), cards, buttons, search, waits, ..Page::default() }, Shown::Settings(name.into(), keys), if self.mods.managed.is_some() { From::Manage } else { From::Settings });
         self.mods.want.as_mut().expect("just set").3 = at;
     }
 
@@ -1008,6 +1116,9 @@ impl MenuClient {
             State::Off => lines.push(line("It is disabled.", GREY)),
             State::Broken(why) => lines.push(line(format!("Not loaded: {why}"), RED)),
         }
+        if let Some(l) = trs_tmods::lacks(&m.folder) {
+            lines.push(line(format!("Translated in part: {l} All that is left out: report.md in its folder."), GOLD));
+        }
         if !m.needs.is_empty() {
             lines.push(line(format!("Needs: {}", m.needs.join(", ")), GREY));
         }
@@ -1069,6 +1180,7 @@ impl MenuClient {
     /// Back and Escape.
     pub(super) fn close_mods_page(&mut self) {
         let Some((_, shown, from)) = self.mods.page.take_if(|p| p.1 != Shown::Loading) else { return };
+        self.mods.reading = None;
         match shown {
             Shown::Manage(_) => (self.mods.search, self.mods.at) = Default::default(),
             Shown::Tmods => self.mods.tmods = None,
@@ -1080,7 +1192,7 @@ impl MenuClient {
                     // Its page is shown again by that.
                     self.take_number(&mods);
                 }
-                self.mods.at = 0.0;
+                self.mods.at = self.mods.managed.take().unwrap_or(0.0);
                 self.mods.find_setting.clear();
             }
             // The result has been seen.
@@ -1122,6 +1234,7 @@ impl MenuClient {
                     Act::Manage => self.manage_mods(),
                     Act::Start => self.start_with_mods(),
                     Act::PlayWorld(p) => self.play_world(p),
+                    Act::Translate => self.translate(&mods),
                     Act::Delete(folder) => match manage::remove(&mods, &folder) {
                         Ok(_) => self.manage_mods(),
                         Err(e) => self.say("The mod cannot be deleted.", &e.to_string()),
@@ -1181,15 +1294,18 @@ impl MenuClient {
             (Shown::Manage(all), CardsOut::Card(i, b)) => {
                 let Some(m) = all.get(i) else { return };
                 self.mods.at = self.mods.page.as_ref().map_or(0.0, |p| p.0.scrolled());
-                // A mod whose name cannot be read has no switch.
-                match b + usize::from(!m.known) {
-                    0 => {
+                match buttons_of(m).get(b).copied().unwrap_or_default() {
+                    "Enable" | "Disable" => {
                         self.sounds.push(12);
                         self.switch_mods(&mods, &[m.name.clone()], m.state == State::Off);
                     }
-                    1 => {
+                    "Details" => {
                         self.sounds.push(10);
                         self.details(m);
+                    }
+                    "Settings" => {
+                        self.sounds.push(10);
+                        self.settings_from_manage(&m.name);
                     }
                     _ => {
                         self.sounds.push(10);
@@ -1255,7 +1371,7 @@ impl MenuClient {
             }
             (Shown::Tmods, CardsOut::Button(1)) => {
                 self.sounds.push(10);
-                self.translate(&mods);
+                self.ask_to_translate(&mods);
             }
             (Shown::Tmods, CardsOut::Button(2)) => {
                 self.sounds.push(10);
@@ -1326,20 +1442,14 @@ impl MenuClient {
         }
         lines.extend(t.problem.take().map(|p| line(p, RED)));
         let cards = found.iter().map(|i| &t.all[*i]).map(|(m, on)| {
-            let old = match there.iter().find(|h| h.name == m.name) {
-                None => "",
-                Some(h) if h.made < newest => ", translate it again",
-                Some(h) if h.version == m.version => ", translated",
-                Some(_) => ", older one translated",
-            };
-            let state = if *on { ("Marked".to_string(), GREEN) } else { (format!("{}, {}{old}", m.version, trs_tmods::size(m.bytes)), GREY) };
+            let state = if *on { ("Marked".to_string(), GREEN) } else { (format!("{}, {}", m.version, trs_tmods::size(m.bytes)), GREY) };
             let missing = trs_tmods::missing(m, &t.here);
             let needs = match (m.needs.is_empty(), missing.is_empty()) {
                 (true, _) => None,
                 (_, true) => Some(line(format!("Needs {}, translated with it", m.needs.join(", ")), GREY)),
                 _ => Some(line(format!("Cannot be translated: it needs {}, not on this computer", missing.join(", ")), RED)),
             };
-            Card { title: trs_tmods::short(&m.title, 34), state, lines: Some(beginning(&m.about)).filter(|a| !a.is_empty()).map(|a| line(a, WHITE)).into_iter().chain(needs).collect(), buttons: vec![if *on { "Unmark" } else { "Mark" }.into(), "About".into()], ..Card::default() }
+            Card { title: trs_tmods::short(&m.title, 34), state, lines: translated_before(m, &there, newest).into_iter().chain(Some(beginning(&m.about)).filter(|a| !a.is_empty()).map(|a| line(a, WHITE))).chain(needs).collect(), buttons: vec![if *on { "Unmark" } else { "Mark" }.into(), "About".into()], ..Card::default() }
         });
         let cards = std::iter::once(Card { lines, ..Card::default() }).chain(cards).collect();
         let marked = t.all.iter().filter(|m| m.1).count();
@@ -1347,6 +1457,23 @@ impl MenuClient {
         let search = (!t.all.is_empty()).then(|| t.search.clone());
         self.show(Page { title: "tModLoader Mods".into(), cards, buttons, search, ..Page::default() }, Shown::Tmods, From::Manage);
         self.mods.want.as_mut().expect("just set").3 = at;
+    }
+
+    /// Asks first when a marked one was translated before.
+    fn ask_to_translate(&mut self, mods: &Path) {
+        let there = trs_tmods::translated(mods);
+        let Some(t) = &mut self.mods.tmods else { return };
+        let again: Vec<_> = t.all.iter().filter(|(m, on)| *on && there.iter().any(|h| h.name == m.name)).map(|(m, _)| line(format!("- {}", m.title), GOLD)).collect();
+        if again.is_empty() {
+            return self.translate(mods);
+        }
+        if let Some((s, Shown::Tmods, _)) = &self.mods.page {
+            t.at = s.scrolled();
+        }
+        let mut lines = vec![line(if again.len() == 1 { "This mod is already translated:" } else { "These mods are already translated:" }, WHITE)];
+        lines.extend(again);
+        lines.push(line("Translate again? The new translation replaces the old one when it is done. Your settings stay.", WHITE));
+        self.show(question("Translate Again", lines, &["Back", "Translate again"]), Shown::Question(vec![Act::Back, Act::Translate]), From::Tmods);
     }
 
     fn translate(&mut self, mods: &Path) {
@@ -1383,7 +1510,11 @@ impl MenuClient {
         }
         cards.extend(j.made.iter().rev().map(|m| Card {
             title: trs_tmods::short(&m.title, 34),
-            state: if m.well { line("Translated", GREEN) } else { line("Not translated", RED) },
+            state: match (m.well, m.in_part) {
+                (true, false) => line("Translated", GREEN),
+                (true, true) => line("Translated in part", GOLD),
+                _ => line("Not translated", RED),
+            },
             lines: vec![line(m.said.as_str(), WHITE)],
             ..Card::default()
         }));
@@ -1538,6 +1669,68 @@ mod tests {
         assert!(!c.loads_mods());
         assert!(!c.mods.modded && c.take_side_changed() && c.opening.is_none() && c.lists.players.len() == 1 && c.lists.players[0].id.ends_with("Ann.plr"));
         assert_eq!(asked(&c), "Ended.|the reason|Mods that were enabled: test 1");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_mod_with_settings_has_them_in_manage_mods() {
+        let (mut c, d) = menu("settings");
+        put(d.join("Mods/s/mod.toml"), "name = \"tuned\"\nversion = \"1\"");
+        put(d.join("Mods/s/settings.toml"), "[[setting]]\nname = \"fast\"\ntitle = \"Fast\"\ntooltip = \"\"\ndefault = false\n");
+        let buttons = |c: &MenuClient| c.mods.want.as_ref().unwrap().0.cards.iter().map(|c| c.buttons.join(" ")).collect::<Vec<_>>();
+        c.manage_mods();
+        assert_eq!(buttons(&c), ["Disable Details Delete", "Disable Details Settings Delete"], "{}", asked(&c));
+        // A disabled one has them too.
+        c.switch_mods(&d.join("Mods"), &["tuned".into()], false);
+        assert_eq!(buttons(&c)[1], "Enable Details Settings Delete");
+        // They go back to where they were opened from.
+        c.mods.at = 40.0;
+        c.settings_from_manage("tuned");
+        let (page, shown, from, _) = c.mods.want.as_ref().unwrap();
+        assert_eq!((page.title.as_str(), shown, from), ("tuned: Settings", &Shown::Settings("tuned".into(), vec!["tuned:fast".into()]), &From::Manage));
+        c.set_one(&d.join("Mods"), "tuned", "tuned:fast", 0);
+        assert_eq!((c.mods.want.as_ref().unwrap().2.clone(), c.mods.managed), (From::Manage, Some(40.0)), "also after a change");
+        c.mods_settings();
+        c.settings_of("tuned");
+        assert_eq!(c.mods.want.as_ref().unwrap().2, From::Settings);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_mod_translated_in_part_says_what_it_lacks() {
+        let (mut c, d) = menu("part");
+        put(d.join("Mods/s/mod.toml"), "# Translated from tModLoader's Shop by the mod translator, 2\nname = \"shop\"\nversion = \"1\"\n");
+        c.manage_mods();
+        assert!(!asked(&c).contains("Left out"), "{}", asked(&c));
+        put(d.join("Mods/s/report.md"), "- **the settings**: 3 belong to what is not taken over\n");
+        c.manage_mods();
+        let cards = &c.mods.want.as_ref().unwrap().0.cards;
+        let with = cards.iter().filter(|c| c.lines.iter().any(|l| l.0 == "Left out, as nothing here would use them: 3 settings." && l.1 == GOLD)).count();
+        assert_eq!(with, 1);
+        let seen = c.mods.seen.iter().find(|m| m.name == "shop").unwrap().clone();
+        c.details(&seen);
+        assert!(asked(&c).contains("Translated in part: Left out, as nothing here would use them: 3 settings."), "{}", asked(&c));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_translated_mod_says_so_and_asks_before_it_is_done_again() {
+        let (mut c, d) = menu("again");
+        let mods = d.join("Mods");
+        put(mods.join("Aa/mod.toml"), "# Translated from tModLoader's Aa by the mod translator, 2\nname = \"aa\"\nversion = \"1\"\n");
+        let tmod = |name: &str, version: &str| Tmod { file: d.join(name), name: name.into(), title: format!("Mod {name}"), version: version.into(), about: String::new(), bytes: 1, needs: vec![] };
+        let there = trs_tmods::translated(&mods);
+        let says = |m: Tmod, newest| translated_before(&m, &there, newest).map(|l| l.0);
+        assert_eq!(says(tmod("Bb", "1"), 2), None);
+        assert_eq!(says(tmod("Aa", "1"), 2).unwrap(), "Already translated");
+        assert_eq!(says(tmod("Aa", "1.5"), 2).unwrap(), "Already translated: version 1, this is 1.5");
+        assert!(says(tmod("Aa", "1"), 3).unwrap().contains("older translator"));
+        let all = vec![(tmod("Aa", "1"), true), (tmod("Bb", "1"), true)];
+        c.mods.tmods = Some(Tmods { folders: vec![], here: vec![], all, search: String::new(), at: 0.0, problem: None });
+        c.ask_to_translate(&mods);
+        assert!(c.mods.job.is_none() && asked(&c).starts_with("This mod is already translated:|- Mod Aa|Translate again?"), "{}", asked(&c));
+        assert_eq!(c.mods.want.as_ref().unwrap().1, Shown::Question(vec![Act::Back, Act::Translate]));
+        assert!(c.mods.tmods.as_ref().unwrap().all.iter().all(|m| m.1), "Back finds them marked");
         std::fs::remove_dir_all(d).unwrap();
     }
 

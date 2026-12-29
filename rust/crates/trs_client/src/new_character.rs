@@ -43,3 +43,29 @@ pub fn make(save_folder: &Path, p: &PendingCharacter, kit: &StartingKit) -> Resu
         body: BodyIn { width: 20, height: 42, has_pet: false },
     })
 }
+
+/// [`make`] on a thread: it starts a game of its own, which takes half a second, longer with mods.
+pub struct Writing(Option<std::thread::JoinHandle<Result<PlayerIn, String>>>);
+
+impl Writing {
+    pub fn start(save_folder: &Path, p: &PendingCharacter, kit: &StartingKit) -> Writing {
+        let (folder, p, kit) = (save_folder.to_path_buf(), p.clone(), kit.clone());
+        // The game's start needs more stack than a thread has.
+        Writing(std::thread::Builder::new().name("new character".into()).stack_size(1 << 28).spawn(move || make(&folder, &p, &kit)).ok())
+    }
+    pub fn is_done(&self) -> bool {
+        self.0.as_ref().is_none_or(|t| t.is_finished())
+    }
+    pub fn result(mut self) -> Result<PlayerIn, String> {
+        self.0.take().ok_or("no thread for it")?.join().unwrap_or_else(|_| Err("the thread ended".into()))
+    }
+}
+
+/// When the game is closed right after Create, the file is still written whole.
+impl Drop for Writing {
+    fn drop(&mut self) {
+        if let Some(t) = self.0.take() {
+            let _ = t.join();
+        }
+    }
+}

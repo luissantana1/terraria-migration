@@ -120,7 +120,7 @@ fn mods_page(ctx: &mut FrameCtx) {
     ctx.items.y_start = 220;
     ctx.items.spacing = 52;
     ctx.items.count = 6;
-    let (alone, others) = (ctx.menu(12), ctx.menu(13));
+    let (alone, others) = (format!("Modded {}", ctx.menu(12)), format!("Modded {}", ctx.menu(13)));
     let rows = [(alone, "mods_play"), (others, "mods_multiplayer"), ("Manage Mods".into(), "mods_manage"), ("Mod Settings".into(), "mods_settings"), ("Controls".into(), "mods_controls")];
     for (row, (text, screen)) in rows.into_iter().enumerate() {
         if main_row(ctx, row, text) {

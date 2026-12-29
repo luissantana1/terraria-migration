@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use trs_assets::root;
 
 mod job;
-pub use job::{newest, translated, translator, Job, Made, Translated, NO_TRANSLATOR};
+pub use job::{lacks, newest, translated, translator, Job, Made, Translated, NO_TRANSLATOR};
 
 /// tModLoader's number at Steam.
 const APP: &str = "1281930";

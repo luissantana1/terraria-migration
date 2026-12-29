@@ -14,6 +14,8 @@ use crate::Tmod;
 pub struct Made {
     pub title: String,
     pub well: bool,
+    /// It is in the game, but without something it needs to be of use (`lacks`; `said` begins with it).
+    pub in_part: bool,
     pub said: String,
 }
 
@@ -94,6 +96,40 @@ pub fn translated(mods: &Path) -> Vec<Translated> {
         .collect()
 }
 
+/// What a translated mod does not have in the game, for the player, out of the translator's report in its folder. Not everything it left out: what makes
+/// a mod seem broken, its windows, its settings and keys, and a mod it is built on. None when nothing of that is left out.
+pub fn lacks(folder: &Path) -> Option<String> {
+    let t = std::fs::read_to_string(folder.join("report.md")).ok()?;
+    // Its classes of windows, and the variables that hold them.
+    let windows = ["a kind of Terraria.UI.", "a kind of Terraria.GameContent.UI.Elements.", "the type Terraria.UI.UserInterface"].iter().any(|w| t.contains(w));
+    let count = |what: &str, one: &str| {
+        let n: u32 = t.lines().find_map(|l| l.strip_prefix(&format!("- **the {one}s**: "))?.strip_suffix(&format!(" {what}")))?.parse().ok()?;
+        Some(format!("{n} {one}{}", if n == 1 { "" } else { "s" }))
+    };
+    let unused: Vec<String> = ["setting", "key"].iter().filter_map(|one| count("belong to what is not taken over", one)).collect();
+    let built_on: Vec<&str> = t.lines().filter_map(|l| l.strip_prefix("- **the mod**: it needs the mod ")?.split_once(", of which nothing is translated").map(|m| m.0)).collect();
+    let mut says = vec![];
+    if !built_on.is_empty() {
+        says.push(format!("It is built on {}, of which nothing could be translated.", built_on.join(" and ")));
+    }
+    if windows {
+        says.push("Its own windows do not work yet.".into());
+    }
+    if !unused.is_empty() {
+        says.push(format!("Left out, as nothing here would use them: {}.", unused.join(" and ")));
+    }
+    (!says.is_empty()).then(|| says.join(" "))
+}
+
+/// What became of a mod, with what it lacks in the game.
+fn made(mods: &Path, name: &str, title: String, code: Option<i32>, lines: &[String]) -> Made {
+    let (well, said) = result(code, lines);
+    match translated(mods).iter().find(|t| well && t.name == name).and_then(|t| lacks(&t.folder)) {
+        Some(l) => Made { title, well, in_part: true, said: format!("{l} Translated: {said}") },
+        None => Made { title, well, in_part: false, said },
+    }
+}
+
 /// What the translator said last, for the player.
 fn result(code: Option<i32>, lines: &[String]) -> (bool, String) {
     let line = |start: &str| lines.iter().rev().find_map(|l| l.strip_prefix(start)).map(|l| l.trim().to_string());
@@ -149,7 +185,7 @@ impl Job {
                 // Its own group, with all it starts.
                 #[cfg(unix)]
                 std::os::unix::process::CommandExt::process_group(&mut c, 0);
-                let (mut lines, mut code, mut needed) = (vec![], None, None::<(String, usize)>);
+                let (mut lines, mut code, mut needed) = (vec![], None, None::<(String, String, usize)>);
                 match c.spawn() {
                     Ok(mut p) => {
                         child.store(p.id(), SeqCst);
@@ -164,15 +200,15 @@ impl Job {
                             } else if let Some(s) = l.strip_prefix("doing: ") {
                                 let _ = tell.send(News::Doing(s.into()));
                             } else if let Some(s) = l.strip_prefix("step: ") {
-                                let of = needed.as_ref().map_or(String::new(), |n| format!("{}, which it needs: ", n.0));
+                                let of = needed.as_ref().map_or(String::new(), |n| format!("{}, which it needs: ", n.1));
                                 let _ = tell.send(News::Step(i, of + s));
                             } else if let Some(n) = l.strip_prefix("needed: ") {
                                 let (name, title) = n.split_once(' ').unwrap_or((n, ""));
                                 before.insert(name.to_string());
-                                needed = Some((if title.is_empty() { name } else { title }.to_string(), lines.len()));
-                            } else if let Some((n, (title, from))) = l.strip_prefix("ended: ").zip(needed.take_if(|_| l.starts_with("ended: "))) {
-                                let (well, said) = result(n.parse().ok(), &lines.split_off(from));
-                                let _ = tell.send(News::One(Made { title, well, said: format!("{} needs it. {said}", m.title) }));
+                                needed = Some((name.to_string(), if title.is_empty() { name } else { title }.to_string(), lines.len()));
+                            } else if let Some((n, (name, title, from))) = l.strip_prefix("ended: ").zip(needed.take_if(|_| l.starts_with("ended: "))) {
+                                let of = made(&mods, &name, title, n.parse().ok(), &lines.split_off(from));
+                                let _ = tell.send(News::One(Made { said: format!("{} needs it. {}", m.title, of.said), ..of }));
                             } else {
                                 lines.push(l);
                             }
@@ -186,8 +222,7 @@ impl Job {
                 if stopped.load(SeqCst) {
                     break;
                 }
-                let (well, said) = result(code, &lines);
-                let _ = tell.send(News::One(Made { title: m.title.clone(), well, said }));
+                let _ = tell.send(News::One(made(&mods, &m.name, m.title.clone(), code, &lines)));
             }
             let _ = tell.send(News::End);
         });
@@ -243,6 +278,34 @@ mod tests {
         assert_eq!(all, [("Aa".to_string(), "1".to_string(), 1), ("Bb".to_string(), "3".to_string(), 2)]);
         assert_eq!((newest(&d.join("translate.sh")), newest(&d.join("a/translate.sh"))), (2, 0));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn what_a_mod_lacks_is_said() {
+        let d = std::env::temp_dir().join(format!("trs-tmods-lacks-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let says = |t: &str| {
+            std::fs::write(d.join("report.md"), t).unwrap();
+            lacks(&d)
+        };
+        assert_eq!(says("Taken over: 2 keys.\n\n## Not taken over: 1\n\n- **A.Call**: the port has no place where this is called\n"), None);
+        assert_eq!(
+            says("- **A.B**: the class W: it is a kind of Terraria.UI.UIState\n- **the settings**: 5 belong to what is not taken over\n- **the keys**: 1 belong to what is not taken over\n").unwrap(),
+            "Its own windows do not work yet. Left out, as nothing here would use them: 5 settings and 1 key."
+        );
+        assert_eq!(
+            says("- **the mod**: it needs the mod Frame, of which nothing is translated; what it does with it is left out\n").unwrap(),
+            "It is built on Frame, of which nothing could be translated."
+        );
+        // The result of the translation begins with it; one that failed has none.
+        std::fs::create_dir_all(d.join("mods/m")).unwrap();
+        std::fs::write(d.join("mods/m/mod.toml"), "# Translated from tModLoader's Mm by the mod translator, 2\nname = \"m\"\n").unwrap();
+        std::fs::write(d.join("mods/m/report.md"), "- **the keys**: 2 belong to what is not taken over\n").unwrap();
+        let of = |name: &str, code| made(&d.join("mods"), name, "M".into(), Some(code), &["taken over: 1 items".to_string(), "not taken over: 3".to_string()]);
+        assert_eq!((of("Mm", 0).in_part, of("Mm", 1).in_part, of("Other", 0).in_part), (true, false, false));
+        assert_eq!(of("Mm", 0).said, "Left out, as nothing here would use them: 2 keys. Translated: 1 items. Left out: 3 things, see report.md in its folder.");
+        std::fs::remove_dir_all(&d).unwrap();
+        assert_eq!(lacks(&d), None);
     }
 
     #[test]

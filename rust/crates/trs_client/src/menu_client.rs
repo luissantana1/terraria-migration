@@ -483,6 +483,8 @@ pub struct MenuClient {
     made: Vec<trs_ui::world_list_item::WorldIn>,
     /// The characters made in this run, for the same reason.
     made_characters: Vec<trs_ui::character_list_item::PlayerIn>,
+    /// The character that is being written; the creation screen stays until then.
+    new_character: Option<crate::new_character::Writing>,
     /// `UIWorldSelect.NewlyGeneratedWorld`.
     newly_generated: Option<String>,
     /// `Main.statusText` while the host opens another world (mode 10); the menu waits.
@@ -597,6 +599,7 @@ impl MenuClient {
             making: None,
             made: Vec::new(),
             made_characters: Vec::new(),
+            new_character: None,
             newly_generated: None,
             opening: None,
             net: NetMenu::default(),
@@ -991,6 +994,7 @@ impl MenuClient {
                 }
             }
         }
+        self.step_new_character();
         self.step_mods(lists.is_some());
         if self.opening.is_some() {
             // Loading the mods has a page of its own, with a bar.
@@ -1138,6 +1142,7 @@ impl MenuClient {
         }
         if let (Some(name), Some(_)) = (self.want_screen, fonts) {
             self.want_screen = None;
+            self.close_lists_for(name);
             match name {
                 "character_select" => self.open_char_select(assets, screen),
                 "character_creation" => self.open_creation(assets, screen),
@@ -1145,7 +1150,11 @@ impl MenuClient {
                 "world_creation" => self.open_world_creation(assets, screen),
                 "achievements" => self.open_achievements(assets, screen),
                 "manage_controls" => self.open_controls(assets, screen, false),
-                "mods_controls" => self.open_controls(assets, screen, true),
+                "mods_controls" => {
+                    if self.mods_ready("mods_controls") {
+                        self.open_controls(assets, screen, true)
+                    }
+                }
                 "mods_play" => self.play_with_mods(false),
                 "mods_multiplayer" => self.play_with_mods(true),
                 "mods_settings" => self.mods_settings(),
@@ -1154,6 +1163,17 @@ impl MenuClient {
             }
         }
         frame
+    }
+
+    /// `Main.MenuUI` has one state: a screen of characters or worlds takes the place of the one before it. One left open under it would go on
+    /// reading the mouse, and a click on a world would choose the character behind it again.
+    fn close_lists_for(&mut self, name: &str) {
+        if matches!(name, "character_select" | "character_creation" | "world_select" | "world_creation") {
+            self.char_select = None;
+            self.creation = None;
+            self.world_select = None;
+            self.world_creation = None;
+        }
     }
 
     /// Escape on an open screen: `UILinksInitializer.FancyExit` with the screen's `BackButtonCommand`. False when none is open.
@@ -1278,6 +1298,10 @@ impl MenuClient {
     /// The outs of the creation screen. Back returns to the character select (vanilla `OpenCharacterSelectUI`); Create writes
     /// the character (the `.plr` write is owed) and returns to the character list (`menuMode = 1`).
     fn apply_creation_out(&mut self, o: CreationOut) {
+        // Create was pressed: nothing on the screen counts any more.
+        if self.new_character.is_some() {
+            return;
+        }
         match o {
             CreationOut::Back => {
                 self.creation = None;
@@ -1305,23 +1329,36 @@ impl MenuClient {
             }
             CreationOut::Create { player, kit } => {
                 match self.worlds_folder.as_ref().and_then(|w| w.parent()) {
-                    Some(folder) => match crate::new_character::make(folder, &player, &kit) {
-                        Ok(row) => {
-                            self.lists.players.push(row.clone());
-                            self.made_characters.push(row);
-                        }
-                        Err(why) => {
-                            eprintln!("[client] no new character: {why}");
-                            self.note("the character was not saved (see the log)");
-                        }
-                    },
-                    None => self.note("a new character needs a host with -savedirectory"),
+                    Some(folder) => self.new_character = Some(crate::new_character::Writing::start(folder, &player, &kit)),
+                    None => {
+                        self.note("a new character needs a host with -savedirectory");
+                        self.character_made();
+                    }
                 }
                 self.record.created = Some((player, kit));
-                self.creation = None;
-                self.state.menu_mode = mode::CHARACTER_SELECT;
             }
         }
+    }
+
+    fn character_made(&mut self) {
+        self.creation = None;
+        self.state.menu_mode = mode::CHARACTER_SELECT;
+    }
+
+    /// At each tick: when the new character's file is there, the list is shown with it.
+    fn step_new_character(&mut self) {
+        let Some(w) = self.new_character.take_if(|w| w.is_done()) else { return };
+        match w.result() {
+            Ok(row) => {
+                self.lists.players.push(row.clone());
+                self.made_characters.push(row);
+            }
+            Err(why) => {
+                eprintln!("[client] no new character: {why}");
+                self.note("the character was not saved (see the log)");
+            }
+        }
+        self.character_made();
     }
 
     /// The world select screen (`UIWorldSelect`, mode 6). The list is the host's saved worlds; the texts and the item colours
@@ -2250,7 +2287,17 @@ mod tests {
         // With one: the file is there, and the list has the character before the host reads its own again.
         let folder = std::env::temp_dir().join(format!("trs_client-character-{}", std::process::id()));
         c.worlds_folder = Some(folder.join("Worlds"));
+        c.state.menu_mode = mode::MENU_UI_STATE;
+        c.apply_creation_out(CreationOut::Create { player: player.clone(), kit: kit.clone() });
+        // It is written aside; a second press and Back do nothing meanwhile.
         c.apply_creation_out(CreationOut::Create { player, kit });
+        c.apply_creation_out(CreationOut::BackConfirm);
+        assert_eq!((c.state.menu_mode, c.lists.players.len()), (mode::MENU_UI_STATE, 0));
+        while c.new_character.is_some() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            c.step_new_character();
+        }
+        assert_eq!((c.state.menu_mode, c.lists.players.len()), (mode::CHARACTER_SELECT, 1));
         let row = c.lists.players.last().expect("a row").clone();
         assert_eq!((row.name.as_str(), row.id.as_str()), ("Ann", folder.join("Players/Ann.plr").to_str().unwrap()));
         assert!(std::path::Path::new(&row.id).is_file());
@@ -2270,6 +2317,45 @@ mod tests {
         c.apply_world_select_out(WorldSelectOut::Item(WorldItemOut::Play { id: "a.wld".into(), menu_mode: 10, play_world: true }));
         assert_eq!(c.world_record.selected_world.as_deref(), Some("a.wld"));
         assert!(matches!(c.outcome, Some(MenuOutcome::Play)), "Play: the world starts");
+    }
+
+    /// The characters stayed open under the worlds: a click on a world soon after a double click on a character was a double click there too,
+    /// so the list of worlds was made anew instead of the world opened.
+    #[test]
+    fn a_double_click_on_a_world_right_after_one_on_a_character_plays_it() {
+        let mut c = MenuClient::new(1);
+        let assets = crate::achievements_client::tests::assets();
+        let fonts = assets.fonts();
+        let player = trs_ui::character_list_item::PlayerIn {
+            id: "a.plr".into(),
+            name: "Ann".into(),
+            file_name: "a".into(),
+            is_favorite: false,
+            last_played: 0,
+            difficulty: 0,
+            play_time_secs: 0,
+            life_max: 100,
+            mana_max: 20,
+            load_status: trs_ui::character_list_item::LoadStatus::Ok,
+            body: trs_ui::character_preview::BodyIn { width: 20, height: 42, has_pet: false },
+        };
+        c.lists.players = vec![player];
+        c.lists.worlds = vec![trs_ui::world_list_item::WorldIn { id: "w.wld".into(), name: "W".into(), file_name: "w".into(), ..Default::default() }];
+        c.state.menu_mode = mode::MENU_UI_STATE;
+        c.want_screen = Some("character_select");
+        let ticks = |c: &mut MenuClient, buttons: &[bool]| {
+            for &left in buttons {
+                c.tick(None, &assets, Some(&fonts), [1280, 720], &MenuFacts::default(), TailMouse { x: 700, y: 270, left, ..Default::default() }, None);
+            }
+        };
+        let twice = [true, false, false, true, false];
+        ticks(&mut c, &[false; 15]);
+        ticks(&mut c, &twice);
+        // The 200 ms in which a new list takes no clicks.
+        ticks(&mut c, &[false; 14]);
+        assert!(c.world_select.is_some() && c.char_select.is_none(), "one list at a time");
+        ticks(&mut c, &twice);
+        assert_eq!((c.outcome, c.world_record.selected_world.as_deref()), (Some(MenuOutcome::Play), Some("w.wld")));
     }
 
     #[test]
