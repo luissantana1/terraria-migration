@@ -46,13 +46,14 @@ void main() {
     vec4 bottom = corner.x < 0.5 ? color_bl : color_br;
     v_color = corner.y < 0.5 ? top : bottom;
     v_params = params;
-    // The dye passes (plan 69, 7g3 d): .xy the sprite-local texcoord (vanilla's t0, which the arithmetic reads), .z the
-    // sprite's dye block index (flags.w). The atlas is sampled at v_uv.
-    v_params_b = vec4(texel, flags.w, 0.0);
-    // The sprite's atlas rectangle in atlas uv (the origin and the size): a body that samples at a computed coordinate c reads
+    // The dye passes (plan 69, 7g3 d): .xy the texcoord over the whole texture (vanilla's t0: SpriteBatch divides the source
+    // rectangle by the texture's size, and uImageSize0 and uSourceRect are in the same terms), .z the sprite's dye block index
+    // (flags.w). params is the whole texture's rectangle in atlas pixels (texture_rect in src/lib.rs).
+    v_params_b = vec4((src.xy - params.xy + texel * src.zw) / params.zw, flags.w, 0.0);
+    // The texture's rectangle in atlas uv (the origin and the size): a body that samples at a computed coordinate c reads
     // the atlas at v_atlas.xy + c * v_atlas.zw.
-    v_atlas = vec4(src.xy / push.atlas, src.zw / push.atlas);
-    // The sprite's own texels: a coordinate outside the sprite clamps to its edge texel (vanilla's clamp per texture), not to
-    // the neighbouring sprite in the shared atlas. The bounds are the centres of the first and last texels.
-    v_atlas_clamp = vec4((src.xy + 0.5) / push.atlas, (src.xy + src.zw - 0.5) / push.atlas);
+    v_atlas = vec4(params.xy / push.atlas, params.zw / push.atlas);
+    // The texture's own texels: a coordinate outside the texture clamps to its edge texel (vanilla's clamp per texture), not to
+    // the neighbouring texture in the shared atlas. The bounds are the centres of the first and last texels.
+    v_atlas_clamp = vec4((params.xy + 0.5) / push.atlas, (params.xy + params.zw - 0.5) / push.atlas);
 }

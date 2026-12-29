@@ -80,7 +80,7 @@ struct Instance {
 const OFFSCREEN_FORMAT: vk::Format = vk::Format::R8G8B8A8_UNORM;
 
 static SPRITE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.vert.spv"));
-// The dye passes' vertex stage: the same geometry, with the sprite-local texcoord and the block index in v_params_b (7g3 d).
+// The dye passes' vertex stage: the same geometry, with the texcoord over the whole texture and the block index in v_params_b (7g3 d).
 static SPRITE_DYE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite_dye.vert.spv"));
 static SPRITE_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.frag.spv"));
 /// The plain sprite pass with LinearClamp (plan 70, 8b1), `shaders/sprite_linear.frag`.
@@ -153,6 +153,12 @@ fn to_instance(atlas: &Atlas, s: &Sprite, view_flip: bool) -> Option<Instance> {
         params: s.params,
         view: [view_flip as u8 as f32, 0.0, 0.0, 0.0],
     })
+}
+
+/// The whole texture of a sprite in atlas pixels (x, y, w, h). `sprite_dye.vert` reads it from the instance's parameters, which
+/// no dye pass uses: vanilla's dyes compute with the texcoord over the whole sheet, not over the source rectangle.
+fn texture_rect(atlas: &Atlas, s: &Sprite) -> [f32; 4] {
+    atlas.entries.get(s.texture.0 as usize).map_or([0.0; 4], |e| [e.x, e.y, e.w, e.h].map(|v| v as f32))
 }
 
 /// A sprite's scissor in device pixels as (x0, y0, x1, y1): the rectangle rounded outward to whole pixels and clamped to the
@@ -1320,6 +1326,9 @@ impl VulkanRenderer {
                         }
                         self.dyes.push(block);
                         i.page[3] = (self.dyes.len() - 1) as f32;
+                        if s.shader.is_dye() {
+                            i.params[..4].copy_from_slice(&texture_rect(&self.atlas, s));
+                        }
                     }
                     let page = i.page[0] as u32;
                     let clip = s.clip.map(|c| outward_clip(c, target.extent));
