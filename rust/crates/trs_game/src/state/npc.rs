@@ -50043,11 +50043,13 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     let mut flag14: bool = flag11;
     let mut flag15: bool = flag11;
     let mut num10: f32 = 200.0f32;
-    if (unsafe { g.npcid_sets.danger_detect_range.r() }.at((this.type_.get()) as usize).get() != (-1i32)) {
-        num10 = (unsafe { g.npcid_sets.danger_detect_range.r() }.at((this.type_.get()) as usize).get() as f32);
+    if (g.npcid_sets.danger_detect_range.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() != (-1i32)) {
+        num10 = (g.npcid_sets.danger_detect_range.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32);
     }
     let mut num11: f32 = num10;
-    if ((flag5 && (unsafe { g.npcid_sets.attack_type.r() }.at((this.type_.get()) as usize).get() == 3i32)) && (num11 < 250.0f32)) {
+    if ((flag5 && (g.npcid_sets.attack_type.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() == 3i32))
+        && (num11 < 250.0f32))
+    {
         num11 = 250.0f32;
     }
     let mut flag16: bool = false;
@@ -51268,9 +51270,11 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         let mut num45: i32 = 0i32;
         let mut max_value: i32 = 0i32;
         let mut num46: f32 = 0.0f32;
-        let mut num47: f32 = (unsafe { g.npcid_sets.danger_detect_range.r() }.at((this.type_.get()) as usize).get() as f32);
+        let mut num47: f32 = (g.npcid_sets.danger_detect_range.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32);
         let mut num48: f32 = 0.0f32;
-        if ((unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get() as f32) == unsafe { this.ai.r() }.at((1i32) as usize).get()) {
+        if ((g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32)
+            == unsafe { this.ai.r() }.at((1i32) as usize).get())
+        {
             this.frame_counter.set(0.0f64);
             unsafe { this.local_ai.r() }.at((3i32) as usize).set(0.0f32);
         }
@@ -51386,6 +51390,15 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             knock_back = 2.0f32;
             num46 = 10.0f32;
         }
+        num42 = crate::mods::town_whole(g, this.clone(), 0i32, num42);
+        num45 = crate::mods::town_whole(g, this.clone(), 1i32, num45);
+        max_value = crate::mods::town_whole(g, this.clone(), 2i32, max_value);
+        num41 = crate::mods::town_whole(g, this.clone(), 3i32, num41);
+        num44 = crate::mods::town_whole(g, this.clone(), 4i32, num44);
+        knock_back = crate::mods::town_part(g, this.clone(), 0i32, knock_back);
+        num43 = crate::mods::town_part(g, this.clone(), 1i32, num43);
+        num46 = crate::mods::town_part(g, this.clone(), 2i32, num46);
+        num48 = crate::mods::town_part(g, this.clone(), 3i32, num48);
         num42 = npc::get_attack_damage_for_town_npc(g, this, ((num42 as f32) * num2));
         {
             let v_ = &this.velocity;
@@ -51537,7 +51550,9 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         let mut num55: i32 = 0i32;
         let mut flag29: bool = false;
         let mut num56: f32 = 0.0f32;
-        if ((unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get() as f32) == unsafe { this.ai.r() }.at((1i32) as usize).get()) {
+        if ((g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32)
+            == unsafe { this.ai.r() }.at((1i32) as usize).get())
+        {
             this.frame_counter.set(0.0f64);
             unsafe { this.local_ai.r() }.at((3i32) as usize).set(0.0f32);
         }
@@ -51557,7 +51572,9 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             knock_back2 = 3.0f32;
             num53 = 1i32;
             num56 = 0.5f32;
-            if ((unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get() as f32) == unsafe { this.ai.r() }.at((1i32) as usize).get()) {
+            if ((g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32)
+                == unsafe { this.ai.r() }.at((1i32) as usize).get())
+            {
                 this.frame_counter.set(0.0f64);
                 unsafe { this.local_ai.r() }.at((3i32) as usize).set(0.0f32);
             }
@@ -51723,6 +51740,14 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 _ => {}
             }
         }
+        num51 = crate::mods::town_whole(g, this.clone(), 0i32, num51);
+        num54 = crate::mods::town_whole(g, this.clone(), 1i32, num54);
+        max_value2 = crate::mods::town_whole(g, this.clone(), 2i32, max_value2);
+        num50 = crate::mods::town_whole(g, this.clone(), 3i32, num50);
+        num53 = crate::mods::town_whole(g, this.clone(), 4i32, num53);
+        knock_back2 = crate::mods::town_part(g, this.clone(), 0i32, knock_back2);
+        num52 = crate::mods::town_part(g, this.clone(), 1i32, num52);
+        num56 = crate::mods::town_part(g, this.clone(), 3i32, num56);
         num51 = npc::get_attack_damage_for_town_npc(g, this, ((num51 as f32) * num2));
         {
             let v_ = &this.velocity;
@@ -51826,7 +51851,9 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             t_.x = n_;
             v_.set(t_);
         }
-        if ((unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get() as f32) == unsafe { this.ai.r() }.at((1i32) as usize).get()) {
+        if ((g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32)
+            == unsafe { this.ai.r() }.at((1i32) as usize).get())
+        {
             this.frame_counter.set(0.0f64);
         }
         {
@@ -51892,10 +51919,12 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
         let mut max_value3: i32 = 0i32;
         let mut knock_back3: f32 = 0.0f32;
         let mut num65: f32 = 0.0f32;
-        let mut num66: f32 = (unsafe { g.npcid_sets.danger_detect_range.r() }.at((this.type_.get()) as usize).get() as f32);
+        let mut num66: f32 = (g.npcid_sets.danger_detect_range.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32);
         let mut num67: f32 = 1.0f32;
         let mut num68: f32 = 0.0f32;
-        if ((unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get() as f32) == unsafe { this.ai.r() }.at((1i32) as usize).get()) {
+        if ((g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32)
+            == unsafe { this.ai.r() }.at((1i32) as usize).get())
+        {
             this.frame_counter.set(0.0f64);
             unsafe { this.local_ai.r() }.at((3i32) as usize).set(0.0f32);
         }
@@ -51955,6 +51984,15 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             max_value3 = 1i32;
             knock_back3 = 3.0f32;
         }
+        num61 = crate::mods::town_whole(g, this.clone(), 0i32, num61);
+        num64 = crate::mods::town_whole(g, this.clone(), 1i32, num64);
+        max_value3 = crate::mods::town_whole(g, this.clone(), 2i32, max_value3);
+        num60 = crate::mods::town_whole(g, this.clone(), 3i32, num60);
+        num63 = crate::mods::town_whole(g, this.clone(), 4i32, num63);
+        knock_back3 = crate::mods::town_part(g, this.clone(), 0i32, knock_back3);
+        num62 = crate::mods::town_part(g, this.clone(), 1i32, num62);
+        num65 = crate::mods::town_part(g, this.clone(), 2i32, num65);
+        num68 = crate::mods::town_part(g, this.clone(), 3i32, num68);
         num61 = npc::get_attack_damage_for_town_npc(g, this, ((num61 as f32) * num2));
         {
             let v_ = &this.velocity;
@@ -52193,7 +52231,9 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
     } else if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 15.0f32) {
         let mut num79: i32 = 0i32;
         let mut max_value4: i32 = 0i32;
-        if ((unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get() as f32) == unsafe { this.ai.r() }.at((1i32) as usize).get()) {
+        if ((g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32)
+            == unsafe { this.ai.r() }.at((1i32) as usize).get())
+        {
             this.frame_counter.set(0.0f64);
             unsafe { this.local_ai.r() }.at((3i32) as usize).set(0.0f32);
         }
@@ -52254,6 +52294,10 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             max_value4 = 8i32;
             num81 = 3.0f32;
         }
+        num80 = crate::mods::town_whole(g, this.clone(), 0i32, num80);
+        num79 = crate::mods::town_whole(g, this.clone(), 1i32, num79);
+        max_value4 = crate::mods::town_whole(g, this.clone(), 2i32, max_value4);
+        num81 = crate::mods::town_part(g, this.clone(), 0i32, num81);
         num80 = npc::get_attack_damage_for_town_npc(g, this, ((num80 as f32) * num2));
         {
             let v_ = &this.velocity;
@@ -52272,7 +52316,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             let mut swing_stats: Ref<Pair<Vector2, f32>> = npc::get_swing_stats(
                 g,
                 this,
-                (unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get() * 2i32),
+                (g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() * 2i32),
                 i32_f64((unsafe { this.ai.r() }.at((1i32) as usize).get() as f64)),
                 this.sprite_direction.get(),
                 num82,
@@ -52287,7 +52331,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             npc::tweak_swing_stats(
                 g,
                 this,
-                (unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get() * 2i32),
+                (g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() * 2i32),
                 i32_f64((unsafe { this.ai.r() }.at((1i32) as usize).get() as f64)),
                 this.sprite_direction.get(),
                 &mut item_rectangle,
@@ -52340,7 +52384,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     flag30 = true;
                 }
                 if flag30 {
-                    let mut num86: i32 = unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get();
+                    let mut num86: i32 = g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get();
                     let mut num87: i32 = (if (num14 == 1i32) { num16 } else { num15 });
                     let mut num88: i32 = (if (num14 == 1i32) { num15 } else { num16 });
                     if ((num87 != (-1i32))
@@ -52681,7 +52725,7 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
             && (g.rand().next_i32(1200i32) == 0i32))
             && ((this.type_.get() == 208i32)
                 || (birthday_party::get_party_is_up(g)
-                    && (unsafe { g.npcid_sets.attack_type.r() }.at((this.type_.get()) as usize).get()
+                    && (g.npcid_sets.attack_type.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get()
                         == unsafe { g.npcid_sets.attack_type.r() }.at((208i32) as usize).get()))))
         {
             let mut num105: i32 = 300i32;
@@ -52913,15 +52957,19 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 this.net_update.set(true);
             }
         }
-        let mut num121: i32 = i32_f64((((unsafe { g.npcid_sets.attack_average_chance.r() }.at((this.type_.get()) as usize).get() as f32) * num3) as f64));
+        let mut num121: i32 = i32_f64(
+            (((g.npcid_sets.attack_average_chance.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32) * num3)
+                as f64),
+        );
         if (num121 < 1i32) {
             num121 = 1i32;
         }
-        if ((((flag32 && (this.velocity.get().y == 0.0f32)) && (unsafe { g.npcid_sets.attack_type.r() }.at((this.type_.get()) as usize).get() == 0i32))
-            && (unsafe { g.npcid_sets.attack_average_chance.r() }.at((this.type_.get()) as usize).get() > 0i32))
+        if ((((flag32 && (this.velocity.get().y == 0.0f32))
+            && (g.npcid_sets.attack_type.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() == 0i32))
+            && (g.npcid_sets.attack_average_chance.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() > 0i32))
             && (g.rand().next_i32(num121) == 0i32))
         {
-            let mut num122: i32 = unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get();
+            let mut num122: i32 = g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get();
             let mut num123: i32 = (if (num14 == 1i32) { num16 } else { num15 });
             let mut num124: i32 = (if (num14 == 1i32) { num15 } else { num16 });
             if ((num123 != (-1i32))
@@ -52967,11 +53015,12 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                     .set((if (this.position.get().x < unsafe { g.main.npc.r() }.at((num123) as usize).get().position.get().x) { 1i32 } else { (-1i32) }));
                 this.net_update.set(true);
             }
-        } else if ((((flag32 && (this.velocity.get().y == 0.0f32)) && (unsafe { g.npcid_sets.attack_type.r() }.at((this.type_.get()) as usize).get() == 1i32))
-            && (unsafe { g.npcid_sets.attack_average_chance.r() }.at((this.type_.get()) as usize).get() > 0i32))
+        } else if ((((flag32 && (this.velocity.get().y == 0.0f32))
+            && (g.npcid_sets.attack_type.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() == 1i32))
+            && (g.npcid_sets.attack_average_chance.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() > 0i32))
             && (g.rand().next_i32(num121) == 0i32))
         {
-            let mut num125: i32 = unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get();
+            let mut num125: i32 = g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get();
             let mut num126: i32 = (if (num14 == 1i32) { num16 } else { num15 });
             let mut num127: i32 = (if (num14 == 1i32) { num15 } else { num16 });
             if ((num126 != (-1i32))
@@ -53014,11 +53063,12 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 }
             }
         }
-        if ((((flag32 && (this.velocity.get().y == 0.0f32)) && (unsafe { g.npcid_sets.attack_type.r() }.at((this.type_.get()) as usize).get() == 2i32))
-            && (unsafe { g.npcid_sets.attack_average_chance.r() }.at((this.type_.get()) as usize).get() > 0i32))
+        if ((((flag32 && (this.velocity.get().y == 0.0f32))
+            && (g.npcid_sets.attack_type.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() == 2i32))
+            && (g.npcid_sets.attack_average_chance.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() > 0i32))
             && (g.rand().next_i32(num121) == 0i32))
         {
-            let mut num128: i32 = unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get();
+            let mut num128: i32 = g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get();
             let mut num129: i32 = (if (num14 == 1i32) { num16 } else { num15 });
             let mut num130: i32 = (if (num14 == 1i32) { num15 } else { num16 });
             if ((num129 != (-1i32))
@@ -53065,11 +53115,12 @@ pub fn ai_007_town_entities<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                 this.net_update.set(true);
             }
         }
-        if ((((flag32 && (this.velocity.get().y == 0.0f32)) && (unsafe { g.npcid_sets.attack_type.r() }.at((this.type_.get()) as usize).get() == 3i32))
-            && (unsafe { g.npcid_sets.attack_average_chance.r() }.at((this.type_.get()) as usize).get() > 0i32))
+        if ((((flag32 && (this.velocity.get().y == 0.0f32))
+            && (g.npcid_sets.attack_type.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() == 3i32))
+            && (g.npcid_sets.attack_average_chance.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() > 0i32))
             && (g.rand().next_i32(num121) == 0i32))
         {
-            let mut num131: i32 = unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get();
+            let mut num131: i32 = g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get();
             let mut num132: i32 = (if (num14 == 1i32) { num16 } else { num15 });
             let mut num133: i32 = (if (num14 == 1i32) { num15 } else { num16 });
             if ((num132 != (-1i32))
@@ -81373,7 +81424,7 @@ pub fn find_frame<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
                                 this.frame_counter.set(0.0f64);
                             }
                             let mut num84: f32 = (unsafe { this.ai.r() }.at((1i32) as usize).get()
-                                / (unsafe { g.npcid_sets.attack_time.r() }.at((this.type_.get()) as usize).get() as f32));
+                                / (g.npcid_sets.attack_time.get().at((crate::mods::npc_own_kind(g, this.clone(), this.type_.get())) as usize).get() as f32));
                             let mut num85: i32 = 0i32;
                             if (num84 > 0.65f32) {
                                 num85 = num60;

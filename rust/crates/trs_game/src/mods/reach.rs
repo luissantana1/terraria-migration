@@ -98,6 +98,13 @@ fn found(v: super::fields::Found, of: &str, n: i32) -> Result<f64, String> {
 }
 
 /// One list of values for reading and writing; `set` is what is written, if anything.
+/// A value that is read and written as it is.
+macro_rules! kept {
+    ($new:ident, $v:expr) => {{
+        $new.into_iter().for_each(|v| $v.set(Number::into_it(v)));
+        $v.get().out()
+    }};
+}
 macro_rules! values {
     ($g:ident, $o:ident, $field:ident, $set:ident, $m:ident; $($n:ident $f:ident;)* { $($a:ident $list:ident $i:literal;)* } $($rest:tt)*) => {{
         let place = |v: Vector2, y: bool| if y { v.y } else { v.x };
@@ -205,6 +212,8 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 numbers::world::SILVER => g.world_gen_saved_ore_tiers.silver.get().out(),
                 numbers::world::GOLD => g.world_gen_saved_ore_tiers.gold.get().out(),
                 numbers::world::CRIMSON => g.world_gen.crimson.get().out(),
+                numbers::world::WINDY => main::get_is_it_a_happy_windy_day(g).out(),
+                numbers::world::PARTY => crate::state::birthday_party::get_party_is_up(g).out(),
                 n => return Err(format!("the world has no value {n}")),
             }
         }
@@ -236,6 +245,29 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                     fixed("whether a player rides")?;
                     let m = o.mount.get();
                     (!m.is_null() && m.active.get()).out()
+                }
+                numbers::player::MOUNT => {
+                    fixed("what a player rides")?;
+                    let m = o.mount.get();
+                    if m.active.get() { super::mount_number(g, m) as f64 } else { -1.0 }
+                }
+                numbers::player::MOUNT_FRAME => kept!(new, o.mount.get().frame),
+                numbers::player::MOUNT_FRAME_TIME => kept!(new, o.mount.get().frame_counter),
+                numbers::player::MOUNT_MORE_FRAME => kept!(new, o.mount.get().frame_extra),
+                numbers::player::MOUNT_MORE_TIME => kept!(new, o.mount.get().frame_extra_counter),
+                numbers::player::MOUNT_COOLDOWN => kept!(new, o.mount.get().ability_cooldown),
+                numbers::player::MOUNT_CHARGE => kept!(new, o.mount.get().ability_charge),
+                numbers::player::MOUNT_FLY_TIME => kept!(new, o.mount.get().fly_time),
+                numbers::player::MOUNT_FATIGUE => kept!(new, o.mount.get().fatigue),
+                numbers::player::MOUNT_AIMS => kept!(new, o.mount.get().aiming),
+                numbers::player::MOUNT_SPEED => {
+                    fixed("how fast a mount runs")?;
+                    let m = o.mount.get();
+                    if m.active.get() { crate::state::mount::get_run_speed(g, &m) as f64 } else { 0.0 }
+                }
+                numbers::player::PRICES => {
+                    fixed("what things cost")?;
+                    o.current_shopping_settings.get().price_adjustment as f64
                 }
                 // What the one who plays here points at and presses; of others it is 0.
                 numbers::player::MOUSE_RIGHT | numbers::player::MOUSE_RIGHT_FRESH | numbers::player::MOUSE_LEFT | numbers::player::MOUSE_LEFT_FRESH | numbers::player::TILE_X | numbers::player::TILE_Y => {
@@ -359,6 +391,21 @@ pub fn act(g: &Game, how: i32, who: i32, [a, b, c, d, e, f, h]: [f32; 7]) -> Res
                 n.gfx_off_y.set(off);
             }
             0
+        }
+        RIDE => {
+            let p = a_player(g, who)?;
+            crate::state::mount::set_mount(g, &p.mount.get(), a as i32, p.clone());
+            0
+        }
+        STAND_ALONE => {
+            let p = a_player(g, who)?;
+            crate::state::mount::dismount(g, &p.mount.get(), p.clone(), false);
+            0
+        }
+        // Whether so many townspeople live around him, as a pylon needs them.
+        NEIGHBOURS => {
+            let v = a_player(g, who)?.position.get();
+            crate::state::teleport_pylons_system::does_position_have_enough_np_cs(g, a as i32, crate::state::point16::Struct { x: (v.x / 16.0) as i16, y: (v.y / 16.0) as i16 }) as i64
         }
         SHOW_HEALING => {
             npc::heal_effect_i32_bool(g, &an_npc(g, who)?, a as i32, true);
@@ -808,6 +855,8 @@ pub fn called(g: &Game, what: i32, kind: i32, inner: bool) -> Result<String, Str
     Ok(match (what, inner) {
         (names::ITEM, false) => of(crate::given::item_name(g, kind)),
         (names::PLAYER, false) => of(a_player(g, kind)?.name.get()),
+        // The name of one townsperson, by the slot.
+        (names::TOWNSPERSON, false) => of(npc::get_given_name2(g, &an_npc(g, kind)?)),
         (names::ITEM, true) => of(super::item_key(g, kind)),
         (names::NPC, false) => of(crate::given::npc_name(g, kind)),
         (names::NPC, true) => of(super::npc_key(g, kind)),

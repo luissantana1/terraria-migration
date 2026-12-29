@@ -66,6 +66,30 @@ pub trait Hooks {
     }
     /// After each tick, for the one who plays here: what is drawn, heard and hidden until the next one (`mods::show`).
     fn draw(&self, g: &Game, p: &Player) {}
+    /// Whether `player_around` is to be called.
+    fn looks_around(&self) -> bool {
+        false
+    }
+    /// About once a second for each player: the tiles around him are counted (`biomes::tiles_around`); it says in which of its biomes he is.
+    fn player_around(&self, g: &Game, p: &Player) {}
+    /// Whether a thing with `asks = n` in `shops.toml` is sold now.
+    fn sells(&self, g: &Game, npc: i32, n: i32) -> bool {
+        true
+    }
+    /// Its word (prefix) is on something worn.
+    fn prefix_equip(&self, g: &Game, p: &Player) {}
+    /// A mount: each tick; false: it has chosen its picture itself; its ability; somebody gets on or off (false: without vanilla's dust).
+    fn mount_tick(&self, g: &Game, p: &Player) {}
+    fn mount_frame(&self, g: &Game, p: &Player, state: i32, speed: Vector2) -> bool {
+        true
+    }
+    fn mount_ability(&self, g: &Game, p: &Player, at: Vector2, on: bool) {}
+    fn mount_on(&self, g: &Game, p: &Player) -> bool {
+        true
+    }
+    fn mount_off(&self, g: &Game, p: &Player) -> bool {
+        true
+    }
     /// Something drawn with a number was clicked (0 left, 1 right).
     fn click(&self, g: &Game, p: &Player, id: i32, button: i32) {}
     /// His own button in a talk (`talks.toml`).
@@ -211,6 +235,8 @@ pub enum Of {
     Tile,
     Set,
     Player,
+    Prefix,
+    Mount,
 }
 
 type List = Vec<Vec<Rc<dyn Hooks>>>;
@@ -226,6 +252,8 @@ pub struct Table {
     tiles: List,
     sets: List,
     players: List,
+    prefixes: List,
+    mounts: List,
 }
 
 impl Table {
@@ -242,7 +270,7 @@ impl Table {
             }
             l
         };
-        Table { items: make(Of::Item, g.item_id.count.get() as i32), projectiles: make(Of::Projectile, g.projectile_id.count.get() as i32), npcs: make(Of::Npc, g.npcid.count.get() as i32), buffs: make(Of::Buff, g.buff_id.count.get()), worlds: make(Of::World, 1), tiles: make(Of::Tile, g.tile_id.count.get() as i32), sets: make(Of::Set, g.mods.loaded.content.gear.set_count()), players: make(Of::Player, 1) }
+        Table { items: make(Of::Item, g.item_id.count.get() as i32), projectiles: make(Of::Projectile, g.projectile_id.count.get() as i32), npcs: make(Of::Npc, g.npcid.count.get() as i32), buffs: make(Of::Buff, g.buff_id.count.get()), worlds: make(Of::World, 1), tiles: make(Of::Tile, g.tile_id.count.get() as i32), sets: make(Of::Set, g.mods.loaded.content.gear.set_count()), players: make(Of::Player, 1), prefixes: make(Of::Prefix, g.prefix_id.count.get() as i32), mounts: make(Of::Mount, g.mount_id.count.get() as i32) }
     }
     fn list(&self, of: Of) -> &List {
         match of {
@@ -254,6 +282,8 @@ impl Table {
             Of::Tile => &self.tiles,
             Of::Set => &self.sets,
             Of::Player => &self.players,
+            Of::Prefix => &self.prefixes,
+            Of::Mount => &self.mounts,
         }
     }
 }

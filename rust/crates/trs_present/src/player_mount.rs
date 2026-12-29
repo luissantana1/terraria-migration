@@ -8,7 +8,8 @@
 //! `TryPettingMount` (mouse input; no draw effect). The meowcart trail (`DrawMeowcartTrail`, 7e6-e) is ported but only
 //! checked where the trail is empty (no probe state has advanced-shadow segments).
 
-use crate::mount_data::{MountRow, MOUNT_ROWS};
+use crate::mod_worn::mount_row;
+use crate::mount_data::MountRow;
 use crate::npc_draw::clerp as clerp_arr;
 use crate::player_body::{named_tex, BodyDraw, BodyEnv};
 use crate::player_colour::{multiply, Rgba, TRANSPARENT, WHITE};
@@ -136,7 +137,7 @@ fn witch_broom_rotation(b: &BodyDraw, env: &BodyEnv<'_>, st: &MountState) -> f32
 pub fn draw(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut MountState) {
     let start = b.cache.len();
     draw_inner(b, env, draw_type, st);
-    let cart = MOUNT_ROWS.get(b.mount_type as usize).and_then(|r| *r).map_or(false, |r| r.minecart);
+    let cart = mount_row(b.mount_type).map_or(false, |r| r.minecart);
     let mount_shader = if !b.mount_active {
         0
     } else if cart {
@@ -151,7 +152,7 @@ pub fn draw(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut Mo
 
 fn draw_inner(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut MountState) {
     let mt = b.mount_type;
-    let Some(row) = MOUNT_ROWS.get(mt as usize).and_then(|r| *r) else {
+    let Some(row) = mount_row(mt) else {
         b.unported.push("mount without data");
         return;
     };

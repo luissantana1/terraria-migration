@@ -533,7 +533,7 @@ pub fn dismount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: R
     if (mounted_player.petting.get().is_petting && mounted_player.petting.get().mount) {
         player::stop_petting_animal(g, &mounted_player);
     }
-    if !ignore_effect {
+    if (crate::mods::mount_off(g, this.clone(), mounted_player.clone()) && !ignore_effect) {
         mount::do_spawn_dust(g, this, mounted_player.clone(), true);
     }
     mount::reset(g, this);
@@ -4788,7 +4788,9 @@ pub fn set_mount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut m: i32, mut moun
         this.mount_specific_data.set(Any::object(mount_selective_flying_mount_data::new(g)));
     }
     mount::finalize_mount_data(g, this, this.type_.get(), mounted_player.clone());
-    mount::do_spawn_dust(g, this, mounted_player.clone(), false);
+    if crate::mods::mount_on(g, this.clone(), mounted_player.clone()) {
+        mount::do_spawn_dust(g, this, mounted_player.clone(), false);
+    }
     if ((this.type_.get() == 38i32) && (mounted_player.who_am_i.get() == g.main.my_player.get())) {
         achievements_helper::notify_progression_event(g, 32i32);
     }
@@ -5033,6 +5035,7 @@ pub fn update_drill<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_playe
 /// `Mount.UpdateEffects` (Mount.cs:4856).
 pub fn update_effects<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
     mounted_player.auto_jump.set(mount::get_auto_jump(g, this));
+    crate::mods::mount_tick(g, this.clone(), mounted_player.clone());
     this.should_super_cart.set((unsafe { g.mount_id_sets.cart.r() }.at((this.type_.get()) as usize).get() && player::get_using_super_cart(g, &mounted_player)));
     if this.should_super_cart.get() {
         mount::cast_super_cart_laser(g, this, mounted_player.clone());
@@ -5614,6 +5617,9 @@ pub fn update_effects<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_pla
 
 /// `Mount.UpdateFrame` (Mount.cs:3611).
 pub fn update_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut state: i32, mut velocity: Vector2) {
+    if !crate::mods::mount_frame(g, this.clone(), mounted_player.clone(), state, velocity) {
+        return;
+    }
     if (this.frame_state.get() != state) {
         if ((this.type_.get() == 56i32)
             && (((this.frame_state.get() == 5i32) && ((mounted_player.dash.get() <= 0i32) || (mounted_player.dash_delay.get() >= 0i32)))
@@ -6735,6 +6741,7 @@ pub fn update_frame_velociraptor<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut 
 
 /// `Mount.UseAbility` (Mount.cs:3267).
 pub fn use_ability<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut mouse_position: Vector2, mut toggle_on: bool) {
+    crate::mods::mount_ability(g, this.clone(), mounted_player.clone(), mouse_position, toggle_on);
     's1: {
         match this.type_.get() {
             9i32 => {

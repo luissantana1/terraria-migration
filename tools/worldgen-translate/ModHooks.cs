@@ -111,6 +111,17 @@ public static class ModHooks
 	public static extern int MountNumber(Mount mount);
 	/// The kind of vanilla a number stands for.
 	public static extern int MountLike(int kind);
+	/// Each tick it is ridden; false: its own code has chosen its picture; its ability; it is left (false: without dust).
+	public static extern void MountTick(Mount mount, Player player);
+	public static extern bool MountFrame(Mount mount, Player player, int state, Microsoft.Xna.Framework.Vector2 velocity);
+	public static extern void MountAbility(Mount mount, Player player, Microsoft.Xna.Framework.Vector2 at, bool on);
+	public static extern bool MountOff(Mount mount, Player player);
+	public static extern bool MountOn(Mount mount, Player player);
+	/// The words an item can get: vanilla's and those of mods.
+	public static extern int[] Rolls(Item item, int[] vanilla);
+	/// How a townsperson of a mod attacks. Whole: damage, pause, more pause, what it throws, when. Part: knock-back, speed, how much higher it aims, how wide.
+	public static extern int TownWhole(NPC npc, int what, int vanilla);
+	public static extern float TownPart(NPC npc, int what, float vanilla);
 	public static extern bool Marked(int mark);
 	public static GameContent.ItemDropRules.IItemDropRuleCondition WhenMarked(int mark) => new Mark { mark = mark };
 	// 14c-3c: objects that hold something, doors, banners.

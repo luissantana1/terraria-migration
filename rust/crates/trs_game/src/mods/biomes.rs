@@ -1,7 +1,8 @@
 //! Plan 82, 14c-3c: what is around each player, counted about once a second as vanilla counts for its own biomes: the biomes of mods
-//! (`biomes.toml`: `[[biome]] name = "ember_fields", tiles = ["sample:ember_ore"], count = 60, where = ["cavern"], music = "embers"`) and their banners.
+//! (`biomes.toml`: `[[biome]] name = "ember_fields", tiles = ["sample:ember_ore"], count = 60, where = ["cavern"], music = "embers"`; with `code = true` the mod's
+//! `player_around` says it) and their banners.
 
-use super::hooks::Player;
+use super::hooks::{Of, Player};
 use super::load::{Loaded, What};
 use crate::game::Game;
 use std::cell::RefCell;
@@ -16,6 +17,8 @@ pub struct Biome {
     pub tiles: Vec<String>,
     pub count: i32,
     pub places: Vec<String>,
+    /// The mod's code says who is in it.
+    pub code: bool,
     pub music: Option<String>,
 }
 /// The same, with numbers.
@@ -25,6 +28,7 @@ pub struct Known {
     pub tiles: Vec<i32>,
     pub count: i32,
     pub places: Vec<String>,
+    pub code: bool,
     pub music: Option<i32>,
 }
 
@@ -32,6 +36,8 @@ pub struct Known {
 pub struct Around {
     /// By the player's slot: the biomes he is in, and which tiles of `Loaded.looked_for` are near him.
     all: RefCell<HashMap<i32, (BTreeSet<String>, BTreeSet<i32>)>>,
+    /// How many of each kind are around the player who was looked at last; empty when no code asks.
+    counts: RefCell<Vec<i32>>,
 }
 
 pub(super) fn read(owner: &str, mut t: Table) -> Result<Biome, String> {
@@ -44,12 +50,16 @@ pub(super) fn read(owner: &str, mut t: Table) -> Result<Biome, String> {
     if let Some(p) = places.iter().find(|p| !PLACES.contains(&p.as_str())) {
         return Err(format!("{name}: where: {p:?} is none of {}", PLACES.join(", ")));
     }
-    if tiles.is_empty() && places.is_empty() {
-        return Err(format!("{name}: neither tiles nor where"));
+    let code = super::load::maybe(&mut t, "code").map_err(said)?.unwrap_or(false);
+    if code && !(tiles.is_empty() && places.is_empty()) {
+        return Err(format!("{name}: its code says where it is, so it has no tiles and no where"));
+    }
+    if tiles.is_empty() && places.is_empty() && !code {
+        return Err(format!("{name}: neither tiles nor where nor code"));
     }
     let music = text(&mut t, "music").map_err(said)?;
     nothing_left(&t).map_err(said)?;
-    Ok(Biome { key: format!("{owner}:{name}"), tiles, count, places, music })
+    Ok(Biome { key: format!("{owner}:{name}"), tiles, count, places, code, music })
 }
 
 /// How far vanilla looks (`SceneMetrics`), in tiles to each side.
@@ -62,28 +72,33 @@ fn look(g: &Game, l: &Loaded, p: &Player) -> (BTreeSet<String>, BTreeSet<i32>) {
         trs_worldgen::vals::Vector2::new_f32_f32(at.x + w as f32 * 0.5, at.y + h as f32 * 0.5)
     };
     let (x, y) = ((at.x / 16.0) as i32, (at.y / 16.0) as i32);
-    let mut count: HashMap<i32, i32> = l.looked_for.iter().map(|t| (*t, 0)).collect();
-    if !count.is_empty() {
+    // Code may ask for any kind.
+    let code = g.mods.who(Of::Player, 0).iter().any(|m| m.looks_around());
+    let mut all = vec![0; g.tile_id.count.get() as usize];
+    if code || !l.looked_for.is_empty() {
         for i in (x - WIDE).max(0)..(x + WIDE).min(g.main.max_tiles_x.get()) {
             for j in (y - HIGH).max(0)..(y + HIGH).min(g.main.max_tiles_y.get()) {
                 let t = g.grid.at(i, j);
                 if super::tiles::active(t) {
-                    if let Some(n) = count.get_mut(&(t.type_.get() as i32)) {
+                    if let Some(n) = all.get_mut(t.type_.get() as usize) {
                         *n += 1;
                     }
                 }
             }
         }
     }
-    let here = |b: &&Known| b.tiles.iter().map(|t| count.get(t).copied().unwrap_or(0)).sum::<i32>() >= b.count && b.places.iter().all(|w| super::npcs::is_so(g, p, x, y, false, w));
+    let here = |b: &&Known| !b.code && b.tiles.iter().map(|t| all[*t as usize]).sum::<i32>() >= b.count && b.places.iter().all(|w| super::npcs::is_so(g, p, x, y, false, w));
     let biomes = l.content.biomes.iter().filter(here).map(|b| b.key.clone()).collect();
-    (biomes, count.into_iter().filter(|c| c.1 > 0).map(|c| c.0).collect())
+    let near = l.looked_for.iter().copied().filter(|t| all[*t as usize] > 0).collect();
+    g.mods.around.counts.replace(all);
+    (biomes, near)
 }
 
 /// Before each tick; every player has his turn once a second.
 pub fn tick(g: &Game) {
     let l = &g.mods.loaded;
-    if l.content.biomes.is_empty() && l.looked_for.is_empty() {
+    let ask = g.mods.who(Of::Player, 0);
+    if l.content.biomes.is_empty() && l.looked_for.is_empty() && !ask.iter().any(|m| m.looks_around()) {
         return;
     }
     let now = g.main.game_update_count.get() as i32;
@@ -92,10 +107,31 @@ pub fn tick(g: &Game) {
         if !p.active.get() {
             g.mods.around.all.borrow_mut().remove(&i);
         } else if (now + i) % 60 == 0 || !g.mods.around.all.borrow().contains_key(&i) {
-            let seen = look(g, l, &p);
-            g.mods.around.all.borrow_mut().insert(i, seen);
+            let (mut biomes, near) = look(g, l, &p);
+            {
+                // Those that code decides stay as they were until it has said something new.
+                let mut all = g.mods.around.all.borrow_mut();
+                let before = all.remove(&i).map_or_else(BTreeSet::new, |b| b.0);
+                biomes.extend(l.content.biomes.iter().filter(|b| b.code && before.contains(&b.key)).map(|b| b.key.clone()));
+                all.insert(i, (biomes, near));
+            }
+            ask.iter().for_each(|m| m.player_around(g, &p));
         }
     }
+}
+/// How many tiles of a kind are around the player who was looked at last.
+pub fn tiles_around(g: &Game, kind: i32) -> i32 {
+    usize::try_from(kind).ok().and_then(|k| g.mods.around.counts.borrow().get(k).copied()).unwrap_or(0)
+}
+/// The code of a mod says whether he is in a biome with `code = true`.
+pub fn set_biome(g: &Game, p: &Player, key: &str, on: bool) -> Result<(), String> {
+    if !g.mods.loaded.content.biomes.iter().any(|b| b.code && b.key == key) {
+        return Err(format!("{key} is no biome with code = true"));
+    }
+    if let Some(a) = g.mods.around.all.borrow_mut().get_mut(&p.who_am_i.get()) {
+        if on { drop(a.0.insert(key.to_string())) } else { drop(a.0.remove(key)) }
+    }
+    Ok(())
 }
 pub fn in_biome(g: &Game, p: &Player, key: &str) -> bool {
     g.mods.around.all.borrow().get(&p.who_am_i.get()).is_some_and(|a| a.0.contains(key))
@@ -169,5 +205,5 @@ pub(super) fn known(b: &Biome, id: &super::content::Reader) -> Result<Known, Str
     let said = |e: String| format!("biomes.toml, {}: {e}", b.key);
     let tiles = b.tiles.iter().map(|t| id.known(What::Tile, t)).collect::<Result<_, _>>().map_err(said)?;
     let music = b.music.as_ref().map(|m| id.known(What::Music, m)).transpose().map_err(said)?;
-    Ok(Known { key: b.key.clone(), tiles, count: b.count, places: b.places.clone(), music })
+    Ok(Known { key: b.key.clone(), tiles, count: b.count, places: b.places.clone(), code: b.code, music })
 }

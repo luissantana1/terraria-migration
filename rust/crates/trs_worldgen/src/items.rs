@@ -36,7 +36,7 @@ pub fn set_defaults(g: &Gen, item: &Ref<Object>, type_: i32) {
 pub fn prefix(g: &Gen, item: &Ref<Object>, want: i32) -> bool {
     let mut r = item.record();
     let (accessory, vanity) = (r.accessory != 0, r.vanity != 0);
-    let done = g.rand.with(|s| prefix_item(&mut r, want, s, accessory, vanity, &[]));
+    let done = g.rand.with(|s| prefix_item(&mut r, want, s, accessory, vanity, Default::default()));
     item.set_record(&r);
     done.unwrap_or_else(|_| throw("ArgumentOutOfRangeException: Next(max)")).is_some()
 }

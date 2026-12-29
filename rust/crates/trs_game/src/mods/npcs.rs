@@ -286,6 +286,55 @@ pub fn arrivals(g: &Game, first: i32) -> i32 {
     next
 }
 
+/// `attack = { kind = "throw", shoot = "mod:bolt", damage = 20, knock_back = 2, cooldown = 30, more_cooldown = 15, delay = 1, speed = 8, rise = 10, spread = 0, time = 90, chance = 30,
+/// range = 700 }` of a townsperson. What is not said is as with the one he is like.
+#[derive(Debug, Clone, Default)]
+pub struct Attack {
+    /// Damage, pause, more pause by chance, what is thrown, after how many ticks.
+    pub whole: [Option<i32>; 5],
+    /// Knock-back, speed, how much higher it aims, how wide.
+    part: [Option<f32>; 4],
+    pub shoot: Option<String>,
+    kind: Option<i32>,
+    time: Option<i32>,
+    chance: Option<i32>,
+    range: Option<i32>,
+}
+const ATTACKS: [&str; 4] = ["throw", "shoot", "magic", "swing"];
+pub(super) fn read_attack(mut t: toml::Table) -> Result<Attack, String> {
+    use super::load::{nothing_left, part, text, whole};
+    let mut n = |key: &str, least: i64| t.remove(key).map(|v| whole(&v, least, 1_000_000)).transpose().map_err(|e| format!("{key} {e}"));
+    let whole = [n("damage", 0)?, n("cooldown", 0)?, n("more_cooldown", 0)?, None, n("delay", 0)?];
+    let (time, chance, range) = (n("time", 1)?, n("chance", 0)?, n("range", 0)?);
+    let mut p = |key: &str| t.remove(key).map(|v| part(&v)).transpose().map_err(|e| format!("{key} {e}"));
+    let part = [p("knock_back")?, p("speed")?, p("rise")?, p("spread")?];
+    let kind = text(&mut t, "kind")?.map(|k| ATTACKS.iter().position(|a| *a == k).map(|n| n as i32).ok_or(format!("kind is none of {}", ATTACKS.join(", ")))).transpose()?;
+    let shoot = text(&mut t, "shoot")?;
+    nothing_left(&t)?;
+    Ok(Attack { whole, part, shoot, kind, time, chance, range })
+}
+/// The classes have started: vanilla's lists have the numbers of the mods' townspeople.
+pub(super) fn attacks(g: &Game) {
+    let s = &g.npcid_sets;
+    for (id, a) in &g.mods.loaded.content.attacks {
+        for (list, v) in [(&s.attack_type, a.kind), (&s.attack_time, a.time), (&s.attack_average_chance, a.chance), (&s.danger_detect_range, a.range)] {
+            v.into_iter().for_each(|v| list.get().at(*id as usize).set(v));
+        }
+    }
+}
+fn attack<'a>(g: &'a Game, n: &Npc) -> Option<&'a Attack> {
+    let all = &g.mods.loaded.content.attacks;
+    if all.is_empty() { None } else { all.get(&npc_kind(g, n)) }
+}
+/// In `NPC.AI_007_TownEntities`, when vanilla has chosen the numbers of an attack.
+pub fn town_whole(g: &Game, n: Npc, what: i32, vanilla: i32) -> i32 {
+    // Vanilla takes a chance below the additional pause, which is at least one.
+    attack(g, &n).and_then(|a| a.whole[what as usize]).unwrap_or(vanilla).max(if what == 2 { 1 } else { i32::MIN })
+}
+pub fn town_part(g: &Game, n: Npc, what: i32, vanilla: f32) -> f32 {
+    attack(g, &n).and_then(|a| a.part[what as usize]).unwrap_or(vanilla)
+}
+
 /// `Main.shop` has a hundred places.
 const MOST_SHOPS: usize = 100 - FIRST_SHOP as usize;
 

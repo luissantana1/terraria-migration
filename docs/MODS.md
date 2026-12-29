@@ -26,7 +26,7 @@ characters and worlds. The folder is read again each time one of its rows is ope
 | `recipes.toml`, `drops.toml`, `shops.toml` | what is added, and with `[[remove]]` what is taken away |
 | `projectiles.toml`, `buffs.toml`, `npcs.toml` | shots, buffs, enemies, bosses and townspeople |
 | `tiles.toml` | `[[tile]]` blocks, ores, furniture, chests, doors, signs, banners; `[[wall]]` |
-| `biomes.toml` | a biome: which `tiles` and how many (`count`), or `where`; its `music` |
+| `biomes.toml` | a biome: which `tiles` and how many (`count`), or `where`, or `code = true` (`player_around` says who is in it, once a second); its `music` |
 | `equipment.toml`, `mounts.toml` | kinds of damage, prefixes, sets; mounts |
 | `settings.toml` | `[[setting]]` a switch, number, choice or list of things and `[[key]]`; shown under *Mods*, *Mod Settings*, and in a world in the settings window; the keys also under *Mods*, *Controls*, a section for each mod. Games with mods have controls of their own (`Saves/Modded/input profiles.json`, at first a copy of the others); *Settings*, *Controls* of the title has those of vanilla and no key of a mod |
 | `talks.toml` | a button of the mod when somebody talks to an NPC |
@@ -47,6 +47,14 @@ start; never write one down.
 **`when` and `where`.** forest, surface, sky, underground, cavern, underworld, corruption, crimson, hallow, jungle, snow, desert, beach, dungeon,
 glowing_mushroom, graveyard, meteor, underground_desert, water, day, night, rain, blood_moon, eclipse, or a biome `mod:name`. Drops and shops ask instead
 for hardmode, before_hardmode, expert, not_expert, master, after_plantera, or `after:mod:name` (a mark set in this world, such as a beaten boss).
+
+**Prefixes** come by themselves on what `for` names: sword, spear, gun, magic, summon, boomerang, accessory, `weapon` (all of them), or a kind of damage
+`mod:name`. `seldom = true`: less often; `never = true`: only code and reforging by name give it.
+**Mounts** start as one of vanilla (`like`) or from nothing; then `frames`, `height`, `rider_offsets`, `standing = [first, count, delay]` and the others
+listed at the top of `rust/crates/trs_game/src/mods/gear.rs` say the rest. Pictures: `Images/NAME_mount_back.png`, `_front`, `_back_extra`, `_front_extra`,
+each also with `_glow`.
+**Townspeople** fight with `attack = { kind = "throw", shoot = "ThrowingKnife", damage = 20, knock_back = 4.0, cooldown = 30, time = 60, range = 600 }`
+(`kind` also shoot, magic, swing). A `[[sell]]` with `asks = N` is only sold when `npc_NAME_sells(npc, N)` says 1.
 
 ## Code
 

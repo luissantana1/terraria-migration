@@ -46,6 +46,13 @@
 //! player_message(from: i32, length: i32)              the mod at another computer has sent something (`send_to`); `heard` reads it. from: a player, -1 the server
 //! command_NAME(player: i32)                           somebody has written /NAME in the chat; `heard` reads what follows
 //! talk_NAME(player: i32, npc: i32)                    the button NAME of `talks.toml` was used; `talk` says what the NPC answers
+//! player_around(player: i32)                          about once a second, for each player, when the tiles around him are counted (`tiles_around`): `set_biome` says in which biomes with `code = true` he is
+//! npc_NAME_sells(npc: i32, n: i32) -> i32             whether what `shops.toml` has with `asks = n` is sold now by the townsperson of this kind (not a slot)
+//! prefix_NAME_equip(player: i32)                      each tick something worn has this word (prefix)
+//! mount_NAME_tick(player: i32)                        each tick he rides it
+//! mount_NAME_frame(player: i32, state: i32, speed_x: f32, speed_y: f32) -> i32      which of its pictures shows; 0: vanilla does not choose
+//! mount_NAME_ability(player: i32, x: f32, y: f32, on: i32)
+//! mount_NAME_on(player: i32) -> i32, mount_NAME_off(player: i32) -> i32              he gets on or off; 0: without vanilla's dust
 //! world_tick()                                       before each tick of a world (only where the world is: alone or at the server)
 //! world_spawn() -> i32                                0: vanilla lets nothing appear by itself this tick
 //! world_generate()                                    once in a new world, after vanilla's passes and the ores
@@ -101,6 +108,10 @@ extern "C" {
     fn place_tile(x: i32, y: i32, kind: i32) -> i32;
     fn place_wall(x: i32, y: i32, kind: i32) -> i32;
     fn break_tile(x: i32, y: i32, leave: i32);
+    #[link_name = "tiles_around"]
+    fn how_many_around(kind: i32) -> i32;
+    #[link_name = "set_biome"]
+    fn put_biome(player: i32, name: *const u8, len: i32, on: i32);
     fn talk(text: *const u8, len: i32);
     fn say(text: *const u8, len: i32);
     fn setting(name: *const u8, len: i32) -> f64;
@@ -520,6 +531,14 @@ pub fn run_shader(name: &str, strength: f32, own: [f32; 3]) {
 }
 pub fn is_in_biome(player: Player, name: &str) -> bool {
     unsafe { in_biome(player.0, name.as_ptr(), name.len() as i32) != 0 }
+}
+/// How many tiles of a kind are around the player of `player_around`: 85 tiles wide and 62 high, as vanilla counts for its biomes.
+pub fn tiles_around(kind: i32) -> i32 {
+    unsafe { how_many_around(kind) }
+}
+/// In `player_around`: whether he is in a biome of the mod with `code = true`.
+pub fn set_biome(player: Player, name: &str, on: bool) {
+    unsafe { put_biome(player.0, name.as_ptr(), name.len() as i32, on as i32) }
 }
 
 /// A number that is asked for once: `static BOLT: Number = Number::new(names::PROJECTILE, "ember_bolt");`, then `BOLT.get()`.

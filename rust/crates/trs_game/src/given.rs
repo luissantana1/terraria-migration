@@ -256,7 +256,7 @@ pub fn item_prefix_i32_ref_bool(g: &Game, item: &Ref<item::Object>, want: i32, t
     // Which words fit goes by lists of vanilla's kinds: a mod's item gets those of the one it is like.
     let kind = r.type_;
     r.type_ = g.mods.loaded.item(kind).map_or(kind, |m| m.like);
-    let done = g.rand().with(|s| prefix_item(&mut r, want, s, accessory, vanity, &g.mods.loaded.content.gear.rolls)).unwrap_or_else(|_| throw("ArgumentOutOfRangeException: Next(max)"));
+    let done = g.rand().with(|s| prefix_item(&mut r, want, s, accessory, vanity, crate::mods::gear::words(g, kind))).unwrap_or_else(|_| throw("ArgumentOutOfRangeException: Next(max)"));
     r.type_ = kind;
     item.set_record(&r);
     *top = done.unwrap_or(false);

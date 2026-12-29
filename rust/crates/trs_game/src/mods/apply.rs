@@ -162,6 +162,9 @@ pub fn shop(g: &Game, shop: Ref<chest::Object>, kind: i32, mut num: i32) -> i32 
         if !s.when.as_ref().is_none_or(|k| holds(g, k)) {
             continue;
         }
+        if s.asks.as_ref().is_some_and(|(of, npc, n)| !g.mods.who(super::hooks::Of::Npc, *npc).iter().filter(|m| m.name() == of).all(|m| m.sells(g, *npc, *n))) {
+            continue;
+        }
         // The last place stays free, as in vanilla: things sold are bought back from there.
         let Some(at) = (0..39).find(|i| all.at(*i as usize).get().type_.get() == 0) else { break };
         let i = all.at(at as usize).get();
@@ -347,7 +350,7 @@ pub fn frame(g: &Game) -> Option<Vec<u8>> {
     all.walls = l.walls().map(|(_, w)| modded::ModWall { key: w.key.clone(), like: w.like, image: file(&w.image) }).collect();
     let gear = &c.gear;
     all.worn = gear.worn.clone();
-    all.mounts = gear.mounts.iter().map(|(m, buff)| modded::ModMount { buff: *buff, images: m.images.clone().map(|i| i.map_or(String::new(), |p| p.to_string_lossy().into_owned())) }).collect();
+    all.mounts = gear.mounts.iter().map(|(m, buff)| modded::ModMount { buff: *buff, look: m.own_look.then(|| super::gear::look(g, *buff)), images: m.images.clone().map(|i| i.map_or(String::new(), |p| p.to_string_lossy().into_owned())) }).collect();
     all.prefixes = gear.prefixes.iter().map(|p| modded::ModPrefix { key: p.key.clone(), title: p.title.clone(), tooltip: p.tooltip.clone() }).collect();
     all.classes = gear.classes.iter().map(|c| c.title.clone()).collect();
     all.classed = gear.classed.iter().map(|(i, c)| (*i, *c)).collect();

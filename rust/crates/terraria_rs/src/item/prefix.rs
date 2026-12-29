@@ -41,16 +41,30 @@ pub struct OwnPrefix {
     pub mult: PrefixMult,
     pub value: f32,
     pub lists: Vec<usize>,
+    /// Kinds of damage of mods whose weapons get it.
+    pub classes: Vec<i32>,
     pub seldom: bool,
+    /// It never comes by itself: only what sells or drops the item gives it.
+    pub never: bool,
 }
 fn own_of(own: &[OwnPrefix], prefix: i32) -> Option<&OwnPrefix> {
     own.get(usize::try_from(prefix.checked_sub(VANILLA_PREFIXES)?).ok()?)
 }
-/// Everything a type can roll.
-fn rolls(item_type: i32, accessory: bool, vanity: bool, own: &[OwnPrefix]) -> Option<Vec<i32>> {
+/// The words of mods, and of what kind of damage of a mod the item is that rolls.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Own<'a> {
+    pub all: &'a [OwnPrefix],
+    pub class: Option<i32>,
+}
+/// `PrefixLegacy`: the words any weapon can have.
+const ANY_WEAPON: [i32; 24] = [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 53, 54, 55, 56, 57, 59, 60, 61];
+/// Everything a type can roll. Weapons of a kind of damage that has words of its own get those and what any weapon can have.
+pub fn rolls(item_type: i32, accessory: bool, vanity: bool, own: Own) -> Option<Vec<i32>> {
     let n = list_of(item_type, accessory, vanity)?;
-    let more = (VANILLA_PREFIXES..).zip(own).filter(|(_, o)| o.lists.contains(&n)).map(|(id, _)| id);
-    Some(LISTS[n].iter().copied().chain(more).collect())
+    let class = own.class.filter(|c| !accessory && own.all.iter().any(|o| o.classes.contains(c)));
+    let fits = |o: &OwnPrefix| class.map_or_else(|| o.lists.contains(&n), |c| o.classes.contains(&c));
+    let more = (VANILLA_PREFIXES..).zip(own.all).filter(|(_, o)| !o.never && fits(o)).map(|(id, _)| id);
+    Some((if class.is_some() { &ANY_WEAPON[..] } else { LISTS[n] }).iter().copied().chain(more).collect())
 }
 
 /// `Item.CanHavePrefixes`.
@@ -60,7 +74,7 @@ pub fn can_have_prefixes(item_type: i32, accessory: bool, vanity: bool) -> bool 
 
 /// `Item.RollAPrefix(random, ref rolledPrefix)`: one `Next(length)` draw from the type's list. `None` when the type has
 /// no list (the C# returns false and leaves the prefix as it was).
-pub(crate) fn roll_a_prefix(rng: &mut UnifiedRandom, item_type: i32, accessory: bool, vanity: bool, own: &[OwnPrefix]) -> Option<i32> {
+pub(crate) fn roll_a_prefix(rng: &mut UnifiedRandom, item_type: i32, accessory: bool, vanity: bool, own: Own) -> Option<i32> {
     let list = rolls(item_type, accessory, vanity, own)?;
     let k = rng.next_max(list.len() as i32).ok()? as usize;
     Some(list[k])
@@ -149,13 +163,13 @@ impl RoundTiesEven for f32 {
 }
 
 /// `Item.BestPrefixValue()`: the largest value among the type's rollable prefixes that do not refuse the item.
-pub(crate) fn best_prefix_value(rec: &ItemRecord, accessory: bool, vanity: bool, own: &[OwnPrefix]) -> f32 {
+pub(crate) fn best_prefix_value(rec: &ItemRecord, accessory: bool, vanity: bool, own: Own) -> f32 {
     let Some(list) = rolls(rec.type_, accessory, vanity, own) else {
         return 0.0;
     };
     let mut num = 0.0f32;
     for p in list {
-        if let Some(st) = try_get_prefix_stat_multipliers(p, rec.damage, rec.use_animation, rec.mana, rec.knock_back, own) {
+        if let Some(st) = try_get_prefix_stat_multipliers(p, rec.damage, rec.use_animation, rec.mana, rec.knock_back, own.all) {
             num = num.max(st.value);
         }
     }
@@ -171,7 +185,7 @@ pub fn prefix_item(
     rng: &mut UnifiedRandom,
     accessory: bool,
     vanity: bool,
-    own: &[OwnPrefix],
+    own: Own,
 ) -> Result<Option<bool>, ()> {
     if want == 0 {
         return Ok(None);
@@ -202,13 +216,13 @@ pub fn prefix_item(
                 None => return Ok(None),
             }
         }
-        if want == -1 && own_of(own, rolled).map_or(PREFIX_ID_SET_REDUCED_NATURAL_CHANCE.get(rolled) != 0, |o| o.seldom) && rng.next_max(3)? != 0 {
+        if want == -1 && own_of(own.all, rolled).map_or(PREFIX_ID_SET_REDUCED_NATURAL_CHANCE.get(rolled) != 0, |o| o.seldom) && rng.next_max(3)? != 0 {
             rolled = 0;
         }
         if want == -4 {
             rolled = 0;
         }
-        match try_get_prefix_stat_multipliers(rolled, rec.damage, rec.use_animation, rec.mana, rec.knock_back, own) {
+        match try_get_prefix_stat_multipliers(rolled, rec.damage, rec.use_animation, rec.mana, rec.knock_back, own.all) {
             Some(st) => {
                 dmg = st.mult.dmg;
                 kb = st.mult.kb;
@@ -305,7 +319,7 @@ mod tests {
         r.shoot_speed = 1.0;
         r.value = 2000;
         let mut rng = UnifiedRandom::new(1);
-        assert_eq!(prefix_item(&mut r, 5, &mut rng, false, false, &[]), Ok(Some(false)));
+        assert_eq!(prefix_item(&mut r, 5, &mut rng, false, false, Own::default()), Ok(Some(false)));
         assert_eq!({ r.damage }, 12);
         assert_eq!({ r.prefix }, 5);
         assert_eq!({ r.rare }, 1);
@@ -313,8 +327,8 @@ mod tests {
         assert_eq!({ r.value }, (2000f32 * (1.15f32 * 1.15f32)) as i32);
         // want 0 never rolls; -3 is the "true" no-op.
         let mut r2 = r;
-        assert_eq!(prefix_item(&mut r2, 0, &mut rng, false, false, &[]), Ok(None));
-        assert_eq!(prefix_item(&mut r2, -3, &mut rng, false, false, &[]), Ok(Some(false)));
+        assert_eq!(prefix_item(&mut r2, 0, &mut rng, false, false, Own::default()), Ok(None));
+        assert_eq!(prefix_item(&mut r2, -3, &mut rng, false, false, Own::default()), Ok(Some(false)));
         assert_eq!({ r2.damage }, { r.damage });
     }
 
@@ -323,16 +337,20 @@ mod tests {
         let mut rng = UnifiedRandom::new(12345);
         let mut expected_rng = UnifiedRandom::new(12345);
         let k = expected_rng.next_max(PREFIXES_FOR_SWORDS.len() as i32).unwrap() as usize;
-        assert_eq!(roll_a_prefix(&mut rng, 1, false, false, &[]), Some(PREFIXES_FOR_SWORDS[k]));
-        assert_eq!(roll_a_prefix(&mut rng, 0, false, false, &[]), None);
+        assert_eq!(roll_a_prefix(&mut rng, 1, false, false, Own::default()), Some(PREFIXES_FOR_SWORDS[k]));
+        assert_eq!(roll_a_prefix(&mut rng, 0, false, false, Own::default()), None);
     }
 
     #[test]
     fn a_mods_prefix_is_rolled_and_applied() {
         let mult = PrefixMult { dmg: 1.5, crt: 3, ..prefix_mult(0) };
-        let own = [OwnPrefix { mult, value: 2.0, lists: vec![0], seldom: false }];
-        assert_eq!(rolls(1, false, false, &own).unwrap()[40..], [98]);
-        assert_eq!(rolls(64, false, false, &own).unwrap().len(), PREFIXES_FOR_MAGIC.len());
+        let own = [OwnPrefix { mult, value: 2.0, lists: vec![0], classes: vec![], seldom: false, never: false }];
+        assert_eq!(rolls(1, false, false, Own { all: &own, class: None }).unwrap()[40..], [98]);
+        assert_eq!(rolls(64, false, false, Own { all: &own, class: None }).unwrap().len(), PREFIXES_FOR_MAGIC.len());
+        // For the weapons of a kind of damage of a mod: what any weapon can have, and it.
+        let own = [OwnPrefix { lists: vec![], classes: vec![4], ..own[0].clone() }];
+        let of = |class| rolls(1, false, false, Own { all: &own, class }).unwrap();
+        assert_eq!((of(Some(4)).len(), of(Some(4))[24], of(Some(5)), of(None).len()), (25, 98, PREFIXES_FOR_SWORDS.to_vec(), PREFIXES_FOR_SWORDS.len()));
         let st = try_get_prefix_stat_multipliers(98, 10, 20, 0, 2.0, &own).unwrap();
         assert!((st.value - 1.5 * 1.06 * 2.0).abs() < 1e-5);
     }

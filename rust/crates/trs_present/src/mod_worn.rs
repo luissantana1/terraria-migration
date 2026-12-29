@@ -1,10 +1,11 @@
 //! Plan 82, 14c-3b: what a mod's worn pieces and mounts look like. The drawing knows vanilla's numbers only: a piece of a mod is drawn as the one it is like,
 //! and its own picture takes the place of that one's.
 
-use crate::mount_data::MOUNT_ROWS;
+use crate::mount_data::{MountRow, MOUNT_ROWS};
 use crate::player_body::BodyEnv;
 use crate::player_quad::DrawData;
-use terraria_rs::item::modded::{all, mount_key, worn_key, Mods, WORN};
+use std::cell::RefCell;
+use terraria_rs::item::modded::{all, mount_key, worn_key, ModMount, Mods, VANILLA_MOUNTS, WORN};
 use terraria_rs::sim::snapshot::PlayerSnap;
 
 /// The picture of vanilla and the one in its place; an empty one: it is not drawn.
@@ -25,8 +26,43 @@ pub fn like(p: &PlayerSnap, beard: &mut i32) -> Option<(PlayerSnap, Instead)> {
         12: face face_head face_mask face_flower; 13: balloon balloon_front;
     }
     *beard = piece(&mods, 14, *beard, &mut names);
+    if let Some(n) = mods.mounts.iter().position(|m| p.mount_buff > 0 && m.buff == p.mount_buff && m.look.is_some()) {
+        // It is drawn by its own row (`mount_row`).
+        q.mount_type = VANILLA_MOUNTS + n as i32;
+        return Some((q, Instead(names)));
+    }
     mount(&mods, p, &mut names);
     (!names.is_empty()).then_some((q, Instead(names)))
+}
+
+thread_local! {
+    /// The rows of the mods' mounts, for the mods of this number.
+    static ROWS: RefCell<(u64, Vec<Option<MountRow>>)> = const { RefCell::new((u64::MAX, vec![])) };
+}
+/// How a mount is drawn: vanilla's row, or that of a mod's mount that is laid out in its own way.
+pub fn mount_row(kind: i32) -> Option<MountRow> {
+    if kind < VANILLA_MOUNTS {
+        return usize::try_from(kind).ok().and_then(|k| MOUNT_ROWS[k]);
+    }
+    let (now, mods) = all();
+    ROWS.with_borrow_mut(|r| {
+        if r.0 != now {
+            // They stay in memory: a few hundred bytes each time other mods are loaded.
+            let kept = |s: String| -> &'static str { s.leak() };
+            let row = |m: &ModMount| {
+                let (l, name) = (m.look.as_ref()?, |n: usize| if m.images[n].is_empty() { "" } else { kept(mount_key(m.buff, n)) });
+                Some(MountRow {
+                    back_texture: name(0), front_texture: name(1), back_texture_extra: name(2), front_texture_extra: name(3),
+                    back_texture_glow: name(4), front_texture_glow: name(5), back_texture_extra_glow: name(6), front_texture_extra_glow: name(7),
+                    total_frames: l.frames, texture_width: l.size.0, texture_height: l.size.1, x_offset: l.offset.0, y_offset: l.offset.1,
+                    player_yoffsets: l.rider_offsets.clone().leak(), minecart: l.minecart, buff: m.buff,
+                    ..MOUNT_ROWS[1].expect("vanilla's bunny")
+                })
+            };
+            *r = (now, mods.mounts.iter().map(row).collect());
+        }
+        r.1.get((kind - VANILLA_MOUNTS) as usize).copied().flatten()
+    })
 }
 
 /// The number of the one it is like.

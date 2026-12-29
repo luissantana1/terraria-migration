@@ -153,8 +153,19 @@ pub const VANILLA_MOUNTS: i32 = 66;
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModMount {
     pub buff: i32,
-    /// Behind the rider, before him, and what vanilla has besides at both; all empty: as the one it is like.
-    pub images: [String; 4],
+    /// Behind the rider, before him, what vanilla has besides at both, and what of the four shines; all empty: as the one it is like.
+    pub images: [String; 8],
+    /// It is laid out in its own way.
+    pub look: Option<MountLook>,
+}
+/// How the pictures of a mod's mount lie, as vanilla's `MountData` has it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MountLook {
+    pub frames: i32,
+    pub size: (i32, i32),
+    pub offset: (i32, i32),
+    pub rider_offsets: Vec<i32>,
+    pub minecart: bool,
 }
 /// A mod's prefix, from `prefix::VANILLA_PREFIXES` on.
 #[derive(Clone, Debug, PartialEq)]
@@ -619,6 +630,11 @@ pub fn frame(all: &Mods) -> Vec<u8> {
     for m in &all.mounts {
         b.number(m.buff);
         m.images.iter().for_each(|s| b.text(s));
+        b.number(m.look.is_some() as i32);
+        if let Some(l) = &m.look {
+            [l.frames, l.size.0, l.size.1, l.offset.0, l.offset.1, l.minecart as i32].into_iter().for_each(|n| b.number(n));
+            b.numbers(&l.rider_offsets);
+        }
     }
     b.number(all.prefixes.len() as i32);
     all.prefixes.iter().flat_map(|p| [&p.key, &p.title, &p.tooltip]).for_each(|s| b.text(s));
@@ -698,7 +714,18 @@ pub fn decode(b: &[u8]) -> Result<Mods, String> {
         })?,
         walls: r.list(|r| Ok(ModWall { like: r.number()?, key: r.text()?, image: r.text()? }))?,
         worn: r.list(|r| Ok(ModWorn { at: r.number()?, own: r.number()?, like: r.number()?, image: r.text()? }))?,
-        mounts: r.list(|r| Ok(ModMount { buff: r.number()?, images: [r.text()?, r.text()?, r.text()?, r.text()?] }))?,
+        mounts: r.list(|r| Ok(ModMount {
+            buff: r.number()?,
+            images: [r.text()?, r.text()?, r.text()?, r.text()?, r.text()?, r.text()?, r.text()?, r.text()?],
+            look: match r.number()? {
+                0 => None,
+                _ => {
+                    let mut n = || r.number();
+                    let (frames, size, offset, minecart) = (n()?, (n()?, n()?), (n()?, n()?), n()? != 0);
+                    Some(MountLook { frames, size, offset, minecart, rider_offsets: r.list(Rest::number)? })
+                }
+            },
+        }))?,
         prefixes: r.list(|r| Ok(ModPrefix { key: r.text()?, title: r.text()?, tooltip: r.text()? }))?,
         classes: r.list(Rest::text)?,
         classed: r.pairs()?,
@@ -741,9 +768,11 @@ mod tests {
         let tile = ModTile { key: "test:ore".into(), like: 107, title: "O".into(), image: String::new(), light: Some([0.5, 0.0, 1.0]) };
         let wall = ModWall { key: "test:wall".into(), like: 4, image: "/w.png".into() };
         let worn = ModWorn { at: 9, own: 52, like: 3, image: "/wings.png".into() };
-        let mount = ModMount { buff: 402, images: ["/m.png".into(), String::new(), String::new(), String::new()] };
+        let look = MountLook { frames: 2, size: (40, 80), offset: (-3, 4), rider_offsets: vec![7, 9], minecart: true };
+        let mut mount = ModMount { buff: 402, images: Default::default(), look: Some(look) };
+        mount.images[0] = "/m.png".into();
         let prefix = ModPrefix { key: "test:hot".into(), title: "Hot".into(), tooltip: "+1\n+2".into() };
-        let all = Mods { worn: vec![worn], mounts: vec![mount], prefixes: vec![prefix], classes: vec!["ember damage".into()], classed: vec![(4, 0), (6196, 0)], tiles: vec![tile.clone(), ModTile { light: None, ..tile }], walls: vec![wall], stations: vec![755], npcs: vec![npc], pages: vec![page], items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())], music: vec!["/m.wav".into()], pictures: vec![("a:b".into(), "/b.png".into())], shaders: vec![ModShader { key: "a:s".into(), sky: true, file: "/s.sky.glsl".into() }], keys: vec![("a:k".into(), "G".into())] };
+        let all = Mods { worn: vec![worn], mounts: vec![mount.clone(), ModMount { look: None, ..mount }], prefixes: vec![prefix], classes: vec!["ember damage".into()], classed: vec![(4, 0), (6196, 0)], tiles: vec![tile.clone(), ModTile { light: None, ..tile }], walls: vec![wall], stations: vec![755], npcs: vec![npc], pages: vec![page], items: vec![item.clone(), item], projectiles: vec![shot], buffs: vec![buff], sounds: vec!["/a.wav".into()], changed: vec![changed], recipes: vec![recipe], groups: vec![vec![], vec![9, 6196]], texts: vec![("A.b".into(), "c".into())], music: vec!["/m.wav".into()], pictures: vec![("a:b".into(), "/b.png".into())], shaders: vec![ModShader { key: "a:s".into(), sky: true, file: "/s.sky.glsl".into() }], keys: vec![("a:k".into(), "G".into())] };
         let b = frame(&all);
         assert_eq!(decode(&b), Ok(all));
         assert!((0..b.len()).all(|n| decode(&b[..n]).is_err()));

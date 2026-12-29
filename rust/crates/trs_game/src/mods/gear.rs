@@ -7,9 +7,11 @@
 //!                  class = "test:ember", mount = "test:strider"
 //! equipment.toml   [[class]] name, title = "ember damage", like = "magic" (or melee, ranged, summon)
 //!                  [[prefix]] name, title, tooltip, for = ["sword", "accessory"], damage = 1.1, …, crit = 3, equip = { … }
+//!                  `for` also takes "weapon" and a kind of damage of a mod; seldom = true: as vanilla's weak ones; never = true: not by itself
 //!                  [[set]] name, bonus = "…", head = ["test:helmet"], body = […], legs = […], equip = { … }
-//! mounts.toml      [[mount]] name, like = "SlimySaddle" (the item that calls it), buff = "test:strider", run_speed = 8, …
-//!                  Images/NAME_mount_back.png, _mount_front, _mount_back_extra, _mount_front_extra
+//! mounts.toml      [[mount]] name, like = "SlimySaddle" (the item that calls it; without it, all that is not written is nothing, as in a new mount of tModLoader), buff = "test:strider", run_speed = 8, …
+//!                  frames = 6, x_offset, y_offset, rider_offsets = [30, 28, …] (one for each picture), standing = [first, how many, ticks each], running, flying, …
+//!                  Images/NAME_mount_back.png, _mount_front, _mount_back_extra, _mount_front_extra, and each with _glow
 //! ```
 
 use super::content::{names, needed, Content, Reader};
@@ -22,7 +24,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 pub use terraria_rs::item::modded::{ModWorn, VANILLA_MOUNTS, WORN};
-use terraria_rs::item::prefix::OwnPrefix;
+use terraria_rs::item::prefix::{self, Own, OwnPrefix};
 pub use terraria_rs::item::prefix::VANILLA_PREFIXES;
 use terraria_rs::item::prefix::PrefixMult;
 use terraria_rs::item_record::ItemRecord;
@@ -206,10 +208,12 @@ pub struct Prefix {
     pub key: String,
     pub title: String,
     pub tooltip: String,
+    /// The kinds of damage of mods whose weapons get it.
+    classes: Vec<String>,
     equip: Option<Value>,
 }
 /// Which of the lists of `terraria_rs::item::prefix` a word goes into.
-const PREFIX_FOR: [(&str, &[usize]); 7] = [("sword", &[0]), ("spear", &[1]), ("gun", &[2]), ("magic", &[3]), ("summon", &[4]), ("boomerang", &[5, 6]), ("accessory", &[7])];
+const PREFIX_FOR: [(&str, &[usize]); 8] = [("weapon", &[0, 1, 2, 3, 4, 5, 6]), ("sword", &[0]), ("spear", &[1]), ("gun", &[2]), ("magic", &[3]), ("summon", &[4]), ("boomerang", &[5, 6]), ("accessory", &[7])];
 
 #[derive(Debug, Clone)]
 pub struct Set {
@@ -222,10 +226,15 @@ pub struct Set {
 #[derive(Debug, Clone)]
 pub struct Mount {
     pub key: String,
-    pub like: i32,
+    /// `None`: like none of vanilla; what is not said is as in a new mount of tModLoader.
+    pub like: Option<i32>,
     buff: String,
-    /// Behind the rider, before him, more behind, more before.
-    pub images: [Option<PathBuf>; 4],
+    /// `MOUNT_PARTS`.
+    pub images: [Option<PathBuf>; 8],
+    /// Of the picture, when the file does not say it.
+    size: (i32, i32),
+    /// It is laid out in its own way.
+    pub own_look: bool,
     changes: Vec<(String, Value)>,
 }
 
@@ -307,7 +316,9 @@ impl Gear {
         for (p, roll) in &self.prefixes {
             let gives = p.equip.clone().map_or(Ok(Benefits::default()), |v| Benefits::read(v, r)).map_err(|e| format!("equipment.toml, {}: equip: {e}", p.key))?;
             c.gear.prefixes.push(p.clone());
-            c.gear.rolls.push(roll.clone());
+            let mut roll = roll.clone();
+            roll.classes = p.classes.iter().map(|n| r.known(What::Class, n)).collect::<Result<_, _>>().map_err(|e| format!("equipment.toml, {}: for: {e}", p.key))?;
+            c.gear.rolls.push(roll);
             c.gear.prefix_gives.push(gives);
         }
         if before.prefixes.len() + self.prefixes.len() > 255 - VANILLA_PREFIXES as usize {
@@ -390,12 +401,17 @@ fn read_prefix(owner: &str, mut t: Table) -> Result<(Prefix, OwnPrefix), String>
     let said = |e: String| format!("{n}: {e}");
     let title = text(&mut t, "title")?.unwrap_or_else(|| n.clone());
     let tooltip = text(&mut t, "tooltip")?.unwrap_or_default();
-    let mut lists = vec![];
+    let (mut lists, mut classes) = (vec![], vec![]);
     for k in names(&mut t, "for").map_err(said)? {
+        // Weapons of a kind of damage of a mod.
+        if k.contains(':') {
+            classes.push(k);
+            continue;
+        }
         let all: Vec<&str> = PREFIX_FOR.iter().map(|p| p.0).collect();
         lists.extend(PREFIX_FOR.iter().find(|p| p.0 == k).ok_or(format!("{n}: for: {k:?} is none of {}", all.join(", ")))?.1);
     }
-    if lists.is_empty() {
+    if lists.is_empty() && classes.is_empty() {
         return Err(format!("{n}: no for, the kinds of things it comes on"));
     }
     let mut times = |key: &str| {
@@ -406,28 +422,38 @@ fn read_prefix(owner: &str, mut t: Table) -> Result<(Prefix, OwnPrefix), String>
     let mut more = |key: &str| t.remove(key).map_or(Ok(0), |v| whole(&v, -1000, 1000)).map_err(|e| format!("{n}: {key} {e}"));
     let (crt, tagdmg, arpen) = (more("crit")?, more("tag_damage")?, more("armor_penetration")?);
     let seldom = super::load::maybe(&mut t, "seldom")?.unwrap_or(false);
+    let never = super::load::maybe(&mut t, "never")?.unwrap_or(false);
     let equip = t.remove("equip");
     if equip.is_some() && lists != [7] {
         return Err(format!("{n}: equip is for words of accessories only"));
     }
     nothing_left(&t).map_err(said)?;
     let mult = PrefixMult { dmg, kb, spd, size, shtspd, mcst, crt, tagdmg, arpen };
-    Ok((Prefix { key: format!("{owner}:{n}"), title, tooltip, equip }, OwnPrefix { mult, value, lists, seldom }))
+    Ok((Prefix { key: format!("{owner}:{n}"), title, tooltip, classes, equip }, OwnPrefix { mult, value, lists, classes: vec![], seldom, never }))
 }
 
 fn read_mount(folder: &Path, owner: &str, mut t: Table) -> Result<Mount, String> {
     let n = super::load::good_name(&mut t)?;
-    let like = needed(&mut t, "like").map_err(|e| format!("{n}: {e} (the item of vanilla that calls the mount it is like)"))?;
-    let like = crate::state::item_id::search_id(&like).and_then(crate::given::plain_item).map(|r| r.mount_type).filter(|m| *m >= 0).ok_or(format!("{n}: {like:?} is no item of vanilla that calls a mount"))?;
+    let like = text(&mut t, "like")?.map(|like| crate::state::item_id::search_id(&like).and_then(crate::given::plain_item).map(|r| r.mount_type).filter(|m| *m >= 0).ok_or(format!("{n}: {like:?} is no item of vanilla that calls a mount"))).transpose()?;
     let buff = needed(&mut t, "buff").map_err(|e| format!("{n}: {e} (a buff of a mod, like that of the mount)"))?;
-    let mut images = [None, None, None, None];
-    for (i, part) in images.iter_mut().zip(["back", "front", "back_extra", "front_extra"]) {
-        *i = super::load::sheet(folder, &format!("{n}_mount_{part}"), 4096)?.map(|p| p.0);
+    let (mut images, mut size) = ([const { None }; 8], (0, 0));
+    for (i, part) in images.iter_mut().zip(MOUNT_PARTS) {
+        // A sheet with many pictures of a large mount is high.
+        if let Some((file, s)) = super::load::sheet(folder, &format!("{n}_mount_{part}"), 16_384)? {
+            *i = Some(file);
+            size = if size == (0, 0) { s } else { size };
+        }
     }
+    let own_look = like.is_none() || t.keys().any(|k| LAID_OUT.contains(&k.as_str()));
     let changes: Vec<(String, Value)> = t.into_iter().collect();
     changes.iter().try_for_each(|(k, v)| mount_field(&mount_mount_data::Object::default(), k, v).map_err(|e| format!("{n}: {k} {e}")))?;
-    Ok(Mount { key: format!("{owner}:{n}"), like, buff, images, changes })
+    Ok(Mount { key: format!("{owner}:{n}"), like, buff, images, size, own_look, changes })
 }
+
+/// What a picture of it is called after `NAME_mount_`: behind the rider, before him, more behind, more before, and what of them shines.
+pub const MOUNT_PARTS: [&str; 8] = ["back", "front", "back_extra", "front_extra", "back_glow", "front_glow", "back_extra_glow", "front_extra_glow"];
+/// Values that say how its pictures lie.
+const LAID_OUT: [&str; 5] = ["frames", "x_offset", "y_offset", "rider_offsets", "body_frame"];
 
 /// Sets a value of a mount by its name.
 fn mount_field(o: &mount_mount_data::Object, name: &str, v: &Value) -> Result<(), String> {
@@ -447,6 +473,40 @@ fn mount_field(o: &mount_mount_data::Object, name: &str, v: &Value) -> Result<()
         "hovers" => o.uses_hover.set(yes()?),
         "no_extra_jumps" => o.block_extra_jumps.set(yes()?),
         "can_use_wings" => o.can_use_wings.set(yes()?),
+        "frames" => o.total_frames.set(whole(v, 1, 1000)?),
+        "x_offset" => o.x_offset.set(whole(v, -1000, 1000)?),
+        "y_offset" => o.y_offset.set(whole(v, -1000, 1000)?),
+        "rider_x_offset" => o.player_x_offset.set(whole(v, -1000, 1000)?),
+        "head_offset" => o.player_head_offset.set(whole(v, -1000, 1000)?),
+        "height" => o.height_boost.set(whole(v, 0, 1000)?),
+        "body_frame" => o.body_frame.set(whole(v, 0, 19)?),
+        // One for each picture.
+        "rider_offsets" => {
+            let all = v.as_array().ok_or("is not a list of whole numbers")?;
+            o.player_y_offsets.set(Arr::from_vec(all.iter().map(|n| whole(n, -1000, 1000)).collect::<Result<_, _>>()?));
+        }
+        "idle_loop" => o.idle_frame_loop.set(yes()?),
+        "dust" => o.spawn_dust.set(whole(v, 0, 10_000)?),
+        "dust_floats" => o.spawn_dust_no_gravity.set(yes()?),
+        "shines" => o.emits_light.set(yes()?),
+        "fatigue" => o.fatigue_max.set(whole(v, 0, 1_000_000)?),
+        "ability_cooldown" => o.ability_cooldown.set(whole(v, 0, 1_000_000)?),
+        "ability_charge" => o.ability_charge_max.set(whole(v, 0, 1_000_000)?),
+        "ability_duration" => o.ability_duration.set(whole(v, 0, 1_000_000)?),
+        "standing" | "running" | "in_air" | "flying" | "idle" | "swimming" | "dashing" => {
+            let all = v.as_array().filter(|a| a.len() == 3).ok_or("is not [first picture, how many, ticks each]")?;
+            let n = [whole(&all[0], 0, 1000)?, whole(&all[1], 0, 1000)?, whole(&all[2], 0, 100_000)?];
+            let to = match name {
+                "standing" => [&o.standing_frame_start, &o.standing_frame_count, &o.standing_frame_delay],
+                "running" => [&o.running_frame_start, &o.running_frame_count, &o.running_frame_delay],
+                "in_air" => [&o.in_air_frame_start, &o.in_air_frame_count, &o.in_air_frame_delay],
+                "flying" => [&o.flying_frame_start, &o.flying_frame_count, &o.flying_frame_delay],
+                "idle" => [&o.idle_frame_start, &o.idle_frame_count, &o.idle_frame_delay],
+                "swimming" => [&o.swim_frame_start, &o.swim_frame_count, &o.swim_frame_delay],
+                _ => [&o.dashing_frame_start, &o.dashing_frame_count, &o.dashing_frame_delay],
+            };
+            to.iter().zip(n).for_each(|(to, n)| to.set(n));
+        }
         _ => return Err("is not known".into()),
     }
     Ok(())
@@ -490,8 +550,24 @@ pub fn lists(g: &Game) {
         }
     }
     for (id, (m, buff)) in (VANILLA_MOUNTS..).zip(&all.mounts) {
-        same_sets(|f| g.mount_id_sets.visit(f), id, m.like);
+        m.like.into_iter().for_each(|like| same_sets(|f| g.mount_id_sets.visit(f), id, like));
         g.buff_id_sets.mount_type.get().at(*buff as usize).set(id);
+    }
+}
+
+/// How the mount with this buff is drawn.
+pub(super) fn look(g: &Game, buff: i32) -> terraria_rs::item::modded::MountLook {
+    let all = &g.mods.loaded.content.gear.mounts;
+    let made = g.mount.mounts.get();
+    let Some(n) = all.iter().position(|m| m.1 == buff).filter(|_| !made.is_null()) else { return Default::default() };
+    let d = made.at(VANILLA_MOUNTS as usize + n).get();
+    let offsets = d.player_y_offsets.get();
+    terraria_rs::item::modded::MountLook {
+        frames: d.total_frames.get(),
+        size: (d.texture_width.get(), d.texture_height.get()),
+        offset: (d.x_offset.get(), d.y_offset.get()),
+        rider_offsets: (0..offsets.len() as usize).map(|n| offsets.at(n).get()).collect(),
+        minecart: d.minecart.get(),
     }
 }
 
@@ -505,9 +581,12 @@ pub fn mounts(g: &Game) {
     }
     let made = g.mount.mounts.get();
     for (id, (m, buff)) in (VANILLA_MOUNTS..).zip(&g.mods.loaded.content.gear.mounts) {
-        let (from, to) = (made.at(m.like as usize).get(), Ref::new(mount_mount_data::Object::default()));
+        let to = Ref::new(mount_mount_data::Object::default());
+        // As `new MountData()` has it.
+        to.delegations.set(mount_mount_delegates_data::new(g));
         let mut others = 0;
-        to.visit(&mut |name, new| {
+        let from = m.like.map(|l| made.at(l as usize).get());
+        if let Some(from) = from { to.visit(&mut |name, new| {
             from.visit(&mut |n, old| {
                 let (true, Some(new), Some(old)) = (n == name, new.any(), old.any()) else { return };
                 macro_rules! kinds {
@@ -519,10 +598,22 @@ pub fn mounts(g: &Game) {
                 kinds!(i32 f32 bool Vector3 Arr<i32> Ref<mount_mount_delegates_data::Object>);
                 others += 1;
             });
-        });
+        }); }
         assert_eq!(others, 0, "a value of mounts of a kind that is not copied");
         m.changes.iter().for_each(|(k, v)| mount_field(&to, k, v).expect("checked when it was read"));
         to.buff.set(*buff);
+        if m.own_look {
+            // Vanilla has the size of the picture here; one without a list of offsets has none.
+            to.texture_width.set(m.size.0);
+            to.texture_height.set(m.size.1);
+            let frames = to.total_frames.get().max(1);
+            to.total_frames.set(frames);
+            let offsets = to.player_y_offsets.get();
+            if offsets.is_null() || offsets.len() < frames {
+                let had = |n: usize| if !offsets.is_null() && (n as i32) < offsets.len() { offsets.at(n).get() } else { 0 };
+                to.player_y_offsets.set(Arr::from_vec((0..frames as usize).map(had).collect()));
+            }
+        }
         made.at(id as usize).set(to);
     }
 }
@@ -620,7 +711,23 @@ pub fn equip(g: &Game, p: Player, i: Item) {
 pub fn equip_prefix(g: &Game, p: Player, i: Item) {
     if let Some(b) = usize::try_from(i.prefix.get() as i32 - VANILLA_PREFIXES).ok().and_then(|n| g.mods.loaded.content.gear.prefix_gives.get(n)) {
         b.give(g, &p);
+        g.mods.who(Of::Prefix, i.prefix.get() as i32).iter().for_each(|m| m.prefix_equip(g, &p));
     }
+}
+
+/// The words of mods, for an item of this kind.
+pub fn words(g: &Game, kind: i32) -> Own<'_> {
+    let all = &g.mods.loaded.content.gear;
+    Own { all: &all.rolls, class: all.classed.get(&kind).copied() }
+}
+/// `Item.GetRollablePrefixes`: with those of mods.
+pub fn rolls(g: &Game, i: Item, vanilla: Arr<i32>) -> Arr<i32> {
+    let (own, kind) = (words(g, i.type_.get()), i.type_.get());
+    if own.all.is_empty() || vanilla.is_null() {
+        return vanilla;
+    }
+    let like = g.mods.loaded.item(kind).map_or(kind, |m| m.like);
+    prefix::rolls(like, i.accessory.get(), i.vanity.get(), own).map_or(vanilla, Arr::from_vec)
 }
 
 /// When what is worn has counted.
@@ -688,5 +795,30 @@ pub fn mount_number(g: &Game, m: Ref<mount::Object>) -> i32 {
 }
 #[inline]
 pub fn mount_like(g: &Game, kind: i32) -> i32 {
-    g.mods.loaded.content.gear.mount(kind).map_or(kind, |m| m.0.like)
+    // One that is like none has its own number: nothing of vanilla's that goes by kinds is meant for it.
+    g.mods.loaded.content.gear.mount(kind).map_or(kind, |m| m.0.like.unwrap_or(kind))
+}
+
+/// The mods that listen to the mount somebody rides.
+fn riding(g: &Game, m: Ref<mount::Object>) -> &[std::rc::Rc<dyn super::hooks::Hooks>] {
+    if g.mods.loaded.content.gear.mounts.is_empty() {
+        return &[];
+    }
+    let kind = mount_number(g, m);
+    if kind < VANILLA_MOUNTS { &[] } else { g.mods.who(Of::Mount, kind) }
+}
+pub fn mount_tick(g: &Game, m: Ref<mount::Object>, p: Player) {
+    riding(g, m).iter().for_each(|h| h.mount_tick(g, &p));
+}
+pub fn mount_frame(g: &Game, m: Ref<mount::Object>, p: Player, state: i32, speed: trs_worldgen::vals::Vector2) -> bool {
+    ask(riding(g, m), |h| h.mount_frame(g, &p, state, speed))
+}
+pub fn mount_ability(g: &Game, m: Ref<mount::Object>, p: Player, at: trs_worldgen::vals::Vector2, on: bool) {
+    riding(g, m).iter().for_each(|h| h.mount_ability(g, &p, at, on));
+}
+pub fn mount_on(g: &Game, m: Ref<mount::Object>, p: Player) -> bool {
+    ask(riding(g, m), |h| h.mount_on(g, &p))
+}
+pub fn mount_off(g: &Game, m: Ref<mount::Object>, p: Player) -> bool {
+    ask(riding(g, m), |h| h.mount_off(g, &p))
 }

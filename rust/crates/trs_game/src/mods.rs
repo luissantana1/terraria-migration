@@ -99,7 +99,7 @@ pub fn item_key(g: &Game, id: i32) -> trs_worldgen::rt::Str {
 }
 
 pub use apply::{drops, projectile_numbers, recipes, shop};
-pub use gear::{class_crit, class_damage, equip, equip_prefix, item_tick, mount_like, mount_number, player_dies, player_hurt, player_start, player_tick, prefix_count, prefix_part, projectile_crit, reset_player};
+pub use gear::{class_crit, class_damage, equip, equip_prefix, item_tick, mount_ability, mount_frame, mount_like, mount_number, mount_off, mount_on, mount_tick, rolls, player_dies, player_hurt, player_start, player_tick, prefix_count, prefix_part, projectile_crit, reset_player};
 pub use hooks::*;
 pub use npcs::*;
 pub use biomes::{banner_item, banner_kill, banner_kills, banner_near, banner_npc, npc_banner};
@@ -119,6 +119,7 @@ pub fn after(g: &Game) {
 /// The classes have started: a mod's things stand in vanilla's lists where the ones they are like stand, and the mods' code listens from now on.
 pub fn start(g: &Game) {
     apply::sets(g);
+    npcs::attacks(g);
     settings::start(g);
     // Which words (prefixes) an item can have goes by lists of kinds.
     let s = &g.prefix_legacy_item_sets;

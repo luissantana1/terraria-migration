@@ -62,6 +62,8 @@ pub struct Content {
     /// What an NPC of a mod sounds like when it is hit and when it dies.
     pub npc_sounds: HashMap<i32, [Option<i32>; 2]>,
     pub biomes: Vec<super::biomes::Known>,
+    /// How the townspeople of mods attack.
+    pub attacks: HashMap<i32, super::npcs::Attack>,
     /// 14c-3b.
     pub gear: super::gear::All,
 }
@@ -118,6 +120,8 @@ pub struct Sale {
     pub item: i32,
     pub price: Option<i32>,
     pub when: Option<When>,
+    /// The mod whose code is asked, about whose shop, and with which number.
+    pub asks: Option<(String, i32, i32)>,
 }
 
 /// `Recipe.maxRequirements`.
@@ -131,7 +135,7 @@ const SHOPS: [(i32, i32); 24] = [
 
 impl Content {
     /// What a mod's files say. `id` knows the items of mods that are loaded, and the mod's own.
-    pub fn read(folder: &Path, id: &dyn Fn(What, &str) -> Option<i32>) -> Result<Content, String> {
+    pub fn read(own: &str, folder: &Path, id: &dyn Fn(What, &str) -> Option<i32>) -> Result<Content, String> {
         let (mut c, r) = (Content::default(), Reader { id });
         r.file(folder, "items.toml", &["change"], |_, t| {
             let i = r.item(t, "item")?;
@@ -177,6 +181,7 @@ impl Content {
         })?;
         r.file(folder, "shops.toml", &["sell", "remove"], |kind, t| {
             // The painter has a second shop.
+            let whose = t.get("npc").and_then(Value::as_str).map_or(Ok(0), |n| if n == "PainterDecor" { Ok(227) } else { r.known(What::Npc, n) })?;
             let shop = if t.get("npc").and_then(Value::as_str) == Some("PainterDecor") {
                 t.remove("npc");
                 25
@@ -188,7 +193,7 @@ impl Content {
             let item = r.item(t, "item")?;
             match kind {
                 "remove" => c.no_sales.push((shop, item)),
-                _ => c.sales.push(Sale { shop, item, price: t.remove("price").map(|v| whole(&v, 1, 1_000_000_000)).transpose().map_err(|e| format!("price {e}"))?, when: when(t)? }),
+                _ => c.sales.push(Sale { shop, item, asks: t.remove("asks").map(|v| whole(&v, 0, 1_000_000).map(|n| (own.to_string(), whose, n))).transpose().map_err(|e| format!("asks {e}"))?, price: t.remove("price").map(|v| whole(&v, 1, 1_000_000_000)).transpose().map_err(|e| format!("price {e}"))?, when: when(t)? }),
             }
             Ok(())
         })?;
@@ -263,7 +268,7 @@ impl Content {
         all(&mut self.npcs, o.npcs);
         all(&mut self.projectiles, o.projectiles);
         macro_rules! lists { ($($f:ident)*) => { $(self.$f.extend(o.$f);)* } }
-        lists!(titles sets groups research recipes no_recipes drops no_drops sales no_sales texts);
+        lists!(attacks titles sets groups research recipes no_recipes drops no_drops sales no_sales texts);
     }
 
     /// The tile an item puts down, if a mod says it.

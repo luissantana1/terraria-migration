@@ -339,6 +339,15 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let g = c.data().game()?;
             reach::a_player(g, player).map(|p| super::biomes::in_biome(g, &p, &name) as i32).map_err(no)
         };
+        tiles_around |c, kind: i32| {
+            let g = c.data().game()?;
+            wasmtime::Result::Ok(super::biomes::tiles_around(g, kind))
+        };
+        set_biome |c, player: i32, at: i32, len: i32, on: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            let g = c.data().game()?;
+            reach::a_player(g, player).and_then(|p| super::biomes::set_biome(g, &p, &name, on != 0)).map_err(no)
+        };
         say |c, at: i32, len: i32| {
             let t = text(&mut c, at, len)?;
             println!("[MODS] {}: {t}", c.data().of);
@@ -427,6 +436,14 @@ functions! {
     spawn_most Player "spawn_most" "i>f" (i32) f32;
     draw Player "draw" "i>" (i32) ();
     click Player "click" "iii>" (i32, i32, i32) ();
+    player_around Player "around" "i>" (i32) ();
+    sells Npc "sells" "ii>i" (i32, i32) i32;
+    prefix_equip Prefix "equip" "i>" (i32) ();
+    mount_tick Mount "tick" "i>" (i32) ();
+    mount_frame Mount "frame" "iiff>i" (i32, i32, f32, f32) i32;
+    mount_ability Mount "ability" "iffi>" (i32, f32, f32, i32) ();
+    mount_on Mount "on" "i>i" (i32) i32;
+    mount_off Mount "off" "i>i" (i32) i32;
     message Player "message" "ii>" (i32, i32) ();
     tile_tick Tile "tick" "ii>" (i32, i32) ();
     tile_use Tile "use" "iii>i" (i32, i32, i32) i32;
@@ -498,7 +515,7 @@ impl Code {
                 all.push(Export { name: e.name().to_string(), of: Of::Player, kind: None, end: "" });
                 continue;
             }
-            let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc), ("world_", Of::World), ("tile_", Of::Tile), ("set_", Of::Set), ("player_", Of::Player)];
+            let starts = [("item_", Of::Item), ("projectile_", Of::Projectile), ("buff_", Of::Buff), ("npc_", Of::Npc), ("world_", Of::World), ("tile_", Of::Tile), ("set_", Of::Set), ("player_", Of::Player), ("prefix_", Of::Prefix), ("mount_", Of::Mount)];
             let Some((rest, of)) = starts.iter().find_map(|(s, of)| Some((e.name().strip_prefix(s)?, *of))) else { continue };
             let rest = if matches!(of, Of::World | Of::Player) { format!("all_{rest}") } else { rest.to_string() };
             // The longest end that fits: `x_post_ai` is no `ai` of `x_post`.
@@ -515,6 +532,8 @@ impl Code {
                 (n, Of::Npc) => own(What::Npc, n).or_else(|| npcid::search_id(n)),
                 (n, Of::Tile) => own(What::Tile, n).or_else(|| tile_id::search_id(n)),
                 (n, Of::Set) => own(What::Set, n),
+                (n, Of::Prefix) => own(What::Prefix, n),
+                (n, Of::Mount) => own(What::Mount, n),
                 (_, Of::World | Of::Player) => None,
             };
             if thing != "all" && kind.is_none_or(|k| k < !matches!(of, Of::Tile | Of::Set) as i32) {
@@ -658,6 +677,33 @@ impl Hooks for Module {
     }
     fn click(&self, g: &Game, p: &Player, id: i32, button: i32) {
         self.call(g, &self.calls.click, (p.who_am_i.get(), id, button));
+    }
+    fn looks_around(&self) -> bool {
+        self.calls.player_around.is_some()
+    }
+    fn player_around(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.player_around, (p.who_am_i.get(),));
+    }
+    fn sells(&self, g: &Game, npc: i32, n: i32) -> bool {
+        self.asks(g, &self.calls.sells, (npc, n))
+    }
+    fn prefix_equip(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.prefix_equip, (p.who_am_i.get(),));
+    }
+    fn mount_tick(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.mount_tick, (p.who_am_i.get(),));
+    }
+    fn mount_frame(&self, g: &Game, p: &Player, state: i32, speed: Vector2) -> bool {
+        self.asks(g, &self.calls.mount_frame, (p.who_am_i.get(), state, speed.x, speed.y))
+    }
+    fn mount_ability(&self, g: &Game, p: &Player, at: Vector2, on: bool) {
+        self.call(g, &self.calls.mount_ability, (p.who_am_i.get(), at.x, at.y, on as i32));
+    }
+    fn mount_on(&self, g: &Game, p: &Player) -> bool {
+        self.asks(g, &self.calls.mount_on, (p.who_am_i.get(),))
+    }
+    fn mount_off(&self, g: &Game, p: &Player) -> bool {
+        self.asks(g, &self.calls.mount_off, (p.who_am_i.get(),))
     }
     fn message(&self, g: &Game, from: i32, what: &[u8]) {
         self.hears(g, &self.calls.message, (from, what.len() as i32), what);

@@ -1157,7 +1157,13 @@ pub fn get_random_voice_item<'a>(g: &'a Gen) -> i32 {
 }
 
 /// `Item.GetRollablePrefixes` (Item.cs:1102).
+#[inline]
 pub fn get_rollable_prefixes<'a>(g: &'a Gen, this: &Ref<item::Object>) -> Arr<i32> {
+    return crate::mods::rolls(g, this.clone(), item::get_rollable_prefixes_of_vanilla(g, this));
+}
+
+/// `Item.GetRollablePrefixesOfVanilla` (Item.cs:1102).
+pub fn get_rollable_prefixes_of_vanilla<'a>(g: &'a Gen, this: &Ref<item::Object>) -> Arr<i32> {
     let _ = this.type_.get();
     if unsafe { g.prefix_legacy_item_sets.swords_hammers_axes_picks.r() }.at((this.type_.get()) as usize).get() {
         return g.prefix_legacy_prefixes.prefixes_for_swords.get();

@@ -104,6 +104,7 @@ pub struct Npc {
     pub chat: Vec<String>,
     /// The item that is its banner: one for each fifty of them, and with it near, players do better against them.
     banner: Option<String>,
+    pub attack: Option<super::npcs::Attack>,
     /// `hit_sound` and `death_sound`: names as for the `use_sound` of an item.
     sounds: [Option<String>; 2],
     pub changes: Values,
@@ -523,7 +524,7 @@ fn read_these(folder: &Path, off: &HashSet<&str>) -> Loaded {
         own.extend(m.gear.numbers(&l.content.gear));
         let first_npc = VANILLA_NPCS + l.npcs.len() as i32;
         let id = |what: What, key: &str| l.number(what, key).or_else(|| own.get(&(what, key.to_string())).copied());
-        let content = Content::read(&m.folder, &id).and_then(|mut c| {
+        let content = Content::read(&m.name, &m.folder, &id).and_then(|mut c| {
             // Before what the new items name is added to it.
             let counts = c.counts();
             for (id_, i) in (first..).zip(&m.items) {
@@ -562,6 +563,11 @@ fn read_these(folder: &Path, off: &HashSet<&str>) -> Loaded {
                 }
                 if heard.iter().any(Option::is_some) {
                     c.npc_sounds.insert(n, heard);
+                }
+                if let Some(a) = &i.attack {
+                    let mut a = a.clone();
+                    a.whole[3] = a.shoot.as_ref().map(|s| Reader { id: &id }.known(What::Projectile, s)).transpose().map_err(|e| format!("npcs.toml, {}: attack: {e}", i.key))?;
+                    c.attacks.insert(n, a);
                 }
                 if let Some(b) = &i.banner {
                     let item = Reader { id: &id }.known(What::Item, b).map_err(|e| format!("npcs.toml, {}: banner: {e}", i.key))?;
@@ -939,10 +945,11 @@ fn read_npc(folder: &Path, owner: &str, mut t: Table) -> Result<Npc, String> {
     let banner = text(&mut t, "banner").map_err(said)?;
     let sounds = [text(&mut t, "hit_sound").map_err(said)?, text(&mut t, "death_sound").map_err(said)?];
     let boss = t.get("boss").is_some_and(|v| v.as_bool() == Some(true));
+    let attack = t.remove("attack").map(|v| v.try_into::<Table>().map_err(|_| "it is not { damage = 20 }".to_string()).and_then(super::npcs::read_attack)).transpose().map_err(|e| format!("{name}: attack: {e}"))?;
     let changes: Values = t.into_iter().collect();
     changes.iter().try_for_each(|(n, v)| npc_field(&npc::Object::default(), n, v).map_err(|e| format!("{name}: {n} {e}")))?;
     let head = picture(folder, &format!("{name}_head"))?;
-    Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, banner, sounds, changes })
+    Ok(Npc { key: format!("{owner}:{name}"), like, title, image, head, frames, frame_time, glow, boss, spawn, arrives, names, chat, banner, sounds, attack, changes })
 }
 
 /// Old mannequins and racks that are changed when a world is read, chests with a trap, sensors: their frames say what they are.

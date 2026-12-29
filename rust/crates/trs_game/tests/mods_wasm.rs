@@ -478,7 +478,7 @@ fn equipment_with_a_mistake_keeps_the_mod_out() {
         ("items.toml", "[[item]]\nname = \"a\"\nlike = \"CopperHelmet\"\nhead_slot = 1", "how it looks when worn is `worn`"),
         ("items.toml", "[[item]]\nname = \"a\"\nlike = \"WoodenSword\"\nclass = \"m:no\"", "there is no class \"m:no\""),
         ("equipment.toml", "[[class]]\nname = \"a\"\nlike = \"fire\"", "like is not melee, ranged, magic or summon"),
-        ("equipment.toml", "[[prefix]]\nname = \"a\"\nfor = [\"hats\"]", "\"hats\" is none of sword"),
+        ("equipment.toml", "[[prefix]]\nname = \"a\"\nfor = [\"hats\"]", "\"hats\" is none of weapon, sword"),
         ("equipment.toml", "[[prefix]]\nname = \"a\"\nfor = [\"sword\"]\nequip = { defense = 1 }", "accessories only"),
         ("equipment.toml", "[[set]]\nname = \"a\"\nhead = [\"CopperHelmet\"]", "at least two"),
         ("equipment.toml", "[[sets]]\nname = \"a\"", "sets is not known"),
