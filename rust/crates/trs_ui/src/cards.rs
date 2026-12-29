@@ -50,6 +50,8 @@ pub struct Page {
     pub waits: bool,
     /// Over a world: there is no title picture above it.
     pub in_game: bool,
+    /// The bar of the world creation over the list: the whole, and the step it is at (0 to 1).
+    pub progress: Option<[f32; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -69,6 +71,8 @@ struct Slider {
     says: NodeId,
     at: f32,
 }
+/// The room for the bar of the world creation (612 by 70, its lower piece hangs out).
+const PROGRESS: f32 = 104.0;
 /// Vanilla's bar has its ends this far in.
 const ENDS: f32 = 5.0;
 
@@ -79,6 +83,7 @@ pub struct CardsScreen {
     scrollbar: NodeId,
     buttons: Vec<(NodeId, CardsOut)>,
     caret: Option<Caret>,
+    progress: Option<NodeId>,
     sliders: Vec<Slider>,
     /// The one that is held, and whether the button was down before.
     held: Option<usize>,
@@ -239,12 +244,24 @@ impl CardsScreen {
             let e = tree.get_mut(list);
             (e.top, e.height) = (SD::from_pixels(SEARCH), SD::new(-SEARCH, 1.0));
         }
+        let progress = page.progress.map(|_| {
+            let bar = widgets::new_widget(&mut tree, "UIGenProgressBar", Widget::GenProgressBar(crate::world_load::GenProgressBar::new(assets)));
+            widgets::set_size(&mut tree, bar, 612.0, 70.0);
+            tree.get_mut(bar).h_align = 0.5;
+            tree.append(container, bar);
+            let e = tree.get_mut(list);
+            (e.top, e.height) = (SD::from_pixels(PROGRESS), SD::new(-PROGRESS, 1.0));
+            bar
+        });
         tree.append(container, list);
         let scrollbar = widgets::new_scrollbar(&mut tree, assets, false);
         let e = tree.get_mut(scrollbar);
         (e.height, e.h_align) = (SD::new(0.0, 1.0), 1.0);
         if page.search.is_some() {
             (e.top, e.height) = (SD::from_pixels(SEARCH), SD::new(-SEARCH, 1.0));
+        }
+        if progress.is_some() {
+            (e.top, e.height) = (SD::from_pixels(PROGRESS), SD::new(-PROGRESS, 1.0));
         }
         list::set_scrollbar(&mut tree, list, scrollbar);
         tree.append(container, scrollbar);
@@ -351,7 +368,16 @@ impl CardsScreen {
         let mut ui = UserInterface::new(tree);
         ui.is_visible = true;
         ui.set_state(Some(root), input);
-        CardsScreen { ui, root, list, scrollbar, buttons, caret, sliders, held: None, down: input.left }
+        let mut s = CardsScreen { ui, root, list, scrollbar, buttons, caret, progress, sliders, held: None, down: input.left };
+        s.set_progress(page.progress.unwrap_or_default());
+        s
+    }
+
+    /// Moves the bar; the page stays, so its buttons can be pressed all the time.
+    pub fn set_progress(&mut self, [whole, step]: [f32; 2]) {
+        if let Some(Widget::GenProgressBar(b)) = self.progress.map(|p| &mut self.ui.tree.get_mut(p).widget) {
+            b.set_progress(whole.clamp(0.0, 1.0), step.clamp(0.0, 1.0));
+        }
     }
 
     /// How far down the list is, for a page that is built anew.
@@ -459,6 +485,30 @@ mod tests {
         // Three lines, the title and the buttons.
         let items = s.ui.tree.get(s.list).list.as_ref().unwrap().items.clone();
         assert_eq!(s.ui.tree.dimensions(items[0]).height, 20.0 + 28.0 + 3.0 * LINE + 4.0 + BUTTON);
+    }
+
+    #[test]
+    fn the_bar_of_the_world_creation_stands_over_the_list_and_moves_by_itself() {
+        let page = Page { progress: Some([0.25, 0.5]), cards: vec![Card { title: "One".into(), ..Card::default() }], buttons: vec!["Back".into()], ..Page::default() };
+        let mut assets = crate::world_list_item::test_support::world_assets();
+        for (n, w, h) in [("Corrupt", 612, 70), ("Crimson", 612, 70), ("Random", 612, 70), ("Lower", 520, 10)] {
+            assets.add(&format!("Images/UI/WorldGen/Outer_{n}"), w, h);
+        }
+        let mut s = CardsScreen::new([1280.0, 720.0], 1.0, &assets, &page, &rest([0.0; 2], false));
+        let at = |s: &CardsScreen| match &s.ui.tree.get(s.progress.unwrap()).widget {
+            Widget::GenProgressBar(b) => [b.target_overall, b.target_current],
+            _ => panic!(),
+        };
+        assert_eq!(at(&s), [0.25, 0.5]);
+        s.set_progress([0.5, 7.0]);
+        assert_eq!(at(&s), [0.5, 1.0]);
+        // Its lower piece ends over the first card, and it is not wider than the page.
+        let (bar, list) = (s.ui.tree.dimensions(s.progress.unwrap()), s.ui.tree.dimensions(s.list));
+        assert!(bar.y + 70.0 < list.y && bar.width == 612.0 && bar.x >= (1280.0 - 650.0) / 2.0, "{bar:?} {list:?}");
+        // The button is there all the time.
+        s.update(&FrameInput { elapsed_ms: 500.0, ..rest([0.0; 2], false) });
+        let b = s.place(CardsOut::Button(0)).unwrap();
+        assert_eq!([false, true, false].iter().filter_map(|l| { s.set_progress([0.6, 0.1]); s.update(&rest(b, *l)) }).collect::<Vec<_>>(), [CardsOut::Button(0)]);
     }
 
     #[test]

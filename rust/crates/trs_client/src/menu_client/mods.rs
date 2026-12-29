@@ -354,6 +354,7 @@ impl MenuClient {
 
     /// At each tick, before the pages: whether what Play waits for is there.
     pub(super) fn step_mods(&mut self, lists: bool) {
+        let part = self.mods.job.as_ref().map(|j| j.part);
         if self.mods.job.as_mut().is_some_and(|j| j.poll()) {
             match self.mods.page.as_ref().map(|p| &p.1) {
                 Some(Shown::Job) => self.job_page(),
@@ -361,6 +362,9 @@ impl MenuClient {
                 Some(Shown::Manage(_)) => self.manage_mods(),
                 _ => {}
             }
+        }
+        if let (Some(j), Some((s, Shown::Job, _))) = (self.mods.job.as_ref().filter(|j| part != Some(j.part)), &mut self.mods.page) {
+            s.set_progress(j.part);
         }
         if let (Some(others), true, false) = (self.mods.waiting, lists, self.mods.changed) {
             if self.mods.dressing.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f32() < DRESSING {
@@ -1330,7 +1334,8 @@ impl MenuClient {
             ..Card::default()
         }));
         let buttons = vec!["Back".into(), if j.done { "More Mods" } else { "Stop" }.into()];
-        self.show(Page { title: "Translate Mods".into(), cards, buttons, ..Page::default() }, Shown::Job, From::Manage);
+        let progress = (!j.done).then_some(j.part);
+        self.show(Page { title: "Translate Mods".into(), cards, buttons, progress, ..Page::default() }, Shown::Job, From::Manage);
         self.mods.want.as_mut().expect("just set").3 = at;
     }
 

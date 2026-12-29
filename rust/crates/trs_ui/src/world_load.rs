@@ -124,6 +124,22 @@ pub struct GenProgressBar {
 }
 
 impl GenProgressBar {
+    pub(crate) fn new(assets: &Assets) -> Self {
+        GenProgressBar {
+            corrupt: assets.get("Images/UI/WorldGen/Outer_Corrupt"),
+            crimson_tex: assets.get("Images/UI/WorldGen/Outer_Crimson"),
+            random: assets.get("Images/UI/WorldGen/Outer_Random"),
+            lower: assets.get("Images/UI/WorldGen/Outer_Lower"),
+            pixel: assets.get("Images/MagicPixel"),
+            visual_overall: 0.0,
+            target_overall: 0.0,
+            visual_current: 0.0,
+            target_current: 0.0,
+            crimson: false,
+            random_evil: false,
+        }
+    }
+
     /// `SetProgress(overallProgress, currentProgress)`.
     pub fn set_progress(&mut self, overall: f32, current: f32) {
         self.target_current = current;
@@ -175,20 +191,7 @@ impl WorldLoadScreen {
     pub fn new(screen: [f32; 2], ui_scale: f32, assets: &Assets, texts: WorldLoadTexts) -> Self {
         let mut tree = ElementTree::new(screen, ui_scale);
         let root = tree.new_state("UIWorldLoad");
-        let bar_data = GenProgressBar {
-            corrupt: assets.get("Images/UI/WorldGen/Outer_Corrupt"),
-            crimson_tex: assets.get("Images/UI/WorldGen/Outer_Crimson"),
-            random: assets.get("Images/UI/WorldGen/Outer_Random"),
-            lower: assets.get("Images/UI/WorldGen/Outer_Lower"),
-            pixel: assets.get("Images/MagicPixel"),
-            visual_overall: 0.0,
-            target_overall: 0.0,
-            visual_current: 0.0,
-            target_current: 0.0,
-            crimson: false,
-            random_evil: false,
-        };
-        let bar = widgets::new_widget(&mut tree, "UIGenProgressBar", Widget::GenProgressBar(bar_data));
+        let bar = widgets::new_widget(&mut tree, "UIGenProgressBar", Widget::GenProgressBar(GenProgressBar::new(assets)));
         widgets::set_size(&mut tree, bar, 612.0, 70.0);
         {
             let e = tree.get_mut(bar);
