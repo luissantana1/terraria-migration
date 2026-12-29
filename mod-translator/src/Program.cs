@@ -99,9 +99,8 @@ static class Program
 		int gone = r.Lost.Where(l => !Slight.IsMatch(l.What) && !Aside.IsMatch(l.Where)).Select(l => l.Where).Distinct().Count();
 		if (gone > there)
 		{
-			b.Insert(b.ToString().IndexOf("\n\n") + 2, $"**The main part of this mod is missing**: {gone} of its {gone + there} parts are not taken over. It will probably not do what it is for.\n\n"); Console.WriteLine($"mostly missing: {gone} of {gone + there}");
-			// The list of mods in the game shows it before the mod's own words.
-			string about = Path.Combine(to, "mod.toml"); if (File.Exists(about)) File.WriteAllText(about, new System.Text.RegularExpressions.Regex("^description = \"", System.Text.RegularExpressions.RegexOptions.Multiline).Replace(File.ReadAllText(about), $"description = \"THE MAIN PART IS MISSING: {gone} of its {gone + there} parts could not be translated, so it will probably not do what it is for.\\n\\n", 1));
+			// The game looks for this line in the report (`trs_tmods::lacks`).
+			b.Insert(b.ToString().IndexOf("\n\n") + 2, $"**The main part of this mod is missing**: {gone} of its {gone + there} parts are not taken over. It will probably not do what it is for.\n\n");
 		}
 		File.WriteAllText(Path.Combine(work, "report.md"), b.ToString()); Console.WriteLine("taken over: " + string.Join(", ", r.Done.Select(d => d.Value + " " + d.Key))); Console.WriteLine($"not taken over: {r.Lost.Count}, a little different: {r.Notes.Count}"); return 0;
 	}

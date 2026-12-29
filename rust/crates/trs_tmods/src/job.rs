@@ -97,7 +97,7 @@ pub fn translated(mods: &Path) -> Vec<Translated> {
 }
 
 /// What a translated mod does not have in the game, for the player, out of the translator's report in its folder. Not everything it left out: what makes
-/// a mod seem broken, its windows, its settings and keys, and a mod it is built on. None when nothing of that is left out.
+/// a mod seem broken, its main part, its windows, its settings and keys, and a mod it is built on. None when nothing of that is left out.
 pub fn lacks(folder: &Path) -> Option<String> {
     let t = std::fs::read_to_string(folder.join("report.md")).ok()?;
     // Its classes of windows, and the variables that hold them.
@@ -109,6 +109,9 @@ pub fn lacks(folder: &Path) -> Option<String> {
     let unused: Vec<String> = ["setting", "key"].iter().filter_map(|one| count("belong to what is not taken over", one)).collect();
     let built_on: Vec<&str> = t.lines().filter_map(|l| l.strip_prefix("- **the mod**: it needs the mod ")?.split_once(", of which nothing is translated").map(|m| m.0)).collect();
     let mut says = vec![];
+    if let Some(n) = t.lines().find_map(|l| l.strip_prefix("**The main part of this mod is missing**: ")?.split_once(" parts").map(|n| n.0)) {
+        says.push(format!("Its main part is missing ({n} parts), so it will probably not do what it is for."));
+    }
     if !built_on.is_empty() {
         says.push(format!("It is built on {}, of which nothing could be translated.", built_on.join(" and ")));
     }
@@ -136,8 +139,7 @@ fn result(code: Option<i32>, lines: &[String]) -> (bool, String) {
     match code {
         Some(0) => {
             let left = line("not taken over:").and_then(|l| l.split(',').next().map(String::from)).unwrap_or_default();
-            let mostly = line("mostly missing:").map(|n| format!("Warning: the main part of this mod is missing, {n} parts could not be translated. It will probably not work. ")).unwrap_or_default();
-            (true, format!("{mostly}{}. Left out: {left} things, see report.md in its folder.", line("taken over:").unwrap_or_default()))
+            (true, format!("{}. Left out: {left} things, see report.md in its folder.", line("taken over:").unwrap_or_default()))
         }
         Some(4) => {
             let missing = line("missing:").unwrap_or_default();
@@ -298,6 +300,10 @@ mod tests {
             says("- **the mod**: it needs the mod Frame, of which nothing is translated; what it does with it is left out\n").unwrap(),
             "It is built on Frame, of which nothing could be translated."
         );
+        assert_eq!(
+            says("# M\n\n**The main part of this mod is missing**: 9 of its 10 parts are not taken over. It will probably not do what it is for.\n\nTaken over: 1 items.\n").unwrap(),
+            "Its main part is missing (9 of its 10 parts), so it will probably not do what it is for."
+        );
         // The result of the translation begins with it; one that failed has none.
         std::fs::create_dir_all(d.join("mods/m")).unwrap();
         std::fs::write(d.join("mods/m/mod.toml"), "# Translated from tModLoader's Mm by the mod translator, 2\nname = \"m\"\n").unwrap();
@@ -312,7 +318,6 @@ mod tests {
     #[test]
     fn results_are_said_in_words() {
         let l = |t: &[&str]| t.iter().map(|t| t.to_string()).collect::<Vec<_>>();
-        assert!(result(Some(0), &l(&["taken over: 1 items", "mostly missing: 9 of 10", "not taken over: 9, a little different: 0", "/x"])).1.starts_with("Warning: the main part of this mod is missing, 9 of 10 parts"));
         assert_eq!(result(Some(0), &l(&["taken over: 3 items", "not taken over: 5, a little different: 2", "/x"])), (true, "3 items. Left out: 5 things, see report.md in its folder.".into()));
         assert!(!result(Some(3), &[]).0);
         assert!(result(Some(3), &l(&["made of: GlobalTile, ModSystem", "nothing"])).1.ends_with("does not know: GlobalTile, ModSystem."));

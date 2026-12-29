@@ -8,7 +8,8 @@ half done.
 
 **The last thing done:** Point Shop works (2026-12-29): coins from enemies, points, the shop window, buying, search, the points display. Mods built on the library SilkyUI
 are run whole by a small machine in their `mod.wasm`, with our own writing of the library (`mod-translator/README.md`, "Mods built on a window library"). The game draws more
-for it: round boxes, letters, items and clips of a mod, typing, the wheel, hints. A mod whose main part is missing now says so. The release files are older than this.
+for it: round boxes, letters, items and clips of a mod, typing, the wheel, hints. The branch `dyes-chopping-mods-menu` is merged: dyes over the whole sheet, trees and walls do not swell when hit, the menu reads mods aside, and a mod
+"translated in part" says what it lacks. The release files are older than this.
 
 **What could come next, each only when the user says so:**
 - what the user finds while playing (this has been most of the work lately);

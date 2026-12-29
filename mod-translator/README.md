@@ -47,7 +47,7 @@ A mod that is built on a library named in `Translation.InKit` (`src/Glue.cs`; no
 
 `test/WindowTest` is its own small mod (with the names it needs of the library in `library/`), the port's test is `mods_window` (`TRS_WINDOW`; with `TRS_SHOP` also a translated Point Shop).
 
-**When the main part of a mod is missing** (more of its classes and methods left out than taken over), the menu says so after the translation, and Manage Mods before the mod's own description.
+**When the main part of a mod is missing** (more of its classes and methods left out than taken over), its report says so at the top. The game reads that (`trs_tmods::lacks`), with windows, settings and keys that are left out, and shows one line: "Translated in part" after the translation, and on the mod's card in Manage Mods.
 
 ## Baking a mod into the game
 
