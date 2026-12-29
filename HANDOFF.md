@@ -1,4 +1,49 @@
-# Handoff: project state (2026-12-25)
+# Handoff: project state (2026-12-29)
+
+## Start here
+
+**Where it stands.** The port is a native Rust and Vulkan program without C#. Steps 1 to 15b, 13 (network), 12 (threads), visual parity (plan 80), menus (plan 81), the mod
+loader (step 14, plan 82) and the mod translator's six stages (plan 84) are **built and checked by scripts**; most of it still waits for the user to play it. No step is
+half done.
+
+**The last thing done:** the user made a large world with Calamity and it seemed to hang when opened. The mods' places are now built while the world is created, with a bar
+(`trs_host --finish-world`, `trs_client/src/new_world.rs`; end of plan 84).
+
+**What could come next, each only when the user says so:**
+- what the user finds while playing (this has been most of the work lately);
+- what Calamity still lacks: Moon Lord and some flying and worm enemies in Revengeance, shaders, the mod's own windows and life bars, music and scenes, changed tooltips,
+  the jungle temple, Giant Hive tree, astral meteor and hardmode ores, tile entities in buildings, happiness (`../mod-translator/README.md`, "What it knows, and what not");
+- baked mods (`plans/83-baked-mods.md`, only planned); mods that run on the server only (14h, optional);
+- the Windows package is of 2026-12-27 and has none of the later changes (`tools/build-windows.sh`).
+
+**The two repositories** lie side by side: this one (**public**) and `../mod-translator` (**private**, its own `CLAUDE.md`). Another computer: `MACHINE_REPLICATION_GUIDE.md`.
+
+**How the user wants the work done:**
+- Same input, same gameplay and look as vanilla, unless they decided the difference (`VALIDATION_RULES.md`).
+- Work in rounds: one read, one change, one build, one check for a whole group of small things. Compile often, one short smoke run per step, one full check at the end.
+  Long rounds of checks for single small differences have cost hours and annoyed them.
+- Large steps are cut into parts with a table in a plan; stop and report after each, unless they said to go through.
+- When they report something, look at their own copy first (`dist/Terraria-port-data`: read only) before explaining.
+- Mods come out of the translator, never as replacements written by hand.
+- Plain words in reports; say what was not checked. It is a hobby project: work cheaply.
+
+**Never:** push, or replace files of a release, without their yes each time; put anything of the original or of other people's mods in a repository or a public place; write the
+real saves (`~/.local/share/Terraria`), `~/.cache/ref-sandbox-1` or `dist/Terraria-port-data`; stop a program you did not start; rebuild the AppImage while it runs. More under
+"Rules a new agent must keep" at the end.
+
+**Commands used most** (in `rust/`, from `rust/`; put long ones in `systemd-run --user --scope -q -p MemoryMax=8G nice`: several linkers at once have filled 16 GB):
+- quick look: `cargo check -p trs_game -p trs_client --features trs_game/wasm`
+- the game: `cargo build --release -j 6 -p trs_setup -p trs_client -p trs_game --bins --features trs_client/audio`
+- tests of mods: `cargo test -p trs_game --features wasm --lib --test mods_items --test mods_wasm --test mods_same --test mods_whole`; `mods_land` and `mods_full` also want
+  `TRS_LAND=<..>/mod-translator/work/test/Mods TRS_FULL=<..>/mod-translator/work/test/full` after `mod-translator/test/run.sh`
+- in the real menus, by script and without a window: `tools/new-world-check.sh SCRIPT OUT` (`MODS=folder MODDED=1` with mods); in a world: `tools/capture-port.sh arena OUT`
+- packages: `NOBUILD=1 tools/build-appimage.sh`, then `../mod-translator/pack.sh` for the zip with the translator. The public release `beta-2026-12-26` holds both
+
+**What follows is the record of the earlier steps, newest first at the top; where it says "next" or "under way", this section is right.**
+
+---
+
+# The record (as of 2026-12-25)
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way: 10b-0, 3, 4, 6, 7, 8 and 9 are

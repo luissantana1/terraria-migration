@@ -6,9 +6,9 @@
 # A second window beside it (to play together on one computer): SLOT=second PORT=27200.
 # usage: [KEEP=1] [SLOT=name PORT=number] tools/run-native-preview.sh [world file name in the sandbox's Worlds folder]
 set -u
-MT=/home/luis/games/Terraria-port-decomp/terraria-migration
+MT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORLD=${1:-Kingdom_of_Hoodlums.wld}
-SLOT_SB=/home/luis/.cache/ref-sandbox-slots/${SLOT:=preview}
+SLOT_SB=$HOME/.cache/ref-sandbox-slots/${SLOT:=preview}
 PORT=${PORT:-27199}
 
 NEED=("$MT/rust/target/release/trs_client" "$MT/rust/target/release/trs_host" "$MT/rust/target/release/trs_server")
@@ -17,7 +17,7 @@ for f in "${NEED[@]}"; do
 done
 
 # KEEP=1 plays on with what the last run saved, instead of a fresh copy of the sandbox.
-[ "${KEEP:-0}" = 1 ] && [ -d "$SLOT_SB/Worlds" ] || { rm -rf "$SLOT_SB" && mkdir -p /home/luis/.cache/ref-sandbox-slots && cp -a /home/luis/.cache/ref-sandbox-1 "$SLOT_SB"; } || exit 2
+[ "${KEEP:-0}" = 1 ] && [ -d "$SLOT_SB/Worlds" ] || { rm -rf "$SLOT_SB" && mkdir -p $HOME/.cache/ref-sandbox-slots && cp -a $HOME/.cache/ref-sandbox-1 "$SLOT_SB"; } || exit 2
 [ -e "$SLOT_SB/Worlds/$WORLD" ] || { echo "no world $WORLD in the sandbox copy"; ls "$SLOT_SB/Worlds"; exit 2; }
 
 echo "Starting the native client with the Rust host (world $WORLD, slot $SLOT, port $PORT)."

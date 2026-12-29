@@ -4,7 +4,7 @@
 # a fresh run folder reports/tmp-8/ui-<state>-<letter>, copied from reports/tmp-8/run-hud (runtime symlinks). Never
 # overwrites: an existing folder stops the run. Output: <folder>/rec.jsonl (draw record), rec.jsonl.batch, run.out.
 set -u
-MIG=/home/luis/games/Terraria-port-decomp/terraria-migration
+MIG="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 L=${1:?letter}; STATE=${2:?state}
 RUN=$MIG/reports/tmp-8/ui-$STATE-$L
 [ -e "$RUN" ] && { echo "exists: $RUN" >&2; exit 9; }

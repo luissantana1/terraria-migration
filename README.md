@@ -3,17 +3,18 @@
 Terraria 1.4 as a native program in Rust, drawn with Vulkan. No C# is left in the game. The rule of the port: the same input gives the same
 gameplay and the same look as the original, unless a difference was decided on purpose ([VALIDATION_RULES.md](VALIDATION_RULES.md)).
 
-**This repository is private.** The original's decompiled code, its game files, pictures and recordings are never committed. You need your own copy of
+**This repository is public.** The original's decompiled code, its game files, pictures and recordings are never committed. You need your own copy of
 Terraria to play: the port takes images, sounds and texts from it.
 
 ## Play it on another computer
 
-A clone of this repository is **not** enough to play (see "Build"). Download one of the two packages from this repository's
-[Releases](https://github.com/luissantana1/terraria-migration/releases) (sign in: it is private). They are made on the development computer, in `dist/`:
+A clone of this repository is **not** enough to play (see "Build"). Download one of the packages from this repository's
+[Releases](https://github.com/luissantana1/terraria-migration/releases). They are made on the development computer, in `dist/`:
 
 | System | File | Start |
 |---|---|---|
 | Linux, x86_64 | `Terraria-port-beta-x86_64.AppImage` | `chmod +x` the file, then run it |
+| Linux, with the mod translator | `Terraria-port-with-mod-translator-linux-x86_64.zip` | unpack all of it, then start the AppImage in it |
 | Windows, x86_64 | `Terraria-port-beta-windows-x86_64.zip` | unpack it, then start `terraria-rs.exe` |
 
 Put the program in a folder where it can stay: its files go beside it.
@@ -39,7 +40,7 @@ of them, copy it into `Saves/Players` or `Saves/Worlds`.
 **Play together:** "Host & Play" in one computer's menu, join by address in the other's. Both need the same version of the port; it does not connect to
 the original game or its servers. `trs_server` is the server without a window.
 
-## State (2026-12-26)
+## State (2026-12-29)
 
 | Part | State |
 |---|---|
@@ -49,6 +50,7 @@ the original game or its servers. `trs_server` is the server without a window.
 | Threads | built and checked by scripts, not yet played by a person |
 | Look like the original | built: V-1 to V-11 of [plan 80](plans/80-visual-parity.md); waits for a play test |
 | Mod loader | built; how to write a mod: `docs/MODS.md` |
+| Mods of tModLoader | a translator of its own (in the zip) turns them into mods of the port; big ones are not complete |
 
 **Known limits**
 - Known differences are listed in plan 80.
@@ -64,7 +66,7 @@ cd rust && cargo build --release -p trs_setup -p trs_client -p trs_game --bins -
 ```
 
 A fresh clone lacks the tables of names that come from the original (`idfields.tsv`, `netids.tsv`, the map's legend, the bestiary, the sort order of
-texts). They are made on the development computer by `tools/gen-*.sh`, which need the private folders `pristine/` and `runtime/`. For that, follow
+texts). They are made on the development computer by `tools/gen-*.sh`, which need the private folders `pristine/` and `runtime/`. To work on another computer, follow
 [MACHINE_REPLICATION_GUIDE.md](MACHINE_REPLICATION_GUIDE.md).
 
 The packages, with what each script needs in its first lines:

@@ -6,7 +6,7 @@
 # back buffer (GetBackBufferData after the draw, OnPostDraw) and saved as PNG; the game runs on SDL's offscreen video driver (a real FNA
 # device, no window). usage: tools/capture-vanilla.sh [surface|forest|cave] [out dir]  (default out: scratch-repro/visual/capture/vanilla-<scene>)
 set -u
-MT=/home/luis/games/Terraria-port-decomp/terraria-migration
+MT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCENE=${1:-surface}
 OUT=${2:-$MT/scratch-repro/visual/capture/vanilla-$SCENE}
 BASE=$MT/scratch-repro/vanilla-capture
@@ -22,7 +22,7 @@ mkdir -p "$OUT" && rm -f "$OUT"/*.png "$OUT/ticks.csv" || exit 2
 rm -rf "$RUN" "$SB" && cp -a "$MT/reports/tmp-8/run-hud" "$RUN" || exit 2
 rm -rf "$RUN/home" "$RUN/save" "$RUN"/rec-*.jsonl "$RUN"/run-*.out; mkdir -p "$RUN/home"
 cp "$BASE/build/Terraria.exe" "$RUN/Terraria.exe" || exit 2
-cp -a /home/luis/.cache/ref-sandbox-1 "$SB" || exit 2
+cp -a $HOME/.cache/ref-sandbox-1 "$SB" || exit 2
 python3 - "$SB/config.json" <<'PY' || exit 2
 import json, sys
 p = sys.argv[1]

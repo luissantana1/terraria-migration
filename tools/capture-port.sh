@@ -5,12 +5,12 @@
 # <out>/<name>.png and the per-tick CSV (selected slot, held item type, itemAnimation as the host reports it and as the client draws it)
 # to <out>/ticks.csv. usage: tools/capture-port.sh [surface|forest|cave] [out dir]   (default out: scratch-repro/visual/capture/port-<scene>)
 set -u
-MT=/home/luis/games/Terraria-port-decomp/terraria-migration
+MT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCENE=${1:-surface}
 OUT=${2:-$MT/scratch-repro/visual/capture/port-$SCENE}
 WORLD=Kingdom_of_Hoodlums.wld
 SLOT_RT=$MT/runtime-slots/${TRS_CAPTURE_SLOT:-capture}   # a second slot (and TRS_CAPTURE_PORT) runs beside the first
-SLOT_SB=/home/luis/.cache/ref-sandbox-slots/${TRS_CAPTURE_SLOT:-capture}
+SLOT_SB=$HOME/.cache/ref-sandbox-slots/${TRS_CAPTURE_SLOT:-capture}
 PORT=${TRS_CAPTURE_PORT:-27197}
 SCRIPT=$MT/tools/capture/$(case "$SCENE" in cave) echo cave;; death) echo death;; census) echo census;; arena) echo arena;; *) echo surface;; esac).script   # forest = the surface script away from the graveyard
 [ -n "${SCRIPT_OVERRIDE:-}" ] && SCRIPT=$SCRIPT_OVERRIDE   # a trimmed script for quick runs
@@ -19,7 +19,7 @@ for f in "$MT/rust/target/release/trs_client" "$MT/rust/target/release/trs_host"
   [ -e "$f" ] || { echo "missing $f (build first)"; exit 2; }
 done
 mkdir -p "$OUT" && rm -f "$OUT"/*.png "$OUT/ticks.csv" || exit 2
-rm -rf "$SLOT_SB" && mkdir -p /home/luis/.cache/ref-sandbox-slots && cp -a /home/luis/.cache/ref-sandbox-1 "$SLOT_SB" || exit 2
+rm -rf "$SLOT_SB" && mkdir -p $HOME/.cache/ref-sandbox-slots && cp -a $HOME/.cache/ref-sandbox-1 "$SLOT_SB" || exit 2
 if [ -n "${TRS_CAPTURE_MODS:-}" ]; then mkdir -p "$SLOT_SB/Mods" && cp -a "$TRS_CAPTURE_MODS"/. "$SLOT_SB/Mods/" || exit 2; fi   # a folder of mods (plan 82)
 if [ -n "${TRS_CAPTURE_SAVES:-}" ]; then cp -a "$TRS_CAPTURE_SAVES"/. "$SLOT_SB/" || exit 2; fi   # saves of our own over the copy
 GAME=$SLOT_SB; if [ -n "${TRS_CAPTURE_MODS:-}" ]; then GAME=$SLOT_SB/Modded; mkdir -p "$GAME" && mv "$SLOT_SB/Players" "$SLOT_SB/Worlds" "$GAME/" || exit 2; fi   # mods are read for the saves in Modded only

@@ -1,5 +1,8 @@
 # Terraria port: rules for agents
 
+**State (2026-12-29):** read "Start here" at the top of `HANDOFF.md`. All steps are built; start the next piece of work only when the user says so, and stop and report after it.
+Below, the entries on single steps (8, 11, 15 ...) are history and pointers to plans; the rules on validation, code, saves, processes and shell hold.
+
 - **Validation:** read `VALIDATION_RULES.md` before testing anything. In short, the same input must give the same
   gameplay and visual output as vanilla, unless the user decided the difference. Oracle hashes are not a gate any
   more; since 2026-12-15 a sub-step only has to compile (`cargo build`); the full gate set runs only for a major change (shared code, a snapshot bump, a wire-format or input change; ask if unsure). The automated gameplay and visual tests are the checks.
