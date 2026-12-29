@@ -51,7 +51,7 @@ Then, in `terraria-migration`, with the place where the private file lies:
 tools/setup-machine.sh ~/port-private.tar.zst
 ```
 
-It overwrites nothing, links Terraria's own files from Steam (`TERRARIA=folder` for another place), and says what is still missing; `tools/setup-machine.sh --check`
+It overwrites nothing, links Terraria's own files and tModLoader from Steam (`TERRARIA=folder`, `TML=folder` for other places), and says what is still missing; `tools/setup-machine.sh --check`
 says it again later.
 
 **Build** (the first time without `--offline`, so cargo can fetch the libraries):
