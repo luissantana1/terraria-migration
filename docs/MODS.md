@@ -74,6 +74,11 @@ NAME can be a thing of the mod, one of vanilla, or `all`. What replaces a whole 
 | What a tile does when it is struck | `tile_NAME_struck` (it can only crack, or leave nothing); `Tile::at(x, y)` reads and changes one, then `frame_tile`, and `tell_tiles` for the others |
 | Items | `Item::of(player, place)` in a player's things, `Player::held`, `item_NAME_tick` for those that lie in the world |
 
+On the window there is also `sprite` (a part of a picture, turned, stretched, flipped, or added to what is behind it) and `size_of_text`. The window itself is
+`world::VIEW_WIDTH`, `VIEW_HEIGHT`, `POINTER_X`, `POINTER_Y` (its own points; divided by `VIEW_SCALE` they are those of the places), `POINTER_LEFT`,
+`POINTER_RIGHT` and `SHIFT`. A `panel` with an alpha of 0 is not seen, but a click on it is not for the world. Texts know the chat's colors
+(`[c/FF8800:so]`), and `{key:NAME}` is what the player has bound to a key of the mod.
+
 Everything drawn, played or hidden is said again each tick in `player_draw`; what is no longer said is gone.
 
 **Lists.** A setting with `of = "tiles"` (or `items`, `npcs`, `projectiles`, `buffs`) and `default = ["Copper", "mymod:ore"]` is a list the player edits.

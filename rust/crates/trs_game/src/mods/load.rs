@@ -401,6 +401,35 @@ impl Loaded {
     }
 }
 
+/// How far the reading of the mods is, for a page that shows it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Reading {
+    /// The mod it is at, from 0, of how many.
+    pub at: usize,
+    pub of: usize,
+    pub title: String,
+    pub doing: String,
+    /// Of all the mods, and of this one: 0 to 1, and where each will be when this piece is done.
+    pub part: [f32; 2],
+    pub until: [f32; 2],
+    /// Where this mod begins and ends in the whole.
+    span: [f32; 2],
+}
+static READING: Mutex<Option<Reading>> = Mutex::new(None);
+pub fn reading() -> Option<Reading> {
+    READING.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+fn tell_reading(r: Option<Reading>) {
+    *READING.lock().unwrap_or_else(|e| e.into_inner()) = r;
+}
+/// The mod that is read now comes to `from` (0 to 1), and to `to` when this is done.
+fn comes_to(from: f32, to: f32, doing: String) {
+    if let Some(r) = &mut *READING.lock().unwrap_or_else(|e| e.into_inner()) {
+        let whole = |p: f32| r.span[0] + (r.span[1] - r.span[0]) * p;
+        (r.part, r.until, r.doing) = ([whole(from), from], [whole(to), to], doing);
+    }
+}
+
 static KNOWN: Mutex<BTreeMap<String, Arc<Loaded>>> = Mutex::new(BTreeMap::new());
 
 /// The mods of this save folder. What changes in the folder counts from the next start of the program on: the numbers must stay what they are.
@@ -423,12 +452,23 @@ pub fn read_all(folder: &Path) -> Loaded {
     read_but(folder, &HashSet::new())
 }
 fn read_but(folder: &Path, off: &HashSet<&str>) -> Loaded {
+    let l = read_these(folder, off);
+    tell_reading(None);
+    l
+}
+fn read_these(folder: &Path, off: &HashSet<&str>) -> Loaded {
     let mut l = Loaded::default();
     let Ok(entries) = std::fs::read_dir(folder) else { return l };
     let mut folders: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.join("mod.toml").is_file()).collect();
     folders.sort();
     let mut found: BTreeMap<String, Mod> = BTreeMap::new();
-    for f in &folders {
+    // A mod's part of the whole goes by its code, which takes longest.
+    let weight = |f: &PathBuf| 300_000 + std::fs::metadata(f.join("mod.wasm")).map_or(0, |m| m.len());
+    let is_off = |f: &PathBuf| read_card(f).is_ok_and(|c| off.contains(c.name.as_str()));
+    let weights: Vec<u64> = folders.iter().map(|f| if is_off(f) { 0 } else { weight(f) }).collect();
+    let (all, of) = (weights.iter().sum::<u64>().max(1) as f32, weights.iter().filter(|w| **w > 0).count());
+    let (mut before, mut at) = (0, 0);
+    for (f, w) in folders.iter().zip(&weights) {
         let place = f.file_name().unwrap_or_default().to_string_lossy();
         let card = read_card(f);
         let mut seen = card.as_ref().map_or_else(
@@ -441,6 +481,9 @@ fn read_but(folder: &Path, off: &HashSet<&str>) -> Loaded {
             l.seen.push(seen);
             continue;
         }
+        let span = [before as f32 / all, (before + w) as f32 / all];
+        tell_reading(Some(Reading { at, of, title: seen.title.clone(), span, ..Reading::default() }));
+        (before, at) = (before + w, at + 1);
         let why = match card.and_then(|c| read_mod(f, &c)) {
             Ok(m) if found.contains_key(&m.name) => format!("there is another mod called {}", m.name),
             Ok(m) => {
@@ -454,6 +497,7 @@ fn read_but(folder: &Path, off: &HashSet<&str>) -> Loaded {
         seen.state = State::Broken(why);
         l.seen.push(seen);
     }
+    comes_to(1.0, 1.0, "putting the mods together".into());
     // First what the others need, else by name.
     loop {
         let loaded: HashSet<&str> = l.mods.iter().map(|m| m.name.as_str()).collect();
@@ -636,24 +680,36 @@ fn read_card(folder: &Path) -> Result<Seen, String> {
 
 fn read_mod(folder: &Path, card: &Seen) -> Result<Mod, String> {
     let (name, version, needs) = (card.name.clone(), card.version.clone(), card.needs.clone());
+    comes_to(0.0, 0.1, "its items".into());
     let items = rows(folder, "items.toml", "item", |t| read_item(folder, &name, t), |i| &i.key)?;
+    comes_to(0.1, 0.2, "its projectiles and creatures".into());
     let projectiles = rows(folder, "projectiles.toml", "projectile", |t| read_projectile(folder, &name, t), |i| &i.key)?;
     let buffs = rows(folder, "buffs.toml", "buff", |t| read_buff(folder, &name, t), |i| &i.key)?;
     let npcs = rows(folder, "npcs.toml", "npc", |t| read_npc(folder, &name, t), |i| &i.key)?;
+    comes_to(0.2, 0.25, "its tiles and walls".into());
     let tiles = rows(folder, "tiles.toml", "tile", |t| read_tile(folder, &name, t), |i| &i.key)?;
     let walls = rows(folder, "tiles.toml", "wall", |t| read_wall(folder, &name, t), |i| &i.key)?;
     let biomes = rows(folder, "biomes.toml", "biome", |t| super::biomes::read(&name, t), |b| &b.key)?;
     let gear = super::gear::Gear::read(folder, &name)?;
     let mut sounds = vec![];
-    for (n, file) in files(&folder.join("Sounds"), "wav")? {
+    let heard = files(&folder.join("Sounds"), "wav")?;
+    let count = heard.len();
+    for (i, (n, file)) in heard.into_iter().enumerate() {
+        let part = |i: usize| 0.25 + 0.15 * i as f32 / count as f32;
+        comes_to(part(i), part(i + 1), format!("its sounds ({} of {count})", i + 1));
         let mut t = Table::from_iter([("name".to_string(), Value::String(n))]);
         sounds.push((format!("{name}:{}", good_name(&mut t).map_err(|e| format!("Sounds: {e}"))?), sound_file(&file)?));
     }
     let named = |of: &str, n: String| good_name(&mut Table::from_iter([("name".to_string(), Value::String(n))])).map(|n| format!("{name}:{n}")).map_err(|e| format!("{of}: {e}"));
     let mut music = vec![];
-    for (n, file) in files(&folder.join("Music"), "wav")? {
+    let heard = files(&folder.join("Music"), "wav")?;
+    let count = heard.len();
+    for (i, (n, file)) in heard.into_iter().enumerate() {
+        let part = |i: usize| 0.4 + 0.1 * i as f32 / count as f32;
+        comes_to(part(i), part(i + 1), format!("its music ({} of {count})", i + 1));
         music.push((named("Music", n)?, sound_file(&file)?));
     }
+    comes_to(0.5, 0.55, "its pictures".into());
     // Those whose names no code could write are of no concern here.
     let pictures = files(&folder.join("Images"), "png")?.into_iter().filter_map(|(n, f)| Some((named("", n).ok()?, f))).collect();
     let mut shaders = vec![];
@@ -683,13 +739,14 @@ fn read_mod(folder: &Path, card: &Seen) -> Result<Mod, String> {
     for (n, file) in files(&folder.join("Replace/Sounds"), "wav")? {
         replaced.push((format!("Sounds/{n}"), sound_file(&file)?));
     }
+    comes_to(0.55, 0.6, "its code".into());
     let code = std::fs::read(folder.join("mod.wasm")).ok();
     #[cfg(not(feature = "wasm"))]
     if code.is_some() {
         return Err("it has code (mod.wasm), and this program is built without `wasm`".into());
     }
     #[cfg(feature = "wasm")]
-    let code = code.map(|b| super::wasm::Code::read(&b, &ready(folder, &name)).map(|c| (c, vec![]))).transpose().map_err(|e| format!("mod.wasm: {e}"))?;
+    let code = code.map(|b| super::wasm::Code::read(&b, &ready(folder, &name), &|| comes_to(0.6, 0.98, "preparing its code for this computer (only the first time)".into())).map(|c| (c, vec![]))).transpose().map_err(|e| format!("mod.wasm: {e}"))?;
     Ok(Mod {
         name,
         version,

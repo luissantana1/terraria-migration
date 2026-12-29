@@ -281,12 +281,28 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
         };
         draw_text |c, place: i32, id: i32, x: f32, y: f32, scale: f32, color: i32, at: i32, len: i32| {
             let t = text(&mut c, at, len)?;
+            let t = super::show::own_keys(&c.data().of, &t);
             super::show::draw(c.data().game()?, &c.data().of, place, id, [x, y], [scale, scale], color, DrawnWhat::Text(t)).map_err(no)
         };
         draw_box |c, place: i32, id: i32, x: f32, y: f32, width: f32, height: f32, color: i32| super::show::draw(c.data().game()?, &c.data().of, place, id, [x, y], [width, height], color, DrawnWhat::Box).map_err(no);
         draw_picture |c, place: i32, id: i32, x: f32, y: f32, scale: f32, color: i32, at: i32, len: i32| {
             let t = text(&mut c, at, len)?;
             super::show::draw(c.data().game()?, &c.data().of, place, id, [x, y], [scale, scale], color, DrawnWhat::Picture(t)).map_err(no)
+        };
+        // `with`: the place, the part of the picture, the turn, the origin and the scale.
+        draw_sprite |c, place: i32, at: i32, len: i32, with: i32, color: i32, flip: i32| {
+            let picture = text(&mut c, at, len)?;
+            let b = bytes(&mut c, with, 44)?;
+            let v: Vec<f32> = b.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+            if v.iter().any(|v| !v.is_finite()) {
+                return Err(wasmtime::Error::msg("a place that is no number"));
+            }
+            let what = DrawnWhat::Sprite { picture, part: [v[2] as i32, v[3] as i32, v[4] as i32, v[5] as i32], turn: v[6], origin: [v[7], v[8]], flip: flip as u8 & 3 };
+            super::show::draw(c.data().game()?, &c.data().of, place, 0, [v[0], v[1]], [v[9], v[10]], color, what).map_err(no)
+        };
+        text_size |c, at: i32, len: i32| {
+            let [w, h] = terraria_rs::item::modded::size_of_text(&super::show::own_keys(&c.data().of.clone(), &text(&mut c, at, len)?));
+            wasmtime::Result::Ok(((w.to_bits() as u64) << 32 | h.to_bits() as u64) as i64)
         };
         hide_layer |c, at: i32, len: i32| {
             let t = text(&mut c, at, len)?;
@@ -429,8 +445,8 @@ functions! {
 
 impl Code {
     /// Compiles a module; whether it asks for something the game has not is said here.
-    /// `ready`: the file where the compiled one is kept for the next start. A larger mod takes seconds to compile.
-    pub fn read(bytes: &[u8], ready: &Path) -> Result<Code, String> {
+    /// `ready`: the file where the compiled one is kept for the next start. A larger mod takes seconds to compile; `anew` hears of it before.
+    pub fn read(bytes: &[u8], ready: &Path, anew: &dyn Fn()) -> Result<Code, String> {
         let mut h = std::hash::DefaultHasher::new();
         bytes.hash(&mut h);
         let print = h.finish().to_le_bytes();
@@ -440,6 +456,7 @@ impl Code {
         let m = match kept.and_then(|b| unsafe { wasmtime::Module::deserialize(engine().ok()?, &b[8..]) }.ok()) {
             Some(m) => m,
             None => {
+                anew();
                 let m = wasmtime::Module::new(engine()?, bytes).map_err(said)?;
                 // Two games may start at once: each writes its own and puts it there whole. Without it the next start compiles again.
                 let new = ready.with_extension(format!("{}.new", std::process::id()));

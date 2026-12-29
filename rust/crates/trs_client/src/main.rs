@@ -389,6 +389,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let link_port = frame::port_from_env(env(trs_client::host_link::ENV_HOST_PORT).as_deref(), Some(host_cmd.as_str()).filter(|c| !c.is_empty()))?.unwrap_or(frame::DEFAULT_HOST_PORT);
     // The host that starts, with the world a Play asked for (none: the host behind the menu).
     let mut opening: Option<(HostThread, Option<String>)> = None;
+    // The mods of the side the menu turns to are read; the host of the other side ends when they are.
+    let (mut reading, mut other_side): (Option<std::thread::JoinHandle<()>>, _) = (None, None);
     let mut arriving: Option<Arriving> = None;
     // Save and Quit: set once the game is written.
     let mut saving: Option<Arc<AtomicBool>> = None;
@@ -2477,8 +2479,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             // Plan 82, 14e-1: the menu turns to the games with mods, or back: the host behind it is started with their saves, and what the window has of
             // mods is read anew.
             if menu.take_side_changed() {
+                let (saves, before) = (menu.saves_now().unwrap_or_default(), reading.take());
+                // Its lists are not those of this side.
+                other_side = sim.take().or(other_side);
+                reading = Some(std::thread::spawn(move || {
+                    drop(before.map(|t| t.join()));
+                    trs_client::mod_items::replace(&saves.to_string_lossy());
+                }));
+            }
+            if let Some(t) = reading.take_if(|t| t.is_finished()) {
+                let _ = t.join();
+                menu.mods_are_read();
                 let saves = menu.saves_now().unwrap_or_default();
-                trs_client::mod_items::replace(&saves.to_string_lossy());
                 if let Some(l) = &mut loader {
                     l.read_texts();
                 }
@@ -2487,7 +2499,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 menu_figures = Some(trs_client::menu_figures::Figures::new(&saves));
                 (items, furniture, wof, player_fx) = Default::default();
                 // One that is starting already is for the other side.
-                let (old, before) = (sim.take(), opening.take().map(|(t, _)| t));
+                let (old, before) = (other_side.take(), opening.take().map(|(t, _)| t));
                 opening = Some((open_host(link_port, menu_world.clone(), old, before, online.take(), None, menu.mods.modded), None));
             }
             // Plan 76, 13-5: the network pages. Joining runs on a thread like opening a world; giving up ends it (below, with its result).
@@ -2839,6 +2851,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let beside_page = matches!(layer.name.as_str(), "Vanilla: Resource Bars" | "Vanilla: Mouse Over" | "Vanilla: Mouse Text" | "Vanilla: Cursor");
                 // What the mods draw lies over vanilla's interface and under the texts at the pointer.
                 if let (true, false, Some(fonts)) = (layer.name == "Vanilla: Mouse Text" && ui_bridge.ready() && in_world, full_map || page_covers, ui_bridge.fonts()) {
+                    client_actions.extend(mod_show.view(&raw_screen, hud_screen.ui_scale, input.as_ref().is_some_and(|h| h.last_words().1 & terraria_rs::sim::input::REQ_SHIFT_HELD != 0), Some(&fonts)));
                     match mod_show.window(&mut ui_batch, ui_bridge.assets(), &fonts, &hud_screen) {
                         Ok(Some(on)) => {
                             frame_mouse_interface = true;

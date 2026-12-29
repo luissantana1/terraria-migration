@@ -112,6 +112,8 @@ macro_rules! part {
 def arm(module, n, src, on, call):
     if "()" in src:
         f, p = re.fullmatch(r"(\w+)\(\)(?:\.(\w+))?", src).groups()
+        # The one of them that can be set.
+        if f == "get_game_mode": return f"        numbers::{module}::{n} => {{\n            new.into_iter().for_each(|v| main::set_game_mode(g, v as i32));\n            Ok(main::get_game_mode(g).out())\n        }}\n"
         return f"        numbers::{module}::{n} => fixed({call(f)}{'.' + p if p else ''}, new),\n"
     f, _, p = src.partition(".")
     return f"        numbers::{module}::{n} => of!(new, {on}.{f}{', ' + p if p else ''}),\n"

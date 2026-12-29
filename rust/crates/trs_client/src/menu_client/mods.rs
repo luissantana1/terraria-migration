@@ -39,6 +39,8 @@ enum Shown {
     Tmods,
     /// Those that are being translated, and what became of them.
     Job,
+    /// While the game with mods starts; it goes by itself.
+    Loading,
 }
 
 /// What a page goes back to.
@@ -92,6 +94,10 @@ pub struct ModsMenu {
     changed: bool,
     /// Single Player or (true) Multiplayer waits for it.
     waiting: Option<bool>,
+    /// The page of that time: whether the mods are read, what it said last and since when, and how far it was.
+    is_read: bool,
+    said: Option<(String, std::time::Instant)>,
+    far: f32,
     /// The host is there; the list is not shown before the pictures of the characters are, unless they take long: the time it began.
     dressing: Option<std::time::Instant>,
     /// Which of the two is asked for.
@@ -104,6 +110,8 @@ pub struct ModsMenu {
     writing: Option<(String, String)>,
     /// The mods whose settings can be changed, and all there are, as they were when Mod Settings was opened: reading them again takes a while.
     read: std::sync::Arc<trs_game::mods::load::Loaded>,
+    /// `on` as the player reads them.
+    on_titles: Vec<String>,
     titles: Vec<Seen>,
     /// All a list can have, of this setting.
     things: (String, Vec<(String, String)>),
@@ -326,6 +334,7 @@ impl MenuClient {
         };
         let all = manage::list(&mods);
         self.mods.on = all.iter().filter(|m| matches!(m.state, State::On(_))).map(|m| format!("{} {}", m.name, m.version)).collect();
+        self.mods.on_titles = all.iter().filter(|m| matches!(m.state, State::On(_))).map(|m| format!("{} {}", m.title, m.version)).collect();
         let broken: Vec<_> = all.iter().filter_map(|m| if let State::Broken(why) = &m.state { Some((m, why)) } else { None }).collect();
         if !broken.is_empty() {
             let mut lines = vec![line("These mods cannot be loaded:", WHITE)];
@@ -350,6 +359,43 @@ impl MenuClient {
         self.side(true);
         self.mods.waiting = Some(self.mods.others);
         self.opening = Some("Loading mods...".into());
+        (self.mods.is_read, self.mods.said, self.mods.far) = (false, None, 0.0);
+        let lines = self.mods.on_titles.iter().map(|m| line(m.as_str(), WHITE)).chain([line("After a change in the mods it takes longer once: their code is prepared for this computer.", GREY)]).collect();
+        let title = format!("{} mod{}", self.mods.on.len(), if self.mods.on.len() == 1 { "" } else { "s" });
+        let page = Page { title: "Loading Mods".into(), cards: vec![Card { title, lines, ..Card::default() }], progress: Some(Progress::default()), ..Page::default() };
+        self.show(page, Shown::Loading, From::Menu(mode::MODS));
+    }
+
+    /// The caller has read the mods of the side the menu turned to; what is left is the start of the game with them.
+    pub fn mods_are_read(&mut self) {
+        self.mods.is_read = true;
+    }
+
+    pub(super) fn loads_mods(&self) -> bool {
+        self.mods.page.as_ref().map(|p| &p.1).or(self.mods.want.as_ref().map(|w| &w.1)) == Some(&Shown::Loading)
+    }
+
+    /// What stands at the bar while the game with mods starts. What says nothing in between (compiling, the start) comes nearer to its end with time.
+    fn loading(&mut self) -> Progress {
+        let read = trs_game::mods::load::reading();
+        let (step, doing, part, until) = match (self.mods.dressing.is_some(), self.mods.is_read, read) {
+            (true, ..) => ("showing the characters".into(), "their clothes, with what the mods add".into(), [0.95, 0.0], [1.0, 1.0]),
+            (_, true, _) => ("starting the game with them".into(), "adding their things to the game's own".into(), [0.7, 0.0], [0.95, 1.0]),
+            (.., Some(r)) => (format!("reading {}", trs_tmods::short(&r.title, 34)), r.doing, [r.part[0] * 0.7, r.part[1]], [r.until[0] * 0.7, r.until[1]]),
+            _ => ("reading the mods".to_string(), String::new(), [0.0; 2], [0.0; 2]),
+        };
+        let now = std::time::Instant::now();
+        let same = format!("{step}|{doing}");
+        if self.mods.said.as_ref().is_none_or(|s| s.0 != same) {
+            self.mods.said = Some((same, now));
+        }
+        let seconds = self.mods.said.as_ref().map_or(0.0, |s| now.duration_since(s.1).as_secs_f32());
+        let near = 1.0 - (-seconds / 4.0).exp();
+        let [whole, one] = [0, 1].map(|i| part[i] + (until[i] - part[i]) * near);
+        // It never goes back.
+        self.mods.far = self.mods.far.max(whole);
+        let doing = if seconds >= 2.0 { format!("{doing}, {seconds:.0} s so far") } else { doing };
+        Progress { part: [self.mods.far, one], step, doing }
     }
 
     /// At each tick, before the pages: whether what Play waits for is there.
@@ -365,6 +411,12 @@ impl MenuClient {
         }
         if let (Some(j), Some((s, Shown::Job, _))) = (self.mods.job.as_ref().filter(|j| before.as_ref().is_none_or(|b| (b.0, &b.1) != (j.part, &j.doing))), &mut self.mods.page) {
             s.set_progress(&progress_of(j));
+        }
+        if matches!(self.mods.page, Some((_, Shown::Loading, _))) {
+            let now = self.loading();
+            if let Some((s, ..)) = &mut self.mods.page {
+                s.set_progress(&now);
+            }
         }
         if let (Some(others), true, false) = (self.mods.waiting, lists, self.mods.changed) {
             if self.mods.dressing.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f32() < DRESSING {
@@ -387,6 +439,8 @@ impl MenuClient {
     fn opened(&mut self, others: bool) {
         self.mods.dressing = None;
         self.opening = None;
+        self.mods.page.take_if(|p| p.1 == Shown::Loading);
+        self.mods.want.take_if(|p| p.1 == Shown::Loading);
         self.state.menu_mode = if others { mode::MULTIPLAYER_HUB } else { mode::CHARACTER_SELECT };
     }
 
@@ -1014,7 +1068,7 @@ impl MenuClient {
 
     /// Back and Escape.
     pub(super) fn close_mods_page(&mut self) {
-        let Some((_, shown, from)) = self.mods.page.take() else { return };
+        let Some((_, shown, from)) = self.mods.page.take_if(|p| p.1 != Shown::Loading) else { return };
         match shown {
             Shown::Manage(_) => (self.mods.search, self.mods.at) = Default::default(),
             Shown::Tmods => self.mods.tmods = None,
@@ -1049,7 +1103,7 @@ impl MenuClient {
 
     pub(super) fn update_mods_page(&mut self, mouse: TailMouse) {
         // A page of cards takes a good part of its height at a notch; vanilla's lists stay as they are.
-        let input = trs_ui::user_interface::FrameInput { scroll: (crate::wheel::fine() * 2.5).round() as i32, ..frame_input(mouse, self.frame_time) };
+        let input = trs_ui::user_interface::FrameInput { scroll: crate::wheel::for_pages(), ..frame_input(mouse, self.frame_time) };
         let Some((s, shown, _)) = &mut self.mods.page else { return };
         let out = s.update(&input);
         self.sounds.append(&mut s.ui.tree.sounds);
@@ -1439,12 +1493,17 @@ mod tests {
         assert!(d.join("Modded/Players").is_dir() && d.join("Modded/Worlds").is_dir());
         // It waits for the host, then come the characters.
         tick(&mut c, None);
-        assert_eq!((c.state.menu_mode, c.opening.as_deref()), (mode::CONNECT, Some("Loading mods...")));
+        assert_eq!((c.state.menu_mode, c.opening.as_deref()), (mode::MENU_UI_STATE, Some("Loading mods...")));
+        assert!(c.loads_mods() && asked(&c).starts_with("test 1|"));
+        c.mods_are_read();
+        assert_eq!(c.loading().step, "starting the game with them");
+        c.close_mods_page();
+        assert!(c.loads_mods(), "it cannot be left");
         tick(&mut c, Some(&HostMenuLists::default()));
         assert!(c.waits_for_figures() && c.opening.is_some(), "nobody is shown without his picture");
         c.figures_are_there();
         tick(&mut c, Some(&HostMenuLists::default()));
-        assert!(!c.waits_for_figures() && c.opening.is_none() && c.want_screen == Some("character_select"));
+        assert!(!c.loads_mods() && !c.waits_for_figures() && c.opening.is_none() && c.want_screen == Some("character_select"));
 
         // One of vanilla's is copied, never moved.
         let ann = vanilla.players[0].id.clone();
@@ -1474,7 +1533,9 @@ mod tests {
         c.start_with_mods();
         c.take_side_changed();
         c.lists.players.push(ann("other".into()));
+        assert!(c.loads_mods());
         c.mods_ended("Ended.", "the reason");
+        assert!(!c.loads_mods());
         assert!(!c.mods.modded && c.take_side_changed() && c.opening.is_none() && c.lists.players.len() == 1 && c.lists.players[0].id.ends_with("Ann.plr"));
         assert_eq!(asked(&c), "Ended.|the reason|Mods that were enabled: test 1");
         std::fs::remove_dir_all(d).unwrap();

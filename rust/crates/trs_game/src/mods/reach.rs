@@ -169,6 +169,12 @@ pub fn value(g: &Game, kind: i32, slot: i32, field: i32, new: Option<f64>) -> Re
                 {}
             }
         }
+        what::WORLD if field >= numbers::world::VIEW_WIDTH => {
+            fixed("the window")?;
+            return super::show::view(g, field).ok_or_else(|| format!("the world has no value {field}"));
+        }
+        // The clock of what is drawn stands still in the game itself.
+        what::WORLD if field == numbers::world::GLOBAL_TIME_WRAPPED_HOURLY && new.is_none() => return Ok(g.main.game_update_count.get() as f64 / 60.0 % 3600.0),
         what::WORLD if field >= 200 => return found(super::fields::world(g, field, new), "world", field),
         what::WORLD => {
             fixed("the world")?;

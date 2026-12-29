@@ -273,6 +273,30 @@ pub enum DrawnWhat {
     Box,
     /// By `mod:name`, or one of vanilla by its file (`Images/Item_1`).
     Picture(String),
+    /// A part of a picture as `SpriteBatch.Draw` has it: turned about `origin`, `size` is its scale in both directions, and `color` is multiplied with its
+    /// alpha already (with an alpha of 0 it adds up).
+    Sprite { picture: String, part: [i32; 4], turn: f32, origin: [f32; 2], flip: u8 },
+}
+/// How large a text is in the letters of the window (marks for colors and the like are not counted). The window says how; at a server nobody asks.
+type Measure = Box<dyn Fn(&str) -> [f32; 2] + Send + Sync>;
+static LETTERS: std::sync::OnceLock<Measure> = std::sync::OnceLock::new();
+pub fn set_letters(m: Measure) {
+    let _ = LETTERS.set(m);
+}
+pub fn size_of_text(t: &str) -> [f32; 2] {
+    let t = with_keys(t, |k| all().1.keys.iter().find(|a| a.0 == k).map(|a| a.1.clone()));
+    LETTERS.get().map_or_else(|| [t.lines().map(|l| l.chars().count()).max().unwrap_or(0) as f32 * 10.0, t.lines().count() as f32 * 28.0], |m| m(&t))
+}
+/// `{key:mod:name}` in a text is what the player has bound to it.
+pub fn with_keys(t: &str, bound: impl Fn(&str) -> Option<String>) -> String {
+    let (mut out, mut rest) = (String::new(), t);
+    while let Some((before, after)) = rest.split_once("{key:") {
+        let Some((key, end)) = after.split_once('}') else { break };
+        out.push_str(before);
+        out.push_str(bound(key).as_deref().filter(|k| !k.is_empty()).unwrap_or("NONE"));
+        rest = end;
+    }
+    out + rest
 }
 static SHOW: RwLock<Option<Arc<Show>>> = RwLock::new(None);
 pub fn show() -> Arc<Show> {
@@ -300,9 +324,15 @@ pub fn show_frame(s: &Show) -> Vec<u8> {
             DrawnWhat::Text(t) => (0, t.as_str()),
             DrawnWhat::Box => (1, ""),
             DrawnWhat::Picture(p) => (2, p.as_str()),
+            DrawnWhat::Sprite { picture, .. } => (3, picture.as_str()),
         };
         [d.place, d.id, d.of, i32::from_le_bytes(d.color), what].into_iter().chain(d.at.iter().chain(&d.size).map(|v| v.to_bits() as i32)).for_each(|n| b.number(n));
         b.text(text);
+        if let DrawnWhat::Sprite { part, turn, origin, flip, .. } = &d.what {
+            part.iter().for_each(|n| b.number(*n));
+            [*turn, origin[0], origin[1]].iter().for_each(|v| b.number(v.to_bits() as i32));
+            b.number(*flip as i32);
+        }
     }
     b.0
 }
@@ -327,6 +357,7 @@ pub fn take_show(b: &[u8]) -> Result<Show, String> {
                 0 => DrawnWhat::Text(text),
                 1 => DrawnWhat::Box,
                 2 => DrawnWhat::Picture(text),
+                3 => DrawnWhat::Sprite { picture: text, part: [r.number()?, r.number()?, r.number()?, r.number()?], turn: r.part()?, origin: [r.part()?, r.part()?], flip: r.number()? as u8 },
                 n => return Err(format!("something to draw of kind {n}")),
             };
             Ok(Drawn { place, id, of, at, size, color, what })
@@ -727,12 +758,19 @@ mod tests {
             sky: Some(([0.1, 0.2, 0.3], 0.5)),
             hidden: vec!["Vanilla: Resource Bars".into()],
             shaders: vec![("a:b".into(), [1.0, 2.0, 3.0, 4.0])],
-            drawn: vec![one(DrawnWhat::Text("Ünd".into())), one(DrawnWhat::Box), one(DrawnWhat::Picture("a:b".into()))],
+            drawn: vec![one(DrawnWhat::Text("Ünd".into())), one(DrawnWhat::Box), one(DrawnWhat::Picture("a:b".into())), one(DrawnWhat::Sprite { picture: "a:c".into(), part: [1, 2, 3, 4], turn: 0.5, origin: [6.0, 7.0], flip: 1 })],
         };
         for s in [s, Show::default()] {
             let b = show_frame(&s);
             assert_eq!(take_show(&b), Ok(s));
             assert!((0..b.len()).all(|n| take_show(&b[..n]).is_err()));
         }
+    }
+
+    #[test]
+    fn a_text_names_the_bound_key() {
+        let bound = |k: &str| (k == "a:k").then(|| "G".to_string());
+        assert_eq!(with_keys("Press {key:a:k} or {key:a:x}.", bound), "Press G or NONE.");
+        assert_eq!(with_keys("{key:open", bound), "{key:open");
     }
 }

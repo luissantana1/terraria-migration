@@ -2134,7 +2134,10 @@ pub fn world(g: &Game, field: i32, new: Option<f64>) -> Found {
         numbers::world::DIFFICULTY => fixed(main::get_difficulty(g), new),
         numbers::world::DRAW_INFO_ACC_COUNT => fixed(main::get_draw_info_acc_count(g), new),
         numbers::world::EXPERT_MODE => fixed(main::get_expert_mode(g), new),
-        numbers::world::GAME_MODE => fixed(main::get_game_mode(g), new),
+        numbers::world::GAME_MODE => {
+            new.into_iter().for_each(|v| main::set_game_mode(g, v as i32));
+            Ok(main::get_game_mode(g).out())
+        }
         numbers::world::GAMEPAD_DISABLE_CURSOR_ITEM_ICON => fixed(main::get_gamepad_disable_cursor_item_icon(g), new),
         numbers::world::HAS_SMART_INTERACT_TARGET => fixed(main::get_has_smart_interact_target(g), new),
         numbers::world::HOVERING_AN_INTERACTABLE => fixed(main::get_hovering_an_interactable(g), new),

@@ -554,6 +554,7 @@ impl Host {
                 let n = |at: usize| i32::from_le_bytes([f[at], f[at + 1], f[at + 2], f[at + 3]]);
                 crate::mods::show::clicked(g, n(4), n(8), f[2] as i32);
             }
+            13 => crate::mods::show::look(g, f).ok_or("a window that does not end")?,
             _ => {}
         }
         Ok(())

@@ -993,7 +993,8 @@ impl MenuClient {
         }
         self.step_mods(lists.is_some());
         if self.opening.is_some() {
-            self.state.menu_mode = mode::CONNECT;
+            // Loading the mods has a page of its own, with a bar.
+            self.state.menu_mode = if self.loads_mods() { mode::MENU_UI_STATE } else { mode::CONNECT };
         }
         // `InnerClientLoop`: the connecting screen, which can be left.
         if self.net.status.is_some() && self.state.menu_mode == mode::CONNECT {

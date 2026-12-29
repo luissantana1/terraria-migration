@@ -419,7 +419,7 @@ impl ControlsClient {
     pub fn update_at(&mut self, mouse: [f32; 2], left: bool, right: bool) -> ControlsEffect {
         let elapsed_ms = 1000.0 / 60.0;
         self.clock_ms += elapsed_ms;
-        let input = FrameInput { mouse, left, right, scroll: crate::wheel::delta(), total_ms: self.clock_ms, elapsed_ms, game_menu: false, ignore_mouse_interface: false };
+        let input = FrameInput { mouse, left, right, scroll: crate::wheel::for_pages(), total_ms: self.clock_ms, elapsed_ms, game_menu: false, ignore_mouse_interface: false };
         self.update(&input)
     }
 

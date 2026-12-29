@@ -30,7 +30,7 @@ trs_shader = { path = "../trs_shader" }
 # What a mod says of itself.
 toml = { version = "1.1", default-features = false, features = ["parse", "serde", "std"] }
 # The code of mods.
-wasmtime = { version = "=49.0.3", default-features = false, features = ["runtime", "cranelift", "std"], optional = true }
+wasmtime = { version = "=49.0.3", default-features = false, features = ["runtime", "cranelift", "std", "parallel-compilation"], optional = true }
 
 [features]
 default = ["wasm"]

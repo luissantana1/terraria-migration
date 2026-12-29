@@ -50,6 +50,15 @@ pub mod world {
     pub const ALONE: i32 = 0;
     pub const JOINED: i32 = 1;
     pub const SERVER: i32 = 2;
+    // The window of the one who plays here: its size and the pointer in its own points, the scale of the interface, and what is held down.
+    pub const VIEW_WIDTH: i32 = 100_000;
+    pub const VIEW_HEIGHT: i32 = 100_001;
+    pub const VIEW_SCALE: i32 = 100_002;
+    pub const POINTER_X: i32 = 100_003;
+    pub const POINTER_Y: i32 = 100_004;
+    pub const POINTER_LEFT: i32 = 100_005;
+    pub const POINTER_RIGHT: i32 = 100_006;
+    pub const SHIFT: i32 = 100_007;
     include!("fields/world.rs");
 }
 

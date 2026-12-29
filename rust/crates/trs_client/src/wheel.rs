@@ -18,13 +18,18 @@ pub fn delta() -> i32 {
     DELTA.with(|d| d.get())
 }
 
-/// The frame's wheel with its parts of a notch, which vanilla drops (a touchpad, a wheel with a fine step). For the pages vanilla does not have.
+/// The frame's wheel with its parts of a notch, which vanilla drops (a touchpad, a wheel with a fine step). For `for_pages`.
 pub fn set_fine(delta: f32) {
     FINE.with(|d| d.set(delta));
 }
 
 pub fn fine() -> f32 {
     FINE.with(|d| d.get())
+}
+
+/// For the pages with long lists: a notch takes them a good part of their height, and a part of one moves them too.
+pub fn for_pages() -> i32 {
+    (fine() * 2.5).round() as i32
 }
 
 /// Whole notches (`ScrollWheelDelta / 120`).

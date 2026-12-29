@@ -116,6 +116,9 @@ extern "C" {
     fn draw_box(place: i32, id: i32, x: f32, y: f32, width: f32, height: f32, color: i32);
     fn draw_picture(place: i32, id: i32, x: f32, y: f32, scale: f32, color: i32, name: *const u8, len: i32);
     fn hide_layer(name: *const u8, len: i32);
+    fn draw_sprite(place: i32, name: *const u8, len: i32, with: *const f32, color: i32, flip: i32);
+    #[link_name = "text_size"]
+    fn letters(text: *const u8, len: i32) -> i64;
     fn music(track: i32);
     fn sky(red: f32, green: f32, blue: f32, much: f32);
     fn shader(name: *const u8, len: i32, strength: f32, a: f32, b: f32, c: f32);
@@ -486,6 +489,18 @@ pub fn panel(at: (i32, f32, f32), id: i32, size: (f32, f32), color: u32) {
 /// `name`: of the mod's folder `Images`, or one of vanilla's files (`Images/Item_1`).
 pub fn picture(at: (i32, f32, f32), id: i32, scale: f32, color: u32, name: &str) {
     unsafe { draw_picture(at.0, id, at.1, at.2, scale, color as i32, name.as_ptr(), name.len() as i32) }
+}
+/// A `part` (x, y, width, height) of a picture on the window, turned about `origin`; the `color` is multiplied with its alpha already, and with an alpha of 0
+/// the picture adds up with what is behind it. `flip`: 1 left to right, 2 upside down.
+#[allow(clippy::too_many_arguments)]
+pub fn sprite(at: (i32, f32, f32), name: &str, part: [f32; 4], color: [u8; 4], turn: f32, origin: (f32, f32), scale: (f32, f32), flip: i32) {
+    let with = [at.1, at.2, part[0], part[1], part[2], part[3], turn, origin.0, origin.1, scale.0, scale.1];
+    unsafe { draw_sprite(at.0, name.as_ptr(), name.len() as i32, with.as_ptr(), u32::from_be_bytes(color) as i32, flip) }
+}
+/// How large a text is in the letters of `text` at the scale 1.
+pub fn size_of_text(text: &str) -> (f32, f32) {
+    let v = unsafe { letters(text.as_ptr(), text.len() as i32) } as u64;
+    (f32::from_bits((v >> 32) as u32), f32::from_bits(v as u32))
 }
 /// A layer of vanilla's interface is not drawn (`Resource Bars`, `Hotbar`, `Map / Minimap`, …).
 pub fn hide(layer: &str) {

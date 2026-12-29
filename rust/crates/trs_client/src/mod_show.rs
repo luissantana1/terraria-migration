@@ -11,6 +11,7 @@ use terraria_rs::item::modded::{self, place, Drawn, DrawnWhat, Show};
 use trs_platform::Event;
 use trs_render::ui::{Affine2, UiBatch, UiError};
 use trs_render::{premultiply, Blend, MiscSampler, MiscVertex, Renderer, ScreenDraw, ShaderId, Sprite, SpriteSampler};
+use trs_ui::chat;
 use trs_ui::draw::Assets;
 use trs_ui::style::Rect;
 use trs_ui::textdraw::{draw_string, measure, FontId, TextFonts};
@@ -28,6 +29,9 @@ pub struct ModShow {
     /// The keys: their names and places, for the mods with this number.
     keys: (u64, Vec<String>),
     down: u64,
+    /// What the game was told last of the window.
+    view: Vec<u8>,
+    letters: bool,
 }
 
 fn color(c: [u8; 4]) -> [f32; 4] {
@@ -74,6 +78,25 @@ impl ModShow {
         })
     }
 
+    /// The window's size and the pointer in its own points, for mods that draw on it; when something of it is new.
+    pub fn view(&mut self, screen: &HudScreen, ui_scale: f32, shift: bool, fonts: Option<&TextFonts>) -> Option<Vec<u8>> {
+        if modded::all().1.pictures.is_empty() {
+            return None;
+        }
+        if let (false, Some(fonts)) = (self.letters, fonts) {
+            self.letters = true;
+            let font = fonts.font(FontId::MouseText);
+            let font = trs_assets::font::Font { pages: vec![], glyphs: font.glyphs.clone(), ..*font };
+            modded::set_letters(Box::new(move |t| chat::string_size_of_text(&font, &t.encode_utf16().collect::<Vec<_>>(), [1.0; 2], -1.0, false).unwrap_or_default()));
+        }
+        let mut f = vec![0u8; crate::town_client::ACTION_BYTES];
+        (f[0], f[1], f[2]) = (crate::town_client::ACTION_KIND, 13, screen.mouse_left as u8 | (screen.mouse_right as u8) << 1 | (shift as u8) << 2);
+        for (n, v) in [screen.width, screen.height, ui_scale.to_bits() as i32, screen.mouse[0], screen.mouse[1]].into_iter().enumerate() {
+            f[4 + 4 * n..8 + 4 * n].copy_from_slice(&v.to_le_bytes());
+        }
+        (f != self.view).then(|| self.view = f.clone()).map(|_| f)
+    }
+
     /// The boxes and pictures at `BEHIND` or `WORLD`. `tl`: the upper left corner of the window in the world.
     pub fn world(&self, at: i32, v: &WorldView, px: (u32, u32), content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(trs_render::TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) {
         if self.now.drawn.is_empty() {
@@ -83,7 +106,7 @@ impl ModShow {
         for d in self.now.drawn.iter().filter(|d| d.place == at) {
             let p = [0, 1].map(|k| (d.at[k] - tl[k]) * zoom);
             match &d.what {
-                DrawnWhat::Text(_) => {}
+                DrawnWhat::Text(_) | DrawnWhat::Sprite { .. } => {}
                 DrawnWhat::Box => out.push(Sprite::plain(trs_render::TextureId::WHITE, [0.0, 0.0, 1.0, 1.0], [p[0], p[1], d.size[0] * zoom, d.size[1] * zoom], color(d.color))),
                 DrawnWhat::Picture(name) => {
                     let Some((id, (w, h))) = content.texture(&picture_key(name), renderer).and_then(|t| Some((t, size_of(t)?))) else { continue };
@@ -138,10 +161,13 @@ impl ModShow {
     fn put(&self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, d: &Drawn, p: [f32; 2]) -> Result<[f32; 2], UiError> {
         Ok(match &d.what {
             DrawnWhat::Text(t) => {
-                text(batch, fonts, t, p, d.color, d.size[0])?;
+                let t = modded::with_keys(t, |k| self.bound(k));
+                text(batch, fonts, &t, p, d.color, d.size[0])?;
                 let lines: Vec<[f32; 2]> = t.lines().map(|l| measure(fonts, FontId::MouseText, &l.encode_utf16().collect::<Vec<_>>())).collect();
                 [lines.iter().fold(0.0f32, |w, l| w.max(l[0])) * d.size[0], lines.len() as f32 * LINE * d.size[0]]
             }
+            // Only for the pointer.
+            DrawnWhat::Box if d.color[3] == 0 => d.size,
             DrawnWhat::Box => {
                 let r = Rect { x: p[0] as i32, y: p[1] as i32, width: d.size[0] as i32, height: d.size[1] as i32 };
                 // The border of vanilla's windows, as dark as there.
@@ -157,7 +183,17 @@ impl ModShow {
                 batch.draw_at(t.id, t.size, None, p, c, 0.0, [0.0; 2], [d.size[0]; 2], 0, 0.0)?;
                 t.size.map(|v| v as f32 * d.size[0])
             }
+            DrawnWhat::Sprite { picture, part, turn, origin, flip } => {
+                let t = assets.get(&picture_key(picture));
+                batch.draw_at(t.id, t.size, Some(*part), p, d.color, *turn, *origin, d.size, *flip, 0.0)?;
+                [0.0; 2]
+            }
         })
+    }
+
+    fn bound(&self, key: &str) -> Option<String> {
+        let n = modded::all().1.keys.iter().position(|k| k.0 == key)?;
+        self.keys.1.get(n).cloned()
     }
 
     /// The pass of a shader; made the first time it runs.
@@ -228,15 +264,22 @@ pub fn click((of, id): (i32, i32), right: bool) -> Vec<u8> {
 /// The height of a line.
 const LINE: f32 = 28.0;
 
-/// With the black border of vanilla's texts.
+/// With the black border of vanilla's texts, and the marks of the chat for colors.
 fn text(batch: &mut UiBatch, fonts: &TextFonts, t: &str, at: [f32; 2], c: [u8; 4], scale: f32) -> Result<(), UiError> {
-    let front = color(c).map(|v| (v * 255.0) as u8);
     for (n, l) in t.lines().enumerate() {
         let (units, y) = (l.encode_utf16().collect::<Vec<_>>(), at[1] + n as f32 * LINE * scale);
+        let parts = chat::parse_message(&units, c).unwrap_or_else(|_| vec![chat::Snippet::text(&units, c)]);
+        let placed = chat::layout_snippets(fonts.font(FontId::MouseText), &parts, [scale; 2], -1.0, false);
         for (dx, dy) in [(-2.0, 0.0), (2.0, 0.0), (0.0, -2.0), (0.0, 2.0)] {
-            draw_string(batch, fonts, FontId::MouseText, &units, [at[0] + dx * scale, y + dy * scale], [0, 0, 0, c[3]], [0.0; 2], [scale; 2])?;
+            for p in &placed {
+                draw_string(batch, fonts, FontId::MouseText, &p.snippet.text, [at[0] + p.position[0] + dx * scale, y + dy * scale], [0, 0, 0, c[3]], [0.0; 2], [scale; 2])?;
+            }
         }
-        draw_string(batch, fonts, FontId::MouseText, &units, [at[0], y], front, [0.0; 2], [scale; 2])?;
+        for p in &placed {
+            let s = p.snippet.color;
+            let front = color([s[0], s[1], s[2], c[3]]).map(|v| (v * 255.0) as u8);
+            draw_string(batch, fonts, FontId::MouseText, &p.snippet.text, [at[0] + p.position[0], y], front, [0.0; 2], [scale; 2])?;
+        }
     }
     Ok(())
 }
