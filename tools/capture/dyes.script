@@ -1,0 +1,40 @@
+# Armour with dyes, put on by right clicks in the inventory (arena scene): stardust armour with a flame dye, a nebula dye and a living rainbow dye.
+0 arena
+100 tele 34878 3078
+100 stats 400 400 200 200
+101 give 10 3381 1
+102 give 11 3382 1
+103 give 12 3383 1
+104 give 20 1031 1
+105 give 21 3526 1
+106 give 22 2870 1
+305 key escape down
+307 key escape up
+440 move 47 149
+446 mouse right down
+450 mouse right up
+460 move 100 149
+466 mouse right down
+470 mouse right up
+480 move 153 149
+486 mouse right down
+490 mouse right up
+500 move 47 99
+506 mouse right down
+510 mouse right up
+514 grab after
+520 move 100 99
+526 mouse right down
+530 mouse right up
+540 move 153 99
+546 mouse right down
+550 mouse right up
+570 grab bag
+574 key escape down
+576 key escape up
+580 move 1300 300
+600 grab dyed
+605 key a down
+618 grab walk
+620 key a up
+630 end

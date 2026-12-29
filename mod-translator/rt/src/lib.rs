@@ -2,6 +2,8 @@
 //! It reaches the game through `trs_mod` only, so a mod can be a WASM module or be built into the game.
 
 pub use trs_mod::{self, *};
+pub mod whole;
+pub mod whole_game;
 mod more;
 pub use more::*;
 mod wide;

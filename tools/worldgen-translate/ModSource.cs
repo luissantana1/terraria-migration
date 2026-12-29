@@ -89,6 +89,10 @@ static class ModSource
 		("WorldGen.cs", 1, "\t\tif (num == 2)\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tif (isGeneratingOrLoadingWorld)\n\t\t{\n\t\t\tnoItem = true;", "\t\tif (num == 2)\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tint modHow = " + H + "HitTile(i, j, fail, effectOnly, noItem); fail = (modHow & 1) != 0; effectOnly = (modHow & 2) != 0; noItem = (modHow & 4) != 0; if (isGeneratingOrLoadingWorld)\n\t\t{\n\t\t\tnoItem = true;"),
 		// The start of a player's tick, also when he is dead, and an item that lies in the world.
 		("Player.cs", 1, "\t\tUpdateMiscCounter();\n\t\tinfernoCounter++;", "\t\tUpdateMiscCounter(); " + H + "PlayerStart(this);\n\t\tinfernoCounter++;"),
+		// Point Shop: how far an item is drawn from, how it flies, and what happens instead of it going into the bag.
+		("Player.cs", 1, "\t\t\tint itemGrabRange = GetItemGrabRange(worldItem);", "\t\t\tint itemGrabRange = " + H + "GrabRange(this, worldItem, GetItemGrabRange(worldItem));"),
+		("Player.cs", 1, "\t\t\t\tif (manaMagnet & flag2)\n", "\t\t\t\tif (" + H + "GrabStyle(this, worldItem)) continue; if (manaMagnet & flag2)\n"),
+		("Player.cs", 1, "\tprivate void PickupItem(WorldItem itemToPickUp)\n\t{", "\tprivate void PickupItem(WorldItem itemToPickUp)\n\t{ if (!" + H + "Pickup(this, itemToPickUp)) return;"),
 		("WorldItem.cs", 1, "\t\tif (!beingGrabbed)\n\t\t{\n\t\t\tif (type == 205)", "\t\t" + H + "ItemTick(this); if (!beingGrabbed)\n\t\t{\n\t\t\tif (type == 205)"),
 		("WorldGen.cs", 1, "\tprivate static void TileFrameImportant(int i, int j, int type, Tile tileCache, bool resetFrame)\n\t{", "\tprivate static void TileFrameImportant(int i, int j, int type, Tile tileCache, bool resetFrame)\n\t{ if (" + H + "FrameTile(i, j, type)) return;"),
 		("WorldGen.cs", 1, "\tprivate static void UpdateWorld_OvergroundTile(int i, int j, int wallDist)\n\t{", "\tprivate static void UpdateWorld_OvergroundTile(int i, int j, int wallDist)\n\t{ " + H + "TileTick(i, j);"),

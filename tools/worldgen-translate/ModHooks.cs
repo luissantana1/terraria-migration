@@ -91,6 +91,11 @@ public static class ModHooks
 	/// How it goes on: 1 it only cracks, 2 only dust and sound, 4 it leaves nothing.
 	public static extern int HitTile(int x, int y, bool fail, bool effectOnly, bool noItem);
 	public static extern void ItemTick(WorldItem item);
+	public static extern int GrabRange(Player player, WorldItem item, int range);
+	/// True: vanilla does not pull it.
+	public static extern bool GrabStyle(Player player, WorldItem item);
+	/// False: it is gone and does not come into the bag.
+	public static extern bool Pickup(Player player, WorldItem item);
 	/// A mod's piece of furniture falls when it cannot stand any more. False: not a mod's.
 	public static extern bool FrameTile(int x, int y, int kind);
 	public static extern void TileTick(int x, int y);

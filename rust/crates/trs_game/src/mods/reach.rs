@@ -773,12 +773,22 @@ pub fn message(g: &Game, text: &str, red: i32, green: i32, blue: i32) {
 
 // ---- What mods that are only code need
 
+/// From here on the items of the banks: 4,000 numbers for each player, 1,000 for each bank.
+const BANKS: i32 = 100_000;
 /// The numbers of `numbers::item`.
 fn an_item(g: &Game, slot: i32) -> Result<(Ref<item::Object>, Option<Ref<world_item::Object>>), String> {
     let none = || format!("there is no item {slot}");
     if (0..400).contains(&slot) {
         let w = g.main.item.get().at(slot as usize).get();
         return Ok((w.inner.get(), Some(w)));
+    }
+    // The piggy bank, the safe, the forge and the vault of a player.
+    if slot >= BANKS {
+        let (at, place) = ((slot - BANKS) / 1000, (slot - BANKS) % 1000);
+        let p = a_player(g, at / 4)?;
+        let bank = [&p.bank, &p.bank2, &p.bank3, &p.bank4][at as usize % 4].get().item.get();
+        let i = if (place as usize) < bank.len() as usize { bank.at(place as usize).get() } else { Ref::default() };
+        return if i.is_null() { Err(none()) } else { Ok((i, None)) };
     }
     let p = a_player(g, (slot - 1000).div_euclid(100))?;
     let i = match (slot - 1000).rem_euclid(100) {
@@ -937,6 +947,21 @@ pub fn kills(g: &Game, npc: i32) -> Result<i32, String> {
     let n = an_npc(g, npc)?;
     let t = g.main.bestiary_tracker.get();
     Ok(if t.is_null() { 0 } else { npc_kills_tracker::get_kill_count_npc(g, &t.kills.get(), n) })
+}
+/// A number about a kind: 0 the stars of an NPC in the bestiary; of an item 1 its rarity, 2 its value, 3 how many lie in one place. -1000: there is no such.
+pub fn about_kind(g: &Game, how: i32, kind: i32) -> i32 {
+    const NONE: i32 = -1000;
+    if how == 0 {
+        let all = g.content_samples.npc_bestiary_rarity_stars.get();
+        return if all.contains_key(&kind) { all.get(&kind) } else { NONE };
+    }
+    let own = terraria_rs::item::modded::record(kind).map(|r| r.0).or_else(|| crate::given::plain_item(kind).filter(|_| kind > 0));
+    own.map_or(NONE, |r| match how {
+        1 => if r.expert != 0 { -12 } else { r.rare },
+        2 => r.value,
+        3 => r.max_stack,
+        _ => NONE,
+    })
 }
 /// Whether one of vanilla's lists (`Main.tileSolid`, `TileID.Sets.Ore`) has this number.
 pub fn marked_so(g: &Game, list: &str, kind: i32) -> Result<i32, String> {

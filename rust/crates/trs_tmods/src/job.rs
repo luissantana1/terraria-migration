@@ -97,7 +97,7 @@ pub fn translated(mods: &Path) -> Vec<Translated> {
 }
 
 /// What a translated mod does not have in the game, for the player, out of the translator's report in its folder. Not everything it left out: what makes
-/// a mod seem broken, its windows, its settings and keys, and a mod it is built on. None when nothing of that is left out.
+/// a mod seem broken, its main part, its windows, its settings and keys, and a mod it is built on. None when nothing of that is left out.
 pub fn lacks(folder: &Path) -> Option<String> {
     let t = std::fs::read_to_string(folder.join("report.md")).ok()?;
     // Its classes of windows, and the variables that hold them.
@@ -109,6 +109,9 @@ pub fn lacks(folder: &Path) -> Option<String> {
     let unused: Vec<String> = ["setting", "key"].iter().filter_map(|one| count("belong to what is not taken over", one)).collect();
     let built_on: Vec<&str> = t.lines().filter_map(|l| l.strip_prefix("- **the mod**: it needs the mod ")?.split_once(", of which nothing is translated").map(|m| m.0)).collect();
     let mut says = vec![];
+    if let Some(n) = t.lines().find_map(|l| l.strip_prefix("**The main part of this mod is missing**: ")?.split_once(" parts").map(|n| n.0)) {
+        says.push(format!("Its main part is missing ({n} parts), so it will probably not do what it is for."));
+    }
     if !built_on.is_empty() {
         says.push(format!("It is built on {}, of which nothing could be translated.", built_on.join(" and ")));
     }
@@ -296,6 +299,10 @@ mod tests {
         assert_eq!(
             says("- **the mod**: it needs the mod Frame, of which nothing is translated; what it does with it is left out\n").unwrap(),
             "It is built on Frame, of which nothing could be translated."
+        );
+        assert_eq!(
+            says("# M\n\n**The main part of this mod is missing**: 9 of its 10 parts are not taken over. It will probably not do what it is for.\n\nTaken over: 1 items.\n").unwrap(),
+            "Its main part is missing (9 of its 10 parts), so it will probably not do what it is for."
         );
         // The result of the translation begins with it; one that failed has none.
         std::fs::create_dir_all(d.join("mods/m")).unwrap();

@@ -31,6 +31,13 @@ if T="$(ls -d "${TML:-$HOME/.local/share/Steam/steamapps/common/tModLoader}" 2>/
   for d in "$F"/System*.dll "$F"/netstandard.dll "$F"/mscorlib.dll $(find "$T/Libraries" -name FNA.dll -o -name ReLogic.dll); do R+=("-r:$d"); done
   dotnet "$(ls "$HOME"/.dotnet/sdk/*/Roslyn/bincore/csc.dll | tail -1)" -noconfig -nostdlib -nologo -langversion:latest -target:library -optimize+ -nowarn:CS8632 "${R[@]}" "-r:$T/tModLoader.dll" "-out:$W/FullTest/FullTest.dll" "$H/test/FullTest/FullTest.cs"
   dotnet "$H/bin/tmod.dll" pack "$W/FullTest" "$W/FullTest.tmod" FullTest 1.0 FullTest "The port"; TRS_TML="$T" "$H/translate.sh" "$W/FullTest.tmod" "$W/Mods"
+  # WindowTest is built on a library whose windows the translator has written itself: its whole program is run, and nothing of it is left out.
+  mkdir -p "$W/SilkyUIFramework" "$W/WindowTest"; cp -r "$H/test/WindowTest/files/." "$W/WindowTest/"; L="$W/SilkyUIFramework/SilkyUIFramework.dll"
+  own() { dotnet "$(ls "$HOME"/.dotnet/sdk/*/Roslyn/bincore/csc.dll | tail -1)" -noconfig -nostdlib -nologo -langversion:latest -target:library -optimize+ -nowarn:CS8632,CS1701,CS1702 "${R[@]}" "-r:$T/tModLoader.dll" "$@"; }
+  own "-out:$L" "$H/test/WindowTest/library/SilkyUIFramework.cs"; own "-r:$L" "-out:$W/WindowTest/WindowTest.dll" "$H/test/WindowTest/WindowTest.cs"
+  dotnet "$H/bin/tmod.dll" pack "$W/SilkyUIFramework" "$W/SilkyUIFramework.tmod" SilkyUIFramework 1.0 SilkyUIFramework "The port"; dotnet "$H/bin/tmod.dll" pack "$W/WindowTest" "$W/WindowTest.tmod" WindowTest 1.0 WindowTest "The port" SilkyUIFramework
+  TRS_TML="$T" "$H/translate.sh" "$W/WindowTest.tmod" "$W/Mods"; grep -q "^## Not taken over: 0" "$W/Mods/window_test/report.md"
+  echo "What WindowTest does in the game: TRS_WINDOW=$W/Mods/window_test cargo test -p trs_game --features wasm --test mods_window"
   echo "What FullTest does in the game: TRS_FULL=$W/full cargo test -p trs_game --features wasm --test mods_full"
 fi
 # One step of FullTest's world goes wrong on purpose, to show that it costs only itself: that one mistake is looked for, by itself.

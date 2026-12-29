@@ -263,6 +263,10 @@ pub struct Show {
     /// Shaders that run: strength and three numbers of their own.
     pub shaders: Vec<(String, [f32; 4])>,
     pub drawn: Vec<Drawn>,
+    /// A field of a mod is written into: what is typed goes there, and the keys do nothing else.
+    pub writing: bool,
+    /// At the pointer: a text, or what vanilla says about an item (its kind and how many).
+    pub hint: Option<(String, i32, i32)>,
 }
 /// Where the numbers of `Drawn.at` count from: `BEHIND` (the tiles) and `WORLD` are places in the world, the others corners of the window.
 pub mod place {
@@ -303,6 +307,15 @@ pub enum DrawnWhat {
     /// A part of a picture as `SpriteBatch.Draw` has it: turned about `origin`, `size` is its scale in both directions, and `color` is multiplied with its
     /// alpha already (with an alpha of 0 it adds up).
     Sprite { picture: String, part: [i32; 4], turn: f32, origin: [f32; 2], flip: u8 },
+    /// A box with round corners (upper left, upper right, lower right, lower left), a border inside of it, and no picture.
+    Shape { round: [f32; 4], border: f32, rim: [u8; 4] },
+    /// A text without marks in one of vanilla's fonts (0 stacks, 1 the usual one, 2 the large one), with a border of this width.
+    Letters { text: String, font: u8, border: f32, rim: [u8; 4] },
+    /// An item as in a slot, `at` its middle; `size`: how large it may be, and the scale.
+    Item { kind: i32, stack: i32 },
+    /// What follows shows only inside of this (and of those around it), until as many `Unclip`.
+    Clip,
+    Unclip,
 }
 /// The light at a tile, as `Lighting.GetColor`: the window says it; white where there is none.
 type LightAt = Box<dyn Fn(i32, i32) -> [u8; 4] + Send + Sync>;
@@ -322,6 +335,15 @@ pub fn set_letters(m: Measure) {
 pub fn size_of_text(t: &str) -> [f32; 2] {
     let t = with_keys(t, |k| all().1.keys.iter().find(|a| a.0 == k).map(|a| a.1.clone()));
     LETTERS.get().map_or_else(|| [t.lines().map(|l| l.chars().count()).max().unwrap_or(0) as f32 * 10.0, t.lines().count() as f32 * 28.0], |m| m(&t))
+}
+/// The same for one of vanilla's fonts by its number, without marks.
+type MeasureIn = Box<dyn Fn(u8, &str) -> [f32; 2] + Send + Sync>;
+static FONTS: std::sync::OnceLock<MeasureIn> = std::sync::OnceLock::new();
+pub fn set_fonts(m: MeasureIn) {
+    let _ = FONTS.set(m);
+}
+pub fn size_in_font(font: u8, t: &str) -> [f32; 2] {
+    FONTS.get().map_or([t.chars().count() as f32 * 10.0, 28.0], |m| m(font, t))
 }
 /// `{key:mod:name}` in a text is what the player has bound to it.
 pub fn with_keys(t: &str, bound: impl Fn(&str) -> Option<String>) -> String {
@@ -361,6 +383,11 @@ pub fn show_frame(s: &Show) -> Vec<u8> {
             DrawnWhat::Box => (1, ""),
             DrawnWhat::Picture(p) => (2, p.as_str()),
             DrawnWhat::Sprite { picture, .. } => (3, picture.as_str()),
+            DrawnWhat::Shape { .. } => (4, ""),
+            DrawnWhat::Letters { text, .. } => (5, text.as_str()),
+            DrawnWhat::Item { .. } => (6, ""),
+            DrawnWhat::Clip => (7, ""),
+            DrawnWhat::Unclip => (8, ""),
         };
         [d.place, d.id, d.of, i32::from_le_bytes(d.color), what].into_iter().chain(d.at.iter().chain(&d.size).map(|v| v.to_bits() as i32)).for_each(|n| b.number(n));
         b.text(text);
@@ -369,6 +396,22 @@ pub fn show_frame(s: &Show) -> Vec<u8> {
             [*turn, origin[0], origin[1]].iter().for_each(|v| b.number(v.to_bits() as i32));
             b.number(*flip as i32);
         }
+        match &d.what {
+            DrawnWhat::Shape { round, border, rim } => {
+                round.iter().chain([border]).for_each(|v| b.number(v.to_bits() as i32));
+                b.number(i32::from_le_bytes(*rim));
+            }
+            DrawnWhat::Letters { font, border, rim, .. } => [*font as i32, border.to_bits() as i32, i32::from_le_bytes(*rim)].into_iter().for_each(|n| b.number(n)),
+            DrawnWhat::Item { kind, stack } => [*kind, *stack].into_iter().for_each(|n| b.number(n)),
+            _ => {}
+        }
+    }
+    b.number(s.writing as i32);
+    b.number(s.hint.is_some() as i32);
+    if let Some((t, kind, stack)) = &s.hint {
+        b.text(t);
+        b.number(*kind);
+        b.number(*stack);
     }
     b.0
 }
@@ -394,10 +437,17 @@ pub fn take_show(b: &[u8]) -> Result<Show, String> {
                 1 => DrawnWhat::Box,
                 2 => DrawnWhat::Picture(text),
                 3 => DrawnWhat::Sprite { picture: text, part: [r.number()?, r.number()?, r.number()?, r.number()?], turn: r.part()?, origin: [r.part()?, r.part()?], flip: r.number()? as u8 },
+                4 => DrawnWhat::Shape { round: [r.part()?, r.part()?, r.part()?, r.part()?], border: r.part()?, rim: r.number()?.to_le_bytes() },
+                5 => DrawnWhat::Letters { text, font: r.number()? as u8, border: r.part()?, rim: r.number()?.to_le_bytes() },
+                6 => DrawnWhat::Item { kind: r.number()?, stack: r.number()? },
+                7 => DrawnWhat::Clip,
+                8 => DrawnWhat::Unclip,
                 n => return Err(format!("something to draw of kind {n}")),
             };
             Ok(Drawn { place, id, of, at, size, color, what })
         })?,
+        writing: r.number()? != 0,
+        hint: if r.number()? != 0 { Some((r.text()?, r.number()?, r.number()?)) } else { None },
     };
     if r.0.is_empty() { Ok(s) } else { Err("a frame of kind 0x9C with more than it says".into()) }
 }
@@ -819,7 +869,10 @@ mod tests {
             sky: Some(([0.1, 0.2, 0.3], 0.5)),
             hidden: vec!["Vanilla: Resource Bars".into()],
             shaders: vec![("a:b".into(), [1.0, 2.0, 3.0, 4.0])],
-            drawn: vec![one(DrawnWhat::Text("Ünd".into())), one(DrawnWhat::Box), one(DrawnWhat::Picture("a:b".into())), one(DrawnWhat::Sprite { picture: "a:c".into(), part: [1, 2, 3, 4], turn: 0.5, origin: [6.0, 7.0], flip: 1 })],
+            drawn: vec![one(DrawnWhat::Text("Ünd".into())), one(DrawnWhat::Box), one(DrawnWhat::Picture("a:b".into())), one(DrawnWhat::Sprite { picture: "a:c".into(), part: [1, 2, 3, 4], turn: 0.5, origin: [6.0, 7.0], flip: 1 }),
+                one(DrawnWhat::Shape { round: [1.0, 2.0, 3.0, 4.0], border: 2.0, rim: [5, 6, 7, 8] }), one(DrawnWhat::Letters { text: "é".into(), font: 2, border: 1.5, rim: [9, 8, 7, 6] }), one(DrawnWhat::Item { kind: 29, stack: 3 }), one(DrawnWhat::Clip), one(DrawnWhat::Unclip)],
+            writing: true,
+            hint: Some(("x".into(), 3, 4)),
         };
         for s in [s, Show::default()] {
             let b = show_frame(&s);

@@ -7,6 +7,7 @@
 use super::hooks::{Hooks, Item, Npc, Of, Player, Projectile, Shot};
 use super::load::What;
 use super::reach::{self, numbers::names};
+use super::show::place;
 use crate::game::Game;
 use crate::state::{buff_id, item_id, npcid, projectile_id, tile_id, wall_id};
 use std::cell::{Cell, RefCell};
@@ -156,6 +157,16 @@ fn bytes(c: &mut Caller<'_, Now>, at: i32, len: i32) -> Result<Vec<u8>, wasmtime
     let (at, len) = (at as u32 as usize, len as u32 as usize);
     let b = memory.data(&*c).get(at..at.saturating_add(len)).filter(|_| len <= super::wire::LONGEST);
     b.map(<[u8]>::to_vec).ok_or_else(|| wasmtime::Error::msg("bytes outside the memory, or too many"))
+}
+
+fn into(c: &mut Caller<'_, Now>, at: i32, b: &[u8]) -> Result<(), wasmtime::Error> {
+    let memory = c.get_export("memory").and_then(|m| m.into_memory()).ok_or_else(|| wasmtime::Error::msg("the module has no memory"))?;
+    memory.write(c, at as u32 as usize, b).map_err(|_| wasmtime::Error::msg("a text outside the memory"))
+}
+fn parts<const N: usize>(c: &mut Caller<'_, Now>, at: i32) -> Result<[f32; N], wasmtime::Error> {
+    let b = bytes(c, at, 4 * N as i32)?;
+    let v: [f32; N] = std::array::from_fn(|n| f32::from_le_bytes([b[4 * n], b[4 * n + 1], b[4 * n + 2], b[4 * n + 3]]));
+    if v.iter().all(|v| v.is_finite()) { Ok(v) } else { Err(wasmtime::Error::msg("a place that is no number")) }
 }
 
 /// The number of a thing by its name, the mod's own first.
@@ -334,6 +345,62 @@ fn linker() -> Result<Linker<Now>, wasmtime::Error> {
             let what = DrawnWhat::Sprite { picture, part: [v[2] as i32, v[3] as i32, v[4] as i32, v[5] as i32], turn: v[6], origin: [v[7], v[8]], flip: flip as u8 & 3 };
             super::show::draw(c.data().game()?, &c.data().of, place, 0, [v[0], v[1]], [v[9], v[10]], color, what).map_err(no)
         };
+        // `with`: the place, the size, the four corners and the border.
+        draw_shape |c, with: i32, color: i32, rim: i32| {
+            let v = parts::<9>(&mut c, with)?;
+            let what = DrawnWhat::Shape { round: [v[4], v[5], v[6], v[7]], border: v[8], rim: (rim as u32).to_be_bytes() };
+            super::show::draw(c.data().game()?, &c.data().of, place::TOP_LEFT, 0, [v[0], v[1]], [v[2], v[3]], color, what).map_err(no)
+        };
+        // `with`: the place, the scale and the border.
+        draw_letters |c, with: i32, font: i32, color: i32, rim: i32, at: i32, len: i32| {
+            let (v, text) = (parts::<5>(&mut c, with)?, text(&mut c, at, len)?);
+            let what = DrawnWhat::Letters { text, font: font.clamp(0, 2) as u8, border: v[4], rim: (rim as u32).to_be_bytes() };
+            super::show::draw(c.data().game()?, &c.data().of, place::TOP_LEFT, 0, [v[0], v[1]], [v[2], v[3]], color, what).map_err(no)
+        };
+        draw_item |c, x: f32, y: f32, limit: f32, scale: f32, color: i32, kind: i32, stack: i32| {
+            super::show::draw(c.data().game()?, &c.data().of, place::TOP_LEFT, 0, [x, y], [limit, scale], color, DrawnWhat::Item { kind, stack }).map_err(no)
+        };
+        // A width below 0: the last one ends.
+        clip |c, x: f32, y: f32, width: f32, height: f32| {
+            let what = if width < 0.0 { DrawnWhat::Unclip } else { DrawnWhat::Clip };
+            super::show::draw(c.data().game()?, &c.data().of, place::TOP_LEFT, 0, [x, y], [width, height], 0, what).map_err(no)
+        };
+        hint |c, kind: i32, stack: i32, at: i32, len: i32| {
+            let t = text(&mut c, at, len)?;
+            wasmtime::Result::Ok(super::show::hint(c.data().game()?, &t, kind, stack))
+        };
+        letters_size |c, font: i32, at: i32, len: i32| {
+            let [w, h] = terraria_rs::item::modded::size_in_font(font.clamp(0, 2) as u8, &text(&mut c, at, len)?);
+            wasmtime::Result::Ok(((w.to_bits() as u64) << 32 | h.to_bits() as u64) as i64)
+        };
+        picture_size |c, at: i32, len: i32| {
+            let t = text(&mut c, at, len)?;
+            let (w, h) = super::show::size_of(c.data().game()?, &c.data().of, &t).map_err(no)?;
+            wasmtime::Result::Ok((w as i64) << 32 | h as i64)
+        };
+        // What was typed since; from now to the next tick the keys are the mod's.
+        typed |c, at: i32, most: i32| {
+            let g = c.data().game()?;
+            super::show::write_on(g);
+            let t = super::show::typed(g);
+            let b = &t.as_bytes()[..t.floor_char_boundary(most.max(0) as usize)];
+            into(&mut c, at, b)?;
+            wasmtime::Result::Ok(b.len() as i32)
+        };
+        kept_text |c, player: i32, at: i32, len: i32, to: i32, most: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            let g = c.data().game()?;
+            let t = reach::a_player(g, player).map(|p| super::gear::kept_text(g, &p, &name)).map_err(no)?;
+            into(&mut c, to, &t.as_bytes()[..t.len().min(most.max(0) as usize)])?;
+            wasmtime::Result::Ok(t.len() as i32)
+        };
+        keep_text |c, player: i32, at: i32, len: i32, from: i32, count: i32| {
+            let name = own_mark(&c.data().of.clone(), &text(&mut c, at, len)?);
+            let t = String::from_utf8_lossy(&bytes(&mut c, from, count)?).into_owned();
+            let g = c.data().game()?;
+            reach::a_player(g, player).map(|p| super::gear::keep_text(g, &p, &name, t)).map_err(no)
+        };
+        about_kind |c, how: i32, kind: i32| wasmtime::Result::Ok(reach::about_kind(c.data().game()?, how, kind));
         light_at |_c, x: i32, y: i32| wasmtime::Result::Ok(u32::from_be_bytes(terraria_rs::item::modded::light_at(x, y)) as i32);
         text_size |c, at: i32, len: i32| {
             let [w, h] = terraria_rs::item::modded::size_of_text(&super::show::own_keys(&c.data().of.clone(), &text(&mut c, at, len)?));
@@ -489,11 +556,15 @@ functions! {
     tile_hit Tile "struck" "iii>i" (i32, i32, i32) i32;
     tile_near Tile "near" "iii>" (i32, i32, i32) ();
     item_tick Item "tick" "i>" (i32) ();
+    item_range Item "range" "iii>i" (i32, i32, i32) i32;
+    item_pull Item "pull" "ii>i" (i32, i32) i32;
+    item_pickup Item "pickup" "ii>i" (i32, i32) i32;
     item_equip Item "equip" "i>" (i32) ();
     set_equip Set "equip" "i>" (i32) ();
     player_tick Player "tick" "i>" (i32) ();
     player_start Player "start" "i>" (i32) ();
     player_enter Player "enter" "i>" (i32) ();
+    player_save Player "save" "i>" (i32) ();
     player_hurt Player "hurt" "iii>i" (i32, i32, i32) i32;
     player_dies Player "die" "i>i" (i32) i32;
     uses_ammo Item "uses_ammo" "i>i" (i32) i32;
@@ -867,11 +938,23 @@ impl Hooks for Module {
     fn tile_near(&self, g: &Game, x: i32, y: i32, seen: bool) {
         self.call(g, &self.calls.tile_near, (x, y, seen as i32));
     }
+    fn item_range(&self, g: &Game, p: &Player, slot: i32, range: i32) -> i32 {
+        self.call(g, &self.calls.item_range, (p.who_am_i.get(), slot, range)).unwrap_or(range)
+    }
+    fn item_pull(&self, g: &Game, p: &Player, slot: i32) -> bool {
+        self.asks(g, &self.calls.item_pull, (p.who_am_i.get(), slot))
+    }
+    fn item_pickup(&self, g: &Game, p: &Player, slot: i32) -> bool {
+        self.asks(g, &self.calls.item_pickup, (p.who_am_i.get(), slot))
+    }
     fn item_tick(&self, g: &Game, slot: i32) {
         self.call(g, &self.calls.item_tick, (slot,));
     }
     fn player_start(&self, g: &Game, p: &Player) {
         self.call(g, &self.calls.player_start, (p.who_am_i.get(),));
+    }
+    fn player_save(&self, g: &Game, p: &Player) {
+        self.call(g, &self.calls.player_save, (p.who_am_i.get(),));
     }
     fn player_enter(&self, g: &Game, p: &Player) {
         // A mod goes through the whole world here, and nobody plays yet.

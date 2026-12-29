@@ -409,6 +409,9 @@ pub fn how(fail: bool, effect_only: bool, no_item: bool) -> i32 { fail as i32 | 
 /// `Player.inventory` and `Player.armor`.
 pub fn carried(p: Player) -> List<Item> { List::of((0..=58).map(|i| Item::of(p, i)).collect()) }
 pub fn worn(p: Player) -> List<Item> { List::of((60..80).map(|i| Item::of(p, i)).collect()) }
+/// `Player.bank` to `bank4`, 40 places each.
+pub fn in_bank(p: Player, which: i32, place: i32) -> Item { Item(100_000 + p.0 * 4000 + which * 1000 + place) }
+pub fn banked(p: Player, which: i32) -> List<Item> { List::of((0..40).map(|i| in_bank(p, which, i)).collect()) }
 pub fn world_items() -> impl Iterator<Item = Item> { (0..400).map(Item) }
 pub fn is_air(i: Item) -> bool { i.whole(item::KIND) <= 0 || i.whole(item::STACK) <= 0 }
 pub fn in_world(x: i32, y: i32, edge: i32) -> bool { x >= edge && y >= edge && (x as f32) < of_world(world::WIDTH) - edge as f32 && (y as f32) < of_world(world::HEIGHT) - edge as f32 }

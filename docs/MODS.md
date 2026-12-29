@@ -4,7 +4,7 @@ A mod is a folder with text files, pictures and sounds. Code is only needed for 
 comments in each file: `rust/mods/sample` (items, NPCs, a boss, gear, a mount) and `rust/mods/hearth` (chests, doors, a biome, settings, a window, sky).
 
 
-**Mods of tModLoader** do not run here, but the mod translator (`mod-translator/`) makes mods of the port from them, as far as it can: Mods, Manage Mods, *Translate tModLoader Mods*, or `terraria-rs --translate`. The mods it needs are translated with it; when one is not on this computer it says which, and nothing is translated. Each translated mod has a `report.md` with what is missing in it.
+**Mods of tModLoader** do not run here, but the mod translator (`mod-translator/`) makes mods of the port from them, as far as it can: Mods, Manage Mods, *Translate tModLoader Mods*, or `terraria-rs --translate`. The mods it needs are translated with it; when one is not on this computer it says which, and nothing is translated. Each translated mod has a `report.md` with what is missing in it. When its main part, its windows or its settings are missing, the menu says "Translated in part" and Manage Mods says what it lacks.
 
 ## Start
 
@@ -53,6 +53,9 @@ for hardmode, before_hardmode, expert, not_expert, master, after_plantera, or `a
 **Mounts** start as one of vanilla (`like`) or from nothing; then `frames`, `height`, `rider_offsets`, `standing = [first, count, delay]` and the others
 listed at the top of `rust/crates/trs_game/src/mods/gear.rs` say the rest. Pictures: `Images/NAME_mount_back.png`, `_front`, `_back_extra`, `_front_extra`,
 each also with `_glow`.
+**Mods in an old world.** Townspeople move into a free house in any world, once what they ask for is so (`tests/mods_arrive.rs`). What a mod builds when a world is
+made (Calamity's Abyss, laboratories and shrines; Magic Storage's Automaton standing at the start) is only in worlds made with the mod, as in tModLoader.
+
 **Townspeople** fight with `attack = { kind = "throw", shoot = "ThrowingKnife", damage = 20, knock_back = 4.0, cooldown = 30, time = 60, range = 600 }`
 (`kind` also shoot, magic, swing). A `[[sell]]` with `asks = N` is only sold when `npc_NAME_sells(npc, N)` says 1; a `[[drop]]` with `when = "asks:N"` only
 falls when `world_holds(N)` does.

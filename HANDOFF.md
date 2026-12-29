@@ -6,8 +6,14 @@
 loader (step 14, plan 82) and the mod translator's six stages (plan 84) are **built and checked by scripts**; most of it still waits for the user to play it. No step is
 half done.
 
-**The last thing done:** the user made a large world with Calamity and it seemed to hang when opened. The mods' places are now built while the world is created, with a bar
-(`trs_host --finish-world`, `trs_client/src/new_world.rs`; end of plan 84).
+**Townspeople of mods in old worlds (2026-12-29):** they move into a free house there (`trs_game/tests/mods_arrive.rs`: Magic Storage's Automaton, Calamity's five). Calamity's Bandit never
+came, in no world, because the condition looks into the piggy bank: mods now reach the four banks (`in_bank`, `banked`; item numbers from 100,000 on); `made` is 9. Open: at the start one step of
+Calamity stops ("a List that is null", its list of minibosses with a life bar).
+
+**The last thing done:** Point Shop works (2026-12-29): coins from enemies, points, the shop window, buying, search, the points display. Mods built on the library SilkyUI
+are run whole by a small machine in their `mod.wasm`, with our own writing of the library (`mod-translator/README.md`, "Mods built on a window library"). The game draws more
+for it: round boxes, letters, items and clips of a mod, typing, the wheel, hints. The branch `dyes-chopping-mods-menu` is merged: dyes over the whole sheet, trees and walls do not swell when hit, the menu reads mods aside, and a mod
+"translated in part" says what it lacks. The release files are older than this.
 
 **What could come next, each only when the user says so:**
 - what the user finds while playing (this has been most of the work lately);

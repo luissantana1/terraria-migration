@@ -226,6 +226,10 @@ pub fn animation_frame(item: i32, ticks: u32, size: [i32; 2]) -> [i32; 4] {
 /// mask (the hooks are checked first). Returns the final draw scale (`finalDrawScale`).
 /// `fade` is `itemFade` (1 for the hotbar and the inventory; the equipment pages take 0.6 for a shared loadout item, plan 70 8d1b2).
 pub(crate) fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame, d: &SlotDraw, center: [f32; 2], scale: f32, environment: [u8; 4], fade: f32) -> Result<f32, SlotDrawError> {
+    draw_item_icon_in(batch, assets, f, d, center, scale, 32.0, environment, fade)
+}
+#[allow(clippy::too_many_arguments)]
+fn draw_item_icon_in(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame, d: &SlotDraw, center: [f32; 2], scale: f32, limit: f32, environment: [u8; 4], fade: f32) -> Result<f32, SlotDrawError> {
     let it = &d.item;
     let t = it.type_;
     let tex = assets.get(&format!("Images/Item_{t}"));
@@ -236,8 +240,8 @@ pub(crate) fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame
     let item_light = arr(item_get_light(rgba(environment), &mut scale2, t, 1.0, f.ess_scale, f.disco));
     let mut num: f32 = 1.0;
     let (fw, fh) = (frame[2] as f32, frame[3] as f32);
-    if fw > 32.0 || fh > 32.0 {
-        num = if (frame[2]) <= (frame[3]) { 32.0 / fh } else { 32.0 / fw };
+    if fw > limit || fh > limit {
+        num = if (frame[2]) <= (frame[3]) { limit / fh } else { limit / fw };
     }
     let final_scale = scale * num * scale2;
     let origin = [fw / 2.0, fh / 2.0];
@@ -251,6 +255,23 @@ pub(crate) fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame
         batch.draw(tex.id, tex.size, Some(frame), Dst::Pos(center), dyed, 0.0, origin, [final_scale, final_scale], 0, 0.0)?;
     }
     Ok(final_scale)
+}
+
+/// An item alone, no larger than `limit`, in the light `d.light`; coins too. `d.scale` is its scale.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_icon(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, center: [f32; 2], limit: f32, input: &TextInput) -> Result<(), SlotDrawError> {
+    if is_a_coin(d.item.type_) {
+        draw_item_coin(batch, assets, d.item.type_, 0, center, d.scale, limit, d.light, 0, f.g_fade, f.disco, 1.0)?;
+    } else {
+        draw_item_icon_in(batch, assets, f, d, center, d.scale, limit, d.light, 1.0)?;
+    }
+    if d.item.stack > 1 {
+        let (ls, stack) = (fonts.font(FontId::ItemStack).line_spacing as f32, { d.item.stack });
+        // As in a slot of 52 points, whose middle is `center`.
+        let pos = [center[0] - 16.0 * d.scale, center[1] + ls * d.scale];
+        stack_text_faded(batch, fonts, &stack.to_string(), pos, d.light, [0.0, ls], [d.scale; 2], d.scale, 1.0, input)?;
+    }
+    Ok(())
 }
 
 /// `CoinSlot.DrawItemCoin` (CoinSlot.cs 254-272): the coin `coin_type` (71-74) as frame `coin_frame` of the texture

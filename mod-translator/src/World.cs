@@ -81,7 +81,7 @@ partial class Translation
 	static string Lists(string source) => System.Text.RegularExpressions.Regex.Replace(source, @"(\bclass \w+) : List<([\w.]+)>(\s*)\{", m => { string t = m.Groups[2].Value; return $"{m.Groups[1].Value}{m.Groups[3].Value}{{ public List<{t}> AllOfIt = new List<{t}>(); public int Count => AllOfIt.Count; public void Add({t} one) {{ AllOfIt.Add(one); }} public void Clear() {{ AllOfIt.Clear(); }} public {t} this[int n] {{ get {{ return AllOfIt[n]; }} set {{ AllOfIt[n] = value; }} }} public List<{t}>.Enumerator GetEnumerator() {{ return AllOfIt.GetEnumerator(); }}"; });
 	static bool IsList(ITypeSymbol t) => t is INamedTypeSymbol { DeclaringSyntaxReferences.Length: > 0 } && t.GetMembers("AllOfIt").Length == 1;
 	/// A slot of a chest: `chest.item[i]`.
-	string Slot(IOperation o) => Bare(o) is IArrayElementReferenceOperation { Indices.Length: 1 } a && Bare(a.ArrayReference) is IFieldReferenceOperation { Field: { Name: "item", ContainingType.Name: "Chest" }, Instance: { } c } ? $"InChest(({E(c)}).0, {E(a.Indices[0])} as i32)" : null;
+	string Slot(IOperation o) => Bare(o) is IArrayElementReferenceOperation { Indices.Length: 1 } a && Bank(Bare(a.ArrayReference)) == null && Bare(a.ArrayReference) is IFieldReferenceOperation { Field: { Name: "item", ContainingType.Name: "Chest" }, Instance: { } c } ? $"InChest(({E(c)}).0, {E(a.Indices[0])} as i32)" : null;
 	/// What is read, and how it is written.
 	Place WorldPlace(IOperation o)
 	{

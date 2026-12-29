@@ -273,11 +273,15 @@ partial class Translation
 			case IArrayElementReferenceOperation { Indices.Length: 1 } a when a.ArrayReference is IFieldReferenceOperation { Field: { Name: "inventory" or "armor", ContainingType.Name: "Player" } } i: return $"Item::of({E(i.Instance)}, {(i.Field.Name == "armor" ? "60 + " : "")}{E(a.Indices[0])})";
 			case IArrayElementReferenceOperation { ArrayReference: IFieldReferenceOperation { Field: { ContainingType.Name: "Main", Name: "item" } } } a: return $"Item({E(a.Indices[0])})";
 			case IArrayElementReferenceOperation { ArrayReference: IFieldReferenceOperation { Field.IsStatic: true } l } a when l.Field.DeclaringSyntaxReferences.Length == 0 && l.Type is IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_Boolean } && ListName(l.Field) is { } list: return $"is_so(\"{list}\", {E(a.Indices[0])} as i32)";
+			case IArrayElementReferenceOperation { Indices.Length: 1 } a when Bank(a.ArrayReference) is { } b: return $"in_bank({E(b.Of)}, {b.Which}, {E(a.Indices[0])})";
+			case IFieldReferenceOperation i when Bank(i) is { } b: return $"banked({E(b.Of)}, {b.Which})";
 			case IFieldReferenceOperation { Field: { Name: "inventory" or "armor", ContainingType.Name: "Player" } } i: return $"{(i.Field.Name == "armor" ? "worn" : "carried")}({E(i.Instance)})";
 			case IMemberReferenceOperation r: return Member(r);
 		}
 		return null;
 	}
+	/// `player.bank.item` to `bank4`: whose, and which of the four.
+	static (IOperation Of, int Which)? Bank(IOperation o) => o is IFieldReferenceOperation { Field: { Name: "item", ContainingType.Name: "Chest" }, Instance: IFieldReferenceOperation { Field: { Name: "bank" or "bank2" or "bank3" or "bank4", ContainingType.Name: "Player" } } b } ? (b.Instance, b.Field.Name == "bank" ? 0 : b.Field.Name[4] - '1') : null;
 	static string ListName(IFieldSymbol f) => f.ContainingType.Name == "Main" ? "Main." + f.Name : f.ContainingType is { Name: "Conversion", ContainingType: { Name: "Sets", ContainingType.Name: "TileID" } } ? "TileID.Sets.Conversion." + f.Name : f.ContainingType.Name == "Sets" && f.ContainingType.ContainingType?.Name is "TileID" or "WallID" or "ItemID" or "NPCID" or "ProjectileID" or "BuffID" ? f.ContainingType.ContainingType.Name + ".Sets." + f.Name : null;
 	static IEnumerable<IOperation> Sum(IOperation o) => o is IBinaryOperation { Type.SpecialType: SpecialType.System_String, OperatorKind: BinaryOperatorKind.Add, ConstantValue.HasValue: false } b ? Sum(b.LeftOperand).Concat(Sum(b.RightOperand)) : new[] { o };
 	string Formed(string v, string f, IOperation at)

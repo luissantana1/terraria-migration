@@ -824,7 +824,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let capturing = menu.controls.listening.is_some();
         no_text &= !events.iter().any(|e| matches!(e, Event::Key { repeat: false, .. }));
         // A box of the game takes the keys (the bestiary's search, a chest's name, a sign).
-        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.is_open() || menu.controls.writes());
+        let other_writing = bestiary.text_input_wanted() || creative.text_input_wanted() || inv_state.chest.rename.active || game_text.on_sign() || in_world && (menu.mods.is_open() || menu.controls.writes() || mod_show.writes());
         if let Some(h) = &mut input {
             for e in &events {
                 h.event(e);
@@ -884,6 +884,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if in_world {
             let writing = capturing || chat.drawing_player_chat || other_writing || options.window_open() || menu.page_over_world();
             client_actions.extend(mod_show.keys(&events, writing));
+            client_actions.extend(mod_show.typed(&events));
         }
         if let Some(h) = &input {
             let bit = h.last_words().0 & terraria_rs::sim::input::IN_CREATIVE_MENU != 0;
@@ -936,7 +937,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // So do the keys on a page of the mods, and the awaited one of a mod.
                 _ if in_world && !escape && press.is_some() && menu.page_over_world() => {}
                 // Escape ends what is being written (`game_text`), and the game must not take the key still down.
-                _ if escape && pressed && (inv_state.chest.rename.active || game_text.on_sign()) => map_key_shut = true,
+                _ if escape && pressed && (inv_state.chest.rename.active || game_text.on_sign() || mod_show.writes()) => map_key_shut = true,
                 // The Inventory key (Escape, unless the player set another). Plan 72, 10a.9 decision 4: its press runs
                 // `Player.ToggleInv`'s order (`escape_rule`): the map, the options window, then the fancy UI; a press that no
                 // client window takes goes to the host (the Inventory bit, which the input layer sends at 10a.11). Not while the
@@ -1079,7 +1080,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     let facts = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities).map(|(p, _)| (p.selected_item, p.hb_locked != 0)));
                     let (selected, hb_locked) = facts.unwrap_or((0, false));
                     let selected = hotbar_sent.filter(|_| s.on_clock()).map_or(selected, |(slot, _)| slot);
-                    let f = trs_client::input_send::HotbarFacts { selected, hb_locked, inventory_open: inventory.open(), page_open: map_client.as_ref().is_some_and(|m| m.view.fullscreen) || options.window_open() || menu.page_over_world() || bestiary.is_open() || emote.is_open() || achievements.is_open() };
+                    let f = trs_client::input_send::HotbarFacts { selected, hb_locked, inventory_open: inventory.open(), page_open: mod_show.takes_wheel() || map_client.as_ref().is_some_and(|m| m.view.fullscreen) || options.window_open() || menu.page_over_world() || bestiary.is_open() || emote.is_open() || achievements.is_open() };
                     trs_client::input_send::hotbar_choice(h.hotbar(), f, &mut hotbar_prev_key)
                 });
                 let hb_locked = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).is_some_and(|(p, _)| p.hb_locked != 0);
@@ -2165,8 +2166,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
         }
-        if chat.drawing_player_chat != chat_text_on {
-            chat_text_on = chat.drawing_player_chat;
+        if (chat.drawing_player_chat || in_world && mod_show.writes()) != chat_text_on {
+            chat_text_on = !chat_text_on;
             if chat_text_on {
                 platform.start_text_input();
             } else {
@@ -2861,7 +2862,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // What the mods draw lies over vanilla's interface and under the texts at the pointer.
                 if let (true, false, Some(fonts)) = (layer.name == "Vanilla: Mouse Text" && ui_bridge.ready() && in_world, full_map || page_covers, ui_bridge.fonts()) {
                     client_actions.extend(mod_show.view(&raw_screen, hud_screen.ui_scale, input.as_ref().is_some_and(|h| h.last_words().1 & terraria_rs::sim::input::REQ_SHIFT_HELD != 0), Some(&fonts)));
-                    match mod_show.window(&mut ui_batch, ui_bridge.assets(), &fonts, &hud_screen) {
+                    let frame = hotbar_frame.as_ref().map_or_else(trs_client::hud::no_slot_frame, |h| h.frame.clone());
+                    let input = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(255, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], ..Default::default() };
+                    let slots = trs_client::mod_show::Slots { frame: &frame, input: &input };
+                    if let Some((t, kind, stack)) = mod_show.hint().cloned() {
+                        (mouse_hover, hover_item) = (Some((t, 0)), None);
+                        if let (Some(mut rec), Some(loc)) = (trs_client::item_defaults::defaults_for(kind), loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                            rec.stack = stack;
+                            let base = |ty: i32| loc.lang.item_name(&loc.manager, ty).value(&loc.manager.globals).unwrap_or_default();
+                            mouse_hover = trs_client::inventory_layer::item_hover(14, 0, &rec, &base);
+                            hover_item = Some(rec);
+                        }
+                    }
+                    match mod_show.window(&mut ui_batch, ui_bridge.assets(), &fonts, &hud_screen, &slots) {
                         Ok(Some(on)) => {
                             frame_mouse_interface = true;
                             for (down, fresh, right) in [(hud_left, hud_left_release, false), (hud_right, hud_right_release, true)] {

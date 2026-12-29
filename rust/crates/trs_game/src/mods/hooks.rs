@@ -208,6 +208,18 @@ pub trait Hooks {
     fn tile_near(&self, g: &Game, x: i32, y: i32, seen: bool) {}
     /// Each tick it lies in the world; its slot there.
     fn item_tick(&self, g: &Game, slot: i32) {}
+    /// How far around him it is drawn to a player.
+    fn item_range(&self, g: &Game, p: &Player, slot: i32, range: i32) -> i32 {
+        range
+    }
+    /// It flies to him. False: vanilla does not pull it too.
+    fn item_pull(&self, g: &Game, p: &Player, slot: i32) -> bool {
+        true
+    }
+    /// He has reached it. False: it is gone, and nothing comes into his bag.
+    fn item_pickup(&self, g: &Game, p: &Player, slot: i32) -> bool {
+        true
+    }
 
     /// It is worn and works.
     fn item_equip(&self, g: &Game, p: &Player) {}
@@ -219,6 +231,8 @@ pub trait Hooks {
     fn player_start(&self, g: &Game, p: &Player) {}
     /// The one who plays here has come into a world.
     fn player_enter(&self, g: &Game, p: &Player) {}
+    /// His file is about to be written.
+    fn player_save(&self, g: &Game, p: &Player) {}
     /// The own player is about to be hurt: the damage before defense. What is returned is in its place; 0: not hurt.
     fn player_hurt(&self, g: &Game, p: &Player, damage: i32, direction: i32) -> i32 {
         damage
