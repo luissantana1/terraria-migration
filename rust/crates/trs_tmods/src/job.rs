@@ -21,6 +21,8 @@ enum News {
     Step(usize, String),
     /// How much of the mod is done, and of the step.
     Part(f32, f32),
+    /// What it is at within the step.
+    Doing(String),
     One(Made),
     End,
 }
@@ -34,6 +36,8 @@ pub struct Job {
     /// Which one it is at, and what it does with it.
     pub at: usize,
     pub step: String,
+    /// Within the step: the thing it is at, or for how long.
+    pub doing: String,
     /// How much is done, from 0 to 1: of all the marked mods, and of the step.
     pub part: [f32; 2],
     pub made: Vec<Made>,
@@ -123,7 +127,7 @@ impl Job {
     pub fn start(script: PathBuf, marked: Vec<Tmod>, mods: PathBuf, data: &Path, programs: &Path) -> Job {
         let (tell, news) = channel();
         let (child, stopped) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicBool::new(false)));
-        let job = Job { news, child: child.clone(), stopped: stopped.clone(), titles: marked.iter().map(|m| m.title.clone()).collect(), at: 0, step: "starting".into(), part: [0.0; 2], made: vec![], done: false };
+        let job = Job { news, child: child.clone(), stopped: stopped.clone(), titles: marked.iter().map(|m| m.title.clone()).collect(), at: 0, step: "starting".into(), doing: String::new(), part: [0.0; 2], made: vec![], done: false };
         let (ids, host, loader) = (data.join("lang/en-US/idfields.tsv"), programs.join("trs_host"), crate::loader());
         std::thread::spawn(move || {
             // Where the mods they need can be; the translator does those first.
@@ -157,6 +161,8 @@ impl Job {
                             let l = String::from_utf8_lossy(&l).into_owned();
                             if let Some((whole, step)) = progress(&l) {
                                 let _ = tell.send(News::Part(whole, step));
+                            } else if let Some(s) = l.strip_prefix("doing: ") {
+                                let _ = tell.send(News::Doing(s.into()));
                             } else if let Some(s) = l.strip_prefix("step: ") {
                                 let of = needed.as_ref().map_or(String::new(), |n| format!("{}, which it needs: ", n.0));
                                 let _ = tell.send(News::Step(i, of + s));
@@ -188,18 +194,19 @@ impl Job {
         job
     }
 
-    /// Whether something is new, other than `part`.
+    /// Whether something is new, other than `part` and `doing`.
     pub fn poll(&mut self) -> bool {
         let (mut new, of) = (false, self.titles.len().max(1) as f32);
         while let Ok(n) = self.news.try_recv() {
-            new |= !matches!(n, News::Part(..));
+            new |= !matches!(n, News::Part(..) | News::Doing(_));
             match n {
                 // The whole never goes back.
                 News::Part(whole, step) => self.part = [self.part[0].max((self.at as f32 + whole) / of), step],
                 News::Step(at, step) => {
                     self.part = [self.part[0].max(at as f32 / of), 0.0];
-                    (self.at, self.step) = (at, step);
+                    (self.at, self.step, self.doing) = (at, step, String::new());
                 }
+                News::Doing(d) => self.doing = d,
                 News::One(m) => self.made.push(m),
                 News::End => self.done = true,
             }
@@ -253,14 +260,14 @@ mod tests {
     fn one_after_the_other_and_a_dropped_one_stops() {
         let d = std::env::temp_dir().join(format!("trs-job-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        std::fs::write(d.join("t.sh"), "#!/bin/bash\necho \"step: at it\"\necho \"progress: 0.5 0.25\"\n[ \"$1\" = /slow ] && { sleep 2; touch \"$2/late\"; }\necho \"taken over: 1 items\"\n").unwrap();
+        std::fs::write(d.join("t.sh"), "#!/bin/bash\necho \"step: at it\"\necho \"progress: 0.5 0.25\"\necho \"doing: Blade (1 of 2)\"\n[ \"$1\" = /slow ] && { sleep 2; touch \"$2/late\"; }\necho \"taken over: 1 items\"\n").unwrap();
         std::fs::set_permissions(d.join("t.sh"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
         let m = |f: &str| Tmod { file: f.into(), name: f.into(), title: f.into(), version: "1".into(), bytes: 0, about: String::new(), needs: vec![] };
         let wait = |j: &mut Job, until: &dyn Fn(&Job) -> bool| (0..400).any(|_| { j.poll(); std::thread::sleep(std::time::Duration::from_millis(5)); until(j) });
         let mut j = Job::start(d.join("t.sh"), vec![m("/a"), m("/b")], d.clone(), &d, &d);
         assert!(wait(&mut j, &|j| j.done) && j.made.len() == 2 && j.made[1].well, "{:?}", j.made);
         // Half of the second of two.
-        assert_eq!(j.part, [0.75, 0.25]);
+        assert_eq!((j.part, j.doing.as_str()), ([0.75, 0.25], "Blade (1 of 2)"));
         assert_eq!((progress("progress: 2 0.5"), progress("progress: 0.5"), progress("progress: a b")), (Some((1.0, 0.5)), None, None));
         // What the first one needs is done with it, and not again when it is marked too.
         std::fs::write(d.join("t.sh"), "#!/bin/bash\n[ \"$1\" = /a ] && printf '%s\\n' 'needed: /b Bee' 'step: at it' 'nothing' 'ended: 3'\necho \"taken over: 1 items\"\nsleep 0.1\n[ \"$1\" = /slow ] || exit 0; echo \"step: at it\"; sleep 2; touch \"$2/late\"\n").unwrap();

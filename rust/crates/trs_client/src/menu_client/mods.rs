@@ -7,7 +7,7 @@ use trs_tmods::{Job, Tmod};
 use trs_game::mods::load::What;
 use trs_game::mods::manage::{self, Seen, State};
 use trs_game::mods::settings::{self, Kind};
-use trs_ui::cards::{Card, CardsOut, CardsScreen, Page, GOLD, GREEN, GREY, RED, WHITE};
+use trs_ui::cards::{Card, CardsOut, CardsScreen, Page, Progress, GOLD, GREEN, GREY, RED, WHITE};
 
 const TRANSLATE: &str = "Translate tModLoader Mods";
 
@@ -354,7 +354,7 @@ impl MenuClient {
 
     /// At each tick, before the pages: whether what Play waits for is there.
     pub(super) fn step_mods(&mut self, lists: bool) {
-        let part = self.mods.job.as_ref().map(|j| j.part);
+        let before = self.mods.job.as_ref().map(|j| (j.part, j.doing.clone()));
         if self.mods.job.as_mut().is_some_and(|j| j.poll()) {
             match self.mods.page.as_ref().map(|p| &p.1) {
                 Some(Shown::Job) => self.job_page(),
@@ -363,8 +363,8 @@ impl MenuClient {
                 _ => {}
             }
         }
-        if let (Some(j), Some((s, Shown::Job, _))) = (self.mods.job.as_ref().filter(|j| part != Some(j.part)), &mut self.mods.page) {
-            s.set_progress(j.part);
+        if let (Some(j), Some((s, Shown::Job, _))) = (self.mods.job.as_ref().filter(|j| before.as_ref().is_none_or(|b| (b.0, &b.1) != (j.part, &j.doing))), &mut self.mods.page) {
+            s.set_progress(&progress_of(j));
         }
         if let (Some(others), true, false) = (self.mods.waiting, lists, self.mods.changed) {
             if self.mods.dressing.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f32() < DRESSING {
@@ -1324,7 +1324,7 @@ impl MenuClient {
             };
             cards.push(Card { lines: vec![line(says, WHITE)], ..Card::default() });
         } else {
-            let lines = vec![line(format!("{}...", j.step), WHITE), line("A small mod takes some seconds, a big one minutes. It goes on when you leave this page, until the game is closed.", GREY)];
+            let lines = vec![line("A small mod takes some seconds, a big one minutes. It goes on when you leave this page, until the game is closed.", GREY)];
             cards.push(Card { title: trs_tmods::short(&j.titles[j.at], 34), state: line(format!("Mod {} of {}", j.at + 1, j.titles.len()), WHITE), lines, ..Card::default() });
         }
         cards.extend(j.made.iter().rev().map(|m| Card {
@@ -1334,7 +1334,7 @@ impl MenuClient {
             ..Card::default()
         }));
         let buttons = vec!["Back".into(), if j.done { "More Mods" } else { "Stop" }.into()];
-        let progress = (!j.done).then_some(j.part);
+        let progress = (!j.done).then(|| progress_of(j));
         self.show(Page { title: "Translate Mods".into(), cards, buttons, progress, ..Page::default() }, Shown::Job, From::Manage);
         self.mods.want.as_mut().expect("just set").3 = at;
     }
@@ -1345,6 +1345,11 @@ impl MenuClient {
             Err(e) => self.say("The list of the disabled mods cannot be written.", &e.to_string()),
         }
     }
+}
+
+/// What stands at the bar of the translator.
+fn progress_of(j: &trs_tmods::Job) -> Progress {
+    Progress { part: j.part, step: trs_tmods::short(&j.step, 52), doing: trs_tmods::short(&j.doing, 66) }
 }
 
 /// What the player reads for the state of a mod.

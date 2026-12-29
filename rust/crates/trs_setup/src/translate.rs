@@ -26,7 +26,7 @@ enum Do {
 
 enum Page {
     Choose,
-    Working { at: usize, step: String, part: [f32; 2] },
+    Working { at: usize, step: String, doing: String, part: [f32; 2] },
     Done { scroll: usize },
 }
 
@@ -117,11 +117,12 @@ fn draw(w: &mut SimpleWindow, page: &Page, l: &Listed, made: &[Made], mods: &Pat
             }
             w.text(LEFT, 440.0, 1.0, SOFT, "Click or Space marks one; the wheel, the arrows or a letter go through the list.");
         }
-        Page::Working { at, step, part } => {
+        Page::Working { at, step, doing, part } => {
             let all = l.marked();
             w.text(LEFT, 120.0, 2.0, WHITE, &format!("Mod {} of {}:", at + 1, all.len()));
             w.text(LEFT, 150.0, 2.0, GOLD, &short(&all.get(*at).map_or(String::new(), |m| m.title.clone()), wide(2.0)));
-            w.text(LEFT, 190.0, 2.0, SOFT, &short(step, wide(2.0)));
+            w.text(LEFT, 190.0, 2.0, SOFT, &short(&format!("{:.0}% - {step}", part[0] * 100.0), wide(2.0)));
+            w.text(LEFT, 220.0, 1.0, SOFT, &short(doing, wide(1.0)));
             w.fill([LEFT, 240.0, W - 2.0 * LEFT, 28.0], SKY);
             w.fill([LEFT + 4.0, 244.0, (W - 2.0 * LEFT - 8.0) * part[0], 20.0], GOLD);
             w.fill([LEFT, 270.0, W - 2.0 * LEFT, 10.0], SKY);
@@ -216,7 +217,7 @@ pub fn run(data: &Path, programs: &Path, program: &Path) -> Result<bool, String>
                 Ok(()) => {
                     made.clear();
                     job = Some(Job::start(script.clone(), l.marked(), mods.clone(), data, programs));
-                    page = Page::Working { at: 0, step: String::new(), part: [0.0; 2] };
+                    page = Page::Working { at: 0, step: String::new(), doing: String::new(), part: [0.0; 2] };
                 }
                 Err(e) => l.problem = Some(format!("{}: {e}", mods.display())),
             },
@@ -243,7 +244,7 @@ pub fn run(data: &Path, programs: &Path, program: &Path) -> Result<bool, String>
             j.poll();
         }
         if let Some(j) = job.as_mut() {
-            page = Page::Working { at: j.at, step: j.step.clone(), part: j.part };
+            page = Page::Working { at: j.at, step: j.step.clone(), doing: j.doing.clone(), part: j.part };
             if j.done {
                 // The pictures of a check are counted from here.
                 (page, frame, made) = (Page::Done { scroll: 0 }, 0, std::mem::take(&mut j.made));
