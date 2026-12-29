@@ -36,7 +36,7 @@
 //! player_hurt(player: i32, damage: i32, direction: i32) -> i32       the one who plays here is about to be hurt (before defense): the damage; 0: none
 //! player_die(player: i32) -> i32                      the same one dies; 0: he does not, with at least 1 life
 //! awake()                                            once, before anything else; called again after a mistake in it, so it can go on behind it
-//! npc_x_frame(npc: i32)                               which of its pictures shows: `FRAME_Y`, counted in pictures; without `frame_time` in npcs.toml
+//! npc_x_frame(npc: i32)                               which of its pictures shows: `FRAME_Y`, counted in pictures; without `frame_time` in npcs.toml. A sheet with columns: `FRAME_X` and the width of one, below zero, in `FRAME_WIDTH`
 //! npc_x_regen(npc: i32, damage: i32) -> i32          vanilla's buffs have counted for its `LIFE_REGEN`; back: how much it loses at once
 //! player_bad_regen / player_regen(player: i32)       what hurts and what heals him has counted
 //! player_natural_regen(player: i32, regen: f32) -> f32

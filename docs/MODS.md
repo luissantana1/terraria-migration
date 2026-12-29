@@ -64,7 +64,7 @@ NAME can be a thing of the mod, one of vanilla, or `all`. What replaces a whole 
 | Part | How |
 |---|---|
 | Spawning | `world_spawn` (0 stops vanilla's), `player_spawn_rate`, `player_spawn_most`, and `Npc::new` in `world_tick` |
-| Which picture of an NPC shows | `npc_NAME_frame` sets `npc::FRAME_Y`, counted in pictures; `npcs.toml` then has `frames` and no `frame_time` |
+| Which picture of an NPC shows | `npc_NAME_frame` sets `npc::FRAME_Y`, counted in pictures; `npcs.toml` then has `frames` and no `frame_time`. If the sheet has columns: `FRAME_X` in pixels, and the width of one column as a number below zero in `FRAME_WIDTH` |
 | Life lost and gained by itself | `npc_NAME_regen` (after vanilla's debuffs; answers how much is lost at once), `player_bad_regen`, `player_regen`, `player_natural_regen` |
 | Dust | `Dust::new` gives the dust itself; its values are `dust::` numbers (`NO_GRAVITY`, `SCALE`, `SPEED_X` and so on; its size has none) |
 | Music | a biome's `music`, or `play_music` in `player_draw` |

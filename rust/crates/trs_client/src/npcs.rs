@@ -870,6 +870,9 @@ impl Npcs {
             };
             // Without a time of its own the simulation says which: the mod's code, or vanilla's for the one it is like.
             let frame_y = cycles.map_or(frame_y, |l| if l.frame_time > 0 { (self.ticks_total / l.frame_time as u64 % frames as u64) as i32 * frame_h } else { r.snap.frame.rem_euclid(frames) * frame_h });
+            // A mod's sheet with columns: its code says which one, and the width of one below zero.
+            let column = r.look.filter(|l| l.frames > 0 && l.frame_time == 0 && r.snap.frame_width < 0 && (0..tw).contains(&{ r.snap.frame_x }));
+            let (frame_x, frame_w) = column.map_or((0, tw), |_| (r.snap.frame_x, (-r.snap.frame_width).min(tw - r.snap.frame_x)));
             let position = interp::position(r.prev, r.cur, alpha);
             let centre = [position[0] + r.width as f32 / 2.0, position[1] + r.height as f32 / 2.0];
             let light = match &nw {
@@ -901,7 +904,7 @@ impl Npcs {
                 gfx_offset_y: r.gfx_offset_y,
                 alpha: r.alpha,
                 color: r.color,
-                frame: [0, frame_y, tw, frame_h],
+                frame: [frame_x, frame_y, frame_w, frame_h],
                 light,
                 shimmer: 0.0,
                 num45: offsets[0],
@@ -923,7 +926,7 @@ impl Npcs {
                 // A mod's with frames of its own: nothing of the other's drawing fits it.
                 // It is placed as vanilla
                 // places what has no rule of its own (kind 0): in its middle, on its feet.
-                _ if cycles.is_some() => generic_draw(&NpcDraw { npc_type: 0, num45: 0.0, num46: 0.0, num47: 0.0, ..n }, tex, (tw, frame_h * frame_count(0).max(1)), &mut local),
+                _ if cycles.is_some() => generic_draw(&NpcDraw { npc_type: 0, num45: 0.0, num46: 0.0, num47: 0.0, ..n }, tex, (frame_w, frame_h * frame_count(0).max(1)), &mut local),
                 // The Deerclops: its frame is the snapshot's (`frame_sim` keeps it), and its glow sheet is `Extra_245`.
                 668 => {
                     let st = DeerclopsState { frame_index: r.snap.frame, ai0: r.ai[0], ai1: r.ai[1], local_ai3: r.local_ai3, global_time };
