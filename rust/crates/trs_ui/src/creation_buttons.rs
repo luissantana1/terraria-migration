@@ -125,6 +125,9 @@ impl HairStyleButton {
             return Ok(());
         }
         self.head_drawn = true;
+        // Unlike `UICharacter`, which asks for `PointClamp`, the button leaves the list's own sampler: the heads are as smooth as its panels.
+        let sampler = batch.sampler()?;
+        self.head.iter_mut().for_each(|s| s.sampler = sampler);
         crate::character_preview::draw_figure(&self.head, [center[0] + HEAD_OFFSET[0], center[1] + HEAD_OFFSET[1]], batch)
     }
 }
@@ -473,6 +476,20 @@ mod tests {
         let pd = tree.dimensions(p);
         // The preview's 59 is clamped to the button's 44 (`MaxWidth` is `Fill`, as vanilla's default).
         assert_eq!((pd.x, pd.y, pd.width), (c.x, c.y + (80.0 - 58.0) / 2.0, 44.0));
+    }
+
+    /// The figures come with the world's `Point`.
+    #[test]
+    fn the_head_is_drawn_with_the_lists_sampler() {
+        let (mut tree, root, hair, _) = setup();
+        if let Widget::HairStyleButton(b) = &mut tree.get_mut(hair).widget {
+            b.head = vec![trs_render::Sprite::solid(0.0, 0.0, 7.0, 9.0, [1.0; 4])];
+        }
+        let mut batch = crate::character_list_item::test_support::open_batch();
+        crate::draw::draw_tree(&mut tree, root, DrawInput::default(), &mut batch).expect("draw");
+        let heads: Vec<_> = batch.sprites().iter().filter(|s| s.dst[2..] == [7.0, 9.0]).map(|s| s.sampler).collect();
+        assert_eq!(heads, [batch.sampler().unwrap()]);
+        assert_ne!(heads, [trs_render::SpriteSampler::Point]);
     }
 
     #[test]

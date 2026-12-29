@@ -704,6 +704,14 @@ fn black_box(d: &mut DrawCtx, w: &BgWorld, s: &Screen, g: &SurfaceGeo, e: &Layer
     d.out.push(BgDraw::rect(Sheet::BlackTile, [0, 0, width, num], [0, 0, 0, 255]));
 }
 
+/// `DrawBackgroundBlackFill`: everything between the surface and the underworld is black before the layers of the underground come over it.
+/// They leave out the cells without any light; without this the sky is seen there.
+pub fn black_fill(world_surface: f64, max_tiles_y: i32, s: &Screen) -> Option<BgDraw> {
+    let on_screen = |tile: f64| (tile as f32 * 16f32 - s.y).clamp(0f32, s.height as f32);
+    let (top, bottom) = (on_screen(world_surface + 2.0), on_screen(f64::from(max_tiles_y - 200 - 2)));
+    (bottom - top > 0f32).then(|| BgDraw::rect(Sheet::BlackTile, [0, top as i32, s.width, (bottom - top) as i32], [0, 0, 0, 255]))
+}
+
 /// `DrawBackground` (53912), the layers after `draw_background_state` (the style update they read is done).
 /// `magma` is the magma layer of that call (`num2` in vanilla). Runs in vanilla's order: the surface transition, the
 /// dirt, the underworld black box (before `hellBlackBoxBottom` is assigned), the rock layer (with the magma transition),
@@ -723,4 +731,20 @@ pub fn draw_background_layers(st: &BgState, g: &mut SurfaceGeo, w: &BgWorld, s: 
     g.hell_black_box_bottom = s.y + s.height as f32 + 100f32;
     rock_layer(dc, st, w, s, g, e, sizes, magma);
     magma_layer(dc, st, s, g, w, e, sizes, magma);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bg_draw::Dst;
+
+    #[test]
+    fn the_black_lies_between_the_surface_and_the_underworld() {
+        let at = |y: f32| black_fill(337.0, 1200, &Screen { x: 0.0, y, width: 1920, height: 1080 }).map(|d| d.dst);
+        assert!(at(339.0 * 16.0 - 1080.0).is_none(), "the surface, and the title's camera above it");
+        assert_eq!(at(339.0 * 16.0 - 80.0), Some(Dst::Rect([0, 80, 1920, 1000])), "it begins on the screen");
+        assert_eq!(at(7000.0), Some(Dst::Rect([0, 0, 1920, 1080])));
+        assert_eq!(at(998.0 * 16.0 - 500.0), Some(Dst::Rect([0, 0, 1920, 500])), "the underworld has its own background");
+        assert!(at(998.0 * 16.0).is_none());
+    }
 }

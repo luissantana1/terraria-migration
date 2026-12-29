@@ -2331,7 +2331,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             menu_facts.window = window_seen;
             menu_facts.full_screen = platform.mode() == trs_platform::WindowMode::Fullscreen;
-            let frame = menu.tick(loc, ui_bridge.assets(), fonts.as_deref(), [hud_screen.width, hud_screen.height], &menu_facts, mouse, lists_now);
+            let frame = menu.tick_shown(menu_fade > 0, loc, ui_bridge.assets(), fonts.as_deref(), [hud_screen.width, hud_screen.height], &menu_facts, mouse, lists_now);
             if menu.settings != settings_before {
                 options.set_settings(menu.settings.clone());
             }
@@ -2838,6 +2838,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         buff_hover_type = -1;
         if !hud_screen.mouse_right {
             npc_chat_release = true;
+        }
+        if let Some(s) = snap_now {
+            inv_state.follow_chest(s.ui.chest);
         }
         // `Main.teamCooldown`.
         (0..frame_ticks.min(60)).for_each(|_| inv_state.crafting_glow.update());

@@ -140,12 +140,23 @@ pub struct InventoryState {
     pub toggles: CraftingToggles,
     /// The crafting window's selection and scroll (`NewCraftingUI`, decision 73).
     pub crafting_ui: CraftingUiState,
+    /// `player.chest` of the last frame ([`InventoryState::follow_chest`]).
+    last_chest: Option<i32>,
 }
 
 impl InventoryState {
     /// The layer's state at the start of a session (`craftingAlpha` is 1 in vanilla, the other fields are 0 or false).
     pub fn new() -> Self {
         Self { crafting_alpha: 1.0, ..Self::default() }
+    }
+
+    /// Every frame, with the inventory open or not: `Player.OpenChest` closes the crafting grid and the crafting window, which hide a chest's slots.
+    pub fn follow_chest(&mut self, chest: i32) {
+        if chest != -1 && self.last_chest.is_some_and(|last| last != chest) {
+            self.pips.use_grid = false;
+            self.crafting_visible = false;
+        }
+        self.last_chest = Some(chest);
     }
 }
 
@@ -1664,6 +1675,27 @@ mod tests {
         let guide = InventoryGate { in_guide_craft_menu: true, ..g };
         assert_eq!(craft_adj_after_gamepad(60, &guide, false), 60);
         assert_eq!(craft_adj_after_gamepad(60, &gate_for_tests(), false), 60, "no gamepad: no shift");
+    }
+
+    #[test]
+    fn a_chest_that_opens_closes_the_crafting_grid() {
+        let mut st = InventoryState::new();
+        st.follow_chest(-1);
+        (st.pips.use_grid, st.crafting_visible) = (true, true);
+        st.follow_chest(-1);
+        assert!(st.pips.use_grid && st.crafting_visible, "no chest: they stay");
+        st.follow_chest(12);
+        assert!(!st.pips.use_grid && !st.crafting_visible);
+        assert!(chest_or_shop_visible(st.crafting_visible, st.pips.use_grid, 12, 0));
+        // The grid can be opened again over an open chest; the next chest closes it, a chest that closes does not.
+        st.pips.use_grid = true;
+        st.follow_chest(12);
+        assert!(st.pips.use_grid);
+        st.follow_chest(-2);
+        assert!(!st.pips.use_grid);
+        st.pips.use_grid = true;
+        st.follow_chest(-1);
+        assert!(st.pips.use_grid);
     }
 
     #[test]

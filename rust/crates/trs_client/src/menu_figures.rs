@@ -7,9 +7,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::time::Instant;
 
 use terraria_rs::sim::snapshot::{EntitySnap, PlayerSnap, WorldSnap};
-use trs_game::figures::{serve, Figure, Who};
+use trs_game::figures::{serve, Asked, Figure, Who, PATIENCE};
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_ui::character_creation::{CharCreationScreen, PendingCharacter};
 use trs_ui::character_list_item::PlayerIn;
@@ -33,11 +34,12 @@ struct Dressed {
 
 pub struct Figures {
     save_folder: PathBuf,
-    ask: Option<(Sender<Who>, Receiver<(Who, Option<Figure>)>)>,
+    ask: Option<(Sender<Asked>, Receiver<(Who, Option<Figure>)>)>,
     /// `None`: asked, or not to be had.
     known: HashMap<Who, Option<Dressed>>,
     /// Those asked for that have no answer yet.
     waiting: usize,
+    last_asked: Instant,
     layer: PlayerLayer,
 }
 
@@ -69,7 +71,7 @@ fn looks(p: &mut PlayerSnap, c: &PendingCharacter, hair: i32) {
 
 impl Figures {
     pub fn new(save_folder: &Path) -> Self {
-        Figures { save_folder: save_folder.into(), ask: None, known: HashMap::new(), waiting: 0, layer: PlayerLayer::for_stage() }
+        Figures { save_folder: save_folder.into(), ask: None, known: HashMap::new(), waiting: 0, last_asked: Instant::now(), layer: PlayerLayer::for_stage() }
     }
 
     fn hear(&mut self) {
@@ -88,20 +90,37 @@ impl Figures {
         if let Some(d) = self.known.get(&who) {
             return *d;
         }
-        // The game that answers goes home when nobody asks; then another is started.
-        let sent = self.ask.as_ref().is_some_and(|(ask, _)| ask.send(who.clone()).is_ok());
-        if !sent {
+        self.ask(Asked::Figure(who.clone()))?;
+        self.waiting += 1;
+        self.known.insert(who, None);
+        None
+    }
+
+    /// The game that answers goes home when nobody asks; then another is started.
+    fn ask(&mut self, what: Asked) -> Option<()> {
+        self.last_asked = Instant::now();
+        let back = match &self.ask {
+            Some((ask, _)) => ask.send(what).err().map(|e| e.0),
+            None => Some(what),
+        };
+        if let Some(what) = back {
             let ((ask, asked), (tell, made)) = (channel(), channel());
             let folder = self.save_folder.to_string_lossy().into_owned();
             // The game's start needs more stack than a thread has.
             std::thread::Builder::new().name("figures".into()).stack_size(1 << 28).spawn(move || serve(&folder, &asked, &tell)).ok()?;
-            ask.send(who.clone()).ok()?;
+            ask.send(what).ok()?;
             self.ask = Some((ask, made));
             self.waiting = 0;
         }
-        self.waiting += 1;
-        self.known.insert(who, None);
-        None
+        Some(())
+    }
+
+    /// The game that answers, kept from going home, for the creation screen's Create.
+    pub fn game(&mut self) -> Option<Sender<Asked>> {
+        if self.ask.is_none() || self.last_asked.elapsed() > PATIENCE / 4 {
+            self.ask(Asked::Stay)?;
+        }
+        self.ask.as_ref().map(|a| a.0.clone())
     }
 
     fn body(&mut self, d: &Dressed, animated: bool, seconds: f32, scale: f32) -> Vec<Sprite> {

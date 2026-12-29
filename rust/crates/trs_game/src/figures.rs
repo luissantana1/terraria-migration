@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
+use crate::files::{CharacterRow, NewCharacter};
 use crate::game::Game;
 use crate::state::*;
 use trs_worldgen::rt::{List, Ref, Str};
@@ -17,6 +18,17 @@ pub enum Who {
     /// Nobody yet: the cloth style, the way he looks, and what he tries on (head, body, legs).
     New { cloth: i32, direction: i32, armor: [i32; 3] },
 }
+
+pub enum Asked {
+    Figure(Who),
+    /// Makes this character and his file. A game that is there already does it at once; one of its own would have to start first.
+    Character(Box<NewCharacter>, Sender<Result<CharacterRow, String>>),
+    /// Somebody may ask soon.
+    Stay,
+}
+
+/// Without a question for this long the game goes home.
+pub const PATIENCE: Duration = Duration::from_secs(20);
 
 /// The packed rows of a player, whose place is (0, 0).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -89,11 +101,21 @@ fn figure(g: &Game, who: &Who) -> Figure {
 }
 
 /// Answers until nobody has asked for a while. One that cannot be made is `None`.
-pub fn serve(save_folder: &str, asked: &Receiver<Who>, made: &Sender<(Who, Option<Figure>)>) {
+pub fn serve(save_folder: &str, asked: &Receiver<Asked>, made: &Sender<(Who, Option<Figure>)>) {
     let g = game_with_looks(save_folder);
     loop {
-        match asked.recv_timeout(Duration::from_secs(20)) {
-            Ok(who) => {
+        match asked.recv_timeout(PATIENCE) {
+            Ok(Asked::Stay) => {}
+            Ok(Asked::Character(new, tell)) => {
+                let r = crate::files::told(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::files::finish_character(&g, &new))));
+                let failed = r.is_err();
+                let _ = tell.send(r);
+                // What it stopped in the middle of is unknown: the next question gets a new game.
+                if failed {
+                    return;
+                }
+            }
+            Ok(Asked::Figure(who)) => {
                 let f = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| figure(&g, &who))).ok();
                 if made.send((who, f)).is_err() {
                     return;
@@ -101,5 +123,55 @@ pub fn serve(save_folder: &str, asked: &Receiver<Who>, made: &Sender<(Who, Optio
             }
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::files::{new_character, NewItem, Place};
+    use std::sync::mpsc::channel;
+
+    /// A game that has shown figures writes the same file as one started for it, apart from the time of the save.
+    #[test]
+    fn a_game_that_shows_figures_makes_the_same_character() {
+        let base = std::env::temp_dir().join(format!("trs_game-figures-{}", std::process::id()));
+        let (one, two) = (base.join("one"), base.join("two"));
+        let item = |place, slot, item| NewItem { place, slot, item, random_prefix: false, stack: None };
+        let new = NewCharacter {
+            name: "Ann".into(),
+            difficulty: 3,
+            hair: 5,
+            skin_variant: 4,
+            voice_variant: 1,
+            voice_pitch_offset: 0.25,
+            colors: [[1, 2, 3, 255]; 7],
+            life_and_mana: Some((120, 40)),
+            items: vec![item(Place::Inventory, 0, 4), item(Place::Inventory, 1, 3509), item(Place::Armor, 3, 4978)],
+            buff: Some((216, 3600)),
+        };
+        let ((ask, asked), (tell, made)) = (channel(), channel());
+        let folder = one.to_str().unwrap().to_string();
+        let t = std::thread::Builder::new().stack_size(1 << 28).spawn(move || serve(&folder, &asked, &tell)).unwrap();
+        for armor in [[0; 3], [92, 83, 79]] {
+            ask.send(Asked::Figure(Who::New { cloth: 2, direction: -1, armor })).unwrap();
+            assert!(made.recv().unwrap().1.is_some());
+        }
+        ask.send(Asked::Stay).unwrap();
+        let (answer, row) = channel();
+        ask.send(Asked::Character(Box::new(new.clone()), answer)).unwrap();
+        let there = row.recv().unwrap().unwrap();
+        // He can be looked at right after.
+        ask.send(Asked::Figure(Who::Saved(there.path.clone().into(), there.last_played))).unwrap();
+        assert!(made.recv().unwrap().1.is_some());
+        drop(ask);
+        t.join().unwrap();
+        let own = new_character(&two, &new).unwrap();
+        assert_eq!((&there.name, &there.file_name, there.life_max, there.mana_max), (&own.name, &own.file_name, own.life_max, own.mana_max));
+        let [a, b] = [&there, &own].map(|r| crate::files::plain(std::path::Path::new(&r.path)));
+        let differ: Vec<usize> = (0..a.len()).filter(|&i| a[i] != b[i]).collect();
+        assert_eq!(a.len(), b.len());
+        assert!(differ.last().zip(differ.first()).is_none_or(|(l, f)| l - f < 8), "only the time of the save: {differ:?}");
+        std::fs::remove_dir_all(base).unwrap();
     }
 }

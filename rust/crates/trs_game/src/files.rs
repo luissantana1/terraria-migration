@@ -362,7 +362,7 @@ pub struct CharacterRow {
     pub mana_max: i32,
 }
 
-/// `UICharacterCreation.FinishCreatingCharacter`: makes the character and its file in the save folder. The game has just started (`Game::initialize`).
+/// `UICharacterCreation.FinishCreatingCharacter`: makes the character and its file in the save folder. The game has started (`Game::initialize`).
 pub fn finish_character(g: &Game, new: &NewCharacter) -> Result<CharacterRow, String> {
     let p = player::new(g);
     p.name.set(Str::new(new.name.trim()));
@@ -427,10 +427,21 @@ pub fn new_character(save_folder: &Path, new: &NewCharacter) -> Result<Character
         g.initialize(crate::given::clock_random());
         finish_character(&g, &new)
     };
-    std::thread::Builder::new().name("new character".into()).stack_size(1 << 28).spawn(run).map_err(|e| e.to_string())?.join().unwrap_or_else(|e| {
+    std::thread::Builder::new().name("new character".into()).stack_size(1 << 28).spawn(run).map_err(|e| e.to_string()).and_then(|t| told(t.join()))
+}
+
+/// What stopped a game, in words.
+pub(crate) fn told<T>(r: std::thread::Result<Result<T, String>>) -> Result<T, String> {
+    r.unwrap_or_else(|e| {
         let gap = e.downcast_ref::<NotPorted>().map(|n| format!("not ported: {}", n.0));
         Err(gap.or(e.downcast_ref::<Exception>().map(|e| e.0.clone())).unwrap_or("the thread ended".to_string()))
     })
+}
+
+/// A character's file, decrypted.
+#[cfg(test)]
+pub(crate) fn plain(file: &Path) -> Vec<u8> {
+    trs_world::aes::decrypt_cbc(&std::fs::read(file).unwrap(), &KEY, &KEY)
 }
 
 /// `Player.LoadPlayer`: a file that does not load gives a character with only a name and the status `UnknownError`.
